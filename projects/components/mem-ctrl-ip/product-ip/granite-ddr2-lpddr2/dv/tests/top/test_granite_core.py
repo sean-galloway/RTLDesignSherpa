@@ -155,6 +155,71 @@ async def cocotb_test_granite_core(dut):
                   roundtrips)
 
 
+@cocotb.test(timeout_time=10, timeout_unit="ms")
+async def cocotb_test_granite_core_narrow(dut):
+    """Narrow AXI beats (granite TASK-007), one AxSIZE per cell. One DRAM burst
+    (BL_WORDS words) is written as (BL_WORDS * SW) >> AxSIZE narrow INCR beats,
+    back to back: the DFI write bus must carry the packed words, exactly
+    BL_WORDS of them (one burst, not one per beat). The burst is then read back
+    as the same narrow beats: every beat must carry its bytes in the lanes its
+    address selects. Before mc_axi4_narrow_pack the chopper stepped each
+    narrow beat by a full word, so beat 1 onwards wrote and read the wrong
+    words."""
+    size = int(os.environ.get("NARROW_SIZE", "3"))
+    nb = 1 << size
+    cocotb.start_soon(Clock(dut.aclk, _ACLK_NS, units='ns').start())
+    cocotb.start_soon(Clock(dut.dfi_clk, _DFI_NS, units='ns').start())
+    _idle(dut)
+    dut.aresetn.value = 0
+    dut.dfi_rstn.value = 0
+    for _ in range(10):
+        await RisingEdge(dut.aclk)
+    dut.aresetn.value = 1
+    dut.dfi_rstn.value = 1
+    for _ in range(6):
+        await RisingEdge(dut.aclk)
+    bfm = _init_masters(dut)
+    captured = []
+    cocotb.start_soon(_dfi_model(dut, captured))
+    for _ in range(400):
+        await RisingEdge(dut.aclk)
+        if int(dut.init_done_o.value):
+            break
+    assert int(dut.init_done_o.value) == 1, "init never completed"
+
+    rng = random.Random(int(os.environ.get("SEED", "1")))
+    addr = 0x3000
+    nbeats = (BL_WORDS * SW) // nb
+    data = [rng.getrandbits(8 * nb) for _ in range(nbeats)]
+    line = b"".join(d.to_bytes(nb, "little") for d in data)
+    words = [int.from_bytes(line[k * SW:(k + 1) * SW], "little") for k in range(BL_WORDS)]
+
+    await with_timeout(bfm.wr.write_transaction(addr, data, burst_len=nbeats, id=1, size=size),
+                       _PHASE_TIMEOUT_US, "us")
+
+    async def _wait_wrdata():
+        while len(captured) < BL_WORDS:
+            await RisingEdge(dut.dfi_clk)
+    await with_timeout(_wait_wrdata(), _PHASE_TIMEOUT_US, "us")
+    for _ in range(40):
+        await RisingEdge(dut.dfi_clk)
+    assert len(captured) == BL_WORDS, \
+        f"AxSIZE {size}: {len(captured)} words on the DFI write bus for one burst, expected {BL_WORDS}"
+    assert captured == words, \
+        (f"AxSIZE {size}: DFI write words {[hex(x) for x in captured]} != packed "
+         f"{[hex(x) for x in words]}")
+
+    rd = await with_timeout(bfm.rd.read_transaction(addr, burst_len=nbeats, id=1, size=size),
+                            _PHASE_TIMEOUT_US, "us")
+    assert len(rd) == nbeats, f"AxSIZE {size}: {len(rd)} R beats, expected {nbeats}"
+    bad = [i for i in range(nbeats)
+           if ((rd[i] >> (8 * ((i * nb) % SW))) & ((1 << (8 * nb)) - 1)) != data[i]]
+    assert not bad, (f"AxSIZE {size}: {len(bad)} of {nbeats} narrow read beats wrong, "
+                     f"first at beat {bad[0]}")
+    dut._log.info("PASS narrow: AxSIZE %d, %d beats -> %d DFI words -> %d beats read back",
+                  size, nbeats, len(captured), nbeats)
+
+
 async def _cmd_monitor(dut):
     """Count command-stream fires by op while a phase runs. Killed by the caller
     when the phase ends; results are read by _dump_probes via dut._cmd_log."""
@@ -615,17 +680,39 @@ def test_granite_core(request, test_level):
         keep_files=True, timescale="1ns/1ps")
 
 
-# test_granite_core_narrow (granite TASK-007) retired with mc_axi4_plane
-# (memory-controllers MC-045): the record store refuses NARROW_EN = 1 at
-# elaboration (test_granite_core_elab_guards.py), as pumice_core does.
+@pytest.mark.parametrize("size", [0, 1, 2, 3, 4])
+def test_granite_core_narrow(request, size):
+    # Narrow (AxSIZE below the bus) bursts need the narrow-transfer pack, which
+    # the FPGA SKU (the default) builds out: the board never issues one.
+    if os.environ.get("GRANITE_RESEARCH_CFG", "0") != "1":
+        pytest.skip("needs the research configuration (GRANITE_RESEARCH_CFG=1): the narrow pack is off on the FPGA SKU, the default")
+    """granite TASK-007: narrow INCR beats at every legal AxSIZE on the 128-bit host."""
+    module, repo_root, tests_dir, log_dir, _ = get_paths({})
+    dut_name = "granite_core"
+    test_name = f"cocotb_test_granite_core_narrow_{size}"
+    verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
+    sim_build = sim_build_path(tests_dir, test_name)
+    os.makedirs(sim_build, exist_ok=True)
+    os.makedirs(log_dir, exist_ok=True)
+    params = dict(_core_params())
+    extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{test_name}.log"),
+                 "COCOTB_LOG_LEVEL": "INFO",
+                 "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{test_name}.xml"),
+                 "NARROW_SIZE": str(size),
+                 **level_env("func")}
+    extra_env.update(params)
+    run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,
+        toplevel=dut_name, module=module, testcase="cocotb_test_granite_core_narrow",
+        sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,
+        compile_args=["+define+USE_ASYNC_RESET", "--assert"],
+        waves=bool(int(os.environ.get("WAVES", "0"))),
+        plus_args=(["--trace"] if int(os.environ.get("WAVES", "0")) else []),
+        keep_files=True, timescale="1ns/1ps")
 
 
-# memory-controllers MC-045: the record store does not combine (MC-043 spec
-# section 8), so only the OFF state remains: two bursts each way, the merge
-# counters 0. STORE_MERGE_EN = 1 is an elaboration guard now.
-@pytest.mark.parametrize("merge_en", [0])
+@pytest.mark.parametrize("merge_en", [0, 1])
 def test_granite_core_merge(request, merge_en):
-    """TASK-006 store combining, the OFF state (FUNC level)."""
+    """TASK-006 store combining, both parameter states (FUNC level)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_merge_{merge_en}"
@@ -653,7 +740,7 @@ def test_granite_core_merge(request, merge_en):
         keep_files=True, timescale="1ns/1ps")
 
 
-@pytest.mark.parametrize("merge_en", [0])   # MC-045: as test_granite_core_merge
+@pytest.mark.parametrize("merge_en", [0, 1])
 def test_granite_core_merge_fill_lag(request, merge_en):
     """TASK-006 store combining with the write data lagging the addresses, both parameter states (FUNC level)."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
@@ -709,24 +796,9 @@ async def _dfi_cmd_monitor(dut, counts):
                     counts["ap"] += 1
 
 
-# memory-controllers MC-045 (the record store, pumice_core's close-on-drain
-# pair: BANK_DRAIN_CLOSE_ARMED + PP_OPEN_DRAIN_ARM). A drained bank closes on
-# its last column only where the page policy's predictor has armed it, in page
-# mode 0 too, and a bank's first row switch is no evidence. So the one-switch
-# stimuli no longer show the unarmed drain AP (samerow / conflict mode 0, the
-# hybrid's known-conflict AP in conflict mode 4); "armed" (rows A, B, A, B, A,
-# B of one bank) shows mode 0 closing on drain once armed (AP 2) where
-# static_open does not (PRE 3, AP 0). Gap: modes 3 and 4 now read the same on
-# all three stimuli. Measured 2026-12-15.
-ARMED_WANT = {0: (4, 2, 2), 1: (4, 3, 0), 3: (4, 2, 2), 4: (4, 2, 2)}
-
-
 @cocotb.test(timeout_time=20000, timeout_unit="us")
 async def cocotb_test_granite_core_page_mode(dut):
-    """The four page modes told apart on three stimuli (2026-10-30; the
-    expectations moved with the record store, memory-controllers MC-045 --
-    see ARMED_WANT above: the table below is the FIFO store's, where mode 0
-    and the hybrid's known conflict closed on drain unarmed).
+    """The four page modes told apart on two stimuli (2026-10-30).
 
     STIM=samerow: two writes to one row of one bank, different columns, with the W data on
     the slow_producer profile so the second write's fill lands long after
@@ -763,9 +835,8 @@ async def cocotb_test_granite_core_page_mode(dut):
     Every count is exact, so an inert mode fails rather than passes."""
     mode = int(os.environ.get("PAGE_MODE", "0"))
     stim = os.environ.get("STIM", "samerow")
-    want = {"samerow": {0: (1, 0, 0), 1: (1, 0, 0), 3: (2, 1, 0), 4: (2, 1, 0)},
-            "conflict": {0: (2, 1, 0), 1: (2, 1, 0), 3: (2, 2, 0), 4: (2, 2, 0)},
-            "armed": ARMED_WANT}[stim][mode]
+    want = {"samerow": {0: (1, 0, 1), 1: (1, 0, 0), 3: (2, 1, 0), 4: (2, 1, 0)},
+            "conflict": {0: (2, 0, 2), 1: (2, 1, 0), 3: (2, 2, 0), 4: (2, 1, 1)}}[stim][mode]
     cocotb.start_soon(Clock(dut.aclk, _ACLK_NS, units='ns').start())
     cocotb.start_soon(Clock(dut.dfi_clk, _DFI_NS, units='ns').start())
     _idle(dut)
@@ -800,17 +871,12 @@ async def cocotb_test_granite_core_page_mode(dut):
     # row = addr >> 16, so +0x10000 is the same bank one row up (+0x2000 is
     # the NEXT BANK -- measured). The ACT check below proves the geometry.
     second = 0x4000 + (burst_bytes if stim == "samerow" else 0x10000)
-    n_wr = 6 if stim == "armed" else 2
-    # armed: rows A, B, A, B, A, B of one bank, back to back -- after the
-    # first switch the predictor has seen a short row followed by another
-    # row, and arms the bank's close-on-drain
-    addrs = [0x4000 + (k & 1) * 0x10000 for k in range(n_wr)] if stim == "armed" \
-        else [0x4000, second]
-    reqs = [(a, [rng.randrange(1 << DW) for _ in range(BL_WORDS)]) for a in addrs]
+    reqs = [(0x4000, [rng.randrange(1 << DW) for _ in range(BL_WORDS)]),
+            (second, [rng.randrange(1 << DW) for _ in range(BL_WORDS)])]
     await with_timeout(bfm.write_many(reqs, axid_fn=lambda k: k & 0xF), _PHASE_TIMEOUT_US, "us")
     for _ in range(2000):
         await RisingEdge(dut.dfi_clk)
-        if len(captured) >= n_wr * BL_WORDS:
+        if len(captured) >= 2 * BL_WORDS:
             break
     for _ in range(60):                           # the timeout PRE, if any, lands here
         await RisingEdge(dut.dfi_clk)
@@ -818,15 +884,15 @@ async def cocotb_test_granite_core_page_mode(dut):
                   stim, counts["act"], counts["pre"], counts["col"], counts["ap"],
                   counts.get("act_at"))
     acts = counts.get("act_at", [])
-    if stim in ("conflict", "armed"):
+    if stim == "conflict":
         assert len({b for b, _ in acts}) == 1 and len({r for _, r in acts}) == 2, \
-            f"{stim} stimulus must open two rows of one bank, saw {acts}"
-    assert counts["col"] == n_wr, f"expected {n_wr} column commands, saw {counts['col']}"
+            f"conflict stimulus must open two rows of one bank, saw {acts}"
+    assert counts["col"] == 2, f"expected 2 column commands, saw {counts['col']}"
     got = (counts["act"], counts["pre"], counts["ap"])
     assert got == want, f"page mode {mode}: (ACT, PRE, AP) = {got}, expected {want}"
 
 
-@pytest.mark.parametrize("stim", ["samerow", "conflict", "armed"])
+@pytest.mark.parametrize("stim", ["samerow", "conflict"])
 @pytest.mark.parametrize("page_mode", [0, 1, 3, 4])
 def test_granite_core_page_mode(request, page_mode, stim):
     """Page modes 0 / 1 / 3 / 4 told apart on the DFI command stream (FUNC level)."""
@@ -1053,17 +1119,20 @@ async def cocotb_test_granite_core_b_order(dut):
 
 
 async def _axi_b_pending_tracker(dut, stat):
-    """Passive: AW and B handshakes on the host port and the peak of their
-    difference (the record store has no 4-deep intake B FIFO to watch; the
-    peak outstanding count is the vacuity guard, as pumice's b_stall)."""
-    aw, b = 0, 0
+    """Passive: AW and B handshakes on the host port, the peak of their
+    difference, and the cycles the intake's B FIFO was FULL -- the condition
+    under which, before the fix, a store done was dropped on the floor."""
+    aw, b, full = 0, 0, 0
+    fifo_ready = dut.u_axi_plane.u_wr_intake.w_b_wr_ready
     while True:
         await RisingEdge(dut.aclk)
         if int(dut.s_axi_awvalid.value) and int(dut.s_axi_awready.value):
             aw += 1
         if int(dut.s_axi_bvalid.value) and int(dut.s_axi_bready.value):
             b += 1
-        stat["aw"], stat["b"] = aw, b
+        if int(fifo_ready.value) == 0:
+            full += 1
+        stat["aw"], stat["b"], stat["fifo_full_cycles"] = aw, b, full
         stat["max_pending"] = max(stat.get("max_pending", 0), aw - b)
 
 
@@ -1128,15 +1197,15 @@ async def cocotb_test_granite_core_b_stall(dut):
     for _ in range(50):
         await RisingEdge(dut.aclk)
     held = int(dut.u_dfi_plane.u_cmd.r_wr_held_cnt.value)
-    dut._log.info("BSTALL: %d AW, %d B, peak outstanding Bs %d, "
+    dut._log.info("BSTALL: %d AW, %d B, peak outstanding Bs %d, intake B FIFO full %d cycles, "
                   "WRITE held at the DFI head %d cycles, ids %s", stat["aw"], stat["b"],
-                  stat["max_pending"], held, b_ids)
+                  stat["max_pending"], stat["fifo_full_cycles"], held, b_ids)
     assert stat["aw"] == n and stat["b"] == n, \
         f"{stat['b']} B responses for {stat['aw']} accepted AWs ({n} issued)"
     assert sorted(b_ids) == sorted(ids), f"B ids {sorted(b_ids)} != AW ids {sorted(ids)}"
-    assert stat["max_pending"] > 4, \
-        (f"vacuity: at most {stat['max_pending']} Bs were ever outstanding; the 4-deep "
-         "B FIFO of the BUG-001 hole was never exceeded (raise B_STALL)")
+    assert stat["fifo_full_cycles"] > 0, \
+        ("vacuity: the intake's 4-deep B FIFO never filled, so the dropped-done hole was "
+         f"never reached (peak outstanding {stat['max_pending']}; raise B_STALL)")
     # the dense 24-write stream is also what showed the CDC write-data FIFO at its
     # full-depth equilibrium (granite_core DFI_WD_FIFO_EFF): the contract holds here
     _assert_no_held_write(dut)

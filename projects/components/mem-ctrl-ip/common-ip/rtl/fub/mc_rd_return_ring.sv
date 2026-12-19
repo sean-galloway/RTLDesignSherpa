@@ -74,7 +74,7 @@ module mc_rd_return_ring #(
     // order-FIFO word). 0 = the AR-order ring below, unchanged.
     parameter bit PER_ID         = 1'b0,
     parameter int AXI_ID_WIDTH   = 8,
-    parameter int META_W         = 3 + 8 + AXI_ID_WIDTH,
+    parameter int META_W         = 3 + 16 + AXI_ID_WIDTH,  // mc_rd_intake ORD_W ({agg, last, src, skip, len, id})
     parameter int AXI_DATA_WIDTH  = 64,
     parameter int AXI_BEATS_PER_BURST = 4,  // beats per DRAM burst
 

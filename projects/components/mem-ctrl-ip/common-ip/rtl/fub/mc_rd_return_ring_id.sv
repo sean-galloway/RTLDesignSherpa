@@ -64,7 +64,7 @@ module mc_rd_return_ring_id #(
     parameter int AXI_DATA_WIDTH      = 64,
     parameter int AXI_BEATS_PER_BURST = 4,
     parameter int AXI_ID_WIDTH        = 8,
-    parameter int META_W              = 3 + 8 + AXI_ID_WIDTH,   // mc_rd_intake ORD_W
+    parameter int META_W              = 3 + 16 + AXI_ID_WIDTH,  // mc_rd_intake ORD_W ({agg, last, src, skip, len, id})
     parameter int IW  = AXI_ID_WIDTH,
     parameter int DW  = AXI_DATA_WIDTH,
     parameter int TW  = $clog2(DEPTH),

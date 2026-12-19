@@ -62,7 +62,7 @@ module granite_char_uart_tb_top
     parameter int NUM_ENTRIES     = 16,  // the FPGA SKU since 2026-11-16 (8 before; MC-015)
     parameter int STORE_BACKEND   = 1,
     parameter bit DUAL_ISSUE      = 1'b1,// the pick core's row lane (TEST_DUAL; memory-controllers MC-014); the FPGA SKU since 2026-11-16
-    parameter int DIR_BATCH_MAX      = 0,     // 0 = no cap, GRANITE_DIR_BATCH_MAX since the record store (MC-045); the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
+    parameter int DIR_BATCH_MAX      = 255,   // GRANITE_DIR_BATCH_MAX (255 on the FIFO store; 0 only under the record store, 2026-12-15..18); the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,   // 0 = NUM_ENTRIES
     parameter bit HEAD2_EN        = 1'b1,// 0 = one head record per bank (FIFO store)
     parameter bit DFI_CDC_EN      = 1'b0,// the macro ties dfi_clk to mc_clk: no DFI crossing (board default)

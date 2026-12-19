@@ -220,7 +220,7 @@ module mc_axi4_plane #(
 
     // Return ring -> rd_intake drain nets (declared early for decl-order lint).
     logic                drain_valid, drain_ready, drain_last;
-    logic [3+8+IW-1:0]   drain_meta, w_ar_meta;   // RD_PER_ID: the intake's order-FIFO word, per read
+    logic [3+16+IW-1:0]  drain_meta, w_ar_meta;   // RD_PER_ID: the intake's order-FIFO word, per read
     logic [DW-1:0]       drain_data;
     logic [1:0]          drain_resp;
 

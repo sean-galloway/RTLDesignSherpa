@@ -336,9 +336,19 @@ module mc_wr_intake #(
     // Aligned traffic is bit-identical (the low bits are already zero). The
     // 64->128 dwidth converter is what produces unaligned beats here, by
     // turning one narrow host beat into a wide beat in its lane.
+    //
+    // And DOWN to the DRAM BURST (memory-controllers BUG-010, 2026-12-18):
+    // mc_wr_splitter's chopper presents a host burst's first sub-command at
+    // the host's start address, which may sit mid DRAM burst, and its W
+    // framing pads the beats in front of that start with zero-strobe filler.
+    // The column is therefore the burst base, and the padded sub-command is
+    // exactly one DRAM burst. Before, the column kept the start offset and the
+    // one burst straddled two (past a row end; into the wrong bank across a
+    // bank_lsb chunk). Burst-aligned starts are bit-identical.
     localparam int BEAT_BO = $clog2(DW / 8);
+    localparam int BUBO    = BEAT_BO + $clog2(AXI_BEATS_PER_BURST);
     logic [AW-1:0] w_map_addr_wr;
-    assign w_map_addr_wr = {w_head_addr[AW-1:BEAT_BO], {BEAT_BO{1'b0}}};
+    assign w_map_addr_wr = {w_head_addr[AW-1:BUBO], {BUBO{1'b0}}};
 
     logic w_map_ok;   // the decode of the AW-meta head is valid this cycle
     assign map_addr_o = w_map_addr_wr;

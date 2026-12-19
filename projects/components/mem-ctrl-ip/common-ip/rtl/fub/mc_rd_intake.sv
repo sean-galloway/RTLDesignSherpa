@@ -162,8 +162,8 @@ module mc_rd_intake #(
     input  logic [1:0]               dfi_rd_resp_i,
     // RD_PER_ID: the order-FIFO word {agg, last, src, len, id} of the read
     // being drained, and of the read being admitted (to the ring)
-    input  logic [3+8+AXI_ID_WIDTH-1:0] dfi_rd_meta_i,
-    output logic [3+8+AXI_ID_WIDTH-1:0] ar_push_meta_o,
+    input  logic [3+16+AXI_ID_WIDTH-1:0] dfi_rd_meta_i,   // {agg, last, src, skip, len, id}
+    output logic [3+16+AXI_ID_WIDTH-1:0] ar_push_meta_o,
 
     output logic                     busy_o,
 
@@ -268,10 +268,25 @@ module mc_rd_intake #(
     // Aligned traffic is bit-identical (the low bits are already zero). The
     // 64->128 dwidth converter is what produces unaligned beats here, by
     // turning one narrow host beat into a wide beat in its lane.
+    //
+    // And DOWN to the DRAM BURST (memory-controllers BUG-010, 2026-12-18):
+    // the chopper presents a host burst's first sub-command at the host's
+    // start, which may sit mid DRAM burst. The column is the burst base, and
+    // the beats in front of the start (w_skip, carried in the order word) are
+    // drained from the burst and dropped, as the beats past the request are.
+    // Before, the column kept the offset and one burst straddled two.
+    // Burst-aligned starts are bit-identical (w_skip = 0).
     localparam int BEAT_BO = $clog2(DW / 8);
+    localparam int BUBO    = BEAT_BO + $clog2(AXI_BEATS_PER_BURST);
     logic map_req_o_int;   // declared ahead of the mapper block that reads it
     logic [AW-1:0] w_map_addr_rd;
-    assign w_map_addr_rd = {fub_araddr[AW-1:BEAT_BO], {BEAT_BO{1'b0}}};
+    logic [7:0]    w_skip;            // AXI beats of the DRAM burst before the start
+    assign w_map_addr_rd = {fub_araddr[AW-1:BUBO], {BUBO{1'b0}}};
+    generate if (AXI_BEATS_PER_BURST > 1) begin : g_skip
+        assign w_skip = 8'(fub_araddr[BUBO-1:BEAT_BO]);
+    end else begin : g_no_skip
+        assign w_skip = 8'd0;
+    end endgenerate
 
     logic w_map_ok;   // the decode of the skid head is valid this cycle
     assign map_addr_o = w_map_addr_rd;
@@ -352,6 +367,7 @@ module mc_rd_intake #(
     logic [COL_WIDTH-1:0] r_s_col;
     logic [IW-1:0]        r_s_id;
     logic [7:0]           r_s_len;
+    logic [7:0]           r_s_skip;
     logic [3:0]           r_s_qos;
 
     logic w_hit, w_can_admit, w_admit, w_s_load;
@@ -359,8 +375,8 @@ module mc_rd_intake #(
 
     // Order-FIFO handshake, declared here because the admit condition below
     // depends on it (the FIFO itself is instantiated further down).
-    // ORD_W = {orig_agg, orig_last, source} + AxLEN + id.
-    localparam int ORD_W = 3 + 8 + IW;
+    // ORD_W = {orig_agg, orig_last, source} + skip + AxLEN + id.
+    localparam int ORD_W = 3 + 16 + IW;
     logic             w_ord_wr_valid, w_ord_wr_ready;
     logic [ORD_W-1:0] w_ord_wr_data;
     logic             w_ord_rd_valid, w_ord_rd_ready;
@@ -410,6 +426,7 @@ module mc_rd_intake #(
             r_s_col   <= '0;
             r_s_id    <= '0;
             r_s_len   <= '0;
+            r_s_skip  <= '0;
             r_s_qos   <= '0;
         end else if (w_s_load) begin
             // load wins over admit: admitting and reloading in the same cycle
@@ -421,6 +438,7 @@ module mc_rd_intake #(
             r_s_col   <= w_col;
             r_s_id    <= fub_arid;
             r_s_len   <= fub_arlen;
+            r_s_skip  <= w_skip;
             r_s_qos   <= fub_arqos;
         end else if (w_admit) begin
             r_s_valid <= 1'b0;
@@ -439,6 +457,7 @@ module mc_rd_intake #(
     assign map_req_stage_ok = 1'b1;   // the head is the stage; ready is not in the request
     assign r_s_rank = w_rank;  assign r_s_bank = w_bank;  assign r_s_row = w_row;
     assign r_s_col  = w_col;   assign r_s_id   = fub_arid; assign r_s_len = fub_arlen;
+    assign r_s_skip = w_skip;
     assign r_s_qos  = fub_arqos;
     assign snarf_probe_valid_o = 1'b0;
     assign snarf_probe_rank_o  = '0;
@@ -488,7 +507,7 @@ module mc_rd_intake #(
     // pop the sideband in lockstep with the order-FIFO write (fub_ar admit)
     assign w_side_rd_ready = w_ord_wr_valid;
     assign w_ord_wr_data  = {w_side_agg, w_side_last, w_hit /*SRC_SNARF=1*/,
-                             r_s_len, r_s_id};
+                             r_s_skip, r_s_len, r_s_id};
 
     // snarf accept = this AR was admitted as a snarf hit
     assign snarf_accept_o = w_admit && w_hit;
@@ -537,9 +556,9 @@ module mc_rd_intake #(
 
     logic          w_head_agg, w_head_last, w_head_src;
     logic [IW-1:0] w_head_id;
-    logic [7:0]    w_head_len;
+    logic [7:0]    w_head_len, w_head_skip;
     assign {w_head_agg, w_head_last, w_head_src,
-            w_head_len, w_head_id} = w_ord_rd_data;
+            w_head_skip, w_head_len, w_head_id} = w_ord_rd_data;
 
     // ---- source arbiter : select snarf/DFI by the order-FIFO head ----------
     logic          w_src_valid, w_src_last;
@@ -575,8 +594,12 @@ module mc_rd_intake #(
     // no room in the rd-data FIFO, so it must not wait on w_rd_wr_ready.
     logic       w_fwd_beat, w_sub_last;
     logic [7:0] r_fwd;                 // beats forwarded so far, this sub
-    assign w_fwd_beat = (r_fwd <= w_head_len);
-    assign w_sub_last = (r_fwd == w_head_len);
+    // The requested beats are [skip, skip + len] of the DRAM burst (skip is
+    // non-zero only on a host burst's first sub-command, BUG-010).
+    logic [8:0] w_fwd_end;
+    assign w_fwd_end  = 9'(w_head_skip) + 9'(w_head_len);
+    assign w_fwd_beat = (r_fwd >= w_head_skip) && (9'(r_fwd) <= w_fwd_end);
+    assign w_sub_last = (9'(r_fwd) == w_fwd_end);
 
     logic w_beat_fire;
     assign w_beat_fire   = w_ord_rd_valid && w_src_valid

@@ -61,7 +61,9 @@ module mc_axi_burst_chopper #(
     parameter int IW = AXI_ID_WIDTH,
     parameter int AW = AXI_ADDR_WIDTH,
     parameter int UW = AXI_USER_WIDTH,
-    parameter int AXI_BURST_BYTES = AXI_BEATS_PER_BURST * STRB_BYTES
+    parameter int AXI_BURST_BYTES = AXI_BEATS_PER_BURST * STRB_BYTES,
+    parameter int BEAT_BO = $clog2(STRB_BYTES),
+    parameter int BUBO    = BEAT_BO + $clog2(AXI_BEATS_PER_BURST)
 ) (
     input  logic              aclk,
     input  logic              aresetn,
@@ -129,12 +131,32 @@ module mc_axi_burst_chopper #(
     logic           w_last_sub;    // current sub is the final one of the command
     logic           w_sub_acc;
 
+    // A host start that is beat-aligned but not DRAM-burst-aligned
+    // (memory-controllers BUG-010, 2026-12-18): the first sub-command stays at
+    // the host's address (the intakes align its column down to the burst and
+    // frame the beats before the start out: the read drops them, the write
+    // splitter pads them with zero strobes), so it carries only the beats up
+    // to the burst's end, and every later sub-command steps from the burst
+    // base. Before, the stepping kept the offset and each sub-command
+    // straddled two DRAM bursts. w_skip = 0 for an aligned start: every
+    // aligned command is bit-identical.
+    logic [8:0]     w_skip;        // first sub only: beats of its burst before the start
+    logic [8:0]     w_room;        // beats from the start to the burst's end
+    logic [AW-1:0]  w_base;        // the current sub-command's burst base
     assign w_first = !r_active;
     assign w_total = {1'b0, fub_axlen} + 9'd1;
     assign w_rem   = w_first ? w_total : r_rem;
-    assign w_this  = (w_rem > 9'(AXI_BEATS_PER_BURST)) ? 9'(AXI_BEATS_PER_BURST) : w_rem;
     assign w_addr  = w_first ? fub_axaddr : r_addr;
-    assign w_last_sub = (w_rem <= 9'(AXI_BEATS_PER_BURST));
+    generate if (AXI_BEATS_PER_BURST > 1) begin : g_skip
+        assign w_skip = w_first ? 9'(fub_axaddr[BUBO-1:BEAT_BO]) : 9'd0;
+        assign w_base = {w_addr[AW-1:BUBO], {BUBO{1'b0}}};
+    end else begin : g_no_skip
+        assign w_skip = 9'd0;
+        assign w_base = w_addr;
+    end endgenerate
+    assign w_room  = 9'(AXI_BEATS_PER_BURST) - w_skip;
+    assign w_this  = (w_rem > w_room) ? w_room : w_rem;
+    assign w_last_sub = (w_rem <= w_room);
 
     assign m_axaddr   = w_addr;
     assign m_axlen    = (PAD_TO_CHUNK != 0) ? 8'(AXI_BEATS_PER_BURST - 1)
@@ -156,7 +178,7 @@ module mc_axi_burst_chopper #(
     // Aggregation sideband: agg=1 when the host command has >1 sub (on the first
     // sub that's total>CHUNK; on continuation subs it is by definition a split).
     // last=1 on the final sub. Single-sub command => agg=0, last=1.
-    assign m_ax_agg    = w_first ? (w_total > 9'(AXI_BEATS_PER_BURST)) : 1'b1;
+    assign m_ax_agg    = w_first ? !w_last_sub : 1'b1;
     assign m_ax_last   = w_last_sub;
     // Accept the host command as its first sub launches; hold ready low while a
     // command is still draining so the next one waits.
@@ -180,7 +202,7 @@ module mc_axi_burst_chopper #(
                 // (latch matters only on the transition out of the first sub).
                 r_active <= 1'b1;
                 r_rem    <= w_rem - w_this;
-                r_addr   <= w_addr + AW'(AXI_BURST_BYTES);
+                r_addr   <= w_base + AW'(AXI_BURST_BYTES);
                 if (w_first) begin
                     r_id     <= fub_axid;
                     r_size   <= fub_axsize;

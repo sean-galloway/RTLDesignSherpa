@@ -53,15 +53,11 @@ package granite_pkg;
     // 166 / 345 and the cap-on runs went 2048 reads, then 2048 writes.
     // ------------------------------------------------------------------
     //
-    // 0 (no cap) since the record store (memory-controllers MC-045,
-    // 2026-12-15): the adaptive direction switch (DIR_ADAPT) bounds a hold by
-    // the other side's starvation (SCHED_DIR_STARVE, 128 cycles) and its own
-    // drought, so the cap no longer guards against the 2048-run holds above;
-    // it only cut long read runs and flipped the row preference mid-stream.
-    // char perf suite, record store, multigen / concurrent col_major_bl8
-    // union MB/s against the FIFO-store build (cap 255): cap 255 -3.65% /
-    // -3.71%, 64 -23.6% / -17.9%, 16 -28.4% / -21.8%, 0 +1.49% / +1.94%.
-    parameter int GRANITE_DIR_BATCH_MAX = 0;
+    // 255 again with the per-bank FIFO store restored (2026-12-18, the Micro
+    // Architect reverting MC-045 on granite): the FIFO store's measured value.
+    // Under the record store (2026-12-15..18) it was 0, because the adaptive
+    // direction switch bounded a hold there; granite does not build that switch.
+    parameter int GRANITE_DIR_BATCH_MAX = 255;
 
     // ------------------------------------------------------------------
     // Fast read release (mc_scheduler_plane FAST_RD_RELEASE): a command

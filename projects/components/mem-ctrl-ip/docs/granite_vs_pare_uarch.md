@@ -6,7 +6,8 @@
 > - **PARE paper:** A. Green, N. Chatterjee, M. O'Connor, B. Keller,
 >   D. Nellans, B. Nikolic, "PARE: A Power and Area-Efficient Memory Controller
 >   for High-Bandwidth DRAM", MICRO 2026, local copy
->   [`references/PARE_Micro2026_Final.pdf`](../references/PARE_Micro2026_Final.pdf).
+>   `references/PARE_Micro2026_Final.pdf` (untracked: a third-party paper, not
+>   in the repository).
 >   Section and figure numbers below are the paper's.
 > - **granite:** `product-ip/granite-ddr2-lpddr2/`, the common-ip blocks it
 >   builds, and its tracker area
