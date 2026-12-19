@@ -123,6 +123,14 @@ package granite_pkg;
     // 2026-11-24 rule that power-up is the most generic setting), tuned by
     // SCHED_DIR_RP (wr_starve 512 / wr_burst 128 at reset).
     parameter bit GRANITE_SCHED_RD_PRIO = 1'b1;
+    // Close-page sibling hold (memory-controllers MC-034's AP_SIBLING_HOLD on the
+    // pick core; the Micro Architect's head-pair queues, 2026-12-18): a close-page
+    // auto-precharge is withheld while the bank queue's second entry (head2) is
+    // the same row as the column firing (the queue's stored same-row-behind
+    // bit), or the other direction's head hits that row. Without it every burst
+    // under close page carried AP and the next burst to the row paid ACT + tRCD
+    // (board sku75gfifo: close_page 0.340x pumice, bank_interleave 0.774x).
+    parameter bit GRANITE_AP_SIBLING_HOLD = 1'b1;
 
     // ------------------------------------------------------------------
     // RAS plane: ABSENT in this SKU (true bypass, reserved CSR decode

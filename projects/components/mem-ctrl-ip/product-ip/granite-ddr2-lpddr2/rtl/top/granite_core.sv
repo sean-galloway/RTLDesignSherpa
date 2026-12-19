@@ -928,6 +928,7 @@ module granite_core
         .HAS_MODE_REGISTER (1'b0),
         .MAINT_EXTRA_WIDTH(1),
         .CLOSE_ON_DRAIN(1'b1),
+        .BANK_AP_SIBLING_HOLD(GRANITE_AP_SIBLING_HOLD),   // head2 same row: hold the close-page AP
         .DUAL_ISSUE    (DUAL_ISSUE),
         .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0),
