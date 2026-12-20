@@ -1,7 +1,7 @@
 # ISSUE-006: N3 liveness: a snoop answer against a fabric that holds R behind the snoop is unproven
 
 **Priority:** P3
-**Status:** open -- the argument and its proofs are in (2026-12-19); close on the Micro Architect's word (recommended)
+**Status:** closed 2026-12-20 on the Micro Architect's word (resolved by proof; E-scale gap recorded)
 **Owner:** cache-ip
 
 Filed 2026-12-14 from ISSUE-005 (N3 ruling) and amber BUG-009.
@@ -76,3 +76,7 @@ Close as resolved: N3's liveness half rests on G-C (proven for amber, jet
 and jet-prime) plus onyx's existing liveness proofs, with the E-scale gap
 above recorded. Any future cache behind onyx must answer snoops with its
 own reads stalled; the `prove_rstall` task is the gate for that.
+
+## Closed (2026-12-20)
+
+Closed on the Micro Architect's word, on the recommendation above. No bug filed: the deadlock needs a cache that violates IHI0022E C6.6.1, and every house cache is proven not to. The E-scale gap stays recorded here, not tracked as an item.
