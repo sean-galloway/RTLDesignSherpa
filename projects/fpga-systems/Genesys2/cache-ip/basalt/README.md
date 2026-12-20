@@ -8,8 +8,8 @@ no-L2 side, so both sides run on one placement. It is rig (b)
 Nexys A7) moved to the Kintex-7, which has the room and the margin for the
 larger cache configurations.
 
-The system book: `docs/basalt_FPGA_System_v0.1.pdf` (sources in
-`docs/basalt_fpga_system/`). Method lives in the handbook, not here:
+The system book: `../docs/basalt_FPGA_System_v0.1.pdf`, in the cache-ip
+group docs (sources in `docs/basalt_fpga_system/`). Method lives in the handbook, not here:
 
 - [[uart-harness]], [[host-stack]] and [[sequences]] for the host program;
 - [[build-flows]] for the build, lint, smoke and false paths;
@@ -24,7 +24,7 @@ The system book: `docs/basalt_FPGA_System_v0.1.pdf` (sources in
 | `bin/` | `run_basalt_ab.py` (runner), `seq_gabbro_bringup.py` (`init`, `write_read` on gabbro's host), `basalt_env.py` (path setup, rig (b)'s API) |
 | `dv/` | `basalt_gabbro_tb_top` and `test_basalt_gabbro.py`: the board's sequences over the sim UART |
 | `build-gabbro/` | the bitstream: variables-only Makefile, `fpga/tcl/create_project.tcl` (sources gabbro's, adds the generics and `basalt_client.xdc`), symlinks to gabbro's `build_all.tcl` and XDCs, `results/` |
-| `docs/` | the system book and its generate script |
+| `docs/` | the system book sources and its generate script (the PDF/DOCX land in `../docs/`) |
 
 : Area layout
 

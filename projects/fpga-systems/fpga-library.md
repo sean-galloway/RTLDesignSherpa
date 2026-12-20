@@ -29,7 +29,7 @@ Latest revision of every PDF under `projects/fpga-systems/`.
 | Document | Rev | Size | Path |
 | --- | --- | --- | --- |
 | [FPGA_SYSTEMS_MAS_v1.1.pdf](docs/FPGA_SYSTEMS_MAS_v1.1.pdf) | v1.1 | 1.1 MB | `projects/fpga-systems/docs/` |
-| [basalt_FPGA_System_v0.1.pdf](Genesys2/cache-ip/basalt/docs/basalt_FPGA_System_v0.1.pdf) | v0.1 | 1.5 MB | `projects/fpga-systems/Genesys2/cache-ip/basalt/docs/` |
+| [basalt_FPGA_System_v0.1.pdf](Genesys2/cache-ip/docs/basalt_FPGA_System_v0.1.pdf) | v0.1 | 1.5 MB | `projects/fpga-systems/Genesys2/cache-ip/docs/` |
 | [RAPIDS_ByteCharacterizationReport_v0.12.pdf](Genesys2/dma-ip/rapids/reports/perf/RAPIDS_ByteCharacterizationReport_v0.12.pdf) | v0.12 | 1.6 MB | `projects/fpga-systems/Genesys2/dma-ip/rapids/reports/perf/` |
 | [RAPIDS_AXIS_System_v1.2.pdf](Genesys2/dma-ip/rapids_beats/docs/RAPIDS_AXIS_System_v1.2.pdf) | v1.2 | 728 KB | `projects/fpga-systems/Genesys2/dma-ip/rapids_beats/docs/` |
 | [RAPIDS_Characterization_Guide_v0.93.pdf](Genesys2/dma-ip/rapids_beats/docs/RAPIDS_Characterization_Guide_v0.93.pdf) | v0.93 | 778 KB | `projects/fpga-systems/Genesys2/dma-ip/rapids_beats/docs/` |
