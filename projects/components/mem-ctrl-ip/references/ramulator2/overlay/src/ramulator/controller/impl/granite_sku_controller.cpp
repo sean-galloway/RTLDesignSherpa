@@ -262,6 +262,10 @@ class GraniteSKUController : public ControllerBase {
   int m_wr_wait = 0;          // slots a write head has been queued with no write column
   bool m_dir_owns_rows = true;
   int m_lane = 3;
+  int m_lane_avoid_main = 0;    // PROBE (granite 2026-12-20): the lane's pick skips a bank the main lane owns, unless it is the only
+                                //   lane candidate. 0 = the RTL (no exclusion; the clash term blocks the fire and the lane re-picks);
+                                //   1 = the REGISTERED main winner's bank (r_win_pair, a flop); 2 = next slot's main winner (held,
+                                //   speculated or freshly picked: the select's cone, the exclusion the sys100 build cut for timing)
   int m_lane_idle = 0;          // MC-020: 0 = the lane fires beside a main column only (the RTL); 1 = also into a main slot
                                 //   with no command (the live idle-slot fire MC-014 cut); 2 = alone one slot after an idle
                                 //   main slot (a registered idle), the main's row winner yielding that slot
@@ -428,6 +432,7 @@ class GraniteSKUController : public ControllerBase {
     RAMULATOR_PARSE_PARAM(m_dir_owns_rows, bool, "dir_owns_rows").default_val(true);
     RAMULATOR_PARSE_PARAM(m_lane, int, "lane").default_val(3);
     RAMULATOR_PARSE_PARAM(m_lane_idle, int, "lane_idle").default_val(0);
+    RAMULATOR_PARSE_PARAM(m_lane_avoid_main, int, "lane_avoid_main").default_val(0);
     RAMULATOR_PARSE_PARAM(m_close_on_drain, bool, "close_on_drain").default_val(true);
     RAMULATOR_PARSE_PARAM(m_alternate, bool, "alternate").default_val(true);
     RAMULATOR_PARSE_PARAM(m_page_close, bool, "page_close").default_val(false);
@@ -1131,6 +1136,16 @@ class GraniteSKUController : public ControllerBase {
         if (m_cls[p] == CL_ACT) { act_set[p] = true; any_act = true; } else pre_set[p] = true;
       }
       lane_pick = rr_pick(any_act ? act_set : pre_set, rotor_eff);
+      // lane_avoid_main: next slot's main winner (held, speculated or picked) owns its bank; a lane command to it
+      // would only clash, so take another candidate of the same class when there is one
+      const int main_nxt = m_lane_avoid_main == 1 ? (W.vld ? W.pair : -1)
+                         : hold_next || spec.vld ? (W.vld ? W.pair : -1) : (pick_vld ? pick_pair : -1);
+      if (m_lane_avoid_main > 0 && lane_pick >= 0 && main_nxt >= 0 && bank_of(lane_pick) == bank_of(main_nxt)) {
+        std::vector<bool>& set = any_act ? act_set : pre_set;
+        std::vector<bool> alt = set;
+        for (int p = 0; p < np; p++) if (alt[p] && bank_of(p) == bank_of(main_nxt)) alt[p] = false;
+        if (any_of(alt)) lane_pick = rr_pick(alt, rotor_eff);
+      }
     }
 
     // ---- the lane's fire: beside this slot's column fire, never to the main winner's bank ----

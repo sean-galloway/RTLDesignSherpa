@@ -508,6 +508,7 @@ class ModelConfig:
                                        #   winner yielding that slot (MC-020's candidate form)
     close_on_drain: bool = True        # GraniteSKU: CLOSE_ON_DRAIN auto-precharge
     alternate: bool = True             # GraniteSKU: the row / column alternation of the select
+    lane_avoid_main: int = 0           # GraniteSKU PROBE: the lane's pick skips a main-owned bank -- 1 the registered winner, 2 next slot's
     ap_sibling_hold: bool = False      # GraniteSKU: mc_cmd_arb_bank AP_SIBLING_HOLD -- a close-page auto-precharge withheld while the
                                        #   column's queue has the same row behind it or the other direction's head hits the row
     mc_clk_mhz: float = 100.0          # the MC clock the cycle counts are scaled by (MB/s); the 75 MHz configs set 75
@@ -819,7 +820,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             admit_lag=cfg.admit_lag, pool_gate_lag=cfg.pool_gate_lag, cap_gate_lag=cfg.cap_gate_lag,
             dir_batch_max=cfg.dir_batch_max,
             dir_hold_idle=cfg.dir_hold_idle, dir_owns_rows=cfg.dir_owns_rows, lane=cfg.lane, lane_idle=cfg.lane_idle,
-            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold,
+            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold, lane_avoid_main=cfg.lane_avoid_main,
             page_mode=cfg.page_mode, tr_init=cfg.tr_init,
             peek_depth=cfg.peek_depth, req_bank_timing=cfg.req_bank_timing,
             pick_la=cfg.pick_la, rank_ok_lag=cfg.rank_ok_lag, ap_act_la=cfg.ap_act_la, ap_stale=cfg.ap_stale,
