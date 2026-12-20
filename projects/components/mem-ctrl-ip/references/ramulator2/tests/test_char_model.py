@@ -745,3 +745,17 @@ def test_contended_write_rate_is_measured_while_the_reads_hold_the_bus():
     assert (cm.CONFIGS["granite_sku100"].wr_starve, cm.CONFIGS["granite_sku100"].wr_burst) == (512, 128)
     assert 120 < float(reset["wr_bw_rd_live_mb_s"]) < 160, reset["wr_bw_rd_live_mb_s"]
     assert float(wide["wr_bw_rd_live_mb_s"]) > float(sym["wr_bw_mb_s"]), wide["wr_bw_rd_live_mb_s"]
+
+
+def test_cell_tuned_follows_the_host_table():
+    """The model runs a board cell under the setting the board host programs for it (cell_tuning, the Micro
+    Architect 2026-12-20): read priority on the window mixed cells, the reset register everywhere else."""
+    mixed = next(s for s in cm.WINDOWS if s.name == "mixed_bl8")
+    inc = next(s for s in cm.EVERY if s.family == "incremental")
+    for name in ("granite_sku75_sibhold", "granite_sku75_open_sibhold", "granite_sku75_close_sibhold"):
+        cfg, tune = cm.cell_tuned(cm.CONFIGS[name], mixed)
+        assert tune is not None and (cfg.dir_mode, cfg.wr_burst, cfg.wr_starve) == (1, 32, 1024)
+        assert cfg.name == name
+        assert cm.cell_tuned(cm.CONFIGS[name], inc) == (cm.CONFIGS[name], None)
+    # bank_interleave has no window cells on the board: no entry
+    assert cm.cell_tuned(cm.CONFIGS["granite_sku75_bi_sibhold"], mixed)[1] is None

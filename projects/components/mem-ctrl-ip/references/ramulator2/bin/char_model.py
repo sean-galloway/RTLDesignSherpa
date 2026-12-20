@@ -133,6 +133,11 @@ REPO_ROOT = _repo_root()
 VENDOR_PY = os.path.join(REPO_ROOT, "vendor", "ramulator2", "python")
 if VENDOR_PY not in sys.path:
     sys.path.insert(0, VENDOR_PY)
+# the board host, for its per-cell direction-register table (cell_tuning: one table, the host's)
+BOARD_HOST = os.path.join(REPO_ROOT, "projects", "fpga-systems", "NexysA7", "mem-ctrl-ip-ddr2", "build-perf", "host")
+if BOARD_HOST not in sys.path:
+    sys.path.append(BOARD_HOST)
+import cell_tuning  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Geometry (pumice_char.Geometry defaults) and the board's injection shape
@@ -1005,8 +1010,24 @@ def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd
     return row
 
 
+def cell_tuned(cfg: ModelConfig, sc: Scenario) -> Tuple[ModelConfig, Optional["cell_tuning.DirTune"]]:
+    """The config a board cell actually runs under. Power-up is the symmetric direction register; the board host
+    programs read priority on the cells cell_tuning names (the Micro Architect 2026-12-20: each cell at its best
+    setting). The model's sequential and window scenarios are the host's "seq" shape, its config the board preset
+    BOARD_PRESET_OF maps it to. Only the 75 MHz board configs are tuned; the rest are left as they are."""
+    # the table was measured at the board point the host programs it on, 75 MHz (the RTL perf A/B at the SKU75
+    # timings); the 100 MHz configs are an earlier board point and keep the register they were calibrated on
+    tuned_point = cfg.controller == "GraniteSKU" and cfg.name.startswith("granite_sku75")
+    presets = BOARD_PRESET_OF.get(cfg.name) if tuned_point else None
+    tune = cell_tuning.lookup("granite", "seq", f"{presets[0]}/{sc.name}") if presets else None
+    if tune is None:
+        return cfg, None
+    return replace(cfg, dir_mode=1, wr_burst=tune.wr_burst, wr_starve=tune.wr_starve), tune
+
+
 def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     t0 = time.time()
+    cfg, tune = cell_tuned(cfg, sc)
     _MC_MHZ[0] = cfg.mc_clk_mhz
     w_walks, r_walks = injector_walks(sc)
     per_dir_bytes = sum(len(w) for w in w_walks) * sc.burst_bytes
@@ -1058,6 +1079,8 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     if go:
         notes.append(f"GO offset {go} ticks against the refresh phase")
     row["elapsed_s"] = round(time.time() - t0, 1)
+    if tune is not None:
+        notes.append(f"cell tune: {tune.tag}")
     row["notes"] = "; ".join(notes)
     return row
 

@@ -84,6 +84,7 @@ from ddr2_char import DDR2CharDriver
 # this module lazily (in main), so there is no import cycle.
 from pumice_master import ensure_leveled, wait_engine
 import half_burst_family as hbf
+import cell_tuning                       # per-cell direction-register tuning (the Micro Architect 2026-12-20)
 import perf_mixed_family as pmf          # the window families' program builders (mixed / row_thrash / random)
 
 # Shared bench leveling cache (bitslip/tap eye), refreshed by any re-level.
@@ -2518,11 +2519,21 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
     recs: List[CharRecord] = []
     total = len(cells)
     i = 0
-    for cfg, sc in cells:
+    shape = cell_tuning.shape_of(concurrent)
+    controller = getattr(drv, "controller", None)
+    for cfg0, sc in cells:
         if True:
             i += 1
             if progress:
-                progress(f"{cfg.name}/{sc.name}", i, total)
+                progress(f"{cfg0.name}/{sc.name}", i, total)
+            # Power-up stays the generic setting; each cell runs the best
+            # direction register for it (cell_tuning). The config keeps its
+            # name, so a cell compares with its earlier runs; the record's
+            # notes say which setting it ran.
+            tune = cell_tuning.lookup(controller, shape, f"{cfg0.name}/{sc.name}")
+            cfg = (replace(cfg0, read_priority=True, wr_burst=tune.wr_burst,
+                           wr_starve=tune.wr_starve) if tune else cfg0)
+            n_before = len(recs)
             if hbf.is_half_family(sc.family):
                 recs.append(measure_half_burst(drv, sc, cfg=cfg, geom=geom,
                                                base_addr=base_addr, clk_mhz=clk_mhz,
@@ -2548,6 +2559,8 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
                 recs.append(measure(drv, sc, cfg=cfg, geom=geom,
                                    base_addr=base_addr, clk_mhz=clk_mhz,
                                    timeout_s=timeout_s))
+            if tune and len(recs) > n_before:
+                recs[-1] = replace(recs[-1], notes=recs[-1].notes + (f"cell tune: {tune.tag}",))
     return recs
 
 

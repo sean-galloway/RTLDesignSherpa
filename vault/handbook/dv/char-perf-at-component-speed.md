@@ -108,5 +108,31 @@ Against the UART proxy, whose launches fall at arbitrary refresh phases, the
 short half_* cells sit one refresh apart in either direction; the proxy flips
 the same way between `defaults` and `open_page`, which are identical configs.
 
+## Each cell at its best setting (the Micro Architect, 2026-12-20)
+
+"Follow the 11-24 rule. For each cell, use the best settings for it." When a
+runtime mode wins some cells and loses others, the controller's reset stays
+the most generic setting and the host programs the winning setting cell by
+cell. Granite's read-priority direction register was the first case. It
+raised the mixed and concurrent cells by x1.07 to x1.15, lowered six multigen
+cells by 2 to 4 %, and raised the worst write latency three- to six-fold. No
+single reset value was right for every cell.
+
+- The table is `build-perf/host/cell_tuning.py`. It is keyed by shape (`seq`,
+  or `<n_wr>x<n_rd>` for a concurrent run) and by `"<config>/<scenario>"`.
+  `pumice_char.run_matrix` applies it, so the sim perf suite and the board
+  run the same program.
+- A cell keeps its config name, so it still compares with its earlier runs.
+  Its record notes carry `cell tune: ...`.
+- `TEST_CELL_TUNE=0` runs every cell at the power-on register, which is the
+  A/B against the table. A whole-run override (`TEST_READ_PRIORITY`,
+  `TEST_WR_BURST`, `TEST_WR_STARVE`) also disables the table.
+- The Ramulator2 model reads the same table (`char_model.cell_tuned`, on the
+  `granite_sku75*` configs), so a board compare prices the setting the board
+  actually ran.
+- To add a mode: price it in the model first ([[dram-cycle-model]]), run the
+  RTL perf suite once per setting, and enter each cell whose union MB/s beats
+  the power-on register by more than 0.5 %.
+
 Related: [[seeds-and-determinism]], [[measure-over-the-window]],
 [[running-regressions]], [[bfm-usage]].
