@@ -708,12 +708,16 @@ CONFIGS.update({c.name: c for c in [
 ]})
 
 # ---- the 75 MHz board point (2026-12-19): granite as it is built now --------------------------------------
-# The board's char runs since 2026-11-07 are at sys 75 MHz (CK 150), and granite since then carries the
-# read-priority direction register by default (GRANITE_SCHED_RD_PRIO 1 -> dir_mode 1). The four board presets
-# again, and each with the pick core's AP_SIBLING_HOLD (the granite option-A step 1 question, 2026-12-19).
-SKU75 = replace(SKU, name="granite_sku75", timing_preset="DDR2_GRANITE_SKU75_PX", mc_clk_mhz=75.0, dir_mode=1,
-                note="the SKU at the 75 MHz board point (DDR2_GRANITE_SKU75_PX) with the read-priority register: "
-                     "the board's `defaults` preset as granite is built since 2026-12-18 (959490acf)")
+# The board's char runs since 2026-11-07 are at sys 75 MHz (CK 150). Granite builds the read-priority direction
+# register (GRANITE_SCHED_RD_PRIO 1) but selects it at run time (SCHED_POLICY.dir_mode, reset 0 = the symmetric
+# register), and the board host leaves the reset value: dir_mode 0. (Until 2026-12-20 this config set dir_mode 1;
+# the every suite is single-direction and could not tell, windows mixed_bl8 could: board 201 / 201, the symmetric
+# model 202 / 205, read priority 219 / 312.) The four board presets again, and each with the pick core's
+# AP_SIBLING_HOLD (the granite option-A step 1 question, 2026-12-19).
+SKU75 = replace(SKU, name="granite_sku75", timing_preset="DDR2_GRANITE_SKU75_PX", mc_clk_mhz=75.0, dir_mode=0,
+                note="the SKU at the 75 MHz board point (DDR2_GRANITE_SKU75_PX), the symmetric direction register "
+                     "(SCHED_POLICY.dir_mode at reset): the board's `defaults` preset as granite is built since "
+                     "2026-12-18 (959490acf)")
 _SKU75_PRESETS = [
     SKU75,
     replace(SKU75, name="granite_sku75_bi", addr_map="bank_interleave", page_close=True, page_mode=0,
