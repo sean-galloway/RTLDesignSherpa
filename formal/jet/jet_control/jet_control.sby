@@ -46,6 +46,18 @@ cover_ku
 # The replay-window term itself never decides at MSHR_COUNT=WAYS=2; see
 # ../jet_control_m3 for the 3-entry variant.
 # --- BUG-013 recheck (end) ---
+# --- common-ip BUG-003 recheck (2026-12-21) ---
+# as_sn_type widened to 6 (DVM); ap_wb_no_drain_in_svc exempts a DVM grant;
+# new cover cp_dvm_drain. prove / cover on the cbf5b4b55 flat; the rest on the
+# 34a5ad680 flat, checked equivalent.
+#   prove     TIMEOUT, clean through step 56   (depth 64, 3 h box)
+#   cover     PASS, all 28 covers reached
+#   prove-live TIMEOUT, clean through step 146 (3 h box)
+#   prove_rstall PASS, depth 140
+#   cover_ku  no cp_ku_bad reached through step 79; cp_ku_ack at step 68
+# Mutant: grant-cycle drain hold removed -- ap_wb_no_drain_in_svc fails at
+# step 45.
+# --- common-ip BUG-003 recheck (end) ---
 # Safety BMC depth 64: the deepest safety violation path is the
 # claim-vs-upgrade / dup-claim family (an S line must be installed by a
 # real RNSD fill before an upgrade accept can collide with a claim):

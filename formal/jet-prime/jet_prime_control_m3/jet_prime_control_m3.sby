@@ -19,6 +19,11 @@ bmc
 #          equivalent, for the reason recorded in ../../jet/jet_control_m3:
 #          the upgrade's set never holds WAYS claims during a replay.
 #          The BUG-013 L1 change is defensive.
+# common-ip BUG-003 recheck (2026-12-21; bmc on the cbf5b4b55 flat, 3 h box;
+# cover on the equivalent 34a5ad680 flat, 2 h box):
+#   bmc    TIMEOUT, clean through step 44
+#   cover  TIMEOUT: set_full_free step 21, own_full step 39, cp_b13_window
+#          unreached through step 51
 cover: mode cover
 cover: depth 72
 bmc: mode bmc

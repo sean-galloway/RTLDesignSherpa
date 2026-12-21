@@ -47,6 +47,18 @@ cover_ku
 # The replay-window term itself never decides at MSHR_COUNT=WAYS=2; see
 # ../jet_prime_control_m3 for the 3-entry variant.
 # --- BUG-013 recheck (end) ---
+# --- common-ip BUG-003 recheck (2026-12-21) ---
+# as_sn_type widened to 6 (DVM); ap_wb_no_drain_in_svc exempts a DVM grant;
+# new cover cp_dvm_drain. prove / cover on the cbf5b4b55 flat; the rest on the
+# 34a5ad680 flat, checked equivalent.
+#   prove     TIMEOUT, clean through step 49   (depth 64, 3 h box)
+#   cover     PASS, all 28 covers reached
+#   prove-live TIMEOUT, clean through step 91 (3 h box)
+#   prove_rstall PASS, depth 112
+#   cover_ku  no cp_ku_bad reached through step 72 (stopped there); cp_ku_ack at step 51
+# Mutant: grant-cycle drain hold removed -- ap_wb_no_drain_in_svc fails at
+# step 41.
+# --- common-ip BUG-003 recheck (end) ---
 # --- BUG-006 rerun (2026-12-02) ---
 # jet_prime_control's hit decodes now skip claimed ways (jet-prime BUG-006),
 # and this harness's independent answer-source model skips them too. Rerun

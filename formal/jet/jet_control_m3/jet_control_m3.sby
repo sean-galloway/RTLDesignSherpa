@@ -22,6 +22,11 @@ bmc
 #          upgrade's way while r_upgr_valid holds (through the replay), so
 #          the upgrade's set never holds WAYS claims during a replay and
 #          set_full on it is impossible.  The BUG-013 L1 change is defensive.
+# common-ip BUG-003 recheck (2026-12-21; bmc on the cbf5b4b55 flat, 3 h box;
+# cover on the equivalent 34a5ad680 flat, 2 h box):
+#   bmc    TIMEOUT, clean through step 53
+#   cover  TIMEOUT: set_full_free step 21, own_full step 43, cp_b13_window
+#          unreached through step 66
 cover: mode cover
 cover: depth 72
 bmc: mode bmc
