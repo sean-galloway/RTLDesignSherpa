@@ -183,7 +183,7 @@ Run gating (`init_done`, `memtype == LPDDR2`) and JEDEC command packing live in 
 
 ### Granite
 
-`granite_core` instantiates the plane as `u_train_plane` with the same parameters and the same `demand_i` term as pumice (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:942-985`); the two DDR2 cores wire it identically.
+`granite_core` instantiates the plane as `u_train_plane` with the same parameters and the same `demand_i` term as pumice (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1116-1159`); the two DDR2 cores wire it identically.
 
 ## ZQ placement as a maintenance client
 

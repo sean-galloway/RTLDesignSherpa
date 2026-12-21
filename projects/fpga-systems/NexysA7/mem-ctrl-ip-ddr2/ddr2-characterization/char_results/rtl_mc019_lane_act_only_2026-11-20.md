@@ -1,5 +1,7 @@
 # RTL measured, not landed: the row lane carrying ACT only (memory-controllers MC-019), 2026-11-20
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 MC-019 proposed dropping the PRE class from the pick core's row lane
 (`mc_bank_pick.sv`, the DUAL_ISSUE lane of MC-014) on the SKU model's word: a
 lane carrying ACT or PRE and one carrying ACT only gave the same MB/s on all 29

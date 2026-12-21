@@ -37,10 +37,10 @@
 {\LARGE\bfseries DDR2/LPDDR2 Characterization\par}
 \vspace{1cm}
 
-{\Large\bfseries Nexys A7 Project Guide 0.90\par}
+{\Large\bfseries Nexys A7 Project Guide 1.00\par}
 \vspace{2cm}
 
-{\large July 2026\par}
+{\large December 20, 2026\par}
 
 \vfill
 \end{titlepage}

@@ -70,8 +70,13 @@ memtype config and timing docs.
   diorite): realistic SKUs configured from the common stack, one per
   generation. A product is a configuration, not a new RTL tree — see
   [common_has ch5.2](common-ip/docs/common_has/ch05_lineup/02_products_and_research.md).
-  Scaffolded 2026-10-11; nothing built yet — granite (the v2
-  bypass-validation testbed off pumice) is the candidate first build.
+  Scaffolded 2026-10-11. granite (DDR2, Nexys A7) and gabbro (DDR3,
+  Genesys2) are built and board-characterized; both run the per-bank FIFO
+  store (`mc_axi4_plane` + `mc_bank_fifo_store`; granite returned to it on
+  2026-12-18 after the MC-045 record-store build). diorite is not built.
+  Current granite figures (7,982 LUT / 5,715 FF at 75 MHz; 0.995x pumice's
+  board geomean):
+  [`compare_three_way_2026-12-20.md`](../../fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md).
 
 Shared family design and doctrine — the `mem_ctrl_pkg` shared-core design,
 the family doctrine, the DFI boundary lineage, and the JEDEC generation

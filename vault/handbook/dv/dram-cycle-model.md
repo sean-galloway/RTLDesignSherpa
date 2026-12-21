@@ -84,8 +84,8 @@ rounded up to 2 CK, the granularity of the RTL's MC-cycle timers.
 ## The slot, measured (2026-11-12)
 
 The model named the slot; the RTL sim confirmed it without building anything.
-The row lane could not be tried on granite (its store forces the bank-pick
-core, which has no lane), so the granite perf proxy's command trace was
+The row lane could not be tried on granite (its per-bank FIFO store forces the
+bank-pick core, which had no lane then), so the granite perf proxy's command trace was
 repointed at the scheduler plane's `evt_*` strobes and made to report **slot
 occupancy**, the fraction of MC cycles with a fire per 1024-cycle bin. On
 `col_major_interleaved` and `row_thrash` the plane fires in 97 % of cycles and
@@ -1059,3 +1059,8 @@ direction-cells within 5 % of the model's ratio, all within 10 %), no cell
 worse, and it showed the gain on the half-burst profiles the model cannot run.
 Granite with the hold lands on pumice's measured board numbers in both
 presets, so the model also said the hold is the whole of that gap.
+The board confirmed it (`sku75celltune`, 2026-12-20, 285 cells, 0
+mismatched): granite / pumice geomean 1.000 on close_page and 0.958 on
+bank_interleave (from 0.340 and 0.774 before the hold), 0.995 over all 285
+cells
+(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`).

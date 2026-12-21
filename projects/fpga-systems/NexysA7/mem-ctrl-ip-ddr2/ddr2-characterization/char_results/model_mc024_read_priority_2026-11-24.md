@@ -1,5 +1,7 @@
 # MC-024: the read-priority direction register, priced in the SKU model
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 > memory-controllers MC-024, 2026-11-24. The Micro Architect's "design a read-priority
 > direction register" (the third option ISSUE-005 left open). Priced in the
 > GraniteSKU model (`granite_sku_controller.cpp`, `dir_mode 1`; the

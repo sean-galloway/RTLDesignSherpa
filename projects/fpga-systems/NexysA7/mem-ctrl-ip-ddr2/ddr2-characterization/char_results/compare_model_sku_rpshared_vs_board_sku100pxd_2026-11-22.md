@@ -1,5 +1,7 @@
 # The SKU model beside the board: granite sku100pxd_2026-11-22
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 Cells are write / read MB/s at 100 MHz (bandwidth = bytes over first-beat-in to last-response-out);
 delta = (model - board) / board per direction, and the cell is IN when both directions land within
 the family's tolerance. `mixed` compares the union (both directions' bytes over the longer window).

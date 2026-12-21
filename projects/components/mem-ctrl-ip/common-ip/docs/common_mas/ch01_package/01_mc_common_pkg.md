@@ -189,7 +189,7 @@ The three rock packages still exist, but their contents are now thin.
 | `andesite_pkg` | import/export shim for `mc_common_pkg` only | `research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_pkg.sv:30-34` |
 | `pumice_pkg` | import/export shim plus `addr_map_scheme_e` and `odt_rule_e` | `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_pkg.sv:28-61` |
 
-The two product packages, `granite_pkg` and `gabbro_pkg`, are not shims: each is the single place its SKU's structural choices live (store depths, scheduler and AXI knobs, board geometry; `product-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:16-147`, `product-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:24-114`). Neither re-exports `mc_common_pkg`; the product cores import both packages (`granite_core.sv:38-39`, `gabbro_core.sv:53-54`).
+The two product packages, `granite_pkg` and `gabbro_pkg`, are not shims: each is the single place its SKU's structural choices live (store depths, scheduler and AXI knobs, board geometry; `product-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:16-154`, `product-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:24-114`). Neither re-exports `mc_common_pkg`; the product cores import both packages (`granite_core.sv:38-39`, `gabbro_core.sv:53-54`).
 
 `addr_map_scheme_e` is retained only because retired macro/OLD modules still reference the type in regression sentinels (`pumice_pkg.sv:36-47`). `odt_rule_e` is pumice-specific ODT rule select (`pumice_pkg.sv:49-59`).
 

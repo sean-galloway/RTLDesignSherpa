@@ -1,5 +1,7 @@
 # ISSUE-007: the bank_interleave per-pass levels are cadence modes the stream locks into after a refresh -- the proxy has them, the model does not
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 > memory-controllers ISSUE-007, 2026-11-23. The Micro Architect's "work on this". Steps 1 and 2
 > of the issue's "what settles it": the SKU model's GO swept against its refresh
 > phase, then the proxy (`test_granite_char_perf`, 100 MHz, `TEST_DUAL=1`, the

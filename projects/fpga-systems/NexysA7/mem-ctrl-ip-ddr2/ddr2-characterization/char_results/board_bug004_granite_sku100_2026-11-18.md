@@ -1,5 +1,7 @@
 # Board: the granite SKU at 100 MHz with the global timers exact (memory-controllers BUG-004), 2026-11-18
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 Nexys A7-100T (JTAG serial 210292BFA3EE), `GRANITE_SYS_100=1 make bitstream` on the
 BUG-004 RTL (`fpga/bitstream/ddr2_char_granite_sku100_bug004_2026-11-18.bit`,
 WNS +0.029 ns under the 0.2 ns clock-uncertainty budget, 0 failing endpoints,

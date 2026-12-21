@@ -1,5 +1,7 @@
 # Granite's row lane on the Nexys A7 at 100 MHz: five builds to a design point, then the board (memory-controllers MC-014 board half, 2026-11-12)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The sim half (`sim_mc014_granite_row_lane_2026-11-12.md`) built the lane and
 put granite's bank-parallel miss reads within 1 percent of the model's ideal.
 This is the board half: the sys100 FPGA SKU with `DUAL_ISSUE` built

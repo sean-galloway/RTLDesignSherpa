@@ -83,10 +83,13 @@ The family runs two lines off the same common core:
 
 granite was planned as the **bypass-validation testbed**: storage in a lite
 configuration and the RAS plane bypassed, the cheapest full proof that the
-common core works without its optional planes. It now ships the record
-store, the same store as pumice (MC-045), so of that plan only the RAS
-bypass remains, and it holds for every controller: none instantiates the
-RAS plane (Ch 5.2).
+common core works without its optional planes. It builds no
+`mc_storage_plane`: its entries live in the per-bank FIFO store
+(`mc_bank_fifo_store`) behind `mc_axi4_plane`, the store gabbro also
+builds. From 2026-12-15 to 2026-12-18 granite ran on pumice's record store
+(MC-045); the Micro Architect reverted that on 2026-12-18, and the record
+store is pumice's alone. The RAS bypass holds for every controller: none
+instantiates the RAS plane (Ch 5.2).
 
 ## What this book binds
 

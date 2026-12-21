@@ -33,14 +33,14 @@ The storage plane is one of four stores in the family. Each presents the same pl
 
 | Store | Blocks | Built by |
 |---|---|---|
-| Record store | `mc_axi4_rec_plane` (chapter 12): record CAMs, `mc_bank_head_records` with `RECORD` | pumice since memory-controllers MC-043 (2026-12-12); granite since MC-045 (2026-12-15) |
-| Per-bank FIFO store | `mc_bank_fifo_store` (its own head registers; queues `mc_bank_queue` or `gaxi_age_fifo_sync`) beside `mc_axi4_plane` | gabbro, `STORE_BACKEND = 1` (the default), until MC-046 |
-| Entry store | `mc_xddr2_entry_store` + two `mc_bank_head_records` beside `mc_axi4_plane` | gabbro, `STORE_BACKEND = 0` |
+| Record store | `mc_axi4_rec_plane` (chapter 12): record CAMs, `mc_bank_head_records` with `RECORD` | pumice since memory-controllers MC-043 (2026-12-12); granite built it from MC-045 (2026-12-15) until the Micro Architect reverted it on 2026-12-18 |
+| Per-bank FIFO store | `mc_bank_fifo_store` (its own head registers; queues `mc_bank_queue` or `gaxi_age_fifo_sync`) beside `mc_axi4_plane` | granite and gabbro, `STORE_BACKEND = 1` (the default of both); gabbro stays on it (2026-12-20, MC-046 not taken) |
+| Entry store | `mc_xddr2_entry_store` + two `mc_bank_head_records` beside `mc_axi4_plane` | granite and gabbro, `STORE_BACKEND = 0` (the A/B build) |
 | Pooled CAM store / head-record CAM store / per-bank CAM store | `mc_storage_plane` (`mc_wr_data_cam`, `mc_rd_cmd_cam`, two `mc_bank_head_records`) | scoria, andesite |
 
-: Storage backends by product (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:697-960`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:757`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:561`)
+: Storage backends by product (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:599-861`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:697-960`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:757`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:561`)
 
-gabbro instantiates its store directly in its core, not through `mc_storage_plane`; pumice and granite build neither `mc_storage_plane` nor `mc_axi4_plane`.
+granite and gabbro instantiate their store directly in the core, not through `mc_storage_plane`; pumice builds neither `mc_storage_plane` nor `mc_axi4_plane`.
 
 ### Figure 3.1: `mc_storage_plane` internal block diagram
 
@@ -218,7 +218,7 @@ Commit is rate-matched: `WR_DRAIN_AHEAD = 2` bounds how far the command stream c
 
 `mc_bank_head_records` is the storage-to-scheduler contract. From a backend's per-entry vectors (`sch_valid`, `sch_pend`, `sch_bank`, `sch_row`, the insert-time age matrix `sch_older`, `sch_age_exceed`) it finds, per bank, the oldest schedulable entry (`head`) and the one behind it (`head2`), and registers both as `mc_head_rec_t` (chapter 1, section 1.3.1). The scheduler plane sees only these flops: no array view, no pointer-indexed read and no state of another plane crosses the boundary combinationally (`fub/mc_bank_head_records.sv:7-20`). The record's `hit` flag is classified here against the scheduler's registered row image, one cycle stale by contract, which keeps the row compare off the scheduler's fire cone.
 
-When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with `BANK_CAM_DEPTH > 0`), three optional parameters turn the records into the **head-record CAM store**: exact records (`HEAD_EXACT`), CAM lookup lanes (`CAM_LOOKUP`) and per-bank counts (`BANK_CNT`). The per-bank FIFO store (`mc_bank_fifo_store`, gabbro; granite until MC-045) carries its own head registers and builds none of them; it `$error`s on a non-zero `CAM_LOOKUP` because it has no CAM to look up (`fub/mc_bank_fifo_store.sv:182-186`, `:307`).
+When the backend is a CAM (the pooled CAM store, or the per-bank CAM store with `BANK_CAM_DEPTH > 0`), three optional parameters turn the records into the **head-record CAM store**: exact records (`HEAD_EXACT`), CAM lookup lanes (`CAM_LOOKUP`) and per-bank counts (`BANK_CNT`). The per-bank FIFO store (`mc_bank_fifo_store`, granite and gabbro) carries its own head registers and builds none of them; it `$error`s on a non-zero `CAM_LOOKUP` because it has no CAM to look up (`fub/mc_bank_fifo_store.sv:182-186`, `:307`).
 
 ### Figure 3.2: The head-record CAM store (`mc_bank_head_records` on a pooled CAM)
 
@@ -324,19 +324,19 @@ The consumer re-qualifies the lane's entry at issue against the live bank timers
 
 `mc_head_rec_store` is not an RTL module. It names the verification of the head-record CAM store as a unit: the macro test `common-ip/dv/tests/macro/test_mc_head_rec_store.py` on `common-ip/dv/rtl/mc_head_rec_store_tb_top.sv` (both CAMs and both record instances, the `HEAD_EXACT` records checked cycle for cycle against a per-bank re-rank), and the formal proof `formal/mc_common/mc_head_rec_store/` (prove, bmc and cover pass on the current RTL).
 
-## `mc_bank_fifo_store` — the per-bank FIFO store (gabbro)
+## `mc_bank_fifo_store` — the per-bank FIFO store (granite, gabbro)
 
-**File:** `fub/mc_bank_fifo_store.sv`. Built by gabbro with `STORE_BACKEND = 1`, its default (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:700-816`); granite built it until it moved to the record store (MC-045). It pairs only with `SCHED_CORE = BANK_PICK` (gabbro_core `$error`s otherwise), because it produces head records and none of the FR-FCFS core's N-wide vectors.
+**File:** `fub/mc_bank_fifo_store.sv`. Built by granite and gabbro with `STORE_BACKEND = 1`, the default of both (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:602-717`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:700-816`). Granite left it for the record store from MC-045 (2026-12-15) until the Micro Architect reverted that on 2026-12-18; his ruling for granite is that the bank queues hold the records and only the exposed head and head2 issue, never a record CAM. It pairs only with `SCHED_CORE = BANK_PICK` (granite_core and gabbro_core `$error` otherwise), because it produces head records and none of the FR-FCFS core's N-wide vectors.
 
 It has the same ports and data path as `mc_xddr2_entry_store`: write beats in one simple-dual-port block RAM, a 2-deep prefetch skid, a drain queue in commit order, B consolidation from the carried skid tag, and read tickets forwarded at issue. The scheduler's view is not an N x N age matrix. Descriptors are slots in a pool; each (direction, bank) keeps a FIFO of slots in arrival order, and the per-bank head and second records are read off the FIFO fronts and registered at the edge. Because write data arrives in AW order, a global fill-order FIFO names the slot each W beat belongs to, and a bank FIFO head that is still filling has nothing schedulable behind it (`fub/mc_bank_fifo_store.sv:7-110`).
 
 - **`behind_same_row` is a stored bit.** At push the incoming row is compared with the bank's tail row and the result rides the queue position; for an in-order per-bank queue that is exactly "the entry behind this one shares its row". head2's `hit` is the same stored bit: the pick core reads head2 only under its one-cycle pop shadow, when head2's row matching the open row is the same as matching head's row. The only per-cycle row compares are the two heads' hits.
 - **Records carry no row or column.** The pick core looks the payload up by slot from `wr_sch_row_o` / `wr_sch_col_o` / `rd_sch_row_o` / `rd_sch_col_o`.
 - **A commit or issue always names a bank queue's head** (or, under the pop shadow, the second record, which is then the head).
-- **The queues.** With `HAS_AGE = 1` each queue is a `gaxi_age_fifo_sync` with a pool age column: every queue shares one rank space, so the head at age 0 is the oldest entry in the pool and its age flag is the record's `age_exceed` (CSR `SCHED_POLICY.age_thresh` non-zero enables it; its magnitude is not read). With `HAS_AGE = 0` (gabbro's setting) each queue is an `mc_bank_queue`, the FPGA form with the same handshakes and timing (below) (`fub/mc_bank_fifo_store.sv:1150-1240`).
+- **The queues.** With `HAS_AGE = 1` each queue is a `gaxi_age_fifo_sync` with a pool age column: every queue shares one rank space, so the head at age 0 is the oldest entry in the pool and its age flag is the record's `age_exceed` (CSR `SCHED_POLICY.age_thresh` non-zero enables it; its magnitude is not read). With `HAS_AGE = 0` (granite's and gabbro's setting) each queue is an `mc_bank_queue`, the FPGA form with the same handshakes and timing (below) (`fub/mc_bank_fifo_store.sv:1150-1240`).
 - **Admission hold.** A push lands in a one-entry register per direction and is admitted from it a cycle later, so the intake's meta-FIFO pointer no longer runs through every bank FIFO's flags (granite TASK-003 census, -0.346 ns at 100 MHz). Pops decode by comparing the fired slot with each queue's live head.
 
-| Parameter | Default | gabbro | Meaning |
+| Parameter | Default | granite / gabbro | Meaning |
 |---|---|---|---|
 | `NUM_ENTRIES` | 8 | 16 | Descriptor slots per direction (the write data buffer size) |
 | `BANK_FIFO_DEPTH` | 0 | 0 | Per (direction, bank) queue depth; 0 = `NUM_ENTRIES` (pool-only admission). A cap below the pool is measured, not recommended: at 4 an 8-beat burst blocked the address channel half way through and eight threads lost 23 % |
@@ -348,9 +348,9 @@ It has the same ports and data path as `mc_xddr2_entry_store`: write beats in on
 | `AR_DIRECT` | 0 | 1 | An AR that can be placed at once goes into its bank queue in the push cycle, not through the hold |
 | `POP_REG` | 0 | 0 | A commit or issue pops its bank FIFO a cycle late from a register, behind a logical view that keeps records cycle-identical |
 | `CAM_LOOKUP` | `'0` | `'0` | Must be `'0`: the store is not a CAM (`$error` otherwise) |
-| `WR_DATA_BUF_WORDS` | 16 | `GABBRO_WR_DATA_BUF_WORDS` | Port compatibility with the entry store; unused |
+| `WR_DATA_BUF_WORDS` | 16 | `GRANITE_WR_DATA_BUF_WORDS` / `GABBRO_WR_DATA_BUF_WORDS` (16 each) | Port compatibility with the entry store; unused |
 
-: mc_bank_fifo_store parameters (`fub/mc_bank_fifo_store.sv:118-195`; gabbro values `gabbro_core.sv:87-107`, `gabbro_pkg.sv:59`, `:86-93`)
+: mc_bank_fifo_store parameters (`fub/mc_bank_fifo_store.sv:118-195`; granite values `granite_core.sv:39`, `:66-67`, `:81-82`, `:606-624`, `granite_pkg.sv`; gabbro values `gabbro_core.sv:87-107`, `gabbro_pkg.sv:59`, `:86-93`). The two products set the same values
 
 Its ports are the entry store's (`aw_push_*`, `wd_*`, `wr_done_*`, the tied-off snarf group, `ar_push_*`, the return-ring handshake, commit / issue), plus the pick's column candidate as coordinates (`wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i`, which the merge searches skip), the row image, the four head-record arrays, the slot payload arrays and the merge outputs `ar_merge_o`, `ar_merge_ticket_o`, `stat_wr_merge_o`, `stat_rd_merge_o` (`fub/mc_bank_fifo_store.sv:195-305`).
 
@@ -360,7 +360,7 @@ Its ports are the entry store's (`aw_push_*`, `wd_*`, `wr_done_*`, the tied-off 
 
 ## `mc_xddr2_entry_store` — the N-deep in-order entry store
 
-**File:** `fub/mc_xddr2_entry_store.sv`. Built by gabbro with `STORE_BACKEND = 0`, together with one `mc_bank_head_records` per direction (`gabbro_core.sv:817-960`); its header still names granite, which built it before the FIFO store. It allocates read and write descriptors in FIFO order and presents the scheduler with N-wide schedulable-entry vectors plus the age-order matrix, from which the head records are formed. Read tickets are forwarded to the return ring at issue; a write descriptor is freed when its last beat has been fetched from the data SRAM. Write beats live in one simple-dual-port block RAM (one word per (slot, beat), `{strb, data}`, registered read) with a 2-deep prefetch skid, the pattern of `mc_wr_data_cam`; fill and drain never touch the same entry in one cycle because W beats arrive in AW order. It has no combiner, so gabbro ties the shadow allocation and merge counters to 0 on this branch (`fub/mc_xddr2_entry_store.sv:7-60`). `NUM_ENTRIES` defaults to 1 (never zero); gabbro passes its `NUM_ENTRIES`.
+**File:** `fub/mc_xddr2_entry_store.sv`. Built by granite and gabbro with `STORE_BACKEND = 0` (the A/B build), together with one `mc_bank_head_records` per direction (`granite_core.sv:718-861`, `gabbro_core.sv:817-960`). It allocates read and write descriptors in FIFO order and presents the scheduler with N-wide schedulable-entry vectors plus the age-order matrix, from which the head records are formed. Read tickets are forwarded to the return ring at issue; a write descriptor is freed when its last beat has been fetched from the data SRAM. Write beats live in one simple-dual-port block RAM (one word per (slot, beat), `{strb, data}`, registered read) with a 2-deep prefetch skid, the pattern of `mc_wr_data_cam`; fill and drain never touch the same entry in one cycle because W beats arrive in AW order. It has no combiner, so granite and gabbro tie the shadow allocation and merge counters to 0 on this branch (`fub/mc_xddr2_entry_store.sv:7-60`). `NUM_ENTRIES` defaults to 1 (never zero); granite and gabbro pass their `NUM_ENTRIES`.
 
 ## `mc_addr_mapper` — flat address to DRAM tuple
 
@@ -395,12 +395,12 @@ The mapper strips byte offsets to a 32-bit word address and slides a `BW`-bit ba
 
 When `hash_en_i` is set, each bank bit is folded with row bits and the seed: `bank_hashed[i] = bank_raw[i] ^ row[i] ^ row[MID] ^ hash_seed[i]` where `MID` is clamped to `ROW_WIDTH-1` (`fub/mc_addr_mapper.sv:160-166`). `HAS_BG` adds the bank-group field above bank for generation-4 geometries while keeping generation-2/3 arithmetic bit-identical (`fub/mc_addr_mapper.sv:63-65`).
 
-`mc_addr_mapper` was extracted on 2026-10-10 (`fub/mc_addr_mapper.sv:43`). It is not instantiated in this plane: `mc_wr_intake` and `mc_rd_intake` each instantiate one (`fub/mc_wr_intake.sv:346`, `fub/mc_rd_intake.sv:268`), or with `SHARED_ADDR_MAP=1` `mc_axi4_plane` instantiates a single one shared by both, so it sits in `mc_axi4_plane`, and gabbro, scoria and andesite reach it through that plane. On the record store each intake (`mc_rec_rd_intake`, `mc_rec_wr_intake`, `HAS_ADDR_MAP = 1`) instantiates its own, on the record's burst-aligned address (chapter 12). It is documented here because it produces the `{bank,row,col}` key the pools are searched on.
+`mc_addr_mapper` was extracted on 2026-10-10 (`fub/mc_addr_mapper.sv:43`). It is not instantiated in this plane: `mc_wr_intake` and `mc_rd_intake` each instantiate one (`fub/mc_wr_intake.sv:346`, `fub/mc_rd_intake.sv:268`), or with `SHARED_ADDR_MAP=1` `mc_axi4_plane` instantiates a single one shared by both, so it sits in `mc_axi4_plane`, and granite, gabbro, scoria and andesite reach it through that plane. On the record store each intake (`mc_rec_rd_intake`, `mc_rec_wr_intake`, `HAS_ADDR_MAP = 1`) instantiates its own, on the record's burst-aligned address (chapter 12). It is documented here because it produces the `{bank,row,col}` key the pools are searched on.
 
 ## Open questions
 
 - The legacy `sched_lu_*` and `oldest_*` ports on both CAMs are tied off inside `mc_storage_plane`. Will they be removed or reconnected for a future scheduler variant?
-- The headers of `mc_bank_fifo_store` (`fub/mc_bank_fifo_store.sv:8`), `mc_xddr2_entry_store` (`:8`) and the CAM-lookup comment in `mc_common_pkg` (`includes/mc_common_pkg.sv:220`) still name granite as the FIFO-store or entry-store product; since MC-045 granite builds the record store and gabbro is the remaining user.
+- The headers of `mc_bank_fifo_store` (`fub/mc_bank_fifo_store.sv:8-10`) and `mc_xddr2_entry_store` (`fub/mc_xddr2_entry_store.sv:8-10`) still say granite used the store until MC-045 moved it to the record store, and the CAM-lookup comment in `mc_common_pkg` (`includes/mc_common_pkg.sv:220`) names only gabbro as the FIFO-store user; both predate the 2026-12-18 revert, after which granite builds the store again.
 
 ## References
 

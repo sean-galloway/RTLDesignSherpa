@@ -56,3 +56,23 @@ removes that level; whether the cell still has two high levels (270.9 vs
 288.4 writes in defaults across the earlier runs) needs more programmings.
 The gabbro swings (every / half_burst8, +-7.5% between two programmings of
 the ISSUE-018 bitstream) are untouched by it: gabbro builds DIR_ADAPT 0.
+
+## Status 2026-12-20
+
+Still open; the mechanism is not found. The two data-point sections above
+are granite on the record store (12-15 to 12-18), which granite no longer
+runs: since 959490acf (2026-12-18) granite is on the per-bank FIFO store and,
+like gabbro, builds no DIR_ADAPT (the CSRs are gone from granite). So the
+ISSUE-018 livelock level cannot recur on today's granite, and the original
+observation (FIFO-store granite, bank_interleave `every` reads) is again the
+live granite case.
+
+- gabbro: the BUG-020 board check (`sku100b20`, 2026-12-18) moved cells
+  -6.4% / +5.6%, inside the +-13.7% the 12-17 bitstream showed between two
+  programmings. Same symptom, no new mechanism.
+- granite `sku75celltune` (2026-12-20): `half_gap` / `half_pair_gap0`
+  fell 1.7% against `sku75gfifo`, with no change in simulation (comparison
+  doc 2026-12-20). Unexplained; a second programming would say whether it is
+  this swing.
+- Next as before: repeat programmings of one bitstream, granite and gabbro,
+  and test the refresh-phase and host-timing candidates.

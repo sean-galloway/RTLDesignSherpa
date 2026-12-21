@@ -1,7 +1,7 @@
 # The aggregation CAM (MC-044): sub-burst AXI transactions gathered into full DRAM bursts
 
 > Design pass for memory-controllers MC-044
-> (`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/open/MC-044.md`).
+> (`vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/deferred/MC-044.md`).
 >
 > - Revision 1, 2026-12-13: the evidence pass and a recommended ruling on
 >   each of the task's six open points. **No RTL is written.** The Micro
@@ -10,7 +10,12 @@
 >   (section 10), the B > 1 geometry measurement (section 1.7), and the
 >   go / park call against the 1.5x bar (section 11). Q1-Q5 and Q8 are open
 >   until the build decision.
-> - **Status: design, not built.** Rulings already made in the task are
+> - **Status 2026-12-20:** MC-044 was deferred by the Micro Architect on
+>   2026-12-15; the RTL and formal are on main with AGG off by default (see
+>   the task file). The aggregation CAM is record-plane only, so it applies
+>   to pumice; granite went back to the per-bank FIFO store on 2026-12-18
+>   and builds none of it. Granite numbers below are history.
+> - Status at revision 2: design, not built. Rulings already made in the task are
 >   marked *(ruled)*. Recommendations are marked **Recommended**. Every
 >   number is labelled **measured** (board CSV, component sim or synthesis)
 >   or **estimate**.

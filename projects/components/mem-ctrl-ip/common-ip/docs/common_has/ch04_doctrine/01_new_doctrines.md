@@ -122,7 +122,11 @@ extraction, and the blocks that joined since meet it too: the DDR2 / LPDDR2
 init sequencer, mode register and refresh controller (customers pumice and
 granite), the page policy (every controller on `mc_scheduler_plane`), the
 DDR3 init sequencer, mode register, refresh controller and training blocks
-(gabbro and scoria), and the record store (pumice and granite). What is still rock-side (andesite's
+(gabbro and scoria). The record store is the exception on record: it was
+written into common-ip on 2026-12-12 for pumice (MC-043) under the Micro
+Architect's ruling that every controller would move to it, had granite as
+its second customer from 2026-12-15 (MC-045), and has had pumice alone
+since the 2026-12-18 revert. What is still rock-side (andesite's
 DDR4 / LPDDR4 init, mode register, refresh, ZQ, page policy, power-down and
 training blocks) is there because it has one customer; its extraction waits
 for the second (diorite).

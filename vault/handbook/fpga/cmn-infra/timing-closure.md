@@ -74,6 +74,8 @@ What this made of two of the night's results: pumice sys75 FPGA SKU at
 +0.083 .. +0.230 is at the edge of the budget, not comfortably closed;
 granite sys100 is not closed at all and its binding cone is the bank pick's
 hold / select loop (MC-010 row 15). Both are tracked in MC-011.
+(Later: the 2026-12-20 granite sys100 build, `sku100celltune`, routes at
++0.023 ns under the budget -- still zero margin by this rule, not closure.)
 
 ## Far from closure on a nearly full part (2026-12-02)
 

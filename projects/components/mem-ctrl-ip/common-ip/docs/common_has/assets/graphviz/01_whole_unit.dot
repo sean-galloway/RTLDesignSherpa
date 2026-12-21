@@ -1,10 +1,12 @@
 // Family whole-unit uarch diagram - the DDR-MC course style per STYLE.md.
 // Reference: design-a-ddr-memory-controller-i-top-level-diagram.webp
 // Drawn from the RTL: common-ip/rtl/macro/*_plane.sv as composed by
-// pumice_core.sv and granite_core.sv (the record store, memory-controllers
-// MC-043 / MC-045). gabbro / scoria / andesite still compose the per-burst
-// path (mc_axi4_plane + a store) and swap the DFI plane revision; the HAS
-// text (ch02 01_plane_stack.md) carries that difference.
+// pumice_core.sv (the record store, memory-controllers MC-043). granite and
+// gabbro compose the per-burst path (mc_axi4_plane + the per-bank FIFO store;
+// granite ran on the record store only from 2026-12-15, MC-045, to the
+// 2026-12-18 revert), scoria / andesite mc_axi4_plane + mc_storage_plane, and
+// the DDR3/DDR4 cores swap the DFI plane revision; the HAS text (ch02
+// 01_plane_stack.md) carries that difference.
 // Rank geography mirrors the reference:
 //   channels -> packetizers (+cfg) -> pools -> head records + maintenance +
 //   return FIFO -> scheduler trapezium (+timing ctl, page policy) ->
@@ -30,7 +32,7 @@
 digraph whole_unit {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="0.35", ranksep="0.60", splines=ortho,
-           label=<<B>mem-ctrl-ip whole unit - the record store (pumice, granite) in the classic DDR-MC course diagram form</B>>,
+           label=<<B>mem-ctrl-ip whole unit - the record store (pumice) in the classic DDR-MC course diagram form</B>>,
            labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
@@ -45,7 +47,7 @@ digraph whole_unit {
     // ---- host side: mc_axi4_rec_plane record intakes ----
     wr_pkt [label="Write Request Packetizer\nmc_axi4_rec_plane - mc_rec_wr_intake\n(address map, page split, B in AW order)", group=W, peripheries=2, style="filled", fillcolor="#D6E4F0"];
     rd_pkt [label="Read Request Packetizer\nmc_axi4_rec_plane - mc_rec_rd_intake\n(address map, page split, R out)", group=R, peripheries=2, style="filled", fillcolor="#D6E4F0"];
-    cfg    [label="Configuration Registers\npumice_csr / granite_csr (PeakRDL)\nsideband config to all planes", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    cfg    [label="Configuration Registers\npumice_csr (PeakRDL)\nsideband config to all planes", group=C, peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- storage: the record CAMs + head records ----
     wr_pool [label="DDR Write Record Pool\n+ Write Data Slot Pool\nmc_axi4_rec_plane - mc_rec_wr_cam", group=W, width=3.6, peripheries=2, style="filled", fillcolor="#D6E4F0"];

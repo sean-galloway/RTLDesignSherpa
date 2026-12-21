@@ -33,13 +33,13 @@
 | Product | Host plane and store | Since |
 |---|---|---|
 | pumice | `mc_axi4_rec_plane` | memory-controllers MC-043 (2026-12-12) |
-| granite | `mc_axi4_rec_plane` | memory-controllers MC-045 (2026-12-15) |
-| gabbro | `mc_axi4_plane` + `mc_bank_fifo_store` (chapter 3) until MC-046 | |
+| granite | `mc_axi4_plane` + `mc_bank_fifo_store` (chapter 3) | 2026-12-18 again: it built this plane from MC-045 (2026-12-15) until the Micro Architect reverted it |
+| gabbro | `mc_axi4_plane` + `mc_bank_fifo_store` (chapter 3); stays there (2026-12-20, MC-046 not taken) | |
 | scoria, andesite | `mc_axi4_plane` + `mc_storage_plane` | |
 
-: Which products build the record store (`pumice_core.sv:832`, `granite_core.sv:520`)
+: Which products build the record store (`pumice_core.sv:832`)
 
-Both products that build it set `ISS_FROM_BANK = 1`, because their scheduler is `mc_cmd_arb_bank` with `REC_LOCK` (chapter 4), and `BANK_CNT = 1`. Pumice passes `AGG_DEPTH` and `RD_ISS_PIPE` through from its top (both default 0); granite ties `AGG_DEPTH` to 0 and leaves `RD_ISS_PIPE` at the plane default. Both take the `HR_*` stages at their default 1 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:832`, `product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:520`).
+Pumice, the one controller that builds it, sets `ISS_FROM_BANK = 1`, because its scheduler is `mc_cmd_arb_bank` with `REC_LOCK` (chapter 4), and `BANK_CNT = 1`. It passes `AGG_DEPTH` and `RD_ISS_PIPE` through from its top (both default 0) and takes the `HR_*` stages at their default 1 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:832`). Granite's record-store build (2026-12-15 to 2026-12-18) set the same, with `AGG_DEPTH` tied to 0.
 
 ### Figure 12.1: `mc_axi4_rec_plane` block diagram
 
@@ -78,7 +78,7 @@ Both intakes take the whole host transfer: there is no chopper or splitter in fr
 - **Read intake.** Frames R. With `RET_FRAMED = 1`, which the plane sets, the return arrives already framed by `mc_rec_rd_return` (only the requested beats, `RLAST` on `ret_rlast_i`) and every beat is forwarded. A `FIXED` or `WRAP` AR gets no record; once every earlier read has returned its `RLAST` the intake answers `len+1` SLVERR beats under the AR's id (`dbg_ar_slverr_o`). With `HAS_MLAST` (set when `AGG_DEPTH > 0`) an AR may carry a member-boundary mask from the aggregation CAM, and then owes one `RLAST` per set bit (`fub/mc_rec_rd_intake.sv:87-97`).
 - **Write intake.** A `{err, len}` W-info FIFO (`WINFO_DEPTH`, default 4) is pushed per AW with its first record; a good AW's `len+1` beats pass straight to the write CAM with no `WLAST` (the CAM counts beats by each record's window and writes the zero-strobe padding itself). An error AW's beats are drained and dropped, and it is answered SLVERR once its W is drained and every earlier AW has had its B. W beats are taken only once their AW has pushed its first record. Every legal `AxLEN` works, 0 included (`fub/mc_rec_wr_intake.sv:21-55`).
 
-A sub-beat start aligns down to the beat with the byte lanes riding the data. A narrow INCR transfer is treated as full width: the record store does not build `mc_axi4_narrow_pack`, and both products refuse `NARROW_EN = 1` and `HAS_SNARF = 1` with an elaboration error (`pumice_core.sv:616-617`, `granite_core.sv:337-338`).
+A sub-beat start aligns down to the beat with the byte lanes riding the data. A narrow INCR transfer is treated as full width: the record store does not build `mc_axi4_narrow_pack`, and pumice refuses `NARROW_EN = 1` and `HAS_SNARF = 1` with an elaboration error (`pumice_core.sv:613-617`).
 
 **The record register.** Each direction's record passes a forward register slice before the CAM, so the intake's page split and address map end at a flop instead of running into the CAM's insert and the head records' compares. It runs at one record per cycle and adds one cycle from an AR or AW to its first record in the CAM (MC-043 timing round 1). The write side is two deep (build c24): while the CAM has no free entry, the record behind the offered one waits there too, where the write head records count it as demand for its row (`pins1_*`, section 12.7) (`macro/mc_axi4_rec_plane.sv:500-561`, `:639-655`).
 
@@ -113,7 +113,7 @@ The read CAM is the pooled CAM store of `mc_rd_cmd_cam` holding records instead 
 
 ### 12.4.1 `RD_ISS_PIPE` (MC-048) and `HR_INS_TOT` (MC-049)
 
-`RD_ISS_PIPE` (plane default 0, and 0 in both products) builds `ISS_REG`: the read CAM's same-id counters take each issue a cycle after the scheduler's fire, from registers loaded at the fire (`r_dd`: an older same-id burst issued; `r_do`: the record's own), and the gate's bursts-ahead compares become registers (`r_ae`). Every other CAM load takes the issuing entry from the plane's one-hot (`w_rd_iss_oh`, from flops) ANDed with the fire instead of decoding the late issue slot. The CAM's outputs, the head records and the scheduler are unchanged cycle for cycle. It is a build parameter, not a CSR: a runtime select would keep the combinational path in the netlist (`macro/mc_axi4_rec_plane.sv:101-113`, `fub/mc_rec_rd_cam.sv:100-111`).
+`RD_ISS_PIPE` (plane default 0, and 0 in pumice) builds `ISS_REG`: the read CAM's same-id counters take each issue a cycle after the scheduler's fire, from registers loaded at the fire (`r_dd`: an older same-id burst issued; `r_do`: the record's own), and the gate's bursts-ahead compares become registers (`r_ae`). Every other CAM load takes the issuing entry from the plane's one-hot (`w_rd_iss_oh`, from flops) ANDed with the fire instead of decoding the late issue slot. The CAM's outputs, the head records and the scheduler are unchanged cycle for cycle. It is a build parameter, not a CSR: a runtime select would keep the combinational path in the netlist (`macro/mc_axi4_rec_plane.sv:101-113`, `fub/mc_rec_rd_cam.sv:100-111`).
 
 `HR_INS_TOT` (default 1) builds `TOT_SPLIT`: a record's same-id total (bursts ahead plus its own) is formed as `r_ahead + r_left` per entry, so the insert selects that total and loads `r_ahead` only, with the add beside the id compare instead of after the select. `r_tot == r_ahead + r_left` held at every edge, so the counters equal the stored form cycle for cycle (`fub/mc_rec_rd_cam.sv:112-122`; commit 7b1090405 removed the unused `r_tot` under it).
 
@@ -155,13 +155,13 @@ Both `mc_bank_head_records` instances are built with `HEAD_EXACT = 1` and `RECOR
 - **`ISS_OH_REG` (`HR_ISS_OH`, MC-049, default 1).** The issuing entry is decoded from two registered per-entry flags loaded with the records, `r_hoh` ("my bank's head record") and `r_loh` ("my bank's row-hit lane record"), instead of an 8:1 record mux by the entry's bank and a slot compare per entry. Exact. The result leaves on `iss_oh_o` and is the read CAM's issue one-hot. Needs `RECORD` and `ISS_FROM_BANK` (`fub/mc_bank_head_records.sv:171-179`, `:977-1012`).
 - **`GS_HIT_REG` (`HR_GS_REG`, MC-049, default 1).** The gate-soon hint's row-hit guard reads each predecessor's row hit registered (`r_hitd`) OR its row being opened (`sch_opening_i`, from the pick core's `rd_opening_i`), so the bank timers' open row leaves the hint's cone. The hint is a request hint only and the fire re-checks the gate, so a guard a cycle late can cost a cycle but never issue a wrong command (`fub/mc_bank_head_records.sv:180-188`, `:662-672`).
 
-Routed at 75 MHz on the Nexys A7 with the three MC-049 stages, the commit message for ce4d6f1c4 records pumice at +0.047 / +0.365 / +0.330 ns and granite at +0.076 / +0.107 / +0.085 ns across three implementation strategies, with 284 of 285 characterization cells cycle-identical in simulation on each.
+Routed at 75 MHz on the Nexys A7 with the three MC-049 stages, the commit message for ce4d6f1c4 records pumice at +0.047 / +0.365 / +0.330 ns and granite (then on the record store) at +0.076 / +0.107 / +0.085 ns across three implementation strategies, with 284 of 285 characterization cells cycle-identical in simulation on each.
 
 **The insert hold (MC-043 B1).** `ins_hold_o[b]` is set, registered from flops only (the insert registers and the row image), when a request for bank b's open row is refused at the insert (the CAM full) while a streak-cap batch holds the store back (`sch_blk_act_i`). Only the offered record of each direction is checked, not `r_aw_rec1` behind it: this hold lifts the row's streak-cap block for a request the batch refused, and widening it to a queued record held rows for requests that were merely passing (`macro/mc_axi4_rec_plane.sv:1012-1041`). The scheduler plane consumes it (chapter 4).
 
 ## 12.8 The aggregation CAM (MC-044, `AGG_DEPTH`)
 
-With `AGG_DEPTH > 0` a small CAM per direction sits between the host port and the intakes and gathers consecutive same-id sub-burst transactions to one DRAM burst into one record. It is off (`AGG_DEPTH = 0`) in every shipped build: pumice's default is 0 and granite ties it to 0; the plane is then exactly the MC-043 plane (`macro/mc_axi4_rec_plane.sv:97-100`, `:385-411`).
+With `AGG_DEPTH > 0` a small CAM per direction sits between the host port and the intakes and gathers consecutive same-id sub-burst transactions to one DRAM burst into one record. It is off (`AGG_DEPTH = 0`) in every shipped build: pumice's default is 0 (granite tied it to 0 while it built the record store); the plane is then exactly the MC-043 plane (`macro/mc_axi4_rec_plane.sv:97-100`, `:385-411`).
 
 - **`mc_agg_cam`** is the direction-agnostic slot core: `NUM_ENTRIES` slots (PRD range 2..8, starting point 4), each one DRAM burst of one AXI id, with the record CAMs' insert and age structure (a registered lowest free slot and an age matrix). A query answers, from flops, whether the transaction may join a live entry (same id, same burst, open, member room, and for reads contiguous ascending), whether a live unemitted entry of its id blocks it from passing (that entry is then closed), and whether a slot is free. An open entry is eligible when any exit holds (it is closed, its age has run out, its burst is complete, it holds the maximum members, `AGG.enable` is off, there is no backlog, or its host channel is idle) and no older open entry of its id exists; the oldest eligible entry is offered. The core never reorders same-id transactions (`fub/mc_agg_cam.sv:7-61`).
 - **`mc_agg_wr`** gathers write members' data and strobes by byte, emits one AW plus one W burst over the beats the members touched, and repeats the B of that write once per member so every AW gets its own B in AW order (`fub/mc_agg_wr.sv:7-43`).
@@ -180,7 +180,7 @@ In pumice the four controls are the `AGG` register at 0x07C, read by the build o
 
 : pumice AGG register (`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1372-1386`; reset values as generated, `regs/generated/rtl/pumice_csr.sv:2896-2968`)
 
-`agg_wr_merge_o` / `agg_rd_merge_o` pulse per member that joins an entry; pumice counts them into `stat_merge_o` / `stat_rd_merge_o` (`pumice_core.sv:813-826`). Granite has no `AGG` register.
+`agg_wr_merge_o` / `agg_rd_merge_o` pulse per member that joins an entry; pumice counts them into `stat_merge_o` / `stat_rd_merge_o` (`pumice_core.sv:813-826`). Granite, which does not build this plane, has no `AGG` register.
 
 ## 12.9 Parameters
 
@@ -188,17 +188,17 @@ In pumice the four controls are the `AGG` register at 0x07C, read by the build o
 |---|---|---|
 | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH`, `AXI_DATA_WIDTH`, `AXI_USER_WIDTH` | 8, 32, 64, 1 | Host port widths (full-width INCR; FIXED / WRAP answer SLVERR) |
 | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH`, `BYTE_OFFSET_WIDTH` | 1, 8, 14, 10, 3 | The address map, as `mc_addr_mapper` |
-| `AXI_BEATS_PER_BURST` | 4 | AXI beats per DRAM burst (power of 2); the products pass `BURST_WORDS` |
-| `COL_STRIDE` | 8 | Column step per DRAM burst in mapper column units; the products pass `(BURST_WORDS * DW/8) >> BYTE_OFFSET_WIDTH` |
-| `NUM_ENTRIES` | 16 | Records per direction (power of 2); 16 in both products |
-| `N_SRAM_SLOTS` | 16 | Write data pool burst slots (power of 2); `NUM_ENTRIES` in both products |
+| `AXI_BEATS_PER_BURST` | 4 | AXI beats per DRAM burst (power of 2); pumice passes `BURST_WORDS` |
+| `COL_STRIDE` | 8 | Column step per DRAM burst in mapper column units; pumice passes `(BURST_WORDS * DW/8) >> BYTE_OFFSET_WIDTH` |
+| `NUM_ENTRIES` | 16 | Records per direction (power of 2); 16 in pumice |
+| `N_SRAM_SLOTS` | 16 | Write data pool burst slots (power of 2); `NUM_ENTRIES` in pumice |
 | `RD_RET_DEPTH` | 32 | Read bursts in flight, issue to R (the return FIFO) |
 | `AGE_WIDTH` | 16 | CAM age counter width |
 | `CAM_LOOKUP` | `MC_LU_ROW_HIT` set | Head-record lookup lanes |
 | `BANK_CNT` | 1 | Per-bank allocated-record counts on `*_bank_cnt_o` |
-| `ISS_FROM_BANK` | 0 | 1 = the head records and the read CAM take the issuing record from the pick core's winner bank; for a plane driven by `mc_cmd_arb_bank` `REC_LOCK`. Both products set 1 |
+| `ISS_FROM_BANK` | 0 | 1 = the head records and the read CAM take the issuing record from the pick core's winner bank; for a plane driven by `mc_cmd_arb_bank` `REC_LOCK`. Pumice sets 1 |
 | `REC_MAX_BURSTS` | 255 | Longest record in DRAM bursts, 1..256 (section 12.2) |
-| `FAIR_OLD_AGE` | 0 | The CAMs' "in the store >= this many cycles" flags (power of 2; 0 = off); both products pass 2048 |
+| `FAIR_OLD_AGE` | 0 | The CAMs' "in the store >= this many cycles" flags (power of 2; 0 = off); pumice passes 2048 |
 | `AGG_DEPTH` | 0 | Aggregation CAM entries per direction; 0 = not built (section 12.8) |
 | `RD_ISS_PIPE` | 0 | MC-048 registered read issue (section 12.4.1) |
 | `HR_ISS_OH` | 1 | MC-049: `mc_bank_head_records` `ISS_OH_REG` (needs `ISS_FROM_BANK`) |
@@ -227,7 +227,7 @@ In pumice the four controls are the `AGG` register at 0x07C, read by the build o
 
 ## 12.11 Not built here
 
-Narrow transfers (the narrow pack replays R in AR order), snarf, per-burst read and write combining, the shared address mapper and the per-bank CAM store are not built by the record plane (design note section 8). Both products elaborate-check the conflicting knobs (section 12.3). The FR-FCFS pick core's per-entry lookup and oldest ports are not produced: a record store pairs with `mc_cmd_arb_bank` (chapter 4).
+Narrow transfers (the narrow pack replays R in AR order), snarf, per-burst read and write combining, the shared address mapper and the per-bank CAM store are not built by the record plane (design note section 8). Pumice elaborate-checks the conflicting knobs (section 12.3). The FR-FCFS pick core's per-entry lookup and oldest ports are not produced: a record store pairs with `mc_cmd_arb_bank` (chapter 4).
 
 ## 12.12 Verification
 
@@ -235,4 +235,4 @@ Formal units under `formal/mc_common/`: `mc_rec_page_split`, `mc_rec_rd_intake`,
 
 ## Open questions
 
-- The headers of `mc_rec_rd_intake` and `mc_rec_wr_intake` say `mc_axi4_narrow_pack` sits ahead of them "as before", but the record plane does not build it and both products refuse `NARROW_EN = 1` (`fub/mc_rec_rd_intake.sv:10`, `fub/mc_rec_wr_intake.sv:10`). Narrow support on the record store is an open MC-043 point.
+- The headers of `mc_rec_rd_intake` and `mc_rec_wr_intake` say `mc_axi4_narrow_pack` sits ahead of them "as before", but the record plane does not build it and pumice refuses `NARROW_EN = 1` (`fub/mc_rec_rd_intake.sv:10`, `fub/mc_rec_wr_intake.sv:10`). Narrow support on the record store is an open MC-043 point.

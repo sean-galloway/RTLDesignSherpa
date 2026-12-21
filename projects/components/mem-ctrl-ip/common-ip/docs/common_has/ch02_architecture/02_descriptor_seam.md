@@ -113,8 +113,8 @@ performance-feature drop-in cannot break one silently.
 
 | Controller | Host plane → store → scheduler |
 |---|---|
-| pumice, granite | `mc_axi4_rec_plane` (host plane and record store in one) → `mc_scheduler_plane` |
-| gabbro | `mc_axi4_plane` → `mc_bank_fifo_store` → `mc_scheduler_plane` |
+| pumice | `mc_axi4_rec_plane` (host plane and record store in one) → `mc_scheduler_plane` |
+| granite, gabbro | `mc_axi4_plane` → `mc_bank_fifo_store` (per-bank FIFO store) → `mc_scheduler_plane` |
 | scoria | `mc_axi4_plane` → `mc_storage_plane` (head-record CAM store) → `mc_scheduler_plane` |
 | andesite | `mc_axi4_plane` → `mc_storage_plane` → `andesite_scheduler_plane` (a rock wrapper around `mc_scheduler_plane`) |
 

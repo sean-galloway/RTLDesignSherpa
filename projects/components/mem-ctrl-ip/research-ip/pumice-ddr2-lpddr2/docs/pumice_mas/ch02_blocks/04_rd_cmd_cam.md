@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-12-17): pumice builds the record read CAM.** Since memory-controllers MC-043 (2026-12-12) the read scheduling window is `mc_rec_rd_cam` inside `mc_axi4_rec_plane`. The per-burst `mc_rd_cmd_cam` of `mc_storage_plane` is not built by pumice (granite, gabbro and scoria keep it; see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)). The file name of this chapter is kept for link stability.
+> **Status (2026-12-17): pumice builds the record read CAM.** Since memory-controllers MC-043 (2026-12-12) the read scheduling window is `mc_rec_rd_cam` inside `mc_axi4_rec_plane`. The per-burst `mc_rd_cmd_cam` of `mc_storage_plane` is not built by pumice (scoria keeps it; granite and gabbro use the per-bank FIFO store, `mc_bank_fifo_store`; see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)). The file name of this chapter is kept for link stability.
 
 # Read Record CAM (`mc_rec_rd_cam`)
 

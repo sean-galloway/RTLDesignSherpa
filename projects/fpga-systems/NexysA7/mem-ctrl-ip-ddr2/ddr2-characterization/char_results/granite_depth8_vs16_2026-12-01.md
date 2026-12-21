@@ -1,5 +1,7 @@
 # Granite at pool depth 8 against 16 -- area and bandwidth, 75 MHz, Nexys A7
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 Measured 2026-11-30 / 12-01. What changes when granite's request pool is 8
 entries per direction instead of 16 (the FPGA SKU default since 2026-11-16,
 memory-controllers MC-015).
@@ -35,7 +37,7 @@ depth effect.
 ## Area
 
 Vivado `report_utilization -hierarchical`, routed checkpoint, controller only
-(`granite_top_geared`), the same measure as `compare_three_way_2026-12-05.md`.
+(`granite_top_geared`), the same measure as the 2026-12-05 three-way comparison (`../../docs/Archived/LiteDRAM_granite_pumice_Comparison_2026-12-05.pdf`).
 
 | | depth 16 | depth 8 | change |
 |---|---|---|---|

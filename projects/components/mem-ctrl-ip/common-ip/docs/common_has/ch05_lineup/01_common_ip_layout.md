@@ -41,7 +41,7 @@ common-ip/
                                        knobs inventories, design notes, per-block MAS)
 ```
 
-## The blocks (as of 2026-12-17)
+## The blocks (as of 2026-12-20)
 
 The Phase-2 campaign (2026-10-10) extracted one package, eight planes and
 seventeen FUBs. The two-customer rule has brought more in since; the tables
@@ -59,8 +59,8 @@ store.
 
 | Plane | State | Customers |
 |---|---|---|
-| `mc_axi4_rec_plane` | the record store (MC-043, MC-045) | pumice, granite |
-| `mc_axi4_plane` | the per-burst host plane | gabbro, scoria, andesite |
+| `mc_axi4_rec_plane` | the record store (MC-043; on granite from MC-045, 2026-12-15, until the 2026-12-18 revert) | pumice |
+| `mc_axi4_plane` | the per-burst host plane | granite, gabbro, scoria, andesite |
 | `mc_storage_plane` | the pooled / head-record CAM store | scoria, andesite |
 | `mc_init_plane` | DDR2 / LPDDR2 init + mode-register shadow | pumice, granite |
 | `mc_scheduler_plane` | the one scheduler plane | pumice, granite, gabbro, scoria; andesite through `andesite_scheduler_plane` |
@@ -82,7 +82,7 @@ store.
 | `mc_axi4_rec_plane` | `mc_rec_wr_intake`, `mc_rec_rd_intake`, `mc_rec_page_split`, `mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_rec_rd_return`, `mc_bank_head_records`, `mc_addr_mapper`; `mc_agg_wr`, `mc_agg_rd`, `mc_agg_cam` (the MC-044 aggregation CAM, built only with `AGG_DEPTH > 0`) |
 | `mc_axi4_plane` | `mc_addr_mapper`, `mc_wr_splitter`, `mc_axi_burst_chopper`, `mc_wr_intake`, `mc_rd_intake`, `mc_rd_return_ring`, `mc_rd_return_ring_id`, `mc_axi4_narrow_pack` |
 | `mc_storage_plane` | `mc_wr_data_cam`, `mc_rd_cmd_cam`, `mc_bank_head_records` |
-| core-level stores (gabbro) | `mc_bank_fifo_store` with `mc_bank_queue`; `mc_xddr2_entry_store` (with `mc_bank_head_records`, `STORE_BACKEND = 0`) |
+| core-level stores (granite, gabbro) | `mc_bank_fifo_store` with `mc_bank_queue`; `mc_xddr2_entry_store` (with `mc_bank_head_records`, `STORE_BACKEND = 0`) |
 | `mc_scheduler_plane` | `mc_bank_timer`, `mc_bank_timers`, `mc_global_timers`, `mc_cmd_arb_bank`, `mc_cmd_arb_frfcfs`, `mc_row_lane` (inside both pick cores), `mc_row_hit_track`, `mc_sched_blk_mask`, `mc_cmd_release`, `mc_page_policy`, `mc_xddr2_refresh_ctrl`, `mc_cmd_history_checker` (DV); `mc_xddr2_init_sequencer` and `mc_xddr2_mode_register` in its internal-init mode |
 | `mc_init_plane` | `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register` |
 | DDR3 cores (gabbro, scoria) | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register`, `mc_xddr3_refresh_ctrl` |

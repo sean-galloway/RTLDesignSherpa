@@ -1,5 +1,7 @@
 # Model: the open-page mixed cell's two modes are the refresh phase at GO, and the model has both once the record's hit flag lags on the way down (memory-controllers MC-021 step 8), 2026-11-19
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 `open_page mixed_bl8` (four writers and four readers on two banks, rows eight
 apart, open page) was the one cell the board-compare still called out after
 step 7: the board gives it in two modes -- 311 / 522 (union 622) on three runs

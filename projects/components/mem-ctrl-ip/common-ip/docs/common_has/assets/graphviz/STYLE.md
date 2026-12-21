@@ -12,8 +12,9 @@ The reference the Micro Architect chose
 (`design-a-ddr-memory-controller-i-top-level-diagram.webp`) is the classic
 DDR-MC course diagram. `01_whole_unit.dot` in this directory implements it
 and is the reference implementation for the whole repo. It is drawn from
-the RTL (`common-ip/rtl/macro/*_plane.sv` as `pumice_core` and `granite_core`
-compose them on the record store) and kept consistent with the per-plane figures in `common_mas/assets/graphviz/`.
+the RTL (`common-ip/rtl/macro/*_plane.sv` as `pumice_core` composes them
+on the record store; granite and gabbro compose the per-burst path with the
+per-bank FIFO store) and kept consistent with the per-plane figures in `common_mas/assets/graphviz/`.
 
 ## The three flows in a memory controller
 

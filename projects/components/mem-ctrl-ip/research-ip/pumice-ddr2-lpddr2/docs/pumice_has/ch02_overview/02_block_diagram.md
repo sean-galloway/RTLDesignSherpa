@@ -146,7 +146,9 @@ Per-block microarchitecture for the common-ip planes is in
 FR-FCFS pick `mc_cmd_arb_frfcfs` as the default. MC-043 (2026-12-10 to
 2026-12-15) replaced both planes on pumice with `mc_axi4_rec_plane` and
 retired the per-entry pick (`SCHED_CORE = 0` now stops elaboration). Granite
-moved to the record store in MC-045 (closed 2026-12-16). Gabbro and scoria
-still use the older planes until their own migrations (MC-046, MC-047).
+moved to the record store in MC-045 (closed 2026-12-16) and back to the
+per-bank FIFO store on 2026-12-18 (959490acf); the Micro Architect ruled
+that granite stays there. Gabbro stays on the per-bank FIFO store (ruled
+2026-12-20, MC-046 not taken); scoria still uses the older planes (MC-047).
 
 Detailed per-module behavior follows in Chapter 3.

@@ -1,5 +1,7 @@
 # The SKU model's admission knobs against the board, every setting on every preset (2026-11-17)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 **Question (Micro Architect, 2026-11-17):** after ISSUE-004 the two board presets that
 were already out of tolerance moved further out. Run the knob settings as a
 grid and say whether one setting wins, or whether different situations want

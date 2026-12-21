@@ -26,11 +26,14 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-023** -- maintenance has no drain of its own; refresh not held off during ZQ /
   DQ calibration (LPDDR2). [open/ISSUE-023.md](open/ISSUE-023.md).
 - **ISSUE-024** -- record store: loaded read latency about 3x the FIFO store's at the same
-  bandwidth (unloaded floor +4 cycles). [open/ISSUE-024.md](open/ISSUE-024.md).
-- **ISSUE-025** -- `windows` mixed_bl8: pumice reads 418 MB/s, granite 579, same record
-  store, deterministic. [open/ISSUE-025.md](open/ISSUE-025.md).
+  bandwidth (unloaded floor +4 cycles). Pumice only since granite's 12-18 revert (granite
+  58 cycles again). [open/ISSUE-024.md](open/ISSUE-024.md).
+- **ISSUE-025** -- `windows` mixed_bl8: pumice read 418 MB/s where record-store granite read
+  579 (12-17). Comparison gone (BUG-020, then granite's revert); left: pumice's build-time
+  read priority, re-measure before a ruling. [open/ISSUE-025.md](open/ISSUE-025.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
-  are the record store's largest ASAP7 block. [open/ISSUE-021.md](open/ISSUE-021.md).
+  are the record store's largest ASAP7 block (pumice; granite's FIFO store does not build them).
+  [open/ISSUE-021.md](open/ISSUE-021.md).
 - **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
   (granite bank_interleave reads, gabbro every/windows/half_burst8).
   [open/ISSUE-019.md](open/ISSUE-019.md).

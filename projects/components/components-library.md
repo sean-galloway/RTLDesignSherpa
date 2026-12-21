@@ -98,8 +98,8 @@ Latest revision of every PDF under `projects/components/`.
 | [REN_82c54_DST_19960325.pdf](legacy-ip/retro_legacy_blocks/References/REN_82c54_DST_19960325.pdf) | — | 675 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
 | [smbus-controller-i2c-devices-paper.pdf](legacy-ip/retro_legacy_blocks/References/smbus-controller-i2c-devices-paper.pdf) | — | 669 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
 | [SMBus_3_3_20240512.pdf](legacy-ip/retro_legacy_blocks/References/SMBus_3_3_20240512.pdf) | — | 769 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
-| [mem_ctrl_ip_common_MAS_v0.75.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_common_MAS_v0.75.pdf) | v0.75 | 4.0 MB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
-| [mem_ctrl_ip_family_HAS_v0.3.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_family_HAS_v0.3.pdf) | v0.3 | 638 KB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
+| [mem_ctrl_ip_common_MAS_v0.76.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_common_MAS_v0.76.pdf) | v0.76 | 6.8 MB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
+| [mem_ctrl_ip_family_HAS_v0.4.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_family_HAS_v0.4.pdf) | v0.4 | 796 KB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
 | [AdaptiveHistoryBasedSchedulers__Hur2004.pdf](mem-ctrl-ip/references/AdaptiveHistoryBasedSchedulers__Hur2004.pdf) | — | 297 KB | `projects/components/mem-ctrl-ip/references/` |
 | [ElasticRefresh__Stuecheli2010.pdf](mem-ctrl-ip/references/ElasticRefresh__Stuecheli2010.pdf) | — | 492 KB | `projects/components/mem-ctrl-ip/references/` |
 | [MemoryAccessScheduling__Rixner2000.pdf](mem-ctrl-ip/references/MemoryAccessScheduling__Rixner2000.pdf) | — | 148 KB | `projects/components/mem-ctrl-ip/references/` |
@@ -111,8 +111,8 @@ Latest revision of every PDF under `projects/components/`.
 | [SIMPLIFIED_DDR4_v0.2.pdf](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_ddr4/SIMPLIFIED_DDR4_v0.2.pdf) | v0.2 | 1.1 MB | `projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_ddr4/` |
 | [SIMPLIFIED_DFI_4_0_v0.2.pdf](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_dfi_4_0/SIMPLIFIED_DFI_4_0_v0.2.pdf) | v0.2 | 1.3 MB | `projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_dfi_4_0/` |
 | [SIMPLIFIED_LPDDR4_v0.2.pdf](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_lpddr4/SIMPLIFIED_LPDDR4_v0.2.pdf) | v0.2 | 932 KB | `projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_lpddr4/` |
-| [DDR2_LPDDR2_HAS_v1.2-draft.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/DDR2_LPDDR2_HAS_v1.2-draft.pdf) | v1.2-draft | 2.9 MB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/` |
-| [DDR2_LPDDR2_MAS_v0.11-draft.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/DDR2_LPDDR2_MAS_v0.11-draft.pdf) | v0.11-draft | 6.9 MB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/` |
+| [DDR2_LPDDR2_HAS_v1.2-draft.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/DDR2_LPDDR2_HAS_v1.2-draft.pdf) | v1.2-draft | 3.6 MB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/` |
+| [DDR2_LPDDR2_MAS_v0.11-draft.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/DDR2_LPDDR2_MAS_v0.11-draft.pdf) | v0.11-draft | 9.7 MB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/` |
 | [SIMPLIFIED_DDR2_v0.2.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_ddr2/SIMPLIFIED_DDR2_v0.2.pdf) | v0.2 | 753 KB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_ddr2/` |
 | [SIMPLIFIED_DFI_2_1_v0.2.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_dfi_2_1/SIMPLIFIED_DFI_2_1_v0.2.pdf) | v0.2 | 873 KB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_dfi_2_1/` |
 | [SIMPLIFIED_LPDDR2_v0.2.pdf](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_lpddr2/SIMPLIFIED_LPDDR2_v0.2.pdf) | v0.2 | 940 KB | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/simplified_lpddr2/` |

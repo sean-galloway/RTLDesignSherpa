@@ -1,5 +1,7 @@
 # The phase-exact JEDEC derivation is the host default (memory-controllers MC-020, decision 1), 2026-11-22
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The Micro Architect adopted the phase-exact derivation
 (`board_mc020_phase_exact_sku100_2026-11-21.md`) as the host's default, on
 the condition of one endurance soak at the new counters. This record is the

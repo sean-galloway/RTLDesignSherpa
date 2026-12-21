@@ -2,17 +2,22 @@
 
 ## Current board state
 
-Sim timing is closed; on-board DDR2 runs but is **gated by PHY calibration**. A
-clean read-leveling eye is found only at **`t_phy_wrlat = 0`** (bitslip 0, taps
-0–11, centre tap 5). The default of `t_phy_wrlat = 4` used by `--simple` /
-`--char` breaks the write path ("no passing tap").
+All three controllers run the full comparison on the board at 75 MHz
+(DDR2-300) with 0 mismatched beats over 285 cells each (Chapter 8); granite
+also runs it at 100 MHz. Read leveling is done by the host at `init`.
 
-**Known-good board config:** `t_phy_wrlat = 0`, `t_rddata_en = 6`, `rd_phase = 0`,
-`rddata_delay = 8`, `cmd_delay = 1`.
+**Board read-path tuple** (`pumice_master.py`, validated 2026-07-21 on the
+rate-2 / BL4 build at 75 MHz): `t_phy_wrlat = 1`, `t_rddata_en = 6`,
+`rd_phase = 0`, `cmd_delay = 1` (the reset value). `rddata_delay` is not a
+constant of the PHY: the host derives it from the bitstream's clock as
+`t_rddata_en` plus the clock plan's offset, 7 at 75 MHz and 6 at 100 MHz
+(`ddr2_char.read_path_offset`). `TEST_T_PHY_WRLAT`, `TEST_T_RDDATA_EN` and
+`TEST_RDDATA_DELAY` pin the values. Leveling and the test must use the same
+pair; delete a `--level-cache` file after a bitstream change.
 
-After the runtime page-policy fix, OPEN vs CLOSE page policy moved read
-throughput from ~12.7 MB/s to ~112 MB/s (8.8×) and write to ~44 MB/s (3.5×) (measured 2026-07, pre-sdpram-fix). For
-reference, LiteDRAM on the same board reaches ~600 MB/s peak (300 MT/s memtest).
+Before blaming the design for a board failure, check the last good run's
+environment: a run that differs from it in one of these variables, or in the
+bitstream's clock, is a different experiment.
 
 ## Sticky errors look like a wedge
 
@@ -22,25 +27,32 @@ wait then returns False and looks like a hardware wedge that isn't one. Clear
 stats between phases. Note `pumice_master.wait_engine()` waits on **one** engine
 (write-then-read is phased); a "wait for both" would hang.
 
-## Known bugs / bounds
+## Known bugs / bounds (July 2026 record)
 
-| Symptom | Cause / workaround |
+These were the bounds of the first pumice bring-up in July 2026. They are
+kept as a record; none of them limits the current builds, which run 32,000
+transactions per cell clean.
+
+| Symptom (July 2026) | Cause / workaround then |
 |---------|--------------------|
-| Read engine wedges at ~4790 txns | `rd_cmd_cam` ceiling — keep board runs `txn ≤ 1024` for clean completion; the perf *rate* is still valid at scale |
-| `row_major` wedges immediately | every burst is a row-miss — needs the wedge fix before it can be characterized |
+| Read engine wedged at ~4790 txns | `rd_cmd_cam` ceiling; board runs were kept to `txn ≤ 1024` |
+| `row_major` wedged immediately | every burst was a row-miss; fixed before characterization |
 | Intermittent 1–11 beat mismatches at scale | clean at `txn ≤ 1024` |
-| `col_major` stride overflow | stride 16 KB × txn > 8192 exceeds 128 MB → address alias; host bounds `col_major` to `txn ≤ 8192` |
-| `synth_mask_obs` / `lookahead_max_obs` read 0 | init never set `CTRLR_CAP` — advertise capability first |
+| `col_major` stride overflow | stride 16 KB × txn > 8192 exceeds 128 MB → address alias; the host now keeps every region inside the device |
+| `synth_mask_obs` / `lookahead_max_obs` read 0 | init never set `CTRLR_CAP`; advertise capability first |
 
-: Known issues and bounds
+: Known issues and bounds of the July 2026 bring-up
+
+Current controller defects are tracked in `vault/tracking/` (the
+memory-controllers, pumice and granite areas), not here.
 
 ## Cannot find the board
 
-The USB-UART re-enumerates across reboots/replugs. `--port auto` (default) probes
-each `/dev/ttyUSB*`, reads `BUILD_ID`, and picks the one answering `0x44445232`.
-If none respond it raises "no pumice DDR2 char harness responded … is the board
-powered and programmed?" — confirm the bitstream is flashed and the FTDI cable is
-free.
+The USB-UART re-enumerates across reboots/replugs. `--port auto` (default)
+narrows the candidates by the board's USB serial (the board registry; `make
+ports` shows the current port), reads `BUILD_ID` on each, and picks the one
+answering `0x44445232`. If none responds, confirm the bitstream is flashed
+(`make program`) and the FTDI cable is free.
 
 ## a7ddrphy is not simulatable
 
@@ -66,7 +78,9 @@ ring is effectively unused here. Raise it on a larger device.
 
 ## LiteDRAM baseline flow
 
-`flows-litedram-uart` is wired and lint-clean but board bring-up is gated. The
-default `./regen.sh` builds an empty BIOS ROM (`--no-compile-software`) so the
-core never asserts `init_done` — use `./regen.sh --bios` (needs riscv-gcc). The
-host variant (harness_csr at base 0, no pumice APB cfg) is still TODO.
+`flows-litedram-uart` runs on the board; its 75 MHz and 100 MHz sweeps are the
+LiteDRAM columns of Chapter 8. Regenerate the core with `make regen` (which
+runs `./regen.sh --bios`, needs riscv-gcc): a plain `./regen.sh` builds an empty
+BIOS ROM (`--no-compile-software`), so the core never asserts `init_done`. The
+host is `host/host_litedram_char.py`, the pumice host with the controller CSR
+surface turned into no-ops (`make host-litedram_char ARGS="..."`).

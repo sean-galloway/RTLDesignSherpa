@@ -26,8 +26,8 @@
 | Field | Value |
 |---|---|
 | Document | mem-ctrl-ip Family — Overarching Hardware Architecture Specification |
-| Version | 0.3 |
-| Date | 2026-10-20 |
+| Version | 0.4 |
+| Date | 2026-12-20 |
 | Status | Review draft — the Micro Architect reads and comments before scoria/andesite books are moved to this stack |
 | Owner | mem-ctrl-ip family (common-ip/docs/) |
 | Audience | Anyone building, porting, or productizing a family memory controller |
@@ -40,6 +40,7 @@
 | 0.1 | 2026-10-10 | First edition. The Phase-2 common-IP campaign (2026-10-09 → 2026-10-10) extracted the shared package, eight planes, and seventeen FUBs into common-ip; this book records the architecture those blocks implement — the Micro Architect's plane-stack vision — as the family's binding contract. Doctrines added by the campaign are Chapter 4; the original five doctrines remain in [02_family_doctrine.md](../../02_family_doctrine.md) and are not restated. |
 | 0.2 | 2026-10-20 | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 0.3 | 2026-10-20 | Section (h2) headings now open a new page, the pipeline default. No technical content changed. Updated 2026-12-05 at the same revision: the front matter gains a list of abbreviations, and the Micro Architect is named as such. Updated 2026-12-17 at the same revision: every chapter brought into line with the RTL at bf0cfbf27: the record store (`mc_axi4_rec_plane`) on pumice and granite, the per-bank FIFO store on gabbro, BANK_PICK as the family core, the three R contracts, the DDR3 blocks in common-ip, the current block inventory; Figure 2.1 redrawn from the record store. |
+| 0.4 | 2026-12-20 | Brought to the RTL of 2026-12-20 after the Micro Architect reverted granite from the record store (MC-045, 2026-12-15) to `mc_axi4_plane` + the per-bank FIFO store (`mc_bank_fifo_store`) on 2026-12-18, and ruled on 2026-12-20 that gabbro stays on the FIFO store (MC-046 not taken). The record store is now pumice's alone. Every present-tense granite statement corrected: Ch 1 (the product line), Ch 2.1 (plane contract, R contracts, pick cores: granite's BANK_PICK with direction ownership, read priority and the close-page sibling hold of 2026-12-19; Figure 2.1 is pumice's composition, title and source comments updated), Ch 2.2 (seam table), Ch 4 doctrine 11 (the record store now has one customer, recorded as the exception), Ch 5.1 (block customers) and Ch 5.2 (products table, the testbed history, the record store's path). MC-045 is kept as dated history. |
 
 ## Related documents
 

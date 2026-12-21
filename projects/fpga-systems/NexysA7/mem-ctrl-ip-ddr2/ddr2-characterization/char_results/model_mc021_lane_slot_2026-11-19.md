@@ -1,5 +1,7 @@
 # The lane is timed at its slot: the model's bank_interleave residual (memory-controllers MC-021 step 3, 2026-11-19)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 **Question (MC-021 "What next" item 1):** after BUG-004 the SKU model sat at 53
 in / 4 out against the board; the four out were the `bank_interleave`
 `col_major` cells, read / write asymmetric on the board (bl4 258 / 351) and

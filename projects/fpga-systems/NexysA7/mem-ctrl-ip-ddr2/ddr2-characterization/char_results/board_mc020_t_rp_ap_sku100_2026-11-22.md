@@ -1,5 +1,7 @@
 # The auto-precharge tRP as its own field per column path (memory-controllers MC-020 decision 2), 2026-11-22
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The RTL step MC-020 left to the Micro Architect after decision 1: the bank timer's
 auto-precharge self-close reloaded the explicit PRE's tRP, so on the
 phase-exact counters the one-bank chain ACT -> RDA -> ACT paid tRAS 5 + tRP 2

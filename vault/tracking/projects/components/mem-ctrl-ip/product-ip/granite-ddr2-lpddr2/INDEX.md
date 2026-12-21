@@ -18,11 +18,17 @@ construction.
 |---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | `TASK-010` |
 | [bug/](bug/INDEX.md) | defects with a reproduction | `BUG-002` |
-| [issue/](issue/INDEX.md) | undiagnosed problems | `ISSUE-005` |
+| [issue/](issue/INDEX.md) | undiagnosed problems | `ISSUE-006` |
 
 ## Open shortlist
 
-Nothing open or active in any lane (2026-11-09).
+Nothing open or active in any lane (checked 2026-12-20). ISSUE-003, ISSUE-004
+and ISSUE-005 were filed and closed after the 2026-11-09 summary below (see
+[issue/INDEX.md](issue/INDEX.md)). Granite's live work is tracked in the
+cross-controller lanes (`memory-controllers/`): granite is on the per-bank FIFO
+store again since 2026-12-18 (959490acf, MC-045 reverted), and the open items
+that touch it there are BUG-010, BUG-012, BUG-020 (formal), ISSUE-019 and
+MC-050.
 
 No task open or active. TASK-003 (100 MHz, ahead of LiteDRAM) and TASK-007
 (narrow beats, fixed by `mc_axi4_narrow_pack`) closed 2026-11-02; TASK-001,

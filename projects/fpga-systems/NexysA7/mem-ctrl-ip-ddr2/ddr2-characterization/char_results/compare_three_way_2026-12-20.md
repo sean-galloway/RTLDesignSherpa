@@ -208,8 +208,15 @@ to the symmetric one, and the host (`build-perf/host/cell_tuning.py`) turns on
 read priority (write bursts capped at 32, a write turn forced after 512 or
 1,024 starved cycles) for the cells where it measured faster.
 - The simulation chose 16 cells. On the board 14 of them gained, as
-  predicted. `multigen` / `col_major_bl8` lost 1 % on the board and is out of
-  the table.
+  predicted. `multigen` / `col_major_bl8` (`defaults` and `open_page`) lost
+  1 % on the board (120 / 240 against 121 / 243 for the 12-18 FIFO-store run,
+  symmetric) and is out of the
+  table. The `multigen` profile was then re-run on the same bitstream with
+  the pruned table (2026-12-20, 0 mismatched): those two cells measure
+  121 / 243 at the power-on setting, the other six within 0.2 % of the first
+  run. This page's `multigen` figures are the re-run; the first run is kept
+  as `char_granite_sku75celltune16_multigen_2026-12-20.csv`. The 100 MHz
+  run (`sku100celltune`) already ran the pruned table.
 - In this page's `defaults` columns that touches seven cells: the mixed
   window, the four `concurrent` cells, and `multigen` one row at a time and
   banks in turn. Every other cell is the power-on setting.
@@ -1045,7 +1052,7 @@ Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.94x, r
 |----------------------|------------|------------|------------|--------------|--------------|
 | incremental_bl8 | 93 / 186 | 140 / 281 | 174 / 349 | 1.51 / 1.51 | 1.87 / 1.87 |
 | row_major_bl8 | 106 / 211 | 190 / 380 | 181 / 362 | 1.80 / 1.80 | 1.72 / 1.72 |
-| col_major_bl8 | 94 / 187 | 120 / 240 | 117 / 233 | 1.28 / 1.28 | 1.24 / 1.24 |
+| col_major_bl8 | 94 / 187 | 121 / 243 | 117 / 233 | 1.29 / 1.29 | 1.24 / 1.24 |
 | col_major_interleaved_bl8 | 82 / 164 | 149 / 299 | 189 / 378 | 1.82 / 1.82 | 2.30 / 2.30 |
 
 Geometric mean over the profile's scenarios, vs LiteDRAM: granite write 1.59x, read 1.59x; pumice write 1.74x, read 1.74x

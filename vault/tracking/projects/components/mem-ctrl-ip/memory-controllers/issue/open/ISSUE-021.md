@@ -27,3 +27,10 @@ likely contributor.
 Either a recorded no-action (raise the limit in the ASAP7 flow script), or a
 task to restructure the thermometer / head search for area, measured on the
 same ASAP7 run.
+
+## Status 2026-12-20
+
+Unchanged, but narrower in reach: the record store is pumice's only
+(granite back on the per-bank FIFO store, 959490acf, 2026-12-18). Granite's
+shipping build (`STORE_BACKEND` 1) does not instantiate
+`mc_bank_head_records`; only its `STORE_BACKEND` 0 entry-store branch does.

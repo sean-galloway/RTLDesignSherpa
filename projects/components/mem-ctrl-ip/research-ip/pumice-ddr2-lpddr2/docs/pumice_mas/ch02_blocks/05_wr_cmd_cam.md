@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-12-17): pumice builds the record write CAM.** Since memory-controllers MC-043 (2026-12-12) the write scheduling window and write-data store is `mc_rec_wr_cam` inside `mc_axi4_rec_plane`. The per-burst `mc_wr_data_cam` of `mc_storage_plane` (with snarf, write combining and the per-entry lookup ports) is not built by pumice; granite, gabbro and scoria keep it (see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)). The file name of this chapter is kept for link stability.
+> **Status (2026-12-17): pumice builds the record write CAM.** Since memory-controllers MC-043 (2026-12-12) the write scheduling window and write-data store is `mc_rec_wr_cam` inside `mc_axi4_rec_plane`. The per-burst `mc_wr_data_cam` of `mc_storage_plane` (with snarf, write combining and the per-entry lookup ports) is not built by pumice; scoria keeps it, and granite and gabbro hold write data in the per-bank FIFO store's slot pool (`mc_bank_fifo_store`) instead (see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)). The file name of this chapter is kept for link stability.
 
 # Write Record CAM and Data Pool (`mc_rec_wr_cam`)
 

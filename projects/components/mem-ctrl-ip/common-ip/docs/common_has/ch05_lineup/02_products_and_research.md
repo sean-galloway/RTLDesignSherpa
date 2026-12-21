@@ -58,10 +58,10 @@ What the two built products leave out today, from their cores:
 
 | | granite | gabbro |
 |---|---|---|
-| Host plane and store | the record store (`mc_axi4_rec_plane`): 16 records and 16 write-data burst slots per direction | `mc_axi4_plane` + the per-bank FIFO store (`mc_bank_fifo_store`, `STORE_BACKEND = 1`), 16 entries per direction; the record store is MC-046 |
+| Host plane and store | `mc_axi4_plane` + the per-bank FIFO store (`mc_bank_fifo_store`, `STORE_BACKEND = 1`), 16 entries per direction (`GRANITE_SEAM_N`); the queues hold the entries, each bank exposes its head and head2 records and only those issue | `mc_axi4_plane` + the per-bank FIFO store (`mc_bank_fifo_store`, `STORE_BACKEND = 1`), 16 entries per direction |
 | RAS plane | absent: a true bypass, no transform pair, no scrub | absent |
-| Snarf, read / write combining | not built (the record store has none) | not built (`HAS_SNARF = 0`) |
-| Pick core | BANK_PICK only, record lock, streak cap, adaptive read / write switch, read-priority register, row lane | BANK_PICK only, read-priority register, row lane |
+| Snarf, read / write combining | not built (`HAS_SNARF = 0`, `STORE_MERGE_EN = 0` on the FPGA SKU) | not built (`HAS_SNARF = 0`) |
+| Pick core | BANK_PICK only (the FIFO store refuses any other core), direction ownership (`DIR_OWNS_ROWS`, `DIR_HOLD_IDLE` 8), read-priority register, close-page sibling hold (`AP_SIBLING_HOLD`, since 2026-12-19), row lane; no record lock, streak cap or adaptive read / write switch | BANK_PICK only, read-priority register, row lane |
 | Refresh | `mc_xddr2_refresh_ctrl` with the reduced option set: no postpone, no pull-in, no per-bank refresh, no drain burst | `mc_xddr3_refresh_ctrl`, outside the scheduler plane |
 | Telemetry | no page-policy or stall statistics, no command-history checker; `mc_perf_counters` and the Ocelus plane as build options | `mc_perf_counters` and the Ocelus plane as build options |
 
@@ -70,9 +70,11 @@ What the two built products leave out today, from their cores:
 The early plan made granite the **bypass-validation testbed**: storage at a
 lite configuration (one entry, in order) and the RAS plane absent, as the
 cheapest full proof that the common core runs with its optional planes at
-minimum. The product did not stay there. granite moved to the per-bank FIFO
-store and then to the record store (MC-045, closed
-2026-12-16), and no family build uses a one-entry store. What remains of
+minimum. The product did not stay there: granite runs the per-bank FIFO
+store at 16 entries per direction, and no family build uses a one-entry
+store. From 2026-12-15 to 2026-12-18 granite ran on the record store
+(MC-045); the Micro Architect reverted that on 2026-12-18 ("option A": the
+bank queues hold records, head and head2 are exposed, only those issue). What remains of
 the testbed role is the RAS bypass: no controller instantiates
 `mc_ras_plane`, and granite and gabbro are the builds that prove the stack
 without it.
@@ -89,9 +91,11 @@ product is the only paying customer, because the research harnesses are
 where a number can be produced to explain it.
 
 The record store followed that path: proven on pumice (MC-043, closed
-2026-12-15), carried to granite on the same board (MC-045, closed
-2026-12-16), with gabbro next (MC-046). The Micro Architect ruled that it is
-not a build option: every controller moves to it.
+2026-12-15) and carried to granite on the same board (MC-045, closed
+2026-12-16). It did not stay on the product: the Micro Architect reverted
+granite to the per-bank FIFO store on 2026-12-18, and on 2026-12-20 ruled
+that gabbro stays on the FIFO store too (MC-046 not taken). The record
+store is pumice's; both products run the per-bank FIFO store.
 
 ## Relationship to the rocks' books
 

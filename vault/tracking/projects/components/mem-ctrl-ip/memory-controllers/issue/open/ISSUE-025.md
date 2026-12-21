@@ -151,3 +151,34 @@ Recommendation: if the bound is tightened, 128 (the worst-wait minimum, -2 to
 a store-side remedy (intake writes counted live, or a write slot reservation),
 which is shared record-store RTL (granite, pumice, gabbro): for the Micro
 Architect's ruling.
+
+## Status 2026-12-20
+
+The title's comparison no longer exists. Everything above is granite on the
+record store with DIR_ADAPT (12-15 to 12-18). Since then:
+
+- **12-17, 4c7edbe19:** `SCHED_DIR_STARVE` reset 512 -> 128 on granite and
+  pumice (the sweep's recommendation, approved). **12-18, b1a0f1b84:**
+  BUG-020 fixed sweep item 3 (the starvation bound could not turn the bus
+  for a row-only direction): worst write wait 25,620 -> 628 cycles. On that
+  build record-store granite fell to pumice's mixed_bl8 figures (reads
+  579 -> 425), so the 579 / 418 gap closed by moving granite, not pumice.
+- **12-18, 959490acf:** granite back on the per-bank FIFO store; DIR_ADAPT,
+  `SCHED_DIR_STARVE` and `SCHED_FAIR_CFG` are gone from granite.
+  `DIR_BATCH_MAX` is 255. Item 3's "shared record-store RTL" is now pumice
+  only.
+- **12-20, d553caf7a:** granite's `SCHED_POLICY.dir_mode` stays at reset 0
+  (symmetric; the 11-24 rule), and the characterization host programs read
+  priority (`SCHED_DIR_RP` wr_burst 32, wr_starve 512 / 1,024) per cell from
+  `build-perf/host/cell_tuning.py` (14 entries after the board prune).
+  Board `sku75celltune`, `windows` / `mixed_bl8` W / R: granite 201 / 201 at
+  power-on, 232 / 416 tuned; pumice (`sku75b20`) 276 / 424.
+
+What is left, pumice only: pumice still builds read priority on
+(`pumice_core.sv` `BP_RD_PRIO = 1'b1`) with `BP_DIR_ADAPT = 1'b1`. The
+recommendation above (make pumice's read priority the runtime
+`SCHED_POLICY.dir_mode`, reset 0, `wr_batch_max` reset 0) has no ruling and
+was measured before the BUG-020 fix and the 128 reset, so it needs
+re-measuring first. Granite's remaining mixed_bl8 gap to pumice (0.926 on
+the board) is a FIFO-store question, tracked in the comparison doc, not
+this issue. Retitling or closing this issue is for the Micro Architect.

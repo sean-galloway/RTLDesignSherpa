@@ -26,7 +26,7 @@ filing; IDs are per-lane sequences.
 
 | Lane | For | open | active | closed | dropped |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | planned work we decided to do | 1 | 0 | 53 | 4 |
+| [task/](task/INDEX.md) | planned work we decided to do | 1 | 0 | 54 | 4 |
 | [bug/](bug/INDEX.md) | a defect with a reproduction | 1 | 0 | 35 | 2 |
 | [issue/](issue/INDEX.md) | an anomaly/risk/question not yet diagnosed | 1 | 0 | 27 | 3 |
 
@@ -44,7 +44,8 @@ was fixed 2026-10-03 alongside BUG-021; every written copy of the wrong
 bound is corrected and the right one is guarded by
 `test_addr_mapper.py::minimum_bank_lsb_is_measured`.
 
-**Task lane: TASK-035.** TASK-035 finishes tier-1
+**Task lane: empty (only the TASK-000 template; checked 2026-12-20).** History:
+TASK-035 (closed 2026-10-08) finished tier-1
 formal coverage (5 of 27 blocks; wr_data_cam counterexample + dfi_cdc
 name resolution remain). TASK-038 (rebuild the ddr2-char harness images
 with the fixed sdpram slave, repin pumice board perf) closed 2026-10-04:
@@ -54,7 +55,8 @@ knee spot-checked unmoved, docs repinned. TASK-039 (filed closing TASK-037)
 authors testplans for the post-rearchitecture FUBs — they have tests but no
 plans; refs are gate-checked.
 
-**Issue lane: ISSUE-020** — the paging perf assertions are calibrated
+**Issue lane: empty (only the ISSUE-000 template; checked 2026-12-20).** History:
+ISSUE-020 (closed 2026-10-08, re-pinned) — the paging perf assertions are calibrated
 against pre-compliant tFAW/tRRD window behavior and the gate fails on
 them in combinations; re-pin (Sean's call) or fund a skid/bypass.
 Surfaced closing BUG-021 2026-10-03.

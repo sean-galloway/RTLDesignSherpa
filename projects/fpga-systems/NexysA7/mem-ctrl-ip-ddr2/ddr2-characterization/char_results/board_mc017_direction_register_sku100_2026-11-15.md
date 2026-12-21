@@ -1,5 +1,7 @@
 # The direction-register fix on the Nexys A7 at 100 MHz (memory-controllers MC-017 board half, 2026-11-15)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The sim half (`sim_mc017_direction_register_2026-11-15.md`) found that on
 granite's `mixed` window every cap flip handed the register to the waiting
 direction for five cycles and no columns, fixed it with four register-only

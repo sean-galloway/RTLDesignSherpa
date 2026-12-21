@@ -23,8 +23,8 @@
 
 # mem-ctrl-ip Common IP — Micro-Architecture Specification
 
-**Version:** 0.75
-**Date:** 2026-11-29 (brought to the RTL of 2026-12-17 at the same revision)
+**Version:** 0.76
+**Date:** 2026-12-20
 **Status:** Partner-review draft. One chapter per common block. The architecture these blocks
 implement — the plane stack, the descriptor seam, the doctrines — is the
 family HAS ([common_has](../common_has/common_has_index.md)); this book is
@@ -98,6 +98,6 @@ the two disagree, the HAS wins and this book is the defect.
 > Command-flow order (per the family HAS plane stack) places the init plane
 > between the storage plane and the scheduler plane; it is filed as chapter
 > 10 so chapters 2–9 keep stable paths for inbound links. Likewise the record
-> store, which replaces chapters 2 and 3 for pumice and granite, is filed as
+> store, which replaces chapters 2 and 3 for pumice, is filed as
 > chapter 12. The architecture
 > statement is the HAS stack, not the chapter number.

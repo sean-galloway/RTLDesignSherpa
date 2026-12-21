@@ -1,65 +1,84 @@
 # Measured Results
 
 Every number in this chapter is from the Nexys A7, not simulation. The first
-section is the current comparison of the three controllers the harness drives
-(first published 2026-11-29; granite and pumice last re-measured 2026-12-18 on
-the record store). Sections 8.1-8.6 are the September 2026 characterization of
-pumice alone and stay as the record of what the instrument showed and how.
+section summarises the current comparison of the three controllers the
+harness drives (sixth edition, 2026-12-20). Sections 8.1-8.6 are the
+September 2026 characterization of pumice alone and stay as the record of
+what the instrument showed and how; they describe pumice as it was then, not
+as it is now.
 
-## Current comparison: LiteDRAM, granite and pumice (2026-12-18)
+## Current comparison: LiteDRAM, granite and pumice (2026-12-20)
 
-All three controllers on the board through the same harness (4 writers + 4
-readers) and the same host program, DDR2-300 x16, BL4, DFI 1:2, every
-profile at `--txn-scale 4000`. There were 0 mismatched beats on all three.
-Granite's and pumice's cells and every `multigen` cell were checked on every
-reader. LiteDRAM's other multi-reader profiles were checked on reader 0 only
-(memory-controllers ISSUE-013).
+This section is a summary. The full record, with every profile's
+per-scenario table, the per-plane area breakdown, the ASAP7 standard-cell
+area and the history of each edition, is
+`char_results/compare_three_way_2026-12-20.md`, and as a PDF
+`NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`.
+Where this section and that page differ, that page is right.
 
-Granite and pumice run their shipped `defaults`: the FPGA SKUs, both built
-from b1a0f1b84 on 2026-12-18, both on the record store with the BANK_PICK
-scheduler and the memory-controllers BUG-020 write-starvation fix, both
-meeting timing under the 0.2 ns budget (+0.141 / +0.068 ns).
-LiteDRAM has one configuration.
+All three controllers ran on the board through the same harness (4 writers +
+4 readers) and the same host program: DDR2-300 x16, BL4, DFI 1:2, eight
+profiles, 285 cells per controller, every profile at `--txn-scale 4000`.
+There were 0 mismatched beats on all three. Granite's and pumice's cells and
+every `multigen` cell were checked on every reader; LiteDRAM's other
+multi-reader profiles were checked on reader 0 only (memory-controllers
+ISSUE-013).
 
-The full record, with every profile's per-scenario table and the per-plane
-area breakdown, is `char_results/compare_three_way_2026-12-20.md`, and as a
-PDF `NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`.
+| controller | structure | board run | built from | setup slack, 75 MHz |
+|---|---|---|---|---|
+| LiteDRAM | LiteX `litedram_core`, one configuration | `sweep75` (2026-10-29; `multigen` re-run 2026-12-05) | LiteX, unchanged | met |
+| granite | per-bank FIFO store (the Micro Architect's option A: the front two entries of each bank queue are exposed, and only those two issue), the close-page sibling hold, BANK_PICK | `sku75celltune` (2026-12-20) | d553caf7a | +0.536 ns |
+| pumice | record store (`mc_axi4_rec_plane`), BANK_PICK | `sku75b20` (2026-12-18) | b1a0f1b84 | +0.068 ns |
+
+: The builds behind this section (0.2 ns clock uncertainty budgeted in every
+  XDC)
+
+Granite and pumice run their shipped `defaults`. Granite's direction
+register resets to the symmetric setting; the host programs read priority
+on the cells where it measured faster (`build-perf/host/cell_tuning.py`,
+Chapter 3). Pumice was not re-measured for this edition: its RTL has not
+changed since b1a0f1b84, and the simulation proxy returns the same 285
+cells at that commit and at this edition's.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| LUT (of which LUTRAM) | about 2,260 (235) | 26,126 (316) | 26,836 (360) |
-| FF | about 1,580 | 9,079 | 10,155 |
+| LUT (of which LUTRAM) | about 2,260 (235) | 7,982 (430) | 26,836 (360) |
+| FF | about 1,580 | 5,715 | 10,155 |
 | RAMB36 / RAMB18 | 3 at most / 1 | 2 / 0 | 2 / 0 |
-| LUT vs LiteDRAM | 1.0x | 11.6x | 11.9x |
+| LUT vs LiteDRAM | 1.0x | 3.5x | 11.9x |
 
-: Controller-only area at 75 MHz (routed checkpoints; LiteDRAM is an upper bound, its SoC glue included)
+: Controller-only area at 75 MHz (routed checkpoints; LiteDRAM is an upper
+  bound, its SoC glue included)
 
 | workload (write / read MB/s, peak 600) | LiteDRAM | granite | pumice |
 |---|---|---|---|
-| incremental, 8-beat | 554 / 564 | 579 / 579 | 579 / 578 |
-| col-major interleaved, 8-beat | 277 / 280 | 574 / 574 | 574 / 574 |
-| random window, 8-beat | 286 / 298 | 540 / 573 | 540 / 573 |
-| mixed window, 8-beat | 119 / 119 | 265 / 427 | 276 / 424 |
-| half_pair, 4 threads | 70 / 71 | 288 / 288 | 288 / 288 |
-| concurrent, incremental | 124 / 124 | 269 / 269 | 269 / 269 |
+| incremental, 8-beat (`every`) | 554 / 564 | 580 / 580 | 579 / 578 |
+| col-major interleaved, 8-beat (`every`) | 277 / 280 | 574 / 574 | 574 / 574 |
+| random window, 4 threads (`windows`) | 286 / 298 | 545 / 563 | 540 / 573 |
+| mixed window, 4 threads (`windows`) | 119 / 119 | 232 / 416 | 276 / 424 |
+| half_pair, 4 threads (`half_threads`) | 70 / 71 | 287 / 287 | 288 / 288 |
+| 1 writer + 1 reader, sequential (`concurrent`) | 124 / 124 | 286 / 286 | 269 / 269 |
+| 1 writer + 2 readers, one row at a time (`multigen`) | 106 / 211 | 190 / 380 | 181 / 362 |
 
-: Headline cells at 75 MHz, shipped defaults: each cell is write MB/s / read MB/s
+: Headline cells at 75 MHz, shipped defaults: each cell is write MB/s / read
+  MB/s. Granite's mixed, `concurrent` and `multigen` cells here ran with the
+  host's read-priority setting.
 
 Each profile below is a batch of scenarios (address patterns, burst lengths or
 thread counts) run on all three controllers. For every scenario, granite's or
 pumice's MB/s is divided by LiteDRAM's in the same direction. The cell is the
 geometric mean of those multiples over the profile: 1.24x means about 24 %
-more than LiteDRAM, and 1.00x means the same. The comparison PDF defines each
+more than LiteDRAM, and 1.00x means the same. The comparison page defines each
 profile and charts these multiples.
 
 | profile | granite write | granite read | pumice write | pumice read |
 |--------------------|--------------|--------------|--------------|--------------|
 | every | 1.24x | 1.20x | 1.24x | 1.20x |
-| windows | 2.07x | 2.43x | 2.10x | 2.42x |
-| half_threads | 3.53x | 3.41x | 3.53x | 3.40x |
-| half_burst8 | 3.60x | 3.86x | 3.60x | 3.87x |
-| concurrent | 1.90x | 1.90x | 1.90x | 1.90x |
-| multigen | 1.74x | 1.74x | 1.74x | 1.74x |
+| windows | 1.99x | 2.39x | 2.10x | 2.42x |
+| half_threads | 3.52x | 3.40x | 3.53x | 3.40x |
+| half_burst8 | 3.59x | 3.87x | 3.60x | 3.87x |
+| concurrent | 1.94x | 1.94x | 1.90x | 1.90x |
+| multigen | 1.59x | 1.59x | 1.74x | 1.74x |
 | half_burst | 1.09x | 1.01x | 1.09x | 1.01x |
 | half_gap | 1.02x | 1.00x | 1.02x | 1.00x |
 
@@ -68,29 +87,58 @@ profile and charts these multiples.
 
 - **Streaming is a tie at the bus**: all three move 92-97 % of peak.
 - **Interleaved, random and multi-thread traffic is where the DDR2
-  controllers earn their area**: LiteDRAM's per-bank machines serve the
-  interleaved walk at under half of peak and four threads at 71 MB/s.
-- **Per LUT, LiteDRAM wins every workload**, four threads included (read
-  per 1,000 controller LUT at four threads: 31 against 11 for each DDR2
-  controller). The record store tripled the DDR2 controllers' area; their
-  bandwidth held or rose.
-- **Writes are bounded under mixed load** (memory-controllers ISSUE-025,
-  BUG-020). Granite's 579 MB/s mixed-window read of 12-17 was its reads
-  running as one block while the writes starved; with the fix both
-  controllers interleave in bounded turns (worst write wait in simulation
-  about 630 cycles at every read / write mix, from up to 25,620). The cost
-  is 4-6 % on `concurrent` and `multigen`.
-- **Granite against pumice.** On the record store the two are within 1 % on
-  284 of 285 cells; granite's `defaults` mixed window writes 265 MB/s
-  against pumice's 276. Granite is 710 LUT smaller.
-- **Read latency under load is about 3x the FIFO store's** at the same
-  bandwidth (granite sequential reads: mean 182 cycles from AR to first data,
-  against 57.5); the unloaded floor moved 4 cycles (memory-controllers
-  ISSUE-024).
-- **At 100 MHz** the comparison was not re-measured: its record is still the
-  12-05 edition's FIFO-store granite (7,399 LUT), which reads 1.20x LiteDRAM
-  on `every`, 2.41x on `windows`, 3.39x on `half_threads` and 1.78x on
-  `concurrent`.
+  controllers earn their area**: LiteDRAM serves the banks-in-turn walk at
+  under half of peak and four half-burst threads at 71 MB/s.
+- **Granite against pumice.** Over all 285 cells the geometric mean of
+  granite / pumice (write plus read) is 0.995: `defaults` 0.996,
+  `open_page` 0.998, `bank_interleave` 0.958, `close_page` 1.000. With the
+  shipped defaults, 83 of 92 cells are within 1 %. Granite is 0.30x pumice
+  in LUT.
+- **Granite still loses four cells**, all where several streams compete:
+  `multigen` sequential 0.80x and banks in turn 0.79x, `concurrent` banks
+  in turn 0.92x, and the mixed window 0.93x. It leads by 3-8 % on four
+  other `concurrent` / `multigen` cells.
+- **One `defaults` cell fell without explanation**: `half_gap` /
+  `half_pair_gap0`, 1.7 % below the 12-18 run, on the power-on settings.
+  The comparison page records it as not yet understood.
+- **Per LUT**, LiteDRAM buys the most read bandwidth on streaming,
+  banks-in-turn and random traffic (124-250 read MB/s per 1,000 controller
+  LUT, granite 70-73, pumice 21-22). At four threads granite leads: 36,
+  against LiteDRAM's 31 and pumice's 11.
+- **Writes under mixed load.** On pumice the write wait is bounded
+  (memory-controllers ISSUE-025, BUG-020): in simulation the worst write
+  wait is 528-629 cycles at every read / write mix, from up to 25,620
+  before the fix. Granite's FIFO store has no adaptive direction switch (the
+  `SCHED_DIR_ADAPT` / `SCHED_DIR_STARVE` CSRs do not exist on it); it runs
+  write batches of up to 255. On the cells the host runs with read
+  priority, granite's worst simulated write wait rises from about 340-480
+  cycles to 600-2,100.
+- **Read latency.** Granite's sequential reads average 58 cycles from AR to
+  first data. Pumice keeps the record store's longer latency (about 192 on
+  the log2 estimate; memory-controllers ISSUE-024).
+- **At 100 MHz** granite was re-measured too (`sku100celltune`, 285 cells, 0
+  mismatched): 1.24x LiteDRAM write / 1.20x read on `every`, 1.98x / 2.48x
+  on `windows`, 3.50x / 3.39x on `half_threads`, 1.93x on `concurrent`.
+  Granite's area there is 8,275 LUT / 5,716 FF. Setup slack is +0.023 ns:
+  positive, but inside the placement spread, so not a reliable closure.
+  Pumice has no 100 MHz board point, so the two cannot be compared there.
+- **Formal.** The end-of-updates formal pass over these builds has not
+  been run yet.
+
+### How the comparison got here (history)
+
+- 2026-11-29 to 2026-12-05: the first editions, granite on the per-bank FIFO
+  store, pumice on its pooled CAM store and later the FR-FCFS build (fr38).
+- 2026-12-15: memory-controllers MC-045 moved granite to the record store;
+  on 2026-12-17 and the morning of 2026-12-18 both controllers were
+  measured on it (granite then 26,126 LUT / 9,079 FF, within 3 % of pumice
+  and matching it to 0.03x on every profile).
+- 2026-12-18: the Micro Architect reverted MC-045 on granite (959490acf):
+  granite went back to the per-bank FIFO store (7,947 LUT / 5,715 FF,
+  geomean 0.711 of pumice, `close_page` 0.340).
+- 2026-12-19 and 2026-12-20: the close-page sibling hold (e6eec497f, +35
+  LUT, no FF) and the per-cell host table (d553caf7a) took granite to 0.995
+  of pumice.
 
 An earlier edition found memory-controllers BUG-006: since MC-028, pumice's
 row lane could hold a command through a pending refresh and stop the scheduler
@@ -455,6 +503,12 @@ regardless of ID, so ID diversity exposes no additional opportunity.
 
 ## 8.6 Reproducing these numbers
 
+These commands reproduce the September 2026 pumice record (sections
+8.1-8.5) on today's tree. The board comparison at the top of this chapter is
+reproduced with the commands in Chapter 4 ("Running the board comparison")
+and `compare_three_way.py`, as the comparison page's "Reproduce" section
+gives.
+
 ```bash
 cd build-perf
 make bitstream && make program
@@ -463,20 +517,22 @@ python3 bin/outstanding_sweep.py           # 8.1, second table
 python3 bin/bank_gap_sweep.py              # 8.2-8.4, ~12 minutes
 python3 bin/plot_bank_gap.py reports/bank_gap_sweep.json
 
-# 8.5, the runtime axes -- pass the clock EXPLICITLY, see the warning below
+# 8.5, the runtime axes (the clock is read from the bitstream, see below)
 cd host
 for p in order sched_sub paging pairs_refresh_open matrix; do
   python3 pumice_master.py --char --char-scale 1000 --char-profile $p \
-      --no-level --clk-mhz 75 --csv ../reports/axis_$p.csv
+      --no-level --csv ../reports/axis_$p.csv
 done
 ```
 
-> **`--clk-mhz` defaults to 66.667 and this build runs at 75.** Bandwidth is
-> computed as `(bytes / cycles) * clk_mhz`, so the default silently scales
-> every number by 0.889 and mis-states the ceiling as 533 MB/s. Pass it, or let
-> `pumice_char.resolve_clk_mhz()` read `clk_hz` out of the bitstream. The same
-> class of error in the other direction once reported open-page reads at 123%
-> of what the port can physically carry.
+> **The clock comes from the bitstream.** Bandwidth is computed as
+> `(bytes / cycles) * clk_mhz`. In September 2026 `--clk-mhz` defaulted to
+> 66.667 on a 75 MHz build, which silently scaled every number by 0.889 and
+> mis-stated the ceiling as 533 MB/s. Today the default is to read
+> `BUILD_CLK_HZ` from the harness (`pumice_char.resolve_clk_mhz()`); pass
+> `--clk-mhz` only to override a board that cannot report it. The same class
+> of error in the other direction once reported open-page reads at 123% of
+> what the port can physically carry.
 >
 > Read section 8.5 with the `limiter` column, not only the bandwidth column. A
 > policy sweep on a workload that cannot express the policy returns a flat

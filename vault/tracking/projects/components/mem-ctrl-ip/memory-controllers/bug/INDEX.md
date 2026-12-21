@@ -25,6 +25,7 @@ exactly one state by construction rather than by discipline.
 - **BUG-020** -- DIR_ADAPT starvation cannot turn the bus when the waiting direction needs a row
   command first. Fixed in sim 12-18 (starvation yields the row preference when the starved side is
   row-only; worst write wait 25,620 -> 628 cycles at starve 128); both boards clean 12-18; formal pending.
+  Since 12-18 granite builds no DIR_ADAPT (FIFO store), so the fix acts on pumice only.
   [active/BUG-020.md](active/BUG-020.md).
 
 ## Open
@@ -33,12 +34,14 @@ exactly one state by construction rather than by discipline.
   LPDDR2 MRR spacing (LPDDR2 only). [open/BUG-019.md](open/BUG-019.md).
 - **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all
   does not clear the bank image. [open/BUG-018.md](open/BUG-018.md).
-- **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro build; may
-  be overtaken by MC-046. [open/BUG-012.md](open/BUG-012.md).
+- **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro and (since the
+  12-18 revert) granite builds. MC-046 not taken, so the fix is due.
+  [open/BUG-012.md](open/BUG-012.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
-  a `bank_lsb` chunk. Fixed by the MC-043 record store per controller, not in the
-  old path. [open/BUG-010.md](open/BUG-010.md).
+  a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
+  the old path (granite, gabbro). Left: NQ1 test in the gabbro suite, scoria (held),
+  formal. [open/BUG-010.md](open/BUG-010.md).
 - **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
   (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
   [open/BUG-008.md](open/BUG-008.md).

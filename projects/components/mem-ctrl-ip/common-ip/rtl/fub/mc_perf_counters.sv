@@ -61,7 +61,7 @@
 //              a WRA's auto-precharge) while the record's hit is 0 -> conflict
 //          The record is the bank's read-head record, except in the cycle after
 //          a read column on that bank: a lagged store (HEAD_LAG 1, every store
-//          but the record store's exact head records, pumice and granite)
+//          but the record store's exact head records, pumice)
 //          still shows the popped head
 //          then, and the pick core decodes the 2nd record (its pop shadow), so
 //          this block reads rd_head2_i for that bank in that cycle too.
@@ -96,9 +96,9 @@
 //          first R handshake. The sum does not care which read a first beat
 //          belongs to, so R need not be in AR order; it needs only that a
 //          burst's first beat is recognisable: R_PER_ID = 0 assumes bursts do
-//          not interleave on R (the AR-order return ring: gabbro);
+//          not interleave on R (the AR-order return ring: granite, gabbro);
 //          R_PER_ID = 1 tracks a mid-burst bit per AXI id (the record store's
-//          return FIFO, pumice and granite since MC-045: bursts of different
+//          return FIFO, pumice: bursts of different
 //          ids interleave, one id's do not).
 //
 // Parameters:

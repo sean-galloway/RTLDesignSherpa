@@ -72,7 +72,7 @@ in `cfg_core_ev_en`. Codes `0x00`–`0x07` are `PktTypeError`, `0x08`–`0x0F`
 | 0x00 | `CAL_ERR` | rising | 0 | training plane `cal_err_o`; tied 0 on gabbro (no DQ calibration on DDR3) |
 | 0x01 | `ZQ_OVERDUE` | rising | 0 | training plane `zq_overdue_o` (`mc_xddr3_training_plane` on gabbro) |
 | 0x02 | `REF_BACKLOG` | backlog reaching `REF_BACKLOG_MAX` | `[3:0]` backlog | scheduler plane `dbg_ref_pending_o` (refresh ctrl `pending_refreshes_o`); on gabbro the external `mc_xddr3_refresh_ctrl`'s backlog |
-| 0x03 | `AW_RAGGED` | pulse | 0 | Record store (granite, pumice): `mc_axi4_rec_plane` `dbg_aw_slverr_o`, an AW answered SLVERR (FIXED or WRAP burst), from `mc_rec_wr_intake`. `mc_axi4_plane` (gabbro, scoria): `dbg_aw_ragged_o`, an AW that is not a whole DRAM burst, at the push handshake |
+| 0x03 | `AW_RAGGED` | pulse | 0 | Record store (pumice): `mc_axi4_rec_plane` `dbg_aw_slverr_o`, an AW answered SLVERR (FIXED or WRAP burst), from `mc_rec_wr_intake`. `mc_axi4_plane` (granite, gabbro, scoria): `dbg_aw_ragged_o`, an AW that is not a whole DRAM burst, at the push handshake |
 | 0x04 | `RD_BEAT_LOST` | pulse | 0 | DFI plane `rd_beat_lost_o` (aligner `err_beat_lost_o`, synchronized to `ctl_clk` by `sync_pulse` when `DFI_CDC_EN`) |
 | 0x05 | `RET_ORPHAN` | pulse | 0 | AXI plane `dbg_ret_orphan_o`: `mc_rec_rd_return` `err_orphan_o` on the record store, the return ring's `err_orphan_o` on `mc_axi4_plane` |
 | 0x06 | `DROPPED` | events were lost | `[15:0]` count | `mc_monlite` itself |
@@ -82,8 +82,8 @@ in `cfg_core_ev_en`. Codes `0x00`–`0x07` are `PktTypeError`, `0x08`–`0x0F`
 | 0x0B | `REFRESH` | REF / REFpb accepted | `[4:0]` op | scheduler plane `cmd_accept_o` / `cmd_accept_op_o` |
 | 0x0C | `ZQ` | ZQCS / ZQCL accepted | `[4:0]` op | same |
 | 0x0D | `PAGE_TO_PRE` | page-timeout PRE accepted | 0 | scheduler plane `dbg_accept_to_pre_o` |
-| 0x0E | `STORE_FULL` | the store began refusing a push (rising) | `[0]` write side, `[1]` read side | Record store: `mc_axi4_rec_plane` `ev_aw_stall_o` / `ev_ar_stall_o`, a write record waiting for a CAM slot or B entry / a read record waiting for a CAM slot. Gabbro: `aw_push_valid && !aw_push_ready`, same for AR |
-| 0x0F | `RING_FULL` | rising | 0 | Record store: `mc_axi4_rec_plane` `ev_ring_full_o`, the read return has no free entry for an issue. Gabbro: `!rt_alloc_ready` |
+| 0x0E | `STORE_FULL` | the store began refusing a push (rising) | `[0]` write side, `[1]` read side | Record store: `mc_axi4_rec_plane` `ev_aw_stall_o` / `ev_ar_stall_o`, a write record waiting for a CAM slot or B entry / a read record waiting for a CAM slot. Granite and gabbro: `aw_push_valid && !aw_push_ready`, same for AR |
+| 0x0F | `RING_FULL` | rising | 0 | Record store: `mc_axi4_rec_plane` `ev_ring_full_o`, the read return has no free entry for an issue. Granite and gabbro: `!rt_alloc_ready` |
 
 The two contract checks `RD_BEAT_LOST` and `RET_ORPHAN` were simulation-only
 assertions before; the fubs now also drive them as synthesizable pulses
@@ -92,9 +92,9 @@ unchanged beside them. The record store's `mc_rec_rd_return` drives a
 registered `err_orphan_o` (a DFI return beat with no burst issued) and has
 no assertion beside it (`fub/mc_rec_rd_return.sv:54`, `260`).
 
-The taps are wired per core: granite `product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1198-1215`,
+The taps are wired per core: granite `product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1370-1387`,
 pumice `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1530-1547`,
-gabbro `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1652-1669`.
+gabbro `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1653-1670`.
 
 **Queueing.** Every event has a pending bit; an event sets its bit and
 latches its payload, and each cycle the lowest-numbered pending event —
@@ -123,9 +123,10 @@ accumulates in `MON_ERR_STATUS.DROPPED` instead of clearing on each report.
 regardless, so enabling the monitor while a level is already high reports
 nothing for it.
 
-No head-age starvation event: the record store that granite and pumice
-build has no age promotion (granite's `HAS_AGE` must be 0 since MC-045,
-`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:331-332`). A starved
+No head-age starvation event: the record store that pumice builds has no
+age promotion, and granite and gabbro build their per-bank FIFO store with
+`HAS_AGE = 0` (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:82`,
+`:611`), so no build has an age to report. A starved
 transaction is caught at the port instead, by the lite monitors' no-progress
 timeout (`cfg_timeout_us`).
 
@@ -177,9 +178,9 @@ generated register documentation is canonical for fields and resets.
 
 **Module:** `fub/mc_perf_counters.sv` (memory-controllers MC-042, 2026-12-09).
 **Built by:** `granite_core` (`u_perf` under `GRANITE_PERF_CNT`,
-`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1107-1157`),
+`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1280-1329`),
 `pumice_core` (`PUMICE_PERF_CNT`, `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1440`)
-and `gabbro_core` (`GABBRO_PERF_CNT`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1563`).
+and `gabbro_core` (`GABBRO_PERF_CNT`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1564`).
 Each core instantiates it directly, outside `mc_ocelus_plane`; the build
 parameter defaults to 0 in every core and every top, and at 0 the core
 builds none of it and every `PERF_*` register reads 0. Scoria and andesite do
@@ -266,17 +267,19 @@ AR-order return ring); `R_PER_ID = 1` keeps a mid-burst bit per AXI id
 | `ROW_WIDTH` | 14 (1..18) | `ROW_WIDTH` | `ROW_WIDTH` | `ROW_WIDTH` |
 | `NUM_ENTRIES` | 8 (1..256) | `NUM_ENTRIES` | `NUM_ENTRIES` | `NUM_ENTRIES` |
 | `AXI_ID_WIDTH` | 8 | `IW` | `IW` | `IW` |
-| `R_PER_ID` | 0 | 1 (the record return FIFO interleaves ids) | `RD_PER_ID`, which the record store requires to be 1 | 0 (AR-order `mc_rd_return_ring`) |
+| `R_PER_ID` | 0 | 0 (AR-order `mc_rd_return_ring`) | `RD_PER_ID`, which the record store requires to be 1 | 0 (AR-order `mc_rd_return_ring`) |
 | `ROW_CLASS_EN` | 1 | 1 | 1 (pumice's pick core is `BANK_PICK`) | 1 |
-| `HEAD_LAG` | 1 | 0 (exact head records) | 0 (exact head records) | 1 |
+| `HEAD_LAG` | 1 | 1 (lagged FIFO-store head records) | 0 (exact head records) | 1 |
 | `CNT_W` / `WIDE_W` / `OCC_W` | 32 / 48 / 16 | defaults | defaults | defaults |
 
 : Table 11.2: mc_perf_counters parameters and the products' settings (`fub/mc_perf_counters.sv:122-135`)
 
-The module header's notes still describe pumice as the only exact-record
-build and the only `R_PER_ID = 1` user (`fub/mc_perf_counters.sv:65-66`,
-`97-99`); since MC-045 granite builds the record store too and sets both the
-same way, as Table 11.2 shows.
+The module header's notes name "pumice and granite" as the exact-record
+(`HEAD_LAG 0`) builds and the record store's `R_PER_ID = 1` users (`fub/mc_perf_counters.sv:63-65`, `:100-101`); that dates from
+granite's record-store build (MC-045, 2026-12-15 to 2026-12-18). Since the
+revert granite sets `HEAD_LAG 1` and `R_PER_ID 0`, as gabbro does
+(`granite_core.sv:1281-1288`), and pumice is the only exact-record,
+`R_PER_ID = 1` build.
 
 **Verification.** `common-ip/dv/tests/fub/test_mc_perf_counters.py` drives
 the command stream, the pick, the read issue, AR and R through GAXI masters

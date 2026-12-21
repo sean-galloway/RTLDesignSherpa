@@ -7,8 +7,21 @@
 >   "Design rulings". Records split only on a page boundary, nothing hops,
 >   allocation is per burst, `mc_cmd_arb_frfcfs` retires, and half-burst
 >   transfers keep working.
-> - **Status: design, not built.** Ruled decisions are marked *(ruled)*.
->   Section 12 lists only the questions the rulings leave open.
+> - Status at revision 2: design, not built. Ruled decisions are marked
+>   *(ruled)*. Section 12 lists only the questions the rulings leave open.
+> - **Status 2026-12-20: built, and pumice-only.** The record store
+>   (`mc_axi4_rec_plane`) landed in pumice and granite on 2026-12-15
+>   (MC-045, closed; MC-049 stages, closed). On 2026-12-18 the Micro
+>   Architect reverted it on granite (959490acf): granite is back on
+>   `mc_axi4_plane` + `mc_bank_fifo_store` (the per-bank FIFO store,
+>   `STORE_BACKEND=1`) + `mc_bank_head_records` + `mc_xddr2_entry_store`,
+>   and the ruling is that granite never takes a record store or CAM.
+>   gabbro stays on the per-bank FIFO store (ruled 2026-12-20, MC-046 not
+>   taken). Read the migration plan (section 11) and every granite
+>   measurement below as history. Current granite area and board figures
+>   are in
+>   `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`
+>   (7,982 LUT / 5,715 FF at 75 MHz; 0.995x pumice's board geomean).
 > - Line numbers are against `main` at c0fdebda4. Paths are under
 >   `projects/components/mem-ctrl-ip/` unless they start with `formal/` or
 >   `vault/`.
@@ -597,14 +610,17 @@ and macro; ddr2-char gate / full.
 
 **Migration:**
 1. **pumice** (the proof): everything above.
-2. **gabbro** (DDR3, Genesys2): today the per-bank FIFO store
+2. **gabbro** (DDR3, Genesys2) *(not taken: gabbro stays on the
+   per-bank FIFO store, ruled 2026-12-20)*: then the per-bank FIFO store
    (`STORE_BACKEND = 1`, `gabbro_core.sv:84`, `:702-705`).
    - **A/B at migration:** the current store on today's per-burst path
      against the pooled exact CAM store on records, same board profiles.
    - The 4 KB page means no page split of a legal burst on the default
      map. The DDR3 path (`mc_xddr3_*`) is untouched.
 3. **granite** (DDR2): per-bank FIFO store (`granite_core.sv:51`,
-   `:604-606`; `HEAD2_EN` `:67`).
+   `:604-606`; `HEAD2_EN` `:67`). *(Migrated 2026-12-15 in MC-045,
+   reverted 2026-12-18: granite is on the per-bank FIFO store again and
+   stays there.)*
    - **The same A/B at migration.**
    - Pages are 2 KB, as on pumice.
 4. **scoria** (DDR3 research): already on the pooled head-record CAM store
@@ -808,7 +824,7 @@ ON; each 0 is the MC-048 plane wire for wire):
   | design | before (MC-048 plane) | with the three stages |
   |---|---|---|
   | pumice BL4 SKU | n/a / -0.072 / -0.261 | +0.047 / +0.365 / +0.330 |
-  | granite (record store) | +0.117 / +0.007 / 0.000 | +0.076 / +0.107 / +0.085 |
+  | granite (record store, reverted 12-18) | +0.117 / +0.007 / 0.000 | +0.076 / +0.107 / +0.085 |
 
   Every directive closes on both controllers. Slice LUT on ExtraTimingOpt:
   pumice 54,137 -> 54,094, granite 59,343 -> 58,523.

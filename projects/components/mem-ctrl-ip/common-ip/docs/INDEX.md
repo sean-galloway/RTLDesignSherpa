@@ -28,10 +28,13 @@ This directory holds what no single controller owns: the shared-core design
 JEDEC generation deltas, and — as of the Phase-2 campaign (2026-10-09 →
 2026-10-10) — the family's two book-length specifications: the overarching
 HAS (the plane-stack architecture) and the common MAS (per-block
-microarchitecture of every block in `common-ip/rtl/`). Three controllers
-live under this tree — pumice (DDR2/LPDDR2), scoria (DDR3/LPDDR3), andesite
-(DDR4/LPDDR4) — and the designs in here migrate across all of them or none
-of them.
+microarchitecture of every block in `common-ip/rtl/`). The research
+controllers live under this tree — pumice (DDR2/LPDDR2), scoria
+(DDR3/LPDDR3), andesite (DDR4/LPDDR4) — beside the product SKUs built from
+the same planes (granite DDR2, gabbro DDR3, under `product-ip/`). A design
+here is family-level even when only some controllers build it: since
+2026-12-18 the record store is pumice-only, and granite and gabbro run the
+per-bank FIFO store.
 
 > **The ownership rule.** A design or doctrine that no single controller owns
 > lives here, at family level. A controller's book references these documents
@@ -46,6 +49,9 @@ of them.
 | [02_family_doctrine.md](02_family_doctrine.md) | the five doctrines every controller book follows | v0.1 |
 | [03_dfi_boundary_lineage.md](03_dfi_boundary_lineage.md) | the DFI 2.1 → 3.1 → 4.0 boundary story | v0.1 stub (pointers only) |
 | [04_jedec_generation_deltas.md](04_jedec_generation_deltas.md) | the DDR2→3→4 / LPDDR2→3→4 reuse argument | v0.1 stub (pointers only) |
+| [mc_record_store.md](mc_record_store.md) | the record store (`mc_axi4_rec_plane`, MC-043 / MC-045 / MC-048 / MC-049) | built; pumice only (granite reverted to the per-bank FIFO store 2026-12-18) |
+| [mc_agg_cam.md](mc_agg_cam.md) | the aggregation CAM for sub-burst transactions (MC-044) | RTL on main, AGG off; MC-044 deferred 2026-12-15 |
+| [mc_scheduler_plane_v2.md](mc_scheduler_plane_v2.md) | the per-bank in-order scheduler core (MC-003) | design record, 2026-10-15 / 10-22 |
 
 : Table 0.0: The family documents and what each owns
 

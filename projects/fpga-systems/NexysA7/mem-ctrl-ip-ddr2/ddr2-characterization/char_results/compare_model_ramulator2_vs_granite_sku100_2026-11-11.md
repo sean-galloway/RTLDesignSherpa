@@ -1,5 +1,7 @@
 # Ramulator 2 DDR2 model beside the measured granite sku100_2026-11-09 and LiteDRAM hx100_2026-10-31 cells
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 Cells are write / read MB/s at the 100 MHz MC clock (DDR2-400 x16 peak 800 MB/s), bandwidth = bytes moved over the
 cycles from the first beat in to the last response out, the board host's definition. Model columns are the
 Ramulator GenericDDR controller (FR-FCFS) on the DDR2 class at the part's timings (DDR2_MT47H64M16_400_CL3):

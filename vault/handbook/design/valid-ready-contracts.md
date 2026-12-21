@@ -245,6 +245,6 @@ it. Two rules:
   at the point it is incurred (an admitted host burst owes one B) and hold the
   input there, so everything already committed drains unconditionally. The
   pumice CAM bounds outstanding Bs at `ins_ready_o` with a queue sized to the
-  bound; granite's store takes a release-queue entry at AW admit and the queue
+  bound; granite's per-bank FIFO store takes a release-queue entry at AW admit and the queue
   pops on the intake's ready. Same shape as [[per-bank-queues-admit-from-the-pool]]:
   the condition is applied where the request enters, never where it leaves.

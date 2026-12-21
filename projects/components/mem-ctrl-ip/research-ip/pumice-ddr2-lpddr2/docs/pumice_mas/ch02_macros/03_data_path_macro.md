@@ -27,7 +27,7 @@
 **Category:** data path across Plane 1 (`u_rec_plane`) and the DFI plane (`u_dfi_plane`)
 **Instances:** `u_rec_plane` (`rtl/top/pumice_core.sv:832-948`), `u_dfi_plane` (`rtl/top/pumice_core.sv:1344-1374`)
 
-> **Status (2026-12-17): `mc_storage_plane` is not built by pumice.** Since memory-controllers MC-043 package 5 (2026-12-10) the write-data store and the read return are part of `mc_axi4_rec_plane` ([ch02_macros/01](01_axi_frontend_macro.md)); there is no separate storage plane and no storage seam. granite, gabbro and scoria keep `mc_storage_plane` (see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)). This page keeps its file name for link stability and now describes pumice's data path as a whole.
+> **Status (2026-12-17): `mc_storage_plane` is not built by pumice.** Since memory-controllers MC-043 package 5 (2026-12-10) the write-data store and the read return are part of `mc_axi4_rec_plane` ([ch02_macros/01](01_axi_frontend_macro.md)); there is no separate storage plane and no storage seam. scoria keeps `mc_storage_plane` (see [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)); granite and gabbro run the per-bank FIFO store (`mc_bank_fifo_store` with `mc_xddr2_entry_store`) in its place. This page keeps its file name for link stability and now describes pumice's data path as a whole.
 
 ## Purpose
 

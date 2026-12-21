@@ -1,5 +1,7 @@
 # Model: the store's write record waits for the fill (memory-controllers MC-021 step 6), 2026-11-19
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The last write-side cells out between the SKU model and the board after step
 5 -- `close_page col_major_interleaved_bl8` (model 287, board 250) and `_bl16`
 (208 against 171), the proxy equal to the board on both -- are one register

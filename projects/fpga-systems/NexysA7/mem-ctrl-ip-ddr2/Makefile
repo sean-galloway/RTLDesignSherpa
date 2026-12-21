@@ -18,7 +18,13 @@ PYTHON   ?= python3
 
 BUILDS   := perf litedram
 BUILD    ?= perf
+# perf builds in build-perf/; the LiteDRAM yardstick moved to
+# ddr2-characterization/flows-litedram-uart/ (build-litedram/ is gone).
+ifeq ($(BUILD),litedram)
+BUILD_DIR = $(SELF_DIR)/ddr2-characterization/flows-litedram-uart
+else
 BUILD_DIR = $(SELF_DIR)/build-$(BUILD)
+endif
 
 # Board targets need no build context, so answer them from the perf build.
 BOARD    ?= nexys_a7_100t

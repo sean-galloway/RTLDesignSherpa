@@ -46,3 +46,14 @@ of bandwidth.
 Whether the record store should bound accepted transactions (an admission
 cap) for latency-sensitive users, and whether the harness should measure from
 AR valid so the two stores compare on one boundary.
+
+## Status 2026-12-20
+
+Now a pumice-only question. Granite left the record store on 2026-12-18
+(959490acf) and is on the per-bank FIFO store again; its loaded read latency
+came back with it: sequential reads average 58 cycles AR to first data on
+`sku75celltune` (record-store granite: 182), per the 2026-12-20 comparison
+doc. Pumice keeps the record store and its ~192-cycle loaded latency. The
+hypothesis (the wait moved inside the handshake boundary) and both checks
+(measure from AR valid; an admission cap) are untested. The decision stays
+with the Micro Architect, for pumice.

@@ -28,7 +28,7 @@
 
 `mc_axi4_plane` is the host-facing AXI4 slave boundary of the common memory-controller stack. It transforms host AXI4 read and write bursts into DFI-burst-sized descriptors that cross into `mc_storage_plane`, sources read-your-write snarf data from the write-data CAM, and presents the final AXI4 read-data and write-response channels to the host (`macro/mc_axi4_plane.sv:8-12`). It is the N=1 provider of the descriptor seam in lite builds (see [`common_has` chapter 2](../../common_has/common_has_index.md)).
 
-**Who builds it.** gabbro (with `mc_bank_fifo_store`), scoria and andesite (with `mc_storage_plane`) instantiate this plane (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:562`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:629`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:429`). pumice (memory-controllers MC-043, 2026-12-12) and granite (MC-045, 2026-12-15) no longer do: they build the record store, `mc_axi4_rec_plane`, which replaces this plane and the storage plane together (chapter 12). Statements below about pumice or granite settings of this plane's knobs are the history of those builds before the move.
+**Who builds it.** granite and gabbro (with `mc_bank_fifo_store`), scoria and andesite (with `mc_storage_plane`) instantiate this plane (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:465`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:563`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:630`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:429`). pumice (memory-controllers MC-043, 2026-12-12) no longer does: it builds the record store, `mc_axi4_rec_plane`, which replaces this plane and the storage plane together (chapter 12); statements below about pumice settings of this plane's knobs are the history of that build before the move. granite left this plane for the record store from MC-045 (2026-12-15) until the Micro Architect reverted that on 2026-12-18; it builds it again, with the same knob values as gabbro.
 
 ### Figure 2.1: `mc_axi4_plane` block diagram
 
@@ -72,7 +72,7 @@ Both splitters emit an aggregation sideband: `m_ax_agg` is high when the host co
 5. **`RET_BYPASS` keeps the order.** A return beat is written into the output skid directly only when it is the beat the fetch pointer would read next (its ticket is the fetch slot, its beat the fetch beat, the slot not a shadow), no BRAM beat enters the skid that cycle, and the skid has room. It advances the fetch pointer exactly as a fetch does, and the BRAM write still happens, so a beat that misses the bypass is fetched as before. Drain-valid lands one cycle after the return instead of three.
 6. **`RET_FALLTHRU` keeps it too.** With `RET_BYPASS`, a bypass beat that finds the output skid empty is also offered on the drain port in its own cycle; if the drain takes it, it never enters the skid, otherwise it is written as a plain bypass beat. Its room term is the skid credits alone, so the drain handshake never feeds the condition that drives it. Drain-valid lands in the return cycle.
 
-These rules are the module default (`PER_ID = 0`, the plane's `RD_PER_ID = 0`), which gabbro, scoria and andesite build. With `PER_ID = 1` the ring instantiates `mc_rd_return_ring_id` and releases per AXI ID instead (next section). That was the pumice default from TASK-063 round 7 until pumice moved to the record store, whose read return is a plain FIFO in issue order (chapter 12, section 12.6); no product builds `PER_ID = 1` today.
+These rules are the module default (`PER_ID = 0`, the plane's `RD_PER_ID = 0`), which granite, gabbro, scoria and andesite build. With `PER_ID = 1` the ring instantiates `mc_rd_return_ring_id` and releases per AXI ID instead (next section). That was the pumice default from TASK-063 round 7 until pumice moved to the record store, whose read return is a plain FIFO in issue order (chapter 12, section 12.6); no product builds `PER_ID = 1` today.
 
 ## The per-AXI-ID return ring (`mc_rd_return_ring_id`, `RD_PER_ID`)
 
@@ -153,16 +153,16 @@ The ring is sized by `RD_RET_DEPTH` (default 32). This decoupling fixed a bandwi
 | `AGE_WIDTH` | 16 | Age field width |
 | `RD_RET_DEPTH` | 32 | In-flight read count (ring depth) |
 | `RD_PER_ID` | 0 | Ring `PER_ID` and intake `RD_PER_ID`: release per AXI ID through `mc_rd_return_ring_id`; R of different IDs may interleave at sub-read granularity. Needs `HAS_SNARF = 0`, and `RD_RET_BYPASS = RD_RET_FALLTHRU = 0`. Needs `NARROW_EN = 0` too (`$error`). gabbro, scoria and andesite build 0; pumice built `!HAS_SNARF` before the record store |
-| `HAS_SNARF` | 1 | Intake `HAS_SNARF`: 0 drops the snarf probe, stage, and source arbiter from `mc_rd_intake` (gabbro: `HAS_SNARF = 0`) |
-| `RD_AR_STAGE_REG` | `HAS_SNARF` | Intake `AR_STAGE_REG`: the AR decode lands in a register before the store and ring see it, one cycle of AR latency (gabbro sets 1, `GABBRO_RD_AR_STAGE_REG`) |
-| `RD_MERGE_MARK_REG` | 0 | Ring `MERGE_MARK_REG`: a shadow's marking lands the cycle after its allocation; inert without read merging (gabbro sets 1, `GABBRO_RD_MERGE_MARK_REG`) |
-| `RD_RET_BYPASS` | 0 | Ring `RET_BYPASS`: the next beat in ring order goes from the DFI return straight into the output skid (gabbro sets 1, `GABBRO_RD_RET_BYPASS`) |
-| `RD_RET_FALLTHRU` | 0 | Ring `RET_FALLTHRU`: a bypass beat that finds the skid empty is offered on the drain port in the return cycle (gabbro sets 1, `GABBRO_RD_RET_FALLTHRU`) |
+| `HAS_SNARF` | 1 | Intake `HAS_SNARF`: 0 drops the snarf probe, stage, and source arbiter from `mc_rd_intake` (granite and gabbro: `HAS_SNARF = 0`) |
+| `RD_AR_STAGE_REG` | `HAS_SNARF` | Intake `AR_STAGE_REG`: the AR decode lands in a register before the store and ring see it, one cycle of AR latency (granite and gabbro set 1, `GRANITE_RD_AR_STAGE_REG`, `GABBRO_RD_AR_STAGE_REG`) |
+| `RD_MERGE_MARK_REG` | 0 | Ring `MERGE_MARK_REG`: a shadow's marking lands the cycle after its allocation; inert without read merging (granite and gabbro set 1, `GRANITE_RD_MERGE_MARK_REG`, `GABBRO_RD_MERGE_MARK_REG`) |
+| `RD_RET_BYPASS` | 0 | Ring `RET_BYPASS`: the next beat in ring order goes from the DFI return straight into the output skid (granite and gabbro set 1, `GRANITE_RD_RET_BYPASS`, `GABBRO_RD_RET_BYPASS`) |
+| `RD_RET_FALLTHRU` | 0 | Ring `RET_FALLTHRU`: a bypass beat that finds the skid empty is offered on the drain port in the return cycle (granite and gabbro set 1, `GRANITE_RD_RET_FALLTHRU`, `GABBRO_RD_RET_FALLTHRU`) |
 | `RD_FIFO_DEPTH` | 16 | Read intake rd-data FIFO depth; 0 = no FIFO, the ring feeds the R skid directly |
 | `WDATA_FIFO_DEPTH` | 16 | Write intake wr-data FIFO depth; 0 = no FIFO, the W skid feeds the store directly |
 | `SKID_DEPTH_R`, `SKID_DEPTH_W` | 4 | R and W skid depths in the intakes |
 | `SHARED_ADDR_MAP` | 0 | 1 = one address mapper for both intakes, reads first on contention, then alternating |
-| `NARROW_EN` | 1 | `mc_axi4_narrow_pack` behind the host edge (narrow INCR support); 0 = straight wires, full-width hosts only. gabbro sets 0 (its FPGA SKU); needs `RD_PER_ID = 0` |
+| `NARROW_EN` | 1 | `mc_axi4_narrow_pack` behind the host edge (narrow INCR support); 0 = straight wires, full-width hosts only. granite and gabbro set 0 (their FPGA SKUs; granite's `GRANITE_RESEARCH_CFG = 1` build sets 1); needs `RD_PER_ID = 0` |
 | `NARROW_AWQ_DEPTH` | 8 | Its AW queue: AWs accepted upstream while the controller back-pressures AW, so their W runs ahead as it would without the block |
 | `NARROW_DEPTH` | `RD_RET_DEPTH + 8` | Its side-queue depth: the ring's in-flight reads plus the AR skid / stage ahead of it, so the queue never throttles |
 | `IW`, `AW`, `DW`, `UW`, `SW`, `BKW`, `PTRW`, `RKW`, `DRAM_BURST_BYTES` | derived | Shorthand widths; `DRAM_BURST_BYTES = AXI_BEATS_PER_BURST * (DRAM_BEAT_WIDTH / 8)` |

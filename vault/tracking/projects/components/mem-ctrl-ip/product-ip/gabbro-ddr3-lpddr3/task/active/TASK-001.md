@@ -4,7 +4,8 @@
 > equivalent?" and "use the Genesys2 board for gabbro". DDR3 only (LPDDR is
 > deferred on every product until summer 2027, memory-controllers INDEX).
 
-**Status:** ACTIVE 2026-12-03 -- plan; phase 1 started.
+**Status:** ACTIVE 2026-12-03. As of 2026-12-20: phases through 5b (row lane
+on the board, 2026-12-04) done; see "Status 2026-12-20" at the end.
 **Owner:** TBD
 
 ## Decisions (Micro Architect, 2026-12-03)
@@ -377,3 +378,25 @@ Open (host side, for the board run):
     close_page 0.36-1.03 -> 0.69-1.03.
   - Remaining gap: windows mixed_bl8 read (0.23-0.30 of port vs granite
     0.70-0.73), not a row-lane cell -- read/write mix, the next lever.
+
+## Status 2026-12-20
+
+- **Structure:** gabbro is on `mc_axi4_plane` + `mc_bank_fifo_store` (the
+  per-bank FIFO store, `STORE_BACKEND` 1, BANK_PICK) with the DDR3 row lane.
+  The Micro Architect ruled on 2026-12-20 that it stays there
+  (memory-controllers MC-046 not taken; the 12-16 record-store build,
+  origin 4d0b3461c, stays in history only). Gabbro builds no DIR_ADAPT.
+- **Since 12-04,** gabbro has ridden along on the shared fixes with a board
+  check each time: MC-042 counters (4f151edb5), ISSUE-018 (83c187076), the
+  c0d1128fd pass (b3a49a006), and BUG-020 (`sku100b20`, 2026-12-18, 189
+  cells 0 mismatched, WNS +0.658). BUG-010's old-path fix (959490acf) reaches
+  gabbro through the shared blocks.
+- **The granite ratios above** (3.54x / 3.69x, ">= 1.30x every cell") are
+  against the 12-04 granite (`sku100head`). Granite has changed since
+  (record store and back, the 12-19 sibling hold, per-cell direction
+  register); no gabbro-vs-granite compare has been re-run on today's granite.
+- **Left, as recorded here:** the `windows` / `mixed_bl8` read gap (last
+  bullet of 12-04); no work on it is recorded since. Open against gabbro
+  elsewhere: memory-controllers BUG-008 (ZQ demand tied 0), BUG-010 (no NQ1
+  test in the gabbro suite), BUG-012 (Synth 8-7137 in the FIFO store),
+  ISSUE-015 (restart formal), ISSUE-019 (board swing).

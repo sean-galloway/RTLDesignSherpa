@@ -54,6 +54,7 @@
   the youngest fill-complete, unscheduled write of the same AXI id and the
   same burst length, and on a hit streamed that write's beats back to
   `mc_rd_intake`. It was a research configuration (`HAS_SNARF = 1`); with it
-  the per-id read return was not built and R stayed in AR order. granite,
-  gabbro and scoria keep `mc_wr_data_cam` and its snarf port (see
+  the per-id read return was not built and R stayed in AR order. scoria
+  keeps `mc_wr_data_cam` and its snarf port; granite and gabbro run the
+  per-bank FIFO store, whose snarf port is tied off (see
   [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)).

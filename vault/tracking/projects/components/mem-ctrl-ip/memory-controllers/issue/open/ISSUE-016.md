@@ -25,3 +25,6 @@ No assertion failed up to those steps. `lock` and `cover` finish and pass.
 Either a smaller harness geometry (the record lengths or CAM size), an
 abstraction of the timers, or k-induction for the properties that close at
 register depth; then record the depth that actually completes in the .sby.
+
+Status 2026-12-20: no change recorded since filing. Fits the single end-of-updates
+formal pass, which has not run.

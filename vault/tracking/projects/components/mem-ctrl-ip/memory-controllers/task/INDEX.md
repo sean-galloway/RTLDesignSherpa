@@ -20,12 +20,14 @@
 
 ## Open
 
-- **MC-050** -- carry the rank through the record store and BANK_PICK (ISSUE-022 ruling:
-  keep rank, no guard). [open/MC-050.md](open/MC-050.md).
-- **MC-046** -- record store on gabbro (Genesys2), after MC-045.
+- **MC-050** -- carry the rank through the record store (pumice), the per-bank FIFO
+  store path (granite, gabbro) and BANK_PICK (ISSUE-022 ruling: keep rank, no guard).
+  Not started. [open/MC-050.md](open/MC-050.md).
+- **MC-046** -- record store on gabbro (Genesys2). NOT TAKEN 2026-12-20: the Micro
+  Architect ruled gabbro stays on the per-bank FIFO store; nothing left as filed.
   [open/MC-046.md](open/MC-046.md).
-- **MC-047** -- record store on scoria, after MC-046; held, no scoria runs.
-  [open/MC-047.md](open/MC-047.md).
+- **MC-047** -- record store on scoria; held, no scoria runs. Its "after MC-046" order is
+  void (MC-046 not taken). [open/MC-047.md](open/MC-047.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
@@ -56,7 +58,14 @@
 
 ## Active
 
-None.
+- **MC-051** -- aplite, the DDR2 budget product (single-threaded storage plane). Active
+  2026-12-18; no step started. Its granite baseline is now the per-bank FIFO store
+  (7,982 LUT / 5,715 FF at 75 MHz), not the record store's 26,126; step 0 needs
+  re-pointing (Micro Architect). [active/MC-051.md](active/MC-051.md).
+- **MC-052** -- rhyolite, the DDR2 PARE-MS research build (record FIFO + MS-PARE guard).
+  Step 0 proposal done 2026-12-18 (dbaa76035, `docs/rhyolite_uarch_proposal.md`);
+  awaiting the Micro Architect's ruling, which now also covers overlap with granite's
+  option A queues. [active/MC-052.md](active/MC-052.md).
 
 ## Deferred
 
@@ -99,7 +108,9 @@ None.
 - **MC-045** -- record store on granite (Nexys A7). CLOSED 2026-12-16: sim
   285 cells 0 below -1%, board 289 / 285 cells 0 mismatched, formal
   (adaptive switch bound); timing +0.022 / +0.163 / +0.036 ns after MC-049
-  and ISSUE-018; area 7,908 -> 26,848 LUT accepted. [closed/MC-045.md](closed/MC-045.md).
+  and ISSUE-018; area 7,908 -> 26,848 LUT accepted. REVERTED on granite 2026-12-18
+  (959490acf, Micro Architect): granite is back on the per-bank FIFO store; pumice keeps
+  the record store. [closed/MC-045.md](closed/MC-045.md).
 
 - **MC-049** -- stages inside head-record formation (`HR_ISS_OH`,
   `HR_GS_REG`, `HR_INS_TOT`, default on). CLOSED 2026-12-15: pumice and

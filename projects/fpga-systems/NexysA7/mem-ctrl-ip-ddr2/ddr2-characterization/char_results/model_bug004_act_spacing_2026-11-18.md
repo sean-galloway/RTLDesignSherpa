@@ -1,5 +1,7 @@
 # The ACT spacing was a count, not a pipeline: mc_global_timers N -> N (memory-controllers BUG-004, 2026-11-18)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 **Question (Micro Architect):** "bank inter-leave sucking this badly seems wrong. why is
 that?" -- the granite SKU's `bank_interleave` preset at 238 MB/s of an 800 MB/s
 peak on the board, and the model 15 percent under even that (MC-021 step 1).

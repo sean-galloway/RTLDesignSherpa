@@ -3,6 +3,17 @@
 memory-controllers MC-052, step 0. A proposal for the Micro Architect to rule
 on before any RTL. Date: 2026-12-18.
 
+> **Status 2026-12-20.** Later on 2026-12-18 the Micro Architect reverted
+> MC-045 on granite (959490acf): granite is back on the per-bank FIFO store
+> (`mc_axi4_plane` + `mc_bank_fifo_store`, `STORE_BACKEND=1`), and the ruling
+> is that granite never takes a record store or CAM. Throughout this proposal
+> "granite" and "granite's record CAM" mean the record-store granite of
+> 2026-12-15..18 (26.1k LUT), which is history; the record plane it describes
+> is now pumice's alone. Current granite (routed, Nexys A7, 75 MHz) is
+> 7,982 LUT / 5,715 FF, and on the board it runs at 0.995x pumice's geomean
+> (`compare_three_way_2026-12-20.md`). The rhyolite comparison point for the
+> record CAM is therefore pumice's record plane, not granite's.
+
 rhyolite is the research build that puts granite's lineage on the axes of
 the PARE paper (MICRO 2026, `references/PARE_Micro2026_Final.pdf`). The
 comparison that motivates it is `docs/granite_vs_pare_uarch.md`, sections 4
@@ -46,7 +57,7 @@ and drops the search, to measure the same split on an FPGA DDR2 controller.
 ## 2. The structure proposed
 
 One copy per direction. Everything above and below the storage plane is
-granite's, unchanged:
+the record-store granite's (now pumice's record plane), unchanged:
 
 - **Kept:** the record intakes (`mc_rec_rd_intake`, `mc_rec_wr_intake`,
   page split, `REC_LOCK`), the read return (`mc_rec_rd_return`, tickets at
@@ -54,7 +65,7 @@ granite's, unchanged:
   BANK_PICK, the bank timers, page policy, refresh, the DFI and init planes,
   the CSR block, the char harness.
 - **Replaced:** `mc_rec_rd_cam` / `mc_rec_wr_cam` (the record CAMs, 8.6k and
-  8.3k LUT on granite) and the hit-first head records behind them.
+  8.3k LUT on the record-store granite) and the hit-first head records behind them.
 
 The replacement is two stages: the paper's TXS and command-queue split.
 
@@ -110,36 +121,37 @@ CAMs implement now:
      the cheapest. (a) stays as a measured alternative if (b) loses cells.
 2. **Order within a bank before the pair.** PARE's RR scan is not
    age-ordered, so two records of one bank can enter their pair out of
-   arrival order. The alternative is per-bank arrival order, as granite's FIFO
-   era did, which leaves the guard no decision to make.
+   arrival order. The alternative is per-bank arrival order, as granite's per-bank
+   FIFO store does (and does again since 2026-12-18), which leaves the guard no decision to make.
    **Recommended:** RR, as the paper, with the same-ID gate above.
-3. **Depth.** N = 16 per direction, like granite, so the A/B differs only in
+3. **Depth.** N = 16 per direction, like the record-store granite, so the A/B differs only in
    the store. A smaller N belongs to aplite (MC-051), not here.
 
 ## 5. Area estimate (per direction, to be checked by synthesis)
 
-| block | granite (record CAM) | rhyolite (estimate) |
+| block | record-store granite (record CAM, 12-15..18) | rhyolite (estimate) |
 |---|---|---|
 | record storage and search | about 8,300-8,600 LUT | 300-500 LUT (LUTRAM payload, bank-ID bitmap) |
 | admission scan (RR + guard) | (in the CAM) | 150-250 LUT |
 | head records / pairs | 880-1,170 LUT | 300-500 LUT plus about 400 FF |
 | same-ID gate | (in the CAM) | 100-200 LUT |
 
-The controller would land near 8-10k LUT against granite's 26.1k, if the
-estimate holds. The write-data slots and everything outside the storage
-plane stay as granite's.
+The controller would land near 8-10k LUT against the record-store granite's 26.1k, if the
+estimate holds (the current FIFO-store granite is 7,982 LUT). The
+write-data slots and everything outside the storage plane stay as the
+record plane's.
 
 ## 6. Plan
 
-0. **Probe, no RTL committed.** Granite in a scratch tree with the record
-   CAM's row-hit lookup off (`CAM_LOOKUP` 0, `HEAD_EXACT` 0): records with
+0. **Probe, no RTL committed.** The record-store granite (now: pumice's record plane) in a scratch
+   tree with the record CAM's row-hit lookup off (`CAM_LOOKUP` 0, `HEAD_EXACT` 0): records with
    no search inside a bank, through the perf proxy's 285 cells. This gives
    the PARE point's performance before any area work, and tells whether
    rhyolite is worth building.
 1. **Record FIFO (PARE):** the two stages above, guard off. RTL, unit
    tests, the perf suite, area.
 2. **+ guard (MS-PARE).**
-3. **The four-build A/B** (FIFO store, PARE, MS-PARE, granite's record CAM)
+3. **The four-build A/B** (FIFO store, PARE, MS-PARE, the record CAM)
    with LUT / FF / WNS, and bytes per activate per profile.
 4. **Board:** Nexys A7, 75 MHz, both rhyolite builds.
 

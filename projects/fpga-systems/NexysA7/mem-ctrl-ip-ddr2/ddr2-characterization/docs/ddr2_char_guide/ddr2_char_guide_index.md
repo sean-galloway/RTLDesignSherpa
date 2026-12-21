@@ -23,12 +23,13 @@
 
 # DDR2/LPDDR2 Characterization — Project Guide
 
-**Version:** 0.97
-**Date:** 2026-10-20
+**Version:** 1.00
+**Date:** 2026-12-20
 **Purpose:** Operator / developer guide for the Nexys A7 `ddr2-characterization`
-project — how it works, how to build/simulate/program/run it, and the harness
-CSR configuration, and what the board actually measured. The DDR2 controller
-under test (pumice) is separate IP and is treated here as a black box.
+project — how it works, how to build/simulate/program/run it, the harness
+CSR configuration, and what the board actually measured. The controllers
+under test (granite, pumice, and LiteDRAM as the yardstick) are separate IP
+and are treated here as black boxes.
 
 ---
 
@@ -56,8 +57,8 @@ under test (pumice) is separate IP and is treated here as a black box.
 
 ### Chapter 5: Harness CSR Configuration
 
-- [Address Map and Register Map](ch05_harness_csr/01_register_map.md)
-- [UART/AXI4-Lite Address Map (pumice and LiteDRAM)](ch05_harness_csr/02_address_map.md)
+- [Address Map, Register Map and Generator Config](ch05_harness_csr/01_register_map.md)
+- [UART/AXI4-Lite Address Map (LiteDRAM flow)](ch05_harness_csr/02_address_map.md)
 
 ### Chapter 6: Simulation / Silicon Equivalence
 
@@ -69,33 +70,35 @@ under test (pumice) is separate IP and is treated here as a black box.
 
 ### Chapter 8: Measured Results
 
-- [Board Results: Bandwidth, Knees and Integrity](ch08_results/01_results.md)
+- [Board Results: the Three-Way Comparison and the September 2026 Record](ch08_results/01_results.md)
 
 ---
 
 ## Quick Reference
 
-### Flows
+### Builds
 
-| Flow | Controller (DUT) | Purpose |
+Paths are relative to `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/`.
+
+| Build | Controller (DUT) | Purpose |
 |------|------------------|---------|
-| `build-perf/` | pumice DDR2 (black box) + a7ddrphy | Primary: UART-driven host + Vivado build |
-| `flows-litedram-uart/` | LiteDRAM `litedram_core` | Apples-to-apples baseline, same engines/host |
-| `ddr2_char_framework/` | — | Shared harness RTL + engines + cocotb DV |
+| `targets/granite/` | granite DDR2 (black box) + a7ddrphy | The product controller, 75 and 100 MHz SKUs |
+| `build-perf/` | pumice DDR2 (black box) + a7ddrphy | The research controller; also home of the host programs |
+| `ddr2-characterization/flows-litedram-uart/` | LiteDRAM `litedram_core` | Apples-to-apples baseline, same engines/host |
+| `ddr2_char_framework/` | — | Shared harness RTL + cocotb DV |
 
-### Bring-up sequence (build-perf)
+### Bring-up sequence (run in the build directory)
 
 | Step | Command |
 |------|---------|
 | Build bitstream | `make bitstream` |
-| Program board | `make program` |
-| Link smoke | `make smoke UART=/dev/ttyUSB1` |
-| PHY leveling | `make level` |
-| Write→read integrity | `make simple` |
-| Full sweep | `make characterize` |
+| Program + smoke (init, write_read) | `make smoke` |
+| Full-device memtest | `make seq-memtest` |
+| One comparison profile | from `mem-ctrl-ip-ddr2/`: `python3 bin/run_smoke.py --sequences init char --profile every --txn-scale 4000 --char-csv out.csv` (add `--controller granite` for granite; Chapter 4) |
 | Sim (no board) | `make sim` |
+| Every target | `make help` |
 
 ---
 
-**Last Updated:** 2026-09-14
+**Last Updated:** 2026-12-20
 **Maintained By:** RTL Design Sherpa Project

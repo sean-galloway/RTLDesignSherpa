@@ -26,5 +26,6 @@ None yet.
 ## Active
 
 - **TASK-001** -- gabbro, the DDR3 product: granite's composition on the DDR3
-  stack, Genesys2 board; scoria's DDR3 blocks promoted to common-ip.
+  stack, Genesys2 board; scoria's DDR3 blocks promoted to common-ip. On the
+  board since 2026-12-04; per-bank FIFO store (ruled 2026-12-20).
   [active/TASK-001.md](active/TASK-001.md).

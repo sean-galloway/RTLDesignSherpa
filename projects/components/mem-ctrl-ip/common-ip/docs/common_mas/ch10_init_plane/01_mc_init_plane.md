@@ -32,7 +32,7 @@
 Extracted from `mc_scheduler_plane` on 2026-10-15 (spec:
 `docs/superpowers/specs/2026-10-15-mc-init-plane-design.md`). Both xDDR2
 rocks — granite (product) and pumice (research) — instantiate this plane
-identically (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:647`,
+identically (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:866`,
 `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:999`), so init work on
 one translates directly to the other. The DDR3 cores, gabbro (product) and
 scoria (research), do not build this plane: each instantiates

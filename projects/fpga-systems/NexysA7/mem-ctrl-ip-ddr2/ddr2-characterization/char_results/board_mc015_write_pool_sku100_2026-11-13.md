@@ -1,5 +1,7 @@
 # Granite with a 16-entry store pool on the Nexys A7 at 100 MHz (memory-controllers MC-015 board half, 2026-11-13)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The sim half (`sim_mc015_write_pool_2026-11-13.md`) found granite's write
 ceiling in the FIFO store's eight-entry pool (eight slots, a nine-cycle slot
 turnaround, 8/9 of a command per cycle) and showed the writes level with the

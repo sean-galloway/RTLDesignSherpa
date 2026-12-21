@@ -21,4 +21,6 @@ construction.
 ## Open shortlist
 
 - TASK-001 (active, 2026-12-03): gabbro on Genesys2 -- DDR3 blocks to
-  common-ip, gabbro core / CSRs / DV, then board.
+  common-ip, gabbro core / CSRs / DV, then board. Built and on the board
+  (row lane, 100 MHz, 2026-12-04); stays on the per-bank FIFO store (MC-046
+  not taken, 2026-12-20). Left: the `windows` / `mixed_bl8` read gap.

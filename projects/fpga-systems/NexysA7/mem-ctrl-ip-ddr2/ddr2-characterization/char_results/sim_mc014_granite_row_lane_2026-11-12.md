@@ -1,5 +1,7 @@
 # Granite with a row lane on the bank-pick core, sim at the sku100 point (memory-controllers MC-014, 2026-11-12)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 The 2026-11-12 measurement (`sim_mc013_command_slot_dual_issue_2026-11-12.md`)
 named the one DRAM command per MC cycle as granite's ceiling on the
 bank-parallel miss families. This is the same proxy with the fix built: a

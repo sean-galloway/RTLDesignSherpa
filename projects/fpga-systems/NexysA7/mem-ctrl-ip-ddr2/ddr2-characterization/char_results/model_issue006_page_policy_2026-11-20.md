@@ -1,5 +1,7 @@
 # Model: the page policy is the RTL's -- the hybrid the board's `defaults` runs, and the flat close-on-drain its `open_page` writes (memory-controllers ISSUE-006), 2026-11-20
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 Until today the SKU model had one page policy: the exact close-on-drain
 auto-precharge (a column closes its row when no same-row entry sits behind it
 in its bank), standing in for both the board's `defaults` preset and its

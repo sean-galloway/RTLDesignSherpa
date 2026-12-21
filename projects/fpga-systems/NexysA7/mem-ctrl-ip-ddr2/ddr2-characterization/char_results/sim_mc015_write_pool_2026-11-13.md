@@ -1,5 +1,7 @@
 # The write ceiling is the store's 8-entry pool, not a per-burst bubble (memory-controllers MC-015, sim half, 2026-11-13)
 
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+
 MC-014 left granite's writes at 686 / 687 MB/s on `col_major_interleaved` /
 `row_thrash` with the row lane carrying the reads to 773 / 775, and the task
 was filed as "one command slot per AXI burst at the intake" from the WR

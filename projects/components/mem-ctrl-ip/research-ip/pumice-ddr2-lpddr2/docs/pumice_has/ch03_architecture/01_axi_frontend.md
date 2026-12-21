@@ -25,7 +25,7 @@
 
 The AXI4 frontend is the host-facing boundary of the pumice controller. Since memory-controllers MC-043 (2026-12-10; closed 2026-12-15) it is the common record plane, `mc_axi4_rec_plane`, instantiated in `pumice_core` as `u_rec_plane` (`rtl/top/pumice_core.sv:832`) on the controller clock (`aclk`). It terminates the host AXI4 channels, turns each AR and AW into records, holds the records and the write data, presents the per-bank head records to the scheduler, and frames the read data back onto R. The design is in [mc_record_store.md](../../../../../common-ip/docs/mc_record_store.md) and the plane in [`common_mas` chapter 12](../../../../../common-ip/docs/common_mas/ch12_rec_plane/01_mc_axi4_rec_plane.md).
 
-History: until 2026-10-09 this was the pumice-local `pumice_axi4_plane`; from then until MC-043 it was the common `mc_axi4_plane` (burst splitter and chopper, one CAM entry per DRAM burst) feeding `mc_storage_plane`. Granite moved to the record plane in MC-045; gabbro and scoria still use the older pair.
+History: until 2026-10-09 this was the pumice-local `pumice_axi4_plane`; from then until MC-043 it was the common `mc_axi4_plane` (burst splitter and chopper, one CAM entry per DRAM burst) feeding `mc_storage_plane`. Granite moved to the record plane in MC-045 (2026-12-15) and back on 2026-12-18 (959490acf): granite and gabbro run `mc_axi4_plane` with the per-bank FIFO store (`mc_bank_fifo_store`), scoria runs `mc_axi4_plane` with `mc_storage_plane`. The record plane is pumice's alone.
 
 ## What the record plane does
 

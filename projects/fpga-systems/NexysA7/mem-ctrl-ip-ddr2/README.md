@@ -25,7 +25,7 @@
 
 Board-campaign area for the **pumice** DDR2/LPDDR2 memory controller on the
 Digilent **Nexys A7-100T** (Artix-7 xc7a100tcsg324-1, 100 MHz oscillator, Micron
-MT47H64M16HR-25E DDR2 x16). The area contains two bitstream builds that share
+MT47H64M16HR-25E DDR2 x16). The area contains three bitstream builds that share
 one measurement harness so their results compare directly:
 
 - **`build-perf/`** -- pumice as the DUT, plus LiteDRAM's generated `a7ddrphy`,
@@ -33,6 +33,17 @@ one measurement harness so their results compare directly:
 - **`ddr2-characterization/flows-litedram-uart/`** -- **LiteDRAM**'s generated
   `litedram_core` dropped into the same harness socket, as an apples-to-apples
   baseline.
+- **`targets/granite/`** -- **granite**, the DDR2 product SKU
+  (`product-ip/granite-ddr2-lpddr2`, `granite_char_top`), in the same
+  harness. Granite runs the per-bank FIFO store (`mc_bank_fifo_store`; back
+  on it since 2026-12-18, after the MC-045 record-store build was
+  reverted); pumice runs the record store.
+
+Current results for all three controllers (performance at 75 and 100 MHz,
+routed area): `ddr2-characterization/char_results/compare_three_way_2026-12-20.md`
+and its PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`. At
+75 MHz granite is 7,982 LUT / 5,715 FF against pumice's 26,836 / 10,155, and
+its board geomean over 285 cells is 0.995x pumice's.
 
 The deeper documentation lives in two books under `docs/`:
 

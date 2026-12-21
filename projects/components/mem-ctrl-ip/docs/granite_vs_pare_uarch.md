@@ -25,6 +25,30 @@
 >   Same date: bytes per DRAM burst on the DDR2 and DDR3 boards against
 >   PARE's 32 B atom, with PARE's equation (2) applied to both (section 4.3).
 
+> **Status 2026-12-20.** This analysis was written while granite ran the
+> MC-045 record store (2026-12-15..18). Later on 2026-12-18 the Micro
+> Architect reverted MC-045 on granite (959490acf): granite is back on
+> `mc_axi4_plane` + `mc_bank_fifo_store` (the per-bank FIFO store,
+> `STORE_BACKEND=1`) + `mc_bank_head_records` + `mc_xddr2_entry_store`. The
+> ruling ("option A"): the queues hold records, head and head2 are exposed
+> with a stored same-row-behind bit, only those two issue, and granite never
+> takes a record store or CAM. `DIR_BATCH_MAX` is 255; the `DIR_ADAPT`,
+> `SCHED_DIR_STARVE` and `SCHED_FAIR` CSRs are gone from granite (pumice
+> keeps them). Since then: the close-page sibling hold
+> (`GRANITE_AP_SIBLING_HOLD`=1, e6eec497f, 2026-12-19), and the read-priority
+> direction register left at reset 0 with the characterization host
+> programming each cell's best setting (`cell_tuning.py`, d553caf7a,
+> 2026-12-20). Current figures: 7,982 LUT / 5,715 FF routed at 75 MHz
+> (pumice 26,836 / 10,155); board geomean granite / pumice 0.995 over 285
+> cells, 0 mismatched
+> (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`).
+> So the "FIFO-store era" below is granite today again, "granite today
+> (record store)" and "record" mean the 12-15..18 build (now pumice's record
+> plane only), and the record-store measurements below (+40.5 % sim, 3.40x
+> LUT) are history: on the board the reverted FIFO-store granite, with the
+> two changes above, lands within 0.5 % of the record-store pumice. The
+> analysis and its measurements are otherwise left as written.
+
 ## Abbreviations
 
 | Term | Meaning |
@@ -68,7 +92,9 @@
 ## 0. The short answer
 
 **The resemblance is real, but it belongs to granite's per-bank FIFO-store
-era (2026-10-24 to 2026-12-15), not to the granite on `main` today.**
+era (2026-10-24 to 2026-12-15, and again from 2026-12-18), not to the
+record-store granite of 2026-12-15..18 that this analysis was written
+against.**
 
 - From 2026-10-24 the granite SKU ran `mc_bank_fifo_store` plus BANK_PICK.
   It had no row search inside a bank: each (direction, bank) queue issued
@@ -81,7 +107,9 @@ era (2026-10-24 to 2026-12-15), not to the granite on `main` today.**
 - On 2026-12-15 (MC-045) granite moved to the record store: a 16-record CAM
   per direction, an age matrix, exact per-bank "hit-first" head records, a
   record lock, and a row-hit streak cap. That is an SMC-class structure, and
-  it is not a parameter: the FIFO store is retired.
+  it was not a parameter: the FIFO store was retired. (Reverted 2026-12-18,
+  959490acf: granite is back on the per-bank FIFO store; see the status note
+  above.)
 - **The two projects measured the same trade and got opposite answers.**
 
 | | area ratio, sorting / non-sorting | performance of the sorting design over the non-sorting one |
@@ -205,6 +233,9 @@ times:
 | 2026-11-16 | pool 16 per direction becomes the SKU default | | MC-015 / MC-017 |
 | 2026-11-24 | | read-priority direction register (MC-024), runtime, reset off | |
 | **2026-12-15** | **`mc_axi4_rec_plane`: the record store** | BANK_PICK + `HEAD_EXACT` + `REC_LOCK` + streak cap + `DIR_ADAPT` | MC-045; the FIFO store, the combiner and the direction lock are retired |
+| **2026-12-18** | **back to `mc_bank_fifo_store`** (959490acf, MC-045 reverted on granite) | BANK_PICK, head + head2 only ("option A"), `DIR_BATCH_MAX` 255; `DIR_ADAPT` / `SCHED_DIR_STARVE` / `SCHED_FAIR` removed | the record store stays on pumice only |
+| 2026-12-19 | | close-page sibling hold (`GRANITE_AP_SIBLING_HOLD`=1, e6eec497f) | |
+| 2026-12-20 | | read-priority direction register reset 0; host sets it per cell (`cell_tuning.py`, d553caf7a) | board 0.995x pumice geomean |
 
 The Micro Architect sketched the granite microarchitecture on paper and in
 their head well before the MICRO 2026 turn-ins, and built it out in September.
@@ -259,7 +290,8 @@ review
 - **Removed planes.** The RAS plane is absent, and `HAS_LPDDR2` = 0 on the
   board build.
 
-**granite today (record store).** Design is in
+**granite 2026-12-15..18 (record store, reverted 2026-12-18; now pumice's
+record plane only).** Design is in
 [`common-ip/docs/mc_record_store.md`](../common-ip/docs/mc_record_store.md);
 history is in MC-043 and MC-045.
 
@@ -283,7 +315,8 @@ history is in MC-043 and MC-045.
 ## 2. Mapping table
 
 Each PARE-family block and the granite structure that does the same job.
-"FIFO" is granite on 2026-12-14; "record" is granite on `main`.
+"FIFO" is granite on 2026-12-14 (and again from 2026-12-18); "record" is
+the record-store granite of 2026-12-15..18.
 
 | PARE-family block | SMC | PARE | MS-PARE | granite, FIFO era | granite, record store |
 |---|---|---|---|---|---|
@@ -692,8 +725,10 @@ floor: at most four activates per tFAW window.
 - This supports section 7's reading of the +40.5 %: granularity explains
   more of it than row-hit search does.
 - The fairest board test of PARE's claim would be at gabbro's 32 B burst.
-  The FIFO store is retired (section 1.2), so that A/B is not available
-  today.
+  When this was written the FIFO store was retired on granite (section
+  1.2); since the 2026-12-18 revert it is granite's store again, and the
+  gabbro A/B would still need a record-store gabbro build; gabbro stays on
+  the FIFO store (ruled 2026-12-20, MC-046 not taken).
 
 ### 4.4 Host interface and ordering
 
@@ -715,7 +750,7 @@ size (section 5).
 - **SMC.** Batches writes and drains them at a high-water mark to amortize
   tWTR (section II-B). The paper says little more about direction policy;
   PARE and MS-PARE keep separate read and write unified queues.
-- **granite, FIFO era.**
+- **granite, FIFO era (granite again since 2026-12-18).**
   - A direction register: columns stay in one direction until it runs dry
     or the batch cap (255, measured 10-30) is reached.
   - `DIR_OWNS_ROWS`: the direction holding the bus may close the other
@@ -723,8 +758,10 @@ size (section 5).
   - `DIR_HOLD_IDLE` 8: the bus stays with a direction that still has a
     queued head.
   - An optional read-priority register (MC-024, `SCHED_DIR_RP` with
-    wr_starve / wr_burst watermarks, runtime, reset off).
-- **Record store.**
+    wr_starve / wr_burst watermarks, runtime, reset off; since
+    2026-12-20 the characterization host sets it per cell from
+    `cell_tuning.py`).
+- **Record store (granite 12-15..18; pumice).**
   - `DIR_ADAPT` switches direction adaptively, bounded by
     `SCHED_DIR_STARVE`.
   - The batch cap is 0. Under the adaptive switch, caps of 255 / 64 / 16 cut
@@ -831,7 +868,9 @@ Section 7 builds on this.
     mutant-checked, e.g. DA_STARVE, the DUAL_ISSUE = 0 equivalence proof),
     Vivado, and the board.
 - **Configurability.** granite exposes many knobs as runtime CSRs: page
-  mode, direction mode, starvation bounds, fairness cap, and every JEDEC
+  mode, direction mode, the read-priority watermarks (the record-store
+  build also had starvation bounds and a fairness cap; granite dropped
+  those CSRs with the 2026-12-18 revert), and every JEDEC
   timing unless `FIXED_TIMINGS`. The paper's knobs (queue depth, banks,
   timings) are build-time configuration headers.
 
@@ -1195,7 +1234,8 @@ The data available does not separate the record store's two ingredients:
 1. records with `REC_LOCK` (PARE's large transactions, streamed);
 2. the CAM with exact hit-first heads and an age matrix (SMC's sorting).
 
-They went in together, and the FIFO store is retired. Section 8 lists the
+They went in together, and the FIFO store was retired at the time (it is
+granite's store again since 2026-12-18). Section 8 lists the
 measurement that would split them.
 
 ---
@@ -1233,7 +1273,8 @@ fails, or partly fails, for granite's board:
    - granite's only cost is area on a fixed part. The Micro Architect
      accepted the record store's area outright (MC-045 ruling 2026-12-15:
      the part is at 99.8 % of slices, and small-area needs go to the planned
-     budget variant).
+     budget variant). That ruling was reversed on 2026-12-18: granite went
+     back to the FIFO store, which on the board matched the record store.
    - With energy out of the objective, PARE's main lever is gone.
 
 **Where the two agree.** Both find that streams need no sorting. Both find
@@ -1277,7 +1318,7 @@ These are suggestions for the Micro Architect to weigh. None is a decision.
    | FIFO store (`origin` before cb00390d1) | PARE without large transactions |
    | record FIFO (item 2) | PARE |
    | record FIFO + MS-PARE guard | MS-PARE |
-   | record CAM (today) | SMC |
+   | record CAM (granite 12-15..18; pumice) | SMC |
 
    With LUT / FF / WNS per build and the per-cell deltas, this reproduces
    the paper's Table IV and Fig. 11 for an FPGA DDR2 controller.
@@ -1344,13 +1385,13 @@ IX (queue-depth sensitivity).
 - `common-ip/docs/mc_record_store.md` (sections 0, 1, 5, 9)
 
 **Tracker** (under `vault/tracking/projects/components/mem-ctrl-ip/`):
-- `memory-controllers/task/active/MC-045.md`
+- `memory-controllers/task/closed/MC-045.md`
 - `memory-controllers/task/closed/MC-034.md`
 - `memory-controllers/task/closed/MC-043.md`
 - `assets/issue001_fpga_uarch/03_granite_store_pick.md` (2026-11-05 FPGA
   review)
 - granite `task/closed/TASK-002.md`
-- granite `issue/open/ISSUE-004.md`
+- granite `issue/closed/ISSUE-004.md`
 
 **Handbook.**
 - `vault/handbook/design/per-bank-queues-admit-from-the-pool.md`

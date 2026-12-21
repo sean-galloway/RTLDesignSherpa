@@ -6,12 +6,12 @@
 //
 // Module: gabbro_core
 // Purpose: gabbro (DDR3 v3 product) controller core. granite_core's
-//          pre-MC-045 composition (granite has since moved to the record
-//          store, mc_axi4_rec_plane) on the DDR3 stack (the reference wiring
+//          composition (the per-bank FIFO store; granite was on the record
+//          store from MC-045, 2026-12-15, until the 2026-12-18 revert) on the DDR3 stack (the reference wiring
 //          for every DDR3 piece is scoria_core):
-//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite before MC-045
+//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = granite
 //            2. mc_bank_fifo_store       (per-bank FIFO store; STORE_BACKEND = 1)
-//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite before MC-045
+//               or mc_xddr2_entry_store + mc_bank_head_records (0)        = granite
 //            3. mc_xddr3_init_sequencer (JESD79-3 power-up: RESET#, CKE,
 //               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL, tDLLK/tZQinit;
 //                                         MR shadow)

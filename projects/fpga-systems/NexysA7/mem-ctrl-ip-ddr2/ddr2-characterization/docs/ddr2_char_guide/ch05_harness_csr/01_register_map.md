@@ -2,16 +2,18 @@
 
 ## Bridge address map
 
-The UART bridge fans out to four AXI4-Lite slaves. Bases come from
+The UART bridge fans out to six slaves, AXI4-Lite and APB. Bases come from
 `bridge_ddr2_char_axil.toml` (mirrored in `build-perf/host/ADDRESS_MAP.md` and as constants
 in `ddr2_char.py`):
 
 | Constant | Slave | Base | Size | Protocol |
 |----------|-------|------|------|----------|
-| `DDR2_APB_BASE` | `ddr2_apb` | 0x0000_0000 | 4 KB | APB — pumice controller CSR (black box) |
-| `HARNESS_CSR_BASE` | `harness_csr` | 0x0001_0000 | 4 KB | AXIL — this chapter |
-| `DEBUG_SRAM_BASE` | `debug_sram` | 0x0004_0000 | 256 KB | AXIL 64b — MonBus/DFI trace ring |
-| `DFI_MON_RAM_BASE` | `dfi_mon_ram` | 0x0008_0000 | 4 KB | AXIL — DFI cmd observability |
+| `DDR2_APB_BASE` | `ddr2_apb` | 0x0000_0000 | 4 KB | APB - controller CSR (pumice or granite; black box) |
+| `HARNESS_CSR_BASE` | `harness_csr` | 0x0001_0000 | 4 KB | AXIL - this chapter |
+| `DEBUG_SRAM_BASE` | `debug_sram` | 0x0004_0000 | 256 KB | AXIL 64b - MonBus/DFI trace ring (2 KB backing store on this build) |
+| `DFI_MON_RAM_BASE` | `dfi_mon_ram` | 0x0008_0000 | 4 KB | AXIL - DFI cmd observability |
+| `OBS_APB_BASE` | `obs_apb` | 0x0009_0000 | 4 KB | APB - expansion slot, tied off |
+| `CHARGEN_APB_BASE` | `chargen_apb` | 0x000A_0000 | 4 KB | APB - `chargen_regs`, the generator config and `GO` (below) |
 
 : Bridge slave address map
 
@@ -31,9 +33,9 @@ python3 bin/peakrdl_generate.py \
 A consistency test (`build-perf/host/test_harness_regmap_consistency.py`) asserts the
 generated regmap matches the SV header table.
 
-### Waveform 5.1: Engine Kick and Poll
+### Waveform 5.1: Generator Launch and Poll
 
-![Engine kick and poll](../assets/wavedrom/01_engine_kick.png)
+![Generator launch and poll](../assets/wavedrom/01_engine_kick.png)
 
 **Source:** [01_engine_kick.json](../assets/wavedrom/01_engine_kick.json)
 
@@ -41,25 +43,23 @@ generated regmap matches the SV header table.
 
 | Register | Offset | Field | Bits | Access | Description |
 |----------|:------:|-------|:----:|:------:|-------------|
-| `CTRL` | 0x00 | `start_wr` | [0] | W | Pulse: kick the write engine |
-| `CTRL` | 0x00 | `start_rd` | [1] | W | Pulse: kick the read engine |
+| `CTRL` | 0x00 | (retired) | [1:0] | - | Were `start_wr` / `start_rd`; launch is `chargen_regs.GO` now |
 | `CTRL` | 0x00 | `clear_stats` | [2] | W | Pulse: clear perf + sticky errors |
 | `CTRL` | 0x00 | `freeze_trace` | [3] | RW | Latch: freeze perf counters |
 | `CTRL` | 0x00 | `soft_reset` | [4] | W | Pulse: soft reset (does **not** clear sticky errors) |
-| `STATUS` | 0x04 | `wr_done` / `rd_done` | [0] / [1] | R | Engine completion |
-| `STATUS` | 0x04 | `wr_error` / `rd_error` | [2] / [3] | R | Per-engine error |
+| `STATUS` | 0x04 | `wr_done` / `rd_done` | [0] / [1] | R | Every launched writer / reader done |
+| `STATUS` | 0x04 | `wr_error` / `rd_error` | [2] / [3] | R | Error on any writer / any reader |
 | `STATUS` | 0x04 | `any_error` | [4] | R | Sticky OR of errors — cleared by `clear_stats` |
 | `STATUS` | 0x04 | `init_done` / `init_fail` | [6] / [7] | R | Controller init status |
 | `DBG_WR_PTR` | 0x08 | `value` | [31:0] | R | Words written to debug_sram since clear |
 | `DBG_OVERFLOW` | 0x0C | `overflow` | [0] | R | Sticky trace-overflow |
-| `CRC_EXPECTED` | 0x10 | `value` | [31:0] | R | Write-engine expected CRC |
-| `CRC_ACTUAL` | 0x14 | `value` | [31:0] | R | Read-engine actual CRC |
-| `CRC_MATCH` | 0x18 | `match` | [0] | R | CRC_ACTUAL == CRC_EXPECTED |
+| `CRC_EXPECTED` / `CRC_ACTUAL` | 0x10 / 0x14 | `value` | [31:0] | R | Retired, read 0; per-generator CRCs are in `chargen_regs` |
+| `CRC_MATCH` | 0x18 | `match` | [0] | R | Every launched writer / reader pair agreed |
 | `CRC_MATCH` | 0x18 | `exp_valid` / `act_valid` | [1] / [2] | R | CRC captured |
 | `CRC_MATCH` | 0x18 | `beats_mism_nz` | [3] | R | Any beat mismatched |
 | `SCRATCH` | 0x1C | `value` | [31:0] | RW | Host link ping |
 | `BUILD_ID` | 0x20 | `value` | [31:0] | R | 0x44445232 ("DDR2") |
-| `BEATS_MISM` | 0x24 | `value` | [31:0] | R | Beats mismatched |
+| `BEATS_MISM` | 0x24 | `value` | [31:0] | R | Retired, reads 0; per-reader counts are in `chargen_regs` |
 
 : Control / status registers
 
@@ -69,8 +69,9 @@ generated regmap matches the SV header table.
 |----------|:------:|:----:|:------:|-------------|
 | `TIMER_CTRL` | 0x28 | [0] clear | W | Pulse: clear the cycle counter |
 | `TIMER_STATUS` | 0x2C | [0] done, [1] running, [2] pass | R | Timer state |
-| `TIMER_CYCLES_LO/HI` | 0x30 / 0x34 | [31:0] | R | 64-bit cycle count (10 ns/cycle) |
+| `TIMER_CYCLES_LO/HI` | 0x30 / 0x34 | [31:0] | R | 64-bit cycle count in controller clocks (`BUILD_CLK_HZ`; 13.33 ns at 75 MHz) |
 | `TIMER_EXP_BEATS` | 0x38 | [31:0] | RW | Beat-count stop trigger (0 = disable) |
+| `RESP_DELAY` | 0x3C | [15:0] rd, [31:16] wr | RW | Injected AXI response delay (`axi_response_delay`) |
 | `TIMER_{R,W}_{FIRST,LAST}_{LO,HI}` | 0x40–0x5C | [31:0] | R | First/last R/W beat timestamps (64-bit each) |
 
 : Characterization timer registers
@@ -105,27 +106,31 @@ HW FSM. Meaningless in sim (the stub ignores it). Knob map:
 
 : a7ddrphy calibration passthrough
 
-## Engine config (WR 0x100–0x128, RD 0x180–0x1A8)
+## Generator config (`chargen_regs`, base 0x000A_0000)
 
-The read block mirrors the write block at +0x80.
+The engine-config block that used to sit at `harness_csr` 0x100-0x1AF
+configured one writer and one reader. It is retired and reads 0; the hole is
+left empty on purpose so an unmigrated host fails at the register it expected.
+The generators are configured in `chargen_regs`, a PeakRDL block on its own
+APB slave (`projects/fpga-systems/rtl/mem_char_framework/rtl/chargen_regs.rdl`).
+The register file is sized for 8 writers and 8 readers; the board builds
+populate 4 + 4 (`GEN_CONFIG` reports the shape).
 
-| Register | Offset | Field | Bits | Description |
-|----------|:------:|-------|:----:|-------------|
-| `WR_START_ADDR` | 0x100 | `value` | [31:0] | Start address |
-| `WR_STRIDE_0/1` | 0x104 / 0x108 | `value` | [23:0] | Signed strides |
-| `WR_WRAP_MASK_0/1` | 0x10C / 0x110 | `value` | [31:0] | Address wrap masks |
-| `WR_BLEN_TXN` | 0x114 | `burst_len` | [7:0] | AXI burst length |
-| `WR_BLEN_TXN` | 0x114 | `txn_count` | [23:8] | Transaction count |
-| `WR_BLEN_TXN` | 0x114 | `gap` | [27:24] | Inter-burst gap |
-| `WR_AXI_ATTR` | 0x118 | `axi_id` | [7:0] | AXI ID |
-| `WR_AXI_ATTR` | 0x118 | `id_mode` | [9:8] | 0 fixed / 1 counter / 2 LFSR |
-| `WR_AXI_ATTR` | 0x118 | `axi_size` | [12:10] | AXI size (AXI_SIZE_8 = 3) |
-| `WR_AXI_ATTR` | 0x118 | `axi_burst` | [14:13] | 0 fixed / 1 incr / 2 wrap |
-| `WR_AXI_ATTR` | 0x118 | `data_mode` | [15] | Data pattern mode |
-| `WR_LFSR_SEED` | 0x11C | `value` | [31:0] | Pattern seed (must match RD for CRC) |
-| `WR_HASH_SEED0/1/2` | 0x120–0x128 | `value` | [31:0] | Hash seeds |
+| Register | Offset | Description |
+|----------|:------:|-------------|
+| `WR_GEN[n]` | 0x000 + n x 0x40 | Writer *n*: `START_ADDR`, `STRIDE_0/1`, `WRAP_MASK_0/1`, `BLEN_TXN` (burst length, transaction count, gap), `AXI_ATTR`, `LFSR_SEED`, `HASH_SEED0-2`, `FILL_PATTERN`, `STATUS`, `EXPECTED_CRC` |
+| `RD_GEN[n]` | 0x200 + n x 0x80 | Reader *n*: the same config, `STATUS`, `ACTUAL_CRC`, `BEATS_MISM`, `STRAY_BEATS`, `ERR_BITS` |
+| `GO` | 0x600 | Launch: one self-clearing bit per generator, so one write starts any subset on a single cycle |
+| `DONE` | 0x604 | Per-generator done, in one read |
+| `ERRORS` | 0x608 | Sticky error roll-up; read each generator's `STATUS` to localise |
+| `GEN_CONFIG` | 0x610 | Compile-time generator array shape |
+| `BLOCK_ID` | 0x614 | ASCII `CGEN` |
+| `REF_ALIGN` | 0x618 | Refresh alignment: reload the controller's tREFI countdown at each `GO` |
 
-: Write-engine config (read engine identical at +0x80)
+: Generator config and launch (`chargen_regs`)
+
+The host reaches every field by name through the generated regmap; offsets
+here are for orientation only.
 
 ## Perf observability (0x1C0–0x1E8)
 
@@ -138,7 +143,19 @@ All 32-bit; cleared by `CTRL.clear_stats`, frozen by `CTRL.freeze_trace`.
 | `OBS_HIST_SEL` | 0x1E0 | `bus` | [0] | 0 = read, 1 = write |
 | `OBS_HIST_SEL` | 0x1E0 | `metric` | [1] | 0 = AR→firstR / AW→B, 1 = AR→RLAST |
 | `OBS_HIST_SEL` | 0x1E0 | `bin` | [5:2] | Histogram bin index (0–15) |
-| `OBS_HIST_COUNT` | 0x1E4 | `value` | [31:0] | Count in the selected bin |
+| `OBS_HIST_SEL` | 0x1E0 | `stat` | [8:6] | What `OBS_HIST_COUNT` returns: 0 bin count, 1/2 exact latency sum low/high, 3 min, 4 max |
+| `OBS_HIST_COUNT` | 0x1E4 | `value` | [31:0] | Count in the selected bin, or the selected statistic |
 | `OBS_HIST_TOTAL` | 0x1E8 | `value` | [31:0] | Total txns on the selected metric |
 
 : Perf observability (bin *b* covers [2^b, 2^(b+1)) cycles)
+
+## Build identity (0x1EC–0x1F8)
+
+| Register | Offset | Description |
+|----------|:------:|-------------|
+| `BUILD_VERSION` | 0x1EC | Functional build number |
+| `BUILD_CONFIG` | 0x1F0 | `dfi_rate`, `gear_ratio`, `dram_bl`, `row_width`, `bank_width` |
+| `BUILD_DATA_CFG` | 0x1F4 | AXI data width, DRAM beat width, DRAM device width |
+| `BUILD_CLK_HZ` | 0x1F8 | The controller clock the build was compiled for; every bandwidth figure uses it |
+
+: Build identity (read-only, elaboration-time constants)

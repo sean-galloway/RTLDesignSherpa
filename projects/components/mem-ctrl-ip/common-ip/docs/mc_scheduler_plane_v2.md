@@ -5,6 +5,12 @@ should work like this. Lets get the scheduler plane designed correctly and
 validated." This document is the design record for the rework; MC-003 tracks
 the work.
 
+> **Status 2026-12-20:** a design record (history). The landed core is
+> BANK_PICK (`mc_cmd_arb_bank`). Granite runs it over the per-bank FIFO store
+> (`mc_bank_fifo_store`, 16 slots per direction; back on it since
+> 2026-12-18); pumice runs it over the record store (`mc_axi4_rec_plane`).
+> The granite entry-store plan and board targets below are from 2026-10.
+
 ## 1. The architecture
 
 The scheduler plane's DEFAULT core is per-bank in-order, LiteDRAM-class:
