@@ -86,7 +86,13 @@ STATE_CODES = {
 # the two transaction completions. (The MonBus AMBER_EV_* observation
 # codes in amber_pkg are a different, output-side enumeration.)
 SNOOPS = ('SNOOP_READ_SHARED', 'SNOOP_READ_ONCE', 'SNOOP_READ_UNIQUE',
-          'SNOOP_CLEAN_SHARED', 'SNOOP_CLEAN_INVALID', 'SNOOP_MAKE_INVALID')
+          'SNOOP_CLEAN_SHARED', 'SNOOP_CLEAN_INVALID', 'SNOOP_MAKE_INVALID',
+          'SNOOP_DVM')
+# SNOOP_DVM is DVM Complete / DVM Message (ACSNOOP 0xE / 0xF, internal
+# 3'b110; common-ip BUG-003): the L1 has no DVM, so it answers CRRESP 0 and
+# leaves every line, installed or in flight, as it is. ReadClean and
+# ReadNotSharedDirty (0x2 / 0x3) decode to SNOOP_READ_SHARED in the RTL
+# and have no oracle event of their own.
 
 EVENTS = ('CPU_RD', 'CPU_WR') + SNOOPS + ('FILL_DONE', 'DRAIN_DONE')
 
@@ -97,7 +103,8 @@ SNOOP_CODES = {
     'SNOOP_CLEAN_SHARED':  0b011,
     'SNOOP_CLEAN_INVALID': 0b100,
     'SNOOP_MAKE_INVALID':  0b101,
-    # 0b110/0b111 are not IHI0022 snoop encodings -- the oracle refuses them.
+    'SNOOP_DVM':           0b110,
+    # 0b111 is not a snoop encoding -- the oracle refuses it.
 }
 
 CRRESP_WIDTH = 5   # {WU[4], IS[3], PD[2], Err[1], DT[0]}, amber_pkg order
@@ -129,6 +136,7 @@ _DECODE = {
         'SNOOP_CLEAN_SHARED':  ('S', 0b11101),   # DT+PD+IS+WU: writeback, downgrade
         'SNOOP_CLEAN_INVALID': ('I', 0b10101),   # DT+PD+WU: writeback, invalidate (no IS: no copy kept)
         'SNOOP_MAKE_INVALID':  ('I', 0b00000),   # IHI0022 forbids DT
+        'SNOOP_DVM':           ('M', 0b00000),   # no DVM: no-op answer (BUG-003)
     },
     'E': {
         'SNOOP_READ_SHARED':   ('S', 0b11001),   # DT+IS+WU: clean out, downgrade
@@ -137,6 +145,7 @@ _DECODE = {
         'SNOOP_CLEAN_SHARED':  ('E', 0b11000),   # no transfer, stays E
         'SNOOP_CLEAN_INVALID': ('I', 0b00000),   # no data ("don't send data")
         'SNOOP_MAKE_INVALID':  ('I', 0b00000),
+        'SNOOP_DVM':           ('E', 0b00000),
     },
     'S': {
         'SNOOP_READ_SHARED':   ('S', 0b01000),   # IS: no transfer, stays S
@@ -145,6 +154,7 @@ _DECODE = {
         'SNOOP_CLEAN_SHARED':  ('S', 0b00000),
         'SNOOP_CLEAN_INVALID': ('I', 0b00000),
         'SNOOP_MAKE_INVALID':  ('I', 0b00000),
+        'SNOOP_DVM':           ('S', 0b00000),
     },
     'I': {sn: ('I', 0b00000) for sn in SNOOPS},
 }
@@ -281,6 +291,10 @@ def _m_i_step(state, event, pending):
         return StepResult('I', 'COMMIT', None, None, None)
     if event == 'FILL_DONE':
         _unreachable(state, event)
+    # DVM: no effect, the victim keeps draining (BUG-003).
+    if event == 'SNOOP_DVM':
+        return StepResult(state, 'RESPOND', None,
+                          _decode_crresp('M', event), None)
     # Snoop hits the in-flight dirty victim: served from the victim buffer
     # (.sm:1352 Fwd_GETX, .sm:1357 Fwd_GETS, .sm:1327 Inv -> SINK_WB_ACK),
     # answered at the M state the victim left in.

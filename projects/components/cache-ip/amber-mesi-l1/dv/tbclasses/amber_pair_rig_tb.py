@@ -111,7 +111,7 @@ ACE_WRITE_CLEAN = 7      # amber TASK-004: the clean-all write-back
 # fabric ACSNOOP encodings (IHI0022 4-bit, framework SnoopType)
 FAB_SNOOP_RS = 0x1   # SnoopType.READ_SHARED
 FAB_SNOOP_RU = 0x7   # SnoopType.READ_UNIQUE
-FAB_SNOOP_MI = 0xC   # SnoopType.MAKE_INVALID
+FAB_SNOOP_MI = 0xD   # SnoopType.MAKE_INVALID (IHI0022 0b1101; 0xC before BUG-003)
 SNOOP_NAME_BY_FAB = {FAB_SNOOP_RS: 'SNOOP_READ_SHARED',
                      FAB_SNOOP_RU: 'SNOOP_READ_UNIQUE',
                      FAB_SNOOP_MI: 'SNOOP_MAKE_INVALID'}
@@ -144,6 +144,7 @@ FRAMEWORK_SNOOPS = {
     'SNOOP_CLEAN_SHARED': SnoopType.CLEAN_SHARED,
     'SNOOP_CLEAN_INVALID': SnoopType.CLEAN_INVALID,
     'SNOOP_MAKE_INVALID': SnoopType.MAKE_INVALID,
+    'SNOOP_DVM':          SnoopType.DVM_MESSAGE,   # BUG-003: no-op answer
 }
 
 

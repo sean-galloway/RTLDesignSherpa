@@ -741,7 +741,7 @@ module formal_jet_prime_control_live (
             as_sn_hold: assume (!(r_sn_want_d && !r_sn_gnt_d) || sn_want);
             as_sn_stable: assume (!(r_sn_want_d && !r_sn_gnt_d)
                 || ((sn_addr == r_sn_addr_d) && (sn_type == r_sn_type_d)));
-            as_sn_type: assume (!sn_want || (sn_type <= 3'd5));
+            as_sn_type: assume (!sn_want || (sn_type <= 3'd6));   // 6 = DVM (common-ip BUG-003)
         end
     end
 

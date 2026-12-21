@@ -68,7 +68,7 @@
 //   Snoop map (IHI0022 ACSNOOP[3:0]): READ_SHARED /
 //   READ_NOT_SHARED_DIRTY -> SNOOP_READ_SHARED (4'h1), READ_UNIQUE ->
 //   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_CLEAN_INVALID (4'h9,
-//   IHI0022's own mapping), MAKE_UNIQUE -> SNOOP_MAKE_INVALID (4'hC).  A
+//   IHI0022's own mapping), MAKE_UNIQUE -> SNOOP_MAKE_INVALID (4'hD, 0b1101; 4'hC before common-ip BUG-003).  A
 //   CleanUnique's requester normally holds the line Shared, so no peer
 //   holds it dirty -- but an upgrade killed by a snoop before its grant
 //   (jet-prime's killed-upgrade rule: its line went Invalid, the upgrade
@@ -555,7 +555,7 @@ module onyx_ccu
     localparam logic [3:0] ACSNOOP_READ_SHARED   = 4'h1;
     localparam logic [3:0] ACSNOOP_READ_UNIQUE   = 4'h7;
     localparam logic [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
-    localparam logic [3:0] ACSNOOP_MAKE_INVALID  = 4'hC;
+    localparam logic [3:0] ACSNOOP_MAKE_INVALID  = 4'hD;   // IHI0022 0b1101 (BUG-003)
 
     // the IO port's two transaction kinds in the request-class code space
     // (onyx_pkg): the grant's class on TXN_START, the slot's r_type

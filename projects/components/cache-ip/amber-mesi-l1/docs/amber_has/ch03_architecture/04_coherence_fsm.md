@@ -47,12 +47,23 @@ Each tag entry carries a 3-bit state field. Only M/E/S/I are used in v1.0; the e
 | Shared | CleanShared | No data; keep Shared | Shared | 0 / 0 / 0 / 0 / 0 |
 | Shared | CleanInvalid | No data; invalidate | Invalid | 0 / 0 / 0 / 0 / 0 |
 | Shared | MakeInvalid | No data; invalidate | Invalid | 0 / 0 / 0 / 0 / 0 |
+| Modified, Exclusive, Shared | DVM Complete, DVM Message | No data; no effect (the L1 has no DVM) | unchanged | 0 / 0 / 0 / 0 / 0 |
 | Invalid | any | No data; miss | Invalid | 0 / 0 / 0 / 0 / 0 |
 
 : Table 3.0: MESI snoop CRRESP matrix — DT=DataTransfer, PD=PassDirty,
-IS=IsShared, WU=WasUnique. Snoop encodings are the six IHI0022 AC types;
-CleanUnique and MakeUnique are *transactions a master issues* (the onyx D2
-subset), not snoop encodings, so they do not appear here.
+IS=IsShared, WU=WasUnique. Snoop rows are the six IHI0022 AC types amber
+distinguishes plus DVM; ReadClean (`0x2`) and ReadNotSharedDirty (`0x3`)
+answer as ReadShared, and DVM Complete (`0xE`) / DVM Message (`0xF`) answer
+CRRESP 0 with the line untouched (common-ip BUG-003). Any other ACSNOOP
+code is reserved and takes the safe default (no data, Invalid). CleanUnique
+and MakeUnique are *transactions a master issues* (the onyx D2 subset), not
+snoop encodings, so they do not appear here.
+
+A DVM answer of 0 means "performed": IHI0022H.c D13.2.5 does not allow the
+"not supported" response to DVM Sync or DVM Complete, and a component that
+receives a DVM Sync must later issue a DVM Complete, which amber never
+does. An amber port must therefore not be placed in a DVM domain; the
+no-op answer only keeps a stray DVM snoop from disturbing the cache.
 
 This matrix is the amber MESI interpretation of the cocotb-framework 1.2.0
 ACE BFM default handler, bit for bit — including the release-corrected

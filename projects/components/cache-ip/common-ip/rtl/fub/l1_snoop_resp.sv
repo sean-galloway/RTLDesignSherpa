@@ -38,13 +38,19 @@
 //                 and the family onyx-D4 convention); back to IDLE on the
 //                 CR handshake.
 //
-//   ACSNOOP translation (IHI0022 4-bit -> amber 3-bit; encodings per the
-//   cocotb-framework 1.2.0 SnoopType table):
-//     0x0 ReadOnce      -> 3'b001      0x8 CleanShared  -> 3'b011
-//     0x1 ReadShared    -> 3'b000      0x9 CleanInvalid -> 3'b100
-//     0x7 ReadUnique    -> 3'b010      0xC MakeInvalid  -> 3'b101
-//     anything else     -> 3'b110 (reserved; kmap safe default: no data,
-//                          next Invalid)
+//   ACSNOOP translation (IHI0022H.c Table D3-19 4-bit -> amber 3-bit):
+//     0x0 ReadOnce           -> 3'b001   0x8 CleanShared  -> 3'b011
+//     0x1 ReadShared         -> 3'b000   0x9 CleanInvalid -> 3'b100
+//     0x2 ReadClean          -> 3'b000   0xD MakeInvalid  -> 3'b101
+//     0x3 ReadNotSharedDirty -> 3'b000
+//     0x7 ReadUnique         -> 3'b010
+//     0xE DVM Complete       -> 3'b110 (AMBER_SNOOP_DVM: CRRESP 0, line
+//     0xF DVM Message        -> 3'b110  left as it is; the L1 has no DVM)
+//     anything else          -> 3'b111 (reserved; kmap safe default: no
+//                               data, next Invalid)
+//   ReadClean and ReadNotSharedDirty answer as ReadShared (common-ip
+//   BUG-003 ruling): the line state and CRRESP follow the ReadShared row.
+//   MakeInvalid was 0xC (reserved) before BUG-003; IHI0022 gives 0b1101.
 //
 //   The 5-bit CRRESP wire order is IHI0022: {WU[4], IS[3], PD[2], Err[1],
 //   DT[0]} -- the same order l1_pkg.amber_snoop_crresp produces and
@@ -192,11 +198,15 @@ module l1_snoop_resp
         case (fub_acsnoop)
             4'h0:    w_snoop_type = AMBER_SNOOP_READ_ONCE;      // ReadOnce
             4'h1:    w_snoop_type = AMBER_SNOOP_READ_SHARED;    // ReadShared
+            4'h2:    w_snoop_type = AMBER_SNOOP_READ_SHARED;    // ReadClean (as ReadShared)
+            4'h3:    w_snoop_type = AMBER_SNOOP_READ_SHARED;    // ReadNotSharedDirty (as ReadShared)
             4'h7:    w_snoop_type = AMBER_SNOOP_READ_UNIQUE;    // ReadUnique
             4'h8:    w_snoop_type = AMBER_SNOOP_CLEAN_SHARED;   // CleanShared
             4'h9:    w_snoop_type = AMBER_SNOOP_CLEAN_INVALID;  // CleanInvalid
-            4'hC:    w_snoop_type = AMBER_SNOOP_MAKE_INVALID;   // MakeInvalid
-            default: w_snoop_type = 3'b110;  // reserved: kmap safe default
+            4'hD:    w_snoop_type = AMBER_SNOOP_MAKE_INVALID;   // MakeInvalid (0b1101)
+            4'hE:    w_snoop_type = AMBER_SNOOP_DVM;            // DVM Complete: no-op answer
+            4'hF:    w_snoop_type = AMBER_SNOOP_DVM;            // DVM Message: no-op answer
+            default: w_snoop_type = 3'b111;  // reserved: kmap safe default
         endcase
     end
 

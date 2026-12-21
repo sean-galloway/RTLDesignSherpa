@@ -251,7 +251,7 @@ module formal_jet_prime_pair_fabric_live #(
     localparam [2:0] REQ_CU   = 3'b010;
     localparam [2:0] REQ_WB   = 3'b100;
     localparam [2:0] REQ_RNSD = 3'b110;
-    localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     localparam CR_DT = 0;
     localparam CR_PD = 2;
 

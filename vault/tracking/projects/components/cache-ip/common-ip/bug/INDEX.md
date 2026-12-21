@@ -12,19 +12,19 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
-| [active/](active/) | 0 | in progress right now |
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 1 | in progress right now |
 | [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-003** ([page](open/BUG-003.md)) -- the family encodes ACSNOOP MakeInvalid as 4'hC (reserved; IHI0022 gives 4'b1101) and does not decode ReadClean / ReadNotSharedDirty; internally consistent, wrong against a spec interconnect. Mirrors RDS-DV #90. Filed 2026-12-20; fix scope awaits the Micro Architect.
+(none)
 
 ## Active
 
-(none)
+- **BUG-003** ([page](active/BUG-003.md)) -- ACSNOOP MakeInvalid was 4'hC (reserved; IHI0022 gives 4'b1101), and ReadClean / ReadNotSharedDirty / DVM were not decoded. Ruled and fixed 2026-12-20: 0xD, ReadClean and RNSD as ReadShared, DVM as a no-op. FUNC green; boards, then formal, next. Mirrors RDS-DV #90.
 
 ## Closed
 

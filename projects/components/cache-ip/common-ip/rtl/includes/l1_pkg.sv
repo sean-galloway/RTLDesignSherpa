@@ -68,12 +68,13 @@ package l1_pkg;
     } cache_state_t;
 
     // ------------------------------------------------------------------
-    // Snoop types: the six IHI0022 AC snoop encodings used by amber, in
+    // Snoop types: the IHI0022 AC snoop types as amber answers them, in
     // the compact 3-bit order the kmap workbook axes use. CleanUnique and
     // MakeUnique are transactions a master ISSUES, not snoop types, so
-    // they do not appear here (HAS Table 3.0 note). Codes 6/7 are not
-    // IHI0022 snoop encodings; l1_control never generates them and the
-    // decode functions below contract them to the safe default.
+    // they do not appear here (HAS Table 3.0 note). ReadClean and
+    // ReadNotSharedDirty decode to READ_SHARED, DVM Complete / Message to
+    // DVM (l1_snoop_resp; common-ip BUG-003). Code 7 is not a snoop type;
+    // the decode functions below contract it to the safe default.
     // ------------------------------------------------------------------
     typedef enum logic [2:0] {
         AMBER_SNOOP_READ_SHARED   = 3'b000,
@@ -81,7 +82,12 @@ package l1_pkg;
         AMBER_SNOOP_READ_UNIQUE   = 3'b010,
         AMBER_SNOOP_CLEAN_SHARED  = 3'b011,
         AMBER_SNOOP_CLEAN_INVALID = 3'b100,
-        AMBER_SNOOP_MAKE_INVALID  = 3'b101
+        AMBER_SNOOP_MAKE_INVALID  = 3'b101,
+        // DVM Complete / DVM Message (ACSNOOP 0xE / 0xF): the L1 has no
+        // DVM, so the answer is CRRESP 0 and a stable line keeps its state
+        // (a fixed-point snoop, which every control treats as a no-op).
+        // common-ip BUG-003; 3'b111 stays reserved.
+        AMBER_SNOOP_DVM           = 3'b110
     } amber_snoop_t;
 
     // ------------------------------------------------------------------
@@ -210,8 +216,10 @@ package l1_pkg;
     // the cocotb-framework 1.2.0 ACE BFM default handler, bit for bit,
     // including the release-corrected MakeInvalid-on-Modified behavior
     // (invalidate, no data transfer). Reserved states (incl. Owned) and
-    // snoop codes 6/7 return the safe default, matching the don't-care
-    // marking in the kmap workbook.
+    // snoop code 7 return the safe default, matching the don't-care
+    // marking in the kmap workbook; snoop code 6 is DVM (BUG-003): CRRESP
+    // 0 in every state, and amber_snoop_next_state keeps M/E/S as they are
+    // (Invalid and reserved states: I, the safe default).
     function automatic logic [AMBER_CRRESP_WIDTH-1:0]
     amber_snoop_crresp(input logic [2:0] state, input logic [2:0] snoop);
         logic dt, pd, is, wu;
@@ -275,11 +283,14 @@ package l1_pkg;
     amber_snoop_next_state(input logic [2:0] state, input logic [2:0] snoop);
         logic [2:0] nxt;
         nxt = AMBER_STATE_I;
+        // DVM (BUG-003): no effect on the cache -- each stable state keeps
+        // itself; Invalid and the reserved states take the default I.
         case (state)
             AMBER_STATE_M: begin
                 case (snoop)
                     AMBER_SNOOP_READ_SHARED,
                     AMBER_SNOOP_CLEAN_SHARED: nxt = AMBER_STATE_S;
+                    AMBER_SNOOP_DVM:          nxt = AMBER_STATE_M;
                     default:                  nxt = AMBER_STATE_I;
                 endcase
             end
@@ -287,7 +298,8 @@ package l1_pkg;
                 case (snoop)
                     AMBER_SNOOP_READ_SHARED,
                     AMBER_SNOOP_READ_ONCE:    nxt = AMBER_STATE_S;
-                    AMBER_SNOOP_CLEAN_SHARED: nxt = AMBER_STATE_E;
+                    AMBER_SNOOP_CLEAN_SHARED,
+                    AMBER_SNOOP_DVM:          nxt = AMBER_STATE_E;
                     default:                  nxt = AMBER_STATE_I;
                 endcase
             end
@@ -295,7 +307,8 @@ package l1_pkg;
                 case (snoop)
                     AMBER_SNOOP_READ_SHARED,
                     AMBER_SNOOP_READ_ONCE,
-                    AMBER_SNOOP_CLEAN_SHARED: nxt = AMBER_STATE_S;
+                    AMBER_SNOOP_CLEAN_SHARED,
+                    AMBER_SNOOP_DVM:          nxt = AMBER_STATE_S;
                     default:                  nxt = AMBER_STATE_I;
                 endcase
             end

@@ -64,7 +64,7 @@
 //   Snoop map (IHI0022 ACSNOOP[3:0]): READ_SHARED /
 //   READ_NOT_SHARED_DIRTY -> SNOOP_READ_SHARED (4'h1), READ_UNIQUE ->
 //   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_CLEAN_INVALID (4'h9,
-//   IHI0022's own mapping; MAKE_UNIQUE -> SNOOP_MAKE_INVALID, 4'hC).  A
+//   IHI0022's own mapping; MAKE_UNIQUE -> SNOOP_MAKE_INVALID, 4'hD).  A
 //   CleanUnique's requester normally holds the line Shared, so no peer
 //   holds it dirty -- but an upgrade killed by a snoop before its grant
 //   (the killed-upgrade rule: its line went Invalid, the upgrade completes
@@ -412,7 +412,7 @@ module jet_prime_pair_fabric
     localparam logic [3:0] ACSNOOP_READ_SHARED  = 4'h1;   // IHI0022
     localparam logic [3:0] ACSNOOP_READ_UNIQUE  = 4'h7;
     localparam logic [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
-    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     // ReadNotSharedDirty is issued on the upstream AR channel, but the
     // fabric still probes the peer with a READ_SHARED snoop (the two
     // request classes differ only in upstream ARSNOOP; peer resolution

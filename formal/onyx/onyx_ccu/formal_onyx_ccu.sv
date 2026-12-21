@@ -289,7 +289,7 @@ module formal_onyx_ccu #(
     localparam [3:0] ACSNOOP_READ_SHARED   = 4'h1;
     localparam [3:0] ACSNOOP_READ_UNIQUE   = 4'h7;
     localparam [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
-    localparam [3:0] ACSNOOP_MAKE_INVALID  = 4'hC;
+    localparam [3:0] ACSNOOP_MAKE_INVALID  = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     localparam CR_DT = 0;             // l1_pkg AMBER_CRRESP_DT
     localparam CR_PD = 2;             // l1_pkg AMBER_CRRESP_PD
     // write-port FSM (onyx_ccu localparams; w_sel 2 = the absorption, 3 = the IO)

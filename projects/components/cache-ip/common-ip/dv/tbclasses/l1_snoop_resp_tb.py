@@ -99,6 +99,7 @@ FRAMEWORK_SNOOPS = {
     'SNOOP_CLEAN_SHARED':  SnoopType.CLEAN_SHARED,
     'SNOOP_CLEAN_INVALID': SnoopType.CLEAN_INVALID,
     'SNOOP_MAKE_INVALID':  SnoopType.MAKE_INVALID,
+    'SNOOP_DVM':           SnoopType.DVM_MESSAGE,   # BUG-003: no-op answer
 }
 
 
@@ -447,7 +448,7 @@ class L1SnoopRespTB(L1ControlTB):
         return None
 
     async def _ace_snoop(self, line, snoop, label, ref=None, exp_line=None,
-                         grant_lo=None, grant_hi=None):
+                         grant_lo=None, grant_hi=None, wire=None):
         """Issue one snoop through the ACE master and score the response.
 
         ref:       the reference state the DUT must decode at (default: the
@@ -456,7 +457,11 @@ class L1SnoopRespTB(L1ControlTB):
         exp_line:  expected CD beat content (default: the model line).
         grant_lo/hi: optional grant-window assertion (event cycles); the
                    composition/loop scenarios pin where the grant may land.
+        wire:      the ACSNOOP code to put on the wire, when it is not the
+                   oracle event's own (ReadClean / ReadNotSharedDirty are
+                   scored against the SNOOP_READ_SHARED row: BUG-003).
         """
+        fw = wire if wire is not None else FRAMEWORK_SNOOPS[snoop]
         if ref is None:
             ref = self.line_state.get(line, 'I')
         res = oracle_step(ref, snoop)
@@ -472,7 +477,7 @@ class L1SnoopRespTB(L1ControlTB):
         self.inv_sn_name = snoop
         try:
             result = await self.master.issue_snoop(
-                addr, FRAMEWORK_SNOOPS[snoop])
+                addr, fw)
         finally:
             self.inv_sn_open = False
         cr = result.crresp
@@ -503,15 +508,15 @@ class L1SnoopRespTB(L1ControlTB):
                 # no beats and does not advance its CD counter)
                 self.ace_checker.check_cd_order(
                     self._cd_seq, i == self.FILL_BEATS - 1, addr,
-                    FRAMEWORK_SNOOPS[snoop])
+                    fw)
             self._cd_seq += 1
         else:
             self._score(f"{label} cd empty", len(result.data), 0)
 
         # framework compliance
         self.ace_checker.check_cr_order(self._ace_seq, addr,
-                                        FRAMEWORK_SNOOPS[snoop])
-        self.ace_checker.check_crresp_validity(cr, FRAMEWORK_SNOOPS[snoop],
+                                        fw)
+        self.ace_checker.check_crresp_validity(cr, fw,
                                                addr)
         self._ace_seq += 1
 
@@ -562,7 +567,29 @@ class L1SnoopRespTB(L1ControlTB):
                 line = self._line_of(addr)
                 res = await self._ace_snoop(line, sn, label)
                 self._apply_snoop_effect(line, st, res, label)
-        self.log.info("table30_directed done (24 cells)")
+        self.log.info(f"table30_directed done ({i} cells)")
+
+    # ------------------------------------------------------------------
+    # gate: the 4-bit ACSNOOP codes with no oracle event of their own
+    # (common-ip BUG-003). ReadClean / ReadNotSharedDirty decode as
+    # ReadShared: on a Modified line the reserved-code default would have
+    # invalidated it with no data, so the M cells catch a decode miss.
+    # ------------------------------------------------------------------
+    async def _acsnoop_decode_directed(self):
+        i = 0
+        for wire in (SnoopType.READ_CLEAN, SnoopType.READ_NOT_SHARED_DIRTY,
+                     SnoopType.DVM_COMPLETE):
+            oracle_sn = ('SNOOP_DVM' if wire == SnoopType.DVM_COMPLETE
+                         else 'SNOOP_READ_SHARED')
+            for st in ['M', 'E', 'S', 'I']:
+                addr = 0x8000 + i * self.LINE_BYTES
+                i += 1
+                label = f"dec[{st},{wire.name}]"
+                await self._seed_line_state(addr, st, label=label)
+                line = self._line_of(addr)
+                res = await self._ace_snoop(line, oracle_sn, label, wire=wire)
+                self._apply_snoop_effect(line, st, res, label)
+        self.log.info(f"acsnoop_decode_directed done ({i} cells)")
 
     # ------------------------------------------------------------------
     # gate: pin the HIT_WR promotion one-hot (found + fixed by this task)
@@ -1159,6 +1186,8 @@ class L1SnoopRespTB(L1ControlTB):
         if self.TEST_LEVEL == 'gate':
             await self._table30_directed()
             self.scenarios['table30_directed'] = True
+            await self._acsnoop_decode_directed()
+            self.scenarios['acsnoop_decode_directed'] = True
             await self._e_write_hit_promotes()
             self.scenarios['EWriteHitPromotes'] = True
         else:

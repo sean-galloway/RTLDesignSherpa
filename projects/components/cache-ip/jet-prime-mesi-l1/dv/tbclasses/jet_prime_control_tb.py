@@ -70,7 +70,9 @@ CLS_RNSD, CLS_RU, CLS_CU = 0, 1, 2
 PEND_NONE, PEND_DOWNGRADE_S, PEND_INVALIDATE_I = 0, 1, 2
 # l1_pkg amber_snoop_t encodings (the core-facing 3-bit snoop type)
 SN_READ_SHARED, SN_READ_ONCE, SN_READ_UNIQUE, SN_CLEAN_SHARED, \
-    SN_CLEAN_INVALID, SN_MAKE_INVALID = range(6)
+    SN_CLEAN_INVALID, SN_MAKE_INVALID, SN_DVM = range(7)
+# SN_DVM (AMBER_SNOOP_DVM, ACSNOOP 0xE/0xF; common-ip BUG-003): CRRESP 0 in
+# every state and no effect on the line -- next state = reference state.
 # jet_prime_control stall sub-reasons (jet_prime_control.sv localparams)
 STALL_NONE, STALL_MSHR_FULL, STALL_WB, STALL_SET_OVERSUB, STALL_XCLASS, \
     STALL_TAG_FULL, STALL_COMMIT = range(7)
@@ -112,6 +114,8 @@ def _sn_crresp(ref_state, stype):
 
 def _sn_next_state(ref_state, stype):
     """HAS Table 3.0 next state at a reference state."""
+    if stype == SN_DVM:
+        return ref_state
     return _NEXT_STATE_TABLE.get(ref_state, {}).get(stype, 'I')
 
 
@@ -2129,6 +2133,15 @@ class JetControlTB(TBBase):
         # (the M-row MakeInvalid decode carries no DT); effect INVALIDATE.
         self._ev_pos = len(self.events)
         await self._wait_event('fill_beat', pred=lambda p: p['line'] == line)
+        # (0) first, in the same mid-fill window: DVM -- CRRESP 0 and NO
+        # effect on the entry (common-ip BUG-003: the reserved-code default
+        # would have armed an invalidate; the commit watcher's install-M-
+        # then-pend-I order below would also see a stray pend write).
+        res = await self._snoop(line, SN_DVM, 'snpe:dvm',
+                                ref='M', deliver=False)
+        self._score("snpe: dvm crresp 0", res['crresp'], 0)
+        self._snoop_eff_model(entry, 'M', SN_DVM)
+        self._score("snpe: dvm armed nothing", entry['pend'], None)
         res = await self._snoop(line, SN_MAKE_INVALID, 'snpe:mi',
                                 ref='M', deliver=False)
         self._snoop_eff_model(entry, 'M', SN_MAKE_INVALID)

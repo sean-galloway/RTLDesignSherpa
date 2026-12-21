@@ -377,7 +377,7 @@ module jet_pair_fabric
     // ------------------------------------------------------------------
     localparam logic [3:0] ACSNOOP_READ_SHARED  = 4'h1;   // IHI0022
     localparam logic [3:0] ACSNOOP_READ_UNIQUE  = 4'h7;
-    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     localparam logic [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
     // ReadNotSharedDirty is issued on the upstream AR channel, but the
     // fabric still probes the peer with a READ_SHARED snoop (the two

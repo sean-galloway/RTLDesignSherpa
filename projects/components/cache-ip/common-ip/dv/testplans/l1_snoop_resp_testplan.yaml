@@ -40,10 +40,18 @@ parameters:
 scenarios:
   - name: table30_directed
     level: gate
-    what: One transaction per reachable Table 3.0 cell (24), immediate
-      handshakes; CRRESP bits, beat count, beat content checked. M/S
-      seeded through real CPU transactions, E via the TB tag-array
-      backdoor, I left untouched.
+    what: One transaction per reachable Table 3.0 cell (28, incl. the DVM
+      no-op row), immediate handshakes; CRRESP bits, beat count, beat
+      content checked. M/S seeded through real CPU transactions, E via the
+      TB tag-array backdoor, I left untouched.
+    status: covered
+  - name: acsnoop_decode_directed
+    level: gate
+    what: The ACSNOOP codes with no oracle event of their own (common-ip
+      BUG-003) -- ReadClean (0x2) and ReadNotSharedDirty (0x3) on M/E/S/I,
+      scored against the ReadShared row (a decode miss would invalidate a
+      Modified line with no data), and DVM Complete (0xE) against the DVM
+      no-op row.
     status: covered
   - name: EWriteHitPromotes
     level: gate

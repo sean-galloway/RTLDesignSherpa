@@ -52,6 +52,7 @@ class L1OracleTB(TBBase):
         'SNOOP_CLEAN_SHARED':  SNOOP_CLEAN_SHARED,
         'SNOOP_CLEAN_INVALID': SNOOP_CLEAN_INVALID,
         'SNOOP_MAKE_INVALID':  SNOOP_MAKE_INVALID,
+        'SNOOP_DVM':           0b110,   # BUG-003
     }
 
     # pkg-decode reference state name -> 3-bit encoding (the state whose
@@ -144,9 +145,9 @@ class L1OracleTB(TBBase):
             # decode (the snoop responder can never crash), while the oracle
             # refuses them -- both halves of the contract asserted here.
             reserved_states = (0b100, 0b101, 0b110, 0b111)
-            reserved_snoops = (0b110, 0b111)
+            reserved_snoops = (0b111,)   # 0b110 is DVM (BUG-003)
             for s in reserved_states:
-                for n in (self.SNOOP_READ_SHARED, 0b110):
+                for n in (self.SNOOP_READ_SHARED, 0b111):
                     got_crresp, got_next = await self._drive(s, n)
                     self._score(f"crresp(reserved state 0b{s:03b},0b{n:03b})",
                                 got_crresp, self.SAFE_DEFAULT_CRRESP)
@@ -169,7 +170,7 @@ class L1OracleTB(TBBase):
                 pass
             self.checks += 1
             try:
-                step('I', 'SNOOP_RESERVED_6')
+                step('I', 'SNOOP_RESERVED_7')
                 self.mismatches += 1
                 self.log.error("oracle accepted reserved snoop encoding")
             except L1OracleError:

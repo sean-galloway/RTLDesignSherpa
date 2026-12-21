@@ -28,9 +28,11 @@ scenarios:
     status: covered
   - name: reserved_snoop_codes
     level: func
-    what: Snoop codes 6/7 (not IHI0022 encodings) with all four states must
-      decode to the safe default (no transfer, next Invalid) — the same
-      cells the kmap workbook marks don't-care.
+    what: Snoop code 7 (not a snoop encoding) with all four states must
+      decode to the safe default (no transfer, next Invalid) — the cells
+      the kmap workbook marks don't-care. Code 6 is DVM (common-ip
+      BUG-003), checked with the reachable cells: CRRESP 0, M/E/S keep
+      their state.
     status: covered
   - name: reserved_states
     level: func

@@ -436,6 +436,31 @@ def _build_table():
     add('SINK_WB_ACK', 'DRAIN_DONE', exp_next='I', exp_result='COMMIT',
         cite=f'{SM}:1567 (SINK_WB_ACK, WB_Ack, I)')
 
+    # =====================================================================
+    # DVM Complete / DVM Message (ACSNOOP 0xE / 0xF; common-ip BUG-003).
+    # gem5 MESI_Two_Level has no DVM; IHI0022H.c D13.2.5: a component that
+    # performs (here: has nothing to do for) a DVM answers CRRESP 0, with
+    # no data. The L1 has no DVM, so every state -- stable or in flight --
+    # answers 0 and keeps its state and any armed post-commit effect.
+    # =====================================================================
+    dvm_cite = 'IHI0022H.c D13.2.5 (no DVM: CRRESP 0, no effect); BUG-003'
+    for st in ('I', 'S', 'E', 'M'):
+        add(st, 'SNOOP_DVM', exp_next=st, exp_result='RESPOND', ref=st,
+            exp_crresp=CR_NONE, cite=dvm_cite)
+    for pf in ('S', 'E'):
+        add('IS', 'SNOOP_DVM', fill=pf, exp_next='IS', exp_result='RESPOND',
+            ref=pf, exp_crresp=CR_NONE, cite=dvm_cite)
+        add('IS_I', 'SNOOP_DVM', fill=pf, exp_next='IS_I',
+            exp_result='RESPOND', ref=pf, exp_crresp=CR_NONE, cite=dvm_cite)
+    add('IM', 'SNOOP_DVM', exp_next='IM', exp_result='RESPOND', ref='M',
+        exp_crresp=CR_NONE, cite=dvm_cite)
+    add('SM', 'SNOOP_DVM', exp_next='SM', exp_result='RESPOND', ref='S',
+        exp_crresp=CR_NONE, cite=dvm_cite)
+    add('M_I', 'SNOOP_DVM', exp_next='M_I', exp_result='RESPOND', ref='M',
+        exp_crresp=CR_NONE, cite=dvm_cite)
+    add('SINK_WB_ACK', 'SNOOP_DVM', exp_next='SINK_WB_ACK',
+        exp_result='RESPOND', ref='M', exp_crresp=CR_NONE, cite=dvm_cite)
+
     return rows
 
 
@@ -517,10 +542,25 @@ def test_oracle_reserved_state_encodings_raise(state):
 
 
 def test_oracle_reserved_snoop_encodings_raise():
-    """Snoop codes 6/7 are not IHI0022 encodings; the oracle refuses them."""
-    for bad in ('SNOOP_RESERVED_6', 'SNOOP_RESERVED_7', 6, 7):
+    """Snoop code 7 is not a snoop encoding; the oracle refuses it (code 6
+    is SNOOP_DVM since common-ip BUG-003)."""
+    for bad in ('SNOOP_RESERVED_7', 6, 7):
         with pytest.raises(L1OracleError):
             step('I', bad)
+
+
+@pytest.mark.parametrize('state,kw', [
+    ('M', {}), ('E', {}), ('S', {}), ('I', {}),
+    ('IS', {'fill': 'E'}), ('IS', {'fill': 'S', 'pending': 'S'}),
+    ('IS_I', {'fill': 'E'}), ('IM', {}), ('IM', {'pending': 'I'}),
+    ('SM', {}), ('M_I', {}), ('SINK_WB_ACK', {}),
+])
+def test_oracle_dvm_is_a_no_op_everywhere(state, kw):
+    """DVM (BUG-003): CRRESP 0, the line and any armed effect untouched."""
+    res = step(state, 'SNOOP_DVM', **kw)
+    assert res.next_state == state
+    assert res.crresp == 0
+    assert res.pending == kw.get('pending')
 
 
 def test_oracle_unknown_event_raises():

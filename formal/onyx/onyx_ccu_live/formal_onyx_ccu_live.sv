@@ -515,7 +515,7 @@ module formal_onyx_ccu_live #(
     localparam [2:0] REQ_WB   = 3'b100;
     localparam [2:0] REQ_RNSD = 3'b110;
     localparam [2:0] REQ_WC   = 3'b111;
-    localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     localparam CR_DT = 0;
     localparam CR_PD = 2;
 

@@ -37,7 +37,7 @@ steps, AC drive), `1017-1045` (CD write pick), `1731-1774` (sequential).
 | `CLEAN_UNIQUE` | `4'h9` CleanInvalid (onyx BUG-001: a killed upgrade's peer may hold the line dirty) |
 | IO read (`ONYX_CLS_IO_READ`) | `4'h0` ReadOnce |
 | IO write (`ONYX_CLS_IO_WRITE`) | `4'h9` CleanInvalid (dirty data first) |
-| anything else (`MAKE_UNIQUE`) | `4'hC` MakeInvalid |
+| anything else (`MAKE_UNIQUE`) | `4'hD` MakeInvalid (IHI0022 `0b1101`; `4'hC` before common-ip BUG-003) |
 
 : Table 2.3: Slot class to ACSNOOP
 

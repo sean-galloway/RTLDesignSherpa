@@ -44,7 +44,7 @@
 //
 //   Snoop map (IHI0022 ACSNOOP[3:0]): READ_SHARED /
 //   READ_NOT_SHARED_DIRTY -> SNOOP_READ_SHARED (4'h1), READ_UNIQUE ->
-//   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_MAKE_INVALID (4'hC).
+//   SNOOP_READ_UNIQUE (4'h7), CLEAN_UNIQUE -> SNOOP_MAKE_INVALID (4'hD).
 //
 //   Kill rule: while a coherence transaction is in flight the peer's own
 //   same-line fill request stays pending (its AR is held). A data-expecting
@@ -350,7 +350,7 @@ module amber_pair_fabric
     // ------------------------------------------------------------------
     localparam logic [3:0] ACSNOOP_READ_SHARED  = 4'h1;   // IHI0022
     localparam logic [3:0] ACSNOOP_READ_UNIQUE  = 4'h7;
-    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hC;
+    localparam logic [3:0] ACSNOOP_MAKE_INVALID = 4'hD;   // IHI0022 0b1101 (common-ip BUG-003)
     // ReadNotSharedDirty is issued on the upstream AR channel, but the
     // fabric still probes the peer with a READ_SHARED snoop (the two
     // request classes differ only in upstream ARSNOOP; peer resolution

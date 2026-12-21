@@ -42,6 +42,7 @@ class L1SnoopKmapTB(TBBase):
     SNOOP_CLEAN_SHARED  = 0b011
     SNOOP_CLEAN_INVALID = 0b100
     SNOOP_MAKE_INVALID  = 0b101
+    SNOOP_DVM           = 0b110   # DVM Complete / Message (BUG-003)
 
     CRRESP_W = 5
     NEXT_W = 3
@@ -66,10 +67,14 @@ class L1SnoopKmapTB(TBBase):
 
     # -- golden model: HAS Table 3.0, CRRESP = (DT, Err, PD, IS, WU) ---------
     # One row per reachable {state, snoop} cell. Reserved cells -- Owned (not
-    # implemented in v1.0) and snoop codes 6/7 (not IHI0022 encodings) -- are
+    # implemented in v1.0) and snoop code 7 (not a snoop encoding) -- are
     # contracted to the safe default (no transfer, next = Invalid), which is
-    # also how the kmap workbook marks those cells don't-care.
+    # also how the kmap workbook marks those cells don't-care. Snoop code 6
+    # is DVM (common-ip BUG-003): CRRESP 0, and M/E/S keep their state.
     def model(self, state, snoop):
+        if snoop == self.SNOOP_DVM:
+            keep = state in (self.STATE_M, self.STATE_E, self.STATE_S)
+            return (0, 0, 0, 0, 0), (state if keep else self.STATE_I)
         if state == self.STATE_M:
             # WasUnique on every answering row; IsShared only where a copy
             # stays (CleanInvalid leaves Invalid: IHI0022 C5, ISSUE-002).
@@ -127,14 +132,15 @@ class L1SnoopKmapTB(TBBase):
         states = [self.STATE_I, self.STATE_S, self.STATE_E, self.STATE_M]
         snoops = [self.SNOOP_READ_SHARED, self.SNOOP_READ_ONCE,
                   self.SNOOP_READ_UNIQUE, self.SNOOP_CLEAN_SHARED,
-                  self.SNOOP_CLEAN_INVALID, self.SNOOP_MAKE_INVALID]
+                  self.SNOOP_CLEAN_INVALID, self.SNOOP_MAKE_INVALID,
+                  self.SNOOP_DVM]
         level = self.TEST_LEVEL
 
         if level == 'gate':
             cells = [(s, n) for s in states for n in snoops]
         elif level == 'func':
             cells = [(s, n) for s in states for n in snoops]
-            cells += [(s, n) for s in states for n in (0b110, 0b111)]
+            cells += [(s, n) for s in states for n in (0b111,)]
             cells += [(self.STATE_O, n) for n in snoops]
         else:  # full: exhaustive over the whole 3-bit x 3-bit space
             cells = [(s, n) for s in range(8) for n in range(8)]

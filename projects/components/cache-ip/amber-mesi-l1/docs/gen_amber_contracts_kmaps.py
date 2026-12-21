@@ -57,7 +57,8 @@ MAS_CONTROL = f"{MAS}/ch02_blocks/01_l1_control.md"
 # CRRESP / next-state authority: HAS Table 3.0 (MESI snoop matrix)
 # State encoding 2-bit: I=0, S=1, E=2, M=3.
 # Snoop encoding 3-bit: ReadShared=0, ReadOnce=1, ReadUnique=2,
-#                       CleanShared=3, CleanInvalid=4, MakeInvalid=5.
+#                       CleanShared=3, CleanInvalid=4, MakeInvalid=5,
+#                       DVM=6 (ACSNOOP 0xE/0xF; common-ip BUG-003). 7 reserved.
 # ---------------------------------------------------------------------------
 CRRESP_TABLE = {
     # (state, snoop): (DT, PD, IS, WU, next_state)
@@ -85,6 +86,11 @@ CRRESP_TABLE = {
     (0, 3): (0, 0, 0, 0, 0),
     (0, 4): (0, 0, 0, 0, 0),
     (0, 5): (0, 0, 0, 0, 0),
+    # DVM (BUG-003): CRRESP 0, the line keeps its state (no effect).
+    (3, 6): (0, 0, 0, 0, 3),  # M + DVM           -> M
+    (2, 6): (0, 0, 0, 0, 2),  # E + DVM           -> E
+    (1, 6): (0, 0, 0, 0, 1),  # S + DVM           -> S
+    (0, 6): (0, 0, 0, 0, 0),  # I + DVM           -> I
 }
 
 
@@ -99,8 +105,8 @@ def _crresp_bit(bit_idx):
     def fn(st1, st0, sn2, sn1, sn0):
         state = _bits_to_int((st1, st0))
         snoop = _bits_to_int((sn2, sn1, sn0))
-        if snoop > 5:
-            return None  # don't-care: reserved / unused snoop encoding
+        if snoop > 6:
+            return None  # don't-care: reserved snoop encoding 7
         return CRRESP_TABLE[(state, snoop)][bit_idx]
     return fn
 
@@ -109,7 +115,7 @@ def _next_state_bit(bit_idx):
     def fn(st1, st0, sn2, sn1, sn0):
         state = _bits_to_int((st1, st0))
         snoop = _bits_to_int((sn2, sn1, sn0))
-        if snoop > 5:
+        if snoop > 6:
             return None
         return (CRRESP_TABLE[(state, snoop)][4] >> bit_idx) & 1
     return fn
@@ -348,8 +354,10 @@ def build_snoop_crresp_kmaps(wb):
          "row-for-row from the amber HAS MESI snoop matrix, which is the amber "
          "interpretation of the cocotb-framework 1.2.0 ACE BFM default handler.",
          "State is encoded 2-bit {I,S,E,M} = {0,1,2,3}; snoop type is encoded "
-         "3-bit {ReadShared,ReadOnce,ReadUnique,CleanShared,CleanInvalid,MakeInvalid} "
-         "= {0..5}. Snoop codes 6 and 7 are unreachable (reserved / unused).",
+         "3-bit {ReadShared,ReadOnce,ReadUnique,CleanShared,CleanInvalid,MakeInvalid,"
+         "DVM} = {0..6}; ReadClean and ReadNotSharedDirty decode to ReadShared, "
+         "DVM Complete / DVM Message to DVM (common-ip BUG-003). Snoop code 7 "
+         "is unreachable (reserved).",
          "rtl_sop is intentionally absent: RTL does not exist yet. The derived "
          "minimal SOP is the contract the RTL must match."])
 
@@ -363,29 +371,29 @@ def build_snoop_crresp_kmaps(wb):
          ("3'b011", "CleanShared"),
          ("3'b100", "CleanInvalid"),
          ("3'b101", "MakeInvalid"),
-         ("3'b110", "reserved / unused"),
+         ("3'b110", "DVM (DVM Complete / DVM Message; no-op)"),
          ("3'b111", "reserved / unused")],
-        note="Only the six IHI0022 snoop encodings used by amber are reachable; "
-             "110 and 111 are don't-care in the maps below.")
+        note="The ACSNOOP decode (l1_snoop_resp) maps every IHI0022 AC snoop "
+             "onto 000..110; 111 is don't-care in the maps below.")
 
     axes = [
         ("state[1]", "current state MSB: {I,S,E,M} = {0,1,2,3}",
          f"{HAS_COHERENCE}"),
         ("state[0]", "current state LSB", f"{HAS_COHERENCE}"),
-        ("snoop[2]", "snoop type MSB: {0..5} for the six IHI0022 snoops",
+        ("snoop[2]", "snoop type MSB: {0..6}, the decoded IHI0022 AC snoops",
          f"{HAS_COHERENCE}"),
         ("snoop[1]", "snoop type middle bit", f"{HAS_COHERENCE}"),
         ("snoop[0]", "snoop type LSB", f"{HAS_COHERENCE}"),
     ]
 
     relation_text = (
-        "Only snoop encodings 0..5 are used by amber; encodings 6 and 7 are "
-        "reserved / unused and are unreachable. The relation marks those cells "
-        "as don't-care so the QM cover can use them to widen implicants.")
+        "Only snoop encodings 0..6 are produced by the ACSNOOP decode; "
+        "encoding 7 is reserved and unreachable. The relation marks those "
+        "cells as don't-care so the QM cover can use them to widen implicants.")
 
     def snoop_unreachable(st1, st0, sn2, sn1, sn0):
         snoop = _bits_to_int((sn2, sn1, sn0))
-        return snoop <= 5
+        return snoop <= 6
 
     depends_text = (
         "these five bits and nothing else. The address/tag only selects WHICH "
@@ -402,7 +410,7 @@ def build_snoop_crresp_kmaps(wb):
             axes,
             _crresp_bit(idx),
             f"Single 1-cells exactly where HAS Table 3.0 says {name}=1; "
-            f"0 elsewhere for reachable snoop codes; X for codes 6/7.",
+            f"0 elsewhere for reachable snoop codes; X for code 7.",
             depends_only_on=depends_text,
             relations=[(relation_text, snoop_unreachable, f"{HAS_COHERENCE}")],
             rtl_sop=None)
@@ -421,16 +429,16 @@ def build_snoop_nextstate_kmaps(wb):
         ("state[1]", "current state MSB: {I,S,E,M} = {0,1,2,3}",
          f"{HAS_COHERENCE}"),
         ("state[0]", "current state LSB", f"{HAS_COHERENCE}"),
-        ("snoop[2]", "snoop type MSB: {0..5}", f"{HAS_COHERENCE}"),
+        ("snoop[2]", "snoop type MSB: {0..6}", f"{HAS_COHERENCE}"),
         ("snoop[1]", "snoop type middle bit", f"{HAS_COHERENCE}"),
         ("snoop[0]", "snoop type LSB", f"{HAS_COHERENCE}"),
     ]
 
     relation_text = (
-        "Snoop encodings 6 and 7 are reserved / unused; marked as don't-care.")
+        "Snoop encoding 7 is reserved / unused; marked as don't-care.")
 
     def snoop_unreachable(st1, st0, sn2, sn1, sn0):
-        return _bits_to_int((sn2, sn1, sn0)) <= 5
+        return _bits_to_int((sn2, sn1, sn0)) <= 6
 
     depends_text = (
         "these five bits. The next MESI state of the probed line is a function "
@@ -443,7 +451,7 @@ def build_snoop_nextstate_kmaps(wb):
             axes,
             _next_state_bit(bit),
             f"1-cells match the next-state column of HAS Table 3.0; 0 elsewhere "
-            f"for reachable snoops; X for codes 6/7.",
+            f"for reachable snoops; X for code 7.",
             depends_only_on=depends_text,
             relations=[(relation_text, snoop_unreachable, f"{HAS_COHERENCE}")],
             rtl_sop=None)

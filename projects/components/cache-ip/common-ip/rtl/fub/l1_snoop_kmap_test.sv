@@ -34,9 +34,10 @@
 //   l1_control applies the next state through the tag array write port.
 //
 //   Reserved encodings (Owned state -- MOESI headroom not implemented in
-//   v1.0 -- and snoop codes 6/7, which are not IHI0022 encodings) decode to
-//   the safe default: no data transfer, next state Invalid. The kmap
-//   workbook marks those cells don't-care; the RTL returns 0 there.
+//   v1.0 -- and snoop code 7, which is not a snoop encoding) decode to the
+//   safe default: no data transfer, next state Invalid. The kmap workbook
+//   marks those cells don't-care; the RTL returns 0 there. Snoop code 6 is
+//   DVM (common-ip BUG-003): CRRESP 0, and M/E/S keep their state.
 //
 // Combinational. No clock, no reset.
 //

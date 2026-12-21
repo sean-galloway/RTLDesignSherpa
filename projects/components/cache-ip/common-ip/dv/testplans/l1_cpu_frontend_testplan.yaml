@@ -119,7 +119,7 @@ gaps:
     translation table, and the harness models the responder contract
     with the compact 3-bit type); the reserved-encoding safe-default
     contract is pinned in the l1_control / amber_oracle suites
-    (pkg decode contraction, snoop codes 6/7) and lands end-to-end in
+    (pkg decode contraction, snoop code 7) and lands end-to-end in
     test_l1_snoop_resp. Mid-transaction reset: the frontend holds no
     transaction context beyond the D-6 staging FIFO (reset through
     rst_n only), and the behavior is control-defined -- pinned as

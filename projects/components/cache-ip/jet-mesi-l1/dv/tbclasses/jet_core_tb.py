@@ -139,6 +139,7 @@ SNOOP_FRAMEWORK = {
     'SNOOP_CLEAN_SHARED': SnoopType.CLEAN_SHARED,
     'SNOOP_CLEAN_INVALID': SnoopType.CLEAN_INVALID,
     'SNOOP_MAKE_INVALID': SnoopType.MAKE_INVALID,
+    'SNOOP_DVM':          SnoopType.DVM_MESSAGE,   # BUG-003: no-op answer
 }
 NAME_BY_CODE = {code: name for name, code in SNOOP_CODES.items()}
 
