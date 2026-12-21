@@ -386,7 +386,7 @@ module jet_prime_pair_fabric (
 	localparam [3:0] ACSNOOP_READ_SHARED = 4'h1;
 	localparam [3:0] ACSNOOP_READ_UNIQUE = 4'h7;
 	localparam [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
-	localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hc;
+	localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hd;
 	function automatic [3:0] map_snoop;
 		input reg [2:0] req_type;
 		case (req_type)

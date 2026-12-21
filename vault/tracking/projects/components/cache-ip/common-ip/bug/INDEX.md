@@ -24,7 +24,7 @@ by construction rather than by discipline.
 
 ## Active
 
-- **BUG-003** ([page](active/BUG-003.md)) -- ACSNOOP MakeInvalid was 4'hC (reserved; IHI0022 gives 4'b1101), and ReadClean / ReadNotSharedDirty / DVM were not decoded. Ruled and fixed 2026-12-20: 0xD, ReadClean and RNSD as ReadShared, DVM as a no-op. FUNC green; boards, then formal, next. Mirrors RDS-DV #90.
+- **BUG-003** ([page](active/BUG-003.md)) -- ACSNOOP MakeInvalid was 4'hC (reserved; IHI0022 gives 4'b1101), and ReadClean / ReadNotSharedDirty / DVM were not decoded. Ruled and fixed 2026-12-20: 0xD, ReadClean and RNSD as ReadShared, DVM as a no-op. FUNC green; six Genesys2 rigs 1560/1560 cells identical; formal next. Mirrors RDS-DV #90.
 
 ## Closed
 

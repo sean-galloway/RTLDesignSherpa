@@ -377,11 +377,15 @@ module l1_snoop_resp (
 		case (fub_acsnoop)
 			4'h0: w_snoop_type = 3'b001;
 			4'h1: w_snoop_type = 3'b000;
+			4'h2: w_snoop_type = 3'b000;
+			4'h3: w_snoop_type = 3'b000;
 			4'h7: w_snoop_type = 3'b010;
 			4'h8: w_snoop_type = 3'b011;
 			4'h9: w_snoop_type = 3'b100;
-			4'hc: w_snoop_type = 3'b101;
-			default: w_snoop_type = 3'b110;
+			4'hd: w_snoop_type = 3'b101;
+			4'he: w_snoop_type = 3'b110;
+			4'hf: w_snoop_type = 3'b110;
+			default: w_snoop_type = 3'b111;
 		endcase
 	end
 	reg [1:0] r_state;

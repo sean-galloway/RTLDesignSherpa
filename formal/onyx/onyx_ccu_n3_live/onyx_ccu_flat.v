@@ -403,7 +403,7 @@ module onyx_ccu (
 	localparam [3:0] ACSNOOP_READ_SHARED = 4'h1;
 	localparam [3:0] ACSNOOP_READ_UNIQUE = 4'h7;
 	localparam [3:0] ACSNOOP_CLEAN_INVALID = 4'h9;
-	localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hc;
+	localparam [3:0] ACSNOOP_MAKE_INVALID = 4'hd;
 	localparam [2:0] onyx_pkg_ONYX_CLS_IO_READ = 3'd7;
 	localparam [2:0] CLS_IO_READ = onyx_pkg_ONYX_CLS_IO_READ;
 	localparam [2:0] onyx_pkg_ONYX_CLS_IO_WRITE = 3'd5;
