@@ -1770,9 +1770,16 @@ module jet_control
     // the head mid-service (the old head's BRESP) is held from that cycle.
     // Bounded by the service (<= FILL_BEATS + 2 CD handshakes), after
     // which the head has ended.
+    // Only a snoop that ENDS the entry holds it: the hold carries the
+    // same next != ref term as wb_sn_eff_o.  A fixed-point snoop (DVM,
+    // common-ip BUG-003) answers CRRESP 0 with no data, never ends the
+    // entry, and so cannot race the drain; held anyway, a back-to-back
+    // DVM stream on the head line kept the drain from ever starting
+    // (ap_drain_progress, 2026-12-20).
     assign w_sn_wb_live  = wb_sn_head_i
-                           & ((w_sn_gnt & w_src_wb)
-                              | ((r_sn_state != SN_IDLE) & (r_sn_src == SRC_WB)));
+                           & ((w_sn_gnt & w_src_wb & (w_sn_nxt != w_sn_ref))
+                              | ((r_sn_state != SN_IDLE) & (r_sn_src == SRC_WB)
+                                 & (r_sn_nxt != r_sn_ref)));
     assign drain_start_o = wb_drain_valid_i & ~r_drain_busy & ~w_sn_wb_live;
 
     // ------------------------------------------------------------------

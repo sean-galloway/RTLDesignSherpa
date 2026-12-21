@@ -665,17 +665,18 @@ module l1_control (
 				3'b011:
 					case (snoop)
 						3'b000, 3'b011: nxt = 3'b001;
+						3'b110: nxt = 3'b011;
 						default: nxt = 3'b000;
 					endcase
 				3'b010:
 					case (snoop)
 						3'b000, 3'b001: nxt = 3'b001;
-						3'b011: nxt = 3'b010;
+						3'b011, 3'b110: nxt = 3'b010;
 						default: nxt = 3'b000;
 					endcase
 				3'b001:
 					case (snoop)
-						3'b000, 3'b001, 3'b011: nxt = 3'b001;
+						3'b000, 3'b001, 3'b011, 3'b110: nxt = 3'b001;
 						default: nxt = 3'b000;
 					endcase
 				default: nxt = 3'b000;
