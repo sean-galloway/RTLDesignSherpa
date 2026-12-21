@@ -12,6 +12,11 @@ the RTL perf suite (granite + AP_SIBLING_HOLD, 285 cells, txn-scale 32,
 2026-12-20: sym vs wr_starve 512 vs wr_starve 1024). Every other cell runs the
 symmetric register. wr_starve is the per-cell winner of the two.
 
+The board is the authority: a cell that gained in sim and lost on the board
+(Nexys A7, 75 MHz, txn-scale 4000) comes out of the table. The board pass of
+2026-12-20 (sku75celltune) removed multigen col_major_bl8; the other 14 cells
+gained there as they did in sim.
+
 Key: (shape, "<config>/<scenario>"). shape is "seq" for the sequential and
 window cells (no concurrent generators) and "<n_wr>x<n_rd>" for a concurrent
 run (concurrent = 1x1, multigen = 1x2). The wrbound_* sweeps run their own
@@ -62,8 +67,8 @@ CELL_DIR_TUNE: Dict[Tuple[str, str], DirTune] = {
     ("1x1", "defaults/col_major_interleaved_bl8"): RP_1024,     # 417.4 -> 521.2
     ("1x1", "open_page/col_major_interleaved_bl8"): RP_1024,    # 419.2 -> 521.8
     # multigen (1 writer + 2 readers)
-    ("1x2", "defaults/col_major_bl8"): RP_512,                  # 361.5 -> 365.5
-    ("1x2", "open_page/col_major_bl8"): RP_512,                 # 361.5 -> 365.5
+    # multigen col_major_bl8 gained in sim (361.5 -> 365.5, wr_starve 512) and lost
+    # on the board (364 -> 360, sku75celltune 2026-12-20): symmetric, no entry
     ("1x2", "defaults/row_major_bl8"): RP_1024,                 # 559.3 -> 567.4
     ("1x2", "defaults/col_major_interleaved_bl8"): RP_1024,     # 428.1 -> 448.6
     ("1x2", "open_page/col_major_interleaved_bl8"): RP_1024,    # 428.4 -> 449.1
