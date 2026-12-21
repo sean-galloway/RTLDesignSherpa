@@ -143,7 +143,7 @@ reproducing 09-10's 285.6; pumice's side `build-perf/reports/concurrent_postfix_
 FINDINGS_litedram_ab_2026-10-03.md).
 
 **Current three-way comparison (2026-12-17):**
-`../char_results/compare_three_way_2026-12-18.md` -- LiteDRAM's 10-29 / 10-31
+`../char_results/compare_three_way_2026-12-20.md` -- LiteDRAM's 10-29 / 10-31
 sweeps (the controller has not changed) against granite and pumice built at
 HEAD, every profile, with controller-only area. The pumice-vs-LiteDRAM figures
 above are the September / October record.

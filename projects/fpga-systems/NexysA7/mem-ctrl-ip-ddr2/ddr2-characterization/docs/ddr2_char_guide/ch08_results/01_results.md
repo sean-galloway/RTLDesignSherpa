@@ -22,8 +22,8 @@ meeting timing under the 0.2 ns budget (+0.141 / +0.068 ns).
 LiteDRAM has one configuration.
 
 The full record, with every profile's per-scenario table and the per-plane
-area breakdown, is `char_results/compare_three_way_2026-12-18.md`, and as a
-PDF `NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-18.pdf`.
+area breakdown, is `char_results/compare_three_way_2026-12-20.md`, and as a
+PDF `NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`.
 
 | | LiteDRAM | granite | pumice |
 |---|---|---|---|
