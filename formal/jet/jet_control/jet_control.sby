@@ -58,6 +58,15 @@ cover_ku
 # Mutant: grant-cycle drain hold removed -- ap_wb_no_drain_in_svc fails at
 # step 45.
 # --- common-ip BUG-003 recheck (end) ---
+# --- common-ip ISSUE-003 (2026-12-21) ---
+# exp_next, the HAS Table 3.0 next states, and the ap_next_* checks added;
+# the RTL and the flat are unchanged.
+#   prove     TIMEOUT, clean through step 53   (depth 64, 2 h box)
+#   cover     PASS, all 33 covers reached
+# Next-state mutants: 8 of 10 caught, by step 37; the two that change the
+# E row survive, because this build never installs Exclusive.
+# prove-live, prove_rstall and cover_ku were not rerun.
+# --- common-ip ISSUE-003 (end) ---
 # Safety BMC depth 64: the deepest safety violation path is the
 # claim-vs-upgrade / dup-claim family (an S line must be installed by a
 # real RNSD fill before an upgrade accept can collide with a claim):

@@ -35,7 +35,10 @@ module formal_amber_control #(
     // it; the _pfg tasks of amber_control.sby set it by chparam). It
     // enables only the amber BUG-009 zero-beat block below; every other
     // property is the same on both flats.
-    parameter bit F_PFG = 1'b0
+    parameter bit F_PFG = 1'b0,
+    // the READ_FILL_E=1 flat (peregrine's build): a clean read fill installs
+    // Exclusive, so the E rows of the snoop tables are reached
+    parameter bit F_RFE = 1'b0
 ) (
     input  logic        clk,
     input  logic        rst_n,
@@ -643,7 +646,7 @@ module formal_amber_control #(
         end
     end endgenerate
 
-    amber_control_props props (
+    amber_control_props #(.F_RFE(F_RFE)) props (
         .clk                      (clk),
         .rst_n                    (rst_n),
         .ctrl_state               (ctrl_state),
@@ -760,7 +763,9 @@ endmodule
 // request can exceed its bound. Bounds are generous on purpose (the honest
 // path uses ~half); a FAIL means the RTL can actually be starved/stuck.
 //
-module amber_control_props (
+module amber_control_props #(
+    parameter bit F_RFE = 1'b0
+) (
     input  logic        clk,
     input  logic        rst_n,
     input  logic [3:0]  ctrl_state,
@@ -926,6 +931,30 @@ module amber_control_props (
                 default: ;
             endcase
             exp_crresp = {wu, is, pd, 1'b0, dt};
+        end
+    endfunction
+
+    // ------------------------------------------------------------------
+    // Independent next-state table (common-ip ISSUE-003), written from the
+    // "Next state" column of HAS Table 3.0, one line per table row, not
+    // from l1_pkg.amber_snoop_next_state.  Rows not listed go Invalid.
+    // ------------------------------------------------------------------
+    function [2:0] exp_next;
+        input [2:0] state;
+        input [2:0] snoop;
+        begin
+            exp_next = ST_I;
+            if (state == ST_M && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_M && snoop == 3'd3) exp_next = ST_S;  // CleanShared
+            if (state == ST_M && snoop == 3'd6) exp_next = ST_M;  // DVM
+            if (state == ST_E && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_E && snoop == 3'd1) exp_next = ST_S;  // ReadOnce
+            if (state == ST_E && snoop == 3'd3) exp_next = ST_E;  // CleanShared
+            if (state == ST_E && snoop == 3'd6) exp_next = ST_E;  // DVM
+            if (state == ST_S && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_S && snoop == 3'd1) exp_next = ST_S;  // ReadOnce
+            if (state == ST_S && snoop == 3'd3) exp_next = ST_S;  // CleanShared
+            if (state == ST_S && snoop == 3'd6) exp_next = ST_S;  // DVM
         end
     endfunction
 
@@ -1133,12 +1162,13 @@ module amber_control_props (
     // stated independently of the DUT's install_state: with no armed
     // snoop effect, a ReadNotSharedDirty fill without PassDirty installs
     // F_READ_FILL_STATE, and every other fill (PassDirty, ReadUnique,
-    // CleanUnique / MakeUnique upgrade) installs Modified. The flat pins
-    // READ_FILL_E=0 (amber's configuration), so F_READ_FILL_STATE is
-    // Shared; READ_FILL_E=1 (peregrine) changes only this constant.
+    // CleanUnique / MakeUnique upgrade) installs Modified. The main flat
+    // pins READ_FILL_E=0 (amber's configuration), so F_READ_FILL_STATE is
+    // Shared; the _rfe tasks (READ_FILL_E=1, peregrine) make it Exclusive.
     localparam [2:0] F_STATE_S         = 3'b001;
     localparam [2:0] F_STATE_M         = 3'b011;
-    localparam [2:0] F_READ_FILL_STATE = F_STATE_S;
+    localparam [2:0] F_STATE_E         = 3'b010;
+    localparam [2:0] F_READ_FILL_STATE = F_RFE ? F_STATE_E : F_STATE_S;
     always @(posedge clk) begin
         if (rst_n)
             ap_fill_install_rule: assert (!(ctrl_state == CS_FILL_WRITE && !pend_vld_q)
@@ -1168,6 +1198,52 @@ module amber_control_props (
                 || ((ctrl_crresp == exp_crresp(f_exp_ref, snoop_type))
                     && (f_exp_ref == sn_ref_grant)));
     end
+
+    // S1b the state a snoop leaves behind, against the independent table
+    // (common-ip ISSUE-003). ap_inv_write_lands above compares with the
+    // DUT's own w_sn_nxt; this one records the independent reference at the
+    // grant and applies exp_next. An installed line is written exactly when
+    // its state changes; on a pending fill or an in-flight upgrade, the
+    // state the commit will install (the armed effect, else the reference)
+    // is what moves.
+    reg        f_nx_inst, f_nx_pend, f_nx_chk;
+    reg [2:0]  f_nx_ref, f_nx_typ, f_nx_want;
+    wire       f_nx_done = (ctrl_state == CS_SNOOP) && sn_complete;
+    wire [2:0] f_nx_eff  = (f_nx_pend && pend_vld_q) ? pend_state_q : f_nx_ref;
+    wire [2:0] f_nx_nxt  = exp_next(f_nx_eff, f_nx_typ);
+    always @(posedge clk) begin
+        if (ctrl_snoop_ready) begin
+            f_nx_ref  <= f_exp_ref;
+            f_nx_typ  <= snoop_type;
+            f_nx_pend <= sn_pf_gnt_match || sn_upgr_line_gnt;
+            f_nx_inst <= !sn_pf_gnt_match && !sn_stale_gnt && !victim_match
+                         && !sn_upgr_line_gnt && sn_hit_any;
+        end
+        f_nx_chk  <= rst_n && f_nx_done && f_nx_pend;
+        f_nx_want <= f_nx_nxt;
+    end
+    always @(posedge clk) begin
+        if (rst_n) begin
+            ap_next_array: assert (!f_nx_done
+                || (ctrl_tag_a_wr_en == (f_nx_inst && (f_nx_nxt != f_nx_ref))));
+            ap_next_array_state: assert (!(f_nx_done && ctrl_tag_a_wr_en)
+                || (ctrl_tag_a_wr_tag_state[2:0] == f_nx_nxt));
+            ap_next_pend: assert (!f_nx_chk
+                || ((pend_vld_q ? pend_state_q : f_nx_ref) == f_nx_want));
+            cp_next_array: cover (f_nx_done && f_nx_inst && (f_nx_nxt == ST_S)
+                                  && (f_nx_ref == ST_M));
+            cp_next_pend:  cover (f_nx_chk && (f_nx_want != f_nx_ref));
+            cp_next_dvm_m: cover (f_nx_done && f_nx_inst && (f_nx_ref == ST_M)
+                                  && (f_nx_typ == 3'd6));
+        end
+    end
+    generate if (F_RFE) begin : g_rfe
+        always @(posedge clk) begin
+            if (rst_n)
+                cp_next_from_e: cover (f_nx_done && f_nx_inst
+                                       && (f_nx_ref == ST_E) && (f_nx_nxt == ST_S));
+        end
+    end endgenerate
 
     // S6 CD beat gating: beats present exactly when servable, cdlast on the
     // final beat index (the pf per-beat pf_data_valid gate included).

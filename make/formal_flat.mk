@@ -15,6 +15,8 @@
 #   FLAT_PREP        sed script run over every source before sv2v (optional)
 #   FLAT_POST        shell filter on sv2v's output (optional, default cat)
 #   FLAT_EXCLUDE     flatten_filelist --exclude patterns (optional)
+#   FLAT_VARIANTS    further committed flats of the same closure (optional);
+#                    each needs FLAT_POST_<file name>, its own FLAT_POST
 #   FLAT_SPLICE      a formal props file spliced in before `endmodule` of ONE
 #   FLAT_SPLICE_INTO   source, named by basename (both or neither; the props
 #                      stay out of the RTL -- no assertions in RTL)
@@ -55,6 +57,7 @@ FLAT_POST       ?= cat
 FLAT_EXCLUDE    ?=
 FLAT_SPLICE      ?=
 FLAT_SPLICE_INTO ?=
+FLAT_VARIANTS    ?=
 
 FLAT_BUILD := .flat_build
 FLAT_LIST  := $(FLAT_BUILD)/sources.f
@@ -106,8 +109,20 @@ define formal_flat_recipe
 	@mv $(1).tmp $(1)
 endef
 
+# A variant differs from the main flat only in its FLAT_POST. It is built by a
+# sub-make with FLAT set to its name, so build and check share one recipe.
+$(foreach v,$(FLAT_VARIANTS),$(if $(FLAT_POST_$(v)),,$(error formal_flat.mk: FLAT_VARIANTS names $(v) but FLAT_POST_$(v) is not set)))
+ifneq ($(FLAT_POST_$(FLAT)),)
+override FLAT_POST := $(FLAT_POST_$(FLAT))
+endif
+
 $(FLAT): $(FLAT_FILELIST) $(FLAT_SPLICE)
 	$(call formal_flat_recipe,$@)
+
+ifneq ($(FLAT_VARIANTS),)
+$(FLAT_VARIANTS): $(FLAT_FILELIST) $(FLAT_SPLICE)
+	$(MAKE) FLAT=$@ FLAT_VARIANTS= $@
+endif
 
 # Content, not mtime: a checkout stamps the committed flat newer than its
 # sources, so make would never rebuild it. Whitespace is squeezed to match the
@@ -122,6 +137,16 @@ check-flat:
 		echo "Regenerate with: make -B $(FLAT)"; \
 		exit 1; \
 	fi
+	@for v in $(FLAT_VARIANTS); do \
+		$(MAKE) --no-print-directory FLAT=$$v FLAT_VARIANTS= check-flat || exit 1; \
+	done
+ifeq ($(origin FLAT_VARIANTS),file)
+	@for f in $$(git ls-files -- '*_flat*.v'); do \
+		case " $(FLAT) $(FLAT_VARIANTS) " in *" $$f "*) ;; *) \
+			echo "UNCHECKED: $$f is committed but is neither FLAT nor in FLAT_VARIANTS"; exit 1;; \
+		esac; \
+	done
+endif
 
 flat-srcs:
 	@for f in $(FLAT_FILELIST); do \

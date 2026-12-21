@@ -17,6 +17,11 @@ all get it. Unit-specific needs are knobs, not lists: FLAT_SV2V_FLAGS
 FLAT_SPLICE (props before one module's endmodule), FLAT_EXCLUDE (a
 sub-filelist the harness replaces, e.g. icg.f), FLAT_POST (a filter on
 sv2v's output). `make check-flat` regenerates and compares content.
+A unit that commits a second flat of the same closure (another parameter
+build) names it in FLAT_VARIANTS with its own `FLAT_POST_<file name>`;
+check-flat then covers it too, and fails on any committed `*_flat*.v` it was
+not told about. *(2026-12-21: amber's PF_GUARD flat had its own rule, was
+stale for two days, and the check stayed green; common-ip ISSUE-003.)*
 CI enforces the rule: `bin/check_formal_flat_sources.py` fails on any
 formal Makefile that builds a `*_flat.v` without the include.
 

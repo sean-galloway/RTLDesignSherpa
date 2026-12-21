@@ -870,6 +870,30 @@ module formal_jet_control (
     endfunction
 
     // ------------------------------------------------------------------
+    // Independent next-state table (common-ip ISSUE-003), written from the
+    // "Next state" column of HAS Table 3.0, one line per table row, not
+    // from l1_pkg.amber_snoop_next_state.  Rows not listed go Invalid.
+    // ------------------------------------------------------------------
+    function [2:0] exp_next;
+        input [2:0] state;
+        input [2:0] snoop;
+        begin
+            exp_next = ST_I;
+            if (state == ST_M && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_M && snoop == 3'd3) exp_next = ST_S;  // CleanShared
+            if (state == ST_M && snoop == 3'd6) exp_next = ST_M;  // DVM
+            if (state == ST_E && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_E && snoop == 3'd1) exp_next = ST_S;  // ReadOnce
+            if (state == ST_E && snoop == 3'd3) exp_next = ST_E;  // CleanShared
+            if (state == ST_E && snoop == 3'd6) exp_next = ST_E;  // DVM
+            if (state == ST_S && snoop == 3'd0) exp_next = ST_S;  // ReadShared
+            if (state == ST_S && snoop == 3'd1) exp_next = ST_S;  // ReadOnce
+            if (state == ST_S && snoop == 3'd3) exp_next = ST_S;  // CleanShared
+            if (state == ST_S && snoop == 3'd6) exp_next = ST_S;  // DVM
+        end
+    endfunction
+
+    // ------------------------------------------------------------------
     // Independent grant-cycle answer-source resolution (the fixed match
     // order WB > MSHR > array), against the tag MODEL's port-B read and
     // the wrapper's shadow claims -- the DUT's own w_src_* / w_sn_ref are
@@ -1337,6 +1361,87 @@ module formal_jet_control (
                                     && (dut_stall_reason == STALL_SET_OVERSUB)
                                     && (f_own_claims >= WAYS)
                                     && (obs_lk_set != obs_upgr_set));
+        end
+    end
+`endif
+
+    // =========================================================================
+    // common-ip ISSUE-003: the state a snoop leaves behind, against exp_next.
+    // The grant records the independent reference state (f_xref, chained
+    // through the armed effect of a pending fill) and the table's answer;
+    // the effect cycle must apply exactly that to the source that answered,
+    // an owed change must not be skipped, and a fill commits what was armed.
+    // =========================================================================
+    localparam [1:0] SN_EFFECT = 2'd2;
+    wire [2:0] f_nx_eff = !f_xsrc_mshr ? f_xref
+                          : (sh_pend[mshr_sn_match_idx] == PEND_INV_I) ? ST_I
+                          : (sh_pend[mshr_sn_match_idx] == PEND_DN_S)  ? ST_S
+                          : f_xref;
+    wire [2:0] f_nx_now = exp_next(f_nx_eff, sn_type);
+    reg        f_nx_owe, f_nx_wb, f_nx_arr, f_nx_way;
+    reg [2:0]  f_nx_ref, f_nx_nxt;
+    reg [3:0]  f_nx_set;
+    reg [21:0] f_nx_tag;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_nx_owe <= 1'b0;
+        end else if (w_sn_gnt) begin
+            f_nx_owe <= (f_xsrc_wb | f_xsrc_mshr | f_xsrc_array)
+                        && (f_nx_now != f_nx_eff);
+        end else if (obs_sn_state == SN_EFFECT) begin
+            f_nx_owe <= 1'b0;
+        end
+        if (w_sn_gnt) begin
+            f_nx_wb  <= f_xsrc_wb;
+            f_nx_arr <= f_xsrc_array;
+            f_nx_ref <= f_xref;
+            f_nx_nxt <= f_nx_now;
+            f_nx_way <= f_tway;
+            f_nx_set <= f_sn_set;
+            f_nx_tag <= f_sn_tag;
+        end
+    end
+    wire [1:0] f_nx_enc = (f_nx_nxt == ST_I) ? PEND_INV_I : PEND_DN_S;
+    wire       f_nx_eff_cyc = (obs_sn_state == SN_EFFECT);
+    wire [1:0]  f_nx_rpend = sh_pend[dut_mshr_retire_idx];
+    wire [24:0] f_nx_rts   = tag_model[{sh_cway[dut_mshr_retire_idx],
+                                        sh_cset[dut_mshr_retire_idx]}];
+    always @(posedge clk) begin
+        if (rst_n) begin
+            // an owed change is applied before the service ends
+            ap_next_not_skipped: assert (!(f_nx_owe && (obs_sn_state == SN_IDLE)));
+            // a service whose state does not change has no effect cycle
+            ap_next_no_effect: assert (!(f_nx_eff_cyc && (f_nx_nxt == f_nx_ref)));
+            // installed line: the tag write carries the table's state
+            ap_next_array: assert (!(f_nx_eff_cyc && f_nx_arr)
+                || (dut_tag_a_wr_en
+                    && (dut_tag_a_wr_way == (f_nx_way ? 2'b10 : 2'b01))
+                    && (dut_tag_a_wr_set == f_nx_set)
+                    && (dut_tag_a_wr_ts == {f_nx_tag, f_nx_nxt})));
+            // pending fill: the armed effect encodes the table's state
+            ap_next_mshr: assert (!(f_nx_eff_cyc && sh_gnt_mshr)
+                || (dut_mshr_sn_eff
+                    ? ((dut_mshr_sn_eff_idx == sh_gnt_idx)
+                       && (dut_mshr_sn_eff_value == f_nx_enc))
+                    : !f_nx_owe));
+            // write-back entry: ended with the table's state
+            ap_next_wb: assert (!(f_nx_eff_cyc && f_nx_wb)
+                || (dut_wb_sn_eff == f_nx_enc));
+            // the fill commits the armed effect: at the retire the line's
+            // tag holds I or S as armed
+            ap_next_commit: assert (!(dut_mshr_retire && (f_nx_rpend != PEND_NONE))
+                || (f_nx_rts[2:0] == ((f_nx_rpend == PEND_INV_I) ? ST_I : ST_S)));
+        end
+    end
+`ifndef MSHR3
+    always @(posedge clk) begin
+        if (rst_n) begin
+            cp_next_array:  cover (f_nx_eff_cyc && f_nx_arr && (f_nx_nxt == ST_S));
+            cp_next_mshr:   cover (f_nx_eff_cyc && sh_gnt_mshr && dut_mshr_sn_eff);
+            cp_next_wb:     cover (f_nx_eff_cyc && f_nx_wb && (f_nx_nxt == ST_S));
+            cp_next_commit: cover (dut_mshr_retire && (f_nx_rpend != PEND_NONE));
+            cp_next_dvm_m:  cover (w_sn_gnt && f_xsrc_array && (f_xref == ST_M)
+                                   && (sn_type == 3'd6));
         end
     end
 `endif

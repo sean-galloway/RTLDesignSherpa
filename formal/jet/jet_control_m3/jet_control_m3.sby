@@ -27,6 +27,9 @@ bmc
 #   bmc    TIMEOUT, clean through step 53
 #   cover  TIMEOUT: set_full_free step 21, own_full step 43, cp_b13_window
 #          unreached through step 66
+# common-ip ISSUE-003 (2026-12-21; the harness's ap_next_* checks added, flat
+# unchanged, 2 h box; cover not rerun):
+#   bmc    TIMEOUT, clean through step 51
 cover: mode cover
 cover: depth 72
 bmc: mode bmc

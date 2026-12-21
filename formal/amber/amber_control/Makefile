@@ -28,24 +28,20 @@ FLAT_SV2V_FLAGS := --define=FORMAL --exclude=Assert
 # declarations, so the DUT is parameterless and yosys's expose applies
 # (bind silently never fires in this yosys build).
 FLAT_POST       := python3 ../specialize_params.py - /dev/stdout --param ADDR_WIDTH=32 --param SETS=16 --param WAYS=2 --param LINE_BYTES=64 --param BUS_WIDTH=64 --param PF_GUARD=0 --param DATA_SYNC_READ=1 --param HIT_RUN_MAX=8 --param READ_FILL_E=0 --param BUS_ERR_EN=0 --module l1_control
+# the same flat with PF_GUARD=1 (the build amber_top / amber_ace_top use):
+# the _pfg tasks read it (amber TASK-009)
+# ... and with READ_FILL_E=1 (peregrine's build): the _rfe tasks
+FLAT_VARIANTS   := amber_control_flat_pfg.v amber_control_flat_rfe.v
+FLAT_POST_amber_control_flat_pfg.v := $(subst PF_GUARD=0,PF_GUARD=1,$(FLAT_POST))
+FLAT_POST_amber_control_flat_rfe.v := $(subst READ_FILL_E=0,READ_FILL_E=1,$(FLAT_POST))
 include $(REPO_ROOT)/make/formal_flat.mk
 
-.PHONY: prove prove-pfg prove-live prove-rstall cover cover-pfg cover-live all clean
+.PHONY: prove prove-pfg prove-rfe prove-live prove-rstall cover cover-pfg cover-rfe cover-live all clean
 
-all: prove prove-pfg prove-live cover cover-pfg cover-live
+all: prove prove-pfg prove-rfe prove-live cover cover-pfg cover-rfe cover-live
 
 prove: amber_control_flat.v
 	sby -f amber_control.sby prove
-
-# the same flat with PF_GUARD=1 (the build amber_top / amber_ace_top use):
-# the liveness harness's _pfg tasks read it (amber TASK-009)
-# (the sub-make builds it through formal_flat.mk's own $(FLAT) rule, so
-# this rule exists only in the top-level make)
-ifeq ($(FLAT),amber_control_flat.v)
-FLAT_POST_PFG := $(subst PF_GUARD=0,PF_GUARD=1,$(FLAT_POST))
-amber_control_flat_pfg.v: $(FLAT_FILELIST)
-	$(MAKE) FLAT=amber_control_flat_pfg.v FLAT_POST="$(FLAT_POST_PFG)" amber_control_flat_pfg.v
-endif
 
 # bounded-liveness (no deadlock/livelock) -- model-free wrapper, BMC; the
 # _pfg tasks and the live covers (amber TASK-009) alongside
@@ -71,9 +67,16 @@ prove-pfg: amber_control_flat_pfg.v
 cover-pfg: amber_control_flat_pfg.v
 	sby -f amber_control.sby cover_pfg
 
+prove-rfe: amber_control_flat_rfe.v
+	sby -f amber_control.sby prove_rfe
+
+cover-rfe: amber_control_flat_rfe.v
+	sby -f amber_control.sby cover_rfe
+
 clean:
 	rm -rf amber_control_prove amber_control_cover amber_control_prove_pfg \
-	       amber_control_cover_pfg amber_control_live_prove \
+	       amber_control_cover_pfg amber_control_prove_rfe \
+	       amber_control_cover_rfe amber_control_live_prove \
 	       amber_control_live_prove_pfg amber_control_live_cover amber_control_live_cover_pfg \
 	       amber_control_live_prove_rstall amber_control_live_prove_rstall_pfg \
 	       amber_control_live_cover_rstall_pfg

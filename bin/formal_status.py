@@ -376,7 +376,11 @@ def check_flats(entries, args) -> int:
             flat = find_flat(e["dir"], e["name"])
             flat_rel = (flat.resolve().relative_to(root).as_posix()
                         if flat is not None else None)
-            if ((flat_rel is not None and flat_rel in staged)
+            # any staged flat of the unit, variants included (FLAT_VARIANTS)
+            d_rel = e["dir"].resolve().relative_to(root).as_posix()
+            variant = any(re.fullmatch(re.escape(d_rel) + r"/[^/]*_flat[^/]*\.v", p)
+                          for p in staged)
+            if (variant or (flat_rel is not None and flat_rel in staged)
                     or (_recipe_source_tokens(e, env) & staged)):
                 kept.append(e)
         flatten = kept
