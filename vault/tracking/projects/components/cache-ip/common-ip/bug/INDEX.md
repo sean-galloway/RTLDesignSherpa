@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/common-ip — bugs
 
-**Next ID: BUG-003** — never recycle a number, even when its item closed.
+**Next ID: BUG-004** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 2 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **BUG-003** ([page](open/BUG-003.md)) -- the family encodes ACSNOOP MakeInvalid as 4'hC (reserved; IHI0022 gives 4'b1101) and does not decode ReadClean / ReadNotSharedDirty; internally consistent, wrong against a spec interconnect. Mirrors RDS-DV #90. Filed 2026-12-20; fix scope awaits the Micro Architect.
 
 ## Active
 
