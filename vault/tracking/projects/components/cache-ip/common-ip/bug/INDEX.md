@@ -24,7 +24,7 @@ by construction rather than by discipline.
 
 ## Active
 
-- **BUG-003** ([page](active/BUG-003.md)) -- ACSNOOP MakeInvalid was 4'hC (reserved; IHI0022 gives 4'b1101), and ReadClean / ReadNotSharedDirty / DVM were not decoded. Ruled and fixed 2026-12-20: 0xD, ReadClean and RNSD as ReadShared, DVM as a no-op. FUNC green; six Genesys2 rigs 1560/1560 cells identical; formal found a DVM drain livelock in jet / jet-prime, fixed 34a5ad680, five rigs 1450/1450 identical again, but the fix cost setup margin; retimed (equivalent), rigs to be rebuilt; formal rerun in progress. Mirrors RDS-DV #90.
+- **BUG-003** ([page](active/BUG-003.md)) -- ACSNOOP MakeInvalid was 4'hC (reserved; IHI0022 gives 4'b1101), and ReadClean / ReadNotSharedDirty / DVM were not decoded. Ruled and fixed 2026-12-20: 0xD, ReadClean and RNSD as ReadShared, DVM as a no-op. FUNC green; six Genesys2 rigs 1560/1560 cells identical; formal found a DVM drain livelock in jet / jet-prime, fixed 34a5ad680, five rigs 1450/1450 identical again, but the fix cost setup margin; retimed in cbf5b4b55 (equivalent), margin recovered, five rigs 1450/1450 identical; last safety proofs running. Mirrors RDS-DV #90.
 
 ## Closed
 
