@@ -126,7 +126,11 @@ DDR3 init sequencer, mode register, refresh controller and training blocks
 written into common-ip on 2026-12-12 for pumice (MC-043) under the Micro
 Architect's ruling that every controller would move to it, had granite as
 its second customer from 2026-12-15 (MC-045), and has had pumice alone
-since the 2026-12-18 revert. What is still rock-side (andesite's
+since the 2026-12-18 revert. The Micro Architect ruled on 2026-12-21 that the
+exception stands, for pumice and all future research controllers: the record
+store stays in common-ip, and a new research controller takes it from there.
+The two built products, granite and gabbro, stay on the per-bank FIFO store.
+What is still rock-side (andesite's
 DDR4 / LPDDR4 init, mode register, refresh, ZQ, page policy, power-down and
 training blocks) is there because it has one customer; its extraction waits
 for the second (diorite).

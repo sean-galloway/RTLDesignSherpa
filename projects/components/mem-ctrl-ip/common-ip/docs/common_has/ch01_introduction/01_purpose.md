@@ -88,7 +88,8 @@ common core works without its optional planes. It builds no
 (`mc_bank_fifo_store`) behind `mc_axi4_plane`, the store gabbro also
 builds. From 2026-12-15 to 2026-12-18 granite ran on pumice's record store
 (MC-045); the Micro Architect reverted that on 2026-12-18, and the record
-store is pumice's alone. The RAS bypass holds for every controller: none
+store belongs to the research line, with pumice its only user today
+(doctrine 11). The RAS bypass holds for every controller: none
 instantiates the RAS plane (Ch 5.2).
 
 ## What this book binds

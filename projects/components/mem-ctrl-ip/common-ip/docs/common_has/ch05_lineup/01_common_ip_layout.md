@@ -103,7 +103,8 @@ shaped as they are.
 
 A design or doctrine that no single controller owns lives at this level; a
 controller's book references these documents and never restates them. A
-block enters common-ip through the two-customer rule (doctrine 11). A block
+block enters common-ip through the two-customer rule (doctrine 11, which
+also records its one exception, the record store). A block
 leaves only by obsolescence of all its customers.
 
 ## Documentation map

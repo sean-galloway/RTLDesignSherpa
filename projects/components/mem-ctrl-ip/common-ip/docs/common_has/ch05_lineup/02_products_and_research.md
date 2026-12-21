@@ -95,7 +95,9 @@ The record store followed that path: proven on pumice (MC-043, closed
 2026-12-16). It did not stay on the product: the Micro Architect reverted
 granite to the per-bank FIFO store on 2026-12-18, and on 2026-12-20 ruled
 that gabbro stays on the FIFO store too (MC-046 not taken). The record
-store is pumice's; both products run the per-bank FIFO store.
+store belongs to the research line: pumice builds it today, and doctrine 11's
+exception covers all future research controllers (ruled 2026-12-21). Both
+products run the per-bank FIFO store.
 
 ## Relationship to the rocks' books
 

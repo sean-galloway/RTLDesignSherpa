@@ -4,16 +4,16 @@
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started |
+| [open/](open/) | 7 | accepted, not started |
 | [active/](active/) | 2 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
-| [dropped/](dropped/) | 2 | ended without completing |
-| [deferred/](deferred/) | 3 | parked pending a named condition |
+| [dropped/](dropped/) | 3 | ended without completing |
+| [deferred/](deferred/) | 4 | parked pending a named condition |
 
 ## Active
 
-- **MC-051** -- aplite, the DDR2 budget product: a single-threaded storage plane from the
-  record-store uarch, LUT reported beside perf. [active/MC-051.md](active/MC-051.md).
+- **MC-051** -- aplite, the DDR2 budget product: a single-threaded storage plane from
+  granite's FIFO-store composition, LUT reported beside perf. [active/MC-051.md](active/MC-051.md).
 - **MC-052** -- rhyolite, the DDR2 PARE-MS research build: records in per-bank in-order
   queues plus MS-PARE's miss-entry guard; the four-build A/B on PARE's axes.
   [active/MC-052.md](active/MC-052.md).
@@ -23,11 +23,6 @@
 - **MC-050** -- carry the rank through the record store (pumice), the per-bank FIFO
   store path (granite, gabbro) and BANK_PICK (ISSUE-022 ruling: keep rank, no guard).
   Not started. [open/MC-050.md](open/MC-050.md).
-- **MC-046** -- record store on gabbro (Genesys2). NOT TAKEN 2026-12-20: the Micro
-  Architect ruled gabbro stays on the per-bank FIFO store; nothing left as filed.
-  [open/MC-046.md](open/MC-046.md).
-- **MC-047** -- record store on scoria; held, no scoria runs. Its "after MC-046" order is
-  void (MC-046 not taken). [open/MC-047.md](open/MC-047.md).
 - **MC-041** -- quiescing runtime restart on the FR-FCFS core and in
   `mc_xddr2_init_sequencer` (pumice parity, default off), plus the default-off
   runtime pick-core knobs (`RUNTIME_POLICY_KNOBS`) and the MC-037 plane hook.
@@ -59,9 +54,8 @@
 ## Active
 
 - **MC-051** -- aplite, the DDR2 budget product (single-threaded storage plane). Active
-  2026-12-18; no step started. Its granite baseline is now the per-bank FIFO store
-  (7,982 LUT / 5,715 FF at 75 MHz), not the record store's 26,126; step 0 needs
-  re-pointing (Micro Architect). [active/MC-051.md](active/MC-051.md).
+  2026-12-18; no step started. Step 0 rescoped 2026-12-21 (Micro Architect) to sizing the
+  per-bank FIFO store; granite baseline 7,982 LUT / 5,715 FF at 75 MHz. [active/MC-051.md](active/MC-051.md).
 - **MC-052** -- rhyolite, the DDR2 PARE-MS research build (record FIFO + MS-PARE guard).
   Step 0 proposal done 2026-12-18 (dbaa76035, `docs/rhyolite_uarch_proposal.md`);
   awaiting the Micro Architect's ruling, which now also covers overlap with granite's
@@ -69,6 +63,8 @@
 
 ## Deferred
 
+- **MC-047** -- record store on scoria. Deferred 2026-12-21 (Micro Architect) until the
+  scoria hold lifts. [deferred/MC-047.md](deferred/MC-047.md).
 - **MC-044** -- AXI4-plane aggregation CAM in front of the record store: gathers
   consecutive same-id sub-burst AXI reads and writes into one DRAM burst
   (depth 4 per direction, a PRD range 2-8). Ruled 2026-12-14: gate = a BL8 pumice
@@ -87,6 +83,8 @@
 
 ## Dropped
 
+- **MC-046** -- record store on gabbro: DROPPED 2026-12-21 (Micro Architect), not taken;
+  gabbro stays on the per-bank FIFO store. [dropped/MC-046.md](dropped/MC-046.md).
 - **MC-036** -- granite pops head-1 of a bank queue: DROPPED 2026-12-05 (Micro Architect),
   below the cost-benefit line -- granite's FIFO store already has ~95% of the per-bank CAM
   store's benefit; revisit only if gabbro shows same-bank head blocking on the board.

@@ -4,8 +4,8 @@
 > equivalent?" and "use the Genesys2 board for gabbro". DDR3 only (LPDDR is
 > deferred on every product until summer 2027, memory-controllers INDEX).
 
-**Status:** ACTIVE 2026-12-03. As of 2026-12-20: phases through 5b (row lane
-on the board, 2026-12-04) done; see "Status 2026-12-20" at the end.
+**Status:** closed 2026-12-21 (Micro Architect). Active 2026-12-03; phases
+through 5b (row lane on the board, 2026-12-04) done.
 **Owner:** TBD
 
 ## Decisions (Micro Architect, 2026-12-03)
@@ -400,3 +400,11 @@ Open (host side, for the board run):
   elsewhere: memory-controllers BUG-008 (ZQ demand tied 0), BUG-010 (no NQ1
   test in the gabbro suite), BUG-012 (Synth 8-7137 in the FIFO store),
   ISSUE-015 (restart formal), ISSUE-019 (board swing).
+
+## Closed 2026-12-21
+
+Closed on the Micro Architect's word: the product is built, on the board and on
+the per-bank FIFO store. The NQ1 test is memory-controllers BUG-010's and landed
+the same day (`dv/tests/top/test_gabbro_top_unaligned.py`). Not done here and
+not filed elsewhere: the `windows` / `mixed_bl8` read gap (0.23-0.30 of port
+against granite's 0.70-0.73, 2026-12-04 boards).

@@ -14,8 +14,8 @@ state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 0 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 1 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -25,7 +25,11 @@ None yet.
 
 ## Active
 
+None.
+
+## Closed
+
 - **TASK-001** -- gabbro, the DDR3 product: granite's composition on the DDR3
   stack, Genesys2 board; scoria's DDR3 blocks promoted to common-ip. On the
-  board since 2026-12-04; per-bank FIFO store (ruled 2026-12-20).
-  [active/TASK-001.md](active/TASK-001.md).
+  board since 2026-12-04; per-bank FIFO store (ruled 2026-12-20). CLOSED 2026-12-21.
+  [closed/TASK-001.md](closed/TASK-001.md).

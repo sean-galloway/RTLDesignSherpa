@@ -32,8 +32,8 @@ exactly one state by construction rather than by discipline.
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
-  the old path (granite, gabbro); formal done 12-21. Left: NQ1 test in the gabbro suite,
-  scoria (held). [open/BUG-010.md](open/BUG-010.md).
+  the old path (granite, gabbro); formal and the gabbro NQ1 test done 12-21. Left:
+  scoria only (held). [open/BUG-010.md](open/BUG-010.md).
 - **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
   (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
   [open/BUG-008.md](open/BUG-008.md).

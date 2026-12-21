@@ -24,7 +24,7 @@
 # mem-ctrl-ip Family — Overarching Hardware Architecture Specification
 
 **Version:** 0.4
-**Date:** 2026-12-20
+**Date:** 2026-12-21
 **Status:** the vision edition, kept in step with the RTL. This book is the
 family-level HAS: the plane-stack architecture the Micro Architect set out
 during the Phase-2 common-IP campaign, written down as the binding contract the rocks and the products are

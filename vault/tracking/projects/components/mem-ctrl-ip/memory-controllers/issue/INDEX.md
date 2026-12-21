@@ -28,9 +28,9 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-024** -- record store: loaded read latency about 3x the FIFO store's at the same
   bandwidth (unloaded floor +4 cycles). Pumice only since granite's 12-18 revert (granite
   58 cycles again). [open/ISSUE-024.md](open/ISSUE-024.md).
-- **ISSUE-025** -- `windows` mixed_bl8: pumice read 418 MB/s where record-store granite read
-  579 (12-17). Comparison gone (BUG-020, then granite's revert); left: pumice's build-time
-  read priority, re-measure before a ruling. [open/ISSUE-025.md](open/ISSUE-025.md).
+- **ISSUE-025** -- pumice's read priority is built on (`BP_RD_PRIO`): should it be the runtime
+  `SCHED_POLICY.dir_mode`, reset 0? Re-measure on today's build, then rule. Retitled 12-21, was
+  the `windows` mixed_bl8 gap to record-store granite. [open/ISSUE-025.md](open/ISSUE-025.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block (pumice; granite's FIFO store does not build them).
   [open/ISSUE-021.md](open/ISSUE-021.md).

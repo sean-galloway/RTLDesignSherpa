@@ -1,4 +1,9 @@
-# ISSUE-025: windows mixed_bl8 -- pumice reads 418 MB/s where granite reads 579 on the same record store
+# ISSUE-025: pumice's read priority is built on -- should it be the runtime `SCHED_POLICY.dir_mode`, reset 0?
+
+> Retitled 2026-12-21 (Micro Architect). Filed as "windows mixed_bl8 -- pumice
+> reads 418 MB/s where granite reads 579 on the same record store"; that
+> comparison is gone (see "Status 2026-12-20"). What is left is pumice only:
+> re-measure read priority off and `wr_batch_max` 0 on today's build, then rule.
 
 > Filed 2026-12-17, found writing the 2026-12-17 three-way comparison.
 
@@ -181,4 +186,4 @@ recommendation above (make pumice's read priority the runtime
 was measured before the BUG-020 fix and the 128 reset, so it needs
 re-measuring first. Granite's remaining mixed_bl8 gap to pumice (0.926 on
 the board) is a FIFO-store question, tracked in the comparison doc, not
-this issue. Retitling or closing this issue is for the Micro Architect.
+this issue.
