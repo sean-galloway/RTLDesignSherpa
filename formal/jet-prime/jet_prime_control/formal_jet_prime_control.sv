@@ -1304,9 +1304,13 @@ module formal_jet_prime_control (
             // jet-prime BUG-002: the head's drain does not start while a
             // snoop on the head is served from the WB buffer (the effect
             // must not cross its drain start), and an entry passed on
-            // before its drain never drains
+            // before its drain never drains.  A DVM snoop (type 6,
+            // common-ip BUG-003) ends no entry and has no service, so its
+            // grant may share the cycle of the drain start; the service
+            // term stays unconditional
             ap_wb_no_drain_in_svc: assert (!(dut_drain_start && wb_sn_head
                                              && (w_sn_gnt && obs_src_wb
+                                                 && (sn_type != 3'd6)
                                                  || (obs_sn_state != SN_IDLE)
                                                     && (obs_sn_src == SRC_WB))));
             ap_wb_ended_never_drains: assert (!(dut_drain_start && f_end_vld
@@ -1348,6 +1352,9 @@ module formal_jet_prime_control (
             // passed (draining) entry
             cp_wb_ended:   cover (f_eff_on_wb && !f_eff_draining);
             cp_wb_passed_snoop: cover (w_sn_gnt && wb_sn_hit && wb_sn_passed);
+            // common-ip BUG-003: a DVM on the head does not hold its drain
+            cp_dvm_drain:  cover (dut_drain_start && wb_sn_head && w_sn_gnt
+                                  && obs_src_wb && (sn_type == 3'd6));
             cp_src_mshr:   cover (w_sn_gnt && obs_src_mshr);
             cp_src_array:  cover (w_sn_gnt && obs_src_array);
             cp_pre_ar:     cover (w_sn_gnt && mshr_sn_match

@@ -1232,6 +1232,7 @@ module jet_control (
 	reg [2:0] w_sn_tstate;
 	wire w_src_wb;
 	wire w_sn_wb_live;
+	wire w_sn_wb_ends;
 	wire w_src_mshr;
 	wire w_src_array;
 	wire [1:0] w_sn_src;
@@ -1734,7 +1735,8 @@ module jet_control (
 	assign wb_cap_line_o = (w_cap_active ? r_cap_line : {w_victim_tag, w_req_set});
 	assign wb_cap_beat_o = (0 ? r_cap_d1 : w_cap_adr);
 	assign wb_cap_beat_data_o = dat_b_rdata_i;
-	assign w_sn_wb_live = wb_sn_head_i & (((w_sn_gnt & w_src_wb) & (w_sn_nxt != w_sn_ref)) | (((r_sn_state != SN_IDLE) & (r_sn_src == SRC_WB)) & (r_sn_nxt != r_sn_ref)));
+	assign w_sn_wb_ends = l1_pkg_amber_snoop_next_state(3'b011, sn_type_i) != 3'b011;
+	assign w_sn_wb_live = wb_sn_head_i & (((w_sn_gnt & w_src_wb) & w_sn_wb_ends) | (((r_sn_state != SN_IDLE) & (r_sn_src == SRC_WB)) & (r_sn_nxt != r_sn_ref)));
 	assign drain_start_o = (wb_drain_valid_i & ~r_drain_busy) & ~w_sn_wb_live;
 	function automatic signed [SET_W - 1:0] sv2v_cast_DCA8A_signed;
 		input reg signed [SET_W - 1:0] inp;

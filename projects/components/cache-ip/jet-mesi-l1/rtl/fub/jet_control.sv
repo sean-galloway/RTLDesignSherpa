@@ -904,6 +904,7 @@ module jet_control
     logic [2:0]         w_sn_tstate;
     logic               w_src_wb;
     logic               w_sn_wb_live;   // a WB-sourced snoop granted / in service
+    logic               w_sn_wb_ends;   // a snoop of this type ends a WB (M) entry
     logic               w_src_mshr;
     logic               w_src_array;
     logic [1:0]         w_sn_src;
@@ -1776,8 +1777,15 @@ module jet_control
     // entry, and so cannot race the drain; held anyway, a back-to-back
     // DVM stream on the head line kept the drain from ever starting
     // (ap_drain_progress, 2026-12-20).
+    // The grant-cycle term reads the type alone: a WB source is always the
+    // M row, so next != ref is a function of sn_type_i.  Comparing w_sn_nxt
+    // with w_sn_ref here is the same function, but it hangs the drain start
+    // (and the monitor queue behind it) on the whole source decode: 24
+    // levels against 16, and the rig's setup margin with it (2026-12-20).
+    assign w_sn_wb_ends  = amber_snoop_next_state(AMBER_STATE_M, sn_type_i)
+                           != AMBER_STATE_M;
     assign w_sn_wb_live  = wb_sn_head_i
-                           & ((w_sn_gnt & w_src_wb & (w_sn_nxt != w_sn_ref))
+                           & ((w_sn_gnt & w_src_wb & w_sn_wb_ends)
                               | ((r_sn_state != SN_IDLE) & (r_sn_src == SRC_WB)
                                  & (r_sn_nxt != r_sn_ref)));
     assign drain_start_o = wb_drain_valid_i & ~r_drain_busy & ~w_sn_wb_live;
