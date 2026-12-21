@@ -26,5 +26,11 @@ Either a smaller harness geometry (the record lengths or CAM size), an
 abstraction of the timers, or k-induction for the properties that close at
 register depth; then record the depth that actually completes in the .sby.
 
-Status 2026-12-20: no change recorded since filing. Fits the single end-of-updates
-formal pass, which has not run.
+Status 2026-12-20: no change recorded since filing.
+
+## Formal pass 2026-12-21
+
+`exact` now passes at its full depth 20 (5,002 s on a loaded machine), and so
+does `exact_hr` (2,264 s); `lock`, `lock_hr`, `cover` and `cover_hr` pass. `noap` and
+`noap_hr` still do not finish: clean through step 14, inside step 15 when the
+90-minute box closed. What is left of this item is those two.

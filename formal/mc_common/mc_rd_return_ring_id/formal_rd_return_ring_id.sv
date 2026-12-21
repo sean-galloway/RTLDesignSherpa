@@ -21,7 +21,7 @@ module formal_rd_return_ring_id #(
     parameter int DEPTH = 4,
     parameter int TW    = 2,
     parameter int IW    = 1,
-    parameter int META_W = 3 + 8 + IW
+    parameter int META_W = 3 + 16 + IW   // the intake's order word
 ) (
     input logic aclk,
     input logic aresetn
@@ -54,8 +54,9 @@ module formal_rd_return_ring_id #(
     wire w_ret   = f_ret && (s_iq_n != 0);
     wire w_drain = drain_valid && f_drdy;
 
-    // alloc meta = {agg 0, last 1, src 0, len = sequence number, id}
-    wire [META_W-1:0] w_meta = {1'b0, 1'b1, 1'b0, s_seq, f_id};
+    // alloc meta = {agg 0, last 1, src 0, skip = ~sequence number,
+    //               len = sequence number, id}
+    wire [META_W-1:0] w_meta = {1'b0, 1'b1, 1'b0, ~s_seq, s_seq, f_id};
 
     mc_rd_return_ring_id #(
         .DEPTH(DEPTH), .AXI_DATA_WIDTH(8), .AXI_BEATS_PER_BURST(1), .AXI_ID_WIDTH(IW), .META_W(META_W)
@@ -124,6 +125,7 @@ module formal_rd_return_ring_id #(
         if (w_drain) begin
             assert (w_has[d_id] && (d_seq == w_oldest[d_id]));   // PER-ID ORDER
             assert (w_ret_of_drained);                          // NO EARLY RELEASE
+            assert (drain_meta == {3'b010, ~d_seq, d_seq, d_id});  // the whole order word comes back
         end
     end
 

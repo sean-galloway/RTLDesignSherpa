@@ -1,0 +1,200 @@
+[tasks]
+wr1
+wr2
+wr4
+wr2_fifo
+rd1
+rd2
+rd4
+rd2_perid
+rd2_nostage
+wr1_cover
+rd1_cover
+wr2_cover
+rd2_cover
+wr4_cover
+rd4_cover
+wr_chopskip_mutant
+wr_lpad_mutant
+wr_walign_mutant
+rd_chopskip_mutant
+rd_chopstep_mutant
+rd_ralign_mutant
+rd_rskip_mutant
+rd_rfwd_mutant
+
+[options]
+# Bounded from reset. The number in a task's name is AXI beats per DRAM burst
+# (1 = the Nexys A7 boards). Every cover is reached by step 15 and every mutant
+# fails inside 14; the depths are where a run still ends in minutes.
+wr1: mode bmc
+wr1: depth 18
+wr2: mode bmc
+wr2: depth 18
+wr4: mode bmc
+wr4: depth 18
+wr2_fifo: mode bmc
+wr2_fifo: depth 17
+rd1: mode bmc
+rd1: depth 17
+rd2: mode bmc
+rd2: depth 17
+rd4: mode bmc
+rd4: depth 17
+rd2_perid: mode bmc
+rd2_perid: depth 17
+rd2_nostage: mode bmc
+rd2_nostage: depth 16
+wr1_cover: mode cover
+wr1_cover: depth 20
+rd1_cover: mode cover
+rd1_cover: depth 20
+wr2_cover: mode cover
+wr2_cover: depth 20
+rd2_cover: mode cover
+rd2_cover: depth 20
+wr4_cover: mode cover
+wr4_cover: depth 20
+rd4_cover: mode cover
+rd4_cover: depth 20
+wr_chopskip_mutant: mode bmc
+wr_chopskip_mutant: depth 14
+wr_lpad_mutant: mode bmc
+wr_lpad_mutant: depth 14
+wr_walign_mutant: mode bmc
+wr_walign_mutant: depth 14
+rd_chopskip_mutant: mode bmc
+rd_chopskip_mutant: depth 14
+rd_chopstep_mutant: mode bmc
+rd_chopstep_mutant: depth 14
+rd_ralign_mutant: mode bmc
+rd_ralign_mutant: depth 14
+rd_rskip_mutant: mode bmc
+rd_rskip_mutant: depth 14
+rd_rfwd_mutant: mode bmc
+rd_rfwd_mutant: depth 14
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+wr1: read_verilog -formal burst_split_flat.v
+wr1: read -formal -sv formal_wr_split.sv
+wr1: chparam -set BPB 1 formal_wr_split
+wr1: prep -top formal_wr_split
+wr2: read_verilog -formal burst_split_flat.v
+wr2: read -formal -sv formal_wr_split.sv
+wr2: chparam -set BPB 2 formal_wr_split
+wr2: prep -top formal_wr_split
+wr4: read_verilog -formal burst_split_flat.v
+wr4: read -formal -sv formal_wr_split.sv
+wr4: chparam -set BPB 4 formal_wr_split
+wr4: prep -top formal_wr_split
+wr2_fifo: read_verilog -formal burst_split_flat.v
+wr2_fifo: read -formal -sv formal_wr_split.sv
+wr2_fifo: chparam -set BPB 2 -set WFIFO 2 formal_wr_split
+wr2_fifo: prep -top formal_wr_split
+rd1: read_verilog -formal burst_split_flat.v
+rd1: read -formal -sv formal_rd_split.sv
+rd1: chparam -set BPB 1 formal_rd_split
+rd1: prep -top formal_rd_split
+rd2: read_verilog -formal burst_split_flat.v
+rd2: read -formal -sv formal_rd_split.sv
+rd2: chparam -set BPB 2 formal_rd_split
+rd2: prep -top formal_rd_split
+rd4: read_verilog -formal burst_split_flat.v
+rd4: read -formal -sv formal_rd_split.sv
+rd4: chparam -set BPB 4 formal_rd_split
+rd4: prep -top formal_rd_split
+rd2_perid: read_verilog -formal burst_split_flat.v
+rd2_perid: read -formal -sv formal_rd_split.sv
+rd2_perid: chparam -set BPB 2 -set PER_ID 1 formal_rd_split
+rd2_perid: prep -top formal_rd_split
+rd2_nostage: read_verilog -formal burst_split_flat.v
+rd2_nostage: read -formal -sv formal_rd_split.sv
+rd2_nostage: chparam -set BPB 2 -set STAGE 0 formal_rd_split
+rd2_nostage: prep -top formal_rd_split
+wr1_cover: read_verilog -formal burst_split_flat.v
+wr1_cover: read -formal -sv formal_wr_split.sv
+wr1_cover: chparam -set BPB 1 formal_wr_split
+wr1_cover: prep -top formal_wr_split
+rd1_cover: read_verilog -formal burst_split_flat.v
+rd1_cover: read -formal -sv formal_rd_split.sv
+rd1_cover: chparam -set BPB 1 formal_rd_split
+rd1_cover: prep -top formal_rd_split
+wr2_cover: read_verilog -formal burst_split_flat.v
+wr2_cover: read -formal -sv formal_wr_split.sv
+wr2_cover: chparam -set BPB 2 formal_wr_split
+wr2_cover: prep -top formal_wr_split
+rd2_cover: read_verilog -formal burst_split_flat.v
+rd2_cover: read -formal -sv formal_rd_split.sv
+rd2_cover: chparam -set BPB 2 formal_rd_split
+rd2_cover: prep -top formal_rd_split
+wr4_cover: read_verilog -formal burst_split_flat.v
+wr4_cover: read -formal -sv formal_wr_split.sv
+wr4_cover: chparam -set BPB 4 formal_wr_split
+wr4_cover: prep -top formal_wr_split
+rd4_cover: read_verilog -formal burst_split_flat.v
+rd4_cover: read -formal -sv formal_rd_split.sv
+rd4_cover: chparam -set BPB 4 formal_rd_split
+rd4_cover: prep -top formal_rd_split
+wr_chopskip_mutant: read_verilog -formal burst_split_chopskip_flat.v
+wr_chopskip_mutant: read -formal -sv formal_wr_split.sv
+wr_chopskip_mutant: chparam -set BPB 2 formal_wr_split
+wr_chopskip_mutant: prep -top formal_wr_split
+wr_lpad_mutant: read_verilog -formal burst_split_lpad_flat.v
+wr_lpad_mutant: read -formal -sv formal_wr_split.sv
+wr_lpad_mutant: chparam -set BPB 2 formal_wr_split
+wr_lpad_mutant: prep -top formal_wr_split
+wr_walign_mutant: read_verilog -formal burst_split_walign_flat.v
+wr_walign_mutant: read -formal -sv formal_wr_split.sv
+wr_walign_mutant: chparam -set BPB 2 formal_wr_split
+wr_walign_mutant: prep -top formal_wr_split
+rd_chopskip_mutant: read_verilog -formal burst_split_chopskip_flat.v
+rd_chopskip_mutant: read -formal -sv formal_rd_split.sv
+rd_chopskip_mutant: chparam -set BPB 2 formal_rd_split
+rd_chopskip_mutant: prep -top formal_rd_split
+rd_chopstep_mutant: read_verilog -formal burst_split_chopstep_flat.v
+rd_chopstep_mutant: read -formal -sv formal_rd_split.sv
+rd_chopstep_mutant: chparam -set BPB 2 formal_rd_split
+rd_chopstep_mutant: prep -top formal_rd_split
+rd_ralign_mutant: read_verilog -formal burst_split_ralign_flat.v
+rd_ralign_mutant: read -formal -sv formal_rd_split.sv
+rd_ralign_mutant: chparam -set BPB 2 formal_rd_split
+rd_ralign_mutant: prep -top formal_rd_split
+rd_rskip_mutant: read_verilog -formal burst_split_rskip_flat.v
+rd_rskip_mutant: read -formal -sv formal_rd_split.sv
+rd_rskip_mutant: chparam -set BPB 2 formal_rd_split
+rd_rskip_mutant: prep -top formal_rd_split
+rd_rfwd_mutant: read_verilog -formal burst_split_rfwd_flat.v
+rd_rfwd_mutant: read -formal -sv formal_rd_split.sv
+rd_rfwd_mutant: chparam -set BPB 2 formal_rd_split
+rd_rfwd_mutant: prep -top formal_rd_split
+memory_map
+
+[files]
+formal_wr_split.sv
+formal_rd_split.sv
+wr1: burst_split_flat.v
+wr2: burst_split_flat.v
+wr4: burst_split_flat.v
+wr2_fifo: burst_split_flat.v
+rd1: burst_split_flat.v
+rd2: burst_split_flat.v
+rd4: burst_split_flat.v
+rd2_perid: burst_split_flat.v
+rd2_nostage: burst_split_flat.v
+wr1_cover: burst_split_flat.v
+rd1_cover: burst_split_flat.v
+wr2_cover: burst_split_flat.v
+rd2_cover: burst_split_flat.v
+wr4_cover: burst_split_flat.v
+rd4_cover: burst_split_flat.v
+wr_chopskip_mutant: burst_split_chopskip_flat.v
+wr_lpad_mutant: burst_split_lpad_flat.v
+wr_walign_mutant: burst_split_walign_flat.v
+rd_chopskip_mutant: burst_split_chopskip_flat.v
+rd_chopstep_mutant: burst_split_chopstep_flat.v
+rd_ralign_mutant: burst_split_ralign_flat.v
+rd_rskip_mutant: burst_split_rskip_flat.v
+rd_rfwd_mutant: burst_split_rfwd_flat.v

@@ -43,8 +43,8 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-015** -- mc_cmd_arb_bank `restart` formal: `a_rq_no_dmd` fails at basecase, a timeout PRE fires
   while `init_done` is low (RESTART_QUIESCE, gabbro's). Predates MC-043; ruling needed on which side moves.
   [open/ISSUE-015.md](open/ISSUE-015.md).
-- **ISSUE-016** -- mc_rec_pick formal `exact` / `noap` do not reach depth 20 inside 60 min (c30 and c10
-  alike). [open/ISSUE-016.md](open/ISSUE-016.md).
+- **ISSUE-016** -- mc_rec_pick formal `noap` / `noap_hr` do not reach depth 20 inside 90 min (clean
+  through step 14); `exact` does since 12-21. [open/ISSUE-016.md](open/ISSUE-016.md).
 
 ## Active
 

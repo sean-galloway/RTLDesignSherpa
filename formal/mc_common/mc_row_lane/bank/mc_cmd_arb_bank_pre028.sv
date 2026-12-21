@@ -1222,7 +1222,9 @@ module mc_cmd_arb_bank_pre028
                        && !w_rfc_busy && !w_rdret_gate;
     assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rfc_busy && !w_rdret_gate
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
-    assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy && !maint_busy_i;
+    // Level with the core since the copy was taken: memory-controllers BUG-015,
+    // maint_busy_i blocks demand only, never the maintenance grant.
+    assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy;
 
     logic        w_ovr_vld;
     dram_op_e    w_ovr_op;
@@ -1333,7 +1335,8 @@ module mc_cmd_arb_bank_pre028
             w_class_ok = w_sel_cand.vld && w_sel_row_act && !w_sel_hit;
             w_timer_ok = bank_pre_ready_i[RK0][w_sel_bank];
         end
-        w_dmd_ok   = w_win_vld && w_class_ok && !w_blocked && w_timer_ok;
+        // memory-controllers BUG-016: no demand before init_done, on every build.
+        w_dmd_ok   = w_win_vld && w_class_ok && !w_blocked && w_timer_ok && init_done_i;
     end
     // The winner's bank timer, as the lookahead sees it (registers only):
     // bounds the hold to a timer that opens within the pipe depth. A bank
@@ -1377,7 +1380,7 @@ module mc_cmd_arb_bank_pre028
     // winner does, against the live row image and pre gate, never on the
     // bank the held winner is about to use.
     logic w_to_pre;
-    assign w_to_pre = timeout_pre_req_i && !w_ovr_vld && !w_dmd_ok
+    assign w_to_pre = timeout_pre_req_i && init_done_i && !w_ovr_vld && !w_dmd_ok
                    && bank_row_active_i[RK0][timeout_pre_bank_i]
                    && bank_pre_ready_i[RK0][timeout_pre_bank_i]
                    && !w_ref_dmd_block[timeout_pre_bank_i] && !w_rfc_dmd_block[timeout_pre_bank_i]

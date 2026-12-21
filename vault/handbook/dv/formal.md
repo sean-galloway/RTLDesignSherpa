@@ -1226,6 +1226,20 @@ later mutants never run. End each mutant line with `; test $$? -eq 2`.
 Case: memory-controllers ISSUE-018 post-close note, BUG-016 formal section
 (2026-12-17).
 
+## yosys binds a unary operator to the size of a cast: write `~(7'(x))` (2026-12-21)
+
+yosys (0.62) reads `~7'(x)` as `(~7)'(x)`: the inversion goes to the size, not
+the value. Depending on the expression it errors ("Static cast with zero or
+negative size") or says nothing: `addr & ~7'(BPB-1)` in a harness became
+`addr & (BPB-1)`, and the first address assertion failed on a correct design.
+Parenthesize the cast, `~(7'(x))`, or put the mask in a sized localparam and
+invert that. The same holds for unary `-`. Only files yosys reads directly
+(harnesses) are exposed; the RTL goes through sv2v first. Failing loudly was
+luck: inside an `assume` the wrong mask would have narrowed the inputs in
+silence. No other harness in `formal/` had the form (checked that day).
+
+Case: formal/mc_common/mc_burst_split.
+
 ## An induction start state sits at the saturation value: give every sum headroom (2026-12-18)
 
 k-induction starts from any state the assertions allow, and a saturating

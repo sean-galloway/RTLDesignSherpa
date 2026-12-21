@@ -9,6 +9,13 @@ serve_rp
 serve_drain
 serve_drain_cover
 serve_drain_mutant
+serve_row
+serve_row_rp
+serve_row_cover
+serve_row_mutant
+serve_row_rp_mutant
+serve_row2
+serve_row2_mutant
 
 [options]
 # BMC from reset (starve to depth 40, 38 s): dir_starve <= 4, so a waiting side's whole bound and the
@@ -40,6 +47,26 @@ serve_drain_cover: mode cover
 serve_drain_cover: depth 24
 serve_drain_mutant: mode bmc
 serve_drain_mutant: depth 40
+# SERVE_ROW (memory-controllers BUG-020): the two directions want different
+# rows, so the waiting side has only row commands. The value is the bound past
+# dir_starve: 16 is too tight for the fixed core (fails at step 26 / 30), at 20
+# it passes and both mutants fail (steps 29 / 34).
+serve_row: mode bmc
+serve_row: depth 38
+serve_row_rp: mode bmc
+serve_row_rp: depth 38
+serve_row_cover: mode cover
+serve_row_cover: depth 32
+serve_row_mutant: mode bmc
+serve_row_mutant: depth 38
+serve_row_rp_mutant: mode bmc
+serve_row_rp_mutant: depth 38
+# SERVE_ROW with both banks busy (the row lane free): 16 is too tight, 24 passes
+# (so do 32 and 40) and the mutant fails at 16, 24, 32 and 40
+serve_row2: mode bmc
+serve_row2: depth 42
+serve_row2_mutant: mode bmc
+serve_row2_mutant: depth 42
 
 [engines]
 smtbmc bitwuzla
@@ -65,6 +92,27 @@ serve_drain_cover: read_verilog -formal dir_adapt_flat.v
 serve_drain_cover: read -formal -sv -DSERVE -DSERVE_DRAIN formal_dir_adapt.sv
 serve_drain_mutant: read_verilog -formal dir_adapt_drmut_flat.v
 serve_drain_mutant: read -formal -sv -DSERVE -DSERVE_DRAIN formal_dir_adapt.sv
+serve_row: read_verilog -formal dir_adapt_flat.v
+serve_row: read -formal -sv -DSERVE -DSERVE_ROW=20 -DROW_ONE_BANK formal_dir_adapt.sv
+serve_row: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row_rp: read_verilog -formal dir_adapt_flat.v
+serve_row_rp: read -formal -sv -DSERVE -DSERVE_RP -DSERVE_ROW=20 -DROW_ONE_BANK formal_dir_adapt.sv
+serve_row_rp: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row_cover: read_verilog -formal dir_adapt_flat.v
+serve_row_cover: read -formal -sv -DSERVE -DSERVE_ROW=20 -DROW_ONE_BANK formal_dir_adapt.sv
+serve_row_cover: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row_mutant: read_verilog -formal dir_adapt_rowmut_flat.v
+serve_row_mutant: read -formal -sv -DSERVE -DSERVE_ROW=20 -DROW_ONE_BANK formal_dir_adapt.sv
+serve_row_mutant: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row_rp_mutant: read_verilog -formal dir_adapt_rowmut_flat.v
+serve_row_rp_mutant: read -formal -sv -DSERVE -DSERVE_RP -DSERVE_ROW=20 -DROW_ONE_BANK formal_dir_adapt.sv
+serve_row_rp_mutant: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row2: read_verilog -formal dir_adapt_flat.v
+serve_row2: read -formal -sv -DSERVE -DSERVE_ROW=24 formal_dir_adapt.sv
+serve_row2: chparam -set NUM_BANKS 2 formal_dir_adapt
+serve_row2_mutant: read_verilog -formal dir_adapt_rowmut_flat.v
+serve_row2_mutant: read -formal -sv -DSERVE -DSERVE_ROW=24 formal_dir_adapt.sv
+serve_row2_mutant: chparam -set NUM_BANKS 2 formal_dir_adapt
 prep -top formal_dir_adapt
 
 [files]
@@ -79,3 +127,10 @@ serve_rp: dir_adapt_flat.v
 serve_drain: dir_adapt_flat.v
 serve_drain_cover: dir_adapt_flat.v
 serve_drain_mutant: dir_adapt_drmut_flat.v
+serve_row: dir_adapt_flat.v
+serve_row_rp: dir_adapt_flat.v
+serve_row_cover: dir_adapt_flat.v
+serve_row_mutant: dir_adapt_rowmut_flat.v
+serve_row_rp_mutant: dir_adapt_rowmut_flat.v
+serve_row2: dir_adapt_flat.v
+serve_row2_mutant: dir_adapt_rowmut_flat.v

@@ -15,18 +15,10 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 14 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
-
-## Active
-
-- **BUG-020** -- DIR_ADAPT starvation cannot turn the bus when the waiting direction needs a row
-  command first. Fixed in sim 12-18 (starvation yields the row preference when the starved side is
-  row-only; worst write wait 25,620 -> 628 cycles at starve 128); both boards clean 12-18; formal pending.
-  Since 12-18 granite builds no DIR_ADAPT (FIFO store), so the fix acts on pumice only.
-  [active/BUG-020.md](active/BUG-020.md).
 
 ## Open
 
@@ -40,8 +32,8 @@ exactly one state by construction rather than by discipline.
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
-  the old path (granite, gabbro). Left: NQ1 test in the gabbro suite, scoria (held),
-  formal. [open/BUG-010.md](open/BUG-010.md).
+  the old path (granite, gabbro); formal done 12-21. Left: NQ1 test in the gabbro suite,
+  scoria (held). [open/BUG-010.md](open/BUG-010.md).
 - **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
   (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
   [open/BUG-008.md](open/BUG-008.md).
@@ -52,6 +44,11 @@ None.
 
 ## Closed
 
+- **BUG-020** -- DIR_ADAPT starvation could not turn the bus when the waiting direction needed a row
+  command first. Starvation now yields the row preference when the starved side is row-only; worst
+  write wait 25,620 -> 628 cycles at starve 128. Acts on pumice only (granite builds no DIR_ADAPT
+  since 12-18). CLOSED 2026-12-21 (fix b1a0f1b84; boards; formal bounded, two banks at the smallest
+  timings only, streak cap assumed). [closed/BUG-020.md](closed/BUG-020.md).
 - **BUG-011** -- `mc_cmd_arb_bank` `r_rslot_reg`: 16 Synth 8-7137 in the pumice
   build (class of converters BUG-017). CLOSED 2026-12-17 (fix bf0cfbf27, boards and formal). [closed/BUG-011.md](closed/BUG-011.md).
 - **BUG-014** -- `mc_cmd_arb_bank` `g_no_zq`: reset-only `ALWAYS_FF_RST` (no else) will not

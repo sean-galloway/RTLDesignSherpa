@@ -881,5 +881,6 @@ filelist_dirs = [
     "formal/mc_common/mc_head_rec_store/filelists",
     "formal/mc_common/mc_rec_pick/filelists",
     "formal/mc_common/mc_dir_adapt/filelists",
+    "formal/mc_common/mc_burst_split/filelists",
     "formal/mc_common/mc_rec_rd_cam/filelists",
 ]

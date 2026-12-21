@@ -45,6 +45,17 @@
 // starvation wins: the turn stands until the reads fire a column
 // (r_rd_turn); serve_drain_mutant removes that guard and must fail.
 //
+// SERVE_ROW (tasks serve_row*; memory-controllers BUG-020) covers the side
+// SERVE cannot see: one with only ROW work, because its bank holds the other
+// direction's row. The two directions want different rows; while the other
+// direction holds the bus, a side with a live head and no column-ready one
+// gets its row open within dir_starve + 20 cycles (one bank busy; tasks
+// serve_row, serve_row_rp) or + 24 (two banks busy, small timings; serve_row2).
+// The version without the fix (w_adapt_starved out of w_row_yield; tasks
+// serve_row_mutant, serve_row_rp_mutant, serve_row2_mutant) must fail. Two
+// banks built; bounded (depth 38 / 42). It says the row OPENS, not that the
+// column then fires: that is SERVE's.
+//
 // YOSYS-COMPATIBLE FORM: the DUT pre-flattened by sv2v; immediate assertions.
 `timescale 1ns / 1ps
 module formal_dir_adapt #(
@@ -116,7 +127,11 @@ module formal_dir_adapt #(
         // side's leftover, the turnaround, the pick pipe) -- below it the
         // two sides ping-pong with neither firing, whatever the switch does;
         // the CSR resets to 512
+`ifdef SERVE_ROW
+        assume (dir_starve == 12'd6);            // the row bound's depth
+`else
         assume (dir_starve >= 12'd6 && dir_starve <= 12'd8);
+`endif
 `else
         assume (dir_starve >= 12'd1 && dir_starve <= 12'd4);
 `endif
@@ -229,6 +244,74 @@ module formal_dir_adapt #(
     (* anyconst *) reg [1:0] K_PP;
     (* anyconst *) reg       K_DUAL, K_APM, K_APC, K_EXCL;
     reg [NUM_BANKS-1:0] f_open, f_open_q;
+    // which side can hit a bank: every side, while its row is open -- unless
+    // SERVE_ROW gives the two directions different rows (below)
+    reg [NUM_BANKS-1:0] f_wr_hit, f_rd_hit;
+`ifdef SERVE_ROW
+    // SERVE_ROW (memory-controllers BUG-020): every write targets row 1 and
+    // every read row 0, so a bank open for one side is a row MISS for the
+    // other: the waiting side can have a PRE / ACT and no column at all.
+    // f_own[b]: the open row is the writes' (the row the ACT carried).
+    // f_spent[b]: the row has had F_CAP columns since its ACT, so the bank's
+    // records now want another row. The direction switch does not bound a
+    // same-row stream (a miss waits while the other side hits: the decode's
+    // PRE courtesy); the plane's streak cap does (mc_sched_blk_mask). This
+    // ASSUMES that cap, scaled to the depth: no proof covers the cap's own
+    // bound (mc_streak_rec proves only its batch membership rule).
+`ifdef ROW_ONE_BANK
+    localparam int F_CAP = 2;
+`else
+    localparam int F_CAP = 1;
+`endif
+    reg [NUM_BANKS-1:0] f_own, f_own_q, f_spent;
+    reg [2:0]           f_cols [0:NUM_BANKS-1];
+    integer m4, m6;
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            f_own <= '0; f_own_q <= '0; f_spent <= '0;
+            for (m4 = 0; m4 < NUM_BANKS; m4 = m4 + 1) f_cols[m4] <= 3'd0;
+        end else begin
+            f_own_q <= f_own;
+            for (m4 = 0; m4 < NUM_BANKS; m4 = m4 + 1) begin
+                if (!f_open[m4]) begin
+                    f_cols[m4] <= 3'd0; f_spent[m4] <= 1'b0;
+                end else if ((evt_rd || evt_wr) && (evt_bank == m4) && !f_spent[m4]) begin
+                    f_cols[m4]  <= f_cols[m4] + 3'd1;
+                    f_spent[m4] <= (f_cols[m4] + 3'd1 >= 3'(F_CAP));
+                end
+                if (evt_act && (evt_bank == m4))        f_own[m4] <= evt_row[0];
+                else if (row2_act && (row2_bank == m4)) f_own[m4] <= row2_row[0];
+            end
+        end
+    end
+    always @(*) begin
+        assume (wr_slot_row == {NUM_ENTRIES{ROW_WIDTH'(1)}});
+        assume (rd_slot_row == '0);
+        f_wr_hit = f_open_q &  f_own_q & ~f_spent;
+        f_rd_hit = f_open_q & ~f_own_q & ~f_spent;
+        // an open row takes no ACT (the timers' own rule): with act_la free
+        // of the image the decode asks for an ACT on an open bank
+        assume (act_rdy == ~f_open && act_la == ~f_open);
+        // BUG-020's workload: open page (no auto-precharge, no drain close),
+        // and columns two cycles apart, so the one command port has room for
+        // a row command between them
+        assume (!ap_mode_en && ap_close == '0 && drain_close_ok == '0);
+        assume (t_ccd == 8'd2);
+`ifdef ROW_ONE_BANK
+        // ... with every engine on one bank
+        for (m6 = 1; m6 < NUM_BANKS; m6 = m6 + 1)
+            assume (!wr_head[m6*RECW+RECW-1] && !rd_head[m6*RECW+RECW-1]);
+`else
+        // ... or on every bank, where the starved side waits out each bank's
+        // turn: the timings at their minimum and one column per row, so that
+        // the whole wait fits the depth (free timings only stretch it)
+        assume (K_RCD == 8'd1 && K_RP == 8'd1 && K_WR == 8'd1 && K_RTP == 8'd1);
+        assume (K_RTW == 3'd1 && K_WTR == 3'd1 && K_PP == 2'd0 && !K_APC && !K_EXCL);
+`endif
+    end
+`else
+    always @(*) begin f_wr_hit = f_open_q; f_rd_hit = f_open_q; end
+`endif
     reg [3:0]           f_rd_since, f_wr_since;
     integer m0, m1, m2, m3;
     always @(posedge clk) begin
@@ -258,8 +341,10 @@ module formal_dir_adapt #(
         assume (row_active == f_open);
         assume (trtw_ok == (f_rd_since >= {1'b0, K_RTW}));
         assume (twtr_ok == (f_wr_since >= {1'b0, K_WTR}));
-        assume (act_rdy == '1 && rdwr_rdy == '1 && pre_rdy == '1);
-        assume (act_la  == '1 && rdwr_la  == '1 && pre_la  == '1);
+        assume (rdwr_rdy == '1 && pre_rdy == '1 && rdwr_la == '1 && pre_la == '1);
+`ifndef SERVE_ROW
+        assume (act_rdy == '1 && act_la == '1);
+`endif
         assume (tfaw_ok && trrd_ok && cmd_ready && rd_issue_ready && wr_commit_ready_now);
         assume (!refresh_req && !refresh_drain && !zq_req && !maint_req && !maint_busy && !rd_ret_busy);
         assume (init_done && !init_cmd_valid && !timeout_pre_req);
@@ -268,12 +353,12 @@ module formal_dir_adapt #(
             assume (!wr_head [m1*RECW+3] && !wr_head [m1*RECW+0] && !rd_head [m1*RECW+3] && !rd_head [m1*RECW+0]);
             assume (!wr_head2[m1*RECW+3] && !wr_head2[m1*RECW+0] && !rd_head2[m1*RECW+3] && !rd_head2[m1*RECW+0]);
             assume (!wr_lu   [m1*RECW+3] && !wr_lu   [m1*RECW+0] && !rd_lu   [m1*RECW+3] && !rd_lu   [m1*RECW+0]);
-            assume (wr_head [m1*RECW+4] == (wr_head [m1*RECW+RECW-1] && f_open_q[m1]));
-            assume (rd_head [m1*RECW+4] == (rd_head [m1*RECW+RECW-1] && f_open_q[m1]));
-            assume (wr_head2[m1*RECW+4] == (wr_head2[m1*RECW+RECW-1] && f_open_q[m1]));
-            assume (rd_head2[m1*RECW+4] == (rd_head2[m1*RECW+RECW-1] && f_open_q[m1]));
-            assume (wr_lu   [m1*RECW+4] == (wr_lu   [m1*RECW+RECW-1] && f_open_q[m1]));
-            assume (rd_lu   [m1*RECW+4] == (rd_lu   [m1*RECW+RECW-1] && f_open_q[m1]));
+            assume (wr_head [m1*RECW+4] == (wr_head [m1*RECW+RECW-1] && f_wr_hit[m1]));
+            assume (rd_head [m1*RECW+4] == (rd_head [m1*RECW+RECW-1] && f_rd_hit[m1]));
+            assume (wr_head2[m1*RECW+4] == (wr_head2[m1*RECW+RECW-1] && f_wr_hit[m1]));
+            assume (rd_head2[m1*RECW+4] == (rd_head2[m1*RECW+RECW-1] && f_rd_hit[m1]));
+            assume (wr_lu   [m1*RECW+4] == (wr_lu   [m1*RECW+RECW-1] && f_wr_hit[m1]));
+            assume (rd_lu   [m1*RECW+4] == (rd_lu   [m1*RECW+RECW-1] && f_rd_hit[m1]));
         end
     end
     // a head record leaves only by its own column (vld and slot, bits 16..8)
@@ -307,8 +392,14 @@ module formal_dir_adapt #(
     always @(*) begin
         f_rd_rdy = 1'b0; f_wr_rdy = 1'b0;
         for (m3 = 0; m3 < NUM_BANKS; m3 = m3 + 1) begin
+`ifdef SERVE_ROW
+            // SERVE_ROW: any live head, column-ready or not
+            if (rd_head[m3*RECW+RECW-1]) f_rd_rdy = 1'b1;
+            if (wr_head[m3*RECW+RECW-1]) f_wr_rdy = 1'b1;
+`else
             if (rd_head[m3*RECW+RECW-1] && rd_head[m3*RECW+4]) f_rd_rdy = 1'b1;
             if (wr_head[m3*RECW+RECW-1] && wr_head[m3*RECW+4]) f_wr_rdy = 1'b1;
+`endif
         end
     end
     reg [7:0] f_srv_rd, f_srv_wr;
@@ -320,12 +411,54 @@ module formal_dir_adapt #(
         else if (evt_wr || !f_wr_rdy) f_srv_wr <= 8'd0;
         else if (f_srv_wr != 8'hFF)  f_srv_wr <= f_srv_wr + 8'd1;
     end
+`ifdef SERVE_ROW
+    // f_row_*: cycles the OTHER direction held the bus while this side had a
+    // live head but no column-ready one (f_*_col): what the starvation term counts
+    reg f_wr_col, f_rd_col;
+    reg [7:0] f_row_wr, f_row_rd;
+    always @(posedge clk) begin
+        if (!rst_n || !f_wr_rdy || f_wr_col || dir)  f_row_wr <= 8'd0;
+        else if (f_row_wr != 8'hFF)          f_row_wr <= f_row_wr + 8'd1;
+        if (!rst_n || !f_rd_rdy || f_rd_col || !dir) f_row_rd <= 8'd0;
+        else if (f_row_rd != 8'hFF)          f_row_rd <= f_row_rd + 8'd1;
+    end
+    // the side had no column-ready head at all when its wait reached dir_starve
+    reg f_wr_missed, f_rd_missed;
+    integer m5;
+    always @(*) begin
+        f_wr_col = 1'b0; f_rd_col = 1'b0;
+        for (m5 = 0; m5 < NUM_BANKS; m5 = m5 + 1) begin
+            if (wr_head[m5*RECW+RECW-1] && wr_head[m5*RECW+4]) f_wr_col = 1'b1;
+            if (rd_head[m5*RECW+RECW-1] && rd_head[m5*RECW+4]) f_rd_col = 1'b1;
+        end
+    end
+    always @(posedge clk) begin
+        if (!rst_n || (f_srv_wr == 8'd0))         f_wr_missed <= 1'b0;
+        else if (f_srv_wr == 8'(dir_starve) - 8'd1) f_wr_missed <= !f_wr_col;
+        if (!rst_n || (f_srv_rd == 8'd0))         f_rd_missed <= 1'b0;
+        else if (f_srv_rd == 8'(dir_starve) - 8'd1) f_rd_missed <= !f_rd_col;
+    end
+`endif
     always @(posedge clk) if (rst_n && f_srv_pv) begin
+`ifdef SERVE_ROW
+        a_row_rd: assert (f_row_rd <= 8'(dir_starve) + 8'(`SERVE_ROW));
+        a_row_wr: assert (f_row_wr <= 8'(dir_starve) + 8'(`SERVE_ROW));
+        // non-vacuity: a side waits out the starvation bound row-only, and
+        // its row opens
+        c_open_wr: cover (f_wr_col && (f_row_wr >= 8'(dir_starve)));
+        c_open_rd: cover (f_rd_col && (f_row_rd >= 8'(dir_starve)));
+`else
         a_serve_rd: assert (f_srv_rd <= 8'(2 * dir_starve) + 8'(SRV_SLACK));
         a_serve_wr: assert (f_srv_wr <= 8'(2 * dir_starve) + 8'(SRV_SLACK));
+`endif
         // non-vacuity: a side waits out the starvation bound and is served
         c_serve_wr: cover (evt_wr && (f_srv_wr >= 8'(dir_starve)));
         c_serve_rd: cover (evt_rd && (f_srv_rd >= 8'(dir_starve)));
+`ifdef SERVE_ROW
+        // a starved side with only row work gets its ACT, then its column
+        c_row_wr: cover (evt_wr && (f_srv_wr >= 8'(dir_starve)) && f_wr_missed);
+        c_row_rd: cover (evt_rd && (f_srv_rd >= 8'(dir_starve)) && f_rd_missed);
+`endif
     end
 `endif
 

@@ -27,7 +27,7 @@ and ISSUE-005 were filed and closed after the 2026-11-09 summary below (see
 [issue/INDEX.md](issue/INDEX.md)). Granite's live work is tracked in the
 cross-controller lanes (`memory-controllers/`): granite is on the per-bank FIFO
 store again since 2026-12-18 (959490acf, MC-045 reverted), and the open items
-that touch it there are BUG-010, BUG-012, BUG-020 (formal), ISSUE-019 and
+that touch it there are BUG-010, BUG-012, ISSUE-019 and
 MC-050.
 
 No task open or active. TASK-003 (100 MHz, ahead of LiteDRAM) and TASK-007
