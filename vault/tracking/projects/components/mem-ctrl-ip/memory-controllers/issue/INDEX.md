@@ -16,8 +16,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
-| [active/](active/) | 1 | in progress right now |
-| [closed/](closed/) | 20 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 21 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -32,17 +32,18 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-015** -- mc_cmd_arb_bank `restart` formal: `a_rq_no_dmd` fails at basecase, a timeout PRE fires
   while `init_done` is low (RESTART_QUIESCE, gabbro's). Predates MC-043; ruling needed on which side moves.
   [open/ISSUE-015.md](open/ISSUE-015.md).
-- **ISSUE-016** -- mc_rec_pick formal `noap` / `noap_hr` do not reach depth 20 inside 90 min (clean
-  through step 14); `exact` does since 12-21. [open/ISSUE-016.md](open/ISSUE-016.md).
+- **ISSUE-016** -- mc_rec_pick formal `noap` / `noap_hr` do not reach depth 20 inside 3 h (clean
+  through steps 14 / 15, 12-22); `exact` does since 12-21. [open/ISSUE-016.md](open/ISSUE-016.md).
 
 ## Active
 
-- **ISSUE-023** -- LPDDR2 maintenance: ruled 12-21. Nothing issues inside a ZQ hold and a maintenance request
-  closes the rows itself; changed and tested, boards clean;
-  formal held for MC-054. [active/ISSUE-023.md](active/ISSUE-023.md).
+None.
 
 ## Closed
 
+- **ISSUE-023** -- LPDDR2 maintenance: ruled 12-21. Nothing issues inside a ZQ hold and a maintenance request
+  closes the rows itself. CLOSED 2026-12-22 (1dd9527ec; tests, boards clean, formal pass after MC-054).
+  [closed/ISSUE-023.md](closed/ISSUE-023.md).
 - **ISSUE-025** -- should pumice's read priority be a runtime mode, reset 0? CLOSED 2026-12-21, no change
   (Micro Architect): re-measured, it gains nothing. [closed/ISSUE-025.md](closed/ISSUE-025.md).
 - **ISSUE-024** -- record store: loaded read latency 1.9 to 5.3x granite's at the same bandwidth. CLOSED

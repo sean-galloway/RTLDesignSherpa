@@ -34,3 +34,10 @@ Status 2026-12-20: no change recorded since filing.
 does `exact_hr` (2,264 s); `lock`, `lock_hr`, `cover` and `cover_hr` pass. `noap` and
 `noap_hr` still do not finish: clean through step 14, inside step 15 when the
 90-minute box closed. What is left of this item is those two.
+
+## Formal pass 2026-12-22
+
+3-hour box per task, each in its own directory: `noap` clean through step 14
+(inside step 15 at 2:02), `noap_hr` clean through step 15 (inside step 16 at
+2:46). No failure. Unchanged from 2026-12-21 for noap; noap_hr one step
+deeper. Still open on those two.

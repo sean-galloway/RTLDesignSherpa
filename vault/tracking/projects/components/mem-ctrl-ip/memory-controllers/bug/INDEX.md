@@ -15,8 +15,8 @@ exactly one state by construction rather than by discipline.
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 2 | in progress right now |
-| [closed/](closed/) | 17 | done (kept for history) |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 19 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -33,13 +33,16 @@ exactly one state by construction rather than by discipline.
 
 ## Active
 
-- **BUG-021** -- an LPDDR2 MRR never raised `dfi_rddata_en`, and late MRR data after a timeout or abort could
-  reach a read. Fixed 12-21, tests red then green; boards clean; formal held for MC-054. [active/BUG-021.md](active/BUG-021.md).
-- **BUG-019** -- the LPDDR2 DQ-calibration MRR ignored the column spacing and could capture a demand read's
-  beat. Fixed 12-21, tests red then green; boards clean; formal held for MC-054. [active/BUG-019.md](active/BUG-019.md).
+None.
 
 ## Closed
 
+- **BUG-021** -- an LPDDR2 MRR never raised `dfi_rddata_en`, and late MRR data after a timeout or abort could
+  reach a read. CLOSED 2026-12-22 (fix 1dd9527ec; tests red then green; boards clean; formal pass after
+  MC-054, rec_pick noap depth gap stays in ISSUE-016). [closed/BUG-021.md](closed/BUG-021.md).
+- **BUG-019** -- the LPDDR2 DQ-calibration MRR ignored the column spacing and could capture a demand read's
+  beat. CLOSED 2026-12-22 (fix 1dd9527ec; tests red then green; boards clean; formal pass after MC-054).
+  [closed/BUG-019.md](closed/BUG-019.md).
 - **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 (granite, gabbro). CLOSED 2026-12-21 (tags in a
   clock-only process; 0 in every build, boards clean). [closed/BUG-012.md](closed/BUG-012.md).
 - **BUG-018** -- non-quiescing runtime restart with rows open loses writes. CLOSED 2026-12-21, no RTL change
