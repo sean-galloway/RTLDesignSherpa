@@ -242,7 +242,12 @@ FAMILIES = (FAM_INCREMENTAL, FAM_ROW_MAJOR, FAM_COL_MAJOR, FAM_COL_INTERLEAVE)
 FAM_MIXED      = "mixed"        # bank-paired threads one row apart, R and W concurrent
 FAM_ROW_THRASH = "row_thrash"   # one thread, one bank, two rows, a burst to each in turn
 FAM_RANDOM     = "random"       # LFSR walk inside a region (two rows x all banks per thread)
-WINDOW_FAMILIES = (FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM)
+# MC-054 eviction pairs: one reader walking 64-byte refill lines and one writer
+# walking their victims 128 KB on, from one GO (perf_mixed_family.conc_programs).
+FAM_EVICT_SEQ  = "evict_seq"
+FAM_EVICT_RAND = "evict_rand"
+EVICT_FAMILIES = (FAM_EVICT_SEQ, FAM_EVICT_RAND)
+WINDOW_FAMILIES = (FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM) + EVICT_FAMILIES
 
 # Hardware limit: the harness engine's txn_count CSR field is 16-bit
 # (WR_BLEN_TXN txn[23:8]). Base suite counts are kept small so a board soak can
@@ -284,6 +289,10 @@ class Scenario:
     # whose ordering is defined per thread; the one-dimensional families run
     # one engine and the concurrent runs size themselves from `concurrent`.
     threads:   int = 1
+    # Seeded placement (memory-controllers MC-054 step 3): 0 = the hand
+    # placement; N moves each injector of a window family to a seeded
+    # page-aligned offset (perf_mixed_family.place_offsets, the model's draw).
+    place_seed: int = 0
 
     def burst_bytes(self, geom: Geometry) -> int:
         return self.burst_len * (1 << self.axi_size)
@@ -378,6 +387,12 @@ class ControllerConfig:
     wr_low_wm:     int = int(os.environ.get("TEST_WR_LOW_WM", "1"))
     rd_in_order:   bool = True              # HARNESS check-engine R ordering (CTRLR_CFG bit; pumice R is always AR-order)
     refresh:       Optional[Dict[str, int]] = None  # REF_CTRL (set_refresh kw: mode/postpone/pullin)
+    # ADDR_MAP.hash_en / hash_seed (memory-controllers MC-054): programmed on
+    # EVERY config, 0 when the preset leaves them off, so a hashed cell never
+    # leaks into the next one (a scheme write clears hash_en, but the presets
+    # with no scheme -- `defaults` -- wrote nothing and inherited it).
+    hash_en:       bool = False
+    hash_seed:     int = 0
     t_refi:        Optional[int] = None      # refresh interval (MC cycles)
     # PHY data timing: MUST match the board-validated bring-up tuple
     # (TASK-BRINGUP: t_phy_wrlat=1 / t_rddata_en=6; sim loopback overrides via
@@ -577,6 +592,10 @@ class ControllerConfig:
         # is worthless, so nothing is left to inherit.
         if self.scheme is not None:
             drv.set_addr_map_scheme(self.scheme)
+        if "hash_en" in drv.pumice.regs.registers.get("ADDR_MAP", {}):
+            drv.pumice.set_addr_map(hash_en=int(self.hash_en), hash_seed=self.hash_seed)
+        elif self.hash_en:
+            raise ValueError(f"[config {self.name}] asks for ADDR_MAP.hash_en; this map has none")
         if self.page_reset:
             dev = drv.pumice
             pol = dev.field_default("REFRESH_TUNING", "page_policy_or")
@@ -916,6 +935,14 @@ CONFIGS: Dict[str, ControllerConfig] = {
         page_policy=dc.PAGE_POLICY_CLOSE, order_mode=0,
         refresh={"postpone": 8, "pullin": 8}, rd_in_order=True),
 }
+
+# MC-054: the ADDR_MAP.hash_en twin of the three corners, named as the model
+# names them (char_model.with_hash: <config>_h<seed hex>), seed 0.
+MC054_HASH_SEED = 0
+MC054_BASE_CONFIGS = ("defaults", "open_page", "close_page")
+CONFIGS.update({f"{n}_h{MC054_HASH_SEED:x}": replace(CONFIGS[n], name=f"{n}_h{MC054_HASH_SEED:x}",
+                                                       hash_en=True, hash_seed=MC054_HASH_SEED)
+                for n in MC054_BASE_CONFIGS})
 CLOSE_PAGE = CONFIGS["close_page"]
 # The default matrix isolates one lever per axis (map, page policy, order).
 # `defaults` leads: the power-on state is the first thing a reader should see,
@@ -1655,6 +1682,33 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
     beat_bytes = 1 << sc.axi_size
     cfg.apply(drv)
 
+    if sc.family in EVICT_FAMILIES:
+        if drv.num_gen < 2:
+            raise ValueError(f"{sc.family} needs 2 injectors, build has {drv.num_gen}")
+        r = pmf.measure_conc(sc.family, drv, dc, _pm_shim, geom, n_gen=2, blen=blen, txn=txn,
+                             gap=gap, clk_mhz=clk_mhz, hist_mean=lambda h, t: 0.0,
+                             timeout_s=max(timeout_s, 60.0))
+        notes.append(f"{sc.family}: 1 refill reader at {r['rd_start']:#x} + 1 victim writer at "
+                     f"{r['wr_start']:#x} from one GO, union {r['mixed_bw_mb_s']} MB/s over "
+                     f"{r['mixed_cycles']} cycles")
+        for k, m in (("prepass_ok", "read-region pre-pass did not complete"),
+                     ("wr_ok", "write engine did not complete"),
+                     ("rd_ok", "read engine did not complete")):
+            if not r[k]:
+                notes.append(m)
+        notes.extend(r["integrity_notes"])
+        rd_hist, rd_total = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
+        return CharRecord(scenario=sc, config=cfg.name,
+                          ok=bool(r["wr_ok"] and r["rd_ok"] and r["rd_clean"]),
+                          mismatched=int(r["mismatched"]),
+                          wr_cycles=int(r["wr_cycles"]), wr_meter=_read_meter(drv, "wr"),
+                          rd_cycles=int(r["rd_cycles"]), rd_meter=_read_meter(drv, "rd"),
+                          rd_hist=tuple(rd_hist), rd_hist_total=rd_total,
+                          rd_lat=drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0),
+                          rd_hist_gap=txn - rd_total,
+                          bytes_moved=r["bytes_moved"] // 2, clk_mhz=clk_mhz,
+                          n_wr_gen=1, n_rd_gen=1, notes=tuple(notes))
+
     if sc.family == FAM_MIXED:
         if n_gen < pmf.MIN_GENS:
             notes.append(f"mixed needs {pmf.MIN_GENS} injectors, build has {n_gen}: not run")
@@ -1665,7 +1719,7 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
         diag: Dict[str, object] = {}
         r = pmf.measure(drv, dc, _pm_shim, geom, n_gen=n_gen, blen=blen, txn=txn, gap=gap,
                         clk_mhz=clk_mhz, hist_mean=lambda h, t: 0.0, diag=diag, host_diag=None,
-                        timeout_s=max(timeout_s, 60.0))
+                        timeout_s=max(timeout_s, 60.0), place_seed=sc.place_seed)
         notes.append(f"mixed: {n_gen} writers + {n_gen} readers from one GO, union "
                      f"{r['mixed_bw_mb_s']} MB/s over {r['mixed_cycles']} cycles; layout {r['layout']}")
         if not r["prepass_ok"]:
@@ -1676,16 +1730,23 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
             notes.append("read engines did not complete")
         notes.extend(r["integrity_notes"])
         per_dir = r["bytes_moved"] // 2
+        rd_hist, rd_total = drv.perf_hist_dump(dc.HIST_BUS_RD, dc.HIST_METRIC_0)
         return CharRecord(scenario=sc, config=cfg.name,
                           ok=bool(r["wr_ok"] and r["rd_ok"] and r["rd_clean"]),
                           mismatched=int(r["mismatched"]),
                           wr_cycles=int(r["wr_cycles"]), wr_meter=_read_meter(drv, "wr"),
                           rd_cycles=int(r["rd_cycles"]), rd_meter=_read_meter(drv, "rd"),
-                          rd_hist=(0,) * 16, rd_hist_total=0,
+                          rd_hist=tuple(rd_hist), rd_hist_total=rd_total,
+                          rd_lat=drv.perf_hist_stats(dc.HIST_BUS_RD, dc.HIST_METRIC_0),
+                          rd_hist_gap=txn * n_gen - rd_total,
                           bytes_moved=per_dir, clk_mhz=clk_mhz,
                           n_wr_gen=n_gen, n_rd_gen=n_gen, notes=tuple(notes))
 
-    progs = pmf.family_programs(sc.family, n_gen, geom, dc, blen=blen, txn=txn, gap=gap)
+    progs = pmf.family_programs(sc.family, n_gen, geom, dc, blen=blen, txn=txn, gap=gap,
+                                place_seed=sc.place_seed)
+    if sc.place_seed:
+        notes.append(f"place_seed {sc.place_seed}: starts "
+                     + " ".join(f"{p['start_addr']:#x}" for p in progs))
     assert progs is not None, f"{sc.family} is not a window family"
     for p in progs:
         p["max_outstanding"] = sc.max_outstanding
@@ -2585,7 +2646,7 @@ def run_suite(drv: DDR2CharDriver, *, level: str = "medium", txn_scale: int = 1,
 # long soak), exactly analogous to lowering the UART baud in sim. Add a profile
 # here once; both targets pick it up.
 # Scenario-name tag per swept field (run_matrix sc_sweep).
-_SWEEP_TAG: Dict[str, str] = {"threads": "thr", "gap": "gap"}
+_SWEEP_TAG: Dict[str, str] = {"threads": "thr", "gap": "gap", "place_seed": "ps"}
 # the fixed-id twin of a half-burst cell (the id axis, scenario_suite)
 FIXED_ID_SUFFIX = "_fid"
 
@@ -2896,7 +2957,24 @@ RUN_PROFILES: Dict[str, dict] = {
     # bl8, under open and close page. Same stimulus as the proxies'
     # TEST_FAMILIES=mixed,row_thrash,random (perf_mixed_family builds both).
     "windows": dict(configs=["defaults", "open_page", "close_page"], level="basic",
-                    families=WINDOW_FAMILIES, sc_over=dict(threads=4)),
+                    families=(FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM), sc_over=dict(threads=4)),
+    # memory-controllers MC-054 step 3 (ADDR_MAP.hash_en). Each base corner and
+    # its hashed twin run in one programming; the `_rev` profiles put the twin
+    # first, so an order effect shows as a difference between the two runs.
+    #   mc054_placed: the window families at the hand placement (ps0) and at
+    #     seeded bases ps1..ps3 (the model's PLACED draw);
+    #   mc054_evict:  the refill + victim pairs, back to back and gapped (24);
+    #   mc054_every:  the stride families under defaults and defaults_h0.
+    **{f"mc054_{k}{sfx}": dict(configs=[c for b in MC054_BASE_CONFIGS
+                                        for c in ((f"{b}_h0", b) if sfx else (b, f"{b}_h0"))
+                                        if k != "every" or b == "defaults"],
+                               **v)
+       for sfx in ("", "_rev")
+       for k, v in (("placed", dict(level="basic", families=(FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM),
+                                    sc_over=dict(threads=4), sc_sweep=dict(place_seed=(0, 1, 2, 3)))),
+                    ("evict", dict(level="basic", families=EVICT_FAMILIES,
+                                   sc_sweep=dict(gap=(0, 24)))),
+                    ("every", dict(level="full", families=None)))},
 }
 
 

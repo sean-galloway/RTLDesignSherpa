@@ -43,7 +43,20 @@ ordinary write-then-read flow with per-generator programs from
     must be the address hash (it is, in both proxies).
 
 One module, imported by both proxies, so the two measure the same thing.
+
+memory-controllers MC-054 (ADDR_MAP.hash_en) adds two stimulus shapes, built
+the same way in the Ramulator2 model (references/ramulator2/bin/char_model.py):
+
+  * `place_seed` on the window families: each injector starts at a seeded
+    page-aligned offset (place_offsets), its walk inside the page kept, so a
+    multi-thread cell is not laid out for one address map;
+  * `evict_seq` / `evict_rand` (conc_programs): one reader walking 64-byte
+    refill lines and one writer walking their victims `victim_off` away (the
+    same bank, another row under the row-major map, as basalt's on gabbro),
+    from one GO. They share the data seed, so the writer re-writes what the
+    pre-pass put there and an overlap of the two regions still checks clean.
 """
+import random
 
 ROW_THRASH_ROW = 0x11    # first of the two rows (second is the next row)
 RANDOM_ROWS = 2          # rows per thread in the random region
@@ -69,12 +82,36 @@ def seed_fields(g, region=0, seed=PERF_SEED):
                 hash_seed2=s ^ 0x85EBCA6B)
 
 
-def family_programs(fam, n_gen, geom, dc, *, blen, txn, gap, seed=PERF_SEED):
-    """Per-generator engine programs for `row_thrash` / `random`, or None."""
+def place_offsets(n_gen, geom, place_seed, salt):
+    """Per-injector page-aligned start offsets for a seeded placement (MC-054
+    step 2); all zero for place_seed 0, the hand placement. The draw is the
+    model's (char_model._placed), so a board cell and a model cell put each
+    injector in the same bank and row. salt: 1 = the write (and shared) walks,
+    2 = mixed's read walks."""
+    if not place_seed:
+        return [0] * n_gen
+    pages = geom.device_bytes // geom.page_bytes
+    rng = random.Random(f"place-{place_seed}-{salt}")
+    return [rng.randrange(pages) * geom.page_bytes for _ in range(n_gen)]
+
+
+def _placed_start(start, delta, span, geom):
+    """start + delta inside the device; a walk that would run off its end is an error,
+    not a silent alias (the model wraps per address, the injector cannot)."""
+    a = (start + delta) % geom.device_bytes
+    if a + span > geom.device_bytes:
+        raise ValueError(f"placed walk at {a:#x} + {span:#x} runs off the device")
+    return a
+
+
+def family_programs(fam, n_gen, geom, dc, *, blen, txn, gap, seed=PERF_SEED, place_seed=0):
+    """Per-generator engine programs for `row_thrash` / `random`, or None.
+    place_seed (MC-054): each injector moved by place_offsets(..., salt 1)."""
     if fam not in ("row_thrash", "random"):
         return None
     beat_bytes = 1 << dc.AXI_SIZE_8
     burst = blen * beat_bytes
+    deltas = place_offsets(n_gen, geom, place_seed, 1)
     out = []
     for g in range(n_gen):
         common = dict(burst_len=blen, txn_count=txn, gap=gap, id_mode=dc.ID_MODE_FIXED,
@@ -87,9 +124,12 @@ def family_programs(fam, n_gen, geom, dc, *, blen, txn, gap, seed=PERF_SEED):
                             stride_0=geom.row_stride_same_bank, wrap_mask_0=0,
                             stride_1=burst, wrap_mask_1=geom.page_bytes - 1,
                             idx1_shift=1, addr_lfsr=False, **common))
+            out[-1]["start_addr"] = _placed_start(out[-1]["start_addr"], deltas[g],
+                                                  2 * geom.row_stride_same_bank, geom)
         else:
             region = RANDOM_ROWS * geom.row_stride_same_bank
-            out.append(dict(start_addr=g * region, stride_0=burst, wrap_mask_0=region - 1,
+            out.append(dict(start_addr=_placed_start(g * region, deltas[g], region, geom),
+                            stride_0=burst, wrap_mask_0=region - 1,
                             stride_1=0, wrap_mask_1=0, idx1_shift=0, addr_lfsr=True,
                             **common))
     return out
@@ -104,16 +144,20 @@ def layout(n_gen, geom):
     return [(g % pairs, g // pairs) for g in range(n_gen)]
 
 
-def programs(n_gen, geom, dc, *, blen, txn, gap, seed, region):
+def programs(n_gen, geom, dc, *, blen, txn, gap, seed, region, place_seed=0):
     """Engine programs for one direction. `region` 0 = write rows, 1 = read
-    rows (REGION_ROWS further up the same bank)."""
+    rows (REGION_ROWS further up the same bank). place_seed (MC-054): each
+    injector moved by place_offsets, the writers (salt 1) and the readers
+    (salt 2) each on their own."""
     beat_bytes = 1 << dc.AXI_SIZE_8
     stride = blen * beat_bytes                 # row_major: one burst after the other
     wrap = geom.page_bytes - 1                 # ... wrapped inside the page
+    deltas = place_offsets(n_gen, geom, place_seed, 1 + region)
     out = []
     for g, (bank, rowgrp) in enumerate(layout(n_gen, geom)):
         row = rowgrp + region * REGION_ROWS
-        out.append(dict(start_addr=bank * geom.bank_stride + row * geom.row_stride_same_bank,
+        start = bank * geom.bank_stride + row * geom.row_stride_same_bank
+        out.append(dict(start_addr=_placed_start(start, deltas[g], geom.page_bytes, geom),
                         burst_len=blen, txn_count=txn, stride_0=stride,
                         wrap_mask_0=wrap, gap=gap, id_mode=dc.ID_MODE_FIXED,
                         axi_size=dc.AXI_SIZE_8, data_mode=True, gen=g,
@@ -123,7 +167,7 @@ def programs(n_gen, geom, dc, *, blen, txn, gap, seed, region):
 
 def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
             hist_mean, diag=None, host_diag=None, always_diag=False,
-            timeout_s=120, seed=PERF_SEED, phase_hook=None):
+            timeout_s=120, seed=PERF_SEED, phase_hook=None, place_seed=0):
     """Run the mixed family and return the record the proxies log.
 
     Keys match the stride families (wr_/rd_ cycles, bw, util, lat, mismatched,
@@ -138,8 +182,10 @@ def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
     beat_bytes = 1 << dc.AXI_SIZE_8
     bytes_dir = txn * blen * beat_bytes * n_gen
     mask = (1 << n_gen) - 1
-    wr_prog = programs(n_gen, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed, region=0)
-    rd_prog = programs(n_gen, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed, region=1)
+    wr_prog = programs(n_gen, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed, region=0,
+                       place_seed=place_seed)
+    rd_prog = programs(n_gen, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed, region=1,
+                       place_seed=place_seed)
 
     # Untimed pre-pass: put the read region's expected data in the DRAM.
     if phase_hook:
@@ -199,7 +245,8 @@ def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
         "rd_seeds": [p["lfsr_seed"] for p in rd_prog],
         "txn": txn, "burst_len": blen, "num_gen": n_gen,
         "bytes_moved": 2 * bytes_dir,
-        "layout": layout(n_gen, geom), "region_rows": REGION_ROWS,
+        "layout": layout(n_gen, geom), "region_rows": REGION_ROWS, "place_seed": place_seed,
+        "wr_starts": [p["start_addr"] for p in wr_prog], "rd_starts": [p["start_addr"] for p in rd_prog],
         "prepass_ok": bool(pre_ok),
         "wr_ok": bool(wr_ok), "rd_ok": bool(rd_ok), "mismatched": int(mism), "rd_clean": bool(ri.ok), "integrity_notes": ri.notes(),
         "wr_cycles": int(wr_cycles), "rd_cycles": int(rd_cycles),
@@ -225,12 +272,28 @@ def measure(drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
 # stream ran at 96 percent of peak, so this is the proxy for that cell.
 # Writer = generator 0, reader = generator 1 (needs TEST_NUM_GEN >= 2).
 CONC_FAMILIES = ("conc_rows", "conc_banks", "conc_colmajor")
+EVICT_FAMILIES = ("evict_seq", "evict_rand")     # MC-054: refill reader + victim writer
+EVICT_VICTIM_OFF = 128 * 1024                    # basalt's victim distance on gabbro
+EVICT_RAND_REGION = 1 << 20                      # the rand pattern's working set (the model's)
 
 
-def conc_programs(fam, geom, dc, *, blen, txn, gap, seed=PERF_SEED):
-    """(writer program, reader program) for one conc family."""
+def conc_programs(fam, geom, dc, *, blen, txn, gap, seed=PERF_SEED, victim_off=EVICT_VICTIM_OFF):
+    """(writer program, reader program) for one conc family, or one evict family
+    (the reader walks the refill lines, the writer their victims victim_off on;
+    evict_rand draws both from one LFSR inside EVICT_RAND_REGION)."""
     beat_bytes = 1 << dc.AXI_SIZE_8
     stride = blen * beat_bytes
+    if fam in EVICT_FAMILIES:
+        lfsr = fam == "evict_rand"
+        span = EVICT_RAND_REGION if lfsr else txn * stride
+        if victim_off + span > geom.device_bytes:
+            raise ValueError(f"{fam}: victims at {victim_off:#x} + {span:#x} run off the device")
+        common = dict(burst_len=blen, txn_count=txn, stride_0=stride,
+                      wrap_mask_0=(EVICT_RAND_REGION - 1) if lfsr else 0, gap=gap,
+                      addr_lfsr=lfsr, id_mode=dc.ID_MODE_FIXED, axi_size=dc.AXI_SIZE_8,
+                      data_mode=True, **seed_fields(1, 1, seed))   # ONE seed: same lines, same data
+        return (dict(start_addr=victim_off, gen=0, **common),
+                dict(start_addr=0, gen=1, **common))
     span = txn * stride
     span = 1 << max(0, (span - 1).bit_length())       # the board rounds up to pow2
     if fam == "conc_rows":
@@ -257,12 +320,14 @@ def conc_programs(fam, geom, dc, *, blen, txn, gap, seed=PERF_SEED):
 
 def measure_conc(fam, drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
                  hist_mean, diag=None, host_diag=None, always_diag=False,
-                 timeout_s=120, seed=PERF_SEED):
-    """One writer and one reader from one GO; the same record shape as mixed."""
+                 timeout_s=120, seed=PERF_SEED, victim_off=EVICT_VICTIM_OFF):
+    """One writer and one reader from one GO; the same record shape as mixed.
+    Also the evict families (MC-054), whose victim distance is victim_off."""
     assert n_gen >= 2, f"{fam} needs >= 2 generators (TEST_NUM_GEN={n_gen})"
     beat_bytes = 1 << dc.AXI_SIZE_8
     bytes_dir = txn * blen * beat_bytes
-    wr_prog, rd_prog = conc_programs(fam, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed)
+    wr_prog, rd_prog = conc_programs(fam, geom, dc, blen=blen, txn=txn, gap=gap, seed=seed,
+                                     victim_off=victim_off)
 
     # Untimed pre-pass: the reader's region, written by generator 1's write engine.
     drv.freeze_trace(True)

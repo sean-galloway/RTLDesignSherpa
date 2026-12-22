@@ -109,7 +109,9 @@ FIELDS = {
     "AGG.bypass_thresh": dict(ships=0x00, note="wait only while any record of the direction is queued (ruled Q5)"),
     "AGG.idle": dict(ships=0x2, note="idle evict after 2 idle host cycles, the measured default (2026-12-14)"),
     "ADDR_MAP.bank_lsb": dict(ships=0x0A, note="bits [12:10] of the AXI address select the bank at the shipping geometry"),
-    "ADDR_MAP.hash_en": dict(ships=0x0, note="address hashing OFF; measured inert on this workload and never enabled on the board"),
+    "ADDR_MAP.hash_en": dict(ships=0x0, note="address hashing OFF at reset; MC-054 board 2026-12-21: 2.13x/1.58x/1.28x on "
+                                "col_major bl4/bl8/bl16 (one bank per burst), 0.98x on col_major_interleaved, "
+                                "0.89x to 1.03x on placed mixed, neutral elsewhere; the host enables it per client"),
     "ADDR_MAP.hash_seed": dict(ships=0x00, note="unused while hash_en=0"),
     # LPDDR2 mode-register OP values the init plane writes with MRW (added
     # 2026-10-15, d6297336c, without a line here -- the gate first ran on
