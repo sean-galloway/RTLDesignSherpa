@@ -1,0 +1,16 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,col_major_bl4,col_major,4,65535,0,0,1,0,2097120,75.0,279601,0.0273,562.53,277377,0.0273,567.04,67.48,65535,0,1,cell tune: hash_en seed 0,64.74,23,102
+defaults,col_major_bl8,col_major,8,65535,0,0,1,0,4194240,75.0,555217,0.0549,566.57,555238,0.0546,566.55,93.41,65535,0,1,cell tune: hash_en seed 0,67.24,23,91
+defaults,col_major_bl16,col_major,16,65535,0,0,1,0,8388480,75.0,1098228,0.1092,572.86,1095430,0.1092,574.33,96.00,65535,0,1,cell tune: hash_en seed 0,81.02,23,100
+defaults,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,555231,0.0547,566.55,554706,0.0546,567.09,93.87,65535,0,1,cell tune: hash_en seed 0,67.33,23,93
+defaults,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,555203,0.0546,566.58,555244,0.0543,566.54,93.38,65535,0,1,cell tune: hash_en seed 0,67.23,23,91
+open_page,col_major_bl4,col_major,4,65535,0,0,1,0,2097120,75.0,279574,0.0273,562.58,276514,0.0273,568.81,53.72,65535,0,1,cell tune: hash_en seed 0,62.72,23,93
+open_page,col_major_bl8,col_major,8,65535,0,0,1,0,4194240,75.0,552967,0.0546,568.87,552951,0.0546,568.89,93.73,65535,0,1,cell tune: hash_en seed 0,66.91,23,91
+open_page,col_major_bl16,col_major,16,65535,0,0,1,0,8388480,75.0,1098233,0.1092,572.86,1095394,0.1092,574.35,95.99,65535,0,1,cell tune: hash_en seed 0,81.10,23,101
+open_page,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,552975,0.0546,568.86,552988,0.0546,568.85,93.73,65535,0,1,cell tune: hash_en seed 0,66.92,31,91
+open_page,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,552951,0.0546,568.89,552966,0.0546,568.87,93.73,65535,0,1,cell tune: hash_en seed 0,66.91,23,91
+close_page,col_major_bl4,col_major,4,65535,0,0,1,0,2097120,75.0,279589,0.0273,562.55,276520,0.0273,568.80,51.08,65535,0,1,cell tune: hash_en seed 0,62.65,23,87
+close_page,col_major_bl8,col_major,8,65535,0,0,1,0,4194240,75.0,552945,0.0546,568.90,552957,0.0546,568.88,93.73,65535,0,1,cell tune: hash_en seed 0,66.91,23,91
+close_page,col_major_bl16,col_major,16,65535,0,0,1,0,8388480,75.0,1098235,0.1092,572.86,1095400,0.1092,574.34,95.98,65535,0,1,cell tune: hash_en seed 0,81.10,23,101
+close_page,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,552984,0.0546,568.86,552971,0.0546,568.87,93.75,65535,0,1,cell tune: hash_en seed 0,66.93,23,91
+close_page,col_major_bl8_multiid,col_major,8,65535,0,2,1,0,4194240,75.0,552991,0.0546,568.85,552976,0.0546,568.86,93.50,65535,0,1,cell tune: hash_en seed 0,66.94,23,91

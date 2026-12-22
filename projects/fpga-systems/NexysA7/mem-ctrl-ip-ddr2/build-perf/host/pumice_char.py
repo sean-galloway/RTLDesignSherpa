@@ -247,7 +247,19 @@ FAM_RANDOM     = "random"       # LFSR walk inside a region (two rows x all bank
 FAM_EVICT_SEQ  = "evict_seq"
 FAM_EVICT_RAND = "evict_rand"
 EVICT_FAMILIES = (FAM_EVICT_SEQ, FAM_EVICT_RAND)
-WINDOW_FAMILIES = (FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM) + EVICT_FAMILIES
+# The same pair in basalt-wb-l2's shape (MC-054 ruling 2026-12-21): refills
+# capped at 8 in flight, write-backs at 2, distinct ids, victim in the
+# refill's set (perf_mixed_family.CACHE_FAMILIES).
+FAM_CACHE_SEQ  = "cache_seq"
+FAM_CACHE_RAND = "cache_rand"
+CACHE_FAMILIES = (FAM_CACHE_SEQ, FAM_CACHE_RAND)
+# ... and coupled by the harness's pair gate (chargen PAIR_GATE): a refill
+# waits while both victim slots are held, a victim's AW waits for its copy.
+FAM_CACHE_SEQ_CP  = "cache_seq_cp"
+FAM_CACHE_RAND_CP = "cache_rand_cp"
+COUPLED_FAMILIES = (FAM_CACHE_SEQ_CP, FAM_CACHE_RAND_CP)
+PAIR_FAMILIES = EVICT_FAMILIES + CACHE_FAMILIES + COUPLED_FAMILIES
+WINDOW_FAMILIES = (FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM) + PAIR_FAMILIES
 
 # Hardware limit: the harness engine's txn_count CSR field is 16-bit
 # (WR_BLEN_TXN txn[23:8]). Base suite counts are kept small so a board soak can
@@ -1682,14 +1694,18 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
     beat_bytes = 1 << sc.axi_size
     cfg.apply(drv)
 
-    if sc.family in EVICT_FAMILIES:
+    if sc.family in PAIR_FAMILIES:
         if drv.num_gen < 2:
             raise ValueError(f"{sc.family} needs 2 injectors, build has {drv.num_gen}")
         r = pmf.measure_conc(sc.family, drv, dc, _pm_shim, geom, n_gen=2, blen=blen, txn=txn,
                              gap=gap, clk_mhz=clk_mhz, hist_mean=lambda h, t: 0.0,
                              timeout_s=max(timeout_s, 60.0))
+        caps = (f" (refills <= {pmf.CACHE_MSHR}, write-backs <= {pmf.CACHE_VICTIM_DEPTH} in flight)"
+                if sc.family in CACHE_FAMILIES + COUPLED_FAMILIES else "")
+        if sc.family in COUPLED_FAMILIES:
+            caps += f", pair gate {pmf.CACHE_VICTIM_DEPTH} slots / {pmf.CACHE_COPY}-cycle copy"
         notes.append(f"{sc.family}: 1 refill reader at {r['rd_start']:#x} + 1 victim writer at "
-                     f"{r['wr_start']:#x} from one GO, union {r['mixed_bw_mb_s']} MB/s over "
+                     f"{r['wr_start']:#x} from one GO{caps}, union {r['mixed_bw_mb_s']} MB/s over "
                      f"{r['mixed_cycles']} cycles")
         for k, m in (("prepass_ok", "read-region pre-pass did not complete"),
                      ("wr_ok", "write engine did not complete"),
@@ -2539,6 +2555,7 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
                do_leveling: bool = True, level_cache: Optional[str] = None,
                id_axis: bool = False,
                cell_filter: Optional[str] = None,
+               hash_tune: bool = True,
                ) -> List[CharRecord]:
     """Run the scenario suite under EACH controller config -- the full
     (config x generator) matrix. Returns a flat list, each record tagged with
@@ -2594,6 +2611,12 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
             tune = cell_tuning.lookup(controller, shape, f"{cfg0.name}/{sc.name}")
             cfg = (replace(cfg0, read_priority=True, wr_burst=tune.wr_burst,
                            wr_starve=tune.wr_starve) if tune else cfg0)
+            # hash_tune False: an A/B of the hash itself (the mc054_* profiles),
+            # where the unhashed config must stay unhashed
+            hashed = (hash_tune and not cfg0.hash_en
+                      and cell_tuning.lookup_hash(controller, shape, f"{cfg0.name}/{sc.name}"))
+            if hashed:
+                cfg = replace(cfg, hash_en=True, hash_seed=cell_tuning.HASH_SEED)
             n_before = len(recs)
             if hbf.is_half_family(sc.family):
                 recs.append(measure_half_burst(drv, sc, cfg=cfg, geom=geom,
@@ -2622,6 +2645,9 @@ def run_matrix(drv: DDR2CharDriver, *, configs=None, level: str = "medium",
                                    timeout_s=timeout_s))
             if tune and len(recs) > n_before:
                 recs[-1] = replace(recs[-1], notes=recs[-1].notes + (f"cell tune: {tune.tag}",))
+            if hashed and len(recs) > n_before:
+                recs[-1] = replace(recs[-1], notes=recs[-1].notes +
+                                   (f"cell tune: hash_en seed {cell_tuning.HASH_SEED}",))
     return recs
 
 
@@ -2968,12 +2994,18 @@ RUN_PROFILES: Dict[str, dict] = {
     **{f"mc054_{k}{sfx}": dict(configs=[c for b in MC054_BASE_CONFIGS
                                         for c in ((f"{b}_h0", b) if sfx else (b, f"{b}_h0"))
                                         if k != "every" or b == "defaults"],
-                               **v)
+                               hash_tune=False, **v)
        for sfx in ("", "_rev")
        for k, v in (("placed", dict(level="basic", families=(FAM_MIXED, FAM_ROW_THRASH, FAM_RANDOM),
                                     sc_over=dict(threads=4), sc_sweep=dict(place_seed=(0, 1, 2, 3)))),
                     ("evict", dict(level="basic", families=EVICT_FAMILIES,
                                    sc_sweep=dict(gap=(0, 24)))),
+                    # the ruling's added cells: the pair in basalt's shape
+                    ("cache", dict(level="basic", families=CACHE_FAMILIES,
+                                   sc_sweep=dict(gap=(0, 24)))),
+                    # ... coupled by the pair gate (needs a PAIR_GATE bitstream)
+                    ("cache_cp", dict(level="basic", families=COUPLED_FAMILIES,
+                                      sc_sweep=dict(gap=(0, 24)))),
                     ("every", dict(level="full", families=None)))},
 }
 
@@ -3015,7 +3047,8 @@ def _profile_args(profile: str) -> dict:
                 cell_filter=(os.environ.get("CHAR_CELLS") or None),
                 concurrent=p.get("concurrent"), gen_mix=p.get("gen_mix"),
                 same_bank_rows=p.get("same_bank_rows", 8), n_hot=p.get("n_hot"),
-                bank_spread=p.get("bank_spread", 1), cold_blen=p.get("cold_blen", 2))
+                bank_spread=p.get("bank_spread", 1), cold_blen=p.get("cold_blen", 2),
+                hash_tune=bool(p.get("hash_tune", True)))
 
 
 def profile_cells(profile: str, txn_scale: int = 1) -> List[str]:

@@ -1,4 +1,5 @@
-"""Per-cell direction-register tuning for the granite characterization matrix.
+"""Per-cell tuning for the characterization matrix: granite's direction
+register, and ADDR_MAP.hash_en on both DDR2 controllers.
 
 The Micro Architect, 2026-12-20: power-up stays the most generic setting (the
 11-24 rule: SCHED_POLICY.dir_mode resets to 0, the symmetric direction
@@ -25,6 +26,22 @@ dstarve* configs, which no key names, so they stay on the symmetric register.
 Off switches: TEST_CELL_TUNE=0 runs every cell at the power-on register (the
 A/B against this table); any of TEST_READ_PRIORITY / TEST_WR_BURST /
 TEST_WR_STARVE set is a whole-run override and also disables the table.
+
+Address hash (memory-controllers MC-054, the Micro Architect 2026-12-21):
+ADDR_MAP.hash_en resets to 0 on granite and pumice; the host turns it on for
+a client that strides on a bank boundary. CELL_HASH_TUNE names the cells that
+do: the col_major walks, every burst in one bank. Board (Nexys A7, txn-scale
+4000, 2026-12-21, hash on / off, defaults): bl4 2.13x to 2.16x, bl8 1.57x,
+bl16 1.28x, bl8_multiid 1.57x to 1.59x on both controllers, at 75 and
+100 MHz. col_major_bl8_gap (1.00x) and the col_major_interleaved cells
+(0.98x to 1.00x) stay unhashed. TEST_CELL_TUNE=0 turns this table off too;
+TEST_HASH_TUNE=0 turns off only this one.
+
+Cache-shaped cells (basalt-wb-l2 refill + victim, 2026-12-21): free-running
+they are hash-neutral on both controllers (0.996x to 1.003x). Under the pair
+gate (cache_*_cp: <= 2 write-backs held, 8-cycle copy) only granite's
+defaults/cache_seq_cp gains, 1.034x at 75 MHz and 1.014x at 100 MHz in both
+run orders; CELL_HASH_TUNE_CTL lists it for granite alone.
 """
 from __future__ import annotations
 
@@ -74,6 +91,20 @@ CELL_DIR_TUNE: Dict[Tuple[str, str], DirTune] = {
     ("1x2", "open_page/col_major_interleaved_bl8"): RP_1024,    # 428.4 -> 449.1
 }
 
+# The controllers whose ADDR_MAP carries hash_en (MC-054).
+HASH_CONTROLLERS = ("granite", "pumice")
+
+# The page configs share the row-major map the hash folds; bank_interleave
+# writes hash_en 0 with its scheme and is not listed.
+_HASH_CONFIGS = ("defaults", "open_page", "close_page")
+_HASH_SCENARIOS = ("col_major_bl4", "col_major_bl8", "col_major_bl16", "col_major_bl8_multiid")
+CELL_HASH_TUNE = frozenset(("seq", f"{c}/{s}") for c in _HASH_CONFIGS for s in _HASH_SCENARIOS)
+# Per-controller entries: cells that gain on one controller only.
+CELL_HASH_TUNE_CTL = {
+    "granite": frozenset(("seq", f"defaults/cache_seq_cp_bl8_gap{g}") for g in (0, 24)),
+}
+HASH_SEED = 0
+
 _WHOLE_RUN_OVERRIDES = ("TEST_READ_PRIORITY", "TEST_WR_BURST", "TEST_WR_STARVE")
 
 
@@ -99,3 +130,15 @@ def lookup(controller: Optional[str], shape: str, cell: str,
     if controller not in TUNED_CONTROLLERS or not enabled(env):
         return None
     return CELL_DIR_TUNE.get((shape, cell))
+
+
+def lookup_hash(controller: Optional[str], shape: str, cell: str,
+                env: Optional[Dict[str, str]] = None) -> bool:
+    """True when the cell runs with ADDR_MAP.hash_en = 1 (seed HASH_SEED)."""
+    env = os.environ if env is None else env
+    if controller not in HASH_CONTROLLERS or env.get("TEST_CELL_TUNE", "1") == "0":
+        return False
+    if env.get("TEST_HASH_TUNE", "1") == "0":
+        return False
+    key = (shape, cell)
+    return key in CELL_HASH_TUNE or key in CELL_HASH_TUNE_CTL.get(controller, frozenset())

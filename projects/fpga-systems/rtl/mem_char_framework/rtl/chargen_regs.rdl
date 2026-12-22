@@ -365,4 +365,24 @@ addrmap chargen_regs {
         field { sw = rw; hw = r; desc = "1 = reload at every GO and after every launch; the launch trails GO by 64 cycles"; } en[0:0] = 0;
         field { sw = rw; hw = r; desc = "cycles from the launch to its reload (it fires at launch + offset + 1)"; } offset[31:16] = 0;
     } REF_ALIGN @ 0x618;
+
+    //=========================================================================
+    // Write-back pair gate (memory-controllers MC-054, the Micro Architect's
+    // ruling of 2026-12-21). Couples write generator 0 (the victims) to read
+    // generator 1 (the refills) the way a write-back cache's victim buffer
+    // does, basalt-wb-l2's rule: every refill takes a victim slot, held until
+    // that victim's B returns, and a refill waits while all `depth` slots are
+    // held; one copy engine moves each victim out in `copy` cycles, serially,
+    // and a victim's AW waits for its copy. Both channels are stalled by
+    // VALID gating only, so the gate is AXI-legal and the engines are not
+    // changed. Off at reset: every rig behaves as before until the host arms
+    // it, and it is written only while the generators are idle. Armed, the
+    // two generators must run the same txn_count (each refill has one victim).
+    //=========================================================================
+    reg {
+        desc = "Write-back pair gate: refills (RD gen 1) and their victims (WR gen 0) coupled as a victim buffer";
+        field { sw = rw; hw = r; desc = "1 = couple RD generator 1 to WR generator 0; 0 = the generators run free (reset)"; } en[0:0] = 0;
+        field { sw = rw; hw = r; desc = "victim slots: refills in flight whose victim's B has not returned (1..15)"; } depth[7:4] = 2;
+        field { sw = rw; hw = r; desc = "cycles one victim copy takes; copies run one at a time, a victim's AW waits for its copy"; } copy[15:8] = 8;
+    } PAIR_GATE @ 0x61C;
 };

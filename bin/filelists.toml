@@ -584,7 +584,10 @@ filelist_dirs = ["projects/fpga-systems/Genesys2/bridge-stress/rtl/filelists"]
 name = "mem_char_framework"
 kind = "board"
 rtl_roots = []
-filelist_dirs = ["projects/fpga-systems/rtl/mem_char_framework/rtl/filelists"]
+filelist_dirs = [
+    "projects/fpga-systems/rtl/mem_char_framework/rtl/filelists",
+    "projects/fpga-systems/rtl/mem_char_framework/dv/filelists",
+]
 
 [[area]]
 name = "nexys_ddr2_char"

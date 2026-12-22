@@ -1112,6 +1112,28 @@ class DDR2CharDriver:
             raise ValueError(f"REF_ALIGN offset {offset} outside 0..65535")
         self.chargen.write("REF_ALIGN", en=1, offset=offset)
 
+    def set_pair_gate(self, depth: Optional[int], copy: int = 8) -> None:
+        """Write-back pair gate (memory-controllers MC-054, chargen PAIR_GATE).
+
+        depth = N: RD generator 1 (refills) and WR generator 0 (victims) are
+        coupled as a victim buffer of N slots whose copy engine takes `copy`
+        cycles a victim (char_pair_gate). None: the generators run free. Write
+        it only while the generators are idle. The write is read back: a
+        bitstream built before PAIR_GATE existed would otherwise run the cell
+        uncoupled and say nothing.
+        """
+        if depth is None:
+            self.chargen.write("PAIR_GATE", en=0)
+            return
+        if not 1 <= depth <= 15 or not 0 <= copy <= 0xFF:
+            raise ValueError(f"PAIR_GATE depth {depth} (1..15) / copy {copy} (0..255) out of range")
+        self.chargen.write("PAIR_GATE", en=1, depth=depth, copy=copy)
+        got = self.chargen.read("PAIR_GATE")
+        want = 1 | (depth << 4) | (copy << 8)
+        if (int(got) & 0xFFFF) != want:
+            raise RuntimeError(f"PAIR_GATE read back {int(got):#x}, wrote {want:#x}: "
+                               f"this bitstream predates the pair gate")
+
     def start_wr(self, mask: int = 0x01) -> None:
         self.go(wr_mask=mask)
 

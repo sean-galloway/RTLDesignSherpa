@@ -8,7 +8,7 @@ Don't override. Generated from: $root
 
 - Absolute Address: 0x0
 - Base Offset: 0x0
-- Size: 0x61C
+- Size: 0x620
 
 <p>Per-bank AXI4 write/read pattern-generator config, staged then launched together</p>
 
@@ -36,6 +36,7 @@ Don't override. Generated from: $root
 | 0x610|GEN_CONFIG|  — |
 | 0x614| BLOCK_ID |  — |
 | 0x618| REF_ALIGN|  — |
+| 0x61C| PAIR_GATE|  — |
 
 ## WR_GEN register file
 
@@ -3808,3 +3809,29 @@ Don't override. Generated from: $root
 #### offset field
 
 <p>cycles from the launch to its reload (it fires at launch + offset + 1)</p>
+
+### PAIR_GATE register
+
+- Absolute Address: 0x61C
+- Base Offset: 0x61C
+- Size: 0x4
+
+<p>Write-back pair gate: refills (RD gen 1) and their victims (WR gen 0) coupled as a victim buffer</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|  0 |    en    |  rw  | 0x0 |  — |
+| 7:4|   depth  |  rw  | 0x2 |  — |
+|15:8|   copy   |  rw  | 0x8 |  — |
+
+#### en field
+
+<p>1 = couple RD generator 1 to WR generator 0; 0 = the generators run free (reset)</p>
+
+#### depth field
+
+<p>victim slots: refills in flight whose victim's B has not returned (1..15)</p>
+
+#### copy field
+
+<p>cycles one victim copy takes; copies run one at a time, a victim's AW waits for its copy</p>

@@ -55,6 +55,24 @@ the same way in the Ramulator2 model (references/ramulator2/bin/char_model.py):
     same bank, another row under the row-major map, as basalt's on gabbro),
     from one GO. They share the data seed, so the writer re-writes what the
     pre-pass put there and an overlap of the two regions still checks clean.
+  * `cache_seq` / `cache_rand` (conc_programs, MC-054 ruling 2026-12-21): the
+    evict pair in basalt's shape, basalt-wb-l2 being the cache-ip client that
+    sits in front of our DDR controllers. A 64-byte line is one 8-beat INCR
+    burst of 8 bytes; refills are capped at CACHE_MSHR in flight and
+    write-backs at CACHE_VICTIM_DEPTH (basalt's MSHR_COUNT and VICTIM_DEPTH
+    defaults), each with a distinct id per burst in flight (id counter), as
+    basalt's per-MSHR ARID and per-victim AWID give. The victim shares the
+    refill's set index and differs in tag only: cache_seq is a scan, whose
+    victim under LRU is the line one cache size (CACHE_BYTES) behind;
+    cache_rand draws both from one LFSR, the victim CACHE_BYTES on. Every miss
+    is taken dirty (the write-back-heavy bound). What the engines cannot do
+    is basalt's coupling: a miss stalls while every victim slot is busy, and
+    here the reader and writer still run free of each other.
+  * `cache_seq_cp` / `cache_rand_cp`: the same programs with that coupling,
+    imposed by the harness's pair gate (chargen PAIR_GATE, char_pair_gate):
+    every refill takes one of CACHE_VICTIM_DEPTH victim slots until its
+    victim's B returns, and a victim's AW waits for its CACHE_COPY-cycle copy.
+    The ideal form of the client's pattern.
 """
 import random
 
@@ -275,6 +293,12 @@ CONC_FAMILIES = ("conc_rows", "conc_banks", "conc_colmajor")
 EVICT_FAMILIES = ("evict_seq", "evict_rand")     # MC-054: refill reader + victim writer
 EVICT_VICTIM_OFF = 128 * 1024                    # basalt's victim distance on gabbro
 EVICT_RAND_REGION = 1 << 20                      # the rand pattern's working set (the model's)
+CACHE_FAMILIES = ("cache_seq", "cache_rand")     # MC-054: the evict pair in basalt's shape
+CACHE_BYTES = 128 * 1024                         # basalt_top default: 128 KiB, 8 ways, 64 B lines
+CACHE_MSHR = 8                                   # basalt MSHR_COUNT default: refills in flight
+CACHE_VICTIM_DEPTH = 2                           # basalt VICTIM_DEPTH default: write-backs in flight
+CACHE_COPY = 8                                   # cycles a victim copy takes: 8 beats of a 64 B line
+COUPLED_FAMILIES = ("cache_seq_cp", "cache_rand_cp")   # the pair gate armed
 
 
 def conc_programs(fam, geom, dc, *, blen, txn, gap, seed=PERF_SEED, victim_off=EVICT_VICTIM_OFF):
@@ -283,6 +307,23 @@ def conc_programs(fam, geom, dc, *, blen, txn, gap, seed=PERF_SEED, victim_off=E
     evict_rand draws both from one LFSR inside EVICT_RAND_REGION)."""
     beat_bytes = 1 << dc.AXI_SIZE_8
     stride = blen * beat_bytes
+    if fam in COUPLED_FAMILIES:
+        fam = fam[:-len("_cp")]          # the same programs; the gate is armed by measure_conc
+    if fam in CACHE_FAMILIES:
+        lfsr = fam == "cache_rand"
+        if blen != 8 or beat_bytes != 8:
+            raise ValueError(f"{fam}: basalt's line is one 8-beat burst of 8 bytes (got bl{blen} x {beat_bytes} B)")
+        span = EVICT_RAND_REGION if lfsr else txn * stride
+        if CACHE_BYTES + span > geom.device_bytes:
+            raise ValueError(f"{fam}: {CACHE_BYTES:#x} + {span:#x} runs off the device")
+        common = dict(burst_len=blen, txn_count=txn, stride_0=stride,
+                      wrap_mask_0=(EVICT_RAND_REGION - 1) if lfsr else 0, gap=gap,
+                      addr_lfsr=lfsr, id_mode=dc.ID_MODE_COUNTER, axi_size=dc.AXI_SIZE_8,
+                      data_mode=True, **seed_fields(1, 1, seed))
+        # scan: the victim is one cache size behind the refill; rand: one LFSR, victim CACHE_BYTES on
+        wr_start, rd_start = (CACHE_BYTES, 0) if lfsr else (0, CACHE_BYTES)
+        return (dict(start_addr=wr_start, gen=0, max_outstanding=CACHE_VICTIM_DEPTH, **common),
+                dict(start_addr=rd_start, gen=1, max_outstanding=CACHE_MSHR, **common))
     if fam in EVICT_FAMILIES:
         lfsr = fam == "evict_rand"
         span = EVICT_RAND_REGION if lfsr else txn * stride
@@ -341,12 +382,21 @@ def measure_conc(fam, drv, dc, pm, geom, *, n_gen, blen, txn, gap, clk_mhz,
 
     drv.program_wr_engine(**wr_prog)
     drv.program_rd_engine(**rd_prog)
-    drv.clear_stats()
-    drv.timer_clear()
-    drv.freeze_trace(False)
-    drv.go(wr_mask=0b01, rd_mask=0b10)
-    wr_ok = pm.wait_engine(drv, "wr", timeout_s=timeout_s, ignore_error=True)
-    rd_ok = pm.wait_engine(drv, "rd", timeout_s=timeout_s, ignore_error=True)
+    coupled = fam in COUPLED_FAMILIES
+    if coupled:
+        if wr_prog["txn_count"] != rd_prog["txn_count"]:
+            raise ValueError(f"{fam}: the pair gate needs one victim per refill")
+        drv.set_pair_gate(CACHE_VICTIM_DEPTH, CACHE_COPY)
+    try:
+        drv.clear_stats()
+        drv.timer_clear()
+        drv.freeze_trace(False)
+        drv.go(wr_mask=0b01, rd_mask=0b10)
+        wr_ok = pm.wait_engine(drv, "wr", timeout_s=timeout_s, ignore_error=True)
+        rd_ok = pm.wait_engine(drv, "rd", timeout_s=timeout_s, ignore_error=True)
+    finally:
+        if coupled:
+            drv.set_pair_gate(None)
     if (not (wr_ok and rd_ok) or always_diag) and diag is not None and host_diag is not None:
         diag[fam] = host_diag(drv)
     drv.freeze_trace(True)

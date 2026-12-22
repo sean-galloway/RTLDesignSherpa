@@ -107,6 +107,7 @@ module chargen_regs (
         logic GEN_CONFIG;
         logic BLOCK_ID;
         logic REF_ALIGN;
+        logic PAIR_GATE;
     } decoded_reg_strb_t;
     decoded_reg_strb_t decoded_reg_strb;
     logic decoded_req;
@@ -156,6 +157,7 @@ module chargen_regs (
         decoded_reg_strb.GEN_CONFIG = cpuif_req_masked & (cpuif_addr == 11'h610);
         decoded_reg_strb.BLOCK_ID = cpuif_req_masked & (cpuif_addr == 11'h614);
         decoded_reg_strb.REF_ALIGN = cpuif_req_masked & (cpuif_addr == 11'h618);
+        decoded_reg_strb.PAIR_GATE = cpuif_req_masked & (cpuif_addr == 11'h61c);
     end
 
     // Pass down signals to next stage
@@ -496,6 +498,20 @@ module chargen_regs (
                 logic load_next;
             } offset;
         } REF_ALIGN;
+        struct {
+            struct {
+                logic next;
+                logic load_next;
+            } en;
+            struct {
+                logic [3:0] next;
+                logic load_next;
+            } depth;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } copy;
+        } PAIR_GATE;
     } field_combo_t;
     field_combo_t field_combo;
 
@@ -760,6 +776,17 @@ module chargen_regs (
                 logic [15:0] value;
             } offset;
         } REF_ALIGN;
+        struct {
+            struct {
+                logic value;
+            } en;
+            struct {
+                logic [3:0] value;
+            } depth;
+            struct {
+                logic [7:0] value;
+            } copy;
+        } PAIR_GATE;
     } field_storage_t;
     field_storage_t field_storage;
 
@@ -2379,6 +2406,75 @@ module chargen_regs (
         end
     end
     assign hwif_out.REF_ALIGN.offset.value = field_storage.REF_ALIGN.offset.value;
+    // Field: chargen_regs.PAIR_GATE.en
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PAIR_GATE.en.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PAIR_GATE && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PAIR_GATE.en.value & ~decoded_wr_biten[0:0]) | (decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
+            load_next_c = '1;
+        end
+        field_combo.PAIR_GATE.en.next = next_c;
+        field_combo.PAIR_GATE.en.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PAIR_GATE.en.value <= 1'h0;
+        end else begin
+            if(field_combo.PAIR_GATE.en.load_next) begin
+                field_storage.PAIR_GATE.en.value <= field_combo.PAIR_GATE.en.next;
+            end
+        end
+    end
+    assign hwif_out.PAIR_GATE.en.value = field_storage.PAIR_GATE.en.value;
+    // Field: chargen_regs.PAIR_GATE.depth
+    always_comb begin
+        automatic logic [3:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PAIR_GATE.depth.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PAIR_GATE && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PAIR_GATE.depth.value & ~decoded_wr_biten[7:4]) | (decoded_wr_data[7:4] & decoded_wr_biten[7:4]);
+            load_next_c = '1;
+        end
+        field_combo.PAIR_GATE.depth.next = next_c;
+        field_combo.PAIR_GATE.depth.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PAIR_GATE.depth.value <= 4'h2;
+        end else begin
+            if(field_combo.PAIR_GATE.depth.load_next) begin
+                field_storage.PAIR_GATE.depth.value <= field_combo.PAIR_GATE.depth.next;
+            end
+        end
+    end
+    assign hwif_out.PAIR_GATE.depth.value = field_storage.PAIR_GATE.depth.value;
+    // Field: chargen_regs.PAIR_GATE.copy
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PAIR_GATE.copy.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PAIR_GATE && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PAIR_GATE.copy.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
+            load_next_c = '1;
+        end
+        field_combo.PAIR_GATE.copy.next = next_c;
+        field_combo.PAIR_GATE.copy.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PAIR_GATE.copy.value <= 8'h8;
+        end else begin
+            if(field_combo.PAIR_GATE.copy.load_next) begin
+                field_storage.PAIR_GATE.copy.value <= field_combo.PAIR_GATE.copy.next;
+            end
+        end
+    end
+    assign hwif_out.PAIR_GATE.copy.value = field_storage.PAIR_GATE.copy.value;
 
     //--------------------------------------------------------------------------
     // Write response
@@ -2396,7 +2492,7 @@ module chargen_regs (
     logic [31:0] readback_data;
 
     // Assign readback values to a flattened array
-    logic [31:0] readback_array[129];
+    logic [31:0] readback_array[130];
     for(genvar i0=0; i0<4; i0++) begin
         assign readback_array[i0 * 14 + 0][31:0] = (decoded_reg_strb.WR_GEN[i0].START_ADDR && !decoded_req_is_wr) ? field_storage.WR_GEN[i0].START_ADDR.addr.value : '0;
         assign readback_array[i0 * 14 + 1][23:0] = (decoded_reg_strb.WR_GEN[i0].STRIDE_0 && !decoded_req_is_wr) ? field_storage.WR_GEN[i0].STRIDE_0.stride.value : '0;
@@ -2488,6 +2584,11 @@ module chargen_regs (
     assign readback_array[128][0:0] = (decoded_reg_strb.REF_ALIGN && !decoded_req_is_wr) ? field_storage.REF_ALIGN.en.value : '0;
     assign readback_array[128][15:1] = '0;
     assign readback_array[128][31:16] = (decoded_reg_strb.REF_ALIGN && !decoded_req_is_wr) ? field_storage.REF_ALIGN.offset.value : '0;
+    assign readback_array[129][0:0] = (decoded_reg_strb.PAIR_GATE && !decoded_req_is_wr) ? field_storage.PAIR_GATE.en.value : '0;
+    assign readback_array[129][3:1] = '0;
+    assign readback_array[129][7:4] = (decoded_reg_strb.PAIR_GATE && !decoded_req_is_wr) ? field_storage.PAIR_GATE.depth.value : '0;
+    assign readback_array[129][15:8] = (decoded_reg_strb.PAIR_GATE && !decoded_req_is_wr) ? field_storage.PAIR_GATE.copy.value : '0;
+    assign readback_array[129][31:16] = '0;
 
     // Reduce the array
     always_comb begin
@@ -2495,7 +2596,7 @@ module chargen_regs (
         readback_done = decoded_req & ~decoded_req_is_wr;
         readback_err = '0;
         readback_data_var = '0;
-        for(int i=0; i<129; i++) readback_data_var |= readback_array[i];
+        for(int i=0; i<130; i++) readback_data_var |= readback_array[i];
         readback_data = readback_data_var;
     end
 

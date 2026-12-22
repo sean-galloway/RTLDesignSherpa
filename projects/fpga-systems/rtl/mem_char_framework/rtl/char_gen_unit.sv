@@ -540,6 +540,55 @@ module char_gen_unit #(
     endgenerate
 
     //=========================================================================
+    // Write-back pair gate (MC-054): WR generator 0's AW and RD generator 1's
+    // AR pass through char_pair_gate on the way to the merges, which couples
+    // them as a write-back cache's victim buffer when PAIR_GATE.en is set.
+    // Every other generator, and both of these while disarmed, go straight
+    // through. The _m nets are the merge side.
+    //=========================================================================
+    logic gw_awvalid_m [NUM_GEN], gw_awready_m [NUM_GEN];
+    logic gr_arvalid_m [NUM_GEN], gr_arready_m [NUM_GEN];
+
+    generate
+    if (NUM_GEN >= 2) begin : g_pair
+        char_pair_gate u_pair_gate (
+            .clk        (aclk),
+            .rst_n      (aresetn),
+            .en_i       (cfg_i.PAIR_GATE.en.value),
+            .depth_i    (cfg_i.PAIR_GATE.depth.value),
+            .copy_i     (cfg_i.PAIR_GATE.copy.value),
+            .clear_i    (wr_go_i[0] || rd_go_i[1]),
+            .ar_valid_i (gr_arvalid[1]),
+            .ar_ready_o (gr_arready[1]),
+            .ar_valid_o (gr_arvalid_m[1]),
+            .ar_ready_i (gr_arready_m[1]),
+            .aw_valid_i (gw_awvalid[0]),
+            .aw_ready_o (gw_awready[0]),
+            .aw_valid_o (gw_awvalid_m[0]),
+            .aw_ready_i (gw_awready_m[0]),
+            .b_hs_i     (gw_bvalid[0] && gw_bready[0])
+        );
+        assign gw_awvalid_m[1] = gw_awvalid[1];
+        assign gw_awready[1]   = gw_awready_m[1];
+        assign gr_arvalid_m[0] = gr_arvalid[0];
+        assign gr_arready[0]   = gr_arready_m[0];
+        for (genvar g = 2; g < NUM_GEN; g++) begin : g_pass
+            assign gw_awvalid_m[g] = gw_awvalid[g];
+            assign gw_awready[g]   = gw_awready_m[g];
+            assign gr_arvalid_m[g] = gr_arvalid[g];
+            assign gr_arready[g]   = gr_arready_m[g];
+        end
+    end else begin : g_no_pair
+        for (genvar g = 0; g < NUM_GEN; g++) begin : g_pass
+            assign gw_awvalid_m[g] = gw_awvalid[g];
+            assign gw_awready[g]   = gw_awready_m[g];
+            assign gr_arvalid_m[g] = gr_arvalid[g];
+            assign gr_arready[g]   = gr_arready_m[g];
+        end
+    end
+    endgenerate
+
+    //=========================================================================
     // Write merge: N generators -> one AW/W/B channel group
     //=========================================================================
     // The `user` bits narrow to one on the way out. pumice's s_axi_awuser and
@@ -554,8 +603,8 @@ module char_gen_unit #(
 
     generate
     for (genvar g = 0; g < NUM_GEN; g++) begin : g_aw_pack
-        assign w_aw_valid[g]   = gw_awvalid[g];
-        assign gw_awready[g]   = w_aw_ready[g];
+        assign w_aw_valid[g]   = gw_awvalid_m[g];
+        assign gw_awready_m[g] = w_aw_ready[g];
         assign w_aw_payload[g] = {gw_awid[g], gw_awaddr[g], gw_awlen[g], gw_awsize[g],
                                   gw_awburst[g], gw_awlock[g], gw_awcache[g], gw_awprot[g],
                                   gw_awqos[g], gw_awregion[g], gw_awuser[g][0]};
@@ -707,8 +756,8 @@ module char_gen_unit #(
 
     generate
     for (genvar g = 0; g < NUM_GEN; g++) begin : g_ar_pack
-        assign w_ar_valid[g]   = gr_arvalid[g];
-        assign gr_arready[g]   = w_ar_ready[g];
+        assign w_ar_valid[g]   = gr_arvalid_m[g];
+        assign gr_arready_m[g] = w_ar_ready[g];
         assign w_ar_payload[g] = {gr_arid[g], gr_araddr[g], gr_arlen[g], gr_arsize[g],
                                   gr_arburst[g], gr_arlock[g], gr_arcache[g], gr_arprot[g],
                                   gr_arqos[g], gr_arregion[g], gr_aruser[g][0]};

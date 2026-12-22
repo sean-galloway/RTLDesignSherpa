@@ -42,6 +42,7 @@ $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/mem_char_pkg.sv
 # controller's single AXI port.
 $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/char_gen_axi_mux.sv
 $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/char_gen_wr_order_q.sv
+$REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/char_pair_gate.sv
 $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/char_gen_unit.sv
 
 # The engine spine.
