@@ -114,6 +114,7 @@ from __future__ import annotations
 import argparse
 import csv
 import os
+import random
 import sys
 import tempfile
 import time
@@ -191,6 +192,15 @@ class Scenario:
     # two independent in-order streams (writers and readers from one GO, as the AXI port's two
     # channels carry them) rather than one stream: the mixed family
     split: bool = False
+    # MC-054 step 2: a non-zero seed moves every injector to a seeded page-aligned base (its walk kept),
+    # so a multi-thread cell is not laid out for one address map; 0 = the board's hand placement
+    place_seed: int = 0
+    # MC-054 step 1, the `evict` family (a write-back cache's refill + write-back pairs): `param` is the
+    # dirty fraction, `victim_off` the victim's distance from its fill (same set, other tag), `gap` idle
+    # trace ticks after each miss (0 = saturated), `pattern` seq (a sweep) or rand (lines from an LFSR)
+    victim_off: int = 128 * 1024
+    gap: int = 0
+    pattern: str = "seq"
 
     @property
     def burst_bytes(self) -> int:
@@ -235,7 +245,22 @@ SUSTAINED = [
     Scenario("mixed_rd16_bl8", "mixed", burst_len=8, txn_count=8000, threads=WINDOW_GENS, split=True, param=16),
     Scenario("mixed_wr4_bl8", "mixed", burst_len=8, txn_count=8000, threads=WINDOW_GENS, split=True, param=-4),
 ]
-SUITES = {"every": EVERY, "windows": WINDOWS, "sustained": SUSTAINED, "all": EVERY + WINDOWS, "patterns": PATTERNS,
+# MC-054 step 1: refill + write-back pairs, 64-byte lines (BL8 at the 8-byte beat), the victim in its fill's
+# bank and another row under the row-major map, as basalt's on gabbro (basalt TASK-007). txn_count = misses.
+EVICT = [
+    Scenario(f"evict_{pat}_v{voff // 1024}k_d{int(d * 100):03d}_g{g}", "evict", burst_len=8, txn_count=4096,
+             param=d, victim_off=voff, gap=g, pattern=pat)
+    for pat in ("seq", "rand")
+    for voff in (16 * 1024, 128 * 1024)
+    for d in (1.0, 0.5, 0.0)
+    for g in (0, 24)
+]
+# MC-054 step 2: the hand-placed multi-thread cells again at seeded arbitrary bases, twenty seeds each
+PLACED_BASE = ("mixed_bl8", "mixed_bl8_t2", "row_thrash_bl8", "random_bl8", "rw70_bl8", "locality_h50_bl8")
+PLACED = [replace(sc, name=f"{sc.name}_p{seed}", place_seed=seed)
+          for sc in WINDOWS + PATTERNS if sc.name in PLACED_BASE
+          for seed in range(1, 21)]
+SUITES = {"every": EVERY, "evict": EVICT, "placed": PLACED, "windows": WINDOWS, "sustained": SUSTAINED, "all": EVERY + WINDOWS, "patterns": PATTERNS,
           "everything": EVERY + WINDOWS + PATTERNS}
 
 
@@ -260,9 +285,53 @@ def _lfsr16(seed: int) -> Iterator[int]:
         yield s
 
 
+def _placed(walks: List[List[int]], seed: int, salt: int) -> List[List[int]]:
+    """Each injector's walk moved by its own page-aligned offset from an LFSR (MC-054 step 2): the
+    walk inside a page is kept, the bank and row it starts in are arbitrary."""
+    pages = GEOM.device_bytes // GEOM.page_bytes
+    rng = random.Random(f"place-{seed}-{salt}")   # str seed: stable across Python runs
+    out = []
+    for walk in walks:
+        delta = rng.randrange(pages) * GEOM.page_bytes
+        out.append([(a + delta) % GEOM.device_bytes for a in walk])
+    return out
+
+
 def injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
     """(write walks, read walks): per injector the AXI burst base addresses, in
-    issue order. For all but `mixed` the read walk is the write walk."""
+    issue order. For all but `mixed` the read walk is the write walk. A
+    non-zero `place_seed` moves each injector (each direction's own) to a
+    seeded base (_placed)."""
+    w, r = _injector_walks(sc)
+    if not sc.place_seed:
+        return w, r
+    wp = _placed(w, sc.place_seed, 1)
+    return wp, (wp if r is w else _placed(r, sc.place_seed, 2))
+
+
+def evict_stream(sc: Scenario) -> Iterator[Tuple[str, int]]:
+    """The `evict` family (MC-054 step 1): per miss the refill of a 64-byte line (LD), then with
+    probability `param` the write-back of its victim `victim_off` away (ST), then `gap` idle ticks.
+    seq sweeps the lines from 0; rand draws them from an LFSR over a 1 MB working set."""
+    bb = sc.burst_bytes
+    rng = random.Random(f"evict-{sc.pattern}")
+    lf_dirty = _lfsr16(0xD1A7)
+    lines = (1 << 20) // bb
+    thresh = int(sc.param * 65536)
+    for i in range(sc.txn_count):
+        line = i if sc.pattern == "seq" else rng.randrange(lines)
+        a = (line * bb) % GEOM.device_bytes
+        for beat in range(sc.burst_len):
+            yield "LD", a + beat * GEOM.beat_bytes
+        if next(lf_dirty) < thresh:
+            v = (a + sc.victim_off) % GEOM.device_bytes
+            for beat in range(sc.burst_len):
+                yield "ST", v + beat * GEOM.beat_bytes
+        if sc.gap:
+            yield "GAP", sc.gap
+
+
+def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
     bb, n = sc.burst_bytes, sc.txn_count
     if sc.family == "incremental":
         w = [list(_walk(0, bb, 0, n))]
@@ -332,6 +401,8 @@ def injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
         # col_major_interleaved stepping `param` banks: with 8 banks only 8 / param of them are in play
         step = int(sc.param)
         w = [list(_walk(0, step * GEOM.bank_stride, GEOM.device_bytes - 1, n))]
+    elif sc.family == "evict":
+        w = []   # one combined stream, built by evict_stream
     else:
         raise ValueError(f"unknown family {sc.family!r}")
     return w, w
@@ -399,15 +470,34 @@ def remap_bank_interleave(addr: int, bank_lsb: int = BI_BANK_LSB) -> int:
 ADDR_MAPS = {"row_major": lambda a: a, "bank_interleave": remap_bank_interleave}
 
 
+def hash_bank(addr: int, seed: int) -> int:
+    """ADDR_MAP.hash_en on a ROW_MAJOR address (mc_addr_mapper.sv g_hash, MC-054):
+    bank[i] ^= row[i] ^ row[MID] ^ seed[i], MID = i + BW clamped to RW - 1. The
+    bank is the one the preset decoded, so this runs after the ADDR_MAPS remap."""
+    bw, cw, rw = GEOM.bank_width, GEOM.col_width, GEOM.row_width
+    word = addr >> GEOM.byte_offset
+    col = word & ((1 << cw) - 1)
+    bank = (word >> cw) & ((1 << bw) - 1)
+    row = word >> (cw + bw)
+    for i in range(bw):
+        mid = i + bw if i + bw < rw else rw - 1
+        bank ^= (((row >> i) ^ (row >> mid) ^ (seed >> i)) & 1) << i
+    out = (((row << bw) | bank) << cw) | col
+    return (out << GEOM.byte_offset) | (addr & ((1 << GEOM.byte_offset) - 1))
+
+
 def write_trace(path: str, streams: Iterable[Iterator[Tuple[str, int]]], *, addr_map: str = "row_major",
-                split: bool = False) -> int:
+                split: bool = False, hash_seed: Optional[int] = None) -> int:
     """One request per tick; several streams (write + read for `mixed`) are
     interleaved beat by beat. Returns the request count. `split` stamps the
     streams with the SAME ticks (one beat per tick per stream: the frontend's
     split_directions mode offers each direction independently); `addr_map`
-    re-encodes every address from that board preset's map (ADDR_MAPS)."""
+    re-encodes every address from that board preset's map (ADDR_MAPS), and a
+    `hash_seed` (not None) then applies ADDR_MAP.hash_en (hash_bank). A
+    ("GAP", n) item advances the tick by n with no request (the evict family)."""
     n = 0
-    remap = ADDR_MAPS[addr_map]
+    base_remap = ADDR_MAPS[addr_map]
+    remap = base_remap if hash_seed is None else (lambda a: hash_bank(base_remap(a), hash_seed))
     with open(path, "w") as f:
         its = [iter(s) for s in streams]
         tick = 0
@@ -417,6 +507,10 @@ def write_trace(path: str, streams: Iterable[Iterator[Tuple[str, int]]], *, addr
                 try:
                     op, addr = next(it)
                 except StopIteration:
+                    continue
+                if op == "GAP":
+                    tick += addr
+                    nxt.append(it)
                     continue
                 f.write(f"{tick} {op} {remap(addr)}\n")
                 if not split:
@@ -525,6 +619,8 @@ class ModelConfig:
                                        #   3 fixed_open (ISSUE-006, 2026-11-20)
     tr_init: int = 2                   # GraniteSKU: PAGE_TIMEOUT_CFG.tr_init, idle slots before the background close (the RDL reset 2)
     addr_map: str = "row_major"        # the board's ADDR_MAP preset the stream is encoded under (ADDR_MAPS)
+    hash_en: bool = False              # ADDR_MAP.hash_en: the bank XOR fold over the row (hash_bank, MC-054)
+    hash_seed: int = 0                 # ADDR_MAP.hash_seed (the fold's low BW bits)
     note: str = ""
 
 
@@ -1035,10 +1131,26 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     row = dict(config=cfg.name, scenario=sc.name, family=sc.family, burst_len=sc.burst_len,
                txn_count=sc.txn_count, threads=sc.threads, bytes_moved=per_dir_bytes, clk_mhz=cfg.mc_clk_mhz)
     am = cfg.addr_map
-    if sc.family == "mixed":
+    hs = cfg.hash_seed if cfg.hash_en else None
+    if hs is not None:
+        notes.append(f"hash on, seed {hs:#x}")
+    if sc.place_seed:
+        notes.append(f"threads at seeded bases (place_seed {sc.place_seed})")
+    if sc.family == "evict":
+        path = os.path.join(tmpdir, f"{sc.name}.trace")
+        write_trace(path, [evict_stream(sc)], addr_map=am, hash_seed=hs)
+        wb, rb = trace_bytes(path)
+        fe, c = run_pass(cfg, path)
+        row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
+        row["wr_bw_mb_s"] = _bw(wb, row["wr_cycles"])
+        row["rd_bw_mb_s"] = _bw(rb, row["rd_cycles"])
+        notes.append(f"{sc.txn_count} misses, {sc.pattern}, dirty {sc.param:.2f}, victim +{sc.victim_off // 1024} KB, "
+                     f"gap {sc.gap}; union {_bw(wb + rb, fe['cycles'])} MB/s over {fe['cycles']} cycles")
+    elif sc.family == "mixed":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
         write_trace(path, [interleave_bursts(w_walks, sc.burst_len, "ST"),
-                           interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am, split=sc.split)
+                           interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am, split=sc.split,
+                    hash_seed=hs)
         fe, c = run_pass(cfg, path, split=sc.split)
         row.update(_both_dirs_row(fe, c))
         rd_bytes = sum(len(r) for r in r_walks) * sc.burst_bytes   # = per_dir_bytes unless the sustained suite's param
@@ -1051,7 +1163,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         row["wr_bw_rd_live_mb_s"] = _wr_bw_rd_live(fe, per_dir_bytes)
     elif sc.family == "rw_mix":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param)], addr_map=am)
+        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param)], addr_map=am, hash_seed=hs)
         wb, rb = trace_bytes(path)
         fe, c = run_pass(cfg, path)
         row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
@@ -1062,8 +1174,8 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     else:
         wpath = os.path.join(tmpdir, f"{sc.name}_wr.trace")
         rpath = os.path.join(tmpdir, f"{sc.name}_rd.trace")
-        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST")], addr_map=am)
-        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am)
+        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST")], addr_map=am, hash_seed=hs)
+        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am, hash_seed=hs)
         row.update(_two_pass_row(run_pass(cfg, wpath), run_pass(cfg, rpath)))
         row["wr_bw_mb_s"] = _bw(per_dir_bytes, row["wr_cycles"])
         row["rd_bw_mb_s"] = _bw(per_dir_bytes, row["rd_cycles"])
@@ -1085,8 +1197,15 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     return row
 
 
+def with_hash(cfg: ModelConfig, mode: str, seed: int) -> List[ModelConfig]:
+    """--hash off / on / both: the config as is, its ADDR_MAP.hash_en variant (named
+    <config>_h<seed>), or both, in that order (MC-054)."""
+    hashed = replace(cfg, name=f"{cfg.name}_h{seed:x}", hash_en=True, hash_seed=seed)
+    return {"off": [cfg], "on": [hashed], "both": [cfg, hashed]}[mode]
+
+
 def cmd_run(args: argparse.Namespace) -> int:
-    cfg = CONFIGS[args.config]
+    cfg = with_hash(CONFIGS[args.config], "on" if args.hash else "off", args.hash_seed)[0]
     scenarios = SUITES[args.suite]
     if args.only:
         scenarios = [s for s in scenarios if s.name in set(args.only)]
@@ -1380,7 +1499,7 @@ def _union_from_notes(notes: str) -> float:
 
 
 def cmd_sweep(args: argparse.Namespace) -> int:
-    configs = [CONFIGS[c] for c in args.configs]
+    configs = [h for c in args.configs for h in with_hash(CONFIGS[c], args.hash, args.hash_seed)]
     scenarios = SUITES[args.suite]
     if args.only:
         scenarios = [s for s in scenarios if s.name in set(args.only)]
@@ -1467,6 +1586,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     r.add_argument("--only", nargs="*", help="scenario names to run (default all in the suite)")
     r.add_argument("--scale", type=float, default=1.0, help="multiply every txn_count (1.0 = the board's counts)")
     r.add_argument("--txn", type=int, default=0, help="set every txn_count (e.g. a sim's TEST_TXN); wins over --scale")
+    r.add_argument("--hash", action="store_true", help="ADDR_MAP.hash_en on (config named <config>_h<seed>)")
+    r.add_argument("--hash-seed", type=lambda v: int(v, 0), default=0, help="ADDR_MAP.hash_seed (default 0)")
     r.add_argument("--out", required=True)
     r.set_defaults(func=cmd_run)
     t = sub.add_parser("run-trace", help="run CAPTURED TimedLoadStoreTrace file(s) through one model configuration")
@@ -1505,6 +1626,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sw.add_argument("--resume", action="store_true")
     sw.add_argument("--table", default="", help="write the pattern x variant markdown table here")
     sw.add_argument("--base", default="granite_sku100", help="the column the deltas are against")
+    sw.add_argument("--hash", choices=("off", "on", "both"), default="off",
+                    help="ADDR_MAP.hash_en per config: as is, the _h<seed> variant, or both (MC-054)")
+    sw.add_argument("--hash-seed", type=lambda v: int(v, 0), default=0, help="ADDR_MAP.hash_seed (default 0)")
     sw.set_defaults(func=cmd_sweep)
     args = ap.parse_args(argv)
     return args.func(args)

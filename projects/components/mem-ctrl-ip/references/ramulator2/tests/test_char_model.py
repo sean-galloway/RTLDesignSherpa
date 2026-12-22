@@ -759,3 +759,77 @@ def test_cell_tuned_follows_the_host_table():
         assert cm.cell_tuned(cm.CONFIGS[name], inc) == (cm.CONFIGS[name], None)
     # bank_interleave has no window cells on the board: no entry
     assert cm.cell_tuned(cm.CONFIGS["granite_sku75_bi_sibhold"], mixed)[1] is None
+
+
+# ---- MC-054: ADDR_MAP.hash_en, the evict family, seeded thread placement ----------------------------
+
+
+def _rbc(addr):
+    """(row, bank, col) of a ROW_MAJOR byte address on the model's geometry."""
+    g = cm.GEOM
+    word = addr >> g.byte_offset
+    return word >> (g.col_width + g.bank_width), (word >> g.col_width) & ((1 << g.bank_width) - 1), \
+        word & ((1 << g.col_width) - 1)
+
+
+@pytest.mark.parametrize("seed", [0, 5, 0xFF])
+def test_hash_bank_is_the_rtl_fold_and_moves_only_the_bank(seed):
+    """mc_addr_mapper g_hash: bank[i] ^= row[i] ^ row[i + BW] ^ seed[i] (BW 3, RW 13: no clamp)."""
+    for row, bank, col in [(0, 0, 0), (0b1010110, 3, 0x155), (0x1FFF, 7, 0x3FF), (0x0808, 5, 1)]:
+        addr = ((((row << 3) | bank) << 10) | col) << 1
+        r2, b2, c2 = _rbc(cm.hash_bank(addr, seed))
+        want = bank
+        for i in range(3):
+            want ^= (((row >> i) ^ (row >> (i + 3)) ^ (seed >> i)) & 1) << i
+        assert (r2, b2, c2) == (row, want, col)
+        assert cm.hash_bank(cm.hash_bank(addr, seed), seed) == addr    # an XOR: its own inverse
+
+
+def test_write_trace_hash_off_is_the_trace_before(tmp_path):
+    sc = cm.Scenario("row_thrash_bl8", "row_thrash", burst_len=8, txn_count=8, threads=4)
+    w, _ = cm.injector_walks(sc)
+    a, b, h = tmp_path / "a", tmp_path / "b", tmp_path / "h"
+    cm.write_trace(str(a), [cm.interleave_bursts(w, 8, "ST")])
+    cm.write_trace(str(b), [cm.interleave_bursts(w, 8, "ST")], hash_seed=None)
+    cm.write_trace(str(h), [cm.interleave_bursts(w, 8, "ST")], hash_seed=0)
+    assert a.read_text() == b.read_text() != h.read_text()
+
+
+def test_evict_stream_pairs_a_refill_with_its_victim_in_the_same_bank_and_gaps(tmp_path):
+    sc = cm.Scenario("e", "evict", burst_len=8, txn_count=3, param=1.0, victim_off=128 * 1024, gap=24)
+    items = list(cm.evict_stream(sc))
+    assert [op for op, _ in items] == (["LD"] * 8 + ["ST"] * 8 + ["GAP"]) * 3
+    fill, victim = items[0][1], items[8][1]
+    (rf, bf, cf), (rv, bv, cv) = _rbc(fill), _rbc(victim)
+    assert bf == bv and rf != rv and cf == cv                 # same bank, another row: the conflict basalt sees
+    assert _rbc(cm.hash_bank(victim, 0))[1] != _rbc(cm.hash_bank(fill, 0))[1]   # the hash moves it
+    path = tmp_path / "e.trace"
+    n = cm.write_trace(str(path), [cm.evict_stream(sc)])
+    ticks = [int(ln.split()[0]) for ln in path.read_text().splitlines()]
+    assert n == 3 * 16 and ticks[16] - ticks[15] == 1 + 24   # the gap: idle ticks after each miss
+    clean = list(cm.evict_stream(cm.Scenario("c", "evict", burst_len=8, txn_count=64, param=0.0)))
+    assert {op for op, _ in clean} == {"LD"}
+
+
+def test_placed_cells_keep_the_walk_and_move_the_base():
+    hand = next(s for s in cm.WINDOWS if s.name == "row_thrash_bl8")
+    w0, _ = cm.injector_walks(hand)
+    assert cm.injector_walks(cm.Scenario(**{**hand.__dict__, "place_seed": 0}))[0] == w0
+    p1 = next(s for s in cm.PLACED if s.name == "row_thrash_bl8_p1")
+    w1, r1 = cm.injector_walks(p1)
+    assert w1 == r1 and w1 == cm.injector_walks(p1)[0]       # deterministic, shared walk stays shared
+    for a, b in zip(w0, w1):
+        delta = (b[0] - a[0]) % cm.GEOM.device_bytes
+        assert delta % cm.GEOM.page_bytes == 0                # page-aligned: the in-page walk is kept
+        assert all((y - x) % cm.GEOM.device_bytes == delta for x, y in zip(a, b))
+    assert len({_rbc(b[0])[1] for b in w1}) > 1               # not all in one bank
+    mixed = next(s for s in cm.PLACED if s.name == "mixed_bl8_p1")
+    mw, mr = cm.injector_walks(mixed)
+    assert [x[0] for x in mw] != [x[0] for x in mr]           # each direction's injectors placed on their own
+
+
+def test_with_hash_names_and_orders_the_variants():
+    base = cm.CONFIGS["granite_sku100"]
+    off, on = cm.with_hash(base, "both", 5)
+    assert off is base and (on.name, on.hash_en, on.hash_seed) == ("granite_sku100_h5", True, 5)
+    assert cm.with_hash(base, "off", 0) == [base]
