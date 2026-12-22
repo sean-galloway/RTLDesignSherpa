@@ -77,6 +77,7 @@ module mc_cmd_arb_bank_pair
         logic [COL_WIDTH-1:0] maint_col_i;
         logic [MAINT_EXTRA_WIDTH-1:0] maint_extra_i;
         logic maint_busy_i;
+        logic maint_hold_i;   // memory-controllers ISSUE-023
         logic [NUM_RANKS-1:0][NUM_BANKS-1:0] bank_act_ready_i;
         logic [NUM_RANKS-1:0][NUM_BANKS-1:0] bank_rdwr_ready_i;
         logic [NUM_RANKS-1:0][NUM_BANKS-1:0] bank_pre_ready_i;
@@ -190,6 +191,7 @@ module mc_cmd_arb_bank_pair
         .maint_col_i(w_in.maint_col_i),
         .maint_extra_i(w_in.maint_extra_i),
         .maint_busy_i(w_in.maint_busy_i),
+        .maint_hold_i(w_in.maint_hold_i),
         .bank_act_ready_i(w_in.bank_act_ready_i),
         .bank_rdwr_ready_i(w_in.bank_rdwr_ready_i),
         .bank_pre_ready_i(w_in.bank_pre_ready_i),
@@ -298,6 +300,7 @@ module mc_cmd_arb_bank_pair
         .maint_col_i(w_in.maint_col_i),
         .maint_extra_i(w_in.maint_extra_i),
         .maint_busy_i(w_in.maint_busy_i),
+        .maint_hold_i(w_in.maint_hold_i),
         .bank_act_ready_i(w_in.bank_act_ready_i),
         .bank_rdwr_ready_i(w_in.bank_rdwr_ready_i),
         .bank_pre_ready_i(w_in.bank_pre_ready_i),

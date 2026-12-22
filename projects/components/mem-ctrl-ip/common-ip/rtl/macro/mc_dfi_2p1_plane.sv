@@ -105,6 +105,9 @@ module mc_dfi_2p1_plane
     // rddata_en window width (DQ-bus occupancy of one read). Defaults to
     // BL_WORDS (legacy); set separately when the DRAM beat != device word.
     parameter int RD_EN_CYC = BL_WORDS,
+    // LPDDR2 DQ-calibration capture and the MRR's enable window (the cores pass
+    // HAS_LPDDR2)
+    parameter int HAS_CAL_CAPTURE = 1,
     // DUAL_ISSUE (pumice TASK-047): the command word carries the scheduler's
     // row lane in its top bits; mc_dfi_cmd_path drives it on row_phase_i.
     parameter bit DUAL_ISSUE = 1'b0,
@@ -199,6 +202,7 @@ module mc_dfi_2p1_plane
 
     // ---- fire strobes ----
     logic               w_wr_fire, w_rd_fire, w_rd_op_ready;
+    logic               w_mrr_fire;
     logic               w_wr_staged, w_wr_accept;
     logic [RKW-1:0]     w_fire_rank;
 
@@ -327,6 +331,7 @@ module mc_dfi_2p1_plane
         .dfi_odt_o         (dfi_odt_o),
         .wr_fire_o         (w_wr_fire),
         .rd_fire_o         (w_rd_fire),
+        .mrr_fire_o        (w_mrr_fire),
         .fire_rank_o       (w_fire_rank),
         .rd_op_ready_i     (w_rd_op_ready),
         .wr_op_ready_i     (w_wr_staged),
@@ -366,7 +371,8 @@ module mc_dfi_2p1_plane
         .DFI_VALID_WIDTH(DFI_VALID_WIDTH),
         .BL_WORDS       (BL_WORDS),
         .EN_CYC         (RD_EN_CYC),
-        .MAX_OUTSTANDING(RD_MAX_OUTSTANDING)
+        .MAX_OUTSTANDING(RD_MAX_OUTSTANDING),
+        .HAS_CAL_CAPTURE(HAS_CAL_CAPTURE)
     ) u_rd (
         .dfi_clk           (dfi_clk),
         .dfi_rstn          (dfi_rstn),
@@ -384,6 +390,7 @@ module mc_dfi_2p1_plane
         .rd_dbi_en_i       (1'b0),
         .dfi_rddata_dbi_i  ('0),
         .rd_dbi_o          (),
+        .mrr_fire_i        (w_mrr_fire && (HAS_CAL_CAPTURE != 0)),
         .cal_expect_i      (cal_expect_i),
         .cal_data_o        (cal_data_o),
         .cal_valid_o       (cal_valid_o),

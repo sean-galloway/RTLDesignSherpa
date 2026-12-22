@@ -66,6 +66,10 @@ module mc_lpddr2_dq_cal
 
     // ----- status -----------------------------------------------------------
     output logic                      cal_busy_o,
+    // cal_busy_o, and after a timeout or abort until an MRR's data can no
+    // longer return: demand must stay off the bus (a late beat would be taken
+    // for a read's) and no other maintenance may start
+    output logic                      cal_quiet_o,
     output logic                      cal_done_o,     // sticky
     output logic                      cal_err_o       // sticky
 );
@@ -201,6 +205,23 @@ module mc_lpddr2_dq_cal
     end)
 
     //=========================================================================
+    // The MRR in flight (memory-controllers BUG-021 review): from its grant to
+    // its first beat, or MRR_FLIGHT cycles when none comes. The wait covers the
+    // command release delay, t_rddata_en (31 at most) and the PHY's read path,
+    // and does not depend on t_readout_i, which resets to 0.
+    //=========================================================================
+    localparam logic [6:0] MRR_FLIGHT = 7'd96;
+    logic [6:0] r_flight;
+    logic       w_in_flight;
+    assign w_in_flight = (r_flight != 7'd0);
+    `ALWAYS_FF_RST(mc_clk, mc_rst_n,
+        if (`RST_ASSERTED(mc_rst_n))      r_flight <= 7'd0;
+        else if (cmd_req_o && cmd_grant_i) r_flight <= MRR_FLIGHT;
+        else if (cal_data_valid_i)        r_flight <= 7'd0;
+        else if (w_in_flight)             r_flight <= r_flight - 7'd1;
+    )
+
+    //=========================================================================
     // Output assignment
     //=========================================================================
     assign cmd_op_o   = OP_MRS;
@@ -213,7 +234,7 @@ module mc_lpddr2_dq_cal
         cal_expect_o= 1'b0;
         unique case (r_state)
             CAL_WAIT_GRANT32: begin
-                cmd_req_o = 1'b1;
+                cmd_req_o = !w_in_flight;   // the last MRR's data first
                 cmd_row_o = mrr_row(MR32_INDEX[5:0]);
             end
             CAL_PULSE_EXPECT32: begin
@@ -221,7 +242,7 @@ module mc_lpddr2_dq_cal
                 cmd_row_o    = mrr_row(MR32_INDEX[5:0]);
             end
             CAL_WAIT_GRANT40: begin
-                cmd_req_o = 1'b1;
+                cmd_req_o = !w_in_flight;   // the last MRR's data first
                 cmd_row_o = mrr_row(MR40_INDEX[5:0]);
             end
             CAL_PULSE_EXPECT40: begin
@@ -233,6 +254,7 @@ module mc_lpddr2_dq_cal
     end
 
     assign cal_busy_o    = (r_state != CAL_IDLE);
+    assign cal_quiet_o   = (r_state != CAL_IDLE) || w_in_flight;
     assign cal_done_o    = r_done;
     assign cal_err_o     = r_err;
     assign mrr32_data_o  = r_mrr32_data;

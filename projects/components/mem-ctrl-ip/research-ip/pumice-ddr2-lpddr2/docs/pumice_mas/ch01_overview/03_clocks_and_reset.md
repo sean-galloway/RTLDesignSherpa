@@ -109,8 +109,9 @@ On power-on:
    issuing demand commands and the refresh controller is enabled. A runtime
    restart (`CTRL.init_force_restart`) re-runs the chain; with
    `RESTART_QUIESCE` built and `CTRL.restart_quiesce_en` set it first drains
-   in-flight reads and writes and closes every bank. Without it a restart
-   with a row open loses writes (memory-controllers BUG-018, open).
+   in-flight reads and writes and closes every bank. Without it, restart only an idle
+   controller: no transaction in flight and every row closed
+   ([§5.1](../ch05_programming/01_initialization.md)).
 
 Because the CSR block and the scheduler share `aclk`, no inter-clock handshake
 gates step 2; software only needs both resets released and the register bus

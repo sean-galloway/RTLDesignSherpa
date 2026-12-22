@@ -3,7 +3,7 @@
 > Filed 2026-12-17, found writing the 2026-12-17 three-way comparison.
 
 **Priority:** P3 -- bandwidth unchanged; latency is the only measure that moved.
-**Status:** open
+**Status:** closed (documented, 2026-12-21)
 **Owner:** Micro Architect (decision)
 
 ## Observation
@@ -57,3 +57,12 @@ doc. Pumice keeps the record store and its ~192-cycle loaded latency. The
 hypothesis (the wait moved inside the handshake boundary) and both checks
 (measure from AR valid; an admission cap) are untested. The decision stays
 with the Micro Architect, for pumice.
+
+## Ruling 2026-12-21 (Micro Architect): document it in the performance guide
+
+Written up as "Read latency under load" in chapter 8 of the DDR2
+Characterization Guide v1.01, from the current board CSVs (pumice `sku75b20`,
+granite `sku75celltune`). Pumice's mean grows almost in step with burst length
+at flat bandwidth (100 / 183 / 349 cycles at four / eight / sixteen beats),
+which supports queueing as the cause. The share explained by the AR-handshake
+boundary is still unmeasured, and the guide says so. No RTL change.

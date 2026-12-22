@@ -5,7 +5,7 @@
 
 **Priority:** P2 -- a reset value; no defect, a measured performance cost to any
 cache client under the default map.
-**Status:** open
+**Status:** closed (no action, 2026-12-21)
 **Owner:** memory-controllers (decision); basalt supplies the evidence
 
 ## What was seen
@@ -56,3 +56,11 @@ Until decided, the basalt Genesys2 rig writes `hash_en` 1 itself at init
 
 A task on gabbro (and granite) to change the reset value with its char
 re-run, or a recorded no-action (clients set the CSR).
+
+## Ruling 2026-12-21 (Micro Architect): the reset stays 0
+
+"On if it is used the majority of the time, but mostly a don't care." It is not
+used the majority of the time: only basalt's Genesys2 rig sets it
+(`gabbro_cfgs.py` RIG_DEFAULT). Every other host, characterization flow and test
+runs with 0, and their reference numbers are for that map. No RTL change; a
+cache client sets the CSR, as basalt does.

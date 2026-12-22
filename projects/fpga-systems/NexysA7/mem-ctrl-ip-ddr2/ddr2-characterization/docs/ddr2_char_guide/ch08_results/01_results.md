@@ -114,8 +114,9 @@ profile and charts these multiples.
   priority, granite's worst simulated write wait rises from about 340-480
   cycles to 600-2,100.
 - **Read latency.** Granite's sequential reads average 58 cycles from AR to
-  first data. Pumice keeps the record store's longer latency (about 192 on
-  the log2 estimate; memory-controllers ISSUE-024).
+  first data, pumice's 183, at the same bandwidth. See
+  "Read latency under load" below before choosing pumice for a
+  latency-sensitive master.
 - **At 100 MHz** granite was re-measured too (`sku100celltune`, 285 cells, 0
   mismatched): 1.24x LiteDRAM write / 1.20x read on `every`, 1.98x / 2.48x
   on `windows`, 3.50x / 3.39x on `half_threads`, 1.93x on `concurrent`.
@@ -124,6 +125,52 @@ profile and charts these multiples.
   Pumice has no 100 MHz board point, so the two cannot be compared there.
 - **Formal.** The end-of-updates formal pass over these builds has not
   been run yet.
+
+### Read latency under load
+
+Pumice's record store trades read latency for scheduling. With one read
+stream running flat out, its mean latency is 1.9 to 5.3 times granite's at the
+same bandwidth. The table gives AR handshake to first read beat, in 75 MHz
+controller cycles, on the `defaults` configuration (pumice `sku75b20`, granite
+`sku75celltune`):
+
+| Cell | Read MB/s, pumice / granite | Pumice mean (min-max) | Granite mean (min-max) |
+|---|---|---|---|
+| `every` / `incremental_bl4` | 579 / 580 | 100 (28-119) | 49 (23-75) |
+| `every` / `incremental_bl8` | 578 / 580 | 183 (28-199) | 58 (23-82) |
+| `every` / `incremental_bl16` | 578 / 580 | 349 (28-359) | 74 (23-98) |
+| `every` / `col_major_bl8` | 386 / 390 | 270 (28-282) | 69 (23-87) |
+| `every` / `col_major_bl16` | 465 / 468 | 434 (28-442) | 82 (23-97) |
+| `half_gap` / `half_pair_gap0`, one thread each way | 279 / 281 | 30 (28-49) | 30 (23-42) |
+| `half_threads` / `half_pair_thr4`, four threads | 288 / 287 | 38 (28-61) | 47 (23-83) |
+
+: Read latency under load, pumice and granite, 75 MHz
+
+How to read it:
+
+- **The controller is not slower at fetching.** The minimum is 28 cycles
+  against 23, and when reads and writes share the bus at half rate the means
+  are equal at one thread and lower on pumice at four.
+- **The extra time is queueing.** Pumice's mean grows almost in step with the
+  burst length while the bandwidth stays flat, which is how a queue holding a
+  fixed number of transactions behaves. A record is a whole AXI transaction,
+  where an entry in granite's store is one DRAM burst, so pumice accepts more
+  read data before it stops taking addresses.
+- **Part of the gap may be where the clock starts.** The histogram starts at
+  the AR handshake. Time a master spends holding `arvalid` before that is not
+  counted, and granite probably makes a master wait there sooner. How much of the gap
+  this explains has not been measured.
+
+What to do with it:
+
+- Bandwidth-bound masters: no action, the bandwidth is the same.
+- Latency-sensitive masters on pumice: limit the reads the master keeps
+  outstanding, or use shorter bursts. The four-beat cell has the lowest loaded
+  latency at full bandwidth. A limit in the master is untested here.
+- If loaded read latency decides the choice, use granite.
+
+The Micro Architect ruled on 2026-12-21 that this is documented behavior, not
+a defect (memory-controllers ISSUE-024).
 
 ### How the comparison got here (history)
 

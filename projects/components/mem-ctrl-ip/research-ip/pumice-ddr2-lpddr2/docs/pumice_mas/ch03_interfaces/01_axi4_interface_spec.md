@@ -162,9 +162,9 @@ commands fire between init commands), so traffic issued before
 `STATUS.init_done` (or the `init_done_o` port) completes after it
 (`dv/tests/top/test_pumice_init_demand_gate.py`). Software must still stop
 traffic, and let every row close, before a `CTRL.init_force_restart` unless
-the build has `RESTART_QUIESCE` and `CTRL.restart_quiesce_en` is set: a
-non-quiescing restart with a row open loses writes (memory-controllers
-BUG-018, open; [§5.1](../ch05_programming/01_initialization.md)).
+the build has `RESTART_QUIESCE` and `CTRL.restart_quiesce_en` is set: a restart is
+allowed only when the controller is idle
+([§5.1](../ch05_programming/01_initialization.md)).
 
 ## Other Ports on the Same Face
 

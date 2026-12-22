@@ -121,7 +121,7 @@ init (until init_done) > refresh (request or drain) > maintenance (training) > d
 | # | Term | Contract |
 |---|---|---|
 | 1 | Request payload | `maint_req_i`, `maint_op_i`, `maint_bank_i`, `maint_row_i`, `maint_extra_i` (MRR), `maint_col_i` tied 0. The granted op passes verbatim to the command word; the pick core never re-encodes it |
-| 2 | Grant safety (`w_maint_safe`) | Every bank ready for an ACT (`w_all_act_ready`: no row open, no bank timer running), no refresh recovery (`!w_rfc_busy`) and no ZQ hold (`mc_cmd_arb_bank.sv:1612-1619`). `maint_busy_i` is not a term (memory-controllers BUG-015, 2026-12-17: the DQ calibration is its own source of it, so with the term it was never granted). The override re-checks `maint_req_i` as it fires (`:1908`), so a request withdrawn by `cal_abort` does not fire |
+| 2 | Grant safety (`w_maint_safe`) | Every bank ready for an ACT (`w_all_act_ready`: no row open, no bank timer running), no refresh recovery (`!w_rfc_busy`), no ZQ hold, and the JESD209-2F column-to-MRR spacing after the last RD or WR (`w_maint_col_ok`, memory-controllers BUG-019, 2026-12-21; 24 cycles after a RD, which also covers the RD-to-MRW spacing of a ZQ command). `maint_busy_i` is not a term (memory-controllers BUG-015, 2026-12-17: the DQ calibration is its own source of it, so with the term it was never granted). The override re-checks `maint_req_i` as it fires (`:1908`), so a request withdrawn by `cal_abort` does not fire |
 | 3 | Priority | Taken only with `init_done` high and no refresh request or drain; it never pre-empts either |
 | 4 | Grant return | `maint_grant_o` is the fire of the override with kind `OK_MAINT`, so grant and issue cannot diverge |
 | 5 | Post-grant hold | While `maint_busy_i` (`cal_busy`) is high, no demand ACT or column fires and the row lane is held |
@@ -129,9 +129,11 @@ init (until init_done) > refresh (request or drain) > maintenance (training) > d
 
 : Table 4.5.2: Maintenance arbitration contract
 
-A maintenance grant waits for every bank to close but does nothing to close
-them, and refresh is not held off during a ZQ hold or a DQ-calibration
-sequence; both are open as memory-controllers ISSUE-023.
+Since 2026-12-21 (memory-controllers ISSUE-023) a maintenance request blocks
+demand to every bank and closes the open rows, as an all-bank refresh does.
+`maint_hold_i` (the ZQ hold) blocks every command, refresh included; two cycles
+behind each grant are blocked as well, covering the hold's registers. `cal_busy`
+stays high after a timeout or an abort until the MRR's data can no longer return.
 
 ## Contract: CSR map additions
 

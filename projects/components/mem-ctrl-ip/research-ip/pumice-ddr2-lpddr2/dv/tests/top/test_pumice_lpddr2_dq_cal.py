@@ -23,6 +23,8 @@ Built with HAS_LPDDR2 1 (pumice_top's default), memtype LPDDR2, BANK_PICK
   read across every bank; every transaction completes with the right data.
 * ``cal_zq``      -- periodic LPDDR2 ZQ beside repeated calibrations and
   traffic, with the maintenance-port contract checked every cycle.
+* ``cal_wtr``     -- BUG-019: a calibration started right behind a write waits out
+  tWTR before its MRR, however soon the banks close.
 * ``cal_strobe``  -- BUG-017: byte-strobed CAL_CTRL writes act on the value
   written (a ZQ-enable write neither starts nor aborts; cal_start 1 starts
   one that completes; cal_abort 1 aborts; both read 0).
@@ -74,7 +76,7 @@ async def cocotb_test_pumice_lpddr2_dq_cal(dut):
 
 _LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL") or "FUNC").upper()
 _GATE = ["cal_traffic", "cal_strobe"]
-_FUNC = _GATE + ["cal_idle", "cal_zq"]
+_FUNC = _GATE + ["cal_idle", "cal_zq", "cal_wtr", "zq_ref", "cal_drain"]
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_LEVEL, _FUNC)
 
 

@@ -132,7 +132,9 @@ core holds demand while `init_done` is low on every build (memory-controllers
 BUG-016, 2026-12-17), but on this immediate form nothing closes the open
 banks first, and the chain's PRE-all closes the DRAM rows without clearing
 the core's bank image, so a restart with a row open loses
-writes (memory-controllers BUG-018, open).
+writes (memory-controllers BUG-018). The contract (Micro Architect,
+2026-12-21) is therefore to restart only when idle: no transaction in flight
+and every row closed.
 
 With `RESTART_QUIESCE = 1` and the runtime enable high (memory-controllers
 MC-041, pumice parity with scoria TASK-012), the edge drops `init_done_o` the

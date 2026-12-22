@@ -56,10 +56,8 @@ the working window. The FSM here just runs the sequence:
    (memory-controllers BUG-015, fixed 2026-12-17). The override re-checks
    `maint_req_i` as it fires (`:1908`), so a request withdrawn by
    `cal_abort_i` after the override was decided does not fire. The grant
-   rule does not by itself wait for outstanding read data or the JESD209-2F
-   MRR spacing after a column (RD to MRR at least BL/2, WR to MRR at least
-   WL+1+BL/2+tWTR); the per-entry arbiter's maintenance grant also checked
-   the pick pipeline and its guard windows (`mc_cmd_arb_frfcfs.sv:2291-2294`).
+   also waits for the spacing from the last column (`w_maint_col_ok`; see
+   Timing / Behavior below).
    The training plane gives the maintenance port to one requester at a time,
    so this FUB's MRR never interleaves with a ZQ command (see
    [ch02/05](../ch02_macros/05_training_plane_macro.md)).
@@ -154,6 +152,7 @@ fresh.
 | `mrr32_valid_o`  | out       | 1                | MR32 capture is fresh                           |
 | `mrr40_valid_o`  | out       | 1                | MR40 capture is fresh                           |
 | `cal_busy_o`     | out       | 1                | FSM not in IDLE                                 |
+| `cal_quiet_o`    | out       | 1                | `cal_busy_o`, or an MRR's data may still return |
 | `cal_done_o`     | out       | 1                | sticky — sequence finished (either outcome)     |
 | `cal_err_o`      | out       | 1                | sticky — a readout timed out                    |
 
@@ -165,12 +164,22 @@ coverage: `t_readout_i = 0` makes the wait-data states time out on the first
 cycle without data, so programming zero buys an immediate error rather than
 an infinite wait (worth knowing before bumping the timeout down).
 
-The capture is safe only if no demand read is still returning when the MRR
-data lands: the aligner arms on `cal_expect` and captures the first valid
-beat after it (`common-ip/rtl/fub/mc_dfi_rd_aligner.sv:179-194`). The
-per-entry arbiter's grant rule provided that; `mc_cmd_arb_bank`'s
-`w_maint_safe` does not check the read return (its read-return gate,
-`REF_WAIT_RD_RETURN`, applies to refresh only and defaults off). See
+A demand read may still be returning when the MRR is granted. The aligner arms
+on `cal_expect` and captures the first valid beat once no demand read is
+outstanding in it: commands and return data are both in order, so every beat
+before that belongs to a demand read. The MRR itself is granted only after the
+JESD209-2F spacing from the last column, BL/2 after a RD and
+WL + 1 + BL/2 + tWTR after a WR (`w_maint_col_ok` in `mc_cmd_arb_bank`). Both
+since 2026-12-21 (memory-controllers BUG-019). The grant in fact waits 24 cycles
+after a RD, the longer spacing the ZQ command (an MRW) needs. The MRR also opens its own
+`dfi_rddata_en` window, `t_rddata_en` after the command, and nothing is captured
+before that window opens (memory-controllers BUG-021).
+
+A timeout or an abort can leave an MRR's data on its way. `cal_quiet_o` stays
+high until the first beat arrives, or for 96 cycles after the grant when none
+comes, and it is what the training plane reports as `cal_busy_o` and uses to
+block demand. A read therefore never meets a late MRR beat, and the next MRR is
+not requested before then. See
 [ch04/05](../ch04_apb_config/05_training_interface_contracts.md).
 
 ## Verification Notes (cocotb test plan)
@@ -189,7 +198,15 @@ an idle controller then traffic (`cal_idle`); a calibration started under
 eight-id traffic across every bank (`cal_traffic`); periodic ZQ beside
 repeated calibrations with the maintenance-port contract checked every cycle
 (`cal_zq`); and byte-strobed `CAL_CTRL` writes acting on the value written,
-including an abort (`cal_strobe`).
+including an abort (`cal_strobe`). `cal_idle` also checks
+that the MRR raises `dfi_rddata_en` (BUG-021); `zq_ref` lets refreshes fall due
+inside a ZQ hold and `cal_drain` bounds the wait for a grant with rows open and
+no refresh due (ISSUE-023). Every cell also checks the ZQ hold on the scheduler
+plane's output, the RD to ZQ spacing, and that no ACT issues while MRR data may
+still return. `cal_wtr` (BUG-019) starts a calibration
+right behind a write under a long tWTR and checks the WR and RD to MRR
+spacing; `common-ip/dv/tests/fub/test_mc_dfi_rd_aligner_cal.py` checks the
+capture behind outstanding reads.
 
 ## Open Questions / Future Work
 
@@ -202,8 +219,9 @@ including an abort (`cal_strobe`).
   the term from `w_maint_safe` (`mc_cmd_arb_bank.sv:1612-1619`) and moves
   the separation of the two maintenance requesters into the training
   plane's port ownership. `CAL_WAIT_GRANT32` still has no timeout of its
-  own: a grant waits for every bank to close, and maintenance does nothing
-  to close them (memory-controllers ISSUE-023).
+  own: the request blocks demand and closes the
+  open rows itself (memory-controllers ISSUE-023, 2026-12-21), so the wait is
+  bounded by the drain and any refresh ahead of it.
 - **Timeout default.** `CAL_TRAIN_TIMING.t_readout` resets to 0, so the
   readout-timeout error path fires immediately (a degenerate default that
   software must reprogram); firmware must program a real window

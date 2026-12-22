@@ -148,8 +148,11 @@ request may take the port only while `zq_busy_o` is low, and a ZQ request
 only outside a DQ calibration
 ([ch02/05](../ch02_macros/05_training_plane_macro.md)). The ZQ request
 reaches the arbiter through the generic `maint_*` slot; the arbiter's
-dedicated `zq_req_i` is tied 0 in pumice (`pumice_core.sv:1276`). Refresh is
-not held off during the hold (memory-controllers ISSUE-023, open).
+dedicated `zq_req_i` is tied 0 in pumice (`pumice_core.sv:1276`). The hold (`zq_busy_o`,
+wired to the arbiter's `maint_hold_i`) blocks every command, refresh included
+(memory-controllers ISSUE-023, 2026-12-21), and the command release line does not
+re-arm its zero-delay path until `CMD_DELAY` cycles after the hold, so the hold is
+not shortened between the pick and the DFI.
 
 MR10 writes are transient commands: they flow through the arbiter
 maintenance path and are never shadowed into the `mc_xddr2_mode_register` FUB, same

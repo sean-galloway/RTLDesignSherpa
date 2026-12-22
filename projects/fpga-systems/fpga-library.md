@@ -43,7 +43,7 @@ Latest revision of every PDF under `projects/fpga-systems/`.
 | [Binary_BCH_UART_Harness_v0.3.pdf](Genesys2/ecc-ip/bch/docs/Binary_BCH_UART_Harness_v0.3.pdf) | v0.3 | 780 KB | `projects/fpga-systems/Genesys2/ecc-ip/bch/docs/` |
 | [Reed_Solomon_Board_Validation_v0.3.pdf](Genesys2/ecc-ip/reed-solomon/docs/Reed_Solomon_Board_Validation_v0.3.pdf) | v0.3 | 993 KB | `projects/fpga-systems/Genesys2/ecc-ip/reed-solomon/docs/` |
 | [Reed_Solomon_UART_Harness_v0.3.pdf](Genesys2/ecc-ip/reed-solomon/docs/Reed_Solomon_UART_Harness_v0.3.pdf) | v0.3 | 934 KB | `projects/fpga-systems/Genesys2/ecc-ip/reed-solomon/docs/` |
-| [DDR2_Characterization_Guide_v1.00.pdf](NexysA7/mem-ctrl-ip-ddr2/docs/DDR2_Characterization_Guide_v1.00.pdf) | v1.00 | 2.0 MB | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/` |
+| [DDR2_Characterization_Guide_v1.01.pdf](NexysA7/mem-ctrl-ip-ddr2/docs/DDR2_Characterization_Guide_v1.01.pdf) | v1.01 | 2.0 MB | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/` |
 | [LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf](NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf) | 2026-12-20 | 1.7 MB | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/` |
 | [Pumice_FPGA_System_v1.2.pdf](NexysA7/mem-ctrl-ip-ddr2/docs/Pumice_FPGA_System_v1.2.pdf) | v1.2 | 1.4 MB | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/` |
 | [CDC_Counter_Display_Guide_v0.92.pdf](NexysA7/misc-ip/cdc_counter_display/docs/CDC_Counter_Display_Guide_v0.92.pdf) | v0.92 | 851 KB | `projects/fpga-systems/NexysA7/misc-ip/cdc_counter_display/docs/` |

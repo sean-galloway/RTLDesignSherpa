@@ -95,11 +95,11 @@ recipe is retired; that field is reserved.
 recovery actions are:
 
 - **Re-init:** a `CTRL.init_force_restart` edge re-runs the init chain with the
-  current CSRs ([§5.1](01_initialization.md)). Stop traffic and let every row
-  close first unless the build has `RESTART_QUIESCE` and
-  `CTRL.restart_quiesce_en` is set: a non-quiescing restart with a row open
-  loses writes (memory-controllers BUG-018, open). It does not
-  clear the record store.
+  current CSRs ([§5.1](01_initialization.md)). Allowed only when
+  the controller is idle, with no transaction in flight and every row closed
+  ([§5.1](01_initialization.md) has the steps), unless the build has
+  `RESTART_QUIESCE` and `CTRL.restart_quiesce_en` is set. It does not clear the
+  record store.
 - **Full reset:** the SoC drives `aresetn` (and `dfi_rstn`). All state,
   including the CSRs, returns to reset; software re-programs and restarts init.
 

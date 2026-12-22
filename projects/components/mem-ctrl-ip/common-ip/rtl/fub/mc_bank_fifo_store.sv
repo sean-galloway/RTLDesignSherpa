@@ -734,6 +734,19 @@ module mc_bank_fifo_store
         end
     end
 
+    // The in-flight beat's tags: reset-free, qualified by r_if_valid (which is
+    // reset). They were loaded in the reset process below without a reset
+    // branch, which holds them through reset: a set and a reset of equal
+    // priority to Vivado (Synth 8-7137, memory-controllers BUG-012).
+    always_ff @(posedge aclk) begin
+        if (w_fetch) begin
+            r_if_blast <= (r_cm_fbeat == BCW'(AXI_BEATS_PER_BURST-1));
+            r_if_slast <= r_wr_last [w_dq_rd_slot];
+            r_if_pos   <= r_wr_pos  [w_dq_rd_slot];
+            r_if_mgpos <= r_wr_mgpos[w_dq_rd_slot];
+        end
+    end
+
     `ALWAYS_FF_RST(aclk, aresetn, begin
         if (`RST_ASSERTED(aresetn)) begin
             r_cm_fbeat  <= '0;
@@ -828,11 +841,7 @@ module mc_bank_fifo_store
             // fetch engine
             r_if_valid <= w_fetch;
             if (w_fetch) begin
-                r_if_blast <= (r_cm_fbeat == BCW'(AXI_BEATS_PER_BURST-1));
-                r_if_slast <= r_wr_last[w_dq_rd_slot];
-                r_if_pos   <= r_wr_pos[w_dq_rd_slot];
                 r_if_mgv   <= MERGE_EN && r_wr_mgv [w_dq_rd_slot];
-                r_if_mgpos <= r_wr_mgpos[w_dq_rd_slot];
                 if (r_cm_fbeat == BCW'(AXI_BEATS_PER_BURST-1)) r_cm_fbeat <= '0;
                 else                                           r_cm_fbeat <= r_cm_fbeat + 1'b1;
             end

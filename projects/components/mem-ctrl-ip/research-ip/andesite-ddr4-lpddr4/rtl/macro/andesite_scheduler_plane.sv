@@ -573,6 +573,7 @@ module andesite_scheduler_plane
         .maint_col_i        (trn_cmd_addr_i[COL_WIDTH-1:0]),
         .maint_extra_i      (trn_cmd_mpc_i),
         .maint_busy_i       (1'b0),
+        .maint_hold_i       (1'b0),
         .init_done_i        (init_done),
         .init_cmd_valid_i   (init_cmd_valid_gated),
         .init_cmd_op_i      (init_cmd_op),

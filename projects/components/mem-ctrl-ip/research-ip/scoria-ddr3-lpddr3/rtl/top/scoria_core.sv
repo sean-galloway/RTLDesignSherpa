@@ -1291,6 +1291,7 @@ module scoria_core
         .maint_col_i        ('0),
         .maint_extra_i      ('0),
         .maint_busy_i       (1'b0),
+        .maint_hold_i       (1'b0),
         .bank_row_active_o  (w_bank_row_active),
         .bank_open_row_o    (w_bank_open_row),
         .busy_o             (),

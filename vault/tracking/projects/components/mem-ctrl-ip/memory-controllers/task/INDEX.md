@@ -1,25 +1,37 @@
 # memory-controllers — task lane
 
-**Next ID: MC-053** — never recycle a number.
+**Next ID: MC-057** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started |
-| [active/](active/) | 2 | in progress right now |
+| [open/](open/) | 9 | accepted, not started |
+| [active/](active/) | 4 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
 | [deferred/](deferred/) | 4 | parked pending a named condition |
 
 ## Active
 
-- **MC-051** -- aplite, the DDR2 budget product: a single-threaded storage plane from
-  granite's FIFO-store composition, LUT reported beside perf. [active/MC-051.md](active/MC-051.md).
-- **MC-052** -- rhyolite, the DDR2 PARE-MS research build: records in per-bank in-order
-  queues plus MS-PARE's miss-entry guard; the four-build A/B on PARE's axes.
-  [active/MC-052.md](active/MC-052.md).
+- **MC-051** -- aplite, the DDR2 budget product (single-threaded storage plane). Active
+  2026-12-18; no step started. Step 0 rescoped 2026-12-21 (Micro Architect) to sizing the
+  per-bank FIFO store; granite baseline 7,982 LUT / 5,715 FF at 75 MHz. [active/MC-051.md](active/MC-051.md).
+- **MC-052** -- rhyolite, the DDR2 PARE-MS research build (record FIFO + MS-PARE guard).
+  Step 0 proposal done 2026-12-18 (dbaa76035, `docs/rhyolite_uarch_proposal.md`);
+  awaiting the Micro Architect's ruling, which now also covers overlap with granite's
+  option A queues. [active/MC-052.md](active/MC-052.md).
+- **MC-053** -- a Ramulator2 model per controller flavor (granite, rhyolite, aplite, pumice) from
+  one shared core, to settle the storage, arbitration and scheduling planes before RTL.
+  Step 1, the `GraniteSKU` split, done 2026-12-21; rhyolite next. [active/MC-053.md](active/MC-053.md).
+- **MC-054** -- settle `ADDR_MAP.hash_en`: the characterization suite has no eviction traffic
+  and hand-places its threads for the unhashed map; add stimulus that can show the hash, then
+  model and both boards. Steps 1-2 (model) started 2026-12-21. [active/MC-054.md](active/MC-054.md).
 
 ## Open
 
+- **MC-055** -- explore row reuse: log PRE-to-ACT interval and activations per row in the
+  model; feeds MC-039 and MC-040. [open/MC-055.md](open/MC-055.md).
+- **MC-056** -- explore an Impulse-style gather window in front of the controller; consumer
+  and price first, no RTL. [open/MC-056.md](open/MC-056.md).
 - **MC-050** -- carry the rank through the record store (pumice), the per-bank FIFO
   store path (granite, gabbro) and BANK_PICK (ISSUE-022 ruling: keep rank, no guard).
   Not started. [open/MC-050.md](open/MC-050.md).
@@ -50,16 +62,6 @@
   A/B the existing `ADDR_MAP.hash_en` fold, then a Rau-style XOR matrix over
   the row bits (Rau, ISCA 1991), against the current `bank_lsb` mapping.
   Characterization option; DDR2 out of scope.
-
-## Active
-
-- **MC-051** -- aplite, the DDR2 budget product (single-threaded storage plane). Active
-  2026-12-18; no step started. Step 0 rescoped 2026-12-21 (Micro Architect) to sizing the
-  per-bank FIFO store; granite baseline 7,982 LUT / 5,715 FF at 75 MHz. [active/MC-051.md](active/MC-051.md).
-- **MC-052** -- rhyolite, the DDR2 PARE-MS research build (record FIFO + MS-PARE guard).
-  Step 0 proposal done 2026-12-18 (dbaa76035, `docs/rhyolite_uarch_proposal.md`);
-  awaiting the Micro Architect's ruling, which now also covers overlap with granite's
-  option A queues. [active/MC-052.md](active/MC-052.md).
 
 ## Deferred
 

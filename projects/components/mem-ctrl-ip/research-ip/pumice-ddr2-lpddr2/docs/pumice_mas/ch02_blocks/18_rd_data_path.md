@@ -149,9 +149,11 @@ window. The word goes out as `rd_data_o = dfi_rddata_i`,
 The PHY return has no backpressure: a word presented while the CDC FIFO is
 full is lost. The sizing above makes that unreachable; a simulation assertion
 and the `err_beat_lost_o` pulse (to `mc_ocelus_plane` as `rd_beat_lost_o`)
-catch a sizing break (`:312-320`). A calibration sideband (`HAS_CAL_CAPTURE`,
-armed by `cal_expect_i`) captures one word for the training plane's DQ
-calibration (`:178-211`).
+catch a sizing break. A calibration sideband (`HAS_CAL_CAPTURE`, armed by
+`cal_expect_i`) captures one word for the training plane's DQ calibration: the
+first after every outstanding demand read has returned and the MRR's window has
+opened. `mrr_fire_i` opens that window on `dfi_rddata_en`; it is not counted as
+a demand read (memory-controllers BUG-019 and BUG-021, 2026-12-21).
 
 ---
 
@@ -164,6 +166,7 @@ calibration (`:178-211`).
 | `dfi_rddata_en_o`   | out | Enable window, all phases                         |
 | `dfi_rddata_i` / `dfi_rddata_valid_i` | in | PHY read data                         |
 | `rd_valid_o` / `rd_ready_i` + `rd_{data,resp,last}_o` | out / in | Captured words into the read CDC FIFO |
+| `mrr_fire_i`        | in  | An MRR went out: open its `dfi_rddata_en` window  |
 | `cal_expect_i` / `cal_data_o` / `cal_valid_o` | in / out | Calibration capture sideband      |
 | `rd_ret_busy_o`     | out | A read is outstanding                             |
 | `err_beat_lost_o`   | out | A word was presented while the FIFO was full      |

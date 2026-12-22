@@ -301,6 +301,7 @@ The Micro Architect's 2026-11-16 ask closed the loop the policy configs had left
 a Ramulator configuration that IS the granite FPGA SKU, not a policy beside
 it. It is the overlay's `GraniteSKU` controller
 (`references/ramulator2/overlay/src/ramulator/controller/impl/granite_sku_controller.cpp`)
+(split into core, scheduler and store on 2026-12-21, below)
 on the `DDR2_GRANITE_SKU100` preset: one command slot per MC cycle with the
 row lane on the odd CK, per-(direction, bank) FIFO heads in the 16-entry
 pools with `BANK_CAP_MIXED`, the pick core's decode / select / rotor /
@@ -1064,3 +1065,28 @@ mismatched): granite / pumice geomean 1.000 on close_page and 0.958 on
 bank_interleave (from 0.340 and 0.774 before the hold), 0.995 over all 285
 cells
 (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`).
+
+## One core, swappable planes (the Micro Architect, 2026-12-21, MC-053)
+
+The model exists to settle decisions before time goes into RTL, and only three
+planes are open to it: **storage, arbitration and scheduling**. The AXI4 and
+DFI planes are decided; they are fixed inputs. So the overlay is one core with
+parts that plug in, not one controller file per product:
+
+- `mc_plane_controller` -- slot clock, bank and rank timers, refresh, page
+  policy, command issue. Shared by every flavor.
+- a scheduler layer derived from it (`bank_pick_controller`).
+- a store object behind `mc_store.h` (`bank_fifo_store`): what is admitted,
+  when it becomes schedulable, which entries are heads.
+
+A new flavor is a new store or scheduler and a short file that joins them.
+Its number means something only beside the others on the same core.
+
+**A change to a shared part must leave the calibrated flavor identical.**
+`references/ramulator2/bin/model_equiv.py` captures every GraniteSKU
+configuration and scenario plus 1,200 random knob sets (all counters, and a
+hash of every slot's decisions), before and after. The split itself: 3,160
+cells, 0 differ. A comparison that reports zero has to be shown to fail: an
+off-by-one in the store's bank cap changed 749 cells, one in the scheduler's
+starvation compare 35. Matching MB/s alone would not do; the board cells take
+too few of the knobs.

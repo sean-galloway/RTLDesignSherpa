@@ -8,7 +8,7 @@
 > Filed 2026-12-17, found writing the 2026-12-17 three-way comparison.
 
 **Priority:** P3 -- one cell, deterministic; no integrity effect.
-**Status:** open
+**Status:** closed (no change, 2026-12-21)
 **Owner:** Micro Architect (decision)
 
 ## Observation
@@ -187,3 +187,35 @@ was measured before the BUG-020 fix and the 128 reset, so it needs
 re-measuring first. Granite's remaining mixed_bl8 gap to pumice (0.926 on
 the board) is a FIFO-store question, tracked in the comparison doc, not
 this issue.
+
+## Re-measured 2026-12-21
+
+RTL perf proxy, 285 cells each, 0 mismatches. Baseline: today's pumice
+(identical to the 12-18 CSV in all 285 cells). Read priority off = the same
+sources with only `BP_RD_PRIO = 0`. CSVs `pumice_char_perf_i25_{base,rp0c0,rp0c16}.csv`.
+No Ramulator2 run: there is no pumice model yet (MC-053 step 4).
+
+| read priority off, with | mean | worst | best | cells < -1% / > +1% | worst write wait, cycles |
+|---|---|---|---|---|---|
+| `wr_batch_max` 0 | 0.00% | -0.16% | +0.36% | 0 / 0 | 630 -> 628 |
+| `wr_batch_max` 16 (its reset) | -0.13% | -26.10% (multigen col_major_bl8) | +20.57% (windows mixed_bl8) | 8 / 3 | 630 -> 2,923 |
+
+- **The 12-17 recommendation no longer holds.** Read priority off with no cap
+  gained up to 19.28% then and gains nothing now. BUG-020's fix and the
+  starve reset of 128 both landed in between; which one did it is not isolated.
+- **The lever left is the batch cap, not read priority.** A cap of 16 takes
+  windows / mixed_bl8 from 698.5 to 842.2 MB/s union (W 274.7 -> 286.6,
+  R 423.8 -> 555.6) and costs concurrent / multigen col_major_bl8 20 to 26%,
+  with write waits up to 4.6x longer.
+- Write waits at one writer against 1 / 2 / 4 readers (12 cells, cap 0): within
+  2 cycles of the baseline. 1:8 not run: the harness has four generators.
+
+**Recommendation (for the Micro Architect):** leave pumice's RTL and resets as
+they are. Take the batch cap to the model first (MC-053 step 4): is there a cap,
+or a condition for applying it, that keeps the mixed_bl8 gain without the
+col_major loss? Only that would justify a runtime mode.
+
+## Ruling 2026-12-21 (Micro Architect): no change
+
+Pumice's RTL and resets stay as they are. The batch-cap question belongs to the
+pumice model (MC-053 step 4).

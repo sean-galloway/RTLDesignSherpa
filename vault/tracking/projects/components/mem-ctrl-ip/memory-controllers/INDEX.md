@@ -15,8 +15,8 @@ states is `git mv`, so an item is in exactly one state by construction.
 
 | Lane | For | Next ID |
 |---|---|---|
-| [task/](task/INDEX.md) | planned work we decided to do | `MC-053` |
-| [bug/](bug/INDEX.md) | defects in the shared `common-ip` RTL, more than one controller | `BUG-021` |
+| [task/](task/INDEX.md) | planned work we decided to do | `MC-057` |
+| [bug/](bug/INDEX.md) | defects in the shared `common-ip` RTL, more than one controller | `BUG-022` |
 | [issue/](issue/INDEX.md) | undiagnosed problems spanning controllers | `ISSUE-026` |
 
 Open on 2026-11-07: ISSUE-001 (the microarchitecture is ASIC-shaped for the

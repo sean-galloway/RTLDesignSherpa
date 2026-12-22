@@ -1,0 +1,80 @@
+#ifndef RAMULATOR_CONTROLLER_IMPL_MC_STORE_H
+#define RAMULATOR_CONTROLLER_IMPL_MC_STORE_H
+
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "ramulator/base/stats.h"
+#include "ramulator/controller/controller_base.h"
+#include "ramulator/dram/device.h"
+
+namespace Ramulator {
+
+// The storage plane of a mem-ctrl-ip controller model (memory-controllers MC-053).
+//
+// A store decides three things: whether a beat the host offers is accepted, when an accepted beat becomes
+// schedulable, and which entry each (direction, bank) pair shows the scheduler as its head. It never picks a
+// command and never reads a timer: those are the scheduler's and the core's (mc_plane_controller.h).
+//
+// The entries live in the controller's own read and write buffers, whose sizes are the store's pools.
+
+// What the scheduler sees of one (direction, bank) pair.
+struct McHead {
+  bool vld = false;
+  ReqBuffer::iterator it;
+  ReqBuffer* buf = nullptr;
+  int cmd = -1;
+  bool is_col = false;
+  bool behind_vld = false;
+  bool behind_same_row = false;
+};
+
+// A pair is 2 * bank + direction, direction 1 = write.
+inline int mc_pair_of(int bank, bool dir) {
+  return 2 * bank + (dir ? 1 : 0);
+}
+
+// The parts of the core a store reads. The references outlive the store: the controller owns both.
+struct McStoreEnv {
+  DRAMDevice& device;
+  ReqBuffer& rd;
+  ReqBuffer& wr;
+  const Clk_t& clk;
+  int slot_ticks;   // CK per main command slot
+  int row_level;    // the Row index in an address vector
+  int num_banks;
+  std::function<bool()> dbg;   // print this tick
+};
+
+class McStore {
+ public:
+  explicit McStore(McStoreEnv env) : m_env(std::move(env)) {
+  }
+  virtual ~McStore() = default;
+
+  // The host offers a beat (its address already mapped). True = accepted, stamped with the clock and `id`.
+  virtual bool offer(Request& req, int64_t id) = 0;
+  // Once per main slot, before the scheduler looks: accepted beats whose latency has passed become visible.
+  virtual void slot_begin() = 0;
+  // Beats accepted and not yet in the buffer.
+  virtual size_t staged(int dir) const = 0;
+  // The heads the scheduler may pick, and the oldest entry of each pair (the same unless the store reorders).
+  virtual void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) = 0;
+  // An entry of `bank` left the buffer this tick (its final column was issued).
+  virtual void note_pop(int dir, int bank) = 0;
+  virtual void register_stats(Stats& stats) = 0;
+
+ protected:
+  McStoreEnv m_env;
+  ReqBuffer& buffer(int dir) {
+    return dir ? m_env.wr : m_env.rd;
+  }
+  int row_of(const Request& r) const {
+    return r.addr_vec[m_env.row_level];
+  }
+};
+
+}  // namespace Ramulator
+
+#endif  // RAMULATOR_CONTROLLER_IMPL_MC_STORE_H

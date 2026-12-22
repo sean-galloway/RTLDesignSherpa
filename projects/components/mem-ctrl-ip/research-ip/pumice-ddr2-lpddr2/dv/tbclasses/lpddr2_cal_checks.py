@@ -26,6 +26,14 @@ CAL_BOUND = 4000          # aclk cycles from cal_start to cal_done
 T_MRR, T_READOUT = 8, 64  # CAL_TRAIN_TIMING
 T_READOUT_LONG = 3000     # holds a calibration busy (no MRR data comes back)
 ZQ_INTERVAL, T_ZQCS = 400, 40
+T_REFI_SHORT = 150
+T_ZQCS_LONG = 200         # zq_ref: longer than T_REFI_SHORT, so a REF falls due inside
+T_REFI_LONG = 8000        # cal_drain: no refresh to close the rows meanwhile
+T_RD_MRW = 22             # RD -> MRW: RL + tDQSCK + BL/2, the largest LPDDR2 set
+T_MRR_FLIGHT = 90         # no ACT this long after an MRR whose data never came
+OP_ACT, OP_MRS = 0x01, 0x0A
+WAIT_BOUND = 200          # cal_drain: request to grant, aclk (tWR + tRP + the drain)
+T_WTR_LONG = 90           # cal_wtr: tWTR held well past a write's tWR + tRP
 
 
 class Geometry:
@@ -82,7 +90,14 @@ class MaintPortWatch:
     no grant without a request; no MRR granted while ZQ holds the bus
     (tZQCS); no ZQ granted once a calibration has issued its first MRR,
     until it ends (a ZQ granted while the calibration still waits for its
-    FIRST grant is legal: nothing of it is on the bus yet)."""
+    FIRST grant is legal: nothing of it is on the bus yet); no MRR inside
+    the last column's data-bus window (BUG-019): tWTR after a WR, tCCD
+    (BL/2) after a RD, as programmed; no command of any kind, REF included,
+    from a ZQ grant to the end of its hold, and none on the plane's output
+    inside t_zq of the MRW leaving there, where the release line may have moved
+    it (memory-controllers ISSUE-023); no ZQ MRW with read data still due; no
+    ACT while an MRR's data may still return (the model returns none, so for
+    T_MRR_FLIGHT cycles)."""
 
     def __init__(self, dut, fails: list) -> None:
         core = dut.u_top.u_core
@@ -90,6 +105,22 @@ class MaintPortWatch:
         tp = core.u_train_plane
         self.zq_gnt, self.lp_gnt = tp.w_zq_grant, tp.w_lp_grant
         self.zq_busy, self.lp_busy = tp.zq_busy_o, tp.w_lp_busy
+        # taken at the pick, where the grant is: the plane's command output is
+        # a fixed number of cycles later
+        gt = core.u_sched_plane.u_global_timers
+        self.evt_wr, self.evt_rd = gt.evt_wr_i, gt.evt_rd_i
+        pick = core.u_sched_plane.g_bank_pick.u_bank_pick
+        self.ref_gnt, self.cmd_v, self.cmd_op = (pick.refresh_grant_o, pick.cmd_valid_o,
+                                                 pick.cmd_op_o)
+        self.ref_req = pick.refresh_req_i
+        self.rd_en = core.dfi_rddata_en_o
+        self.en_cycles = 0        # cycles with any dfi_rddata_en
+        self.max_wait = 0         # longest maintenance request -> grant
+        self.ref_due_in_zq = 0    # holds in which a refresh was waiting
+        self.wire = (core.w_cmd_v, core.w_cmd_rdy, core.w_cmd_op, core.w_cmd_mrr)
+        self.t_wtr = self.t_ccd = self.t_zq = 0
+        self.near_wr = 10**9      # smallest WR -> MRR distance seen
+        self.ref_in_zq = 0
         self.dut, self.fails = dut, fails
         self.grants = self.zq_grants = self.lp_grants = 0
         self._lp_issued = False
@@ -102,9 +133,49 @@ class MaintPortWatch:
 
     async def run(self) -> None:
         cyc = 0
+        last_wr = last_rd = last_mrr = wire_mrw = -10**9
+        wait = 0
+        in_hold = seen_busy = ref_due = False
         while not self._stop:
             await RisingEdge(self.dut.aclk)
             cyc += 1
+            if int(self.evt_wr.value):
+                last_wr = cyc
+            if int(self.evt_rd.value):
+                last_rd = cyc
+            self.en_cycles += int(self.rd_en.value) != 0
+            wait = wait + 1 if int(self.req.value) else 0
+            self.max_wait = max(self.max_wait, wait)
+            # the hold: from the cycle after the ZQ grant until zq_busy falls
+            if in_hold:
+                if int(self.zq_busy.value):
+                    seen_busy = True
+                elif seen_busy:
+                    in_hold = False
+                    self.ref_due_in_zq += ref_due
+            if in_hold:
+                ref_due = ref_due or bool(int(self.ref_req.value))
+                if int(self.cmd_v.value):
+                    self.ref_in_zq += int(self.ref_gnt.value)
+                    self._bad(f"cycle {cyc}: command op {int(self.cmd_op.value):#x} "
+                              f"inside a ZQ hold")
+            cv, cr, cop, cmrr = (int(x.value) for x in self.wire)
+            if cv and cr:
+                if cyc - wire_mrw < self.t_zq:
+                    self._bad(f"cycle {cyc}: command op {cop:#x} on the plane output "
+                              f"{cyc - wire_mrw} cycles after the ZQ MRW (tZQ {self.t_zq})")
+                wire_mrw = cyc if (cop == OP_MRS and not cmrr) else -10**9
+            if (int(self.cmd_v.value) and int(self.cmd_op.value) == OP_ACT
+                    and cyc - last_mrr < T_MRR_FLIGHT):
+                self._bad(f"cycle {cyc}: ACT {cyc - last_mrr} cycles after an MRR whose "
+                          f"data may still return")
+            if int(self.lp_gnt.value):
+                last_mrr = cyc
+            if int(self.zq_gnt.value):
+                if cyc - last_rd < T_RD_MRW:
+                    self._bad(f"cycle {cyc}: ZQ MRW {cyc - last_rd} cycles after a RD "
+                              f"(read data still due, {T_RD_MRW})")
+                in_hold, seen_busy, ref_due = True, False, False
             if not int(self.lp_busy.value):
                 self._lp_issued = False
             if not int(self.gnt.value):
@@ -116,6 +187,13 @@ class MaintPortWatch:
             if int(self.lp_gnt.value):
                 self.lp_grants += 1
                 self._lp_issued = True
+                self.near_wr = min(self.near_wr, cyc - last_wr)
+                if cyc - last_wr < self.t_wtr:
+                    self._bad(f"cycle {cyc}: DQ-cal MRR {cyc - last_wr} cycles after "
+                              f"a WR (tWTR {self.t_wtr})")
+                if cyc - last_rd < self.t_ccd:
+                    self._bad(f"cycle {cyc}: DQ-cal MRR {cyc - last_rd} cycles after "
+                              f"a RD (tCCD {self.t_ccd})")
                 if int(self.zq_busy.value):
                     self._bad(f"cycle {cyc}: DQ-cal MRR granted while ZQ holds "
                               f"the bus (inside tZQCS)")
@@ -222,10 +300,15 @@ async def run_scenario(tb, dut, geo: Geometry, tt: str) -> list:
     await tb.csr_write_field("CAL_TRAIN_TIMING", "t_readout", T_READOUT)
     fails: list = []
     watch = MaintPortWatch(dut, fails)
+    watch.t_wtr = await tb.csr_read_field("TIMINGS_RRD_FAW_WTR_CCD", "tWTR")
+    watch.t_ccd = await tb.csr_read_field("TIMINGS_RRD_FAW_WTR_CCD", "tCCD")
     wt = cocotb.start_soon(watch.run())
 
     if tt == "cal_idle":
         await calibrate(tb, dut, fails, "idle")
+        # BUG-021: no read has run, so every enable is an MRR's
+        if not watch.en_cycles:
+            fails.append("the calibration's MRR raised no dfi_rddata_en")
         await traffic(tb, geo, fails, seed=11, n=48)
     elif tt == "cal_traffic":
         await traffic(tb, geo, fails, seed=21, n=32)          # rows open
@@ -238,9 +321,32 @@ async def run_scenario(tb, dut, geo: Geometry, tt: str) -> list:
         await ct
         await calibrate(tb, dut, fails, "after traffic")
         await traffic(tb, geo, fails, seed=23, n=32)
-    elif tt == "cal_zq":
-        await tb.csr_write_field("CAL_ZQ_TIMING", "t_zqcs", T_ZQCS)
-        await tb.csr_write_field("CAL_ZQ_TIMING", "t_zqcl", T_ZQCS * 2)
+    elif tt == "cal_drain":
+        # ISSUE-023: rows stay open under steady traffic and no refresh is due
+        # for a long time, so maintenance has to close them itself
+        await tb.csr_write_field("TIMINGS_RFC_REFI", "tREFI", T_REFI_LONG)
+        await traffic(tb, geo, fails, seed=61, n=32)
+
+        async def caller():
+            for k in range(6):
+                await idle(dut, 100 + 61 * k)
+                await calibrate(tb, dut, fails, f"drain {k}")
+        ct = cocotb.start_soon(caller())
+        await traffic(tb, geo, fails, seed=62, n=96, rounds=3)
+        await ct
+        await traffic(tb, geo, fails, seed=63, n=32)
+        tb.log.info(f"longest maintenance request -> grant: {watch.max_wait} aclk")
+        if watch.max_wait > WAIT_BOUND:
+            fails.append(f"a maintenance request waited {watch.max_wait} aclk for its "
+                         f"grant (bound {WAIT_BOUND})")
+    elif tt in ("cal_zq", "zq_ref"):
+        t_zqcs = T_ZQCS
+        if tt == "zq_ref":
+            t_zqcs = T_ZQCS_LONG
+            await tb.csr_write_field("TIMINGS_RFC_REFI", "tREFI", T_REFI_SHORT)
+        await tb.csr_write_field("CAL_ZQ_TIMING", "t_zqcs", t_zqcs)
+        watch.t_zq = t_zqcs
+        await tb.csr_write_field("CAL_ZQ_TIMING", "t_zqcl", t_zqcs * 2)
         await tb.csr_write_field("CAL_ZQ_INTERVAL", "VAL", ZQ_INTERVAL)
         await tb.csr_write_field("CAL_CTRL", "zq_en", 1)
         zq0 = await tb.csr_read_field("CAL_STATUS", "zqcs_total")
@@ -259,6 +365,8 @@ async def run_scenario(tb, dut, geo: Geometry, tt: str) -> list:
         zq1 = await tb.csr_read_field("CAL_STATUS", "zqcs_total")
         tb.log.info(f"zqcs_total {zq0} -> {zq1}; grants: maint={watch.grants} "
                     f"zq={watch.zq_grants} lp={watch.lp_grants}; cals={n_cal}")
+        if tt == "zq_ref" and not watch.ref_due_in_zq:
+            fails.append("no refresh fell due inside a ZQ hold: the cell proves nothing")
         if zq1 - zq0 < 2:
             fails.append(f"ZQ did not run beside the calibrations: zqcs_total {zq0} -> {zq1}")
         # one MRR per calibration when MR32's readout times out (the model
@@ -266,12 +374,33 @@ async def run_scenario(tb, dut, geo: Geometry, tt: str) -> list:
         if not n_cal <= watch.lp_grants <= 2 * n_cal:
             fails.append(f"{watch.lp_grants} MRR grants for {n_cal} completed "
                          f"calibrations (expected 1..2 each)")
+    elif tt == "cal_wtr":
+        # BUG-019: the banks close (tWR + tRP) long before this tWTR ends, so
+        # "every bank idle" alone would let the MRR out inside it
+        await tb.csr_write_field("TIMINGS_RRD_FAW_WTR_CCD", "tWTR", T_WTR_LONG)
+        # an idle row stays open on pumice until a refresh closes it: refresh
+        # often, so that some writes have their bank closed inside tWTR
+        await tb.csr_write_field("TIMINGS_RFC_REFI", "tREFI", T_REFI_SHORT)
+        watch.t_wtr = T_WTR_LONG
+        rng = random.Random(51)
+        for k in range(24):
+            a = geo.addr(rng)
+            await tb.axi_master_wr.single_write(a, rng.getrandbits(geo.dw), id=k % 8)
+            await idle(dut, rng.randrange(0, 12))
+            await calibrate(tb, dut, fails, f"after write {k}")
+        tb.log.info(f"closest WR -> MRR: {watch.near_wr} aclk (tWTR {T_WTR_LONG})")
+        if watch.near_wr > T_WTR_LONG + 20:
+            fails.append(f"no MRR came near the tWTR window (closest "
+                         f"{watch.near_wr}): the cell proves nothing")
+        await traffic(tb, geo, fails, seed=52, n=32)
     elif tt == "cal_strobe":
         await _strobe_scenario(tb, dut, geo, fails)
     else:
         raise ValueError(f"Unknown TEST_TYPE: {tt}")
 
     await idle(dut, 20)
+    tb.log.info(f"REF issued inside a ZQ hold: {watch.ref_in_zq} "
+                f"(due in {watch.ref_due_in_zq} holds)")
     watch.stop()
     await wt
     return fails

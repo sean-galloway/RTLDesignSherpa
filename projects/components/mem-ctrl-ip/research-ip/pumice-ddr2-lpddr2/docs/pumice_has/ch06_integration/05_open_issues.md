@@ -133,28 +133,22 @@ and `0xFFFF` tREFI were clean. No tracker item exists and no re-run on the
 record store has been recorded. **Re-run** the soak corner on the current
 bitstream and file it if it reproduces.
 
-### 15. Non-Quiescing Restart With Rows Open
+### 15. Restart Only When Idle (Usage Contract)
 
 A runtime restart on a build without `RESTART_QUIESCE` (the default) with a row
 open loses writes: the init chain's precharge-all closes every DRAM row, but
 the controller's bank image is not updated by it, so after init the pick core
-issues columns to banks it believes open. The quiescing restart is the
-supported path; no board flow restarts at runtime. Tracked as
-memory-controllers BUG-018 (open, 2026-12-17). **Fix** by having init's
-precharges clear the bank image, or force the quiesce whenever a row is open.
-
-### 16. Maintenance Has No Drain; Refresh During Calibration
-
-A maintenance request (LPDDR2 ZQ, DQ calibration) waits until every bank is
-closed but does nothing to close them, so under steady row hits it waits on
-the page policy or idle traffic. Refresh is not held off inside a ZQ hold or
-a DQ-calibration sequence. LPDDR2 only; neither board build compiles it.
-Tracked as memory-controllers ISSUE-023 (open, 2026-12-17). **Decide** whether
-maintenance claims the bus as refresh does, and whether refresh defers to a
-calibration in progress.
+issues columns to banks it believes open. Ruled 2026-12-21 (Micro Architect, memory-controllers BUG-018):
+a restart happens only when the controller is idle, that is, with no
+transaction in flight and every row closed (§3.5). No RTL change. A build with
+`RESTART_QUIESCE` reaches that state in hardware.
 
 ## Resolved or Retired
 
+- **Maintenance drain and refresh in a ZQ hold** (memory-controllers ISSUE-023).
+  A maintenance request waited for a refresh or the page policy to close the
+  rows, and refresh or late demand could issue inside a ZQ hold. Fixed in RTL
+  2026-12-21: maintenance closes the rows itself, and the hold is quiet (§3.9).
 - **LPDDR2 DQ calibration never granted** (memory-controllers BUG-015). The
   BANK_PICK maintenance grant required the training plane's busy low, and the
   DQ calibration raises that busy while it waits for its grant. Fixed in RTL

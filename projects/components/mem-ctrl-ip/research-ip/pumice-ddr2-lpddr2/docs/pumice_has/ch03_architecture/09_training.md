@@ -147,10 +147,10 @@ nothing — memory-controllers BUG-017):
    or ZQ recovery (the pick core's `w_maint_safe`), and the training plane's
    port ownership, which presents the request only outside a ZQ hold. While
    the sequencer is busy its `cal_busy` blocks every demand ACT and column, so
-   no new demand command starts. The grant rule does not itself wait for read
-   data still returning or for the JEDEC MRR spacings after a column
-   (RD→MRR ≥ BL/2, WR→MRR ≥ WL+1+BL/2+tWTR); closing every bank first covers
-   them only in practice (see the pumice MAS, DQ calibration chapter).
+   no new demand command starts. The grant
+   also waits for the JEDEC spacing from the last column: tWTR after a write,
+   and 24 cycles after a read, which covers its data's return
+   (memory-controllers BUG-019, 2026-12-21).
 2. Issue MRR to **MR32** — `OP_MRS` with the MRR flag set, row
    `{MR32_index[5:0], OP=8'h00}` — and pulse `cal_expect` for one cycle, arming
    the DFI-plane read aligner.
@@ -165,7 +165,9 @@ nothing — memory-controllers BUG-017):
    four 32-bit slices each at the default 128-bit geometry).
 
 `cal_abort` (or losing the run condition mid-sequence) returns the FSM to idle;
-abort additionally drops the captured-data valids. The sticky `cal_done` /
+abort additionally drops the captured-data valids. After an abort or a timeout
+`cal_busy` stays high until the MRR's data can no longer return, so a late beat
+is never taken for a read's. The sticky `cal_done` /
 `cal_err` survive both — the next `cal_start` clears them (`CTRL.soft_reset`
 is not wired in pumice) — so a host can
 always distinguish "never ran", "ran and converged", "ran and timed out", and
@@ -228,9 +230,11 @@ The post-grant hold is where BUG-003 discipline matters. Both FUBs drive
 (`cmd_valid_o = w_fire`), so a command the safety terms reject is never pushed
 to the command FIFO. With the record lock, an override such as maintenance is
 decided one cycle ahead in a register and re-checks its live safety at the
-fire. A maintenance grant waits for every bank to close but does nothing to
-close them, and refresh is not held off during a ZQ hold or a DQ-calibration
-sequence (memory-controllers ISSUE-023, open). The detailed terms are in the
+fire. A maintenance request claims the bus as an all-bank refresh does: demand stops,
+the open rows are closed, then the command issues. No command of any kind,
+refresh included, issues from the grant to the end of a ZQ hold; a refresh may
+issue between the two MRRs of a DQ calibration, which JEDEC allows
+(memory-controllers ISSUE-023, 2026-12-21). The detailed terms are in the
 common MAS
 ([chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
 

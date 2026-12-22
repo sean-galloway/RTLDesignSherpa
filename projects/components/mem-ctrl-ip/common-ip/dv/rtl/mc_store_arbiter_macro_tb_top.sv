@@ -485,6 +485,7 @@ module mc_store_arbiter_macro_tb_top
             .maint_col_i        ('0),
             .maint_extra_i      ('0),
             .maint_busy_i       (1'b0),
+            .maint_hold_i       (1'b0),
             .bank_act_ready_i   (w_act_rdy),
             .bank_rdwr_ready_i  (w_rdwr_rdy),
             .bank_pre_ready_i   (w_pre_rdy),

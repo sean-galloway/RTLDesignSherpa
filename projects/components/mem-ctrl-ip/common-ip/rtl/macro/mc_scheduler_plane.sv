@@ -366,6 +366,7 @@ module mc_scheduler_plane
     input  logic [COL_WIDTH-1:0]      maint_col_i,
     input  logic [MAINT_EXTRA_WIDTH-1:0] maint_extra_i,
     input  logic                      maint_busy_i,
+    input  logic                      maint_hold_i,   // no command at all, REF included (BANK_PICK; ISSUE-023)
 
     // ---- CAM per-entry vectors (external) ----
     input  logic [NUM_ENTRIES-1:0]              wr_sch_valid_i,
@@ -1596,6 +1597,7 @@ module mc_scheduler_plane
             .maint_col_i        (maint_col_i),
             .maint_extra_i      (maint_extra_i),
             .maint_busy_i       (maint_busy_i),
+            .maint_hold_i       (maint_hold_i),
             .bank_act_ready_i   (w_bank_act_ready),
             .bank_rdwr_ready_i  (w_bank_rdwr_ready),
             .bank_pre_ready_i   (w_bank_pre_ready),
@@ -1918,6 +1920,7 @@ module mc_scheduler_plane
         .init_done_i    (init_done),
         .fast_rd_en_i   (fast_rd_en_i),
         .fast_rearm_span_i(fast_rearm_span_i),
+        .hold_i         (maint_hold_i),
         .t_rfc_i        (t_rfc_i),
         .t_rcd_i        (t_rcd_i),   .t_rp_i     (t_rp_i),     .t_ras_i   (t_ras_i),
         .t_rc_i         (t_rc_i),    .t_wr_i     (t_wr_i),     .t_rtp_i   (t_rtp_i),

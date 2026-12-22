@@ -447,7 +447,11 @@ class Pumice(Device):
         """Pulse CTRL.init_force_restart: re-run the JEDEC MRS init WITHOUT a
         controller reset, applying freshly-written MRx.VAL while the CSRs are
         preserved (a soft_reset would wipe the CSRs before init could read them).
-        Rising-edge triggered in init_sequencer -> write 1 then 0 to re-arm."""
+        Rising-edge triggered in init_sequencer -> write 1 then 0 to re-arm.
+
+        Only when the controller is IDLE: no transaction in flight and every
+        row closed (memory-controllers BUG-018). After the last response, wait
+        two refresh intervals; a refresh closes every row."""
         self._wr("CTRL", init_force_restart=1)
         self._wr("CTRL", init_force_restart=0)
 

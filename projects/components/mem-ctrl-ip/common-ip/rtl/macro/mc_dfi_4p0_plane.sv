@@ -353,6 +353,7 @@ module mc_dfi_4p0_plane
         .rd_dbi_en_i       (rd_dbi_en_i),
         .dfi_rddata_dbi_i  (dfi_rddata_dbi_i),
         .rd_dbi_o          (w_rd_dbi),
+        .mrr_fire_i        (1'b0),
         .cal_expect_i      (1'b0),
         .cal_data_o        (),
         .cal_valid_o       (),

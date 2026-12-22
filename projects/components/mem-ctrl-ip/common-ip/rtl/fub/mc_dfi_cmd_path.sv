@@ -154,6 +154,7 @@ module mc_dfi_cmd_path
     // ---- fire strobes to the data paths (1-cycle, on accepted command) ----
     output logic                       wr_fire_o,   // WR / WRA issued
     output logic                       rd_fire_o,   // RD / RDA issued
+    output logic                            mrr_fire_o,     // an MRR went out (HAS_MRR; memory-controllers BUG-021)
     input  logic                       rd_op_ready_i, // rd aligner has a free slot
     // A complete write burst is staged on the DFI side (pumice_dfi_cdc token).
     // A WR/WRA is held until then and wr_accept_o pops the token the cycle the
@@ -512,10 +513,12 @@ module mc_dfi_cmd_path
         if (`RST_ASSERTED(dfi_rstn)) begin
             wr_fire_o   <= 1'b0;
             rd_fire_o   <= 1'b0;
+            mrr_fire_o  <= 1'b0;
             fire_rank_o <= '0;
         end else begin
             wr_fire_o   <= w_fire && w_is_wr;
             rd_fire_o   <= w_fire && w_is_rd;
+            mrr_fire_o  <= w_fire && (w_op == OP_MRS) && w_mrr;
             fire_rank_o <= w_rank;
         end
     )

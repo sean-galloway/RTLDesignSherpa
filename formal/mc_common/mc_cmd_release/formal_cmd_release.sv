@@ -58,7 +58,7 @@ module formal_cmd_release #(
     always @(posedge clk) aresetn <= 1'b1;
 
     // ---- free inputs ------------------------------------------------------
-    (* anyseq *)   logic       push_valid, cmd_ready, fast_en, pick_x, pick_y, a2, p2;
+    (* anyseq *)   logic       push_valid, cmd_ready, fast_en, pick_x, pick_y, a2, p2, hold;
     (* anyseq *)   logic [4:0] op;
     (* anyconst *) logic [2:0] c_rcd, c_rp, c_ras, c_rc, c_wr, c_rtp, c_faw, c_rrd, c_wtr, c_rtw,
                                c_ccd, c_ccd_l, c_ccd_s, c_rrd_l, c_rrd_s, c_rp_ap_rd, c_rp_ap_wr, c_rfc_pb;
@@ -94,7 +94,7 @@ module formal_cmd_release #(
         .head_valid_o(head_valid),
         .head_op_i(cmd_data[4:0]), .head_act2_i(cmd_data[6]), .head_pre2_i(cmd_data[5]),
         .push_fast_o(push_fast),
-        .init_done_i(1'b1), .fast_rd_en_i(fast_en), .fast_rearm_span_i(SPAN),
+        .init_done_i(1'b1), .fast_rd_en_i(fast_en), .fast_rearm_span_i(SPAN), .hold_i(hold),
         .t_rfc_i({12'd0, c_rfc}),
         .t_rcd_i({5'd0, c_rcd}), .t_rp_i({5'd0, c_rp}), .t_ras_i({5'd0, c_ras}), .t_rc_i({5'd0, c_rc}),
         .t_wr_i({5'd0, c_wr}), .t_rtp_i({5'd0, c_rtp}), .t_faw_i({5'd0, c_faw}),
@@ -193,11 +193,37 @@ module formal_cmd_release #(
         if (x_op == OP_ZQCS) a_zq: assert (ok({4'd0, c_zqcs}, fgap, dgap));
     end
 
+    // ---- P4: a hold is not shortened on the wire (memory-controllers ISSUE-023) ---
+    // X is a mode register write whose hold rises two cycles after its push (the
+    // training plane's registers) and stays up for h_len cycles counted from
+    // that push; Y is pushed after it falls. With the DFI taking every command,
+    // Y leaves at least h_len after X.
+    reg       h_on = 1'b0, h_done = 1'b0;
+    reg [7:0] h_len = 8'd0;
+    always @(posedge clk) if (aresetn && tx && !ty) begin
+        if (!h_done && !h_on && (cyc == x_fire + 8'd2) && hold) begin h_on <= 1'b1; h_len <= cyc - x_fire; end
+        else if (h_on && hold)  h_len <= cyc - x_fire;
+        else if (h_on)          begin h_on <= 1'b0; h_done <= 1'b1; end
+    end
+    wire h_chk = y_pops && xp && READY1 && h_done && (x_op == OP_MRS);
+    always @(posedge clk) if (aresetn && h_chk) begin
+        a_hold: assert (dgap >= h_len);
+    end
+    // c_hold needs READY1 (h_chk does), so it is reached only in span_ready1_cover;
+    // the seam covers below need !READY1 and are reached only in span_cover.
+    if (READY1) begin : g_cov_hold
+        always @(posedge clk) if (aresetn) begin
+            c_hold: cover (h_chk && x_slow && y_fast);
+        end
+    end
+
     // ---- covers: the seam is reached, and a term is exercised across it ---------
+    if (!READY1) begin : g_cov_seam
     always @(posedge clk) if (aresetn) begin
         c_seam:      cover (chk && !READY1);
         c_seam_act:  cover (chk && !READY1 && xA && yA && (fgap >= e3(c_rc)) && (c_rc >= 3'd5));
         c_seam_wr:   cover (chk && !READY1 && xW && yR && (c_wtr >= 3'd5));
         c_rearm_rd:  cover (chk && !READY1 && xR && yR && (dgap <= 8'(D) + 8'd8));
+    end
     end
 endmodule

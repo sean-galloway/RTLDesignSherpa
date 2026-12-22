@@ -82,7 +82,7 @@ async def cocotb_test_granite_lpddr2_dq_cal(dut):
 
 _LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL") or "FUNC").upper()
 _GATE = ["cal_traffic", "cal_strobe"]
-_FUNC = _GATE + ["cal_zq"]
+_FUNC = _GATE + ["cal_idle", "cal_zq", "cal_wtr", "zq_ref", "cal_drain"]
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_LEVEL, _FUNC)
 
 

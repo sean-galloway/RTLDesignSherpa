@@ -209,10 +209,10 @@ contract checked every cycle, and the `CAL_CTRL` single-pulse writes
   arbiter (`mc_cmd_arb_frfcfs.sv:2291-2294`), keeps the demand block while
   it is high (`:896`, `:1850`), and moves the separation of ZQ and DQ
   calibration into the port ownership above.
-- **Maintenance has no drain of its own (memory-controllers ISSUE-023,
-  open).** A maintenance grant waits for every bank to close but does
-  nothing to close them, and refresh is not held off during a ZQ hold or a
-  DQ-calibration sequence.
+- **Maintenance drain (history, fixed 2026-12-21, memory-controllers
+  ISSUE-023).** A maintenance request used to wait for a refresh or the page
+  policy to close the rows, and a refresh could issue inside a ZQ hold. The
+  arbiter now closes the rows itself and keeps the hold quiet.
 - **Multi-rank ZQ overlap.** Pumice board targets are single-rank, so a
   shared-ZQ-resistor overlap policy is untested; `mc_lpddr2_zq_ctrl` has no
   per-rank loop yet.

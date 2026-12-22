@@ -96,7 +96,8 @@ module mc_training_plane
     logic        w_lp_req, w_lp_grant;
     logic [2:0]  w_lp_bank;
     logic [17:0] w_lp_row;
-    logic        w_lp_busy, w_lp_done, w_lp_err;
+    logic        w_lp_busy, w_lp_quiet, w_lp_done, w_lp_err;
+    wire         _unused_lp_busy = &{1'b0, w_lp_busy};   // cal_quiet_o is the ownership term
     logic        w_lp_expect;
     logic [CAL_DATA_WIDTH-1:0] w_lp_mrr32_data, w_lp_mrr40_data;
     logic        w_lp_mrr32_valid, w_lp_mrr40_valid;
@@ -182,6 +183,7 @@ module mc_training_plane
                 .mrr32_valid_o   (w_lp_mrr32_valid),
                 .mrr40_valid_o   (w_lp_mrr40_valid),
                 .cal_busy_o      (w_lp_busy),
+                .cal_quiet_o     (w_lp_quiet),
                 .cal_done_o      (w_lp_done),
                 .cal_err_o       (w_lp_err)
             );
@@ -190,6 +192,7 @@ module mc_training_plane
             assign w_lp_bank   = 3'd0;
             assign w_lp_row    = 18'd0;
             assign w_lp_busy   = 1'b0;
+            assign w_lp_quiet  = 1'b0;
             assign w_lp_done   = 1'b0;
             assign w_lp_err    = 1'b0;
             assign w_lp_expect = 1'b0;
@@ -210,7 +213,8 @@ module mc_training_plane
     // That wait was also what kept the two requesters apart, so the plane
     // does it here, at the source:
     //   - a ZQ request may take the port only outside a DQ calibration
-    //     (w_lp_busy: CAL_WAIT_GRANT32 .. the MR40 readout);
+    //     (w_lp_quiet: CAL_WAIT_GRANT32 .. the MR40 readout, and
+    //     any MRR data still due after a timeout or abort);
     //   - a DQ-calibration MRR may take the port only outside the ZQ hold
     //     (zq_busy_o: tZQCS / tZQCL after the ZQ MRW);
     //   - ZQ keeps its priority when both are free.
@@ -241,8 +245,8 @@ module mc_training_plane
         end else begin
             r_own_hold <= 1'b0;
             if (!r_own_hold) begin
-                r_own_zq <= w_zq_req && !w_lp_busy;
-                r_own_lp <= !(w_zq_req && !w_lp_busy) && w_lp_req && !zq_busy_o;
+                r_own_zq <= w_zq_req && !w_lp_quiet;
+                r_own_lp <= !(w_zq_req && !w_lp_quiet) && w_lp_req && !zq_busy_o;
             end
         end
     )
@@ -319,7 +323,7 @@ module mc_training_plane
     //=========================================================================
     // Outputs
     //=========================================================================
-    assign cal_busy_o    = zq_busy_o || w_lp_busy;
+    assign cal_busy_o    = zq_busy_o || w_lp_quiet;
     assign cal_done_o    = w_lp_done;
     assign cal_err_o     = w_lp_err;
     assign mrr32_data_o  = w_lp_mrr32_data;

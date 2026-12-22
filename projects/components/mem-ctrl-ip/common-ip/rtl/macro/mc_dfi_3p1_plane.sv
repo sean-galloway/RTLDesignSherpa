@@ -415,6 +415,7 @@ module mc_dfi_3p1_plane
         .rd_dbi_en_i       (1'b0),
         .dfi_rddata_dbi_i  ('0),
         .rd_dbi_o          (),
+        .mrr_fire_i        (1'b0),
         .cal_expect_i      (1'b0),
         .cal_data_o        (),
         .cal_valid_o       (),

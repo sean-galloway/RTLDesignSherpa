@@ -23,7 +23,7 @@
 
 # DDR2/LPDDR2 Characterization — Project Guide
 
-**Version:** 1.00
+**Version:** 1.01
 **Date:** 2026-12-20
 **Purpose:** Operator / developer guide for the Nexys A7 `ddr2-characterization`
 project — how it works, how to build/simulate/program/run it, the harness

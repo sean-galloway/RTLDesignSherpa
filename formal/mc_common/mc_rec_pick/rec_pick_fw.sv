@@ -187,7 +187,7 @@ module rec_pick_fw
         .refresh_bank_i('0), .refresh_grant_o(), .t_rfc_i(16'd2), .t_rfc_pb_i('0),
         .rd_ret_busy_i(1'b0), .zq_req_i(1'b0), .zq_grant_o(), .t_zqcs_i('0),
         .maint_req_i(maint_req_i), .maint_grant_o(), .maint_op_i(OP_NOP), .maint_bank_i('0),
-        .maint_row_i('0), .maint_col_i('0), .maint_extra_i('0), .maint_busy_i(1'b0),
+        .maint_row_i('0), .maint_col_i('0), .maint_extra_i('0), .maint_busy_i(1'b0), .maint_hold_i(1'b0),
         .bank_act_ready_i(act_rdy_i), .bank_rdwr_ready_i(rdwr_rdy_i), .bank_pre_ready_i(pre_rdy_i),
         .bank_act_ready_la_i(act_la_i), .bank_rdwr_ready_la_i(rdwr_la_i), .bank_pre_ready_la_i(pre_la_i),
         .bank_row_active_i(ract_i),

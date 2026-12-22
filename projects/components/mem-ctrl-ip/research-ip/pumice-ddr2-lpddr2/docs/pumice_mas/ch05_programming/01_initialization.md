@@ -110,8 +110,17 @@ quiesce is the software's job. Demand is still held while `init_done` is low
 (BUG-016), but a restart with a row open loses writes: the chain's PRE-all
 closes every DRAM row without clearing the controller's bank image, so after
 init the pick core issues columns to banks it believes open
-(memory-controllers BUG-018, open). Restart a non-quiescing build only when
-no row is open.
+(memory-controllers BUG-018).
+
+The contract (Micro Architect, 2026-12-21): **restart only when the controller
+is idle**, with no transaction in flight and every row closed. No status bit
+reports it, and stopping traffic is not enough, because the last rows stay
+open. On a non-quiescing build, with all-bank refresh enabled:
+
+1. Stop issuing, and wait for every outstanding B and R response.
+2. Wait two refresh intervals (2 x `tREFI`). A refresh precharges every open
+   bank before it issues.
+3. Pulse `CTRL.init_force_restart` and wait for `init_done`.
 
 ## Init Sequence Details
 

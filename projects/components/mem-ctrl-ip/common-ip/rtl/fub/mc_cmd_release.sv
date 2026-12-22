@@ -58,6 +58,7 @@ module mc_cmd_release
     input  logic             init_done_i,
     input  logic             fast_rd_en_i,
     input  logic             fast_rearm_span_i,
+    input  logic             hold_i,            // the pick keeps the bus quiet (LPDDR2 ZQ hold)
     // timing CSRs (MC cycles)
     input  logic [15:0]      t_rfc_i,
     input  logic [7:0]       t_rcd_i, t_rp_i, t_ras_i, t_rc_i, t_wr_i, t_rtp_i, t_faw_i,
@@ -165,6 +166,19 @@ module mc_cmd_release
             // w_arm: the span rule's re-arm (g_span below); 0 unless built and
             // selected, which leaves the idle-run rule exactly as it was
             logic w_arm, w_span_sel;
+            // A ZQ hold is timed at the pick from its MRW's grant, and the MRW
+            // may have left here CMD_DELAY cycles later: a zero-delay command
+            // straight after the hold would shorten it on the wire
+            // (memory-controllers ISSUE-023). No re-arm from the hold until
+            // CMD_DELAY cycles after it.
+            logic [$clog2(CMD_DELAY+1)-1:0] r_hold_tail;
+            logic                           w_hold_blk;
+            `ALWAYS_FF_RST(aclk, aresetn,
+                if (`RST_ASSERTED(aresetn))   r_hold_tail <= '0;
+                else if (hold_i)              r_hold_tail <= $bits(r_hold_tail)'(CMD_DELAY);
+                else if (r_hold_tail != '0)   r_hold_tail <= r_hold_tail - 1'b1;
+            )
+            assign w_hold_blk = hold_i || (r_hold_tail != '0);
             assign w_fast_now   = (r_fast || w_arm) && !(w_cmd_push && is_write_op(push_op_i));
             `ALWAYS_FF_RST(aclk, aresetn,
                 if (`RST_ASSERTED(aresetn)) begin
@@ -181,7 +195,7 @@ module mc_cmd_release
                     // flight beside fast pushes -- the state "the shift is
                     // empty in fast mode" above assumes away, and the one that
                     // let the ORed maturity drop a token (pumice BUG-033).
-                    else if (w_span_sel ? w_arm : (init_done_i && (r_idle >= r_smax) && w_line_empty))
+                    else if (w_span_sel ? w_arm : (init_done_i && (r_idle >= r_smax) && w_line_empty && !w_hold_blk))
                         r_fast <= 1'b1;
                 end
             )
@@ -287,7 +301,7 @@ module mc_cmd_release
                 )
                 assign w_span_sel = fast_rearm_span_i;
                 assign w_arm = w_span_sel && fast_rd_en_i && init_done_i && r_wait_z && !r_pop_d
-                            && !w_cmd_rd_valid && (r_tok_shift == '0);
+                            && !w_cmd_rd_valid && (r_tok_shift == '0) && !w_hold_blk;
             end else begin : g_no_span
                 assign w_span_sel = 1'b0;
                 assign w_arm      = 1'b0;
@@ -296,13 +310,13 @@ module mc_cmd_release
             end
         end else begin : g_no_fast
             assign w_fast_now = 1'b0;
-            wire _unused_fast = &{1'b0, fast_rd_en_i, fast_rearm_span_i, head_op_i, head_act2_i, head_pre2_i,
+            wire _unused_fast = &{1'b0, fast_rd_en_i, fast_rearm_span_i, hold_i, head_op_i, head_act2_i, head_pre2_i,
                                   init_done_i, push_op_i,
                                   t_rfc_i, t_rcd_i, t_rp_i, t_ras_i, t_rc_i, t_wr_i, t_rtp_i, t_faw_i, t_rrd_i, t_wtr_i, t_rtw_i, t_ccd_i, t_ccd_l_i, t_ccd_s_i, t_rrd_l_i, t_rrd_s_i, t_rp_ap_rd_i, t_rp_ap_wr_i, t_rfc_pb_i, t_zqcs_i};
         end
     end else begin : g_cmd_nodelay
         assign w_fast_now   = 1'b0;
-        wire _unused_fast = &{1'b0, fast_rd_en_i, fast_rearm_span_i, head_op_i, head_act2_i, head_pre2_i,
+        wire _unused_fast = &{1'b0, fast_rd_en_i, fast_rearm_span_i, hold_i, head_op_i, head_act2_i, head_pre2_i,
                               init_done_i, push_op_i,
                               t_rfc_i, t_rcd_i, t_rp_i, t_ras_i, t_rc_i, t_wr_i, t_rtp_i, t_faw_i, t_rrd_i, t_wtr_i, t_rtw_i, t_ccd_i, t_ccd_l_i, t_ccd_s_i, t_rrd_l_i, t_rrd_s_i, t_rp_ap_rd_i, t_rp_ap_wr_i, t_rfc_pb_i, t_zqcs_i};
         assign w_tok_in      = 1'b0;

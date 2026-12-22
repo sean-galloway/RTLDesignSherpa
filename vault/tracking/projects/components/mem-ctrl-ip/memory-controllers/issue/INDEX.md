@@ -15,31 +15,20 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 8 | accepted, not started (the ISSUE-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 17 | done (kept for history) |
+| [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
+| [active/](active/) | 1 | in progress right now |
+| [closed/](closed/) | 20 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **ISSUE-023** -- maintenance has no drain of its own; refresh not held off during ZQ /
-  DQ calibration (LPDDR2). [open/ISSUE-023.md](open/ISSUE-023.md).
-- **ISSUE-024** -- record store: loaded read latency about 3x the FIFO store's at the same
-  bandwidth (unloaded floor +4 cycles). Pumice only since granite's 12-18 revert (granite
-  58 cycles again). [open/ISSUE-024.md](open/ISSUE-024.md).
-- **ISSUE-025** -- pumice's read priority is built on (`BP_RD_PRIO`): should it be the runtime
-  `SCHED_POLICY.dir_mode`, reset 0? Re-measure on today's build, then rule. Retitled 12-21, was
-  the `windows` mixed_bl8 gap to record-store granite. [open/ISSUE-025.md](open/ISSUE-025.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block (pumice; granite's FIFO store does not build them).
   [open/ISSUE-021.md](open/ISSUE-021.md).
 - **ISSUE-019** -- board cells swing up to +-16% between runs of one bitstream
   (granite bank_interleave reads, gabbro every/windows/half_burst8).
   [open/ISSUE-019.md](open/ISSUE-019.md).
-- **ISSUE-014** -- proposal from basalt TASK-007: reset `ADDR_MAP.hash_en` to 1. Under the row-major reset
-  map an L2's write-backs land in its fills' bank; the hash cut basalt's dirty-victim read pass 1.801 -> 1.523
-  (256k depth 4) on the Genesys2, no row worse. Owner's decision. [open/ISSUE-014.md](open/ISSUE-014.md).
 - **ISSUE-015** -- mc_cmd_arb_bank `restart` formal: `a_rq_no_dmd` fails at basecase, a timeout PRE fires
   while `init_done` is low (RESTART_QUIESCE, gabbro's). Predates MC-043; ruling needed on which side moves.
   [open/ISSUE-015.md](open/ISSUE-015.md).
@@ -48,10 +37,18 @@ exactly one state by construction rather than by discipline.
 
 ## Active
 
-None.
+- **ISSUE-023** -- LPDDR2 maintenance: ruled 12-21. Nothing issues inside a ZQ hold and a maintenance request
+  closes the rows itself; changed and tested, boards clean;
+  formal held for MC-054. [active/ISSUE-023.md](active/ISSUE-023.md).
 
 ## Closed
 
+- **ISSUE-025** -- should pumice's read priority be a runtime mode, reset 0? CLOSED 2026-12-21, no change
+  (Micro Architect): re-measured, it gains nothing. [closed/ISSUE-025.md](closed/ISSUE-025.md).
+- **ISSUE-024** -- record store: loaded read latency 1.9 to 5.3x granite's at the same bandwidth. CLOSED
+  2026-12-21: documented in the characterization guide v1.01. [closed/ISSUE-024.md](closed/ISSUE-024.md).
+- **ISSUE-014** -- proposal: reset `ADDR_MAP.hash_en` to 1. CLOSED 2026-12-21, stays 0 (Micro Architect):
+  only basalt's rig uses it, and sets the CSR itself. [closed/ISSUE-014.md](closed/ISSUE-014.md).
 - **ISSUE-020** -- DIR_ADAPT: the write-drain term of `w_adapt_go` can undo a starvation turn the next
   cycle (fresh, not stale). Off at reset (`dir_wr_hi` 0); not covered by SERVE. Design question: does the
   drain outrank the starvation bound? CLOSED 2026-12-17 (fix bf0cfbf27; boards, serve_drain to step 34). [closed/ISSUE-020.md](closed/ISSUE-020.md).

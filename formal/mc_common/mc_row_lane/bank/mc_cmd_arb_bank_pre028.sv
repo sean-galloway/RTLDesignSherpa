@@ -291,6 +291,7 @@ module mc_cmd_arb_bank_pre028
     input  logic [COL_WIDTH-1:0]      maint_col_i,
     input  logic [MAINT_EXTRA_WIDTH-1:0] maint_extra_i,
     input  logic                      maint_busy_i,
+    input  logic                      maint_hold_i,
 
     // ---- per-bank readiness: live (fire) and lookahead (decode) ----------
     input  logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 bank_act_ready_i,
@@ -474,11 +475,22 @@ module mc_cmd_arb_bank_pre028
     // REF leaves the RTL row image open on a bank the device closed
     // (MC-003 2026-10-15 / 10-17).
     logic [NUM_BANKS-1:0] w_ref_dmd_block;
+    logic [1:0]           r_maint_gap;
+    logic                 w_maint_quiet;
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++)
-            w_ref_dmd_block[b] = (refresh_req_i || refresh_drain_i)
-                              && (!refresh_kind_i || (BKW'(b) == refresh_bank_i));
+            w_ref_dmd_block[b] = ((refresh_req_i || refresh_drain_i)
+                                  && (!refresh_kind_i || (BKW'(b) == refresh_bank_i)))
+                              || maint_req_i || w_maint_quiet;
     end
+    // memory-controllers ISSUE-023 (2026-12-21), applied here identically: a
+    // maintenance request blocks demand and closes the open rows; no command
+    // from its grant to the end of the hold.
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) r_maint_gap <= 2'b00;
+        else                        r_maint_gap <= {r_maint_gap[0], maint_req_i && maint_grant_o};
+    )
+    assign w_maint_quiet = maint_hold_i || (r_maint_gap != 2'b00);
 
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn))      r_rfc_cnt <= '0;
@@ -1219,12 +1231,15 @@ module mc_cmd_arb_bank_pre028
     assign w_rdret_gate    = REF_WAIT_RD_RETURN && w_rdret_busy;
     logic w_ref_safe, w_refpb_safe, w_maint_safe;
     assign w_ref_safe   = w_all_act_ready && !r_actfire0
-                       && !w_rfc_busy && !w_rdret_gate;
-    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rfc_busy && !w_rdret_gate
+                       && !w_rfc_busy && !w_rdret_gate && !w_maint_quiet;
+    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rfc_busy && !w_rdret_gate && !w_maint_quiet
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
     // Level with the core since the copy was taken: memory-controllers BUG-015,
     // maint_busy_i blocks demand only, never the maintenance grant.
     assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy;
+    // memory-controllers BUG-019 (2026-12-21), applied here identically: the
+    // maintenance port also meets the column-to-MRR spacing.
+    logic w_maint_col_ok;
 
     logic        w_ovr_vld;
     dram_op_e    w_ovr_op;
@@ -1270,7 +1285,13 @@ module mc_cmd_arb_bank_pre028
         end else if (HAS_ZQ && zq_req_i && w_maint_safe) begin
             w_ovr_vld = 1'b1;
             w_ovr_op  = OP_ZQCS;
-        end else if (maint_req_i && w_maint_safe) begin
+        end else if (maint_req_i && w_any_active) begin
+            if (w_rfsh_pre_found) begin
+                w_ovr_vld  = 1'b1;
+                w_ovr_op   = OP_PRE;
+                w_ovr_bank = w_rfsh_pre_bank;
+            end
+        end else if (maint_req_i && w_maint_safe && w_maint_col_ok) begin
             w_ovr_vld  = 1'b1;
             w_ovr_op   = maint_op_i;
             w_ovr_bank = maint_bank_i;
@@ -1303,6 +1324,15 @@ module mc_cmd_arb_bank_pre028
     logic       w_tccd_fwd_ok, w_fire, w_dmd_fire, w_col_fire_now;
     assign w_tccd_fwd_ok  = (r_tccd_fwd == 8'd0);
     assign w_col_fire_now = w_dmd_fire && w_fis_col;
+    // ... and no maintenance command while read data may still return
+    logic [4:0] r_maint_rdq;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn))             r_maint_rdq <= 5'd0;
+        else if (w_col_fire_now && !w_sel_is_wr) r_maint_rdq <= 5'd24;
+        else if (r_maint_rdq != 5'd0)            r_maint_rdq <= r_maint_rdq - 5'd1;
+    )
+    assign w_maint_col_ok = w_tccd_fwd_ok && twtr_ok_i && !r_wrfire0 && !r_actfire0
+                         && (r_maint_rdq == 5'd0);
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn))  r_tccd_fwd <= 8'd0;
         else if (w_col_fire_now)
@@ -1536,7 +1566,7 @@ module mc_cmd_arb_bank_pre028
     assign refresh_grant_o = w_fire && w_ovr_vld && init_done_i
                           && ((w_ovr_op == OP_REF) || (w_ovr_op == OP_REFPB));
     assign zq_grant_o      = w_fire && w_ovr_vld && (w_ovr_op == OP_ZQCS);
-    assign maint_grant_o   = w_fire && w_ovr_vld && maint_req_i
+    assign maint_grant_o   = w_fire && w_ovr_vld && maint_req_i && (w_ovr_op != OP_PRE)
                           && !refresh_req_i && !refresh_drain_i
                           && !(HAS_ZQ && zq_req_i);
 

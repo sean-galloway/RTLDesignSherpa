@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-021** — never recycle a number, even when its item closed.
+**Next ID: BUG-022** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,21 +14,14 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
-| [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 15 | done (kept for history) |
+| [open/](open/) | 2 | accepted, not started (the BUG-000 template is not counted) |
+| [active/](active/) | 2 | in progress right now |
+| [closed/](closed/) | 17 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-019** -- BANK_PICK maintenance grant does not wait for read data in flight or the
-  LPDDR2 MRR spacing (LPDDR2 only). [open/BUG-019.md](open/BUG-019.md).
-- **BUG-018** -- non-quiescing runtime restart with rows open loses writes: init's PRE-all
-  does not clear the bank image. [open/BUG-018.md](open/BUG-018.md).
-- **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 in the gabbro and (since the
-  12-18 revert) granite builds. MC-046 not taken, so the fix is due.
-  [open/BUG-012.md](open/BUG-012.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
@@ -40,10 +33,18 @@ exactly one state by construction rather than by discipline.
 
 ## Active
 
-None.
+- **BUG-021** -- an LPDDR2 MRR never raised `dfi_rddata_en`, and late MRR data after a timeout or abort could
+  reach a read. Fixed 12-21, tests red then green; boards clean; formal held for MC-054. [active/BUG-021.md](active/BUG-021.md).
+- **BUG-019** -- the LPDDR2 DQ-calibration MRR ignored the column spacing and could capture a demand read's
+  beat. Fixed 12-21, tests red then green; boards clean; formal held for MC-054. [active/BUG-019.md](active/BUG-019.md).
 
 ## Closed
 
+- **BUG-012** -- `mc_bank_fifo_store`: 4 Synth 8-7137 (granite, gabbro). CLOSED 2026-12-21 (tags in a
+  clock-only process; 0 in every build, boards clean). [closed/BUG-012.md](closed/BUG-012.md).
+- **BUG-018** -- non-quiescing runtime restart with rows open loses writes. CLOSED 2026-12-21, no RTL change
+  (Micro Architect): a restart is allowed only when idle, every row closed; written into the books.
+  [closed/BUG-018.md](closed/BUG-018.md).
 - **BUG-020** -- DIR_ADAPT starvation could not turn the bus when the waiting direction needed a row
   command first. Starvation now yields the row preference when the starved side is row-only; worst
   write wait 25,620 -> 628 cycles at starve 128. Acts on pumice only (granite builds no DIR_ADAPT

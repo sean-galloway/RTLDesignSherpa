@@ -1270,6 +1270,7 @@ module pumice_core
         .maint_col_i        ('0),
         .maint_extra_i      (w_trn_mrr),
         .maint_busy_i       (w_cal_busy),
+        .maint_hold_i       (zq_busy_o),
         .busy_o             (),
         // common-macro ports unused by pumice (ZQ is handled inside mc_training_plane)
         .stall_zq_o         (),
@@ -1358,6 +1359,7 @@ module pumice_core
         // stall), so the aligner's tracking and the return CDC FIFO must cover
         // every read the ring can hold in flight: RD_RET_DEPTH reads x
         // BURST_WORDS DFI words each. Sized here, asserted in the aligner.
+        .HAS_CAL_CAPTURE (HAS_LPDDR2 ? 1 : 0),
         .RD_MAX_OUTSTANDING(RD_RET_DEPTH),
         .RD_FIFO_DEPTH   (RD_RET_DEPTH * BURST_WORDS),
         // Write data is STAGED for CMD_DELAY cycles before its command arrives

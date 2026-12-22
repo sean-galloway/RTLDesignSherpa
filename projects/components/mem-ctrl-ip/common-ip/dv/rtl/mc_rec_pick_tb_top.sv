@@ -325,6 +325,7 @@ module mc_rec_pick_tb_top
         .maint_req_i(maint_req), .maint_grant_o(maint_grant), .maint_op_i(OP_NOP),
         .maint_bank_i('0), .maint_row_i('0), .maint_col_i('0), .maint_extra_i('0),
         .maint_busy_i(1'b0),
+        .maint_hold_i(1'b0),
         .bank_act_ready_i(w_act), .bank_rdwr_ready_i(w_rdwr), .bank_pre_ready_i(w_pre),
         .bank_act_ready_la_i(w_act_la), .bank_rdwr_ready_la_i(w_rdwr_la),
         .bank_pre_ready_la_i(w_pre_la), .bank_row_active_i(w_row_act),

@@ -61,6 +61,12 @@ module mc_dfi_rd_aligner #(
     input  logic                        op_valid_i,
     output logic                        op_ready_o,
 
+    // An MRR went out (LPDDR2 DQ calibration): it returns data like a read, so
+    // it opens an enable window, but it is no demand read -- not admitted, no
+    // credit, no FIFO push (memory-controllers BUG-021). Tie 0 without
+    // HAS_CAL_CAPTURE.
+    input  logic                        mrr_fire_i,
+
     // DFI read-data bus (from PHY)
     output logic [DFI_EN_WIDTH-1:0]     dfi_rddata_en_o,
     input  logic [DFI_DATA_WIDTH-1:0]   dfi_rddata_i,
@@ -125,7 +131,8 @@ module mc_dfi_rd_aligner #(
             if (idx <= PIPE) w_en |= w_fired[idx];
         end
     end
-    assign dfi_rddata_en_o = w_en ? {DFI_EN_WIDTH{1'b1}} : '0;
+    logic w_en_mrr;                  // the MRR's own window (g_cal_capture)
+    assign dfi_rddata_en_o = (w_en || w_en_mrr) ? {DFI_EN_WIDTH{1'b1}} : '0;
 
     `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
         if (`RST_ASSERTED(dfi_rstn)) r_age <= '0;
@@ -177,13 +184,41 @@ module mc_dfi_rd_aligner #(
 
     // ---- calibration capture sideband ---------------------------------------
     // Armed by a single-cycle cal_expect pulse; captures the first valid beat
-    // and holds it until the next arm. The arbiter contract guarantees no read
-    // is outstanding, so this cannot collide with the normal read FIFO path.
+    // that belongs to no demand read, and holds it until the next arm.
+    // r_outstanding is the test (memory-controllers BUG-019): the MRR follows
+    // every earlier read through the one in-order command path and the device
+    // returns data in command order, so while a read is outstanding the beat
+    // on the bus is that read's. Closed banks alone do not say so: a read's
+    // bank can precharge, and the MRR issue, before its data is back.
     generate
         if (HAS_CAL_CAPTURE != 0) begin : g_cal_capture
             logic                      r_cal_armed;
             logic [DFI_DATA_WIDTH-1:0] r_cal_data;
             logic                      r_cal_valid;
+            // The MRR's window: the demand reads' delay line, kept apart so
+            // its enables mint no demand credit. r_mrr_open says the window has
+            // opened, which rejects a preamble valid ahead of it, as the
+            // credit does for a read; combinational for the same reason.
+            logic [PIPE-1:0]           r_mrr_age;
+            logic [PIPE:0]             w_mrr_fired;
+            logic                      r_mrr_open;
+            assign w_mrr_fired = {r_mrr_age, mrr_fire_i};
+            always_comb begin
+                w_en_mrr = 1'b0;
+                for (int b = 0; b < EN_CYC; b++) begin
+                    automatic int unsigned idx = int'(t_rddata_en_i) + b;
+                    if (idx <= PIPE) w_en_mrr |= w_mrr_fired[idx];
+                end
+            end
+            `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
+                if (`RST_ASSERTED(dfi_rstn)) begin
+                    r_mrr_age  <= '0;
+                    r_mrr_open <= 1'b0;
+                end else begin
+                    r_mrr_age  <= {r_mrr_age[PIPE-2:0], mrr_fire_i};
+                    r_mrr_open <= w_en_mrr || (r_mrr_open && !mrr_fire_i);
+                end
+            )
 
             `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
                 if (`RST_ASSERTED(dfi_rstn)) begin
@@ -192,7 +227,8 @@ module mc_dfi_rd_aligner #(
                     r_cal_valid <= 1'b0;
                 end else begin
                     if (cal_expect_i) r_cal_armed <= 1'b1;
-                    if (r_cal_armed && (|dfi_rddata_valid_i)) begin
+                    if (r_cal_armed && (|dfi_rddata_valid_i) && (r_outstanding == '0)
+                            && (w_en_mrr || r_mrr_open)) begin
                         r_cal_data  <= dfi_rddata_i;
                         r_cal_valid <= 1'b1;
                         r_cal_armed <= 1'b0;
@@ -205,6 +241,8 @@ module mc_dfi_rd_aligner #(
             assign cal_data_o  = r_cal_data;
             assign cal_valid_o = r_cal_valid;
         end else begin : g_no_cal_capture
+            assign w_en_mrr    = 1'b0;
+            wire _unused_mrr = &{1'b0, mrr_fire_i};
             assign cal_data_o  = '0;
             assign cal_valid_o = 1'b0;
         end

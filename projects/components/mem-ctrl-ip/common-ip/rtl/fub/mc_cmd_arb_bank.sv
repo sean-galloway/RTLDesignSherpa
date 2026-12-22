@@ -481,6 +481,10 @@ module mc_cmd_arb_bank
     input  logic [COL_WIDTH-1:0]      maint_col_i,
     input  logic [MAINT_EXTRA_WIDTH-1:0] maint_extra_i,
     input  logic                      maint_busy_i,
+    // the bus must stay quiet: no command at all, REF included (the LPDDR2
+    // tZQCS / tZQCL hold after a ZQ MRW, JESD209-2F Figures 87 and 88 note 1;
+    // memory-controllers ISSUE-023). maint_busy_i blocks demand only.
+    input  logic                      maint_hold_i,
 
     // ---- per-bank readiness: live (fire) and lookahead (decode) ----------
     input  logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 bank_act_ready_i,
@@ -764,11 +768,25 @@ module mc_cmd_arb_bank
     // REF leaves the RTL row image open on a bank the device closed
     // (MC-003 2026-10-15 / 10-17).
     logic [NUM_BANKS-1:0] w_ref_dmd_block;
+    logic [1:0]           r_maint_gap;
+    logic                 w_maint_quiet;
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++)
-            w_ref_dmd_block[b] = (refresh_req_i || refresh_drain_i)
-                              && (!refresh_kind_i || (BKW'(b) == refresh_bank_i));
+            w_ref_dmd_block[b] = ((refresh_req_i || refresh_drain_i)
+                                  && (!refresh_kind_i || (BKW'(b) == refresh_bank_i)))
+                              || maint_req_i || w_maint_quiet;
     end
+    // Maintenance (memory-controllers ISSUE-023) claims the bus as a REFab
+    // does: a request blocks demand to every bank and the override below
+    // closes the open rows, so it never waits on a refresh or the page policy
+    // to do it. After its grant the bus stays quiet for the hold; the two
+    // cycles behind the grant cover the hold's registers (and tMRR after a
+    // DQ-calibration MRR, which has no hold: REF is legal between its MRRs).
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn)) r_maint_gap <= 2'b00;
+        else                        r_maint_gap <= {r_maint_gap[0], maint_req_i && maint_grant_o};
+    )
+    assign w_maint_quiet = maint_hold_i || (r_maint_gap != 2'b00);
 
     logic [15:0] w_rfc_ld;
     assign w_rfc_ld = (cmd_op_o == OP_REFPB && t_rfc_pb_i != 8'd0)
@@ -1632,8 +1650,8 @@ module mc_cmd_arb_bank
     assign w_rdret_gate    = REF_WAIT_RD_RETURN && w_rdret_busy;
     logic w_ref_safe, w_refpb_safe, w_maint_safe;
     assign w_ref_safe   = w_all_act_ready && !r_actfire0
-                       && !w_rank_busy && !w_rdret_gate;
-    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rank_busy && !w_rdret_gate
+                       && !w_rank_busy && !w_rdret_gate && !w_maint_quiet;
+    assign w_refpb_safe = bank_act_ready_i[RK0][refresh_bank_i] && !w_rank_busy && !w_rdret_gate && !w_maint_quiet
                        && !(r_actfire0 && (r_actfire0_bank == refresh_bank_i));
     // maint_busy_i is NOT a term here (memory-controllers BUG-015): it blocks
     // demand only, the FR-FCFS contract (mc_cmd_arb_frfcfs "demand-class
@@ -1643,6 +1661,15 @@ module mc_cmd_arb_bank
     // until software aborted it. Keeping two maintenance requesters apart is
     // the training plane's job (its port ownership), not this core's.
     assign w_maint_safe = w_all_act_ready && !w_rfc_busy && !w_zq_busy;
+    // The generic maintenance port carries the LPDDR2 mode-register commands
+    // (MRR for the DQ calibration, MRW for ZQ). An MRR is a read on the data
+    // bus, so it also meets a read column's spacing after the last column
+    // (memory-controllers BUG-019): BL/2 after a RD (the forward tCCD count)
+    // and WL + 1 + BL/2 + tWTR after a WR (the tWTR window, with the fire
+    // history that covers its register), JESD209-2F Figures 80 and 81. With
+    // every bank idle the row timings normally cover both; this holds for any
+    // programmed timing. The ACT fire history covers the row image's lag. ZQ on its own port (HAS_ZQ, DDR3) does not use it.
+    logic w_maint_col_ok;            // driven beside the tCCD counter below
 
     logic        c_ovr_vld;
     dram_op_e    c_ovr_op;
@@ -1695,7 +1722,13 @@ module mc_cmd_arb_bank
         end else if (HAS_ZQ && zq_req_i && w_maint_safe) begin
             c_ovr_vld = 1'b1;
             c_ovr_op  = OP_ZQCS;
-        end else if (maint_req_i && w_maint_safe) begin
+        end else if (maint_req_i && w_any_active) begin
+            if (w_rfsh_pre_found) begin
+                c_ovr_vld  = 1'b1;
+                c_ovr_op   = OP_PRE;
+                c_ovr_bank = w_rfsh_pre_bank;
+            end
+        end else if (maint_req_i && w_maint_safe && w_maint_col_ok) begin
             c_ovr_vld  = 1'b1;
             c_ovr_op   = maint_op_i;
             c_ovr_bank = maint_bank_i;
@@ -1738,7 +1771,7 @@ module mc_cmd_arb_bank
         logic [COL_WIDTH-1:0] r_ovr_col;
         logic                 w_init_ovr;
         ovr_kind_e            w_c_kind;
-        logic                 w_drn_ep;     // a REFab episode (refresh requested or draining)
+        logic                 w_drn_ep;     // a REFab or maintenance drain episode
         logic [NUM_BANKS-1:0] r_dmask;      // banks its override PREs have closed
         assign w_init_ovr = !init_done_i && init_cmd_valid_i;
         always_comb begin
@@ -1748,7 +1781,7 @@ module mc_cmd_arb_bank
                 else if (refresh_req_i || refresh_drain_i)
                     w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : (c_ovr_op == OP_REFPB) ? OK_REFPB : OK_REF;
                 else if (HAS_ZQ && zq_req_i)                   w_c_kind = OK_ZQ;
-                else                                           w_c_kind = OK_MAINT;
+                else                                           w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : OK_MAINT;
             end
         end
         `ALWAYS_FF_RST(aclk, aresetn,
@@ -1779,7 +1812,8 @@ module mc_cmd_arb_bank
         )
         assign w_ovr_reg  = !w_init_ovr && r_ovr_vld;
         // the refresh episode's drained banks (see w_drn_excl)
-        assign w_drn_ep = init_done_i && (refresh_req_i || refresh_drain_i) && !refresh_kind_i;
+        assign w_drn_ep = init_done_i && ((refresh_req_i || refresh_drain_i) ? !refresh_kind_i
+                                                                             : maint_req_i);
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) r_dmask <= '0;
             else if (!w_drn_ep)         r_dmask <= '0;
@@ -1829,6 +1863,19 @@ module mc_cmd_arb_bank
     logic       w_tccd_fwd_ok, w_dmd_fire, w_col_fire_now;
     assign w_tccd_fwd_ok  = (r_tccd_fwd == 8'd0);
     assign w_col_fire_now = w_dmd_fire && w_fis_col;
+    // A mode register write (ZQ) waits for a read's data as well: RL +
+    // tDQSCK(max) + BL/2 from the RD (JESD209-2F 5.13), at most 22 CK. One
+    // fixed bound for every maintenance command, taken in MC cycles (1 to 4 CK
+    // each); maintenance is too rare for the slack to matter.
+    localparam logic [4:0] MAINT_RD_QUIET = 5'd24;
+    logic [4:0] r_maint_rdq;
+    `ALWAYS_FF_RST(aclk, aresetn,
+        if (`RST_ASSERTED(aresetn))             r_maint_rdq <= 5'd0;
+        else if (w_col_fire_now && !w_sel_is_wr) r_maint_rdq <= MAINT_RD_QUIET;
+        else if (r_maint_rdq != 5'd0)            r_maint_rdq <= r_maint_rdq - 5'd1;
+    )
+    assign w_maint_col_ok = w_tccd_fwd_ok && twtr_ok_i && !r_wrfire0 && !r_actfire0
+                         && (r_maint_rdq == 5'd0);
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn))  r_tccd_fwd <= 8'd0;
         else if (w_col_fire_now)
@@ -1926,12 +1973,13 @@ module mc_cmd_arb_bank
                 OK_PRE:   w_ovr_safe = bank_row_active_i[RK0][w_ovr_bank] && bank_pre_ready_i[RK0][w_ovr_bank];
                 OK_REF:   w_ovr_safe = w_ref_safe;
                 OK_REFPB: w_ovr_safe = bank_act_ready_i[RK0][w_ovr_bank] && !w_rank_busy && !w_rdret_gate
+                                    && !w_maint_quiet
                                     && !(r_actfire0 && (r_actfire0_bank == w_ovr_bank));
                 OK_ZQ:    w_ovr_safe = w_maint_safe;
                 // a maintenance requester may withdraw (cal_abort) after the
                 // override was decided: fire only while it still asks
                 // (BUG-015 review; the combinational override reads it live)
-                default:  w_ovr_safe = w_maint_safe && maint_req_i;
+                default:  w_ovr_safe = w_maint_safe && w_maint_col_ok && maint_req_i;
             endcase
     end
 
@@ -2147,7 +2195,7 @@ module mc_cmd_arb_bank
     assign zq_grant_o      = w_fire && w_ovr_vld && (w_ovr_op == OP_ZQCS);
     // REC_LOCK: the registered override's kind names the requester it serves
     assign maint_grant_o   = w_ovr_reg ? (w_fire && (r_ovr_kind == OK_MAINT))
-                                       : (w_fire && w_ovr_vld && maint_req_i
+                                       : (w_fire && w_ovr_vld && maint_req_i && (w_ovr_op != OP_PRE)
                                           && !refresh_req_i && !refresh_drain_i
                                           && !(HAS_ZQ && zq_req_i));
 

@@ -63,7 +63,7 @@ module formal_cmd_arb_bank_equiv #(
     (* anyseq *) reg                       refresh_req, refresh_drain, refresh_kind, rd_ret_busy;
     (* anyseq *) reg [15:0]                t_rfc, t_zqcs;
     (* anyseq *) reg [7:0]                 t_rfc_pb, t_ccd, t_rcd, t_rp, t_wr, t_rtp, dir_batch_max;
-    (* anyseq *) reg                       zq_req, maint_req, maint_busy;
+    (* anyseq *) reg                       zq_req, maint_req, maint_busy, maint_hold;
     (* anyseq *) reg [MEW-1:0]             maint_extra;
     (* anyseq *) reg [NUM_BANKS-1:0]       act_rdy, rdwr_rdy, pre_rdy, act_la, rdwr_la, pre_la, row_active;
     (* anyseq *) reg                       tfaw_ok, trrd_ok, twtr_ok, trtw_ok, cmd_ready;
@@ -93,7 +93,7 @@ module formal_cmd_arb_bank_equiv #(
         .refresh_grant_o(P``refresh_grant), .t_rfc_i(t_rfc), .t_rfc_pb_i(t_rfc_pb), .rd_ret_busy_i(rd_ret_busy), \
         .zq_req_i(zq_req), .zq_grant_o(P``zq_grant), .t_zqcs_i(t_zqcs), \
         .maint_req_i(maint_req), .maint_grant_o(P``maint_grant), .maint_op_i(maint_op), .maint_bank_i(maint_bank), .maint_row_i(maint_row), \
-        .maint_col_i(maint_col), .maint_extra_i(maint_extra), .maint_busy_i(maint_busy), \
+        .maint_col_i(maint_col), .maint_extra_i(maint_extra), .maint_busy_i(maint_busy), .maint_hold_i(maint_hold), \
         .bank_act_ready_i(act_rdy), .bank_rdwr_ready_i(rdwr_rdy), .bank_pre_ready_i(pre_rdy), \
         .bank_act_ready_la_i(act_la), .bank_rdwr_ready_la_i(rdwr_la), .bank_pre_ready_la_i(pre_la), .bank_row_active_i(row_active), \
         .tfaw_ok_i(tfaw_ok), .trrd_ok_i(trrd_ok), .twtr_ok_i(twtr_ok), .trtw_ok_i(trtw_ok), \

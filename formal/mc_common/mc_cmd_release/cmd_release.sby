@@ -2,6 +2,7 @@
 span
 span_ready1
 span_cover
+span_ready1_cover
 idle
 idle_ready1
 idle_free
@@ -16,6 +17,8 @@ span_ready1: mode bmc
 span_ready1: depth 28
 span_cover: mode cover
 span_cover: depth 28
+span_ready1_cover: mode cover
+span_ready1_cover: depth 28
 # idle*: the idle-run rule. r_smax is valid only after the 16-cycle CSR scan,
 # then the line must idle r_smax = max(CSR) + CMD_DELAY before re-arming.
 idle: mode bmc
@@ -36,6 +39,7 @@ smtbmc bitwuzla
 read_verilog -formal cmd_release_flat.v
 read -formal -sv formal_cmd_release.sv
 span_ready1: chparam -set READY1 1 formal_cmd_release
+span_ready1_cover: chparam -set READY1 1 formal_cmd_release
 idle: chparam -set SPAN 0 -set LEGAL 1 -set RFC_DOM 1 formal_cmd_release
 idle_ready1: chparam -set SPAN 0 -set LEGAL 1 -set RFC_DOM 1 -set READY1 1 formal_cmd_release
 idle_free: chparam -set SPAN 0 -set LEGAL 1 formal_cmd_release
