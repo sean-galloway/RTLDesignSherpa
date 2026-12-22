@@ -833,3 +833,124 @@ def test_with_hash_names_and_orders_the_variants():
     off, on = cm.with_hash(base, "both", 5)
     assert off is base and (on.name, on.hash_en, on.hash_seed) == ("granite_sku100_h5", True, 5)
     assert cm.with_hash(base, "off", 0) == [base]
+
+
+# ---- MC-053 step 2: the AXI identity in the trace, and rhyolite's record FIFO store ----
+
+def test_write_trace_ids_give_one_serial_per_burst_per_stream(tmp_path):
+    """Two interleaved streams (the mixed family): each beat carries its injector's id, its burst's serial and the
+    burst length; a burst keeps its serial while the other stream's beats interleave with it."""
+    w = [[0, 4096], [8192]]
+    r = [[1 << 20]]
+    path = tmp_path / "ids.trace"
+    n = cm.write_trace(str(path), [cm.interleave_bursts(w, 8, "ST", ids=True),
+                                   cm.interleave_bursts(r, 8, "LD", ids=True)])
+    rows = [ln.split() for ln in path.read_text().splitlines()]
+    assert n == len(rows) == 4 * 8 and all(len(x) == 6 for x in rows)
+    by_txn = {}
+    for _, op, addr, axi_id, txn, beats in rows:
+        by_txn.setdefault(int(txn), []).append((op, int(addr), int(axi_id), int(beats)))
+    assert sorted(by_txn) == [0, 1, 2, 3]
+    for beats in by_txn.values():
+        assert len(beats) == 8 and len({b[0] for b in beats}) == 1 and len({b[2] for b in beats}) == 1
+        assert {b[3] for b in beats} == {8}
+        assert [b[1] for b in beats] == [beats[0][1] + 8 * i for i in range(8)]
+    ids = {by_txn[t][0][1]: by_txn[t][0][2] for t in by_txn}
+    assert ids == {0: 0, 8192: 1, 4096: 0, 1 << 20: 0}          # the injector index is the id, per direction
+    assert cm.trace_bytes(str(path)) == (24 * cm.TX_BYTES, 8 * cm.TX_BYTES)
+
+
+def test_write_trace_without_ids_is_the_trace_before(tmp_path):
+    w = [[0, 64], [4096]]
+    a, b = tmp_path / "a", tmp_path / "b"
+    cm.write_trace(str(a), [cm.interleave_bursts(w, 8, "ST")])
+    cm.write_trace(str(b), [cm.interleave_bursts(w, 8, "ST", ids=False)])
+    assert a.read_text() == b.read_text() and all(len(ln.split()) == 3 for ln in a.read_text().splitlines())
+
+
+def test_granite_ignores_the_ids(tmp_path):
+    """The bank-FIFO store reads no AXI identity: the same cell with and without it is the same run."""
+    import tempfile
+    from dataclasses import replace
+    for name in ("mixed_bl8", "random_bl8"):
+        sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=200)
+        with tempfile.TemporaryDirectory() as t:
+            a = cm.run_scenario(cm.CONFIGS["granite_sku75_sibhold"], sc, t)
+            b = cm.run_scenario(replace(cm.CONFIGS["granite_sku75_sibhold"], axi_ids=True), sc, t)
+        a.pop("elapsed_s"), b.pop("elapsed_s")
+        assert a == b
+
+
+def test_rhyolite_runs_every_family_to_completion():
+    """Each family drains (the store's stall watchdog throws on a deadlock) and moves its bytes, guard off and on;
+    random_bl8 at 300 bursts is the cell that deadlocked the column-issue same-id gate."""
+    import tempfile
+    from dataclasses import replace
+    names = ("random_bl8", "mixed_bl8", "row_major_bl16", "col_major_interleaved_bl4", "rw70_bl8", "locality_h50_bl8")
+    for cfg in ("rhy_pare_sku75_sibhold", "rhy_ms_sku75_sibhold"):
+        for name in names:
+            sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=300)
+            with tempfile.TemporaryDirectory() as t:
+                r = cm.run_scenario(cm.CONFIGS[cfg], sc, t)
+            assert float(r["wr_bw_mb_s"]) > 50 and float(r["rd_bw_mb_s"]) > 50, (cfg, name, r)
+
+
+def test_rhyolite_needs_the_ids(tmp_path):
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == "row_major_bl8"), txn_count=16)
+    with pytest.raises(RuntimeError, match="AXI identity"):
+        cm.run_scenario(replace(cm.CONFIGS["rhy_pare_sku75"], axi_ids=False), sc, str(tmp_path))
+
+
+def test_rhyolite_same_id_gate_serialises_one_injector():
+    """sid_gate keeps a younger same-id read record out of its pair until the older retires: on a one-injector
+    bank-interleaved read walk (one id, every burst another bank) it costs bandwidth, and with it off the model
+    is at least as fast."""
+    import tempfile
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == "col_major_interleaved_bl8"), txn_count=400)
+    with tempfile.TemporaryDirectory() as t:
+        on = cm.run_scenario(cm.CONFIGS["rhy_pare_sku75"], sc, t)
+        off = cm.run_scenario(replace(cm.CONFIGS["rhy_pare_sku75"], name="nosid", sid_gate=False), sc, t)
+    assert float(off["rd_bw_mb_s"]) >= float(on["rd_bw_mb_s"])
+    assert float(on["wr_bw_mb_s"]) == pytest.approx(float(off["wr_bw_mb_s"]), rel=1e-9)   # writes carry no gate
+
+
+
+def test_return_path_bounds_reads_in_flight():
+    """The core's read return path (ret_mode, MC-053 2026-12-22): a ticket per read burst in flight, so a
+    shallow path throttles a read stream that the board-depth one (64) does not, and every mode drains."""
+    import tempfile
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == "row_major_bl8"), txn_count=300)
+    base = cm.CONFIGS["granite_sku75_sibhold"]
+    assert base.ret_mode == 1 and base.ret_depth == cm.BOARD_RET_DEPTH
+    rd = {}
+    with tempfile.TemporaryDirectory() as t:
+        for mode in (0, 1, 2, 3):
+            for depth in (8, cm.BOARD_RET_DEPTH):   # 8 = one BL8 burst's sub-reads
+                r = cm.run_scenario(replace(base, ret_mode=mode, ret_depth=depth, axi_ids=mode == 2), sc, t)
+                rd[mode, depth] = float(r["rd_bw_mb_s"])
+    for mode in (1, 2, 3):
+        assert rd[mode, 8] < 0.8 * rd[mode, cm.BOARD_RET_DEPTH], (mode, rd)
+        assert rd[mode, cm.BOARD_RET_DEPTH] == pytest.approx(rd[0, cm.BOARD_RET_DEPTH], rel=0.02), (mode, rd)
+
+
+def test_rhyolite_return_flavors():
+    """rhyolite's three return paths: the record plane's issue FIFO keeps the same-id gate; the rings take
+    tickets at admission and run without it. Each drains every family it is given (the store's stall
+    watchdog throws on a deadlock), and on the one-id bank walk the gate serialises, a ring recovers it."""
+    import tempfile
+    from dataclasses import replace
+    fifo, ar, idr = (cm.CONFIGS[n] for n in ("rhy_pare_sku75", "rhy_pare_arring_sku75", "rhy_pare_idring_sku75"))
+    assert (fifo.ret_mode, fifo.sid_gate) == (3, True)
+    assert (ar.ret_mode, ar.sid_gate, idr.ret_mode, idr.sid_gate) == (1, False, 2, False)
+    walk = replace(next(s for s in cm.SUITES["everything"] if s.name == "col_major_interleaved_bl8"), txn_count=400)
+    with tempfile.TemporaryDirectory() as t:
+        gate = float(cm.run_scenario(fifo, walk, t)["rd_bw_mb_s"])
+        for cfg in (ar, idr):
+            assert float(cm.run_scenario(cfg, walk, t)["rd_bw_mb_s"]) >= 1.3 * gate, cfg.name
+        for name in ("random_bl8", "mixed_bl8_t8", "rw70_bl8"):
+            sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=300)
+            for n in ("rhy_ms_arring_sku75_bi", "rhy_ms_idring_sku75_bi", "rhy_ms_sku75_bi"):
+                assert float(cm.run_scenario(cm.CONFIGS[n], sc, t)["rd_bw_mb_s"]) > 50, (n, name)

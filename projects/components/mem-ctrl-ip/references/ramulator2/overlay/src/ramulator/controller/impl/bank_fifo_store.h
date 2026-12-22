@@ -60,7 +60,7 @@ class BankFifoStore final : public McStore {
   void slot_begin() override;
   size_t staged(int dir) const override { return m_staged[dir].size(); }
   void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) override;
-  void note_pop(int dir, int bank) override { m_pops[dir].push_back({m_env.clk, bank}); }
+  void note_pop(int dir, int bank, const Request&) override { m_pops[dir].push_back({m_env.clk, bank}); }
   void register_stats(Stats& stats) override { stats.add("sku_cap_refused", s_cap_refused); }
 
  private:

@@ -4,6 +4,7 @@
 #include <deque>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "ramulator/controller/controller_base.h"
@@ -42,6 +43,22 @@ namespace Ramulator {
 //     ref_drain_pb (MC-023 item 4, off by default) drains the RTL's way instead
 //     of the PREab: one PREpb a slot off the registered row image, a lost slot
 //     after each, the REF once the image shows every bank closed.
+//   * The read return path (ret_mode), the AXI4 plane's, shared by every flavor. A ticket is one read
+//     request (one DRAM burst); its data is in the return buffer ret_lat MC cycles after its column issues
+//     and leaves on R one ticket per ret_drain MC cycles (the R beats of one burst). A read's frontend
+//     callback is its drain, so the bandwidth and the in-flight bound are the return path's.
+//       0  none: the read completes read_latency after its column (Ramulator's own; the model before 2026-12-22)
+//       1  AR-order ring (mc_rd_return_ring, mc_axi4_plane: granite, gabbro): a ticket per read at admission,
+//          in AR order; a full ring refuses the read; release in AR order across every id. The intake takes
+//          ALL of an AR's tickets when it accepts the AR (one per sub-read, consecutive), so with the AXI
+//          identity in the trace a burst's first beat reserves its whole length and the rest are never
+//          refused (beat by beat, a ring filling mid-burst deadlocked rhyolite: the burst's record headed a
+//          pair whose older read could not drain behind it, 2026-12-22); without it each request is one AR
+//       2  per-id ring (mc_rd_return_ring_id, PER_ID = 1; retired in RTL with pumice's pre-record planes): as 1,
+//          but a read leaves once its data is back and every older read of its id has left
+//       3  issue FIFO (mc_rec_rd_return, mc_axi4_rec_plane: pumice's record store): the ticket is taken at
+//          the column; a read column is not eligible while the FIFO is full; release in issue order, so
+//          same-id reads must issue in AR order (the store's same-id gate)
 class McPlaneController : public ControllerBase {
  public:
   void init() override;
@@ -108,6 +125,11 @@ class McPlaneController : public ControllerBase {
   int m_drain_arm_max_cols = 8; // DRAIN_ARM_MAX_COLS: a row that served at most this many columns before the bank moved on
                                 //   is short-lived, and its successor may close on drain; a longer row is a stream
   bool m_pred_cmd_reg = true;   // PRED_CMD_REG: the policy's history sees the issued command one slot late (the bank-pick build)
+  int m_ret_mode = 0;           // the read return path (the header's list): 0 none, 1 AR ring, 2 per-id ring, 3 issue FIFO
+  int m_ret_depth = 32;         // RD_RET_DEPTH: tickets (read bursts) in flight
+  int m_ret_lat = 11;           // MC cycles from a read column to its data in the return buffer (mc_agg_cam.md 1.4: column
+                                //   to R handshake 11 cycles on the board's harness when R is not back-pressured)
+  int m_ret_drain = 0;          // MC cycles a ticket holds R (0 = the burst's AXI beats: nBL / 2 on the x16 64-bit board)
   bool m_debug = false;      // print the slot state and the pick between debug_from and debug_to (CK)
   int m_debug_from = 0;
   int m_debug_to = 0;
@@ -162,6 +184,18 @@ class McPlaneController : public ControllerBase {
   size_t s_lane_dropped = 0;
   size_t s_max_read_latency = 0;
   size_t s_max_write_wait = 0;
+  size_t s_ret_refused = 0;       // reads refused at admission for want of a ring ticket (modes 1, 2)
+  size_t s_ret_col_held = 0;      // slots a read column head was held for want of an issue-FIFO ticket (mode 3)
+  size_t s_ret_max_wait = 0;      // the longest data-ready -> drain wait, MC cycles (ordering and R back-pressure)
+  // ---- the return path's tickets, in allocation order ----
+  struct RetTicket { int64_t seq = -1; int axi_id = 0; bool issued = false; Clk_t ready = 0; Request req; };
+  std::deque<RetTicket> m_ret;
+  std::unordered_map<int, int> m_ret_resv;   // burst serial -> its tickets reserved but not yet taken (modes 1, 2)
+  int m_ret_resv_total = 0;
+  Clk_t m_ret_next_drain = 0;
+  // the read column may issue only with a return ticket for it (mode 3)
+  bool ret_col_room() const { return m_ret_mode != 3 || static_cast<int>(m_ret.size()) < m_ret_depth; }
+  void ret_drain();
 
   bool dbg() const { return m_debug && m_clk >= m_debug_from && m_clk < m_debug_to; }
   static int pair_of(int bank, bool dir) { return mc_pair_of(bank, dir); }

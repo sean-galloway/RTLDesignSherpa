@@ -31,6 +31,16 @@ namespace fs = std::filesystem;
 // file's ticks describe the shared port; each channel moves one beat per tick).
 // Off, the file is one in-order stream.
 //
+// Optional AXI identity (memory-controllers MC-053 step 2): a line may carry three
+// more fields, `<tick> <LD|ST> <addr> <id> <txn> <beats>`: the AXI ID of the
+// beat's burst, the burst's serial number (one per AXI transaction, increasing in
+// issue order) and the burst's beat count (1..256). They ride in the Request as
+// mc_store.h packs them (ingress_id = txn, id = axi_id * 512 + beats - 1, which the
+// controller's store reads at acceptance and then overwrites with its own sequence
+// number); both stay -1 when the line has three fields. Not source_id: the
+// controller base indexes per-core statistics by it. Stores that do not read them (the
+// bank-FIFO store) are unchanged by them.
+//
 // Stats: num_sent / num_completed (reads and writes separately), cycles (the
 // tick at which the last completion arrived), first_send_tick, stall_ticks
 // (ticks on which a due request was refused by the memory system),
@@ -50,6 +60,9 @@ class TimedLoadStoreTrace : public IFrontEnd, public Implementation {
     Clk_t tick;
     bool is_write;
     Addr_t addr;
+    int axi_id;   // -1: not given
+    int txn;      // -1: not given
+    int beats;    // -1: not given
   };
   std::vector<Entry> m_trace;
   size_t m_next = 0;
@@ -165,6 +178,10 @@ class TimedLoadStoreTrace : public IFrontEnd, public Implementation {
   bool try_send(const Entry& e) {
     Request req(e.addr, e.is_write ? Request::Type::Write : Request::Type::Read);
     req.size_bytes = m_memory_system->get_tx_bytes();
+    if (e.txn >= 0) {
+      req.ingress_id = e.txn;
+      req.id = static_cast<int64_t>(e.axi_id) * 512 + (e.beats - 1);
+    }
     req.callback = [this](Request& done) {
       m_outstanding--;
       if (done.type_id == Request::Type::Write) {
@@ -246,9 +263,9 @@ class TimedLoadStoreTrace : public IFrontEnd, public Implementation {
       if (tokens.empty()) {
         continue;
       }
-      if (tokens.size() != 3) {
-        throw std::runtime_error(
-            fmt::format("Trace {} line {}: expected '<tick> <LD|ST> <addr>'", file_path_str, line_num));
+      if (tokens.size() != 3 && tokens.size() != 6) {
+        throw std::runtime_error(fmt::format(
+            "Trace {} line {}: expected '<tick> <LD|ST> <addr> [<id> <txn> <beats>]'", file_path_str, line_num));
       }
       Clk_t tick = std::stoll(tokens[0]);
       if (tick < last_tick) {
@@ -266,7 +283,19 @@ class TimedLoadStoreTrace : public IFrontEnd, public Implementation {
         throw std::runtime_error(
             fmt::format("Trace {} line {}: unknown type '{}' (expected LD or ST)", file_path_str, line_num, tokens[1]));
       }
-      m_trace.push_back({tick, is_write, parse_addr(tokens[2])});
+      int axi_id = -1;
+      int txn = -1;
+      int beats = -1;
+      if (tokens.size() == 6) {
+        axi_id = std::stoi(tokens[3]);
+        txn = std::stoi(tokens[4]);
+        beats = std::stoi(tokens[5]);
+        if (axi_id < 0 || axi_id > (1 << 22) || txn < 0 || beats < 1 || beats > 256) {
+          throw std::runtime_error(fmt::format(
+              "Trace {} line {}: id 0..2^22, txn >= 0, beats 1..256", file_path_str, line_num));
+        }
+      }
+      m_trace.push_back({tick, is_write, parse_addr(tokens[2]), axi_id, txn, beats});
     }
     trace_file.close();
   };

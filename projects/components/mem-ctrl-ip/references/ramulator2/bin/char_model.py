@@ -309,10 +309,12 @@ def injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
     return wp, (wp if r is w else _placed(r, sc.place_seed, 2))
 
 
-def evict_stream(sc: Scenario) -> Iterator[Tuple[str, int]]:
+def evict_stream(sc: Scenario, *, ids: bool = False) -> Iterator[tuple]:
     """The `evict` family (MC-054 step 1): per miss the refill of a 64-byte line (LD), then with
     probability `param` the write-back of its victim `victim_off` away (ST), then `gap` idle ticks.
-    seq sweeps the lines from 0; rand draws them from an LFSR over a 1 MB working set."""
+    seq sweeps the lines from 0; rand draws them from an LFSR over a 1 MB working set. `ids`: each beat
+    is (op, addr, AXI id, first beat of its burst, beats); the refill reader and the victim writer are one
+    master each, id 0 (basalt: ARID = MSHR, AWID = victim slot, but the model's cells use one id)."""
     bb = sc.burst_bytes
     rng = random.Random(f"evict-{sc.pattern}")
     lf_dirty = _lfsr16(0xD1A7)
@@ -322,11 +324,11 @@ def evict_stream(sc: Scenario) -> Iterator[Tuple[str, int]]:
         line = i if sc.pattern == "seq" else rng.randrange(lines)
         a = (line * bb) % GEOM.device_bytes
         for beat in range(sc.burst_len):
-            yield "LD", a + beat * GEOM.beat_bytes
+            yield _beat("LD", a + beat * GEOM.beat_bytes, 0, beat == 0, sc.burst_len, ids)
         if next(lf_dirty) < thresh:
             v = (a + sc.victim_off) % GEOM.device_bytes
             for beat in range(sc.burst_len):
-                yield "ST", v + beat * GEOM.beat_bytes
+                yield _beat("ST", v + beat * GEOM.beat_bytes, 0, beat == 0, sc.burst_len, ids)
         if sc.gap:
             yield "GAP", sc.gap
 
@@ -408,9 +410,18 @@ def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
     return w, w
 
 
-def interleave_bursts(walks: Sequence[Sequence[int]], burst_len: int, op: str) -> Iterator[Tuple[str, int]]:
+def _beat(op: str, addr: int, axi_id: int, first: bool, beats: int, ids: bool) -> tuple:
+    """One stream item: (op, addr), or with `ids` (op, addr, AXI id, first beat of its burst, the
+    burst's beat count)."""
+    return (op, addr, axi_id, first, beats) if ids else (op, addr)
+
+
+def interleave_bursts(walks: Sequence[Sequence[int]], burst_len: int, op: str, *,
+                      ids: bool = False) -> Iterator[tuple]:
     """Round-robin the injectors one AXI burst at a time, each burst expanded to
-    its 8-byte beats: the stream the board's single AXI port carries."""
+    its 8-byte beats: the stream the board's single AXI port carries. `ids`:
+    each injector is one master with one fixed AXI id (the char engine's
+    default), its index."""
     idx = [0] * len(walks)
     live = True
     while live:
@@ -421,11 +432,11 @@ def interleave_bursts(walks: Sequence[Sequence[int]], burst_len: int, op: str) -
                 base = walk[idx[g]]
                 idx[g] += 1
                 for beat in range(burst_len):
-                    yield op, base + beat * GEOM.beat_bytes
+                    yield _beat(op, base + beat * GEOM.beat_bytes, g, beat == 0, burst_len, ids)
 
 
 def interleave_mixed_bursts(walks: Sequence[Sequence[int]], burst_len: int, write_frac: float,
-                            seed: int = 0x3A5C) -> Iterator[Tuple[str, int]]:
+                            seed: int = 0x3A5C, *, ids: bool = False) -> Iterator[tuple]:
     """interleave_bursts with each burst a write with probability write_frac (one LFSR for the
     whole stream): the rw_mix family, one in-order stream carrying both directions."""
     lf = _lfsr16(seed)
@@ -441,7 +452,7 @@ def interleave_mixed_bursts(walks: Sequence[Sequence[int]], burst_len: int, writ
                 idx[g] += 1
                 op = "ST" if next(lf) < thresh else "LD"
                 for beat in range(burst_len):
-                    yield op, base + beat * GEOM.beat_bytes
+                    yield _beat(op, base + beat * GEOM.beat_bytes, g, beat == 0, burst_len, ids)
 
 
 # ---------------------------------------------------------------------------
@@ -494,25 +505,39 @@ def write_trace(path: str, streams: Iterable[Iterator[Tuple[str, int]]], *, addr
     split_directions mode offers each direction independently); `addr_map`
     re-encodes every address from that board preset's map (ADDR_MAPS), and a
     `hash_seed` (not None) then applies ADDR_MAP.hash_en (hash_bank). A
-    ("GAP", n) item advances the tick by n with no request (the evict family)."""
+    ("GAP", n) item advances the tick by n with no request (the evict family). An item
+    (op, addr, id, first, beats) -- a stream built with ids=True -- writes the line's
+    three optional fields: the AXI id, the burst's serial number (MC-053 step 2: one
+    serial per burst, counted where `first` is set, in file order) and its beat count."""
     n = 0
     base_remap = ADDR_MAPS[addr_map]
     remap = base_remap if hash_seed is None else (lambda a: hash_bank(base_remap(a), hash_seed))
+    serial = 0
     with open(path, "w") as f:
         its = [iter(s) for s in streams]
+        cur = {id(it): -1 for it in its}   # each stream's current burst serial
         tick = 0
         while its:
             nxt = []
             for it in its:
                 try:
-                    op, addr = next(it)
+                    item = next(it)
                 except StopIteration:
                     continue
+                op, addr = item[0], item[1]
                 if op == "GAP":
                     tick += addr
                     nxt.append(it)
                     continue
-                f.write(f"{tick} {op} {remap(addr)}\n")
+                if len(item) == 5:
+                    if item[3]:
+                        cur[id(it)] = serial
+                        serial += 1
+                    if cur[id(it)] < 0:
+                        raise ValueError("write_trace: an id stream must start on a burst's first beat")
+                    f.write(f"{tick} {op} {remap(addr)} {item[2]} {cur[id(it)]} {item[4]}\n")
+                else:
+                    f.write(f"{tick} {op} {remap(addr)}\n")
                 if not split:
                     tick += 1
                 n += 1
@@ -621,6 +646,20 @@ class ModelConfig:
     addr_map: str = "row_major"        # the board's ADDR_MAP preset the stream is encoded under (ADDR_MAPS)
     hash_en: bool = False              # ADDR_MAP.hash_en: the bank XOR fold over the row (hash_bank, MC-054)
     hash_seed: int = 0                 # ADDR_MAP.hash_seed (the fold's low BW bits)
+    # ---- MC-053 step 2: rhyolite (overlay rhyolite_controller.cpp, the record FIFO store under BANK_PICK) ----
+    axi_ids: bool = False              # the trace carries each beat's AXI id, burst serial and length (the record stores need them)
+    rec_pool: int = 16                 # Rhyolite: records per direction in the transaction pool (stage 1)
+    pair_depth: int = 2                # Rhyolite: records per bank in its stage-2 pair
+    guard: bool = False                # Rhyolite: the MS-PARE guard (a row miss enters only an empty pair); False = PARE
+    sid_gate: bool = True              # Rhyolite: the read same-id gate at pair entry (record_fifo_store.h: gate (A) at issue deadlocks)
+    scan_per_slot: int = 0             # Rhyolite: pool slots the round-robin scan tests per slot (0 = all, the parallel compare)
+    pair_lag: int = 1                  # Rhyolite: slots from a record's move into its pair to its first appearance as the head
+    ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
+                                       #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
+    ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
+    ret_lat: int = 11                  # MC cycles from a read column to its data in the return buffer
+    tune_as: str = ""                  # run the per-cell direction register of this board config (rhyolite and the _pool128
+                                       #   twins: their granite base's, so the A/B is the store alone)
     note: str = ""
 
 
@@ -711,8 +750,11 @@ CONFIGS.update({c.name: c for c in [
 
 
 # ---- MC-018: the SKU and its one-term variants -------------------------------
+# The read return path is the AXI4 plane's AR-order ring at the board's depth (granite_char_top: RD_RET_DEPTH 64
+# unless GRANITE_RD_RET_DEPTH is defined); every granite config inherits it (MC-053, 2026-12-22).
+BOARD_RET_DEPTH = 64
 SKU = ModelConfig("granite_sku100", timing_preset="DDR2_GRANITE_SKU100_PX", controller="GraniteSKU",
-                  read_buffer=16, write_buffer=16, scheduler="FRFCFS",
+                  read_buffer=16, write_buffer=16, scheduler="FRFCFS", ret_mode=1, ret_depth=BOARD_RET_DEPTH,
                   note="THE SKU: GraniteSKU controller (bank-FIFO store, pick-core select, direction register, "
                        "row lane, the hybrid page policy -- conflict / history-armed drain auto-precharge, idle "
                        "timeout 2 -- one slot per MC cycle) at pool 16, BANK_CAP_MIXED 6, cap 255, hold-idle 8, on "
@@ -832,6 +874,32 @@ CONFIGS.update({c.name: c for c in _SKU75_PRESETS})
 CONFIGS.update({f"{c.name}_sibhold": replace(c, name=f"{c.name}_sibhold", ap_sibling_hold=True,
                                              note=c.note + "; AP_SIBLING_HOLD on") for c in _SKU75_PRESETS})
 
+# MC-053 step 2: rhyolite beside granite on each 75 MHz board preset, sibling hold off and on. A record is one AXI
+# burst, so the beat buffer holds rec_pool bursts (RHY_BEATS = 16 x BL8); granite_*_pool128 is granite with the same
+# buffer, to part the record store's effect from the capacity's. No rhyolite RTL exists: read the deltas.
+RHY_BEATS = 128
+_RHY_BASES = [CONFIGS[n] for n in [c.name for c in _SKU75_PRESETS] + [f"{c.name}_sibhold" for c in _SKU75_PRESETS]]
+for _b in _RHY_BASES:
+    _tail = _b.name[len("granite_"):]
+    for _tag, _g in (("pare", False), ("ms", True)):
+        CONFIGS[f"rhy_{_tag}_{_tail}"] = replace(
+            _b, name=f"rhy_{_tag}_{_tail}", controller="Rhyolite", axi_ids=True, guard=_g, tune_as=_b.name,
+            read_buffer=RHY_BEATS, write_buffer=RHY_BEATS, ret_mode=3,
+            note=f"rhyolite ({'MS-PARE, guard on' if _g else 'PARE, guard off'}) on {_b.name}'s scheduler and timings: "
+                 f"record FIFO store, 16 records per direction, 2-record bank pairs, the record plane's issue FIFO "
+                 f"({BOARD_RET_DEPTH} bursts) with the read same-id gate at pair entry")
+        # MC-052 option 1: a ring that takes its tickets at admission, so reads issue in any order and no gate is
+        # needed -- the AXI4 plane's AR-order ring (granite's) and the per-id ring (mc_rd_return_ring_id)
+        for _rt, _rm, _rn in (("arring", 1, "AR-order ring"), ("idring", 2, "per-id ring")):
+            CONFIGS[f"rhy_{_tag}_{_rt}_{_tail}"] = replace(
+                CONFIGS[f"rhy_{_tag}_{_tail}"], name=f"rhy_{_tag}_{_rt}_{_tail}", ret_mode=_rm, sid_gate=False,
+                note=f"rhyolite ({'MS-PARE' if _g else 'PARE'}) on {_b.name}: record FIFO store, the {_rn} "
+                     f"({BOARD_RET_DEPTH} reads, tickets at admission), no same-id gate")
+    CONFIGS[f"{_b.name}_pool128"] = replace(_b, name=f"{_b.name}_pool128", read_buffer=RHY_BEATS, write_buffer=RHY_BEATS,
+                                            tune_as=_b.name,
+                                            note=_b.note + f"; pool {RHY_BEATS} beats per direction (rhyolite's buffer)")
+RHY_CONFIGS = [n for n in CONFIGS if n.startswith("rhy_")]
+
 SKU_VARIANTS = [c for c in CONFIGS if c.startswith("sku_")]
 
 
@@ -913,7 +981,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
     else:
         scheduler = {"FRFCFS": ramulator.scheduler.FRFCFS,
                      "FRFCFS-RowHit": ramulator.scheduler.FRFCFSRowHit}[cfg.scheduler]()
-    if cfg.controller == "GraniteSKU":
+    if cfg.controller in ("GraniteSKU", "Rhyolite"):
         # the overlay's SKU controller (granite_sku_controller.cpp); it picks for itself, so the scheduler and
         # row policy children are the required placeholders and inert
         # the config's knobs, then GRANITE_SKU_PARAMS over them (a run of any config with a knob overridden)
@@ -921,22 +989,31 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             dram=dram, scheduler=scheduler, refresh_manager=refresh, row_policy=row_policy,
             addr_mapper=ramulator.addr_mapper.RoBaRaCoCh(),
             read_buffer_size=cfg.read_buffer, write_buffer_size=cfg.write_buffer,
-            slot_ticks=cfg.slot_ticks, bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat,
-            admit_lag=cfg.admit_lag, pool_gate_lag=cfg.pool_gate_lag, cap_gate_lag=cfg.cap_gate_lag,
+            slot_ticks=cfg.slot_ticks, admit_lag=cfg.admit_lag, pool_gate_lag=cfg.pool_gate_lag,
             dir_batch_max=cfg.dir_batch_max,
             dir_hold_idle=cfg.dir_hold_idle, dir_owns_rows=cfg.dir_owns_rows, lane=cfg.lane, lane_idle=cfg.lane_idle,
             close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold, lane_avoid_main=cfg.lane_avoid_main,
             page_mode=cfg.page_mode, tr_init=cfg.tr_init,
-            peek_depth=cfg.peek_depth, req_bank_timing=cfg.req_bank_timing,
+            ret_mode=cfg.ret_mode, ret_depth=cfg.ret_depth, ret_lat=cfg.ret_lat,
+            req_bank_timing=cfg.req_bank_timing,
             pick_la=cfg.pick_la, rank_ok_lag=cfg.rank_ok_lag, ap_act_la=cfg.ap_act_la, ap_stale=cfg.ap_stale,
             hit_lag=cfg.hit_lag, ap_fire_stale=cfg.ap_fire_stale, wr_fill_lag=cfg.wr_fill_lag, close_lag=cfg.close_lag,
             ap_seq=cfg.ap_seq, t_rp_ap_rd=cfg.t_rp_ap_rd, t_rp_ap_wr=cfg.t_rp_ap_wr, rfc_block=cfg.rfc_block,
-            ap_row_lag=cfg.ap_row_lag, ref_drain_pb=cfg.ref_drain_pb, behind_lag=cfg.behind_lag,
+            ap_row_lag=cfg.ap_row_lag, ref_drain_pb=cfg.ref_drain_pb,
             dir_mode=cfg.dir_mode, wr_starve=cfg.wr_starve, wr_burst=cfg.wr_burst,
             **_sku_debug_params(),
         )
-        sku_kw.update(_sku_param_overrides())
-        ctrl = ramulator.controller.GraniteSKU(**sku_kw)
+        if cfg.controller == "GraniteSKU":
+            # the bank-FIFO store's own knobs
+            sku_kw.update(bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat, cap_gate_lag=cfg.cap_gate_lag,
+                          peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag)
+            sku_kw.update(_sku_param_overrides())
+            ctrl = ramulator.controller.GraniteSKU(**sku_kw)
+        else:
+            # the record FIFO store's (record_fifo_store.h)
+            sku_kw.update(rec_pool=cfg.rec_pool, pair_depth=cfg.pair_depth, guard=cfg.guard, sid_gate=cfg.sid_gate,
+                          scan_per_slot=cfg.scan_per_slot, pair_lag=cfg.pair_lag)
+            ctrl = ramulator.controller.Rhyolite(**sku_kw)
     else:
         ctrl = ramulator.controller.GenericDDR(
             dram=dram, scheduler=scheduler, refresh_manager=refresh, row_policy=row_policy,
@@ -983,7 +1060,7 @@ def _sku_cols(c: dict, tag: str = "") -> dict:
     return dict(rd_lat_max=round(c["sku_max_read_latency"] / 2, 1), wr_wait_max=round(c["sku_max_write_wait"] / 2, 1),
                 dir_flips=c["sku_dir_flips"], zero_col_turns=c["sku_zero_col_turns"],
                 lane_act=c["sku_lane_act"], lane_pre=c["sku_lane_pre"], to_pre=c.get("sku_to_pre", 0),
-                cap_refused=c["sku_cap_refused"],
+                cap_refused=c.get("sku_cap_refused", c.get("rec_pool_refused", 0)),   # rhyolite: pool refusals
                 slot_col_pct=round(100.0 * c["sku_main_col"] / slots, 1),
                 slot_row_pct=round(100.0 * c["sku_main_row"] / slots, 1))
 
@@ -1064,7 +1141,7 @@ def trace_bytes(path: str) -> Tuple[int, int]:
     with open(path) as f:
         for ln in f:
             parts = ln.split()
-            if len(parts) != 3:
+            if len(parts) not in (3, 6):
                 continue
             if parts[1] == "ST":
                 st += 1
@@ -1115,6 +1192,8 @@ def cell_tuned(cfg: ModelConfig, sc: Scenario) -> Tuple[ModelConfig, Optional["c
     # timings); the 100 MHz configs are an earlier board point and keep the register they were calibrated on
     tuned_point = cfg.controller == "GraniteSKU" and cfg.name.startswith("granite_sku75")
     presets = BOARD_PRESET_OF.get(cfg.name) if tuned_point else None
+    if cfg.tune_as:
+        presets = BOARD_PRESET_OF.get(cfg.tune_as)
     tune = cell_tuning.lookup("granite", "seq", f"{presets[0]}/{sc.name}") if presets else None
     if tune is None:
         return cfg, None
@@ -1131,6 +1210,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     row = dict(config=cfg.name, scenario=sc.name, family=sc.family, burst_len=sc.burst_len,
                txn_count=sc.txn_count, threads=sc.threads, bytes_moved=per_dir_bytes, clk_mhz=cfg.mc_clk_mhz)
     am = cfg.addr_map
+    ids = cfg.axi_ids
     hs = cfg.hash_seed if cfg.hash_en else None
     if hs is not None:
         notes.append(f"hash on, seed {hs:#x}")
@@ -1138,7 +1218,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         notes.append(f"threads at seeded bases (place_seed {sc.place_seed})")
     if sc.family == "evict":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [evict_stream(sc)], addr_map=am, hash_seed=hs)
+        write_trace(path, [evict_stream(sc, ids=ids)], addr_map=am, hash_seed=hs)
         wb, rb = trace_bytes(path)
         fe, c = run_pass(cfg, path)
         row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
@@ -1148,8 +1228,8 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
                      f"gap {sc.gap}; union {_bw(wb + rb, fe['cycles'])} MB/s over {fe['cycles']} cycles")
     elif sc.family == "mixed":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [interleave_bursts(w_walks, sc.burst_len, "ST"),
-                           interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am, split=sc.split,
+        write_trace(path, [interleave_bursts(w_walks, sc.burst_len, "ST", ids=ids),
+                           interleave_bursts(r_walks, sc.burst_len, "LD", ids=ids)], addr_map=am, split=sc.split,
                     hash_seed=hs)
         fe, c = run_pass(cfg, path, split=sc.split)
         row.update(_both_dirs_row(fe, c))
@@ -1163,7 +1243,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         row["wr_bw_rd_live_mb_s"] = _wr_bw_rd_live(fe, per_dir_bytes)
     elif sc.family == "rw_mix":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param)], addr_map=am, hash_seed=hs)
+        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param, ids=ids)], addr_map=am, hash_seed=hs)
         wb, rb = trace_bytes(path)
         fe, c = run_pass(cfg, path)
         row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
@@ -1174,8 +1254,8 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     else:
         wpath = os.path.join(tmpdir, f"{sc.name}_wr.trace")
         rpath = os.path.join(tmpdir, f"{sc.name}_rd.trace")
-        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST")], addr_map=am, hash_seed=hs)
-        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD")], addr_map=am, hash_seed=hs)
+        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST", ids=ids)], addr_map=am, hash_seed=hs)
+        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD", ids=ids)], addr_map=am, hash_seed=hs)
         row.update(_two_pass_row(run_pass(cfg, wpath), run_pass(cfg, rpath)))
         row["wr_bw_mb_s"] = _bw(per_dir_bytes, row["wr_cycles"])
         row["rd_bw_mb_s"] = _bw(per_dir_bytes, row["rd_cycles"])

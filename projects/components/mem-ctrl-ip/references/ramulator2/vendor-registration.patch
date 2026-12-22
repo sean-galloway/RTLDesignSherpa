@@ -10,7 +10,7 @@ index a8a3ac5..134ff20 100644
  
    refresh/i_refresh_manager.h
    refresh/impl/all_bank.cpp
-@@ -52,6 +53,14 @@ target_sources(
+@@ -52,6 +53,17 @@ target_sources(
    plugin/impl/live_trace_streamer.cpp
  
    impl/generic_ddr_controller.cpp
@@ -22,6 +22,9 @@ index a8a3ac5..134ff20 100644
 +  impl/bank_pick_controller.h
 +  impl/bank_pick_controller.cpp
 +  impl/granite_sku_controller.cpp
++  impl/record_fifo_store.h
++  impl/record_fifo_store.cpp
++  impl/rhyolite_controller.cpp
    impl/pum_controller.cpp
    impl/lpddr_controller_base.h
    impl/lpddr_controller_base.cpp

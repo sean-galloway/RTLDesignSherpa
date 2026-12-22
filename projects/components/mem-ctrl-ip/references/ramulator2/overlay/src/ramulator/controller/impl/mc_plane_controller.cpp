@@ -29,6 +29,10 @@ void McPlaneController::init() {
   RAMULATOR_PARSE_PARAM(m_tr_init, int, "tr_init").default_val(2);
   RAMULATOR_PARSE_PARAM(m_drain_arm_max_cols, int, "drain_arm_max_cols").default_val(8);
   RAMULATOR_PARSE_PARAM(m_pred_cmd_reg, bool, "pred_cmd_reg").default_val(true);
+  RAMULATOR_PARSE_PARAM(m_ret_mode, int, "ret_mode").default_val(0);
+  RAMULATOR_PARSE_PARAM(m_ret_depth, int, "ret_depth").default_val(32);
+  RAMULATOR_PARSE_PARAM(m_ret_lat, int, "ret_lat").default_val(11);
+  RAMULATOR_PARSE_PARAM(m_ret_drain, int, "ret_drain").default_val(0);
   RAMULATOR_PARSE_PARAM(m_debug, bool, "debug").default_val(false);
   RAMULATOR_PARSE_PARAM(m_debug_from, int, "debug_from").default_val(0);
   RAMULATOR_PARSE_PARAM(m_debug_to, int, "debug_to").default_val(0);
@@ -38,6 +42,10 @@ void McPlaneController::init() {
   if (m_lane < 0 || m_lane > 3) throw std::runtime_error(std::string(model_name()) + ": lane must be 0..3");
   if (m_page_mode < 0 || m_page_mode > 4) throw std::runtime_error(std::string(model_name()) + ": page_mode is 0..4");
   if (m_tr_init < 0 || m_tr_init > 255) throw std::runtime_error(std::string(model_name()) + ": tr_init is 0..255");
+  if (m_ret_mode < 0 || m_ret_mode > 3) throw std::runtime_error(std::string(model_name()) + ": ret_mode is 0..3");
+  if (m_ret_depth < 1) throw std::runtime_error(std::string(model_name()) + ": ret_depth must be >= 1");
+  if (m_ret_lat < 1) throw std::runtime_error(std::string(model_name()) + ": ret_lat must be >= 1");
+  if (m_ret_drain < 0) throw std::runtime_error(std::string(model_name()) + ": ret_drain must be >= 0");
   const auto& spec = *m_device.m_spec;
   m_cmd_act = spec.get_command_id("ACT");
   m_cmd_prepb = spec.get_command_id("PREpb");
@@ -109,6 +117,9 @@ void McPlaneController::setup(IFrontEnd* frontend, IMemorySystem* memory_system)
   m_stats.add("sku_ref_lost", s_ref_lost);
   m_stats.add("sku_max_read_latency", s_max_read_latency);
   m_stats.add("sku_max_write_wait", s_max_write_wait);
+  m_stats.add("sku_ret_refused", s_ret_refused);
+  m_stats.add("sku_ret_col_held", s_ret_col_held);
+  m_stats.add("sku_ret_max_wait", s_ret_max_wait);
   m_store->register_stats(m_stats);
 }
 
@@ -119,7 +130,34 @@ bool McPlaneController::send(Request& req) {
   m_addr_mapper->apply(req);
   req.addr_vec[0] = m_channel_id;
   req.final_command = m_device.m_spec->supported_requests[req.type_id];
+  const bool ring = req.type_id == Request::Type::Read && (m_ret_mode == 1 || m_ret_mode == 2);
+  // read before the store renames the request
+  const int txn = mc_txn_of(req);
+  const int axi_id = txn >= 0 ? mc_axi_id_of(req) : 0;
+  const int beats = txn >= 0 ? mc_txn_beats_of(req) : 1;
+  auto resv = ring && txn >= 0 ? m_ret_resv.find(txn) : m_ret_resv.end();
+  const bool reserved = resv != m_ret_resv.end();
+  if (ring && beats > m_ret_depth)
+    throw std::runtime_error(std::string(model_name()) + ": a read burst of " + std::to_string(beats) +
+                             " sub-reads cannot fit a return ring of ret_depth " + std::to_string(m_ret_depth));
+  if (ring && !reserved && static_cast<int>(m_ret.size()) + m_ret_resv_total + beats > m_ret_depth) {
+    s_ret_refused++;
+    return false;
+  }
   if (!m_store->offer(req, m_next_req_id)) return false;
+  if (ring) {
+    if (reserved) {
+      m_ret_resv_total--;
+      if (--resv->second == 0) m_ret_resv.erase(resv);
+    } else if (beats > 1) {
+      m_ret_resv.emplace(txn, beats - 1);
+      m_ret_resv_total += beats - 1;
+    }
+    RetTicket t;
+    t.seq = m_next_req_id;
+    t.axi_id = axi_id;
+    m_ret.push_back(t);
+  }
   m_next_req_id++;
   if (req.type_id == Request::Type::Write) s_num_write_reqs++; else s_num_read_reqs++;
   return true;
@@ -135,6 +173,7 @@ void McPlaneController::tick() {
   }
   m_lane_pending = false;
   s_slots++;
+  if (m_ret_mode != 0) ret_drain();
   m_store->slot_begin();
   if (dbg()) {
     std::cout << "[sku] clk " << m_clk << dbg_scheduler()
@@ -324,9 +363,58 @@ void McPlaneController::issue(ReqBuffer::iterator it, ReqBuffer& buffer) {
       const size_t wait = static_cast<size_t>(m_clk - it->arrive);
       if (wait > s_max_write_wait) s_max_write_wait = wait;
     }
-    m_store->note_pop(it->type_id == Request::Type::Write ? 1 : 0, m_device.get_flat_bank_id(it->addr_vec));
+    m_store->note_pop(it->type_id == Request::Type::Write ? 1 : 0, m_device.get_flat_bank_id(it->addr_vec), *it);
+    const bool read = it->type_id == Request::Type::Read;
+    const int64_t seq = it->id;
     retire_request(it, buffer);
+    if (read && m_ret_mode != 0) {
+      // the return path owns the read from here: take it back from Ramulator's pending list
+      Request done = m_pending.back();
+      m_pending.pop_back();
+      RetTicket* t = nullptr;
+      if (m_ret_mode == 3) {
+        if (static_cast<int>(m_ret.size()) >= m_ret_depth)
+          throw std::runtime_error(std::string(model_name()) + ": a read column issued with the return FIFO full");
+        m_ret.emplace_back();
+        t = &m_ret.back();
+        t->seq = seq;
+      } else {
+        for (auto& e : m_ret) if (e.seq == seq) { t = &e; break; }
+        if (!t) throw std::runtime_error(std::string(model_name()) + ": a read issued without its ring ticket");
+      }
+      t->issued = true;
+      t->ready = m_clk + static_cast<Clk_t>(m_ret_lat) * m_slot_ticks;
+      t->req = done;
+    }
   }
+}
+
+// one ticket leaves on R per ret_drain MC cycles: the head (modes 1, 3), or the oldest ready read with no older
+// read of its id still in the ring (mode 2)
+void McPlaneController::ret_drain() {
+  if (m_clk < m_ret_next_drain || m_ret.empty()) return;
+  auto pick = m_ret.end();
+  if (m_ret_mode == 2) {
+    std::vector<int> seen;
+    for (auto e = m_ret.begin(); e != m_ret.end(); ++e) {
+      const bool older_same_id = std::find(seen.begin(), seen.end(), e->axi_id) != seen.end();
+      if (!older_same_id && e->issued && e->ready <= m_clk) { pick = e; break; }
+      seen.push_back(e->axi_id);
+    }
+  } else if (m_ret.front().issued && m_ret.front().ready <= m_clk) {
+    pick = m_ret.begin();
+  }
+  if (pick == m_ret.end()) return;
+  const size_t wait = static_cast<size_t>((m_clk - pick->ready) / m_slot_ticks);
+  if (wait > s_ret_max_wait) s_ret_max_wait = wait;
+  Request done = pick->req;
+  done.depart = m_clk;
+  s_read_latency += done.depart - done.arrive;   // the base's serve_completed_reads bookkeeping: R out, not the column
+  m_ret.erase(pick);
+  const int nbl = m_device.m_spec->get_timing_value("nBL");
+  const int drain = m_ret_drain > 0 ? m_ret_drain : std::max(1, nbl / 2);
+  m_ret_next_drain = m_clk + static_cast<Clk_t>(drain) * m_slot_ticks;
+  if (done.callback) done.callback(done);
 }
 
 }  // namespace Ramulator

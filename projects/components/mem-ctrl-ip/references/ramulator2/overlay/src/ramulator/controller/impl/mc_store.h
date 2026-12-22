@@ -30,6 +30,20 @@ struct McHead {
   bool behind_same_row = false;
 };
 
+// The AXI identity a trace line may carry (TimedLoadStoreTrace, MC-053 step 2), as the frontend packs it into
+// the Request: ingress_id = the burst's serial (kept for the request's life), id = axi_id * 512 + beats - 1. The
+// store's offer() overwrites id with its sequence number, so mc_axi_id_of / mc_txn_beats_of are valid only in
+// offer(), before that. -1 = the line carried none.
+inline int mc_txn_of(const Request& r) {
+  return r.ingress_id;
+}
+inline int mc_axi_id_of(const Request& r) {
+  return r.ingress_id < 0 ? -1 : static_cast<int>(r.id / 512);
+}
+inline int mc_txn_beats_of(const Request& r) {
+  return r.ingress_id < 0 ? -1 : static_cast<int>(r.id % 512) + 1;
+}
+
 // A pair is 2 * bank + direction, direction 1 = write.
 inline int mc_pair_of(int bank, bool dir) {
   return 2 * bank + (dir ? 1 : 0);
@@ -61,8 +75,8 @@ class McStore {
   virtual size_t staged(int dir) const = 0;
   // The heads the scheduler may pick, and the oldest entry of each pair (the same unless the store reorders).
   virtual void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) = 0;
-  // An entry of `bank` left the buffer this tick (its final column was issued).
-  virtual void note_pop(int dir, int bank) = 0;
+  // An entry of `bank` left the buffer this tick (its final column was issued); `req` is that entry.
+  virtual void note_pop(int dir, int bank, const Request& req) = 0;
   virtual void register_stats(Stats& stats) = 0;
 
  protected:

@@ -125,6 +125,13 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   const int np = 2 * m_num_banks;
   const std::vector<int> row_at_start = m_bank_open_row;   // the registered row image the policy reads this slot
   m_store->build_heads(m_heads, m_oldest);
+  // the issue FIFO (ret_mode 3): a read column waits for a return ticket, re-checked each slot
+  if (!ret_col_room()) {
+    for (int b = 0; b < m_num_banks; b++) {
+      Head& h = m_heads[pair_of(b, false)];
+      if (h.vld && h.is_col) { h.vld = false; s_ret_col_held++; }
+    }
+  }
   // ap_close_rec: a bank whose self-close fires this slot closes the row under every head it has NOW -- they read it
   // as open until the row image clears next slot and their ACT requests follow the record (close_lag from here), as
   // after a PRE; a head landing later is a miss from its first record and the lookahead arms it

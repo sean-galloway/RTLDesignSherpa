@@ -19,11 +19,11 @@ namespace Ramulator {
 // Each file documents the RTL terms it carries. The defaults of every knob are the SKU's.
 //
 //   * Not carried (the error bars): the pop shadow (the fire reads the live
-//     head, which is the shadow's effect), the write-data fill and the sink /
-//     return-ring back-pressure, the age overlay (HAS_AGE with age_thresh 0
+//     head, which is the shadow's effect), the write-data fill and the sink
+//     back-pressure (the read return ring is the core's, ret_mode 1, since 2026-12-22), the age overlay (HAS_AGE with age_thresh 0
 //     is inert on the SKU), the hybrid page predictor of the board's
 //     `defaults` (modelled as open_page), per-bank refresh PREs, the AXI
-//     combiner, and the read-return / host path latency.
+//     combiner, and the host path latency.
 class GraniteSKUController final : public BankPickController {
   RAMULATOR_REGISTER_IMPLEMENTATION_DERIVED(IController, GraniteSKUController, BankPickController, "GraniteSKU")
 

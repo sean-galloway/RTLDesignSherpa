@@ -22,6 +22,27 @@ cells rather than to a paper.
   annotated with its JESD79-2F clause), a **timestamped trace frontend**
   (`TimedLoadStoreTrace`, `<tick> <LD|ST> <addr>`, replays once and drains),
   their tests, and a three-file registration patch.
+  - A trace line may add `<id> <txn> <beats>`: the burst's AXI ID, its serial
+    and its length (MC-053 step 2). A record store needs them; `char_model`
+    writes them for a config with `axi_ids`.
+  - They ride in `Request.ingress_id` and `Request.id` (`mc_store.h` packs
+    them), never `source_id`: the controller base indexes per-core statistics
+    by `source_id`, and a packed value there wrote out of bounds and hung the
+    run.
+  - The read return path is in the shared core (`ret_mode` on every
+    controller model, MC-053, 2026-12-22). It is the AXI4 plane's, so every
+    flavor's model carries the one its RTL builds:
+    - 1, the AR-order ring (`mc_rd_return_ring`, granite and gabbro);
+    - 2, the per-id ring (`mc_rd_return_ring_id`, retired in RTL);
+    - 3, the record plane's issue FIFO (`mc_rec_rd_return`, pumice's record
+      store), whose same-id order needs the store's same-id gate.
+  - A read completes when it leaves on R, not at its column: data
+    `ret_lat` MC cycles after the column (11, the board harness's column to R),
+    one ticket per burst's beats on R, `ret_depth` reads in flight (64, the
+    board tops' `RD_RET_DEPTH`; the RTL default is 32). Before it the model
+    had no return path, which is why "return-ring back-pressure" sat on
+    granite's not-carried list. Granite with the ring landed 57 of 57 sku75b21
+    cells as before and nine bank-interleave read cells closer.
 - `references/ramulator2/bin/char_model.py` -- builds the board host's
   request streams (the `pumice_char.py` families) as traces, runs them, and
   puts the model's cells beside the measured `char_results` CSVs.
