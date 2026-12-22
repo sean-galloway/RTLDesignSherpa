@@ -53,7 +53,8 @@ cover_ku
 # 34a5ad680 flat, checked equivalent.
 #   prove     TIMEOUT, clean through step 49   (depth 64, 3 h box)
 #   cover     PASS, all 28 covers reached
-#   prove-live TIMEOUT, clean through step 91 (3 h box)
+#   prove-live TIMEOUT, clean through step 91 (3 h box); rerun 14 h box:
+#             PASS depth 112, 10h38m (past step 98, where the age bound fires)
 #   prove_rstall PASS, depth 112
 #   cover_ku  no cp_ku_bad reached through step 72 (stopped there); cp_ku_ack at step 51
 # Mutant: grant-cycle drain hold removed -- ap_wb_no_drain_in_svc fails at
