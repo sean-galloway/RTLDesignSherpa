@@ -2,7 +2,7 @@
 
 # projects/components/dma-ip/rapids — bugs
 
-**Next ID: BUG-019** — never recycle a number, even when its item closed.
+**Next ID: BUG-020** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 17 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
@@ -23,6 +23,7 @@ by construction rather than by discipline.
 
 ## Open
 
+- **BUG-019** — test_monbus_axil_group does not elaborate: filelist names monbus_axil4_group_1wr (34ea269bb), wrapper instantiates monbus_axil4_axil4_group
 
 ## Dropped
 

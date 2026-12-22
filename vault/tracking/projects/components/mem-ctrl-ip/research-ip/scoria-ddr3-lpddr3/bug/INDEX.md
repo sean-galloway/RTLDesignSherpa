@@ -2,7 +2,7 @@
 
 # scoria-ddr3-lpddr3 — bugs
 
-**Next ID: BUG-004** — never recycle a number, even when its item closed.
+**Next ID: BUG-005** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -16,7 +16,7 @@ neighbours, and this lane had nothing to carry.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 3 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -27,7 +27,7 @@ bin/check_task_ids.py, which rejected a table that counted it.
 
 ## Open
 
-(none)
+- **BUG-004** — burst_chopper and wr_splitter random_soak cells fail on every seed (same on RDS-DV 1.3.1)
 
 ## Closed
 

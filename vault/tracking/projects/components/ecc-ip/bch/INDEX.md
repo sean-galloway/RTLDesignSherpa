@@ -12,7 +12,7 @@ Pick the lane before filing:
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
 | [task/](task/INDEX.md) | 4 | 0 | 0 | 0 | 0 |
-| [bug/](bug/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
+| [bug/](bug/INDEX.md) | 1 | 0 | 0 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 0 | 0 | 0 | 0 | 0 |
 
 See [the convention](../../../../INDEX.md) for the full definitions.
