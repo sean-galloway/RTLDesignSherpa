@@ -954,3 +954,45 @@ def test_rhyolite_return_flavors():
             sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=300)
             for n in ("rhy_ms_arring_sku75_bi", "rhy_ms_idring_sku75_bi", "rhy_ms_sku75_bi"):
                 assert float(cm.run_scenario(cm.CONFIGS[n], sc, t)["rd_bw_mb_s"]) > 50, (n, name)
+
+
+def test_aplite_configs_and_pool_floor():
+    """aplite (MC-053 step 3): the four variants at each pool carry their lane and lookahead, granite has a twin
+    at every pool, and the smallest pool drains every direction mix without a stall (the core's watchdog throws
+    on a deadlock); the lane-off variants issue nothing on the lane."""
+    import tempfile
+    from dataclasses import replace
+    for n in cm.APL_POOLS:
+        b = cm.CONFIGS[f"apl_sku75_bi_sibhold_p{n}"]
+        assert (b.controller, b.lane, b.lookahead, b.read_buffer, b.write_buffer) == ("Aplite", 0, 0, n, n)
+        la = cm.CONFIGS[f"apl_lane_la_sku75_bi_sibhold_p{n}"]
+        assert (la.lane, la.lookahead) == (3, cm.APL_LA)
+        g = cm.CONFIGS["granite_sku75_bi_sibhold" + ("" if n == 16 else f"_p{n}")]
+        assert (g.controller, g.read_buffer) == ("GraniteSKU", n)
+    with tempfile.TemporaryDirectory() as t:
+        for name in ("random_bl8", "mixed_bl8_t8", "rw70_bl8"):
+            sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=300)
+            for v in ("apl", "apl_lane_la"):
+                row = cm.run_scenario(cm.CONFIGS[f"{v}_sku75_bi_sibhold_p2"], sc, t)
+                assert float(row["rd_bw_mb_s"]) > 20, (v, name)
+                if v == "apl":
+                    assert int(row["lane_act"]) == 0 and int(row["lane_pre"]) == 0, name
+
+
+def test_aplite_bank_prepare_timing():
+    """aplite's bank-prepare (MC-053 step 3, measured 2026-12-22): with 8-beat bursts a 4-beat lookahead shows the
+    next burst's bank only over the head burst's last four beats, and that just-in-time ACT on the row lane is
+    worth 1.38x the baseline on random_bl8 (534 / 386 MB/s). Arming it from the burst's start (an 8-beat window, or
+    one register over 16) opens the row early and the idle timeout closes it first (447). At pool 4 the
+    single queue beats granite's per-bank queues at the same pool (415 / 258)."""
+    import tempfile
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == "random_bl8"), txn_count=400)
+    with tempfile.TemporaryDirectory() as t:
+        rd = {c: float(cm.run_scenario(cm.CONFIGS[c], sc, t)["rd_bw_mb_s"]) for c in (
+            "apl_sku75_sibhold_p16", "apl_lane_la_sku75_sibhold_p16", "apl_lane_la8_sku75_sibhold_p16",
+            "apl_lane_next_sku75_sibhold_p16", "apl_lane_la_sku75_sibhold_p4", "granite_sku75_sibhold_p4")}
+    assert rd["apl_lane_la_sku75_sibhold_p16"] >= 1.25 * rd["apl_sku75_sibhold_p16"], rd
+    for early in ("apl_lane_la8_sku75_sibhold_p16", "apl_lane_next_sku75_sibhold_p16"):
+        assert rd["apl_lane_la_sku75_sibhold_p16"] >= 1.1 * rd[early], (early, rd)
+    assert rd["apl_lane_la_sku75_sibhold_p4"] >= 1.4 * rd["granite_sku75_sibhold_p4"], rd

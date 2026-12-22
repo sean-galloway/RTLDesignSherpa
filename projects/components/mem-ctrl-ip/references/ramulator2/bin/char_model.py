@@ -654,6 +654,8 @@ class ModelConfig:
     sid_gate: bool = True              # Rhyolite: the read same-id gate at pair entry (record_fifo_store.h: gate (A) at issue deadlocks)
     scan_per_slot: int = 0             # Rhyolite: pool slots the round-robin scan tests per slot (0 = all, the parallel compare)
     pair_lag: int = 1                  # Rhyolite: slots from a record's move into its pair to its first appearance as the head
+    lookahead: int = 0                 # Aplite: beats behind the direction FIFO head that may prepare their bank (ACT / PRE only)
+    la_max: int = 0                    # Aplite: the most lookahead candidates per direction (0 = all; 1 = one bank-prepare register)
     ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
                                        #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
@@ -900,6 +902,50 @@ for _b in _RHY_BASES:
                                             note=_b.note + f"; pool {RHY_BEATS} beats per direction (rhyolite's buffer)")
 RHY_CONFIGS = [n for n in CONFIGS if n.startswith("rhy_")]
 
+# MC-053 step 3: aplite (MC-051, the budget build) beside granite at pool 16 / 8 / 4 / 2 beats per direction, on
+# each 75 MHz board preset with the sibling hold. The direction FIFO store (dir_fifo_store.h): one in-order queue
+# per direction, only its oldest beat a head, under granite's scheduler and core. Four variants price the two
+# options a budget scheduler would keep or drop: the row lane (lane 3, as granite; 0 = off) and a bank-prepare
+# lookahead of APL_LA beats behind the head. granite_*_p<N> is granite at the same pool. No aplite RTL: read deltas.
+APL_POOLS = (16, 8, 4, 2)
+APL_LA = 4
+_APL_VARIANTS = (("apl", 0, 0, "lane off, no lookahead (the baseline)"), ("apl_lane", 3, 0, "the row lane, no lookahead"),
+                 ("apl_la", 0, APL_LA, f"lane off, a {APL_LA}-beat bank-prepare lookahead"),
+                 ("apl_lane_la", 3, APL_LA, f"the row lane and a {APL_LA}-beat bank-prepare lookahead"))
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _n in APL_POOLS:
+        if _n != _b.read_buffer:
+            CONFIGS[f"{_b.name}_p{_n}"] = replace(_b, name=f"{_b.name}_p{_n}", read_buffer=_n, write_buffer=_n, tune_as=_b.name,
+                                                  note=_b.note + f"; pool {_n} beats per direction")
+        for _tag, _lane, _la, _what in _APL_VARIANTS:
+            CONFIGS[f"{_tag}_{_tail}_p{_n}"] = replace(
+                _b, name=f"{_tag}_{_tail}_p{_n}", controller="Aplite", lane=_lane, lookahead=_la, read_buffer=_n,
+                write_buffer=_n, tune_as=_b.name,
+                note=f"aplite on {_b.name}'s scheduler and timings: direction FIFO store, pool {_n} beats per "
+                     f"direction, {_what}")
+# the lookahead's depth, the row lane on (the variant that uses it); APL_LA is apl_lane_la itself
+APL_LA_DEPTHS = (2, 8, 16)
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _n in APL_POOLS:
+        for _la in APL_LA_DEPTHS:
+            _base = CONFIGS[f"apl_lane_la_{_tail}_p{_n}"]
+            CONFIGS[f"apl_lane_la{_la}_{_tail}_p{_n}"] = replace(
+                _base, name=f"apl_lane_la{_la}_{_tail}_p{_n}", lookahead=_la,
+                note=_base.note.replace(f"a {APL_LA}-beat", f"a {_la}-beat"))
+# one bank-prepare register: the first beat behind the head in another bank (within 16) is the only candidate
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _n in APL_POOLS:
+        for _tag, _lane in (("apl_next", 0), ("apl_lane_next", 3)):
+            _base = CONFIGS[f"apl_lane_la_{_tail}_p{_n}"]
+            CONFIGS[f"{_tag}_{_tail}_p{_n}"] = replace(
+                _base, name=f"{_tag}_{_tail}_p{_n}", lane=_lane, lookahead=16, la_max=1,
+                note=f"aplite on {_b.name}'s scheduler and timings: direction FIFO store, pool {_n} beats per direction, "
+                     f"{'the row lane' if _lane else 'lane off'}, one bank-prepare register (the next bank within 16 beats)")
+APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_")]
+
 SKU_VARIANTS = [c for c in CONFIGS if c.startswith("sku_")]
 
 
@@ -981,7 +1027,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
     else:
         scheduler = {"FRFCFS": ramulator.scheduler.FRFCFS,
                      "FRFCFS-RowHit": ramulator.scheduler.FRFCFSRowHit}[cfg.scheduler]()
-    if cfg.controller in ("GraniteSKU", "Rhyolite"):
+    if cfg.controller in ("GraniteSKU", "Rhyolite", "Aplite"):
         # the overlay's SKU controller (granite_sku_controller.cpp); it picks for itself, so the scheduler and
         # row policy children are the required placeholders and inert
         # the config's knobs, then GRANITE_SKU_PARAMS over them (a run of any config with a knob overridden)
@@ -1009,6 +1055,10 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
                           peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.GraniteSKU(**sku_kw)
+        elif cfg.controller == "Aplite":
+            # the direction FIFO store's (dir_fifo_store.h)
+            sku_kw.update(lookahead=cfg.lookahead, la_max=cfg.la_max)
+            ctrl = ramulator.controller.Aplite(**sku_kw)
         else:
             # the record FIFO store's (record_fifo_store.h)
             sku_kw.update(rec_pool=cfg.rec_pool, pair_depth=cfg.pair_depth, guard=cfg.guard, sid_gate=cfg.sid_gate,

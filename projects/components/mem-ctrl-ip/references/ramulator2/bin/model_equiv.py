@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,9 +57,11 @@ def load_model(vendor: str):
 def cells(m) -> List[tuple]:
     """(config, scenario, knob overrides, transaction cap or 0, hash the debug stream)"""
     rnd = random.Random(SEED)
-    # the granite configs a refactor must not change; the _pool128 twins (MC-053 step 2) are rhyolite's A/B
-    # partners, a different pool, and the random knob sets already vary read_buffer_size / write_buffer_size
-    sku = [n for n, c in m.CONFIGS.items() if c.controller == "GraniteSKU" and not n.endswith("_pool128")]
+    # the granite configs a refactor must not change; the _pool128 twins (MC-053 step 2) and the _p<N> twins
+    # (step 3) are rhyolite's and aplite's A/B partners, a different pool, and the random knob sets already vary
+    # read_buffer_size / write_buffer_size
+    sku = [n for n, c in m.CONFIGS.items()
+           if c.controller == "GraniteSKU" and not n.endswith("_pool128") and not re.search(r"_p\d+$", n)]
     scen = [s.name for s in m.SUITES["everything"]]
     out = [(c, s, "", SHORT_TXN, 1) for c in sku for s in scen]
     out += [(c, s, "", 0, 0) for c in sku if c.startswith("granite_") for s in scen]

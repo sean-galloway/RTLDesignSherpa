@@ -43,6 +43,11 @@ cells rather than to a paper.
     had no return path, which is why "return-ring back-pressure" sat on
     granite's not-carried list. Granite with the ring landed 57 of 57 sku75b21
     cells as before and nine bank-interleave read cells closer.
+  - A store A/B against granite compares whole storage planes, granite's
+    admission rules included. Before crediting a win to the new store, turn
+    off the matching granite rule in a granite run. Aplite's evict win (MC-053
+    step 3, up to 1.35x) went away once granite ran with `bank_cap_mixed=0`:
+    it was granite's bank cap, not the single queue.
 - `references/ramulator2/bin/char_model.py` -- builds the board host's
   request streams (the `pumice_char.py` families) as traces, runs them, and
   puts the model's cells beside the measured `char_results` CSVs.
