@@ -651,7 +651,8 @@ class ModelConfig:
     rec_pool: int = 16                 # Rhyolite: records per direction in the transaction pool (stage 1)
     pair_depth: int = 2                # Rhyolite: records per bank in its stage-2 pair
     guard: bool = False                # Rhyolite: the MS-PARE guard (a row miss enters only an empty pair); False = PARE
-    sid_gate: bool = True              # Rhyolite: the read same-id gate at pair entry (record_fifo_store.h: gate (A) at issue deadlocks)
+    sid_gate: bool = True              # Rhyolite: the read same-id gate (at pair entry unless sid_col)
+    sid_col: bool = False              # Rhyolite: the gate at the column (pumice's COLOK), entry in id order (record_fifo_store.h)
     scan_per_slot: int = 0             # Rhyolite: pool slots the round-robin scan tests per slot (0 = all, the parallel compare)
     pair_lag: int = 1                  # Rhyolite: slots from a record's move into its pair to its first appearance as the head
     lookahead: int = 0                 # Aplite: beats behind the direction FIFO head that may prepare their bank (ACT / PRE only)
@@ -897,6 +898,12 @@ for _b in _RHY_BASES:
                 CONFIGS[f"rhy_{_tag}_{_tail}"], name=f"rhy_{_tag}_{_rt}_{_tail}", ret_mode=_rm, sid_gate=False,
                 note=f"rhyolite ({'MS-PARE' if _g else 'PARE'}) on {_b.name}: record FIFO store, the {_rn} "
                      f"({BOARD_RET_DEPTH} reads, tickets at admission), no same-id gate")
+        # the Micro Architect 2026-12-22: same-id order is the scheduler's (the 2026-12-10 ruling); R returns tagged,
+        # in issue order (mc_rec_rd_return), the gate at the column as pumice's COLOK, rows free
+        CONFIGS[f"rhy_{_tag}_colgate_{_tail}"] = replace(
+            CONFIGS[f"rhy_{_tag}_{_tail}"], name=f"rhy_{_tag}_colgate_{_tail}", ret_mode=3, sid_gate=True, sid_col=True,
+            note=f"rhyolite ({'MS-PARE' if _g else 'PARE'}) on {_b.name}: record FIFO store, R in issue order "
+                 f"(the record plane's FIFO), the same-id gate at the column (ACT / PRE free), pairs entered in id order")
     CONFIGS[f"{_b.name}_pool128"] = replace(_b, name=f"{_b.name}_pool128", read_buffer=RHY_BEATS, write_buffer=RHY_BEATS,
                                             tune_as=_b.name,
                                             note=_b.note + f"; pool {RHY_BEATS} beats per direction (rhyolite's buffer)")
@@ -1061,7 +1068,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             ctrl = ramulator.controller.Aplite(**sku_kw)
         else:
             # the record FIFO store's (record_fifo_store.h)
-            sku_kw.update(rec_pool=cfg.rec_pool, pair_depth=cfg.pair_depth, guard=cfg.guard, sid_gate=cfg.sid_gate,
+            sku_kw.update(rec_pool=cfg.rec_pool, pair_depth=cfg.pair_depth, guard=cfg.guard, sid_gate=cfg.sid_gate, sid_col=cfg.sid_col,
                           scan_per_slot=cfg.scan_per_slot, pair_lag=cfg.pair_lag)
             ctrl = ramulator.controller.Rhyolite(**sku_kw)
     else:

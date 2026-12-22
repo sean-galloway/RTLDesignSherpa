@@ -29,6 +29,7 @@ void RecordFifoStore::register_stats(Stats& stats) {
   stats.add("rec_moves", s_moves);
   stats.add("rec_guard_blocks", s_guard_blocks);
   stats.add("rec_sid_gated", s_sid_gated);
+  stats.add("rec_col_gated", s_col_gated);
   stats.add("rec_pool_refused", s_pool_refused);
 }
 
@@ -164,7 +165,16 @@ void RecordFifoStore::move_one(int d) {
 // pair (a pair issues in order, so queueing behind it there keeps AR order; anywhere else it could be overtaken)
 bool RecordFifoStore::sid_blocked(const Rec& r) const {
   for (const auto& [key, o] : m_recs[0]) {
-    if (key < r.txn && o.axi_id == r.axi_id && !(o.in_pair && o.bank == r.bank)) return true;
+    if (key >= r.txn || o.axi_id != r.axi_id) continue;
+    // at the column (sid_col): an older same-id record must be in a pair, any bank's; at the entry: in this pair
+    if (m_cfg.sid_col ? !o.in_pair : !(o.in_pair && o.bank == r.bank)) return true;
+  }
+  return false;
+}
+
+bool RecordFifoStore::col_gated(const Rec& r) const {
+  for (const auto& [key, o] : m_recs[0]) {
+    if (key < r.txn && o.axi_id == r.axi_id) return true;
   }
   return false;
 }
@@ -217,6 +227,12 @@ void RecordFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead
       h.is_col = meta[h.cmd].is_accessing;
       const int p = mc_pair_of(bank, d);
       oldest[p] = h;
+      // the column gate (sid_col, pumice's COLOK): a read record issues no column while an older record of its
+      // id is live; its ACT / PRE still go
+      if (d == 0 && m_cfg.sid_gate && m_cfg.sid_col && h.is_col && col_gated(r)) {
+        s_col_gated++;
+        continue;
+      }
       heads[p] = h;
     }
   }

@@ -996,3 +996,22 @@ def test_aplite_bank_prepare_timing():
     for early in ("apl_lane_la8_sku75_sibhold_p16", "apl_lane_next_sku75_sibhold_p16"):
         assert rd["apl_lane_la_sku75_sibhold_p16"] >= 1.1 * rd[early], (early, rd)
     assert rd["apl_lane_la_sku75_sibhold_p4"] >= 1.4 * rd["granite_sku75_sibhold_p4"], rd
+
+
+def test_rhyolite_column_gate():
+    """The Micro Architect 2026-12-22 (the 2026-12-10 ruling): same-id order is the scheduler's, R returns tagged in
+    issue order. rhyolite's gate at the column (pumice's COLOK, rows free) with pairs entered in id order drains
+    the families the pair-entry gate and the column gate without that order deadlocked on, and on the one-id bank
+    walk it keeps the bank parallelism the pair-entry gate serialised (measured 341 / 98 MB/s, 2026-12-22)."""
+    import tempfile
+    from dataclasses import replace
+    col, entry = cm.CONFIGS["rhy_ms_colgate_sku75_bi"], cm.CONFIGS["rhy_ms_sku75_bi"]
+    assert (col.ret_mode, col.sid_gate, col.sid_col) == (3, True, True)
+    assert (entry.sid_gate, entry.sid_col) == (True, False)
+    with tempfile.TemporaryDirectory() as t:
+        for name in ("random_bl8", "mixed_bl8_t8", "rw70_bl8", "mixed_bl8"):
+            sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=300)
+            assert float(cm.run_scenario(col, sc, t)["rd_bw_mb_s"]) > 50, name
+        walk = replace(next(s for s in cm.SUITES["everything"] if s.name == "col_major_interleaved_bl8"), txn_count=400)
+        c, e = (float(cm.run_scenario(x, walk, t)["rd_bw_mb_s"]) for x in (col, entry))
+        assert c >= 2.5 * e, (c, e)

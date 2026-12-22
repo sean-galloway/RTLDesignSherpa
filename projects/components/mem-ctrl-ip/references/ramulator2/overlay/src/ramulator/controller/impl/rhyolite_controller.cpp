@@ -22,6 +22,7 @@ class RhyoliteController final : public BankPickController {
     int pair_depth;
     bool guard;
     bool sid_gate;
+    bool sid_col;
     int scan_per_slot;
     int pair_lag;
     int admit_lag;
@@ -31,6 +32,7 @@ class RhyoliteController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(pair_depth, int, "pair_depth").default_val(2);
     RAMULATOR_PARSE_PARAM(guard, bool, "guard").default_val(false);
     RAMULATOR_PARSE_PARAM(sid_gate, bool, "sid_gate").default_val(true);
+    RAMULATOR_PARSE_PARAM(sid_col, bool, "sid_col").default_val(false);
     RAMULATOR_PARSE_PARAM(scan_per_slot, int, "scan_per_slot").default_val(0);
     RAMULATOR_PARSE_PARAM(pair_lag, int, "pair_lag").default_val(1);
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
@@ -41,6 +43,7 @@ class RhyoliteController final : public BankPickController {
     cfg.pair_depth = pair_depth;
     cfg.guard = guard;
     cfg.sid_gate = sid_gate;
+    cfg.sid_col = sid_col;
     cfg.scan_per_slot = scan_per_slot;
     cfg.pair_lag = pair_lag;
     cfg.admit_lag = admit_lag;

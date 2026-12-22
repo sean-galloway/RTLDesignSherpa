@@ -40,7 +40,14 @@ namespace Ramulator {
 //     gated, and a one-id stream that stays in a bank still fills its pair. Writes carry no gate (their B order is a release
 //     queue). The record CAM's gate (A) -- the gate at column issue, rows free -- does not carry over: with
 //     2-record pairs it deadlocks (a younger same-id record holds a pair place while the older one it waits on
-//     cannot enter its own full pair; the model found it on random_bl8 at 60 bursts, 2026-12-22).
+//     cannot enter its own full pair; the model found it on random_bl8 at 60 bursts, 2026-12-22) when the scan
+//     may pair a younger same-id record before an older one.
+//   * sid_col: the gate at the COLUMN, as pumice's COLOK and the Micro Architect's 2026-12-10 ruling (the
+//     scheduler issues same-id reads in AR order; R returns in issue order through mc_rec_rd_return). Entry
+//     keeps one rule: a read record enters a pair only once every older live record of its id is in a pair
+//     (any bank's). A paired read record then issues no column while an older one of its id is live; its
+//     ACT / PRE are free. No deadlock: the earliest-entered unissued read record heads its pair (everything
+//     ahead of it entered earlier) and is never gated (an older same-id record entered earlier still).
 //   * stall_slots: a run with entries buffered and no beat retiring for that many slots is a deadlock; the
 //     store throws rather than spin (0 = off).
 //   * A write beat is a head wr_fill_lag slots after it lands (its data fill), as granite's.
@@ -49,6 +56,7 @@ struct RecordFifoStoreConfig {
   int pair_depth = 2;
   bool guard = false;
   bool sid_gate = true;
+  bool sid_col = false;    // the gate at the column (pumice's COLOK) instead of at the pair's entry
   int scan_per_slot = 0;   // records the scan may test per slot (0 = all of them)
   int pair_lag = 1;        // slots from a record's move into its pair to its first appearance as the head
   int admit_lag = 1;
@@ -99,12 +107,14 @@ class RecordFifoStore final : public McStore {
 
   size_t s_moves = 0;
   size_t s_guard_blocks = 0;     // scans in which the guard kept at least one record out of a non-empty pair
+  size_t s_col_gated = 0;       // read heads whose column the column gate held (slots x pairs)
   size_t s_sid_gated = 0;        // scans in which the same-id gate kept at least one read record out of its pair
   Clk_t m_last_pop = 0;
   size_t s_pool_refused = 0;     // first beats refused for want of a pool slot
 
   int hidden(const std::deque<Clk_t>& log) const;
   bool sid_blocked(const Rec& r) const;
+  bool col_gated(const Rec& r) const;
   void move_one(int d);
   void retire(int d, int txn);
   void close_rec(int d, int key);
