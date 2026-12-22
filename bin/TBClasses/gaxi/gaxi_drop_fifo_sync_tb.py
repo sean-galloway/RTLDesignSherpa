@@ -622,7 +622,11 @@ class GaxiDropFifoSyncTB(TBBase):
         """Test dropping all FIFO entries."""
         self.dut._log.info("Testing drop all")
 
-        await self.fill_fifo(10)
+        # No reader runs here, so never write more than the FIFO holds: a
+        # write past full waits for wr_ready forever. Before RDS-DV 1.3.0
+        # the BFM dropped such a write after 1000 cycles, which hid this;
+        # since then the depth-8 builds hung until RDS-DV #93's stall bound.
+        await self.fill_fifo(min(10, self.depth))
         assert self.get_fifo_count() > 0, "FIFO should have entries"
 
         await self.drop_entries(count=0, drop_all=True)

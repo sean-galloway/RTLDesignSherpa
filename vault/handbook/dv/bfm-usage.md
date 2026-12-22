@@ -330,17 +330,20 @@ bursts, but do not mix it with concurrent `*_transaction` calls on one ID.
 Before blaming the DUT for swapped same-ID data, trace AR/R or AW/B order at
 the port.
 
-## A requester has two timeouts, and the inner one drops the transaction (2026-10-17)
+## A requester has two timeouts; the inner one reports, a third one fails (2026-10-17, updated 2026-12-21)
 
 An AXI4 requester BFM (`AXI4MasterRead` / `AXI4MasterWrite`) times out in
 two places. `timeout_cycles` on the requester (default 5000) bounds a
 call's wait for its response. Each channel driver underneath it --
 `aw_channel`, `w_channel`, `ar_channel`, all `GAXIMaster` -- has its OWN
 `timeout_cycles` (default 1000) for the READY wait of one beat. Raising the
-first does not raise the second. When the inner one fires, the transmit
-pipeline logs `Phase2: TIMEOUT waiting for ready`, drops that beat, and
-moves on to the next queued one; the call that owned it then waits for a
-response to a request the DUT never received.
+first does not raise the second.
+
+Since RDS-DV 1.3.0 the inner one is a report: past it the driver logs
+`Phase2: no READY after N cycles; holding VALID`, counts it, keeps VALID and
+the payload up, and logs `READY after N cycles` when the beat goes. Before
+1.3.0 it dropped the beat and moved on, and the call that owned it waited
+for a response to a request the DUT never received.
 
 Where it bit: a bridge bandwidth run of eight 256-beat writes over an 8:1
 downsize. The bridge legitimately holds AWREADY low ~2047 cycles while its
@@ -348,12 +351,18 @@ converter drains one burst into the narrow slave. The AW driver gave up
 after 1000, dropped AWs 6 and 7, and the test hung waiting for their B --
 which read as a bridge deadlock for most of a day, and drew one wrong RTL
 "fix" before a waveform showed every AW the bridge accepted got its B.
-Until RDS-DV 1.2.4 the timeout raised `cocotb.result.TestFailure`, gone in
-cocotb 2.x, so the log said "module 'cocotb' has no attribute 'result'"
-instead of naming the timeout. **Before suspecting the DUT in a hang, grep
-the log for `Phase2: TIMEOUT`**, and when a long legal stall is the point
-of the test, raise both timeouts (the bridge perf harness's `pipeline()`
-does).
+The same drop later lost an onyx IO WriteUnique's AW mid-handshake (basalt
+TASK-001, seed 51179), which is what moved the driver to holding VALID.
+
+A stall that never ends is caught by `stall_fail_cycles` on the driver
+(RDS-DV 1.3.2, default 100000): past it the driver fails the test with
+`AssertionError: ... no READY after N cycles (stall_fail_cycles N)`, even
+when the test never waits on that beat. `None` turns it off. The requesters
+do not forward it; set it on the channel (`m.aw_channel.stall_fail_cycles`)
+when a test holds READY low longer on purpose. *(RDS-DV #93: until then the
+pipeline caught every exception, so a deadlocked bus passed any test without
+an exact beat count.)* **Before suspecting the DUT in a hang, grep the log
+for `no READY after`.**
 
 For bandwidth, set `pipelined=True` on the requester (RDS-DV 1.2.4): each
 call then queues its address and W beats on the driver instead of waiting
