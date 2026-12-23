@@ -1,6 +1,6 @@
 # Board: the phase-exact JEDEC counters against the worst-phase margin, the same bitstream (memory-controllers MC-020), 2026-11-21
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 Nexys A7-100T, bitstream `ddr2_char_granite_sku100_mc021s4_2026-11-19.bit` (HEAD's RTL). Margin = the 2026-11-19 step-5 set (`char_granite_sku100s4_*`), phase-exact = `JEDEC_PHASE_EXACT=1` (`char_granite_sku100px_*_2026-11-21.csv`): tRC 7 -> 6, tWR 4 -> 3, tWTR 4 -> 3, tRRD 2 -> 1, tRFC 14 -> 13. Write / read MB/s at 100 MHz; `mismatched` margin / phase-exact. See `board_mc020_phase_exact_sku100_2026-11-21.md`.
 

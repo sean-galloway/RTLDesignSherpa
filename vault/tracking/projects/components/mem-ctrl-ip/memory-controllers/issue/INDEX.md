@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-026** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-028** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -17,7 +17,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 21 | done (kept for history) |
+| [closed/](closed/) | 23 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -41,6 +41,12 @@ None.
 
 ## Closed
 
+- **ISSUE-027** -- the DDR2 comparison doc tells no story. CLOSED 2026-12-22: seventh edition
+  restructured headline-first, one section per knob with a "why", tables to appendices.
+  [closed/ISSUE-027.md](closed/ISSUE-027.md).
+- **ISSUE-026** -- the comparison doc's ASAP7 area needs a flops / combinational / SRAM / total
+  table. CLOSED 2026-12-22: section 5.3 table and per-block table from a rerun synthesis; script
+  committed. [closed/ISSUE-026.md](closed/ISSUE-026.md).
 - **ISSUE-023** -- LPDDR2 maintenance: ruled 12-21. Nothing issues inside a ZQ hold and a maintenance request
   closes the rows itself. CLOSED 2026-12-22 (1dd9527ec; tests, boards clean, formal pass after MC-054).
   [closed/ISSUE-023.md](closed/ISSUE-023.md).

@@ -1,0 +1,57 @@
+build,scope,flops,flop_um2,comb_um2,sram_um2,total_um2,ge_logic
+"granite, FIFO store",core,16453,5997.1,8940.1,1542.2,16479.4,256213
+"granite, FIFO store",conv,9983,3638.8,7170.8,0.0,10809.6,185413
+"granite, FIFO store",top,26436,9635.9,16110.9,1542.2,27288.9,441626
+"granite, FIFO store",block:Intakes (AR / AW / W),3149,1147.8,1471.3,0.0,2619.1,44924
+"granite, FIFO store",block:Read return,1353,493.2,789.2,945.4,2227.7,21996
+"granite, FIFO store",block:Store,4854,1769.3,2421.3,596.8,4787.4,71880
+"granite, FIFO store",block:Head records (read + write),0,0.0,0.0,0.0,0.0,0
+"granite, FIFO store",block:Pick core (BANK_PICK),232,84.6,685.4,0.0,769.9,13206
+"granite, FIFO store",block:Bank timers,567,206.7,528.8,0.0,735.4,12615
+"granite, FIFO store",block:Page policy,302,110.1,186.8,0.0,296.8,5091
+"granite, FIFO store",block:Command release FIFO,1083,394.8,621.9,0.0,1016.7,17439
+"granite, FIFO store",block:DFI plane and clock crossing,3392,1236.4,1360.0,0.0,2596.4,44535
+"granite, FIFO store",block:CSR block,826,301.1,523.3,0.0,824.4,14141
+"granite, FIFO store","block:Glue (planes, scheduler, init, training, top)",695,253.3,352.2,0.0,605.5,10386
+"granite, record store 16",core,17795,6486.3,14099.1,1658.2,22243.6,353093
+"granite, record store 16",conv,9983,3638.8,7191.8,0.0,10830.6,185774
+"granite, record store 16",top,27778,10125.1,21290.9,1658.2,33074.2,538868
+"granite, record store 16",block:Intakes (AR / AW / W),1568,571.5,1082.0,0.0,1653.5,28362
+"granite, record store 16",block:Read return,1290,470.2,508.2,969.1,1947.5,16782
+"granite, record store 16",block:Store,5002,1823.2,3450.2,689.1,5962.5,90453
+"granite, record store 16",block:Head records (read + write),1968,717.3,4179.2,0.0,4896.5,83989
+"granite, record store 16",block:Pick core (BANK_PICK),454,165.5,866.5,0.0,1032.0,17702
+"granite, record store 16",block:Bank timers,567,206.7,528.6,0.0,735.3,12612
+"granite, record store 16",block:Page policy,305,111.2,182.0,0.0,293.2,5029
+"granite, record store 16",block:Command release FIFO,1083,394.8,621.9,0.0,1016.7,17439
+"granite, record store 16",block:DFI plane and clock crossing,3392,1236.4,1209.5,0.0,2445.9,41953
+"granite, record store 16",block:CSR block,873,318.2,547.6,0.0,865.8,14850
+"granite, record store 16","block:Glue (planes, scheduler, init, training, top)",1293,471.3,923.4,0.0,1394.7,23923
+"granite, record store 8",core,14222,5183.9,9706.8,1594.4,16485.1,255415
+"granite, record store 8",conv,9983,3638.8,7185.3,0.0,10824.1,185662
+"granite, record store 8",top,24205,8822.7,16892.1,1594.4,27309.2,441078
+"granite, record store 8",block:Intakes (AR / AW / W),1568,571.5,1082.0,0.0,1653.5,28362
+"granite, record store 8",block:Read return,1290,470.2,508.3,969.1,1947.7,16784
+"granite, record store 8",block:Store,2478,903.2,1619.3,625.3,3147.8,43269
+"granite, record store 8",block:Head records (read + write),1112,405.3,1966.5,0.0,2371.9,40684
+"granite, record store 8",block:Pick core (BANK_PICK),438,159.7,761.3,0.0,920.9,15796
+"granite, record store 8",block:Bank timers,567,206.7,528.6,0.0,735.3,12612
+"granite, record store 8",block:Page policy,305,111.2,181.5,0.0,292.7,5020
+"granite, record store 8",block:Command release FIFO,1083,394.8,621.9,0.0,1016.7,17439
+"granite, record store 8",block:DFI plane and clock crossing,3392,1236.4,1209.5,0.0,2445.9,41953
+"granite, record store 8",block:CSR block,873,318.2,547.6,0.0,865.8,14850
+"granite, record store 8","block:Glue (planes, scheduler, init, training, top)",1116,406.8,680.3,0.0,1087.1,18646
+"pumice, record store 16",core,38790,14139.0,22382.1,1658.2,38179.3,626433
+"pumice, record store 16",conv,9843,3587.8,7120.1,0.0,10707.9,183668
+"pumice, record store 16",top,48633,17726.7,29502.2,1658.2,48887.1,810101
+"pumice, record store 16",block:Intakes (AR / AW / W),1568,571.5,1084.9,0.0,1656.4,28412
+"pumice, record store 16",block:Read return,1290,470.2,507.7,969.1,1947.0,16773
+"pumice, record store 16",block:Store,5002,1823.2,3441.3,689.1,5953.7,90301
+"pumice, record store 16",block:Head records (read + write),1968,717.3,4182.5,0.0,4899.8,84045
+"pumice, record store 16",block:Pick core (BANK_PICK),678,247.1,1135.7,0.0,1382.9,23720
+"pumice, record store 16",block:Bank timers,704,256.6,680.4,0.0,937.0,16072
+"pumice, record store 16",block:Page policy,802,292.3,532.4,0.0,824.8,14147
+"pumice, record store 16",block:Command release FIFO,1083,394.8,621.9,0.0,1016.7,17439
+"pumice, record store 16",block:DFI plane and clock crossing,23432,8541.0,8493.2,0.0,17034.1,292181
+"pumice, record store 16",block:CSR block,941,343.0,753.3,0.0,1096.3,18804
+"pumice, record store 16","block:Glue (planes, scheduler, init, training, top)",1322,481.9,948.7,0.0,1430.6,24538

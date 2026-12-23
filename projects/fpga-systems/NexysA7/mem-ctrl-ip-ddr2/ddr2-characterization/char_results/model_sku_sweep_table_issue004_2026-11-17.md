@@ -1,6 +1,6 @@
 # Pattern x variant on the SKU model (base `granite_sku100`)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 Each cell: write / read MB/s (two-direction rows add the union over the longer window) and, on the
 second line, the delta of the headline number against the base column with the worst read wait in

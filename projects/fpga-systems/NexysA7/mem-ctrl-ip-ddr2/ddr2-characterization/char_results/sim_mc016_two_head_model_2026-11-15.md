@@ -1,6 +1,6 @@
 # The two-head store, modelled: the second head is the same burst, and granite's `mixed` gap is the direction rule (memory-controllers MC-016, 2026-11-15)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 MC-013 item 4 priced granite's queue shape on the Ramulator 2 DDR2 model:
 strict per-bank FIFOs with a rotor and a column-first select (`BankFIFO-RR`)

@@ -11,7 +11,7 @@ on before any RTL. Date: 2026-12-18.
 > 2026-12-15..18 (26.1k LUT), which is history; the record plane it describes
 > is now pumice's alone. Current granite (routed, Nexys A7, 75 MHz) is
 > 7,982 LUT / 5,715 FF, and on the board it runs at 0.995x pumice's geomean
-> (`compare_three_way_2026-12-20.md`). The rhyolite comparison point for the
+> (`compare_three_way_2026-12-22.md`). The rhyolite comparison point for the
 > record CAM is therefore pumice's record plane, not granite's.
 
 rhyolite is the research build that puts granite's lineage on the axes of

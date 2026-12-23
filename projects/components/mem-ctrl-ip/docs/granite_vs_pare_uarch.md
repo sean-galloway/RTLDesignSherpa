@@ -41,7 +41,7 @@
 > 2026-12-20). Current figures: 7,982 LUT / 5,715 FF routed at 75 MHz
 > (pumice 26,836 / 10,155); board geomean granite / pumice 0.995 over 285
 > cells, 0 mismatched
-> (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`).
+> (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md`).
 > So the "FIFO-store era" below is granite today again, "granite today
 > (record store)" and "record" mean the 12-15..18 build (now pumice's record
 > plane only), and the record-store measurements below (+40.5 % sim, 3.40x

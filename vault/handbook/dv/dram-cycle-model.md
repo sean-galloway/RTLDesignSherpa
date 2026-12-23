@@ -48,6 +48,22 @@ cells rather than to a paper.
     off the matching granite rule in a granite run. Aplite's evict win (MC-053
     step 3, up to 1.35x) went away once granite ran with `bank_cap_mixed=0`:
     it was granite's bank cap, not the single queue.
+  - Calibrate a flavor from the knobs its core actually elaborates, not from
+    the parameters its top passes in. `pumice_core` overrides six BANK_PICK
+    knobs with its own `localparam`s (`BP_AP_SIBLING_HOLD`,
+    `BP_AP_DRAIN_ARMED`, `BP_DRAIN_CLOSE_ARMED`, `BP_ROW_FIRE_STALE`,
+    `BP_RD_PRIO`, `BP_DIR_ADAPT`), whatever `ddr2_char_top` sets
+    `BANK_AP_SIBLING_HOLD` to. MC-053 step 4 began from the top's values and
+    sat at 29 of 57 board cells, with close page 26 to 66 % low. It reached 53
+    once the model carried the forced knobs and the page policy's RDL reset
+    (`policy_mode` 3, `tr_init` 0).
+  - When a cell is off, trace it before adding a term: `GRANITE_SKU_DEBUG=<from
+    CK>:<to CK>` prints every slot's winner, heads and requests, and
+    `GRANITE_SKU_STATS=1` prints every controller counter of each pass. A
+    write pass and a read pass are separate simulations that both start at CK
+    0, so pick a window inside the pass you mean. Each remaining step-4 cause
+    (the record lock's end, gate-soon, the weak hint, the row-fire mask) was
+    a named RTL term the trace pointed at.
 - `references/ramulator2/bin/char_model.py` -- builds the board host's
   request streams (the `pumice_char.py` families) as traces, runs them, and
   puts the model's cells beside the measured `char_results` CSVs.
@@ -1090,7 +1106,7 @@ The board confirmed it (`sku75celltune`, 2026-12-20, 285 cells, 0
 mismatched): granite / pumice geomean 1.000 on close_page and 0.958 on
 bank_interleave (from 0.340 and 0.774 before the hold), 0.995 over all 285
 cells
-(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`).
+(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md`).
 
 ## One core, swappable planes (the Micro Architect, 2026-12-21, MC-053)
 

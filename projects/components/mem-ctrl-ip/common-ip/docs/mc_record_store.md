@@ -20,7 +20,7 @@
 >   taken). Read the migration plan (section 11) and every granite
 >   measurement below as history. Current granite area and board figures
 >   are in
->   `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`
+>   `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md`
 >   (7,982 LUT / 5,715 FF at 75 MHz; 0.995x pumice's board geomean).
 > - Line numbers are against `main` at c0fdebda4. Paths are under
 >   `projects/components/mem-ctrl-ip/` unless they start with `formal/` or

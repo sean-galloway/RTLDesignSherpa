@@ -1,6 +1,6 @@
 # The record's hit lag: the model's bl4 attractor explained (memory-controllers MC-021 step 4, 2026-11-19)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 **Question (MC-021 "What next" item 1 after step 3):** the model sat 55 in / 2
 out against the board, the two out being the `bank_interleave col_major` bl4

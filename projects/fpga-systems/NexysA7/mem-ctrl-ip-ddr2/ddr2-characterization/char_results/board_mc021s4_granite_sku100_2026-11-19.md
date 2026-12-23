@@ -1,6 +1,6 @@
 # Board: the granite SKU at 100 MHz with the fired auto-precharge pair masked (memory-controllers MC-021 step 5), 2026-11-19
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 Nexys A7-100T (JTAG serial 210292BFA3EE), `GRANITE_SYS_100=1 make bitstream` on
 the step-5 RTL (`fpga/bitstream/ddr2_char_granite_sku100_mc021s4_2026-11-19.bit`,

@@ -1,6 +1,6 @@
 # Four scheduling policies priced on the Ramulator 2 DDR2 model (memory-controllers MC-013 items 2-5, 2026-11-12)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 MC-013 item 1 named the command slot (`sim_mc013_command_slot_dual_issue_2026-11-12.md`)
 and MC-014 built the row lane for it. These are the other four items, each a model

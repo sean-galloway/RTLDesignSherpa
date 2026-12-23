@@ -1,6 +1,6 @@
 # The `mixed` turn structure: the rotor was right, the stream to it was wrong (memory-controllers ISSUE-004, 2026-11-17)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 MC-018 closed with the granite SKU model inside tolerance on every open-page
 cell but one shape wrong: `mixed` read 296 / 417 write / read against the

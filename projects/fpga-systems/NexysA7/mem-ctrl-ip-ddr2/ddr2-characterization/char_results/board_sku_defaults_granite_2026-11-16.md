@@ -1,6 +1,6 @@
 # The granite FPGA SKU moves to the measured point: row lane built, 16-entry pool (2026-11-16)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 Micro Architect, 2026-11-16, closing the decision MC-015 and MC-017 left open: "The
 FPGA SKU is the configuration." The granite defaults became the design point

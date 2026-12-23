@@ -1,6 +1,6 @@
 # MC-023 items 1 and 4: the same-row ACT after a self-close is at fire + 4, and the refresh drain is one PRE per two slots
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 > memory-controllers MC-023, 2026-11-25. Item 1 closed with one term,
 > `ap_row_lag`, now the SKU default. Item 4 has a second term,

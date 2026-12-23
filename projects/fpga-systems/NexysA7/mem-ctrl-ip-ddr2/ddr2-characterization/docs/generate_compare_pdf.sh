@@ -9,7 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel)"
 DOC="compare_three_way"
-OUTPUT_BASENAME="LiteDRAM_granite_pumice_Comparison_2026-12-20"
+OUTPUT_BASENAME="LiteDRAM_granite_pumice_Comparison_2026-12-22"
 # Deliverables live in the IP group docs/ (<board>/<ip group>/docs, Micro Architect 2026-12-18)
 OUT_DIR="${SCRIPT_DIR}/../../docs"
 

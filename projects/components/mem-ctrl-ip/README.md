@@ -76,7 +76,7 @@ memtype config and timing docs.
   2026-12-18 after the MC-045 record-store build). diorite is not built.
   Current granite figures (7,982 LUT / 5,715 FF at 75 MHz; 0.995x pumice's
   board geomean):
-  [`compare_three_way_2026-12-20.md`](../../fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md).
+  [`compare_three_way_2026-12-22.md`](../../fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md).
 
 Shared family design and doctrine — the `mem_ctrl_pkg` shared-core design,
 the family doctrine, the DFI boundary lineage, and the JEDEC generation

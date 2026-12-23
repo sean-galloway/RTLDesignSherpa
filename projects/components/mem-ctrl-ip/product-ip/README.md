@@ -101,7 +101,7 @@ As of 2026-12-20:
   ns; routed controller 7,982 LUT / 5,715 FF). Its geomean against pumice
   on the same board is 0.995. A 100 MHz build also runs clean (WNS +0.023
   ns, marginal). The end-of-updates formal pass has not been run. Results:
-  `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`.
+  `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md`.
 - **gabbro** is built and board-run on the Genesys2
   (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/`).
 - **diorite** is a configuration document only; no RTL.

@@ -1,6 +1,6 @@
 # ISSUE-005: the mixed cell's two modes are a one-slot race at the batch cap, and the DIR_HOLD_IDLE value decides whether it is a race at all
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 > memory-controllers ISSUE-005, 2026-11-23. The Micro Architect's "work on this". The SKU model
 > (`char_model.py`, the GraniteSKU controller at the host default since MC-020:

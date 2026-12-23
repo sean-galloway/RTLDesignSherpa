@@ -1,6 +1,6 @@
 # The slot was not the tax: the one-CK phase margin in the host's JEDEC derivation was (memory-controllers MC-020), 2026-11-21
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 MC-020 was filed on the SKU model's `slot1` variant: a command slot every CK
 gives `col_major` +14.6 / +9.5 / +5.3 percent, so the one-slot-per-MC-cycle

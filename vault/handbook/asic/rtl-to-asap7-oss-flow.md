@@ -257,6 +257,20 @@ matching blackbox module in RTL. ORFS already ships a couple of pre-baked
 > register-to-register path. A whole crossbar is a 5-30 s answer. Filelists
 > resolve through `TBClasses.shared.filelist_utils`, nested `-f` included.
 >
+> **Area by cell class, with SRAM priced as macros.** `synth_module.py` counts
+> every memory as flip-flops. When the question is silicon area, use
+> `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/asap7_area.py`
+> (`--root <git archive tree> --top <top> --filelist <.f> --out <dir> -G ...`).
+> It keeps the `mc_*` blocks as hierarchy and splits each block into
+> flip-flop, combinational and SRAM area. A 1R1W memory of at least 1 kbit
+> with a registered read is priced with a fit to the ORFS `fakeram7` sizes.
+> Run it from a `git archive` of the commit being priced, with that tree's own
+> `env_python` sourced, so the filelists resolve against that tree rather
+> than HEAD. Two lessons from the run (memory-controllers ISSUE-026):
+> slang flattens by default, so pass `--best-effort-hierarchy`; and keeping
+> hierarchy on every leaf module adds 2-5 % area (abc cannot optimize across
+> the boundaries), so keep only the blocks you report and flatten the rest.
+>
 > **Timing needs the per-family libraries, not the merged one.** The merged
 > RVT/TT NLDM maps correctly in ABC, but its flop setup / hold arcs carry no
 > table models (OpenSTA: "no table models found in timing group"), so every

@@ -40,8 +40,8 @@ one measurement harness so their results compare directly:
   reverted); pumice runs the record store.
 
 Current results for all three controllers (performance at 75 and 100 MHz,
-routed area): `ddr2-characterization/char_results/compare_three_way_2026-12-20.md`
-and its PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`. At
+routed area): `ddr2-characterization/char_results/compare_three_way_2026-12-22.md`
+and its PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-22.pdf`. At
 75 MHz granite is 7,982 LUT / 5,715 FF against pumice's 26,836 / 10,155, and
 its board geomean over 285 cells is 0.995x pumice's.
 

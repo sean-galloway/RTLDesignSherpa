@@ -1,6 +1,6 @@
 # pumice board wrap-up findings — 2026-07-22
 
-> **Superseded (status 2026-12-20).** A dated record; current pumice, granite and LiteDRAM figures are in `compare_three_way_2026-12-20.md` beside this file.
+> **Superseded (status 2026-12-20).** A dated record; current pumice, granite and LiteDRAM figures are in `compare_three_way_2026-12-22.md` beside this file.
 
 Bitstream: rebuilt from the fixed RTL (apb4_slave_cdc gray-FIFO CDC fix, deskew
 removal, arbiter refresh fix: w_ref_safe + mission tRFC + column guard).

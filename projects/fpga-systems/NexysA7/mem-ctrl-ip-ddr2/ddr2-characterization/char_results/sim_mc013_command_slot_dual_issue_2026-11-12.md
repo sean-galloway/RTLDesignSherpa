@@ -1,6 +1,6 @@
 # The command slot on granite, and dual issue on pumice: the MC-013 item-1 sims (2026-11-12)
 
-> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-20.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
+> **Superseded (status 2026-12-20).** A dated record; current figures are in `compare_three_way_2026-12-22.md` beside this file. Granite has run the per-bank FIFO store again since 2026-12-18 (959490acf), with the close-page sibling hold and per-cell host tuning.
 
 MC-012's model said the bank-parallel miss families (`col_major_interleaved`,
 `row_thrash`, `random`) sit 12-21 % under the ideal on granite with nothing of

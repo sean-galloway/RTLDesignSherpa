@@ -2,7 +2,8 @@
 
 Every number in this chapter is from the Nexys A7, not simulation. The first
 section summarises the current comparison of the three controllers the
-harness drives (sixth edition, 2026-12-20). Sections 8.1-8.6 are the
+harness drives (from the seventh edition of 2026-12-22; its board runs are
+of 2026-12-18 and 2026-12-20). Sections 8.1-8.6 are the
 September 2026 characterization of pumice alone and stay as the record of
 what the instrument showed and how; they describe pumice as it was then, not
 as it is now.
@@ -12,8 +13,8 @@ as it is now.
 This section is a summary. The full record, with every profile's
 per-scenario table, the per-plane area breakdown, the ASAP7 standard-cell
 area and the history of each edition, is
-`char_results/compare_three_way_2026-12-20.md`, and as a PDF
-`NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`.
+`char_results/compare_three_way_2026-12-22.md`, and as a PDF
+`NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-22.pdf`.
 Where this section and that page differ, that page is right.
 
 All three controllers ran on the board through the same harness (4 writers +

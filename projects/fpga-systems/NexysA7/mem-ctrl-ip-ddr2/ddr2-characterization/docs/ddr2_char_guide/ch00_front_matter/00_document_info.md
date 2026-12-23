@@ -21,7 +21,7 @@ repository root (`projects/`, `bin/TBClasses/`).
 
 | Source | Title |
 |--------|-------|
-| RTL Design Sherpa | `ddr2-characterization/char_results/compare_three_way_2026-12-20.md` (the current three-way comparison behind Chapter 8; PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-20.pdf`) |
+| RTL Design Sherpa | `ddr2-characterization/char_results/compare_three_way_2026-12-22.md` (the current three-way comparison behind Chapter 8; PDF `docs/LiteDRAM_granite_pumice_Comparison_2026-12-22.pdf`) |
 | RTL Design Sherpa | `ddr2-characterization/char_results/csv/` (the raw per-cell board CSVs) |
 | RTL Design Sherpa | `build-perf/host/cell_tuning.py` (granite's per-cell direction-register table) |
 | RTL Design Sherpa | `build-perf/host/ADDRESS_MAP.md` (bridge + CSR map) |

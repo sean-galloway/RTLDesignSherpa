@@ -117,4 +117,4 @@ LUT / 5,715 FF (the FIFO store before the sibling hold was 7,947 / 5,715);
 at 100 MHz 8,275 LUT / 5,716 FF, WNS +0.023 ns (clean on the board, but
 marginal: not closure). Board results and the comparison with pumice and
 LiteDRAM:
-`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-20.md`.
+`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md`.
