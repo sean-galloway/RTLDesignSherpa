@@ -1108,9 +1108,18 @@ async def cocotb_test_granite_core_b_order(dut):
     dut._log.info("BORDER summary: drain inverted in %d/%d different-id trials; same-id B "
                   "ahead of its write in %d/%d trials (B-to-DFI lead bound %d)",
                   vac_inv, vac_total, len(same_inv), len(trial_cfgs), lead_max)
-    assert vac_inv > 0, \
-        (f"vacuity: no different-id trial of {vac_total} drained W2 before W1 -- the "
-         f"scenario never inverts commit order, so a same-id pass would prove nothing")
+    if os.environ.get("GRANITE_STORE_BACKEND", "1") == "2":
+        # the per-direction in-order store (aplite, MC-051) drains in AW order
+        # by construction: the inversion this test provokes cannot happen, so
+        # the vacuity check becomes the in-order property itself, and the B
+        # checks above still run (a B may not lead its own write)
+        assert vac_inv == 0, \
+            (f"in-order store: {vac_inv}/{vac_total} different-id trials drained W2 "
+             f"before W1 -- the per-direction queue must drain in AW order")
+    else:
+        assert vac_inv > 0, \
+            (f"vacuity: no different-id trial of {vac_total} drained W2 before W1 -- the "
+             f"scenario never inverts commit order, so a same-id pass would prove nothing")
     assert not same_inv, \
         ("granite BUG-001: a same-id B left ahead of its own write in "
          f"{len(same_inv)}/{len(trial_cfgs)} trials:\n  " + "\n  ".join(same_inv))

@@ -194,6 +194,9 @@ module mc_scheduler_plane
     // streak block's change (trigger / release) breaks the lock.
     // 0 = bit-identical.
     parameter bit REC_LOCK = 1'b0,
+    // GATED_ROW (MC-051, aplite): BANK_PICK reads the records' gated bit as
+    // "row candidate only" (mc_cmd_arb_bank GATED_ROW). 0 = bit-identical.
+    parameter bit GATED_ROW = 1'b0,
     // DEMAND_PIPE (pumice TASK-063 round 7): the per-entry open-row demand
     // vector (the page policy's idle-timeout veto, FR-FCFS core) takes one
     // more register stage -- per-entry "wants its bank's open row" bits with
@@ -1522,10 +1525,11 @@ module mc_scheduler_plane
             .DUAL_ISSUE  (DUAL_ISSUE),
             .RESTART_QUIESCE(RESTART_QUIESCE),
             .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS),
-            .EXACT_REC   (HEAD_EXACT),
+            .EXACT_REC   (HEAD_EXACT || GATED_ROW),   // GATED_ROW stores are exact (mc_dir_fifo_store)
             .CAM_LOOKUP  (CAM_LOOKUP),
             .DIR_ADAPT   (DIR_ADAPT),
-            .REC_LOCK    (REC_LOCK)
+            .REC_LOCK    (REC_LOCK),
+            .GATED_ROW   (GATED_ROW)
         ) u_bank_pick (
             .aclk               (aclk),
             .aresetn            (aresetn),

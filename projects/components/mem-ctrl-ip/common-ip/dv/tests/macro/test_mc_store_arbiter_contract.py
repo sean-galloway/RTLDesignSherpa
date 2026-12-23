@@ -223,8 +223,10 @@ async def _sample(dut):
         snap["pend"] = bin(int(store.wr_sch_pend_o.value)).count("1")
         snap["crdy"] = int(store.wr_commit_ready_o.value)
     else:
-        store = dut.g_fifo_store.u_store
-        snap["crdy"] = int(store.wr_commit_ready_o.value)
+        blk = getattr(dut, "g_fifo_store", None)
+        if blk is None:
+            blk = dut.g_dir_store
+        snap["crdy"] = int(blk.u_store.wr_commit_ready_o.value)
     await RisingEdge(dut.aclk)
     await Timer(1, "ns")
     return snap
@@ -315,6 +317,92 @@ async def cocotb_test_store_arbiter_contract(dut):
 
 
 @cocotb.test()
+async def cocotb_test_interleaved_banks_live(dut):
+    """Two threads interleaved across banks in each direction's queue
+    (A-lo B-lo A-hi B-hi, half_pair's shape), per-bank column gates toggling
+    at random, command bus ready every cycle: every column fires exactly once
+    and in time. A store that queues in arrival order hands the pick a gated
+    successor in another bank on every entry; the cross-bank hop that serves
+    it livelocked once (the successor re-speculated itself, half_pair_thr8,
+    MC-051 step 2, 2026-12-23) and no bank-0-only cell could see it."""
+    import random
+    seed = int(os.environ.get("SEED", "51023"))
+    rng = random.Random(seed)
+    dut._log.info("interleaved: SEED=%d", seed)
+    await _reset(dut)
+    _cmd_ready_every_cycle(dut)
+    fired = {"rd": [], "wr": []}
+    async def _mon_cols():
+        while True:
+            await RisingEdge(dut.aclk)
+            await ReadOnly()
+            if int(dut.cmd_valid.value) and int(dut.cmd_ready.value):
+                op = int(dut.cmd_op.value)
+                if op in (OP_RD, OP_RDA):
+                    fired["rd"].append((int(dut.cmd_bank.value), int(dut.cmd_col.value)))
+                elif op in (OP_WR, OP_WRA):
+                    fired["wr"].append((int(dut.cmd_bank.value), int(dut.cmd_col.value)))
+    cocotb.start_soon(_mon_cols())
+    # Column gates as the plane's timers behave: a bank's column readiness
+    # drops only after a column to that bank (tCCD / turnaround) and reopens
+    # 1..4 cycles later; nothing closes an open gate otherwise. (A gate that
+    # closes at random under an open request is not physical, and an LA > 0
+    # pick may rely on readiness holding: every per-bank store stalled on it.)
+    gate_run = [True]
+    async def _gates():
+        shut = [0] * 8
+        seen = {"rd": 0, "wr": 0}
+        while gate_run[0]:
+            await RisingEdge(dut.aclk)
+            for d in ("rd", "wr"):              # the columns fired in the cycle just ended
+                for b, _ in fired[d][seen[d]:]:
+                    shut[b] = max(shut[b], rng.randint(1, 4))
+                seen[d] = len(fired[d])
+            mask = 0
+            for b in range(8):
+                if shut[b]:
+                    shut[b] -= 1
+                else:
+                    mask |= 1 << b
+            dut.bank_rdwr_ready.value = mask
+        dut.bank_rdwr_ready.value = 0xFF
+    cocotb.start_soon(_gates())
+    n_pairs = 3 * NUM_ENTRIES
+    order = []
+    for k in range(n_pairs):            # pair k: thread A in bank 2j, thread B in bank 2j+1
+        ba, bb = (2 * k) % 8, (2 * k + 1) % 8
+        order += [(ba, 4 * k), (bb, 4 * k + 1), (ba, 4 * k + 2), (bb, 4 * k + 3)]
+    async def _writes():
+        for i, (b, c) in enumerate(order):
+            await _push_wr_chunk(dut, bank=b, row=0, col=c, txn_id=i % 4)
+    async def _reads():
+        for i, (b, c) in enumerate(order):
+            await _push_ar(dut, bank=b, row=0, col=c, txn_id=i % 4)
+    wt = cocotb.start_soon(_writes())
+    rt = cocotb.start_soon(_reads())
+    n = len(order)
+    async def _all_fired():
+        while len(fired["wr"]) < n or len(fired["rd"]) < n:
+            await RisingEdge(dut.aclk)
+    try:
+        await with_timeout(_all_fired(), PHASE_TIMEOUT_NS, "ns")
+    except Exception:
+        dut._log.error("interleaved: timed out with %d/%d writes, %d/%d reads fired; "
+                       "last writes %s, last reads %s", len(fired["wr"]), n,
+                       len(fired["rd"]), n, fired["wr"][-4:], fired["rd"][-4:])
+        raise
+    await wt
+    await rt
+    gate_run[0] = False
+    for _ in range(20):
+        await RisingEdge(dut.aclk)
+    want = sorted(order)
+    dut._log.info("interleaved: %d writes, %d reads fired", len(fired["wr"]), len(fired["rd"]))
+    assert sorted(fired["wr"]) == want, f"write columns {sorted(fired['wr'])} != {want}"
+    assert sorted(fired["rd"]) == want, f"read columns {sorted(fired['rd'])} != {want}"
+
+
+@cocotb.test()
 async def cocotb_test_hold_on_gate_block(dut):
     """A blocked live JEDEC gate must cost no bubble and no double fire.
 
@@ -351,18 +439,42 @@ async def cocotb_test_hold_on_gate_block(dut):
         if sn["fire"]:
             fired.append((sn["bank"], sn["col"]))
     assert all(b != 0 for b, _ in fired), f"bank 0 fired through its closed gate: {fired}"
-    assert (1, 20) in fired, f"bank 1 did not fire while bank 0 was blocked: {fired}"
+    # aplite's in-order store (STORE_BACKEND 2, MC-051): bank 1's write sits
+    # behind bank 0's in the one write queue, so it may NOT pass it; the
+    # bank-prepare register makes it a row candidate only (no column)
+    in_order = os.environ.get("STORE_BACKEND") == "2"
+    if in_order:
+        assert (1, 20) not in fired, f"in-order store: bank 1 passed bank 0 in the write queue: {fired}"
+    else:
+        assert (1, 20) in fired, f"bank 1 did not fire while bank 0 was blocked: {fired}"
 
     # Open the gate: bank 0 fires exactly once, promptly.
     dut.bank_rdwr_ready.value = 0xFF
     after = []
-    for _ in range(4):
+    fire_cyc = {}
+    for c in range(4):
         sn = await _sample(dut)
         if sn["fire"]:
             after.append((sn["bank"], sn["col"]))
+            fire_cyc[(sn["bank"], sn["col"])] = c
     assert after.count((0, 10)) == 1, f"bank 0 fired {after.count((0, 10))} times after the gate opened: {after}"
     assert after and after[0] == (0, 10) or (len(after) > 1 and after[1] == (0, 10)), \
         f"bank 0 did not fire within two cycles of the gate opening: {after}"
+    if in_order:
+        # bank 1 becomes the head the cycle after bank 0's commit; its record
+        # is registered one cycle later and the pick's decode stage adds one
+        waited = 0
+        while (1, 20) not in after and waited < 16:
+            sn = await _sample(dut)
+            waited += 1
+            if sn["fire"]:
+                after.append((sn["bank"], sn["col"]))
+                fire_cyc[(sn["bank"], sn["col"])] = 3 + waited
+        if (1, 20) in fire_cyc:
+            dut._log.info(f"in-order store: bank 1's column {fire_cyc[(1, 20)] - fire_cyc[(0, 10)]} "
+                          f"cycle(s) after bank 0's: {after}")
+        assert (1, 20) in after and after.index((1, 20)) > after.index((0, 10)), \
+            f"in-order store: bank 1 did not follow bank 0 once the gate opened: {after}"
 
 
 @cocotb.test()
@@ -593,6 +705,7 @@ async def cocotb_test_override_preempts_speculation(dut):
 
 CONTRACT_TESTS = [
     "cocotb_test_store_arbiter_contract",
+    "cocotb_test_interleaved_banks_live",
     "cocotb_test_hold_on_gate_block",
     "cocotb_test_zero_bubble_stream",
     "cocotb_test_post_pop_winner",
@@ -610,7 +723,7 @@ FRFCFS_XFAIL = {
 }
 CORES = {"bank_pick": "1", "bank_pick_dh": "1", "bank_pick_mc034": "1", "frfcfs": "0",
          "frfcfs_bug007": "0"}     # mc_common_pkg MC_SCHED_*
-STORES = {"entry": "0", "fifo": "1", "fifo_pr": "1"}                 # granite_core STORE_BACKEND
+STORES = {"entry": "0", "fifo": "1", "fifo_pr": "1", "dir": "2"}                 # granite_core STORE_BACKEND
 # the per-core / per-store parameter on top: bank_pick_dh = DIR_OWNS_ROWS +
 # DIR_HOLD_IDLE 8 (the bus direction owns the banks), bank_pick_mc034 = the
 # memory-controllers MC-034 knobs together (hit-first records, the armed and
@@ -625,8 +738,11 @@ CORE_EXTRA = {"bank_pick_dh": {"PICK_DIR_OWNS_ROWS": "1", "PICK_DIR_HOLD_IDLE": 
                                   "PICK_AP_SIBLING_HOLD": "1", "PICK_ROW_FIRE_STALE": "1"},
               "frfcfs_bug007": {"FR_BUG007": "1"}}
 STORE_EXTRA = {"fifo_pr": {"STORE_POP_REG": "1"}}
+# the interleaved cell builds the pick as granite does (LA 2): at LA 0 no
+# speculation path is reachable, and the cross-bank hop's livelock passed
+TEST_EXTRA = {"cocotb_test_interleaved_banks_live": {"PICK_LA": "2"}}
 # the FIFO store presents head records only, so it pairs with the per-bank core
-STORES_FOR_CORE = {"bank_pick": ("entry", "fifo", "fifo_pr"), "bank_pick_dh": ("fifo", "fifo_pr"),
+STORES_FOR_CORE = {"bank_pick": ("entry", "fifo", "fifo_pr", "dir"), "bank_pick_dh": ("fifo", "fifo_pr"),
                    "bank_pick_mc034": ("entry", "fifo"), "frfcfs": ("entry",),
                    "frfcfs_bug007": ("entry",)}
 
@@ -667,6 +783,7 @@ def test_mc_store_arbiter_contract(request, core, store, testcase):
               "SCHED_CORE": CORES[core], "STORE_BACKEND": STORES[store]}
     params.update(CORE_EXTRA.get(core, {}))
     params.update(STORE_EXTRA.get(store, {}))
+    params.update(TEST_EXTRA.get(testcase, {}))
     extra_env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{tag}.log"),
                  "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml")}

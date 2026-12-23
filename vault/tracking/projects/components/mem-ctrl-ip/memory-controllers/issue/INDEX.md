@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-028** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-029** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 4 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 23 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,6 +23,9 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-028** -- `mc_cmd_arb_bank`'s speculation chain can starve the fresh pick when tRCD / tRP / tWR
+  fit in LA_SHORT; fixed for aplite (GATED_ROW), latent for the GATED_ROW = 0 builds at 50 MHz.
+  [open/ISSUE-028.md](open/ISSUE-028.md).
 - **ISSUE-021** -- `mc_bank_head_records` exceeds slang's 4,000 unroll limit (`f_therm`); head records
   are the record store's largest ASAP7 block (pumice; granite's FIFO store does not build them).
   [open/ISSUE-021.md](open/ISSUE-021.md).

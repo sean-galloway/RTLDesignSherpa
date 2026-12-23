@@ -55,7 +55,15 @@ module granite_core
     //       5.10 items 1 and 4). Pairs with BANK_PICK only.
     //   0 = mc_xddr2_entry_store + mc_bank_head_records: the flat pool with
     //       the N x N age matrix (4 785 LUT at N = 8 in context, report 5.10).
+    //   2 = mc_dir_fifo_store (memory-controllers MC-051, aplite): one
+    //       in-order queue per direction with a bank-prepare register shown
+    //       as a row-only record (the scheduler's BANK_PICK runs GATED_ROW).
     parameter int STORE_BACKEND  = 1,
+    // STORE_BACKEND 2 only: the bank-prepare register's window, positions
+    // behind the head (0 = no prepare register; aplite ruled 4, MC-051) and
+    // its build ceiling. A CSR field in aplite's own CSR block (MC-051 step 2).
+    parameter int PREP_WIN       = 4,
+    parameter int PREP_WIN_MAX   = 4,
     // DUAL_ISSUE (memory-controllers MC-014): the pick core's row lane -- a
     // demand ACT / PRE in the same DFI word as a column, on DFI_PHASE.row_phase.
     // Runtime enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with
@@ -599,7 +607,119 @@ module granite_core
     // Plane 1b: storage backend. STORE_BACKEND selects the per-bank FIFO store
     // (default) or the entry store + records; both present the plane contract.
     // ======================================================================
-    generate if (STORE_BACKEND != 0) begin : g_fifo_store
+    generate if (STORE_BACKEND == 2) begin : g_dir_store
+        // aplite (MC-051): one in-order queue per direction, the bank-prepare
+        // register as a row-only (gated) record; BANK_PICK runs with GATED_ROW
+        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
+            $error("granite_core: STORE_BACKEND=2 (mc_dir_fifo_store) produces head records only -- SCHED_CORE must be BANK_PICK");
+        end
+        logic [2:0] prep_win_i;
+        assign prep_win_i = 3'(PREP_WIN);
+        mc_dir_fifo_store #(
+            .NUM_ENTRIES        (NUM_ENTRIES),
+            .HEAD2_EN           (HEAD2_EN),
+            .PREP_WIN_MAX       (PREP_WIN_MAX),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_DATA_WIDTH     (DW),
+            .NUM_RANKS          (NUM_RANKS),
+            .NUM_BANKS          (NUM_BANKS),
+            .ROW_WIDTH          (ROW_WIDTH),
+            .COL_WIDTH          (COL_WIDTH),
+            .AXI_BEATS_PER_BURST(BURST_WORDS),
+            .RD_RET_DEPTH       (RD_RET_DEPTH)
+        ) u_dir_store (
+            .aclk               (aclk),
+            .aresetn            (aresetn),
+            .prep_win_i         (prep_win_i),
+            .aw_push_valid_i    (aw_push_valid),
+            .aw_push_ready_o    (aw_push_ready),
+            .aw_push_bank_i     (aw_push_bank),
+            .aw_push_row_i      (aw_push_row),
+            .aw_push_col_i      (aw_push_col),
+            .aw_push_id_i       (aw_push_id),
+            .aw_push_qos_i      (aw_push_qos),
+            .aw_push_agg_i      (aw_push_agg),
+            .aw_push_last_i     (aw_push_last),
+            .wd_valid_i         (wd_valid),
+            .wd_ready_o         (wd_ready),
+            .wd_data_i          (wd_data),
+            .wd_strb_i          (wd_strb),
+            .wd_last_i          (wd_last),
+            .wr_done_valid_o    (wr_done_valid),
+            .wr_done_ready_i    (wr_done_ready),
+            .wr_done_id_o       (wr_done_id),
+            .snarf_probe_valid_i(snarf_probe_valid),
+            .snarf_probe_bank_i (snarf_bank),
+            .snarf_probe_row_i  (snarf_row),
+            .snarf_probe_col_i  (snarf_col),
+            .snarf_probe_id_i   (snarf_id),
+            .snarf_probe_len_i  (snarf_len),
+            .snarf_hit_o        (snarf_hit),
+            .snarf_accept_i     (snarf_accept),
+            .snarf_rd_valid_o   (snarf_rd_valid),
+            .snarf_rd_ready_i   (snarf_rd_ready),
+            .snarf_rd_data_o    (snarf_rd_data),
+            .snarf_rd_last_o    (snarf_rd_last),
+            .ar_push_valid_i    (ar_push_valid),
+            .ar_push_ready_o    (ar_push_ready),
+            .ar_push_bank_i     (ar_push_bank),
+            .ar_push_row_i      (ar_push_row),
+            .ar_push_col_i      (ar_push_col),
+            .ar_push_id_i       (ar_push_id),
+            .ar_push_qos_i      (ar_push_qos),
+            .rt_alloc_ready_i   (rt_alloc_ready),
+            .rt_alloc_ticket_i  (rt_alloc_ticket),
+            .rd_iss_ready_i     (rd_iss_ready),
+            .rd_iss_valid_o     (rd_iss_valid),
+            .rd_iss_ticket_o    (rd_iss_ticket),
+            .rd_cam_ins_ready_o (rd_cam_ins_ready),
+            .sched_age_thresh_i (sched_age_thresh_i),
+            .wr_commit_valid_i  (w_wr_commit_v),
+            .wr_commit_ready_o  (w_wr_commit_rdy),
+            .wr_commit_ready_now_o (w_wr_commit_rdy_now),
+            .wr_commit_slot_i   (w_wr_commit_slot),
+            .rd_issue_valid_i   (w_rd_issue_v),
+            .rd_issue_ready_o   (w_rd_issue_rdy),
+            .rd_issue_slot_i    (w_rd_issue_slot),
+            .wr_commit_cand_i   (w_wr_cmt_cand),
+            .rd_issue_cand_i    (w_rd_iss_cand),
+            .cand_bank_i        (w_cand_bank),
+            .cand_second_i      (w_cand_second),
+            .bank_row_active_i  (w_bank_row_active[0]),
+            .bank_open_row_i    (w_bank_open_row[0]),
+            .wr_head_o          (w_wr_head),
+            .wr_head2_o         (w_wr_head2),
+            .rd_head_o          (w_rd_head),
+            .rd_head2_o         (w_rd_head2),
+            .wr_sch_row_o       (w_wr_sch_row),
+            .wr_sch_col_o       (w_wr_sch_col),
+            .rd_sch_row_o       (w_rd_sch_row),
+            .rd_sch_col_o       (w_rd_sch_col),
+            .wr_cm_rd_valid_o   (w_cm_v),
+            .wr_cm_rd_ready_i   (w_cm_rdy),
+            .wr_cm_rd_data_o    (w_cm_data),
+            .wr_cm_rd_strb_o    (w_cm_strb),
+            .wr_cm_rd_last_o    (w_cm_last),
+            .busy_o             (),
+            .ar_merge_o         (rt_alloc_merge),
+            .ar_merge_ticket_o  (rt_alloc_src),
+            .stat_wr_merge_o    (stat_wr_merge_o),
+            .stat_rd_merge_o    (stat_rd_merge_o)
+        );
+        assign w_wr_sch_v     = '0;
+        assign w_wr_sch_pend  = '0;
+        assign w_wr_sch_bank  = '0;
+        assign w_wr_sch_older = '0;
+        assign w_wr_sch_agex  = '0;
+        assign w_wr_sch_qos   = '0;
+        assign w_wr_sch_hrel  = '0;
+        assign w_rd_sch_v     = '0;
+        assign w_rd_sch_bank  = '0;
+        assign w_rd_sch_older = '0;
+        assign w_rd_sch_agex  = '0;
+        assign w_rd_sch_qos   = '0;
+        assign w_rd_sch_hrel  = '0;
+    end else if (STORE_BACKEND != 0) begin : g_fifo_store
         if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
             $error("granite_core: STORE_BACKEND=1 (mc_bank_fifo_store) produces head records only -- SCHED_CORE must be BANK_PICK");
         end
@@ -935,7 +1055,8 @@ module granite_core
         .REF_HAS_POSTPONE(1'b0),
         .REF_HAS_PULLIN  (1'b0),
         .REF_HAS_REFPB   (1'b0),
-        .REF_HAS_DRAIN_BURST(1'b0)
+        .REF_HAS_DRAIN_BURST(1'b0),
+        .GATED_ROW       (STORE_BACKEND == 2)
     ) u_sched_plane (
         .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),

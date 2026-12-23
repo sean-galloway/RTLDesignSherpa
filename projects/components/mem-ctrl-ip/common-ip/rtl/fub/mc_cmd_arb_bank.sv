@@ -339,6 +339,17 @@ module mc_cmd_arb_bank
     // auto-precharge. Needs EXACT_REC. 0 = not built, bit-identical (the
     // extension inputs and rec_lock_brk_i are unread).
     parameter bit REC_LOCK = 1'b0,
+    // GATED_ROW (memory-controllers MC-051, aplite's mc_dir_fifo_store): a
+    // record's `gated` bit makes it a ROW candidate only (ACT / PRE, never a
+    // column) without the record store's REC_LOCK machinery. The store's
+    // bank-prepare register is such a record. The fire, the COL -> COL
+    // speculation and the request stage read it through w_cok (as REC_LOCK's
+    // COLOK); the decode reads w_cgs = !gated || gsoon, so the record right
+    // behind an in-order head decodes its column ahead and fires the cycle
+    // after the head's, once its exact record is the head. Needs EXACT_REC
+    // (the store's records are post-edge). 0 = the bit is unread,
+    // bit-identical.
+    parameter bit GATED_ROW = 1'b0,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -691,6 +702,15 @@ module mc_cmd_arb_bank
                 w_cgs   [p] = !w_cand[p].gated || w_cand[p].gsoon;
             end
         wire _unused_slot_x = &{1'b0, rd_slot_x_i, wr_slot_x_i};
+    end else if (GATED_ROW) begin : g_gated_row
+        assign w_cmore  = '0;
+        assign w_cmore2 = '0;
+        always_comb
+            for (int p = 0; p < NPAIR; p++) begin
+                w_cok[p] = !w_cand[p].gated;
+                w_cgs[p] = !w_cand[p].gated || w_cand[p].gsoon;
+            end
+        wire _unused_rec_x = &{1'b0, rd_slot_x_i, wr_slot_x_i, rec_lock_brk_i};
     end else begin : g_no_rec_x
         assign w_cmore  = '0;
         assign w_cmore2 = '0;
@@ -1027,6 +1047,12 @@ module mc_cmd_arb_bank
     // the fire decision, i.e. put the whole fire cone on r_win's load path.
     logic         w_spec_vld;
     cls_e         w_spec_cls;
+    logic [PAIRW-1:0] w_spec_pair;   // the speculated winner's pair: the winner's own, or (GATED_ROW) its successor
+    logic             w_spec_x;      // the speculation is the cross-bank hop (GATED_ROW); taken only on the winner's fire
+    logic             w_spec_take;   // the speculation the registers act on
+    // GATED_ROW: per pair, a gate-soon ROW-HIT record (an in-order store's
+    // entry right behind its direction's head), the bank-switch successor
+    logic [NPAIR-1:0] w_succ_vec;
     logic         w_win_bsr, w_win_bempty;   // the winner's CANDIDATE flags (record, or 2nd record under the pop shadow)
     logic         w_win_hit;                 // the candidate's recorded hit (storage-edge register, one cycle stale)
     logic         w_win_ap_policy;
@@ -1222,7 +1248,10 @@ module mc_cmd_arb_bank
             // is already open: a gate-soon hint is about a predecessor whose
             // last burst may lose its slot to another id
             w_req_col    [p] = w_req_ok[p] && r_is_col[p]
-                            && (!REC_LOCK || (r_rslot[p] != w_cand[p].slot ? w_cok[p] : w_cgs[p]));
+                            && (!REC_LOCK || (r_rslot[p] != w_cand[p].slot ? w_cok[p] : w_cgs[p]))
+                            // GATED_ROW: a gate-soon column was decoded ahead; it
+                            // enters the select only once the record is the head
+                            && (!GATED_ROW || w_cok[p]);
             w_req_col_dir[p] = w_req_col[p] && (p[0] == r_dir);
             w_req_row    [p] = w_req_ok[p] && !r_is_col[p];
             w_req_aged   [p] = w_req_ok[p] && r_aged[p];
@@ -1485,8 +1514,13 @@ module mc_cmd_arb_bank
         // registered facts go (sink room): a column blocked by a full return
         // ring or drain queue must not be followed by a speculated PRE, which
         // would fail its class check and cost the pair a cycle each time.
-        w_spec_vld = 1'b0;
-        w_spec_cls = CL_NONE;
+        w_spec_vld  = 1'b0;
+        w_spec_cls  = CL_NONE;
+        w_spec_pair = w_win_pair;
+        w_spec_x    = 1'b0;
+        for (int p = 0; p < NPAIR; p++)
+            w_succ_vec[p] = GATED_ROW && w_cand[p].vld && w_cand[p].gated && w_cand[p].gsoon
+                         && w_cand[p].hit && (p[0] == w_win_pair[0]);
         if ((LA > 0) && w_win_vld
             && ((w_win_cls != CL_COL) || (w_win_pair[0] ? w_wr_sink_ok : rd_issue_ready_i))) begin
             // ACT -> COL and PRE -> ACT: never under REC_LOCK (MC-043, the
@@ -1513,6 +1547,11 @@ module mc_cmd_arb_bank
                          && ((w_win_pair[0] ? t_wr_i : t_rtp_i) <= 8'(LA_SHORT))) begin
                 w_spec_vld = 1'b1; w_spec_cls = CL_PRE;
             end else if ((w_win_cls == CL_COL) && w_win_bsr && w_win_hit
+                         // GATED_ROW (an in-order store, MC-051): its
+                         // behind_same_row spans the whole queue (the AP term),
+                         // so the pair's next record is the entry behind only
+                         // when behind_empty says that entry is in this bank
+                         && (!GATED_ROW || !w_win_bempty)
                          // REC_LOCK: only a column that can fire (its gate
                          // open): a gate-soon winner whose gate stayed shut
                          // was re-speculated forever (bound test, SEED 34418)
@@ -1532,6 +1571,27 @@ module mc_cmd_arb_bank
                 // every cycle while the decode's PRE never won (a 351k-cycle
                 // write hang on col_major).
                 w_spec_vld = 1'b1; w_spec_cls = CL_COL;
+            end else if (GATED_ROW && (w_win_cls == CL_COL) && w_win_bempty && (|w_succ_vec)
+                         && (t_ccd_i <= 8'(LA_SHORT))) begin
+                // COL -> COL across banks in an in-order store (MC-051): the
+                // winner's next entry is in another bank and is shown as its
+                // direction's gate-soon row hit. If the winner fires, that
+                // entry is the head next cycle (the records are exact), so it
+                // is the next winner without a select stage; if the winner
+                // waits, the held winner keeps priority over any speculation
+                // (w_hold_next). The fire re-checks the exact record (w_cok,
+                // hit), so a wrong guess costs one cycle. Half-burst pairs
+                // over two threads switch bank on every entry: two cycles per
+                // switch held them at 0.5x granite (2026-12-23).
+                // Taken ONLY when the winner's column fires this cycle
+                // (w_spec_take): otherwise the successor became the winner,
+                // its own prepare record (behind_empty, gsoon) matched this
+                // branch again, and it re-speculated itself every cycle while
+                // the head was never picked (half_pair_thr8 deadlock).
+                w_spec_vld  = 1'b1;
+                w_spec_cls  = CL_COL;
+                w_spec_x    = 1'b1;
+                w_spec_pair = oh_enc(w_succ_vec);
             end
         end
     end
@@ -2536,6 +2596,18 @@ module mc_cmd_arb_bank
                       && (w_win_pair[0] == r_dir)
                       && !w_lk_end_core && !w_lk_aged_win;
     end
+    // GATED_ROW (an in-order store, MC-051): a speculation only on its
+    // winner's fire -- the cross-bank hop on the column's, every other branch
+    // on the demand fire. Each branch names the command AFTER the winner, and
+    // a winner that neither fired nor was held re-speculated from itself:
+    // with tRCD / tRP / tWR within LA_SHORT the chain ACT -> COL -> PRE -> ACT
+    // ran on one pair while the fresh pick (another bank's ready column) was
+    // never taken (contract cell interleaved_banks_live, SEED 8 and 9, the
+    // TB's zero timings). The same chain exists for GATED_ROW = 0 builds;
+    // those branches are dead at granite's board clocks (each timing above
+    // LA_SHORT) and the per-bank stores break it, so it is left as it was
+    // there (filed, MC-051). The fire does not read the speculation: no loop.
+    assign w_spec_take = w_spec_vld && (!GATED_ROW || (w_spec_x ? w_col_fire_now : w_dmd_fire));
     // (a block of its own: it reads the pick, which reads w_lk_spec)
     always_comb begin
         w_lk_aged_pick = |(r_aged & ~w_pick_onehot);
@@ -2544,7 +2616,7 @@ module mc_cmd_arb_bank
         if (w_hold_next)
             w_win_lock_nxt = w_cmore[w_win_pair] && (w_win_pair[0] == w_dir_nxt)
                           && !w_lk_end_core && !w_lk_aged_win;
-        else if (w_spec_vld)
+        else if (w_spec_take)
             w_win_lock_nxt = (w_spec_cls == CL_COL) && w_lk_after[w_win_pair]
                           && (w_win_pair[0] == w_dir_nxt)
                           && !w_lk_end_core && !w_lk_aged_win;
@@ -2600,9 +2672,9 @@ module mc_cmd_arb_bank
                 r_win_vld   <= w_win_vld;
                 r_win_pair  <= w_win_pair;
                 r_win_cls   <= w_win_cls;
-            end else if (w_spec_vld) begin
+            end else if (w_spec_take) begin
                 r_win_vld   <= 1'b1;
-                r_win_pair  <= w_win_pair;
+                r_win_pair  <= w_spec_pair;
                 r_win_cls   <= w_spec_cls;
             end else begin
                 // REC_LOCK: a locked pair that fired a record's LAST burst
@@ -2622,7 +2694,7 @@ module mc_cmd_arb_bank
             r_self_stale <= (w_hold_next
                              ? ((w_win_vld && ((w_win_cls != CL_COL) || !w_sel_cand.behind_same_row))
                                 ? (NPAIR'(1) << w_win_pair) : '0)
-                             : w_spec_vld
+                             : w_spec_take
                              ? (((w_spec_cls != CL_COL) || !w_sel_cand.behind_same_row) ? (NPAIR'(1) << w_win_pair) : '0)
                              : (w_pick_onehot & w_stale_if))
                           // ... or that closed its row (auto-precharge): the pair cannot want
