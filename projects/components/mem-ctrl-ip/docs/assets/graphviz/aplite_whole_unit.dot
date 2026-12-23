@@ -1,0 +1,92 @@
+// aplite (memory-controllers MC-051), the DDR2 budget controller: step 1 proposal.
+// Granite's AXI4, DFI, init and CSR planes unchanged (fixed by the Micro Architect's
+// 2026-12-19 ruling); the storage and scheduler planes reduced to one in-order queue
+// per direction, a read / write pick, the row lane and one bank-prepare register.
+// Classes: queues and FIFOs = Storage; blocks whose outputs leave through a FIFO or
+// register = Registered; the pick = trapezium. Request down the centre, write data
+// down the left, read data back up the right.
+digraph aplite_whole_unit {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.85, compound=true, fontname="Helvetica",
+           label=<<B>aplite (proposal): one in-order queue and one bank-prepare register per direction, under granite's planes</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- host channels ------------------------------------------------------
+    w   [label="AXI W\nhost (flopped)",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    aw  [label="AXI AW\nhost (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    ar  [label="AXI AR\nhost (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    b   [label="AXI B\nhost (flopped)",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    r   [label="AXI R\nhost (flopped)",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; w; aw; b; ar; r; }
+    w -> aw [style=invis]; aw -> b [style=invis]; b -> ar [style=invis]; ar -> r [style=invis];
+
+    // ---- AXI plane (granite's, unchanged) -----------------------------------
+    wr_intake [label="Write intake + splitter\nmc_wr_intake, mc_wr_splitter\n(granite's)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rd_intake [label="Read intake\nmc_rd_intake\n(granite's)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ret_ring  [label="Read return\nmc_rd_return_ring\n(granite's)", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; wr_intake; rd_intake; ret_ring; }
+
+    // ---- storage plane (new: replaces the 16 bank queues + head records) ----
+    wdata_q [label="Write data FIFO\n4-8 beats", shape=cylinder, fillcolor="#E8DFF5"];
+    wq      [label="Write queue\none in-order FIFO, 4-8 beats\n(head visible)", shape=cylinder, fillcolor="#E8DFF5"];
+    rq      [label="Read queue\none in-order FIFO, 4-8 beats\n(head visible)", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; wdata_q; wq; rq; }
+    wdata_q -> wq [style=invis]; wq -> rq [style=invis];
+
+    wprep [label="WR bank-prepare register\nnext WR burst's bank + row,\narmed ARM_DIST beats before\nthe head burst ends (CSR)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rprep [label="RD bank-prepare register\nnext RD burst's bank + row,\narmed ARM_DIST beats before\nthe head burst ends (CSR)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; wprep; rprep; }
+    wprep -> rprep [style=invis];
+    { rank=same; csr; timers; }
+
+    // ---- scheduler plane ------------------------------------------------------
+    pick [label="Read / write pick, timing-gated\n(replaces BANK_PICK)", shape=invtrapezium, width=6.5, height=0.5, fillcolor="#FFF2CC", group=c];
+    timers [label="Bank timers x8 + global timers (sideband)\ngate the pick and the row lane:\ntRCD, tWTR, tRTP, tRP, tRAS, tRRD, tREFI\nmc_bank_timers, mc_global_timers (granite's)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    lane [label="Row lane\nACT / PRE for a prepared bank\nbeside the column stream\n(gated by the bank timers)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; lane; pick; }
+    lane -> pick [style=invis];
+    page [label="Page policy\nopen / close + idle timeout\n(reduced)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=c];
+    release [label="Command release FIFO\nmc_cmd_release (granite's)", shape=cylinder, fillcolor="#E8DFF5", group=c];
+
+    // ---- sideband ---------------------------------------------------------------
+    csr  [label="CSR block (sideband)\ntimings, page mode, ARM_DIST\nto every block; granite's map,\nfields for removed blocks dropped", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    init [label="Init plane\nmc_xddr2_init_sequencer\n(granite's)", shape=box];
+
+    bar [label="DFI plane boundary  (granite's mc_dfi_2p1_plane, DFI 1:2)\nall crossings flopped",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2,
+         width=14.5, height=0.5, fontsize=12];
+
+    // ---- request / command flow (centre, top-down) ---------------------------
+    aw -> wr_intake [xlabel="AW\n{id, addr, len}"];
+    ar -> rd_intake [xlabel="AR\n{id, addr, len}"];
+    wr_intake -> wq [xlabel="WR beat record\n{bank, row, col, id, last}"];
+    rd_intake -> rq [xlabel="RD beat record\n{bank, row, col, id, last}"];
+    wq -> wprep [xlabel="beats behind\nthe head"];
+    rq -> rprep [xlabel="beats behind\nthe head"];
+    wq -> pick [headport=n, xlabel="WR head"];
+    rq -> pick [headport=n, xlabel="RD head"];
+    wprep -> lane [xlabel="WR prepare\n{bank, row}"];
+    rprep -> lane [headlabel="RD prepare\n{bank, row}", labeldistance=4.5, labelangle=-25];
+    pick -> page [weight=20, penwidth=1.8, xlabel="column command\n{RD or WR, bank, col}"];
+    lane -> page [xlabel="ACT / PRE"];
+    page -> release [weight=20, xlabel="DDR command\n{cmd, bank, row / col}"];
+    init -> release [headlabel="INIT / MRS / REF", labeldistance=7, labelangle=20];
+    release -> bar [penwidth=1.8, xlabel="DDR command"];
+
+    // ---- write data (left, top-down) -------------------------------------------
+    w -> wr_intake [xlabel="W beats\n{data, strb}"];
+    wr_intake -> wdata_q [xlabel="write data"];
+    wdata_q -> bar [minlen=4, xlabel="Write to DDR\n{data, mask}"];
+
+    // ---- read return (right, climbs) ----------------------------------------------
+    r -> ret_ring [dir=back, color="#1A7A1A", xlabel="R\n{id, data, last}"];
+    ret_ring -> bar [dir=back, color="#1A7A1A", minlen=5, xlabel="Read from DDR\n{data}"];
+
+    // ---- sideband ------------------------------------------------------------------
+    b -> wr_intake [dir=back, style=dashed, color="#777777", xlabel="write done\n{id, resp}"];
+    { rank=same; init; page; }
+    init -> page [style=invis];
+    
+}

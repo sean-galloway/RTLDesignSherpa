@@ -25,17 +25,20 @@ class ApliteController final : public BankPickController {
     int wr_fill_lag;
     int lookahead;
     int la_max;
+    int la_skip_open;
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
     RAMULATOR_PARSE_PARAM(pool_gate_lag, int, "pool_gate_lag").default_val(2);
     RAMULATOR_PARSE_PARAM(wr_fill_lag, int, "wr_fill_lag").default_val(2);
     RAMULATOR_PARSE_PARAM(lookahead, int, "lookahead").default_val(0);
     RAMULATOR_PARSE_PARAM(la_max, int, "la_max").default_val(0);
+    RAMULATOR_PARSE_PARAM(la_skip_open, int, "la_skip_open").default_val(0);
     DirFifoStoreConfig cfg;
     cfg.admit_lag = admit_lag;
     cfg.pool_gate_lag = pool_gate_lag;
     cfg.wr_fill_lag = wr_fill_lag;
     cfg.lookahead = lookahead;
     cfg.la_max = la_max;
+    cfg.la_skip_open = la_skip_open != 0;
     m_store = std::make_unique<DirFifoStore>(store_env(), cfg);
   }
 

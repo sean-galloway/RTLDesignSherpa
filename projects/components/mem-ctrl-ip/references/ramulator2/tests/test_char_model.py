@@ -998,6 +998,26 @@ def test_aplite_bank_prepare_timing():
     assert rd["apl_lane_la_sku75_sibhold_p4"] >= 1.4 * rd["granite_sku75_sibhold_p4"], rd
 
 
+def test_aplite_prepare_register_variants():
+    """MC-051 step 1 (2026-12-22): the proposal prices one bank-prepare register per direction (la_max 1) beside
+    the 4-beat window (la_max 0). They tie on row-major presets; on bank interleave the window prepares several
+    banks at once and the register cannot (full run: 398 / 232 MB/s read on row_major_bl8). A register that skips
+    beats whose row is already open (la_skip_open) reaches a bank further ahead, opens it early and loses more
+    (213): the window's gain is several banks at the right moment, not the register's turn rule."""
+    import tempfile
+    from dataclasses import replace
+    for n in cm.APL_POOLS:
+        reg, skip = cm.CONFIGS[f"apl_lane_reg_sku75_bi_sibhold_p{n}"], cm.CONFIGS[f"apl_lane_regskip_sku75_bi_sibhold_p{n}"]
+        assert (reg.lane, reg.lookahead, reg.la_max, reg.la_skip_open) == (3, cm.APL_LA, 1, 0)
+        assert (skip.la_max, skip.la_skip_open) == (1, 1)
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == "row_major_bl8"), txn_count=400)
+    with tempfile.TemporaryDirectory() as t:
+        rd = {v: float(cm.run_scenario(cm.CONFIGS[f"{v}_sku75_bi_sibhold_p16"], sc, t)["rd_bw_mb_s"])
+              for v in ("apl_lane_la", "apl_lane_reg", "apl_lane_regskip")}
+    assert rd["apl_lane_la"] >= 1.3 * rd["apl_lane_reg"], rd
+    assert rd["apl_lane_reg"] > rd["apl_lane_regskip"], rd
+
+
 def test_rhyolite_column_gate():
     """The Micro Architect 2026-12-22 (the 2026-12-10 ruling): same-id order is the scheduler's, R returns tagged in
     issue order. rhyolite's gate at the column (pumice's COLOK, rows free) with pairs entered in id order drains

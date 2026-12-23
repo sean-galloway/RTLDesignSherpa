@@ -1,0 +1,142 @@
+config,NUM_ENTRIES,BANK_FIFO_DEPTH,HEAD2_EN,block,lut,ff
+n16,16,0,1,controller,8040,5918
+n16,16,0,1,core,7342,5093
+n16,16,0,1,FIFO store (total),2975,2195
+n16,16,0,1,store control + head records,763,1687
+n16,16,0,1,16 bank queues,2135,496
+n16,16,0,1,write drain queue,77,12
+n16,16,0,1,scheduler plane,2696,1339
+n16,16,0,1,BANK_PICK (self),647,194
+n16,16,0,1,row lane,299,6
+n16,16,0,1,bank timers (8),889,562
+n16,16,0,1,page policy,376,301
+n16,16,0,1,command release,271,185
+n16,16,0,1,global timers,156,62
+n16,16,0,1,AXI plane,1103,1128
+n16,16,0,1,read return ring,527,499
+n16,16,0,1,DFI plane,392,203
+n16,16,0,1,init plane,165,28
+n16,16,0,1,CSR block,712,825
+n8,8,0,1,controller,7103,5245
+n8,8,0,1,core,6425,4420
+n8,8,0,1,FIFO store (total),1998,1522
+n8,8,0,1,store control + head records,505,1112
+n8,8,0,1,16 bank queues,1447,400
+n8,8,0,1,scheduler plane,2734,1339
+n8,8,0,1,BANK_PICK (self),675,194
+n8,8,0,1,row lane,294,6
+n8,8,0,1,bank timers (8),911,562
+n8,8,0,1,page policy,376,301
+n8,8,0,1,command release,268,185
+n8,8,0,1,global timers,155,62
+n8,8,0,1,AXI plane,1106,1128
+n8,8,0,1,read return ring,531,499
+n8,8,0,1,DFI plane,398,203
+n8,8,0,1,init plane,182,28
+n8,8,0,1,CSR block,692,825
+n4,4,0,1,controller,6520,4802
+n4,4,0,1,core,5816,3977
+n4,4,0,1,FIFO store (total),1471,1097
+n4,4,0,1,store control + head records,439,801
+n4,4,0,1,16 bank queues,734,198
+n4,4,0,1,write drain queue,53,8
+n4,4,0,1,scheduler plane,2737,1339
+n4,4,0,1,BANK_PICK (self),698,194
+n4,4,0,1,row lane,300,6
+n4,4,0,1,bank timers (8),896,562
+n4,4,0,1,page policy,377,301
+n4,4,0,1,command release,263,185
+n4,4,0,1,global timers,155,62
+n4,4,0,1,AXI plane,1068,1110
+n4,4,0,1,read return ring,538,499
+n4,4,0,1,DFI plane,414,203
+n4,4,0,1,init plane,124,28
+n4,4,0,1,CSR block,718,825
+n2,2,0,1,controller,6219,4577
+n2,2,0,1,core,5526,3752
+n2,2,0,1,FIFO store (total),1093,852
+n2,2,0,1,store control + head records,286,622
+n2,2,0,1,16 bank queues,248,42
+n2,2,0,1,scheduler plane,2743,1339
+n2,2,0,1,BANK_PICK (self),656,194
+n2,2,0,1,row lane,279,6
+n2,2,0,1,bank timers (8),942,562
+n2,2,0,1,page policy,376,301
+n2,2,0,1,command release,278,185
+n2,2,0,1,global timers,154,62
+n2,2,0,1,AXI plane,1107,1130
+n2,2,0,1,read return ring,531,499
+n2,2,0,1,DFI plane,389,203
+n2,2,0,1,init plane,188,28
+n2,2,0,1,CSR block,707,825
+n16h1,16,0,0,controller,8412,5793
+n16h1,16,0,0,core,7725,4968
+n16h1,16,0,0,FIFO store (total),2988,2067
+n16h1,16,0,0,store control + head records,675,1575
+n16h1,16,0,0,16 bank queues,2219,480
+n16h1,16,0,0,write drain queue,94,12
+n16h1,16,0,0,scheduler plane,3035,1340
+n16h1,16,0,0,BANK_PICK (self),941,195
+n16h1,16,0,0,row lane,371,6
+n16h1,16,0,0,bank timers (8),858,562
+n16h1,16,0,0,page policy,377,301
+n16h1,16,0,0,command release,276,185
+n16h1,16,0,0,global timers,153,62
+n16h1,16,0,0,AXI plane,1120,1130
+n16h1,16,0,0,read return ring,546,499
+n16h1,16,0,0,DFI plane,390,203
+n16h1,16,0,0,init plane,181,28
+n16h1,16,0,0,CSR block,705,825
+n4h1,4,0,0,controller,6472,4690
+n4h1,4,0,0,core,5772,3865
+n4h1,4,0,0,FIFO store (total),1213,985
+n4h1,4,0,0,store control + head records,246,705
+n4h1,4,0,0,16 bank queues,477,102
+n4h1,4,0,0,scheduler plane,2952,1339
+n4h1,4,0,0,BANK_PICK (self),859,194
+n4h1,4,0,0,row lane,342,6
+n4h1,4,0,0,bank timers (8),912,562
+n4h1,4,0,0,page policy,376,301
+n4h1,4,0,0,command release,263,185
+n4h1,4,0,0,global timers,152,62
+n4h1,4,0,0,AXI plane,1068,1110
+n4h1,4,0,0,read return ring,538,499
+n4h1,4,0,0,DFI plane,414,203
+n4h1,4,0,0,init plane,123,28
+n4h1,4,0,0,CSR block,714,825
+n16d4,16,4,1,controller,7767,5806
+n16d4,16,4,1,core,7066,4981
+n16d4,16,4,1,FIFO store (total),2661,2083
+n16d4,16,4,1,store control + head records,760,1655
+n16d4,16,4,1,16 bank queues,1825,416
+n16d4,16,4,1,write drain queue,76,12
+n16d4,16,4,1,scheduler plane,2731,1339
+n16d4,16,4,1,BANK_PICK (self),676,194
+n16d4,16,4,1,row lane,304,6
+n16d4,16,4,1,bank timers (8),901,562
+n16d4,16,4,1,page policy,376,301
+n16d4,16,4,1,command release,263,185
+n16d4,16,4,1,global timers,155,62
+n16d4,16,4,1,AXI plane,1103,1128
+n16d4,16,4,1,read return ring,531,499
+n16d4,16,4,1,DFI plane,395,203
+n16d4,16,4,1,init plane,165,28
+n16d4,16,4,1,CSR block,715,825
+n8d2,8,2,1,controller,6879,5175
+n8d2,8,2,1,core,6201,4350
+n8d2,8,2,1,FIFO store (total),1808,1450
+n8d2,8,2,1,store control + head records,523,1088
+n8d2,8,2,1,16 bank queues,1228,352
+n8d2,8,2,1,write drain queue,57,10
+n8d2,8,2,1,scheduler plane,2699,1339
+n8d2,8,2,1,BANK_PICK (self),674,194
+n8d2,8,2,1,row lane,294,6
+n8d2,8,2,1,bank timers (8),877,562
+n8d2,8,2,1,page policy,376,301
+n8d2,8,2,1,command release,268,185
+n8d2,8,2,1,global timers,155,62
+n8d2,8,2,1,AXI plane,1106,1130
+n8d2,8,2,1,read return ring,531,499
+n8d2,8,2,1,DFI plane,399,203
+n8d2,8,2,1,init plane,182,28
+n8d2,8,2,1,CSR block,692,825

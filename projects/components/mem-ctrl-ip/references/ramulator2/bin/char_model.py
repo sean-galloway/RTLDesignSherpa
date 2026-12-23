@@ -666,6 +666,7 @@ class ModelConfig:
     rec_lock: bool = False             # BANK_PICK: pumice's record lock (a record with bursts behind keeps the search; bank_pick_controller.h)
     lookahead: int = 0                 # Aplite: beats behind the direction FIFO head that may prepare their bank (ACT / PRE only)
     la_max: int = 0                    # Aplite: the most lookahead candidates per direction (0 = all; 1 = one bank-prepare register)
+    la_skip_open: int = 0              # Aplite: a beat whose row is already open takes no register turn (MC-051)
     ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
                                        #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
@@ -960,6 +961,25 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
                 _base, name=f"{_tag}_{_tail}_p{_n}", lane=_lane, lookahead=16, la_max=1,
                 note=f"aplite on {_b.name}'s scheduler and timings: direction FIFO store, pool {_n} beats per direction, "
                      f"{'the row lane' if _lane else 'lane off'}, one bank-prepare register (the next bank within 16 beats)")
+# MC-051 step 1, the structure proposed: one (reg) or two (reg2) bank-prepare registers per direction armed APL_LA beats ahead (lookahead
+# APL_LA with la_max 1). apl_lane_la shows every distinct bank in its 4-beat window; on BL4 cells that is up to four
+# candidates, which one register cannot hold. This prices the register as it would be built.
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _n in APL_POOLS:
+        _base = CONFIGS[f"apl_lane_la_{_tail}_p{_n}"]
+        CONFIGS[f"apl_lane_reg_{_tail}_p{_n}"] = replace(
+            _base, name=f"apl_lane_reg_{_tail}_p{_n}", la_max=1,
+            note=_base.note.replace(f"a {APL_LA}-beat bank-prepare lookahead",
+                                    f"one bank-prepare register per direction armed {APL_LA} beats ahead"))
+        CONFIGS[f"apl_lane_regskip_{_tail}_p{_n}"] = replace(
+            _base, name=f"apl_lane_regskip_{_tail}_p{_n}", la_max=1, la_skip_open=1,
+            note=_base.note.replace(f"a {APL_LA}-beat bank-prepare lookahead",
+                                    f"one bank-prepare register per direction armed {APL_LA} beats ahead, skipping open rows"))
+        CONFIGS[f"apl_lane_reg2_{_tail}_p{_n}"] = replace(
+            _base, name=f"apl_lane_reg2_{_tail}_p{_n}", la_max=2,
+            note=_base.note.replace(f"a {APL_LA}-beat bank-prepare lookahead",
+                                    f"two bank-prepare registers per direction armed {APL_LA} beats ahead"))
 APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_")]
 
 # MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
@@ -1103,7 +1123,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             ctrl = ramulator.controller.Pumice(**sku_kw)
         elif cfg.controller == "Aplite":
             # the direction FIFO store's (dir_fifo_store.h)
-            sku_kw.update(lookahead=cfg.lookahead, la_max=cfg.la_max)
+            sku_kw.update(lookahead=cfg.lookahead, la_max=cfg.la_max, la_skip_open=cfg.la_skip_open)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.Aplite(**sku_kw)
         else:

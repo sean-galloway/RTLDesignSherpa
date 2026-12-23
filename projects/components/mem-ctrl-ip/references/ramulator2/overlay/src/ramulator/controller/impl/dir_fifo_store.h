@@ -30,6 +30,8 @@ struct DirFifoStoreConfig {
   int wr_fill_lag = 2;
   int lookahead = 0;
   int la_max = 0;   // the most candidates the lookahead shows per direction (0 = every bank in the window)
+  bool la_skip_open = false;  // MC-051: a beat whose row is already open does not take a register's turn (the register
+                              //   skips it by the bank's open-row image); false = it does (MC-053 step 3)
 };
 
 class DirFifoStore final : public McStore {

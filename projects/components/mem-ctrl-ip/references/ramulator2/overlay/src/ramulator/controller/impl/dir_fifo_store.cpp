@@ -106,8 +106,9 @@ void DirFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>& 
       if (taken[b]) continue;
       taken[b] = true;
       const int c = m_env.device.get_preq_command(jt->final_command, jt->addr_vec, m_env.clk);
-      // a bank already open on this beat's row needs nothing; it still takes the bank-prepare register's turn
-      if (meta[c].is_accessing) { shown++; continue; }
+      // a bank already open on this beat's row needs nothing; it takes the bank-prepare register's turn unless
+      // la_skip_open (MC-051: the register skips beats whose row the bank already has open)
+      if (meta[c].is_accessing) { if (!m_cfg.la_skip_open) shown++; continue; }
       McHead la;
       la.vld = true;
       la.it = jt;
