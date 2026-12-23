@@ -106,8 +106,10 @@ derives: 1 / 2 at the SKU's point, where the shared tRP was 2 / 2 and made the
 one-bank chain ACT -> RDA -> ACT 7 MC against the CK-exact 6). `sku_rpshared`
 is the RTL before the fields, `sku_noapseq` the model before the term (the
 CK-exact DRAM terms alone, 51 / 6 against the board on 2026-11-22).
-`GRANITE_SKU_PARAMS="k=v,..."` overrides any GraniteSKU knob on any config
-for a run, as `GRANITE_TIMING_PRESET` does the preset.
+`GRANITE_SKU_PARAMS="k=v,..."` overrides any knob of the overlay controllers
+(GraniteSKU, Rhyolite, Aplite, Pumice) on any config for a run, as
+`GRANITE_TIMING_PRESET` does the preset; `GRANITE_SKU_STATS=1` prints each
+pass's controller counters.
 """
 from __future__ import annotations
 
@@ -635,6 +637,11 @@ class ModelConfig:
     lane_avoid_main: int = 0           # GraniteSKU PROBE: the lane's pick skips a main-owned bank -- 1 the registered winner, 2 next slot's
     ap_sibling_hold: bool = False      # GraniteSKU: mc_cmd_arb_bank AP_SIBLING_HOLD -- a close-page auto-precharge withheld while the
                                        #   column's queue has the same row behind it or the other direction's head hits the row
+    ap_drain_armed: bool = False       # BANK_PICK AP_DRAIN_ARMED (pumice_core forces it on): in the static page modes a column
+                                       #   closes on drain where the bank's history arms it (mc_plane_controller.h)
+    drain_close_armed: bool = False    # BANK_PICK DRAIN_CLOSE_ARMED (pumice_core forces it on): the legacy close-on-drain needs the arm too
+    row_fire_stale: bool = False       # BANK_PICK ROW_FIRE_STALE (pumice_core forces it on): a main-lane row command masks its pair a slot more
+    open_drain_arm: bool = False       # mc_page_policy OPEN_DRAIN_ARM (pumice PP_OPEN_DRAIN_ARM 1): the arm history runs in page mode 0
     mc_clk_mhz: float = 100.0          # the MC clock the cycle counts are scaled by (MB/s); the 75 MHz configs set 75
     page_close: bool = False           # GraniteSKU: every column auto-precharges (the board's close_page preset)
     page_mode: int = 4                 # GraniteSKU: PAGE_POLICY_CFG.policy_mode -- 4 the hybrid (the board's `defaults`, the RDL reset:
@@ -655,6 +662,8 @@ class ModelConfig:
     sid_col: bool = False              # Rhyolite: the gate at the column (pumice's COLOK), entry in id order (record_fifo_store.h)
     scan_per_slot: int = 0             # Rhyolite: pool slots the round-robin scan tests per slot (0 = all, the parallel compare)
     pair_lag: int = 1                  # Rhyolite: slots from a record's move into its pair to its first appearance as the head
+    gsoon: bool = True                 # Pumice: the read CAM's gate-soon early column request (mc_rec_rd_cam r_gsoon)
+    rec_lock: bool = False             # BANK_PICK: pumice's record lock (a record with bursts behind keeps the search; bank_pick_controller.h)
     lookahead: int = 0                 # Aplite: beats behind the direction FIFO head that may prepare their bank (ACT / PRE only)
     la_max: int = 0                    # Aplite: the most lookahead candidates per direction (0 = all; 1 = one bank-prepare register)
     ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
@@ -953,6 +962,28 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
                      f"{'the row lane' if _lane else 'lane off'}, one bank-prepare register (the next bank within 16 beats)")
 APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_")]
 
+# MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
+# (ddr2_char_top: 16 records per direction, N_SRAM_SLOTS 16 write bursts, RD_RET_DEPTH 64, the row lane, close on
+# drain, the FPGA SKU's combiners and snarf off). pumice_core forces the BANK_PICK knobs whatever its parameters say
+# (BP_AP_SIBLING_HOLD, BP_AP_DRAIN_ARMED, BP_DRAIN_CLOSE_ARMED; PP_OPEN_DRAIN_ARM 1), and its page policy resets to
+# policy_mode 3 with tr_init 0 (fixed_open with no idle timer: open page plus the armed close on drain), which is
+# what the `defaults` preset leaves. The board host programs no per-cell direction register on pumice (cell_tuning:
+# pumice has no dir_mode field), so no tune_as. Checked against the sku75b21 board.
+PUMICE_WR_SLOTS = 16
+for _b in _SKU75_PRESETS:
+    _tail = _b.name[len("granite_"):]
+    _page = dict(page_mode=3, tr_init=0) if _tail == "sku75" else {}
+    CONFIGS[f"pumice_{_tail}"] = replace(
+        _b, name=f"pumice_{_tail}", controller="Pumice", axi_ids=True, rec_lock=True, ret_mode=3,
+        ret_depth=BOARD_RET_DEPTH, read_buffer=RHY_BEATS, write_buffer=PUMICE_WR_SLOTS, rec_pool=16, tune_as="",
+        ap_sibling_hold=True, ap_drain_armed=True, drain_close_armed=True, open_drain_arm=True, row_fire_stale=True,
+        **_page,
+        note=f"pumice on {_b.name}'s timings and page preset: the record store (CAM mode, row hit first, the same-id "
+             f"gate at the column), the record lock, R in issue order ({BOARD_RET_DEPTH} bursts), 16 records per "
+             f"direction, {PUMICE_WR_SLOTS} write-data burst slots, pumice_core's forced pick knobs (sibling hold, "
+             f"drain-armed close, row-fire stale)" + (", page mode 3 tr_init 0 (the RDL reset)" if _page else ""))
+PUMICE_CONFIGS = [n for n in CONFIGS if n.startswith("pumice_")]
+
 SKU_VARIANTS = [c for c in CONFIGS if c.startswith("sku_")]
 
 
@@ -1034,7 +1065,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
     else:
         scheduler = {"FRFCFS": ramulator.scheduler.FRFCFS,
                      "FRFCFS-RowHit": ramulator.scheduler.FRFCFSRowHit}[cfg.scheduler]()
-    if cfg.controller in ("GraniteSKU", "Rhyolite", "Aplite"):
+    if cfg.controller in ("GraniteSKU", "Rhyolite", "Aplite", "Pumice"):
         # the overlay's SKU controller (granite_sku_controller.cpp); it picks for itself, so the scheduler and
         # row policy children are the required placeholders and inert
         # the config's knobs, then GRANITE_SKU_PARAMS over them (a run of any config with a knob overridden)
@@ -1045,9 +1076,12 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             slot_ticks=cfg.slot_ticks, admit_lag=cfg.admit_lag, pool_gate_lag=cfg.pool_gate_lag,
             dir_batch_max=cfg.dir_batch_max,
             dir_hold_idle=cfg.dir_hold_idle, dir_owns_rows=cfg.dir_owns_rows, lane=cfg.lane, lane_idle=cfg.lane_idle,
-            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold, lane_avoid_main=cfg.lane_avoid_main,
+            close_on_drain=cfg.close_on_drain, alternate=cfg.alternate, page_close=cfg.page_close, ap_sibling_hold=cfg.ap_sibling_hold,
+            ap_drain_armed=cfg.ap_drain_armed, drain_close_armed=cfg.drain_close_armed, open_drain_arm=cfg.open_drain_arm,
+            row_fire_stale=cfg.row_fire_stale,
+            lane_avoid_main=cfg.lane_avoid_main,
             page_mode=cfg.page_mode, tr_init=cfg.tr_init,
-            ret_mode=cfg.ret_mode, ret_depth=cfg.ret_depth, ret_lat=cfg.ret_lat,
+            ret_mode=cfg.ret_mode, ret_depth=cfg.ret_depth, ret_lat=cfg.ret_lat, rec_lock=cfg.rec_lock,
             req_bank_timing=cfg.req_bank_timing,
             pick_la=cfg.pick_la, rank_ok_lag=cfg.rank_ok_lag, ap_act_la=cfg.ap_act_la, ap_stale=cfg.ap_stale,
             hit_lag=cfg.hit_lag, ap_fire_stale=cfg.ap_fire_stale, wr_fill_lag=cfg.wr_fill_lag, close_lag=cfg.close_lag,
@@ -1062,14 +1096,21 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
                           peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.GraniteSKU(**sku_kw)
+        elif cfg.controller == "Pumice":
+            # the record store in its CAM mode (pumice_controller.cpp)
+            sku_kw.update(rec_pool=cfg.rec_pool, pair_lag=cfg.pair_lag, gsoon=cfg.gsoon)
+            sku_kw.update(_sku_param_overrides())
+            ctrl = ramulator.controller.Pumice(**sku_kw)
         elif cfg.controller == "Aplite":
             # the direction FIFO store's (dir_fifo_store.h)
             sku_kw.update(lookahead=cfg.lookahead, la_max=cfg.la_max)
+            sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.Aplite(**sku_kw)
         else:
             # the record FIFO store's (record_fifo_store.h)
             sku_kw.update(rec_pool=cfg.rec_pool, pair_depth=cfg.pair_depth, guard=cfg.guard, sid_gate=cfg.sid_gate, sid_col=cfg.sid_col,
                           scan_per_slot=cfg.scan_per_slot, pair_lag=cfg.pair_lag)
+            sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.Rhyolite(**sku_kw)
     else:
         ctrl = ramulator.controller.GenericDDR(
@@ -1151,7 +1192,12 @@ def run_pass(cfg: ModelConfig, trace_path: str, *, split: bool = False) -> Tuple
     sim = build_sim(cfg, trace_path, split=split)
     sim.run()
     st = sim.stats
-    return st["frontend"], st["memory_system"]["controller"]
+    ctrl = st["memory_system"]["controller"]
+    if os.environ.get("GRANITE_SKU_STATS"):
+        # GRANITE_SKU_STATS=1: every controller counter of the pass on stdout (a stall hunt's first look)
+        print(f"  [stats {os.path.basename(trace_path)}] " +
+              " ".join(f"{k}={v}" for k, v in sorted(ctrl.items()) if not isinstance(v, (dict, list))), flush=True)
+    return st["frontend"], ctrl
 
 
 def _both_dirs_row(fe: dict, c: dict) -> dict:
@@ -1476,7 +1522,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
 BOARD_PRESET_OF = {"granite_sku100": ("defaults",), "granite_sku100_open": ("open_page",),
                    "granite_sku100_bi": ("bank_interleave",), "granite_sku100_close": ("close_page",),
                    **{f"granite_sku75{s}{h}": (p,) for s, p in (("", "defaults"), ("_open", "open_page"),
-                      ("_bi", "bank_interleave"), ("_close", "close_page")) for h in ("", "_sibhold")}}
+                      ("_bi", "bank_interleave"), ("_close", "close_page")) for h in ("", "_sibhold")},
+                   **{f"pumice_sku75{s}": (p,) for s, p in (("", "defaults"), ("_open", "open_page"),
+                      ("_bi", "bank_interleave"), ("_close", "close_page"))}}
 # percent of the board cell the model must land within, per family. The single-direction row-hit families
 # are where the DRAM alone sets the number; random / col_major / mixed are where the SKU terms matter and
 # where the match is the test (the task's wording); close_page is timer-bound and host-path heavy.
@@ -1491,8 +1539,8 @@ def _pct(model: float, board: float) -> float:
 
 def cmd_board_compare(args: argparse.Namespace) -> int:
     model = _load_runs(args.model)
-    board = _load_runs(_board_paths(args.measured, "granite", args.granite) + list(args.board_also or []))
-    lines = [f"# The SKU model beside the board: granite {args.granite}", "",
+    board = _load_runs(_board_paths(args.measured, args.controller, args.granite) + list(args.board_also or []))
+    lines = [f"# The SKU model beside the board: {args.controller} {args.granite}", "",
              "Cells are write / read MB/s at each CSV's clk_mhz (bandwidth = bytes over first-beat-in to last-response-out);",
              "delta = (model - board) / board per direction, and the cell is IN when both directions land within",
              "the family's tolerance. `mixed` compares the union (both directions' bytes over the longer window).",
@@ -1748,7 +1796,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     bc = sub.add_parser("board-compare", help="the SKU model CSV(s) beside a board CSV set, cell by cell, with tolerances")
     bc.add_argument("--model", nargs="+", required=True)
     bc.add_argument("--measured", required=True, help="the char_results/csv directory")
-    bc.add_argument("--granite", required=True, help="<point>_<date>, e.g. sku100def_2026-11-16")
+    bc.add_argument("--granite", required=True, help="<point>_<date> of the board run, e.g. sku100def_2026-11-16")
+    bc.add_argument("--controller", default="granite", help="the board CSVs' controller: granite (default) or pumice")
     bc.add_argument("--board-also", nargs="*", default=[],
                     help="more board CSVs of the same point (reruns); a cell with several runs is read by mode")
     bc.add_argument("--out", default="")

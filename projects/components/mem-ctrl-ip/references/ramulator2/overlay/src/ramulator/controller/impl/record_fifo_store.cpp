@@ -30,6 +30,7 @@ void RecordFifoStore::register_stats(Stats& stats) {
   stats.add("rec_guard_blocks", s_guard_blocks);
   stats.add("rec_sid_gated", s_sid_gated);
   stats.add("rec_col_gated", s_col_gated);
+  stats.add("rec_gsoon", s_gsoon);
   stats.add("rec_pool_refused", s_pool_refused);
 }
 
@@ -132,6 +133,23 @@ void RecordFifoStore::move_one(int d) {
   }
   bool guard_block = false;
   bool sid_block = false;
+  if (m_cfg.cam) {
+    // the CAM (pumice's record store): every landed record is a candidate of its bank at once, in age order
+    std::vector<int> keys;
+    for (int s = 0; s < n; s++) {
+      const int txn = m_slot_txn[d][s];
+      if (txn >= 0 && landed[s] && !m_recs[d].at(txn).in_pair) keys.push_back(txn);
+    }
+    std::sort(keys.begin(), keys.end());
+    for (int txn : keys) {
+      Rec& r = m_recs[d].at(txn);
+      m_pair[d][r.bank].push_back(txn);
+      r.in_pair = true;
+      r.paired_clk = m_env.clk;
+      s_moves++;
+    }
+    return;
+  }
   for (int k = 0; k < tests; k++) {
     const int s = (m_ptr[d] + k) % n;
     const int txn = m_slot_txn[d][s];
@@ -179,6 +197,23 @@ bool RecordFifoStore::col_gated(const Rec& r) const {
   return false;
 }
 
+template <class FirstMap>
+bool RecordFifoStore::gate_soon(const Rec& r, const FirstMap& first) const {
+  const auto& meta = m_env.device.m_spec->command_meta;
+  int ahead = 0;
+  for (const auto& [key, o] : m_recs[0]) {
+    if (key >= r.txn || o.axi_id != r.axi_id) continue;
+    // an open record's count is not final: at least one burst more than it holds
+    ahead += o.closed ? o.beats - o.done : o.accepted - o.done + 1;
+    if (ahead > 2) return false;
+    auto f = first.find(o.txn);
+    if (f == first.end()) return false;
+    auto it = f->second.first;
+    if (!meta[m_env.device.get_preq_command(it->final_command, it->addr_vec, m_env.clk)].is_accessing) return false;
+  }
+  return ahead >= 1;
+}
+
 void RecordFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) {
   std::fill(heads.begin(), heads.end(), McHead{});
   std::fill(oldest.begin(), oldest.end(), McHead{});
@@ -200,38 +235,65 @@ void RecordFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead
     for (int bank = 0; bank < m_env.num_banks; bank++) {
       const std::deque<int>& pair = m_pair[d][bank];
       if (pair.empty()) continue;
-      const Rec& r = m_recs[d].at(pair.front());
-      if (m_env.clk < r.paired_clk + static_cast<Clk_t>(m_cfg.pair_lag) * m_env.slot_ticks) continue;
-      auto f = first.find(r.txn);
-      if (f == first.end()) continue;   // its next beat has not landed: the pair waits, in order
-      auto it = f->second.first;
-      if (d == 1 && m_cfg.wr_fill_lag > 0 &&
-          m_env.clk < it->arrive + static_cast<Clk_t>(m_cfg.admit_lag + m_cfg.wr_fill_lag) * m_env.slot_ticks) {
-        continue;
-      }
-      McHead h;
-      h.vld = true;
-      h.it = it;
-      h.buf = &buf;
-      if (second.count(r.txn)) {
-        h.behind_vld = true;
-        h.behind_same_row = true;
-      } else if (pair.size() > 1) {
-        const Rec& r2 = m_recs[d].at(pair[1]);
-        if (first.count(r2.txn)) {
-          h.behind_vld = true;
-          h.behind_same_row = r2.row == r.row;
+      // the head a record would show, if it can show one: its oldest landed beat, past the pair lag and the fill
+      auto head_of = [&](size_t pos, McHead& h) -> bool {
+        const Rec& r = m_recs[d].at(pair[pos]);
+        if (m_env.clk < r.paired_clk + static_cast<Clk_t>(m_cfg.pair_lag) * m_env.slot_ticks) return false;
+        auto f = first.find(r.txn);
+        if (f == first.end()) return false;   // its next beat has not landed
+        auto it = f->second.first;
+        if (d == 1 && m_cfg.wr_fill_lag > 0 &&
+            m_env.clk < it->arrive + static_cast<Clk_t>(m_cfg.admit_lag + m_cfg.wr_fill_lag) * m_env.slot_ticks) {
+          return false;
         }
+        h = McHead{};
+        h.vld = true;
+        h.it = it;
+        h.buf = &buf;
+        if (second.count(r.txn)) {
+          h.behind_vld = true;
+          h.behind_same_row = true;
+        } else {
+          // the CAM: a younger record of this bank and row anywhere; the pair: the record behind
+          for (size_t q = pos + 1; q < pair.size() && (m_cfg.cam || q == pos + 1); q++) {
+            const Rec& r2 = m_recs[d].at(pair[q]);
+            if (!first.count(r2.txn)) continue;
+            h.behind_vld = true;
+            h.behind_same_row = h.behind_same_row || r2.row == r.row;
+          }
+        }
+        h.rec_more = !r.closed || r.beats - r.done > 1;
+        h.cmd = m_env.device.get_preq_command(it->final_command, it->addr_vec, m_env.clk);
+        h.is_col = meta[h.cmd].is_accessing;
+        return true;
+      };
+      McHead h;
+      size_t pos = 0;
+      if (m_cfg.cam) {
+        // the row-hit lane (MC_LU_ROW_HIT): the oldest record of the bank on its open row, the column gate open
+        bool got = false;
+        for (size_t q = 0; q < pair.size() && !got; q++) {
+          if (head_of(q, h) && h.is_col && !(d == 0 && m_cfg.sid_gate && m_cfg.sid_col && col_gated(m_recs[d].at(pair[q])))) {
+            got = true;
+            pos = q;
+          }
+        }
+        if (!got && !head_of(0, h)) continue;
+      } else if (!head_of(0, h)) {
+        continue;   // the pair waits, in order
       }
-      h.cmd = m_env.device.get_preq_command(it->final_command, it->addr_vec, m_env.clk);
-      h.is_col = meta[h.cmd].is_accessing;
+      const Rec& r = m_recs[d].at(pair[pos]);
       const int p = mc_pair_of(bank, d);
+      // a read record behind the same-id gate is marked whatever its command (the pick's weak hint, w_cok)
+      if (d == 0 && m_cfg.sid_gate && m_cfg.sid_col && col_gated(r)) h.gated = true;
       oldest[p] = h;
       // the column gate (sid_col, pumice's COLOK): a read record issues no column while an older record of its
       // id is live; its ACT / PRE still go
       if (d == 0 && m_cfg.sid_gate && m_cfg.sid_col && h.is_col && col_gated(r)) {
         s_col_gated++;
-        continue;
+        if (!(m_cfg.gsoon && gate_soon(r, first))) continue;
+        s_gsoon++;
+        h.gated = true;
       }
       heads[p] = h;
     }

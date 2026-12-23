@@ -28,6 +28,9 @@ struct McHead {
   bool is_col = false;
   bool behind_vld = false;
   bool behind_same_row = false;
+  bool rec_more = false;   // a record store: the head's own record has bursts after this one (left > 1)
+  bool gated = false;      // a record store's gate-soon head (mc_rec_rd_cam r_gsoon): its column may be REQUESTED, but
+                           //   the fire and the record lock need the same-id gate open (mc_cmd_arb_bank w_cgs vs w_cok)
 };
 
 // The AXI identity a trace line may carry (TimedLoadStoreTrace, MC-053 step 2), as the frontend packs it into

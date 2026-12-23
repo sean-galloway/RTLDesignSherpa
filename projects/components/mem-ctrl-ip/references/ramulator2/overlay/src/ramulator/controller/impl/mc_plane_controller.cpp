@@ -25,6 +25,9 @@ void McPlaneController::init() {
   RAMULATOR_PARSE_PARAM(m_close_on_drain, bool, "close_on_drain").default_val(true);
   RAMULATOR_PARSE_PARAM(m_page_close, bool, "page_close").default_val(false);
   RAMULATOR_PARSE_PARAM(m_ap_sibling_hold, bool, "ap_sibling_hold").default_val(false);
+  RAMULATOR_PARSE_PARAM(m_ap_drain_armed, bool, "ap_drain_armed").default_val(false);
+  RAMULATOR_PARSE_PARAM(m_drain_close_armed, bool, "drain_close_armed").default_val(false);
+  RAMULATOR_PARSE_PARAM(m_open_drain_arm, bool, "open_drain_arm").default_val(false);
   RAMULATOR_PARSE_PARAM(m_page_mode, int, "page_mode").default_val(4);
   RAMULATOR_PARSE_PARAM(m_tr_init, int, "tr_init").default_val(2);
   RAMULATOR_PARSE_PARAM(m_drain_arm_max_cols, int, "drain_arm_max_cols").default_val(8);
@@ -263,10 +266,15 @@ void McPlaneController::note_close(int bank) {
 // static modes; otherwise the flat rule, or the exact close-on-drain term -- which in the hybrid applies on a
 // drained queue only where the bank's history arms it (ap_conflict_only / drain_close_ok)
 bool McPlaneController::ap_policy(int bank, bool bsr, bool bempty, bool other_hit) const {
-  if (m_page_close || m_page_mode == 2) return !(m_ap_sibling_hold && (bsr || other_hit));
-  if (m_page_mode == 1 || m_page_mode == 3) return false;
+  // mc_cmd_arb_bank w_win_ap_policy, term for term (the RTL's REC_LOCK drain_hold term is not modelled)
+  const bool sib = m_ap_sibling_hold && (bsr || other_hit);
+  const bool dok = bank >= 0 && m_drain_ok[bank];
+  if (m_page_mode >= 1 && m_page_mode <= 3)   // ap_mode_en: the static modes own it
+    return ((m_page_close || m_page_mode == 2) && !sib) ||
+           (m_ap_drain_armed && m_close_on_drain && dok && !bsr && !other_hit);
   const bool conflict_only = m_page_mode == 4;
-  return m_close_on_drain && !bsr && !(conflict_only && bempty && bank >= 0 && !m_drain_ok[bank]);
+  return (m_page_close && !sib) ||
+         (m_close_on_drain && !bsr && (!m_drain_close_armed || dok) && !(conflict_only && bempty && !dok));
 }
 
 // the policy's registers, once per slot: the drain-arm history from the issued command stream (one slot late
@@ -274,12 +282,13 @@ bool McPlaneController::ap_policy(int bank, bool bsr, bool bempty, bool other_hi
 // registered open-row demand, and next slot's drain_close_ok and background-close request from this slot's registers
 void McPlaneController::page_policy_slot(const std::vector<int>& row_at_start, const std::vector<bool>& ord_now) {
   const bool ton = timeout_on();
+  const bool arm = arm_on();
   const std::vector<CmdEv>& view = m_pred_cmd_reg ? m_prev_cmds : m_slot_cmds;
   std::vector<bool> drain_ok_nxt(m_num_banks, false);
   bool to_req_nxt = false;
   int to_bank_nxt = 0;
   for (int b = m_num_banks - 1; b >= 0; b--) {
-    drain_ok_nxt[b] = ton && pp_drain_arm[b] && !pp_keep_open[b];
+    drain_ok_nxt[b] = arm && pp_drain_arm[b] && !pp_keep_open[b];
     if (ton && pp_expired[b] && row_at_start[b] >= 0 && !m_ord[b] && !pp_keep_open[b]) { to_req_nxt = true; to_bank_nxt = b; }
   }
   const int cols_sat = (1 << 4) - 1;   // COLCW = clog2(DRAIN_ARM_MAX_COLS + 2) bits, saturating
@@ -291,7 +300,7 @@ void McPlaneController::page_policy_slot(const std::vector<int>& row_at_start, c
     const bool img_active = img[b] >= 0;
     const bool active = row_at_start[b] >= 0;
     if (img_active) { pp_last_row[b] = img[b]; pp_last_vld[b] = true; }
-    if (!ton) { pp_last_vld[b] = false; pp_drain_arm[b] = false; pp_row_cols[b] = 0; }
+    if (!arm) { pp_last_vld[b] = false; pp_drain_arm[b] = false; pp_row_cols[b] = 0; }
     for (const CmdEv& e : view) {
       if (e.bank != b) continue;
       if (e.cls == CL_PRE) {
@@ -309,7 +318,7 @@ void McPlaneController::page_policy_slot(const std::vector<int>& row_at_start, c
         pp_row_cols[b]++;
       }
     }
-    if (!ton) pp_keep_open[b] = false;
+    if (!arm) pp_keep_open[b] = false;
     // the idle timer: any command to the bank this slot, or queued demand for its open row, re-warms it
     bool cmd_here = false;
     for (const CmdEv& e : m_slot_cmds) if (e.bank == b) cmd_here = true;

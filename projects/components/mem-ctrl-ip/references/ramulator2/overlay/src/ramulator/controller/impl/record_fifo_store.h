@@ -56,7 +56,10 @@ struct RecordFifoStoreConfig {
   int pair_depth = 2;
   bool guard = false;
   bool sid_gate = true;
+  bool cam = false;        // pumice's record store: every landed record a candidate of its bank (no pair cap, no scan), the
+                           //   oldest row hit first (MC_LU_ROW_HIT), the younger same-row records behind it
   bool sid_col = false;    // the gate at the column (pumice's COLOK) instead of at the pair's entry
+  bool gsoon = false;      // with sid_col: the gate-soon early request (pumice's mc_rec_rd_cam r_gsoon)
   int scan_per_slot = 0;   // records the scan may test per slot (0 = all of them)
   int pair_lag = 1;        // slots from a record's move into its pair to its first appearance as the head
   int admit_lag = 1;
@@ -108,6 +111,7 @@ class RecordFifoStore final : public McStore {
   size_t s_moves = 0;
   size_t s_guard_blocks = 0;     // scans in which the guard kept at least one record out of a non-empty pair
   size_t s_col_gated = 0;       // read heads whose column the column gate held (slots x pairs)
+  size_t s_gsoon = 0;           // ... of which shown as a gate-soon request (slots x pairs)
   size_t s_sid_gated = 0;        // scans in which the same-id gate kept at least one read record out of its pair
   Clk_t m_last_pop = 0;
   size_t s_pool_refused = 0;     // first beats refused for want of a pool slot
@@ -115,6 +119,9 @@ class RecordFifoStore final : public McStore {
   int hidden(const std::deque<Clk_t>& log) const;
   bool sid_blocked(const Rec& r) const;
   bool col_gated(const Rec& r) const;
+  // mc_rec_rd_cam's gate-soon hint: bursts of older live same-id read records not yet issued are 1 or 2, and every
+  // one of those records is a row hit (its next landed beat decodes to a column), mc_bank_head_records gsoon
+  template <class FirstMap> bool gate_soon(const Rec& r, const FirstMap& first) const;
   void move_one(int d);
   void retire(int d, int txn);
   void close_rec(int d, int key);

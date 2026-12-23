@@ -129,6 +129,8 @@ class BankPickController : public McPlaneController {
                                 //   t + 3; the model had t + 2). On the open-page mixed cell the holder's PRE at a cap flip closes the waiting
                                 //   direction's row, and that slot decides whether the waiter's own re-ACT or the holder's hinted re-ACT takes the
                                 //   bank first (memory-controllers MC-021 item 3, 2026-11-19)
+  bool m_row_fire_stale = false; // mc_cmd_arb_bank ROW_FIRE_STALE (pumice_core forces it on): a main-lane ACT / PRE masks its pair the
+                                //   slot after its fire too, so the row lane does not load the fired pair's leftover request
   bool m_ap_fire_stale = true;  // the pair of a column that fired with auto-precharge is masked the slot after its fire (the RTL since MC-021 step 4; false = the RTL before, whose leftover column request won the select)
   bool m_ap_close_rec = false;  // PROBE, kept for the record (MC-020 decision 2, 2026-11-22): the self-close through the record's hit
                                 //   path -- the heads of the bank PRESENT when it fires take the close_lag path (as after a PRE), a head
@@ -168,6 +170,10 @@ class BankPickController : public McPlaneController {
   bool m_press = false;       // write starvation, registered
   int m_wr_wait = 0;          // slots a write head has been queued with no write column
   bool m_dir_owns_rows = true;
+  bool m_rec_lock = false;      // pumice's record lock (mc_cmd_arb_bank, mc_record_store.md section 5): after a column of a
+                                //   record with more bursts behind it (behind_same_row), the next search starts AT that pair and
+                                //   its COL -> COL short hop fires whatever else requests. false = granite (the search starts
+                                //   past the winner; the hop needs no other requester)
   int m_lane_avoid_main = 0;    // PROBE (granite 2026-12-20): the lane's pick skips a bank the main lane owns, unless it is the only
                                 //   lane candidate. 0 = the RTL (no exclusion; the clash term blocks the fire and the lane re-picks);
                                 //   1 = the REGISTERED main winner's bank (r_win_pair, a flop); 2 = next slot's main winner (held,
@@ -179,7 +185,7 @@ class BankPickController : public McPlaneController {
   int m_stuck = 0;           // consecutive slots with queued requests and no command: the deadlock detector
   int m_la_short = 0;                                                   // LA - 1: a hop this short is the speculation's
 
-  struct Win { bool vld = false; int pair = 0; int cls = CL_NONE; };
+  struct Win { bool vld = false; int pair = 0; int cls = CL_NONE; bool weak = false; };   // weak: r_hint_weak
   enum Src { SRC_NONE = 0, SRC_HINT, SRC_CDIR, SRC_COL, SRC_ROW };
 
   // ---- registers ----

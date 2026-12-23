@@ -12,10 +12,12 @@ namespace Ramulator {
 void BankPickController::init() {
   McPlaneController::init();
   RAMULATOR_PARSE_PARAM(m_ap_act_la, bool, "ap_act_la").default_val(false);
+  RAMULATOR_PARSE_PARAM(m_rec_lock, bool, "rec_lock").default_val(false);
   RAMULATOR_PARSE_PARAM(m_ap_stale, bool, "ap_stale").default_val(false);
   RAMULATOR_PARSE_PARAM(m_hit_lag, int, "hit_lag").default_val(2);
   RAMULATOR_PARSE_PARAM(m_close_lag, int, "close_lag").default_val(2);
   RAMULATOR_PARSE_PARAM(m_ap_fire_stale, bool, "ap_fire_stale").default_val(true);
+  RAMULATOR_PARSE_PARAM(m_row_fire_stale, bool, "row_fire_stale").default_val(false);
   RAMULATOR_PARSE_PARAM(m_ap_close_lag, int, "ap_close_lag").default_val(0);
   RAMULATOR_PARSE_PARAM(m_ap_row_lag, int, "ap_row_lag").default_val(2);
   RAMULATOR_PARSE_PARAM(m_ap_close_rec, bool, "ap_close_rec").default_val(false);
@@ -203,7 +205,11 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   const bool hint_is_col = m_hint.cls == CL_COL;
   const int hint_dir = m_hint.vld ? (dir_of(m_hint.pair) ? 1 : 0) : -1;
   const bool hint_ok = m_hint.vld && !(m_batch_done && hint_dir == cur && oth_req_any) &&
-                       (!hint_is_col || hint_dir == cur || xdir_ok);
+                       (!hint_is_col || hint_dir == cur || xdir_ok) &&
+                       // REC_LOCK: a gated record's column hint does not outrank another pair's column request
+                       !(hint_is_col && m_hint.weak && [&] {
+                         for (int p = 0; p < np; p++) if (p != m_hint.pair && req_col_dir[p]) return true;
+                         return false; }());
 
   // ---- FIRE: the winner against the live head and the live timers ----
   const Win W = m_win;
@@ -212,7 +218,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   if (W.vld) {
     const Head& h = m_heads[W.pair];
     if (h.vld) {
-      class_ok = (W.cls == CL_COL && h.is_col) || (W.cls == CL_ACT && h.cmd == m_cmd_act && !ref_pending) ||
+      class_ok = (W.cls == CL_COL && h.is_col && !h.gated) || (W.cls == CL_ACT && h.cmd == m_cmd_act && !ref_pending) ||
                  (W.cls == CL_PRE && h.cmd == m_cmd_prepb);
     }
     if (class_ok) {
@@ -245,7 +251,10 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     const Head& o = m_heads[W.pair ^ 1];
     other_pair_hit = o.vld && o.is_col;
   }
-  const bool w_ap_policy = ap_policy(W.vld ? bank_of(W.pair) : -1, w_bsr, w_bempty, other_pair_hit);
+  // the record lock's rule (mc_record_store.md section 5): no column of a record with a burst behind it carries
+  // auto-precharge, under any page policy
+  const bool w_rec_more = m_rec_lock && W.vld && m_heads[W.pair].vld && m_heads[W.pair].rec_more && !m_heads[W.pair].gated;
+  const bool w_ap_policy = !w_rec_more && ap_policy(W.vld ? bank_of(W.pair) : -1, w_bsr, w_bempty, other_pair_hit);
   bool fired_ap = false;
   int fired_cmd = -1;   // the command as issued (the AP variant when it closes)
   if (dmd_fire) {
@@ -255,6 +264,16 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
       const int apc = h.cmd == m_cmd_rd ? m_cmd_rda : m_cmd_wra;
       if (check_timing(apc, h.it->addr_vec)) { fired_cmd = apc; fired_ap = true; }
     }
+  }
+  if (dbg()) {
+    std::cout << "[bp] clk " << m_clk << " dir " << cur << " win " << (W.vld ? W.pair : -1) << "/" << (W.vld ? W.cls : -1)
+              << " cls_ok " << class_ok << " tmr " << timer_ok << " fire " << dmd_fire << " cmd " << fired_cmd << " heads";
+    for (int p = 0; p < np; p++) {
+      const Head& hh = m_heads[p];
+      if (hh.vld) std::cout << " " << p << (hh.is_col ? "c" : "r") << (hh.rec_more ? "+" : "") << (hh.behind_same_row ? "s" : "")
+                            << (m_req[p] ? "R" : "");
+    }
+    std::cout << " rd " << m_read_buffer.size() << std::endl;
   }
   // the stats of the fire stage
   s_hold_slots[cur]++;
@@ -281,12 +300,16 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     else if (W.cls == CL_PRE && m_t_rp <= m_la_short) spec = Win{true, W.pair, CL_ACT};
     else if (W.cls == CL_COL && !w_ap_policy && !w_bsr && !w_bempty && !other_pair_hit && t_col_pre <= m_la_short)
       spec = Win{true, W.pair, CL_PRE};
-    else if (W.cls == CL_COL && w_bsr && w_hit && !w_ap_policy && m_t_ccd <= m_la_short && !other_req)
+    else if (W.cls == CL_COL && w_bsr && w_hit && !m_heads[W.pair].gated && !w_ap_policy && m_t_ccd <= m_la_short && (!other_req || w_rec_more))
       spec = Win{true, W.pair, CL_COL};
   }
 
   // ---- SELECT: next slot's fresh pick ----
-  const int rotor_eff = W.vld ? (W.pair + 1) % np : m_rotor;
+  // the record lock: a record with bursts behind it keeps the search at its pair
+  // (mc_cmd_arb_bank w_lk_spec / w_win_lock_nxt: the record's own next burst, w_cmore -- not behind_same_row, which in
+  // the CAM store counts any younger record on the row)
+  const bool locked = w_rec_more && W.cls == CL_COL;
+  const int rotor_eff = W.vld ? (locked ? W.pair : (W.pair + 1) % np) : m_rotor;
   const bool columns_first = !m_alternate || m_last_was_row || ride;
   const std::vector<bool>* sel = nullptr;
   std::vector<bool> hint_vec(np, false);
@@ -415,6 +438,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   else if (spec.vld) { if (stale_if(W.pair, spec.cls)) stale_nxt[W.pair] = true; }
   else if (pick_vld && stale_if(pick_pair, pick_cls)) stale_nxt[pick_pair] = true;
   if (fired_col && (w_bempty || (m_ap_fire_stale && fired_ap))) stale_nxt[fired_pair] = true;
+  if (m_row_fire_stale && dmd_fire && !fired_col) stale_nxt[fired_pair] = true;
   Win lane_nxt{};
   if (l_hold) {
     lane_nxt = L;
@@ -424,7 +448,9 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     stale_nxt[lane_pick] = true;
   }
   if (l_fire) stale_nxt[L.pair] = true;
-  const Win hint_reg = hint_nxt.vld ? hint_nxt : lane_hint;
+  Win hint_reg = hint_nxt.vld ? hint_nxt : lane_hint;
+  // r_hint_weak: the hinted pair's record has its same-id column gate shut (the store's head marks it)
+  if (hint_reg.vld && m_rec_lock) hint_reg.weak = m_oldest[hint_reg.pair].vld && m_oldest[hint_reg.pair].gated;
 
   // ---- the direction register ----
   bool dir_nxt = m_dir;

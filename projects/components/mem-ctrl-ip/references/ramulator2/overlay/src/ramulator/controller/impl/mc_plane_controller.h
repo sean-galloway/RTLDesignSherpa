@@ -114,6 +114,12 @@ class McPlaneController : public ControllerBase {
   bool m_ap_sibling_hold = false; // mc_cmd_arb_bank AP_SIBLING_HOLD (MC-034; granite 2026-12-19): a close-page auto-precharge
                                 //   is withheld while a same-row entry is live behind the column (behind_same_row) or the
                                 //   other direction's head hits the row (w_hit[pair ^ 1]); false = every close-page column closes
+  // pumice_core's forced BANK_PICK knobs (BP_AP_DRAIN_ARMED, BP_DRAIN_CLOSE_ARMED) and its page policy's
+  // PP_OPEN_DRAIN_ARM (MC-053 step 4); all false = granite
+  bool m_ap_drain_armed = false;    // AP_DRAIN_ARMED: in the static modes (1..3) a column closes on drain where the
+                                    //   bank's history arms it (drain_close_ok), no same row behind, the other head not hitting
+  bool m_drain_close_armed = false; // DRAIN_CLOSE_ARMED: the legacy close-on-drain (modes 0 / 4) needs drain_close_ok too
+  bool m_open_drain_arm = false;    // OPEN_DRAIN_ARM: the drain-arm history also runs in page mode 0
   // the page policy as the RTL has it (mc_page_policy; memory-controllers ISSUE-006, 2026-11-20)
   int m_page_mode = 4;          // PAGE_POLICY_CFG.policy_mode: 0 = the legacy flat rule (page_close, else close-on-drain: the
                                 //   board's open_page preset, which writes mode 0), 1 static_open (never an auto-precharge),
@@ -245,6 +251,8 @@ class McPlaneController : public ControllerBase {
 
   // ---- mc_page_policy ----
   bool timeout_on() const { return !m_page_close && (m_page_mode == 3 || m_page_mode == 4); }
+  // mc_page_policy w_arm_on: the drain-arm history runs (drain_close_ok can be 1)
+  bool arm_on() const { return timeout_on() || (m_open_drain_arm && m_page_mode == 0); }
   bool ap_policy(int bank, bool bsr, bool bempty, bool other_hit) const;
   void page_policy_slot(const std::vector<int>& row_at_start, const std::vector<bool>& ord_now);
 

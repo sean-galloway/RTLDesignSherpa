@@ -1015,3 +1015,60 @@ def test_rhyolite_column_gate():
         walk = replace(next(s for s in cm.SUITES["everything"] if s.name == "col_major_interleaved_bl8"), txn_count=400)
         c, e = (float(cm.run_scenario(x, walk, t)["rd_bw_mb_s"]) for x in (col, entry))
         assert c >= 2.5 * e, (c, e)
+
+
+def test_pumice_configs_carry_the_core_knobs():
+    """MC-053 step 4: pumice_core forces BP_AP_SIBLING_HOLD, BP_AP_DRAIN_ARMED, BP_DRAIN_CLOSE_ARMED and
+    BP_ROW_FIRE_STALE whatever its parameters say (PP_OPEN_DRAIN_ARM 1), and its page policy resets to mode 3 with
+    tr_init 0; the four pumice configs are those, on the board's four presets."""
+    assert set(cm.PUMICE_CONFIGS) == {"pumice_sku75", "pumice_sku75_open", "pumice_sku75_close", "pumice_sku75_bi"}
+    for name in cm.PUMICE_CONFIGS:
+        c = cm.CONFIGS[name]
+        assert c.controller == "Pumice" and c.rec_lock and c.gsoon and c.ret_mode == 3, name
+        assert (c.ap_sibling_hold, c.ap_drain_armed, c.drain_close_armed, c.open_drain_arm, c.row_fire_stale) == \
+            (True,) * 5, name
+    assert (cm.CONFIGS["pumice_sku75"].page_mode, cm.CONFIGS["pumice_sku75"].tr_init) == (3, 0)
+    assert cm.CONFIGS["pumice_sku75_close"].page_close and cm.CONFIGS["pumice_sku75_bi"].addr_map == "bank_interleave"
+
+
+def _pumice_rd_wr(cfg, name, txn):
+    import tempfile
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=txn)
+    with tempfile.TemporaryDirectory() as t:
+        row = cm.run_scenario(cfg, sc, t)
+    return float(row["wr_bw_mb_s"]), float(row["rd_bw_mb_s"])
+
+
+def test_pumice_close_page_holds_the_row_for_a_sibling():
+    """Close page on a row-major walk: the sibling hold keeps the row open for the younger same-row record, so the
+    stream runs at the bus rate as the board does (sku75b21 578 / 580); without it every record pays AP + ACT
+    (measured 293 / 334 MB/s at the board's counts, 2026-12-22)."""
+    from dataclasses import replace
+    cfg = cm.CONFIGS["pumice_sku75_close"]
+    wr, rd = _pumice_rd_wr(cfg, "row_major_bl8", 2000)
+    wr0, rd0 = _pumice_rd_wr(replace(cfg, ap_sibling_hold=False), "row_major_bl8", 2000)
+    assert wr > 540 and rd > 540, (wr, rd)
+    assert wr > 1.4 * wr0 and rd > 1.3 * rd0, (wr, rd, wr0, rd0)
+
+
+def test_pumice_gate_soon_keeps_one_id_reads_at_the_bus_rate():
+    """Bank interleave puts each beat in the next bank, so one id's reads are a chain of one-burst records behind
+    the same-id column gate. The read CAM's gate-soon request lets each follow its predecessor at tCCD (board 572
+    MB/s); without it every record pays the gate -> decode -> fire pipe, three slots a burst (190 MB/s)."""
+    from dataclasses import replace
+    cfg = cm.CONFIGS["pumice_sku75_bi"]
+    _, rd = _pumice_rd_wr(cfg, "incremental_bl4", 2000)
+    _, rd0 = _pumice_rd_wr(replace(cfg, gsoon=False), "incremental_bl4", 2000)
+    assert rd > 500 and rd > 2.0 * rd0, (rd, rd0)
+
+
+def test_pumice_row_fire_stale_lets_the_lane_fire_every_slot():
+    """ROW_FIRE_STALE (mc_cmd_arb_bank): on an ACT-per-column stream (bank interleave, AxLEN 8) the row lane loaded
+    the main lane's just-fired pair, failed it and re-picked, firing every other slot -- 0.75 of the bus. With the
+    mask the model matches the board (578 / 578)."""
+    from dataclasses import replace
+    cfg = cm.CONFIGS["pumice_sku75_bi"]
+    wr, rd = _pumice_rd_wr(cfg, "col_major_bl8", 2000)
+    wr0, _ = _pumice_rd_wr(replace(cfg, row_fire_stale=False), "col_major_bl8", 2000)
+    assert wr > 540 and rd > 540 and wr > 1.15 * wr0, (wr, rd, wr0)
