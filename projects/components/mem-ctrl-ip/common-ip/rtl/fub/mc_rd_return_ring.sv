@@ -73,6 +73,10 @@ module mc_rd_return_ring #(
     // and the R framing ride in alloc_meta_i / drain_meta_o (mc_rd_intake's
     // order-FIFO word). 0 = the AR-order ring below, unchanged.
     parameter bit PER_ID         = 1'b0,
+    // RET_FIFO (MC-051, aplite only): a plain data FIFO (mc_rd_return_fifo)
+    // for a store that issues reads in AR order; this module's AR-order
+    // logic is tied off as for PER_ID. 0 = the AR-order ring, unchanged.
+    parameter bit RET_FIFO       = 1'b0,
     parameter int AXI_ID_WIDTH   = 8,
     parameter int META_W         = 3 + 16 + AXI_ID_WIDTH,  // mc_rd_intake ORD_W ({agg, last, src, skip, len, id})
     parameter int AXI_DATA_WIDTH  = 64,
@@ -453,6 +457,31 @@ module mc_rd_return_ring #(
             .occ_o, .busy_o, .err_orphan_o
         );
         wire _unused_ao = &{1'b0, g_alloc_ready_o, g_alloc_ticket_o, g_issue_ready_o, g_dfi_ret_ready_o,
+                            g_drain_valid_o, g_drain_data_o, g_drain_resp_o, g_drain_last_o, g_occ_o,
+                            g_busy_o, g_err_orphan_o};
+    end else if (RET_FIFO) begin : g_ret_fifo
+        assign {g_alloc_valid_i, g_alloc_merge_i, g_issue_valid_i, g_dfi_ret_valid_i,
+                g_dfi_ret_last_i, g_drain_ready_i} = '0;
+        assign g_alloc_src_i = '0;  assign g_issue_ticket_i = '0;
+        assign g_dfi_ret_data_i = '0;  assign g_dfi_ret_resp_i = '0;
+        mc_rd_return_fifo #(
+            .DEPTH              (DEPTH),
+            .MERGE_MARK_REG     (MERGE_MARK_REG),
+            .RET_BYPASS         (RET_BYPASS),
+            .RET_FALLTHRU       (RET_FALLTHRU),
+            .AXI_DATA_WIDTH     (AXI_DATA_WIDTH),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+            .AXI_ID_WIDTH       (AXI_ID_WIDTH),
+            .META_W             (META_W)
+        ) u_fifo (
+            .aclk, .aresetn,
+            .alloc_valid_i, .alloc_ready_o, .alloc_ticket_o, .alloc_merge_i, .alloc_src_i, .alloc_meta_i,
+            .issue_valid_i, .issue_ready_o, .issue_ticket_i,
+            .dfi_ret_valid_i, .dfi_ret_ready_o, .dfi_ret_data_i, .dfi_ret_resp_i, .dfi_ret_last_i,
+            .drain_valid_o, .drain_ready_i, .drain_data_o, .drain_resp_o, .drain_last_o, .drain_meta_o,
+            .occ_o, .busy_o, .err_orphan_o
+        );
+        wire _unused_af = &{1'b0, g_alloc_ready_o, g_alloc_ticket_o, g_issue_ready_o, g_dfi_ret_ready_o,
                             g_drain_valid_o, g_drain_data_o, g_drain_resp_o, g_drain_last_o, g_occ_o,
                             g_busy_o, g_err_orphan_o};
     end else begin : g_ar_order

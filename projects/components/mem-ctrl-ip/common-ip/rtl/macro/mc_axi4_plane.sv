@@ -60,6 +60,9 @@ module mc_axi4_plane #(
     // the intake frames R from the metadata the ring drains. Needs HAS_SNARF
     // = 0. 0 = mc_rd_return_ring and the AR-order FIFO, bit-identical.
     parameter bit RD_PER_ID       = 1'b0,
+    // RD_RET_FIFO (MC-051, aplite only): mc_rd_return_ring RET_FIFO, a plain
+    // data FIFO for a store that issues reads in AR order (mc_dir_fifo_store).
+    parameter bit RD_RET_FIFO     = 1'b0,
     // Lean-intake knobs (granite; the defaults are the pumice form):
     parameter bit HAS_SNARF        = 1'b1, // 0 = no snarf probe / stage / source arbiter in mc_rd_intake
     parameter bit RD_AR_STAGE_REG  = HAS_SNARF, // registered AR decode stage in mc_rd_intake (see AR_STAGE_REG)
@@ -655,6 +658,7 @@ module mc_axi4_plane #(
         .RET_BYPASS         (RD_RET_BYPASS),
         .RET_FALLTHRU       (RD_RET_FALLTHRU),
         .PER_ID             (RD_PER_ID),
+        .RET_FIFO           (RD_RET_FIFO),
         .AXI_ID_WIDTH       (IW)
     ) u_rd_ring (
         .aclk            (aclk),

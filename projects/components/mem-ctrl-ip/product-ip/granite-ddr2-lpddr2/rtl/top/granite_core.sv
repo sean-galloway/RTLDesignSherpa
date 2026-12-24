@@ -64,6 +64,13 @@ module granite_core
     // its build ceiling. A CSR field in aplite's own CSR block (MC-051 step 2).
     parameter int PREP_WIN       = 4,
     parameter int PREP_WIN_MAX   = 4,
+    // RD_RET_FIFO (MC-051, aplite only): the read return path is a plain data
+    // FIFO (mc_rd_return_fifo), valid only behind STORE_BACKEND 2's in-order
+    // read queue. Forces the ring's bypass / fall-through / merge mark off
+    // (none apply without reorder or a combiner). 0 = the ring.
+    // Defaults on with STORE_BACKEND 2 (aplite's store, used by nothing else),
+    // so every rig that builds the aplite store builds its return path too.
+    parameter bit RD_RET_FIFO    = (STORE_BACKEND == 2),
     // DUAL_ISSUE (memory-controllers MC-014): the pick core's row lane -- a
     // demand ACT / PRE in the same DFI word as a column, on DFI_PHASE.row_phase.
     // Runtime enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with
@@ -491,9 +498,10 @@ module granite_core
         .NARROW_EN        (NARROW_EN),
         // own knobs, not derived from STORE_MERGE_EN (granite_pkg)
         .RD_AR_STAGE_REG  (GRANITE_RD_AR_STAGE_REG),
-        .RD_MERGE_MARK_REG(GRANITE_RD_MERGE_MARK_REG),
-        .RD_RET_BYPASS    (GRANITE_RD_RET_BYPASS),
-        .RD_RET_FALLTHRU  (GRANITE_RD_RET_FALLTHRU),
+        .RD_MERGE_MARK_REG(RD_RET_FIFO ? 1'b0 : GRANITE_RD_MERGE_MARK_REG),
+        .RD_RET_BYPASS    (RD_RET_FIFO ? 1'b0 : GRANITE_RD_RET_BYPASS),
+        .RD_RET_FALLTHRU  (RD_RET_FIFO ? 1'b0 : GRANITE_RD_RET_FALLTHRU),
+        .RD_RET_FIFO      (RD_RET_FIFO),
         .RD_FIFO_DEPTH    (INTAKE_FIFO_DEPTH),
         .WDATA_FIFO_DEPTH (INTAKE_FIFO_DEPTH),
         .SKID_DEPTH_R     (AXI_SKID_DEPTH),
