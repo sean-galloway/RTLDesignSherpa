@@ -18,6 +18,8 @@ BankFifoStore::BankFifoStore(McStoreEnv env, const BankFifoStoreConfig& cfg) : M
   need(m_cfg.behind_lag >= 0, "behind_lag must be >= 0");
   need(m_cfg.pool_gate_lag >= 0 && m_cfg.cap_gate_lag >= 0, "pool_gate_lag / cap_gate_lag must be >= 0");
   need(m_cfg.wr_fill_lag >= 0, "wr_fill_lag must be >= 0");
+  need(m_cfg.num_queues >= 0 && m_cfg.num_queues <= m_env.num_banks, "num_queues must be 0..num_banks");
+  need(!(m_cfg.num_queues > 0 && m_cfg.peek_depth > 1), "num_queues and peek_depth > 1 are not modelled together");
 }
 
 int BankFifoStore::pops_hidden(int d, int lag_slots, int bank) const {
@@ -82,8 +84,30 @@ bool BankFifoStore::offer(Request& req, int64_t id) {
   if (own.size() + m_staged[d].size() + static_cast<size_t>(pops_hidden(d, m_cfg.pool_gate_lag)) >= own.max_size) {
     return false;
   }
+  if (m_cfg.num_queues > 0) {
+    // the queue tags: a bank is bound while its queue holds an entry (in the pool or staged into it) and for
+    // cap_gate_lag slots after the pop that emptied it
+    const int bank = m_env.device.get_flat_bank_id(req.addr_vec);
+    std::vector<bool> bound(m_env.num_banks, false);
+    for (auto& r : own.buffer) bound.at(m_env.device.get_flat_bank_id(r.addr_vec)) = true;
+    for (auto& st : m_staged[d]) bound.at(m_env.device.get_flat_bank_id(st.req.addr_vec)) = true;
+    for (auto& pc : m_pops[d]) {
+      // a pop with no bank (a refresh retiring through the issue path, mc_store.h) frees no queue
+      if (pc.second >= 0 && pc.second < m_env.num_banks &&
+          m_env.clk < pc.first + static_cast<Clk_t>(m_cfg.cap_gate_lag) * m_env.slot_ticks) bound[pc.second] = true;
+    }
+    if (!bound.at(bank) && std::count(bound.begin(), bound.end(), true) >= m_cfg.num_queues) {
+      s_q_refused++;
+      return false;
+    }
+  }
+  const int axi_id = mc_axi_id_of(req);
   req.arrive = m_env.clk;
   req.id = id;
+  if (!is_wr && m_cfg.sid_gate) {
+    if (axi_id < 0) throw std::runtime_error("bank FIFO store: sid_gate needs the AXI identity in the trace (axi_ids)");
+    m_axi[id] = axi_id;
+  }
   if (m_cfg.admit_lag > 0) {
     m_staged[d].push_back({m_env.clk + static_cast<Clk_t>(m_cfg.admit_lag) * m_env.slot_ticks, req});
   } else if (!own.enqueue(req)) {
@@ -139,6 +163,23 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
       h.cmd = m_env.device.get_preq_command(h.it->final_command, h.it->addr_vec, m_env.clk);
       h.is_col = meta[h.cmd].is_accessing;
       heads[p] = h;
+    }
+    // the same-id gate (reads): an older read of the head's AXI id in another bank's queue holds its column
+    if (d == 0 && m_cfg.sid_gate) {
+      for (int bank = 0; bank < m_env.num_banks; bank++) {
+        McHead& h = heads[mc_pair_of(bank, false)];
+        if (!h.vld) continue;
+        const int hid = m_axi.at(h.it->id);
+        for (auto it = buf.begin(); it != buf.end(); ++it) {
+          if (it->id >= h.it->id || m_env.device.get_flat_bank_id(it->addr_vec) == bank) continue;
+          if (m_axi.at(it->id) == hid) {
+            h.gated = true;
+            oldest[mc_pair_of(bank, false)].gated = true;
+            s_sid_gated++;
+            break;
+          }
+        }
+      }
     }
     // pass 2 (peek_depth > 1): a bank whose head is a row conflict offers the
     // oldest row hit among its first peek_depth entries, if no older entry in

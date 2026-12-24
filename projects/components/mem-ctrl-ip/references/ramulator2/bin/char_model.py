@@ -667,6 +667,8 @@ class ModelConfig:
     lookahead: int = 0                 # Aplite: beats behind the direction FIFO head that may prepare their bank (ACT / PRE only)
     la_max: int = 0                    # Aplite: the most lookahead candidates per direction (0 = all; 1 = one bank-prepare register)
     la_skip_open: int = 0              # Aplite: a beat whose row is already open takes no register turn (MC-051)
+    num_queues: int = 0                # GraniteSKU: tag-bound bank queues per direction (MC-051 2026-12-24; 0 = one per bank)
+    q_sid_gate: bool = False           # GraniteSKU: the read same-id gate at the column across queues (needs axi_ids)
     ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
                                        #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
@@ -980,7 +982,29 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
             _base, name=f"apl_lane_reg2_{_tail}_p{_n}", la_max=2,
             note=_base.note.replace(f"a {APL_LA}-beat bank-prepare lookahead",
                                     f"two bank-prepare registers per direction armed {APL_LA} beats ahead"))
-APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_")]
+# MC-051 step 2 redirect (the Micro Architect, 2026-12-24): aplite as granite's per-bank FIFO store with NQ tag-bound
+# queues per direction (bank_fifo_store.h num_queues) in place of one per bank: an empty queue binds to the next bank,
+# a beat for an unbound bank waits until a queue empties. Pool shared, granite's scheduler, row lane and bank cap.
+#   aplq<NQ>_ring  granite's AR-order read return ring (ret_mode 1): reads issue in any order
+#   aplq<NQ>_gate  aplite's plain read FIFO (R in issue order, ret_mode 3) with the same-id gate at the column
+#   aplq<NQ>_gate_cap0  as _gate with BANK_CAP_MIXED off
+# The trace carries the AXI identity (axi_ids) in every one, so the gate has ids to read.
+APLQ_POOLS = (16, 8, 4)
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _n in APLQ_POOLS:
+        for _nq in (1, 2, 3):
+            for _tag, _rm, _sg, _cap in (("ring", 1, False, _b.bank_cap_mixed), ("gate", 3, True, _b.bank_cap_mixed),
+                                         ("gate_cap0", 3, True, 0)):
+                _nm = f"aplq{_nq}_{_tag}_{_tail}_p{_n}"
+                CONFIGS[_nm] = replace(
+                    _b, name=_nm, num_queues=_nq, q_sid_gate=_sg, ret_mode=_rm, ret_depth=BOARD_RET_DEPTH,
+                    axi_ids=True, bank_cap_mixed=_cap, read_buffer=_n, write_buffer=_n, tune_as=_b.name,
+                    note=f"aplite as granite's bank FIFO store with {_nq} tag-bound queue(s) per direction on {_b.name}, "
+                         f"pool {_n} beats per direction, "
+                         + ("the AR-order return ring" if _rm == 1 else "R in issue order with the same-id column gate")
+                         + ("" if _cap else ", BANK_CAP_MIXED off"))
+APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_") or n.startswith("aplq")]
 
 # MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
 # (ddr2_char_top: 16 records per direction, N_SRAM_SLOTS 16 write bursts, RD_RET_DEPTH 64, the row lane, close on
@@ -1113,7 +1137,8 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
         if cfg.controller == "GraniteSKU":
             # the bank-FIFO store's own knobs
             sku_kw.update(bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat, cap_gate_lag=cfg.cap_gate_lag,
-                          peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag)
+                          peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag, num_queues=cfg.num_queues,
+                          sid_gate=cfg.q_sid_gate)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.GraniteSKU(**sku_kw)
         elif cfg.controller == "Pumice":

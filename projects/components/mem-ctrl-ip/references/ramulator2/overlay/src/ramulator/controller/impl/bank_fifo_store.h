@@ -2,6 +2,7 @@
 #define RAMULATOR_CONTROLLER_IMPL_BANK_FIFO_STORE_H
 
 #include <deque>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -50,6 +51,16 @@ struct BankFifoStoreConfig {
                               //   it, a read beat 1; memory-controllers MC-021 step 6, 2026-11-19). It binds where a bank's queue runs empty
                               //   between bursts -- the close-page interleaved cells -- and sets the new bank's phase against the others'
   int peek_depth = 1;
+  // MC-051 (the Micro Architect, 2026-12-24): aplite's tag-bound bank queues. num_queues > 0 = that many queues per
+  //   direction in place of one per bank: each carries a bank tag, an empty queue binds to the next bank offered, a
+  //   beat for a bound bank joins its queue, a beat for another bank is refused (the beats behind it wait in order)
+  //   until a queue empties; a queue a pop emptied frees its tag cap_gate_lag slots later (the registered count). The
+  //   pool is shared, so one bank may hold every entry. 0 = one queue per bank (granite).
+  int num_queues = 0;
+  // the read same-id gate at the column (needs the AXI identity in the trace): a read head whose AXI id has an older
+  //   read in another queue is shown gated (ACT / PRE free, no column), so same-id reads issue in AR order and the
+  //   return path may release in issue order (ret_mode 3, aplite's plain read FIFO)
+  bool sid_gate = false;
 };
 
 class BankFifoStore final : public McStore {
@@ -60,12 +71,22 @@ class BankFifoStore final : public McStore {
   void slot_begin() override;
   size_t staged(int dir) const override { return m_staged[dir].size(); }
   void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) override;
-  void note_pop(int dir, int bank, const Request&) override { m_pops[dir].push_back({m_env.clk, bank}); }
-  void register_stats(Stats& stats) override { stats.add("sku_cap_refused", s_cap_refused); }
+  void note_pop(int dir, int bank, const Request& req) override {
+    m_pops[dir].push_back({m_env.clk, bank});
+    if (dir == 0) m_axi.erase(req.id);
+  }
+  void register_stats(Stats& stats) override {
+    stats.add("sku_cap_refused", s_cap_refused);
+    stats.add("sku_q_refused", s_q_refused);
+    stats.add("sku_sid_gated", s_sid_gated);
+  }
 
  private:
   BankFifoStoreConfig m_cfg;
   size_t s_cap_refused = 0;
+  size_t s_q_refused = 0;    // offers refused because every queue of the direction is bound to another bank
+  size_t s_sid_gated = 0;    // slots x read heads shown gated by the same-id gate
+  std::unordered_map<int64_t, int> m_axi;   // a live read's AXI id by its sequence id (offer() overwrites req.id)
   Addr_t m_last_admitted[2] = {-1, -1};
   // Accepted beats on their way into their bank queue (the hold -> FIFO push, admit_lag MC cycles;
   // the gates the host waited on are the pop log's, see pops_hidden): they hold their pool slot and count for the bank cap from the

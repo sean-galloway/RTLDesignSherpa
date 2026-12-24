@@ -39,6 +39,8 @@ class GraniteSKUController final : public BankPickController {
     int cap_gate_lag;
     int wr_fill_lag;
     int peek_depth;
+    int num_queues;
+    bool sid_gate;
     RAMULATOR_PARSE_PARAM(bank_cap_mixed, int, "bank_cap_mixed").default_val(6);
     RAMULATOR_PARSE_PARAM(cap_per_beat, bool, "cap_per_beat").default_val(true);
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
@@ -47,6 +49,8 @@ class GraniteSKUController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(cap_gate_lag, int, "cap_gate_lag").default_val(1);
     RAMULATOR_PARSE_PARAM(wr_fill_lag, int, "wr_fill_lag").default_val(2);
     RAMULATOR_PARSE_PARAM(peek_depth, int, "peek_depth").default_val(1);
+    RAMULATOR_PARSE_PARAM(num_queues, int, "num_queues").default_val(0);
+    RAMULATOR_PARSE_PARAM(sid_gate, bool, "sid_gate").default_val(false);
     BankFifoStoreConfig cfg;
     cfg.bank_cap_mixed = bank_cap_mixed;
     cfg.cap_per_beat = cap_per_beat;
@@ -56,6 +60,8 @@ class GraniteSKUController final : public BankPickController {
     cfg.cap_gate_lag = cap_gate_lag;
     cfg.wr_fill_lag = wr_fill_lag;
     cfg.peek_depth = peek_depth;
+    cfg.num_queues = num_queues;
+    cfg.sid_gate = sid_gate;
     m_store = std::make_unique<BankFifoStore>(store_env(), cfg);
   }
 
