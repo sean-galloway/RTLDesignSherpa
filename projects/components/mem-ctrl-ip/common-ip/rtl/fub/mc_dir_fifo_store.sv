@@ -236,14 +236,12 @@ module mc_dir_fifo_store
     localparam int BQD = (B_FIFO_DEPTH == 0) ? NUM_ENTRIES : B_FIFO_DEPTH;
     localparam int BOW = $clog2(BQD + 1);
     logic [BOW-1:0] r_b_owed;   // Bs reserved (host-last AW admitted) and not yet taken by the host
-    logic [PW-1:0] w_w_live, w_w_adm, w_w_fil;
+    logic [PW-1:0] w_w_live;
     assign w_w_live = r_wt - r_wd;   // positions in use (admit .. drain)
-    // the records' view is POST-EDGE (exact): this cycle's commit and fill applied
-    logic [PW-1:0] w_wc_n, w_wf_n;
-    assign w_wc_n   = r_wc + (w_wr_commit_fire ? PW'(1) : PW'(0));
-    assign w_wf_n   = r_wf + (w_fill_done      ? PW'(1) : PW'(0));
-    assign w_w_adm  = r_wt   - w_wc_n;   // admitted, not yet committed
-    assign w_w_fil  = w_wf_n - w_wc_n;   // filled, not yet committed
+    // the records' view is POST-EDGE (exact): this cycle's fill applied here,
+    // this cycle's commit in dir_records (two record sets, the fire last)
+    logic [PW-1:0] w_wf_n;
+    assign w_wf_n   = r_wf + (w_fill_done ? PW'(1) : PW'(0));
     // A B is reserved when its AW is admitted, never at the drain: a write
     // beat held behind a full B FIFO is a WRITE command already at the DFI
     // without its data (granite b_stall: 1,034 cycles held with BREADY low,
@@ -400,11 +398,9 @@ module mc_dir_fifo_store
     logic [ROW_WIDTH-1:0] r_rd_row    [NUM_ENTRIES];
     logic [COL_WIDTH-1:0] r_rd_col    [NUM_ENTRIES];
     logic [RTW-1:0]       r_rd_ticket [NUM_ENTRIES];
-    logic [PW-1:0]        w_r_live, w_ri_n, w_r_live_n;
+    logic [PW-1:0]        w_r_live;
     logic                 w_ar_take, w_rd_issue_fire;
     assign w_r_live           = r_rt - r_ri;
-    assign w_ri_n             = r_ri + (w_rd_issue_fire ? PW'(1) : PW'(0));
-    assign w_r_live_n         = r_rt - w_ri_n;   // the records' post-edge view
     assign rd_cam_ins_ready_o = (w_r_live != PW'(NUM_ENTRIES));
     assign ar_push_ready_o    = rd_cam_ins_ready_o && rt_alloc_ready_i;
     assign w_ar_take          = ar_push_valid_i && ar_push_ready_o;
@@ -446,12 +442,116 @@ module mc_dir_fifo_store
     logic [2:0] w_win;
     assign w_win = (int'(prep_win_i) > PREP_WIN_MAX) ? 3'(PREP_WIN_MAX) : prep_win_i;
 
-    // One direction's records from its ring. live = admitted entries from
-    // the head; sched = of those, how many are schedulable (writes: filled).
-    function automatic void dir_records(
-        input  logic [PW-1:0]        head,
+    // The records are EXACT (post-edge: this cycle's commit / issue
+    // applied), and that commit comes late from the pick. So nothing is read
+    // through the post-edge head: the entries at offsets 0..KN-1 from the
+    // REGISTERED head are read once, each with its own row-hit (which does
+    // not depend on which entry is the head), and two record sets are built
+    // from them, for "no commit this cycle" (offsets 0..) and "commit"
+    // (offsets 1..); the late fire selects between them last. Reading
+    // through the post-edge head put the pick's logic in front of every
+    // ring mux and compare: 19 levels from r_win_pair to wr_head_o[hit]
+    // (-2.947 ns at 75 MHz) in a compact form, and 6,302 LUT in the parallel
+    // one (MC-051 step 2, 2026-12-24).
+    localparam int KN = PREP_WIN_MAX + 2;   // offsets 0..PREP_WIN_MAX+1
+
+    // One record set, compact: the head, head2 (at the head's bank) and the
+    // bank-prepare record, before they are decoded onto the per-bank record
+    // array. The late fire selects between two of these (about 30 bits)
+    // rather than between two decoded arrays (16 records): the decoded form
+    // met 75 MHz with +2.78 ns but cost 6,819 LUT.
+    typedef struct packed {
+        logic                      hv;     // the queue is not empty
+        logic [BKW-1:0]            hb;     // the head's bank
+        logic                      h_vld;
+        logic [MC_HEAD_SLOT_W-1:0] h_slot;
+        logic                      h_hit;
+        logic                      h_be;
+        logic                      h_bsr;
+        logic                      s_vld;  // head2
+        logic [MC_HEAD_SLOT_W-1:0] s_slot;
+        logic                      s_hit;
+        logic                      s_be;
+        logic                      s_bsr;
+        logic                      p_vld;  // bank-prepare record
+        logic [BKW-1:0]            pb;
+        logic [MC_HEAD_SLOT_W-1:0] p_slot;
+        logic                      p_hit;
+        logic                      p_gsoon;
+    } dir_rec_t;
+
+    // e_*[k] is the entry k positions behind the head (hslot), its bank and
+    // row only: the row-hit (an open-row read and a compare) is formed for
+    // the two slots a set shows, after it has chosen them. live =
+    // admitted entries from the head, sched = of those, how many are
+    // schedulable (writes: filled); bsr = behind_same_row of the head.
+    function automatic dir_rec_t recs_from(
+        input  logic [PW-1:0]        hslot,
         input  logic [PW-1:0]        live,
         input  logic [PW-1:0]        sched,
+        input  logic [BKW-1:0]       e_bank [KN],
+        input  logic [ROW_WIDTH-1:0] e_row  [KN],
+        input  logic                 bsr,
+        input  logic [2:0]           win
+    );
+        dir_rec_t c;
+        logic [BKW-1:0] b0;
+        c  = '0;
+        b0 = e_bank[0];
+        c.hv     = (live != '0);
+        c.hb     = b0;
+        // head
+        c.h_vld  = c.hv && (sched != '0);
+        c.h_slot = MC_HEAD_SLOT_W'(idx(hslot, 0));
+        // h_hit / p_hit: filled in by dir_records, for the chosen slots only
+        // behind_empty is about the NEXT entry only (is it outside this
+        // bank): the pick's COL -> COL speculation reads it under GATED_ROW
+        // as "the pair's next record is the entry behind", which the
+        // whole-queue behind_same_row alone does not say (that form hung a
+        // half_oct cell, the speculation's old failure).
+        c.h_be   = c.h_vld && !((sched > PW'(1)) && (e_bank[1] == b0));
+        c.h_bsr  = c.h_vld && bsr;
+        // head2: the next entry, when it is in the head's bank
+        c.s_vld  = c.hv && HEAD2_EN && (sched > PW'(1)) && (e_bank[1] == b0);
+        c.s_slot = MC_HEAD_SLOT_W'(idx(hslot, 1));
+        c.s_hit  = (e_row[1] == e_row[0]);
+        c.s_be   = !((sched > PW'(2)) && (e_bank[2] == b0));
+        c.s_bsr  = (live > PW'(2)) && (e_bank[2] == b0) && (e_row[2] == e_row[1]);
+        // bank-prepare register: the first entry in the window outside the
+        // head's bank, as a row-only (gated) record at its bank
+        for (int k = PREP_WIN_MAX; k >= 1; k--) begin
+            if (c.hv && (k <= int'(win)) && (live > PW'(k)) && (e_bank[k] != b0)) begin
+                c.p_vld   = 1'b1;
+                c.pb      = e_bank[k];
+                c.p_slot  = MC_HEAD_SLOT_W'(idx(hslot, k));
+                // the very next entry, schedulable: it is the head the cycle
+                // after the head's column
+                c.p_gsoon = (k == 1) && (sched > PW'(1));
+            end
+        end
+        return c;
+    endfunction
+
+    // An entry's row-hit against the scheduler's registered row image
+    function automatic logic hit_at(
+        input  logic [MC_HEAD_SLOT_W-1:0]      slot,
+        input  logic [BKW-1:0]                 bank [NUM_ENTRIES],
+        input  logic [ROW_WIDTH-1:0]           row  [NUM_ENTRIES],
+        input  logic [NUM_BANKS-1:0]           ract,
+        input  logic [NUM_BANKS*ROW_WIDTH-1:0] orow
+    );
+        logic [BKW-1:0] b;
+        b = bank[slot[PTRW-1:0]];
+        return ract[b] && (row[slot[PTRW-1:0]] == orow[b*ROW_WIDTH +: ROW_WIDTH]);
+    endfunction
+
+    // One direction: offsets read through the registered head, both compact
+    // record sets, the late fire, then one decode.
+    function automatic void dir_records(
+        input  logic [PW-1:0]        head,     // registered
+        input  logic                 fire,     // this cycle's commit / issue (late)
+        input  logic [PW-1:0]        live,     // admitted from the registered head
+        input  logic [PW-1:0]        sched,    // schedulable from the registered head
         input  logic [BKW-1:0]       bank [NUM_ENTRIES],
         input  logic [ROW_WIDTH-1:0] row  [NUM_ENTRIES],
         input  logic [NUM_BANKS-1:0] ract,
@@ -460,69 +560,90 @@ module mc_dir_fifo_store
         output mc_head_rec_t [NUM_BANKS-1:0] h1,
         output mc_head_rec_t [NUM_BANKS-1:0] h2
     );
-        logic [BKW-1:0] b0;
-        logic           pfound;
+        logic [BKW-1:0]       e_bank  [KN];
+        logic [ROW_WIDTH-1:0] e_row   [KN];
+        logic [BKW-1:0]       e1_bank [KN];
+        logic [ROW_WIDTH-1:0] e1_row  [KN];
+        logic [PTRW-1:0]      off;
+        logic                 bsr0, bsr1;
+        logic [PW-1:0]        live1, sched1;
+        dir_rec_t             c, c0, c1;
+        for (int k = 0; k < KN; k++) begin
+            e_bank[k] = bank[idx(head, k)];
+            e_row[k]  = row [idx(head, k)];
+        end
+        // the commit set's offsets: one further on (the last is never read:
+        // the window reaches PREP_WIN_MAX)
+        for (int k = 0; k < KN; k++) begin
+            e1_bank[k] = e_bank[(k + 1 < KN) ? k + 1 : KN - 1];
+            e1_row[k]  = e_row [(k + 1 < KN) ? k + 1 : KN - 1];
+        end
+        live1  = (live  != '0) ? live  - PW'(1) : '0;
+        sched1 = (sched != '0) ? sched - PW'(1) : '0;
+        // behind_same_row over the WHOLE queue: the package's definition
+        // ("a younger entry of this bank with the same row exists behind
+        // this one"), the auto-precharge term. Threads interleaved in one
+        // queue put a burst's other half several positions back (half_pair
+        // at two threads: A-lo B-lo A-hi B-hi); a next-entry-only flag let
+        // A-lo auto-precharge under close-page and A-hi paid an ACT (0.22x
+        // granite, MC-051 step 2, 2026-12-23). Each ring position compares
+        // itself in place with either head, rather than being read through
+        // the head at every offset.
+        bsr0 = 1'b0;
+        bsr1 = 1'b0;
+        for (int j = 0; j < NUM_ENTRIES; j++) begin
+            off = PTRW'(j) - head[PTRW-1:0];
+            if ((off != '0) && (PW'(off) < live) && (bank[j] == e_bank[0]) && (row[j] == e_row[0]))
+                bsr0 = 1'b1;
+            if ((off > PTRW'(1)) && (PW'(off) < live) && (bank[j] == e_bank[1]) && (row[j] == e_row[1]))
+                bsr1 = 1'b1;
+        end
+        c0 = recs_from(head,          live,  sched,  e_bank,  e_row,  bsr0, win);
+        c1 = recs_from(head + PW'(1), live1, sched1, e1_bank, e1_row, bsr1, win);
+        // the row-hits of the four slots shown (computing one per offset,
+        // six per direction, was most of the store's logic)
+        c0.h_hit = hit_at(c0.h_slot, bank, row, ract, orow);
+        c0.p_hit = hit_at(c0.p_slot, bank, row, ract, orow);
+        c1.h_hit = hit_at(c1.h_slot, bank, row, ract, orow);
+        c1.p_hit = hit_at(c1.p_slot, bank, row, ract, orow);
+        c = fire ? c1 : c0;
+        // decode onto the per-bank record array, once
         h1 = '0;
         h2 = '0;
-        b0 = bank[idx(head, 0)];
-        if (live != '0) begin
-            // head
-            h1[b0].vld             = (sched != '0);
-            h1[b0].slot            = MC_HEAD_SLOT_W'(idx(head, 0));
-            h1[b0].hit             = ract[b0] && (row[idx(head, 0)] == orow[b0*ROW_WIDTH +: ROW_WIDTH]);
-            // behind_same_row over the WHOLE queue: the package's definition
-            // ("a younger entry of this bank with the same row exists behind
-            // this one"), the auto-precharge term. Threads interleaved in one
-            // queue put a burst's other half several positions back (half_pair
-            // at two threads: A-lo B-lo A-hi B-hi); a next-entry-only flag let
-            // A-lo auto-precharge under close-page and A-hi paid an ACT
-            // (0.22x granite, MC-051 step 2, 2026-12-23).
-            // behind_empty is about the NEXT entry only (is it outside this
-            // bank): the pick's COL -> COL speculation reads it under
-            // GATED_ROW as "the pair's next record is the entry behind", which
-            // a whole-queue behind_same_row alone no longer says (that form
-            // hung a half_oct cell, the speculation's old failure).
-            h1[b0].behind_empty    = h1[b0].vld && !((sched > PW'(1)) && (bank[idx(head, 1)] == b0));
-            h1[b0].behind_same_row = 1'b0;
-            for (int k = 1; k < NUM_ENTRIES; k++)
-                if (h1[b0].vld && (live > PW'(k)) && (bank[idx(head, k)] == b0)
-                    && (row[idx(head, k)] == row[idx(head, 0)]))
-                    h1[b0].behind_same_row = 1'b1;
-            // head2: the next entry, when it is in the head's bank
-            if (HEAD2_EN && (sched > PW'(1)) && (bank[idx(head, 1)] == b0)) begin
-                h2[b0].vld             = 1'b1;
-                h2[b0].slot            = MC_HEAD_SLOT_W'(idx(head, 1));
-                h2[b0].hit             = (row[idx(head, 1)] == row[idx(head, 0)]);
-                h2[b0].behind_empty    = !((sched > PW'(2)) && (bank[idx(head, 2)] == b0));
-                h2[b0].behind_same_row = (live > PW'(2)) && (bank[idx(head, 2)] == b0)
-                                       && (row[idx(head, 2)] == row[idx(head, 1)]);
-            end
-            // bank-prepare register: the first entry in the window outside
-            // the head's bank, as a row-only (gated) record at its bank
-            pfound = 1'b0;
-            for (int k = 1; k <= PREP_WIN_MAX; k++) begin
-                automatic logic [BKW-1:0] bk = bank[idx(head, k)];
-                if (!pfound && (k <= int'(win)) && (live > PW'(k)) && (bk != b0)) begin
-                    pfound = 1'b1;
-                    h1[bk].vld          = 1'b1;
-                    h1[bk].gated        = 1'b1;
-                    h1[bk].slot         = MC_HEAD_SLOT_W'(idx(head, k));
-                    h1[bk].hit          = ract[bk] && (row[idx(head, k)] == orow[bk*ROW_WIDTH +: ROW_WIDTH]);
-                    h1[bk].behind_empty = 1'b1;
-                    // the very next entry, schedulable: it is the head the
-                    // cycle after the head's column
-                    h1[bk].gsoon        = (k == 1) && (sched > PW'(1));
-                end
-            end
+        if (c.hv) begin
+            h1[c.hb].vld             = c.h_vld;
+            h1[c.hb].slot            = c.h_slot;
+            h1[c.hb].hit             = c.h_hit;
+            h1[c.hb].behind_empty    = c.h_be;
+            h1[c.hb].behind_same_row = c.h_bsr;
+        end
+        if (c.s_vld) begin
+            h2[c.hb].vld             = 1'b1;
+            h2[c.hb].slot            = c.s_slot;
+            h2[c.hb].hit             = c.s_hit;
+            h2[c.hb].behind_empty    = c.s_be;
+            h2[c.hb].behind_same_row = c.s_bsr;
+        end
+        if (c.p_vld) begin
+            h1[c.pb].vld          = 1'b1;
+            h1[c.pb].gated        = 1'b1;
+            h1[c.pb].slot         = c.p_slot;
+            h1[c.pb].hit          = c.p_hit;
+            h1[c.pb].behind_empty = 1'b1;
+            h1[c.pb].gsoon        = c.p_gsoon;
         end
     endfunction
 
+    logic [PW-1:0] w_w_adm0, w_w_fil0;
+    assign w_w_adm0 = r_wt   - r_wc;   // admitted, from the registered head
+    assign w_w_fil0 = w_wf_n - r_wc;   // filled (this cycle's fill applied)
+
     mc_head_rec_t [NUM_BANKS-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
     always_comb begin
-        dir_records(w_wc_n, w_w_adm, w_w_fil, r_wr_bank, r_wr_row, bank_row_active_i,
-                    bank_open_row_i, w_win, w_wr_head, w_wr_head2);
-        dir_records(w_ri_n, w_r_live_n, w_r_live_n, r_rd_bank, r_rd_row, bank_row_active_i,
-                    bank_open_row_i, w_win, w_rd_head, w_rd_head2);
+        dir_records(r_wc, w_wr_commit_fire, w_w_adm0, w_w_fil0, r_wr_bank, r_wr_row,
+                    bank_row_active_i, bank_open_row_i, w_win, w_wr_head, w_wr_head2);
+        dir_records(r_ri, w_rd_issue_fire, w_r_live, w_r_live, r_rd_bank, r_rd_row,
+                    bank_row_active_i, bank_open_row_i, w_win, w_rd_head, w_rd_head2);
     end
 
     `ALWAYS_FF_RST(aclk, aresetn,

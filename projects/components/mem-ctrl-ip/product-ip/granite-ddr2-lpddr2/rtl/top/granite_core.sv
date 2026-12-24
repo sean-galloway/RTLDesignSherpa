@@ -621,6 +621,9 @@ module granite_core
         if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
             $error("granite_core: STORE_BACKEND=2 (mc_dir_fifo_store) produces head records only -- SCHED_CORE must be BANK_PICK");
         end
+        if (STORE_MERGE_EN) begin : g_bad_merge
+            $error("granite_core: STORE_BACKEND=2 (mc_dir_fifo_store) has no combining -- STORE_MERGE_EN must be 0");
+        end
         logic [2:0] prep_win_i;
         assign prep_win_i = 3'(PREP_WIN);
         mc_dir_fifo_store #(

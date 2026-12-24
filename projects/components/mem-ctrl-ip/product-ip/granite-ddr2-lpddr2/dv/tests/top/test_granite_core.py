@@ -713,6 +713,10 @@ def test_granite_core_narrow(request, size):
 @pytest.mark.parametrize("merge_en", [0, 1])
 def test_granite_core_merge(request, merge_en):
     """TASK-006 store combining, both parameter states (FUNC level)."""
+    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") == "2":
+        # aplite's in-order store has no combining (MC-051); granite_core
+        # refuses the build (g_bad_merge), so the ON state does not apply
+        pytest.skip("STORE_BACKEND=2 has no combining (STORE_MERGE_EN must be 0)")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_merge_{merge_en}"
@@ -743,6 +747,10 @@ def test_granite_core_merge(request, merge_en):
 @pytest.mark.parametrize("merge_en", [0, 1])
 def test_granite_core_merge_fill_lag(request, merge_en):
     """TASK-006 store combining with the write data lagging the addresses, both parameter states (FUNC level)."""
+    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") == "2":
+        # aplite's in-order store has no combining (MC-051); granite_core
+        # refuses the build (g_bad_merge), so the ON state does not apply
+        pytest.skip("STORE_BACKEND=2 has no combining (STORE_MERGE_EN must be 0)")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_merge_fill_lag_{merge_en}"
