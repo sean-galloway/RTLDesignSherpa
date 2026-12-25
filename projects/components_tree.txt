@@ -9373,7 +9373,7 @@ components
 │   │   ├── granite_core.log
 │   │   ├── granite_top_geared.log
 │   │   └── pumice_core.log
-│   ├── product-ip
+│   ├── perf-efficient-ip
 │   │   ├── README.md
 │   │   ├── diorite-ddr4-lpddr4
 │   │   │   ├── README.md

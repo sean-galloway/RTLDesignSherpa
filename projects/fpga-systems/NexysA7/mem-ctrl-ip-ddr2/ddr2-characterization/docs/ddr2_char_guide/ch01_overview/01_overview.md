@@ -33,7 +33,7 @@ are relative to `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/`:
 
 pumice and granite are separate IP under
 `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/` and
-`projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/`.
+`projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/`.
 
 ## Board and tools
 

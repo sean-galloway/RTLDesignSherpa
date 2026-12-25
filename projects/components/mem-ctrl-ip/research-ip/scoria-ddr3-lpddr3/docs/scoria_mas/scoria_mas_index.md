@@ -47,7 +47,7 @@ this index, and these are companions, not chapters.
 - **design requirements** - `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/design-requirements.md`
 - **common MAS** - `projects/components/mem-ctrl-ip/common-ip/docs/common_mas/common_mas_index.md` - owns every common block
 - **pumice MAS** - `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` - the structure this book follows
-- **gabbro** - `projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/` - the DDR3 product on the same DDR3 blocks
+- **gabbro** - `projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/` - the DDR3 product on the same DDR3 blocks
 
 ---
 

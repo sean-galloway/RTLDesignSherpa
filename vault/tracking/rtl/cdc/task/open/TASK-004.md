@@ -24,7 +24,7 @@ from `cache-ip/amber-mesi-l1/rtl/top/amber_top.sv`.
 ## Remaining tops (blocked on active lanes at filing time)
 
 - `dma-ip/stream/rtl/top/stream_top_ch8.sv`, `stream_config_block.sv` — stream lane hot
-- `mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv`, `granite_top_geared.sv` — mem-ctrl lane hot (ddr2-char)
+- `mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv`, `granite_top_geared.sv` — mem-ctrl lane hot (ddr2-char)
 - `mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv`, `pumice_top.sv` — same lane
 - `cache-ip/common-ip/rtl/top/l1_core.sv`, `cache-ip/amber-mesi-l1/rtl/top/amber_pair_fabric.sv` — amber lane hot (amber's own two wrappers already synchronize; the pair fabric does not)
 

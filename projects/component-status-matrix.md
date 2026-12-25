@@ -42,7 +42,7 @@ design.
 | --- | --- | --- |
 | cache-ip/amber-mesi-l1 | PRD v0.6 draft (D3/D11 decided 2026-10-07); active RTL commits through 2026-10-10 | HAS v1.0 + MAS present; qualification not yet run |
 | mem-ctrl-ip/common-ip | Phase-2 extraction landed 2026-10-10; 8 shared layers + 17 FUBs; absorbing wrapper dissolution | common HAS/MAS present; mid-extraction |
-| mem-ctrl-ip/product-ip/granite-ddr2-lpddr2 | Scaffold README "not built"; vault TASK-001 (wrapper dissolution + product top) | pkg + filelist + config only |
+| mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2 | Scaffold README "not built"; vault TASK-001 (wrapper dissolution + product top) | pkg + filelist + config only |
 | mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2 | README "implemented and characterized"; vault BUG-024 + TASK-042 open | Board-validated Nexys A7; LPDDR2 runtime ZQ pending |
 | mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3 | README "verified in simulation; board work in progress"; vault TASK-006/007/008 open | HAS v0.8; 221 tests passing, 9 formal blocks; board campaign is the qualifier |
 | fabric-gen-ip/delta | README "[PASS] Active Development"; generated RTL exists; DV suite TODO | PRD + perf models present; CocoTB suite not built; re-homed from noc-ip 2026-10-12 |
@@ -62,8 +62,8 @@ design.
 | dfx-ip/jtag-axil-agent | README "Scaffold (2026-10-11) — spec pending"; no RTL | Config-plane agent spec |
 | dfx-ip/jtag-tap | README "Scaffold (2026-10-11) — spec pending"; no RTL | IEEE 1149.1 TAP spec |
 | dfx-ip/riscv-debug | README "Scaffold (2026-10-11) — spec pending"; no RTL | DTM/DM spec |
-| mem-ctrl-ip/product-ip/diorite-ddr4-lpddr4 | Scaffold "not built"; config doc only | v4 product placeholder |
-| mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3 | Scaffold "not built"; config doc only | v3 product placeholder |
+| mem-ctrl-ip/perf-efficient-ip/diorite-ddr4-lpddr4 | Scaffold "not built"; config doc only | v4 product placeholder |
+| mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3 | Scaffold "not built"; config doc only | v3 product placeholder |
 | mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4 | README "structure only — no HAS, no RTL" | v4 research placeholder |
 | riscv-ip/garuda-rv32imaf | `.gitkeep` shells; area README "planned, structure only" | FP OoO rung placeholder |
 | riscv-ip/gyrfalcon-rv32ima | `.gitkeep` shells; area README "planned, structure only" | OoO capstone placeholder |

@@ -38,7 +38,7 @@ The storage plane is one of four stores in the family. Each presents the same pl
 | Entry store | `mc_xddr2_entry_store` + two `mc_bank_head_records` beside `mc_axi4_plane` | granite and gabbro, `STORE_BACKEND = 0` (the A/B build) |
 | Pooled CAM store / head-record CAM store / per-bank CAM store | `mc_storage_plane` (`mc_wr_data_cam`, `mc_rd_cmd_cam`, two `mc_bank_head_records`) | scoria, andesite |
 
-: Storage backends by product (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:599-861`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:697-960`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:757`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:561`)
+: Storage backends by product (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:599-861`, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:697-960`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:757`, `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:561`)
 
 granite and gabbro instantiate their store directly in the core, not through `mc_storage_plane`; pumice builds neither `mc_storage_plane` nor `mc_axi4_plane`.
 
@@ -326,7 +326,7 @@ The consumer re-qualifies the lane's entry at issue against the live bank timers
 
 ## `mc_bank_fifo_store` — the per-bank FIFO store (granite, gabbro)
 
-**File:** `fub/mc_bank_fifo_store.sv`. Built by granite and gabbro with `STORE_BACKEND = 1`, the default of both (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:602-717`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:700-816`). Granite left it for the record store from MC-045 (2026-12-15) until the Micro Architect reverted that on 2026-12-18; his ruling for granite is that the bank queues hold the records and only the exposed head and head2 issue, never a record CAM. It pairs only with `SCHED_CORE = BANK_PICK` (granite_core and gabbro_core `$error` otherwise), because it produces head records and none of the FR-FCFS core's N-wide vectors.
+**File:** `fub/mc_bank_fifo_store.sv`. Built by granite and gabbro with `STORE_BACKEND = 1`, the default of both (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:602-717`, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:700-816`). Granite left it for the record store from MC-045 (2026-12-15) until the Micro Architect reverted that on 2026-12-18; his ruling for granite is that the bank queues hold the records and only the exposed head and head2 issue, never a record CAM. It pairs only with `SCHED_CORE = BANK_PICK` (granite_core and gabbro_core `$error` otherwise), because it produces head records and none of the FR-FCFS core's N-wide vectors.
 
 It has the same ports and data path as `mc_xddr2_entry_store`: write beats in one simple-dual-port block RAM, a 2-deep prefetch skid, a drain queue in commit order, B consolidation from the carried skid tag, and read tickets forwarded at issue. The scheduler's view is not an N x N age matrix. Descriptors are slots in a pool; each (direction, bank) keeps a FIFO of slots in arrival order, and the per-bank head and second records are read off the FIFO fronts and registered at the edge. Because write data arrives in AW order, a global fill-order FIFO names the slot each W beat belongs to, and a bank FIFO head that is still filling has nothing schedulable behind it (`fub/mc_bank_fifo_store.sv:7-110`).
 

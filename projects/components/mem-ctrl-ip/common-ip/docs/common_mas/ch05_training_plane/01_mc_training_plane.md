@@ -183,7 +183,7 @@ Run gating (`init_done`, `memtype == LPDDR2`) and JEDEC command packing live in 
 
 ### Granite
 
-`granite_core` instantiates the plane as `u_train_plane` with the same parameters and the same `demand_i` term as pumice (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1116-1159`); the two DDR2 cores wire it identically.
+`granite_core` instantiates the plane as `u_train_plane` with the same parameters and the same `demand_i` term as pumice (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1116-1159`); the two DDR2 cores wire it identically.
 
 ## ZQ placement as a maintenance client
 
@@ -208,7 +208,7 @@ ZQ calibration is a maintenance-class request: it raises slot 0, waits for its g
 
 ## The DDR3 training plane: `mc_xddr3_training_plane`
 
-**File:** `macro/mc_xddr3_training_plane.sv`. **Built by:** `gabbro_core` (`u_train_plane`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1341-1380`) and `scoria_core`. Promoted from scoria to common-ip in gabbro TASK-001 phase 1a; the module header still calls it scoria-specific (`macro/mc_xddr3_training_plane.sv:8`), but gabbro builds the same module unchanged.
+**File:** `macro/mc_xddr3_training_plane.sv`. **Built by:** `gabbro_core` (`u_train_plane`, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1341-1380`) and `scoria_core`. Promoted from scoria to common-ip in gabbro TASK-001 phase 1a; the module header still calls it scoria-specific (`macro/mc_xddr3_training_plane.sv:8`), but gabbro builds the same module unchanged.
 
 DDR3 has no MRW-based DQ calibration, so this plane holds the two DDR3 training FUBs instead of the LPDDR2 clients:
 
@@ -236,7 +236,7 @@ ZQ is the only command-channel source, so it occupies shell slot 0 with `OP_ZQCS
 
 : Table 5.2: mc_xddr3_training_plane ports (`macro/mc_xddr3_training_plane.sv:29-79`)
 
-On gabbro, `wrlvl_en_i` is the DRAM's MR1[7] write-leveling bit as decoded by `mc_xddr3_mode_register` (`wrlvl_en_o`), so the interface runs only while the DRAM is in leveling mode (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1044-1068`, `1359`).
+On gabbro, `wrlvl_en_i` is the DRAM's MR1[7] write-leveling bit as decoded by `mc_xddr3_mode_register` (`wrlvl_en_o`), so the interface runs only while the DRAM is in leveling mode (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1044-1068`, `1359`).
 
 **`demand_i` is tied low.** The plane drives `mc_xddr3_zq_ctrl.demand_i` with `1'b0`, and its comment says the FUB does not use demand (`macro/mc_xddr3_training_plane.sv:104`). The FUB does use it: the Mode C deferral is entered only when `placement_i == 1` and `demand_i` is high at interval expiry, and it exits when demand drops (`fub/mc_xddr3_zq_ctrl.sv:152`, `176`, `194`). With the tie, placement 1 behaves as placement 0 and the overdue cap is never reached. This is the DDR3 twin of the pumice ISSUE-021 defect fixed in `mc_training_plane` (section "ZQ placement as a maintenance client"); it is reported to the Micro Architect as a suspected RTL defect, not documented as intended behaviour.
 

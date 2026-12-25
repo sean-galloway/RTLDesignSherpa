@@ -73,7 +73,7 @@ about what exists:
 | scoria MAS 0.4 | `../scoria_mas/` | this architecture one level down |
 | pumice HAS 1.2 / MAS 0.11 | `../../../pumice-ddr2-lpddr2/docs/` | the structure this book follows; the DDR2 research controller |
 | common-ip HAS / MAS | `../../../../common-ip/docs/` | owns the microarchitecture of every shared plane and FUB |
-| gabbro core | `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv` | the reference wiring for every DDR3 block (not a book) |
+| gabbro core | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv` | the reference wiring for every DDR3 block (not a book) |
 | scoria TASK-010 / TASK-011 | `vault/tracking/.../scoria-ddr3-lpddr3/task/open/` | the RTL rebuild (progress section), and this book |
 | memory-controllers MC-037 .. MC-040 | `vault/tracking/.../memory-controllers/task/open/` | the four DDR3 modes |
 | JESD79-3F, JESD209-3C | outside the repo | DDR3 and LPDDR3 device standards |

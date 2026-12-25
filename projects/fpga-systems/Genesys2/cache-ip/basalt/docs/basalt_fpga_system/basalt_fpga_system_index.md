@@ -33,7 +33,7 @@ build differs from the gabbro build it is made from (the `EXT_AXI` insertion
 point, the 64 to 256 gearing, basalt's geometry), and how a host program
 becomes an A/B measurement. basalt's own architecture lives in its PRD and MAS
 under `projects/components/cache-ip/basalt-wb-l2/`; gabbro's in
-`projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/`.
+`projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/`.
 
 > Unreleased: this book stays at 0.1 while the rig is brought up. No board
 > results exist yet; every number in it comes from the sim gate and the first

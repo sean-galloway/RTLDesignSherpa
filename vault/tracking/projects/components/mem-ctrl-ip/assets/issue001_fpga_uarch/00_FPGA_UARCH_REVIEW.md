@@ -3,7 +3,7 @@
 Date: 2026-11-05. Scope: `projects/components/mem-ctrl-ip/common-ip/rtl` as built by
 pumice (`research-ip/pumice-ddr2-lpddr2`, build-perf, FR-FCFS arbiter on the CAM store;
 the passing board build is a **50 MHz** controller clock, it fails by 5.6 ns at 75 MHz
-and 9.0 ns at 100 MHz) and granite (`product-ip/granite-ddr2-lpddr2`, targets/granite,
+and 9.0 ns at 100 MHz) and granite (`perf-efficient-ip/granite-ddr2-lpddr2`, targets/granite,
 bank pick on the per-bank FIFO store; passes 100 MHz by 0.004-0.021 ns). Target: xc7a100t-1, 64-bit AXI, 8-bit ids, DFI 1:2,
 DDR2-400 (one DRAM command slot per host cycle at most).
 

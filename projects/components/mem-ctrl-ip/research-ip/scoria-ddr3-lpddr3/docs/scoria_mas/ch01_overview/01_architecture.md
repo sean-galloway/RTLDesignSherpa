@@ -40,7 +40,7 @@ The composition was taken from two controllers that already run it:
   FR-FCFS pick core (`SCHED_CORE = MC_SCHED_FRFCFS`, `pumice_core.sv:66`), the
   read-priority direction register (`FR_RD_PRIO = 1`, `:182`), the row lane
   (`DUAL_ISSUE = 1`, `:224`) and the Ocelus plane (`:1273`);
-- `gabbro_core` (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`) for
+- `gabbro_core` (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`) for
   the DDR3 wiring: the `mc_xddr3_*` init, mode-register and refresh blocks at
   core level feeding the scheduler plane's external ports (`:991`, `:1029`,
   `:1070`), the ZQ port (`:1307-1309`), `mc_xddr3_training_plane` (`:1315`),

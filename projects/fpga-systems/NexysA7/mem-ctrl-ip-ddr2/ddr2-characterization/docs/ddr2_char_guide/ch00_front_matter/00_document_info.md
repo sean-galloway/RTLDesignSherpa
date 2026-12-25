@@ -8,7 +8,7 @@ board measured (Chapter 8, added at v0.95).
 
 The memory controllers under test — **granite** and **pumice**, with LiteDRAM
 as the yardstick — are separate IP
-(`projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2`,
+(`projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2`,
 `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2`). This guide
 treats each as a **black box** driven by the characterization harness; it does
 not document the controllers' internals. Paths in this guide are relative to

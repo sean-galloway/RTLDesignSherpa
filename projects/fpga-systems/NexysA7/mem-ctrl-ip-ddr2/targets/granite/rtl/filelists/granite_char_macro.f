@@ -15,7 +15,7 @@
 
 # Granite controller top (geared) -- pulls in granite.f / granite_csr / core
 # plus the host<->core AXI dwidth converters.
--f $REPO_ROOT/projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl/filelists/top/granite_top_geared.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/top/granite_top_geared.f
 
 # APB CSR window -> controller cpuif shim (apb4_slave_cdc + peakrdl_to_cmdrsp).
 # counter_bin + fifo_control already come in via granite_top_geared.f.

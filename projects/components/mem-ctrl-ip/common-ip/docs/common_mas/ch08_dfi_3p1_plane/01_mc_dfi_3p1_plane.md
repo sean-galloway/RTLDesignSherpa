@@ -25,7 +25,7 @@
 
 **Module:** `macro/mc_dfi_3p1_plane.sv`  
 **Family boundary:** DFI 3.1 controller/PHY seam  
-**Status:** extracted from `scoria_dfi_plane` during the Phase 2 common-plane reorg; built by `gabbro_core` (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1404`, `DUAL_ISSUE` on, `DFI_CDC_EN = 0` on the Genesys2 board) and `scoria_core` (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1382`, single issue).
+**Status:** extracted from `scoria_dfi_plane` during the Phase 2 common-plane reorg; built by `gabbro_core` (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1404`, `DUAL_ISSUE` on, `DFI_CDC_EN = 0` on the Genesys2 board) and `scoria_core` (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1382`, single issue).
 
 ## Purpose and scope
 

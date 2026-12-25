@@ -106,7 +106,7 @@ graph TD
 | **[pumice](../../projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2)** | Ready (at rest) | DDR2/LPDDR2 controller, board-validated on Nexys A7 |
 | **[scoria](../../projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3)** | In progress | DDR3/LPDDR3 controller, simulation-verified, board campaign ongoing |
 | **[andesite](../../projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4)** | Planned | DDR4/LPDDR4 controller (directory baseline) |
-| **[granite / gabbro / diorite](../../projects/components/mem-ctrl-ip/product-ip)** | Planned | Production-shaped controller tops wrapping the research rocks |
+| **[granite / gabbro / diorite](../../projects/components/mem-ctrl-ip/perf-efficient-ip)** | Planned | Production-shaped controller tops wrapping the research rocks |
 | **[Reed-Solomon](../../projects/components/ecc-ip/reed-solomon)** | Ready | RS(n,k) over GF(2^m); 1.0, loopback-validated |
 | **[BCH](../../projects/components/ecc-ip/bch)** | Ready | Binary BCH codec; 1.0, Genesys-2 board-validated |
 | **[kestrel](../../projects/components/riscv-ip/kestrel-rv32i)** | Ready | RV32I single-cycle core (rv32ui + riscv-formal 42/42) |
@@ -285,7 +285,7 @@ Build complete, production-ready peripherals for FPGA deployment (**25+ componen
 | **[pumice](../../projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2)** | Ready (at rest) | DDR2/LPDDR2 controller, board-validated on Nexys A7 |
 | **[scoria](../../projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3)** | In progress | DDR3/LPDDR3 controller, simulation-verified; board bring-up ongoing |
 | **[andesite](../../projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4)** | Planned | DDR4/LPDDR4 directory baseline (structure only) |
-| **[product tops](../../projects/components/mem-ctrl-ip/product-ip)** (granite / gabbro / diorite) | Planned | Production-shaped tops wrapping the research rocks (scaffolds) |
+| **[product tops](../../projects/components/mem-ctrl-ip/perf-efficient-ip)** (granite / gabbro / diorite) | Planned | Production-shaped tops wrapping the research rocks (scaffolds) |
 
 #### Error Correction (ECC)
 

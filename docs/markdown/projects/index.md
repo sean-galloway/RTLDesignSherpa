@@ -165,7 +165,7 @@ Protocol conversion bridges for interfacing different communication standards.
 
 #### granite / gabbro / diorite — product tops
 **Status:** Planned (scaffolds 2026-10-11 — production-shaped tops wrapping the research rocks)
-**Location:** [`projects/components/mem-ctrl-ip/product-ip/`](../../../projects/components/mem-ctrl-ip/product-ip/)
+**Location:** [`projects/components/mem-ctrl-ip/perf-efficient-ip/`](../../../projects/components/mem-ctrl-ip/perf-efficient-ip/)
 
 ---
 

@@ -104,6 +104,6 @@ products run the per-bank FIFO store.
 The rock HAS/MAS books record each research controller as it stands, with
 deltas against the architecture of this book marked INHERITED / MODIFIED /
 NEW. A product's own documentation is short: this book, the chosen
-configuration (`product-ip/<product>/config/product_config.md`), and the
+configuration (`perf-efficient-ip/<product>/config/product_config.md`), and the
 product's own board integration. Nothing more: a product whose book is long
 is a product whose configuration is not yet decided.

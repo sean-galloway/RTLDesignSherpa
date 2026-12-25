@@ -283,7 +283,7 @@ sticky and are cleared by the next `cal_start`.
   (`cal_traffic`), periodic ZQ beside repeated calibrations with the
   maintenance-port contract checked every cycle (`cal_zq`), and byte-strobed
   `CAL_CTRL` writes that act on the value written (`cal_strobe`). Granite runs
-  the same scenarios (`product-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
+  the same scenarios (`perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
   shared checks in `dv/tbclasses/lpddr2_cal_checks.py`). The readout timeout
   has no test. Neither Nexys A7 board build compiles `HAS_LPDDR2`, so none of
   this is board-run.

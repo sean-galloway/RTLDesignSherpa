@@ -42,7 +42,7 @@
 //   - REF_BACKLOG_MAX: mc_monlite's refresh-backlog trip level
 //
 // Test:
-//   projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_ocelus.py
+//   projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_ocelus.py
 //==============================================================================
 
 `timescale 1ns / 1ps

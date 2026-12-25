@@ -326,11 +326,11 @@ kind = "component"
 # projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/; its
 # filelists assemble the board harness around the product (consumer-only,
 # same pattern pumice registers for its dv filelists).
-rtl_roots = ["projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl"]
+rtl_roots = ["projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl"]
 filelist_dirs = [
-    "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl/filelists",
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists",
     "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/filelists",
-    "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/dv/filelists",
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/dv/filelists",
 ]
 
 [[area]]
@@ -342,11 +342,11 @@ kind = "component"
 # (top/gabbro.f - common-ip filelists only, no research-ip dependency) and
 # gabbro_core, plus top/gabbro_top_geared (gabbro_csr, host width converters).
 # Registered 2026-12-03 (gabbro TASK-001); the Genesys2 board target is next.
-rtl_roots = ["projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl"]
+rtl_roots = ["projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl"]
 filelist_dirs = [
-    "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/filelists",
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists",
     # DV wrapper list (gabbro_core_tb), registered as scoria's is.
-    "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/dv/filelists",
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/dv/filelists",
 ]
 
 [[area]]

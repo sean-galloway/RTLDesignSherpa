@@ -57,25 +57,32 @@ formerly `ddr2-lpddr2` / `ddr2_lpddr2_*`: only the compound IP identifier was
 renamed, so the protocol words `DDR2` / `LPDDR2` still appear in comments,
 memtype config and timing docs.
 
-## Layout (2026-10-09 reorg)
+## Layout (2026-10-09 reorg; flavor folders 2026-12-24)
 
-- [`research-ip/`](research-ip/) — the proving-ground
-  controllers above, one directory each, as-is.
-- [`common-ip/`](common-ip/) — what the three controllers
-  used to duplicate (AXI front-end, DFI planes, scheduler/training/storage
-  planes) extracted into one parameterized source per plane — landed in the
-  Phase-2 campaign (2026-10-09 → 2026-10-10). Start at
-  [the architecture](common-ip/docs/common_has/common_has_index.md).
-- [`product-ip/`](product-ip/) — the product line (granite / gabbro /
-  diorite): realistic SKUs configured from the common stack, one per
-  generation. A product is a configuration, not a new RTL tree — see
-  [common_has ch5.2](common-ip/docs/common_has/ch05_lineup/02_products_and_research.md).
-  Scaffolded 2026-10-11. granite (DDR2, Nexys A7) and gabbro (DDR3,
-  Genesys2) are built and board-characterized; both run the per-bank FIFO
-  store (`mc_axi4_plane` + `mc_bank_fifo_store`; granite returned to it on
-  2026-12-18 after the MC-045 record-store build). diorite is not built.
-  Current granite figures (7,982 LUT / 5,715 FF at 75 MHz; 0.995x pumice's
-  board geomean):
+The controllers are grouped by flavor, one folder per flavor, one directory
+per controller inside it. The four DDR2 flavors set the names.
+
+| Folder | Flavor | Controllers |
+|---|---|---|
+| [`budget-ip/`](budget-ip/) | budget: least area for one or two active banks | aplite (DDR2, planned; MC-051) |
+| [`pare-ms-ip/`](pare-ms-ip/) | PARE-MS: the PARE multi-stream scheduler | rhyolite (DDR2, planned; MC-052) |
+| [`perf-efficient-ip/`](perf-efficient-ip/) | high performance at modest area | granite (DDR2), gabbro (DDR3), diorite (DDR4, not built) |
+| [`research-ip/`](research-ip/) | research: the proving ground | pumice (DDR2), scoria (DDR3), andesite (DDR4, out of scope) |
+
+- [`common-ip/`](common-ip/) holds every block the controllers share (AXI
+  front end, store, scheduler, training, init, DFI, observability), one
+  parameterized source per plane. Its MAS covers those shared blocks only.
+  Start at [the architecture](common-ip/docs/common_has/common_has_index.md).
+- [`docs/`](docs/) holds the MAS for every controller: each book names
+  every sub-block that controller builds, with its settings, and points
+  into the common MAS for the block's internals.
+- A non-research controller is a configuration of the common stack, not a
+  new RTL tree
+  ([common_has ch5.2](common-ip/docs/common_has/ch05_lineup/02_products_and_research.md)).
+  granite (Nexys A7) and gabbro (Genesys2) are built and
+  board-characterized; both run the per-bank FIFO store (`mc_axi4_plane` +
+  `mc_bank_fifo_store`). Current granite figures (7,982 LUT / 5,715 FF at
+  75 MHz; 0.995x pumice's board geomean):
   [`compare_three_way_2026-12-22.md`](../../fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md).
 
 Shared family design and doctrine — the `mem_ctrl_pkg` shared-core design,

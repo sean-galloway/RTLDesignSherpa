@@ -86,7 +86,7 @@ PUMICE_REGMAP = os.path.join(
 # a by-name access to a register granite does not have raises in the regmap
 # instead of poking an unmapped address. Select with DDR2CharDriver(controller="granite").
 GRANITE_REGMAP = os.path.join(
-    _REPO_ROOT, "projects/components/mem-ctrl-ip/product-ip/"
+    _REPO_ROOT, "projects/components/mem-ctrl-ip/perf-efficient-ip/"
     "granite-ddr2-lpddr2/regs/generated/granite_csr_regmap.py")
 CONTROLLER_REGMAPS = {"pumice": PUMICE_REGMAP, "granite": GRANITE_REGMAP}
 

@@ -94,7 +94,7 @@ does three things:
 | PRD | `../../PRD.md` | product requirements |
 | common MAS | `common-ip/docs/common_mas/` | owns every common plane and leaf block |
 | pumice MAS | `research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` | the structure this book follows; the DDR2 research controller |
-| gabbro product config | `product-ip/gabbro-ddr3-lpddr3/config/product_config.md` | the DDR3 product on the same DDR3 blocks |
+| gabbro product config | `perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md` | the DDR3 product on the same DDR3 blocks |
 | CSR reference | `../../regs/generated/docs/scoria_csr.md` | generated register documentation |
 | memory-controllers MC-037..MC-040 | `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/open/` | the four DDR3 mode tasks |
 

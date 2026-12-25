@@ -25,7 +25,7 @@
 
 `mc_ras_plane` is the Reliability/Availability/Serviceability transform plane on the two memory-data seams: write-data forward and read-return backward (`macro/mc_ras_plane.sv:8-9`). The common-ip extraction intentionally leaves it a skeleton; the only binding decisions are the module boundary, the transform-pair placement, the `HAS_ECC` parameter intent, and a reserved CSR surface. The architecture context is in the family HAS ([`common_has`](../../common_has/common_has_index.md)); this chapter does not restate it.
 
-The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)); the granite and gabbro core headers state it (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:17`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:24`), and no pumice, scoria or andesite core builds it.
+The plane is not yet instantiated into any controller, research or product ([`mc_ras_plane_knobs.md`](../../mc_ras_plane_knobs.md)); the granite and gabbro core headers state it (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:17`, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:24`), and no pumice, scoria or andesite core builds it.
 
 ### Figure 6.1: `mc_ras_plane`
 

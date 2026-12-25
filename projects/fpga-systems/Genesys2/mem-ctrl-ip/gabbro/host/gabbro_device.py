@@ -88,7 +88,7 @@ from pumice_device import Pumice   # noqa: E402
 
 #: gabbro controller CSR, generated from regs/gabbro_csr.rdl. By NAME only.
 GABBRO_REGMAP = os.path.join(
-    _REPO, "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3",
+    _REPO, "projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3",
     "regs/generated/gabbro_csr_regmap.py")
 
 #: ID.module_id of a gabbro build (granite answers 0xD2).

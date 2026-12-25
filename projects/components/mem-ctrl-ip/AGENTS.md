@@ -1,7 +1,7 @@
 # mem-ctrl-ip — working rules
 
 Scope: everything under `projects/components/mem-ctrl-ip/` (common-ip,
-research-ip, product-ip) plus the Nexys A7 characterization/build areas
+research-ip, perf-efficient-ip) plus the Nexys A7 characterization/build areas
 (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/`).
 
 ## RTL rules
@@ -33,7 +33,7 @@ Where the nets live:
 - Contract surface (fast, directed): `common-ip/dv/tests/macro/
   test_mc_store_arbiter_contract.py` — store + real arbiter, N=8, 2xN
   chunks, checks commit/drain/B/issue completion.
-- Real-system repro: `product-ip/granite-ddr2-lpddr2/dv/tests/top/
+- Real-system repro: `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/
   test_granite_top_geared.py` always runs one `NUM_ENTRIES=8,
   GRANITE_MANY=12` cell (back-to-back outstanding bursts > N). This is the
   cell that caught the hang class.

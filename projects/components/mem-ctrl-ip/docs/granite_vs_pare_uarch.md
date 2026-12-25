@@ -9,9 +9,9 @@
 >   `references/PARE_Micro2026_Final.pdf` (untracked: a third-party paper, not
 >   in the repository).
 >   Section and figure numbers below are the paper's.
-> - **granite:** `product-ip/granite-ddr2-lpddr2/`, the common-ip blocks it
+> - **granite:** `perf-efficient-ip/granite-ddr2-lpddr2/`, the common-ip blocks it
 >   builds, and its tracker area
->   (`vault/tracking/projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/`).
+>   (`vault/tracking/projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/`).
 > - Paths are under `projects/components/mem-ctrl-ip/` unless they start with
 >   `vault/` or `projects/fpga-systems/`.
 > - This is an analysis, not a design. It changes no RTL and records no
@@ -1367,9 +1367,9 @@ These are suggestions for the Micro Architect to weigh. None is a decision.
 IX (queue-depth sensitivity).
 
 **granite configuration.**
-- `product-ip/granite-ddr2-lpddr2/README.md`
-- `product-ip/granite-ddr2-lpddr2/config/product_config.md`
-- `product-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv`, at `main`
+- `perf-efficient-ip/granite-ddr2-lpddr2/README.md`
+- `perf-efficient-ip/granite-ddr2-lpddr2/config/product_config.md`
+- `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv`, at `main`
   and at `cb00390d1^` (the FIFO-store SKU)
 
 **Common-ip RTL headers** (all under `common-ip/rtl/fub/`):
@@ -1396,5 +1396,5 @@ IX (queue-depth sensitivity).
 **Handbook.**
 - `vault/handbook/design/per-bank-queues-admit-from-the-pool.md`
 
-**Git history.** `git log -- product-ip/granite-ddr2-lpddr2`: 91 commits,
+**Git history.** `git log -- perf-efficient-ip/granite-ddr2-lpddr2`: 91 commits,
 2026-10-11 to 2026-12-15.

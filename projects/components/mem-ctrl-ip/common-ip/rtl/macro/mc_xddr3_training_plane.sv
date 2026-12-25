@@ -17,7 +17,7 @@
 //
 // Documentation:
 //   projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/scoria_has/
-//   projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/ (gabbro_core.sv)
+//   projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/ (gabbro_core.sv)
 
 `timescale 1ns / 1ps
 

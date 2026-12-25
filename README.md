@@ -214,7 +214,7 @@ Production-shaped reusable IP, ordered by IP type. Each has its own README + dv/
 | pumice memory controller | Ready (at rest) | DDR2 / LPDDR2 controller (board-validated bring-up on Nexys A7) | [`projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/`](projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/) |
 | scoria memory controller | In progress | DDR3 / LPDDR3 controller (simulation-verified; board bring-up ongoing) | [`projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/`](projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/) |
 | andesite memory controller | Planned | DDR4 / LPDDR4 controller (directory baseline) | [`projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/`](projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/) |
-| granite / gabbro / diorite | Planned | Production-shaped controller tops wrapping the research rocks (granite scaffold active, wrapper-dissolution TASK-001) | [`projects/components/mem-ctrl-ip/product-ip/`](projects/components/mem-ctrl-ip/product-ip/) |
+| granite / gabbro / diorite | Planned | Production-shaped controller tops wrapping the research rocks (granite scaffold active, wrapper-dissolution TASK-001) | [`projects/components/mem-ctrl-ip/perf-efficient-ip/`](projects/components/mem-ctrl-ip/perf-efficient-ip/) |
 | Reed-Solomon | Ready | RS(n,k) over GF(2^m); riBM or Euclidean solver, AXIS/AXI4 adapters; 1.0, loopback-validated in hardware | [`projects/components/ecc-ip/reed-solomon/`](projects/components/ecc-ip/reed-solomon/) |
 | BCH | Ready | Binary BCH encoder/decoder importing the reed-solomon GF(2^m) layer; 1.0, Genesys-2 board-validated | [`projects/components/ecc-ip/bch/`](projects/components/ecc-ip/bch/) |
 | kestrel RISC-V core | Ready | RV32I single-cycle core; rv32ui battery 42/42 spike lockstep, riscv-formal 42/42 | [`projects/components/riscv-ip/kestrel-rv32i/`](projects/components/riscv-ip/kestrel-rv32i/) |
@@ -455,7 +455,7 @@ Build complete, production-ready peripherals for FPGA deployment (**25+ componen
 | **[pumice](projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/)** | Ready (at rest) | DDR2/LPDDR2 controller, board-validated on Nexys A7 |
 | **[scoria](projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/)** | In progress | DDR3/LPDDR3 controller, simulation-verified; board bring-up ongoing |
 | **[andesite](projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/)** | Planned | DDR4/LPDDR4 directory baseline (structure only) |
-| **[product tops](projects/components/mem-ctrl-ip/product-ip/)** (granite / gabbro / diorite) | Planned | Production-shaped tops wrapping the research rocks (granite scaffold active) |
+| **[product tops](projects/components/mem-ctrl-ip/perf-efficient-ip/)** (granite / gabbro / diorite) | Planned | Production-shaped tops wrapping the research rocks (granite scaffold active) |
 
 #### RISC-V Falcon Suite
 

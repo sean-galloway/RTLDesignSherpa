@@ -587,8 +587,8 @@ and macro; ddr2-char gate / full.
   (`formal/mc_common/mc_cmd_arb_frfcfs`).
 - The `SCHED_CORE` parameter and its selects: `pumice_core.sv:558`;
   `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:122`;
-  `product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:48`;
-  `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:74`;
+  `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:48`;
+  `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:74`;
   and the `g_arbiter` branch of the scheduler plane.
 - The per-entry-only modes: `SCHED_POLICY.order_mode` in_order /
   age_threshold (the ORDER_MODE overlay, `mc_cmd_arb_frfcfs.sv:1480-1500`;

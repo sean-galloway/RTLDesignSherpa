@@ -4,7 +4,7 @@ Read-only review. Nothing in the repo was modified. All paths below are under `/
 
 ## 0. Board configuration as actually built (granite, 2026-10-29, 100 MHz, DDR-400)
 
-Read from `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:215-236` and `projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:109-122`:
+Read from `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:215-236` and `projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:109-122`:
 
 | Parameter | Value | Consequence |
 |---|---|---|

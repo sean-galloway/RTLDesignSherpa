@@ -34,7 +34,7 @@ one measurement harness so their results compare directly:
   `litedram_core` dropped into the same harness socket, as an apples-to-apples
   baseline.
 - **`targets/granite/`** -- **granite**, the DDR2 product SKU
-  (`product-ip/granite-ddr2-lpddr2`, `granite_char_top`), in the same
+  (`perf-efficient-ip/granite-ddr2-lpddr2`, `granite_char_top`), in the same
   harness. Granite runs the per-bank FIFO store (`mc_bank_fifo_store`; back
   on it since 2026-12-18, after the MC-045 record-store build was
   reverted); pumice runs the record store.

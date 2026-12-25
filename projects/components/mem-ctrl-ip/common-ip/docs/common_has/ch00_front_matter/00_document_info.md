@@ -53,7 +53,7 @@
 | [mc_record_store.md](../../mc_record_store.md) | the record store design (MC-043; MC-048, MC-049) |
 | [mc_agg_cam.md](../../mc_agg_cam.md) | the aggregation CAM design (MC-044) |
 | Rock HAS/MAS books (pumice, scoria, andesite) | per-rock instantiations of this architecture; deltas recorded there, not here |
-| Product configurations (`product-ip/<product>/config/product_config.md`) | granite, gabbro, diorite: the chosen configuration of each product |
+| Product configurations (`perf-efficient-ip/<product>/config/product_config.md`) | granite, gabbro, diorite: the chosen configuration of each product |
 
 ## Abbreviations
 

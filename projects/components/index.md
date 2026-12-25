@@ -50,7 +50,7 @@ This directory contains production-ready and in-development component projects f
 | **pumice (DDR2/LPDDR2 memory controller)** | Production (at rest; board-validated Nexys A7) | [mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/) | [Specification](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/pumice_mas_index.md) |
 | **scoria (DDR3/LPDDR3 memory controller)** | In progress — simulation-verified (221 tests, 9 formal blocks); board campaign is the qualifier | [mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/](mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/) | [HAS](mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/docs/) |
 | **andesite (DDR4/LPDDR4 memory controller)** | Planned — directory baseline, structure only | [mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/) | [README](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/README.md) |
-| **granite / gabbro / diorite (product tops)** | Scaffold 2026-10-11 — granite active under wrapper-dissolution TASK-001; gabbro/diorite placeholders | [mem-ctrl-ip/product-ip/](mem-ctrl-ip/product-ip/) | [README](mem-ctrl-ip/product-ip/README.md) |
+| **granite / gabbro / diorite (product tops)** | Scaffold 2026-10-11 — granite active under wrapper-dissolution TASK-001; gabbro/diorite placeholders | [mem-ctrl-ip/perf-efficient-ip/](mem-ctrl-ip/perf-efficient-ip/) | [README](mem-ctrl-ip/perf-efficient-ip/README.md) |
 | **ecc-ip / Reed-Solomon** | Production — 1.0, Genesys-2 board-validated | [ecc-ip/reed-solomon/](ecc-ip/reed-solomon/) | [family README](ecc-ip/README.md), [PRD](ecc-ip/reed-solomon/PRD.md), [References](ecc-ip/reed-solomon/References/README.md) |
 | **ecc-ip / BCH** | Production — 1.0, Genesys-2 board-validated | [ecc-ip/bch/](ecc-ip/bch/) | [README](ecc-ip/bch/README.md) |
 | **kestrel (RV32I single-cycle core)** | Production — rv32ui 42/42 spike lockstep, riscv-formal 42/42 | [riscv-ip/kestrel-rv32i/](riscv-ip/kestrel-rv32i/) | [HAS](riscv-ip/kestrel-rv32i/docs/kestrel_has/kestrel_has_index.md) · [MAS](riscv-ip/kestrel-rv32i/docs/kestrel_mas/kestrel_mas_index.md) |
@@ -85,7 +85,7 @@ This directory contains production-ready and in-development component projects f
 - [pumice](mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/) - DDR2/LPDDR2, board-validated on Nexys A7
 - [scoria](mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/) - DDR3/LPDDR3, simulation-verified; board campaign ongoing
 - [andesite](mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/) - DDR4/LPDDR4 directory baseline (planned)
-- [product tops](mem-ctrl-ip/product-ip/) - granite / gabbro / diorite scaffolds wrapping the research rocks
+- [product tops](mem-ctrl-ip/perf-efficient-ip/) - granite / gabbro / diorite scaffolds wrapping the research rocks
 
 **Error correction:**
 - [ecc-ip](ecc-ip/) - error-correction IP family: [Reed-Solomon](ecc-ip/reed-solomon/) and [BCH](ecc-ip/bch/), both 1.0 and board-validated

@@ -56,10 +56,10 @@ STREAM_SOURCES = [
 PUMICE = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2"
 PUMICE_SOURCES = [f"{PUMICE}/rtl/macro/pumice_csr.rdl"]
 
-GRANITE = "projects/components/mem-ctrl-ip/product-ip/granite-ddr2-lpddr2"
+GRANITE = "projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2"
 GRANITE_SOURCES = [f"{GRANITE}/regs/granite_csr.rdl"]
 
-GABBRO = "projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3"
+GABBRO = "projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3"
 GABBRO_SOURCES = [f"{GABBRO}/regs/gabbro_csr.rdl"]
 
 # DELIBERATELY NOT GATED (checked 2026-09-24) -- these .rdl files exist but

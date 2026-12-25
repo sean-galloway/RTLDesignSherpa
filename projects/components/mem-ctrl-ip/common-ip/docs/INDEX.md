@@ -31,7 +31,7 @@ HAS (the plane-stack architecture) and the common MAS (per-block
 microarchitecture of every block in `common-ip/rtl/`). The research
 controllers live under this tree — pumice (DDR2/LPDDR2), scoria
 (DDR3/LPDDR3), andesite (DDR4/LPDDR4) — beside the product SKUs built from
-the same planes (granite DDR2, gabbro DDR3, under `product-ip/`). A design
+the same planes (granite DDR2, gabbro DDR3, under `perf-efficient-ip/`). A design
 here is family-level even when only some controllers build it: since
 2026-12-18 the record store is pumice-only, and granite and gabbro run the
 per-bank FIFO store.

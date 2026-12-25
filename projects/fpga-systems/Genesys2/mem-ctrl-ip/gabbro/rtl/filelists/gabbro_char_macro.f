@@ -13,7 +13,7 @@
 $REPO_ROOT/rtl/amba/includes/reset_defs.svh
 
 # The gabbro DDR3 product controller (gabbro_core + gabbro_csr + gearing).
--f $REPO_ROOT/projects/components/mem-ctrl-ip/product-ip/gabbro-ddr3-lpddr3/rtl/filelists/top/gabbro_top_geared.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/top/gabbro_top_geared.f
 
 # The shared characterization engine.
 -f $REPO_ROOT/projects/fpga-systems/rtl/mem_char_framework/rtl/filelists/char_engine_block.f

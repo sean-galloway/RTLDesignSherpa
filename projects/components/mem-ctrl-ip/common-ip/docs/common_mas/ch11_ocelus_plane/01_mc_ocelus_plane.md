@@ -92,9 +92,9 @@ unchanged beside them. The record store's `mc_rec_rd_return` drives a
 registered `err_orphan_o` (a DFI return beat with no burst issued) and has
 no assertion beside it (`fub/mc_rec_rd_return.sv:54`, `260`).
 
-The taps are wired per core: granite `product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1370-1387`,
+The taps are wired per core: granite `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1370-1387`,
 pumice `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1530-1547`,
-gabbro `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1653-1670`.
+gabbro `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1653-1670`.
 
 **Queueing.** Every event has a pending bit; an event sets its bit and
 latches its payload, and each cycle the lowest-numbered pending event —
@@ -125,7 +125,7 @@ nothing for it.
 
 No head-age starvation event: the record store that pumice builds has no
 age promotion, and granite and gabbro build their per-bank FIFO store with
-`HAS_AGE = 0` (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:82`,
+`HAS_AGE = 0` (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:82`,
 `:611`), so no build has an age to report. A starved
 transaction is caught at the port instead, by the lite monitors' no-progress
 timeout (`cfg_timeout_us`).
@@ -178,9 +178,9 @@ generated register documentation is canonical for fields and resets.
 
 **Module:** `fub/mc_perf_counters.sv` (memory-controllers MC-042, 2026-12-09).
 **Built by:** `granite_core` (`u_perf` under `GRANITE_PERF_CNT`,
-`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1280-1329`),
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1280-1329`),
 `pumice_core` (`PUMICE_PERF_CNT`, `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1440`)
-and `gabbro_core` (`GABBRO_PERF_CNT`, `product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1564`).
+and `gabbro_core` (`GABBRO_PERF_CNT`, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1564`).
 Each core instantiates it directly, outside `mc_ocelus_plane`; the build
 parameter defaults to 0 in every core and every top, and at 0 the core
 builds none of it and every `PERF_*` register reads 0. Scoria and andesite do

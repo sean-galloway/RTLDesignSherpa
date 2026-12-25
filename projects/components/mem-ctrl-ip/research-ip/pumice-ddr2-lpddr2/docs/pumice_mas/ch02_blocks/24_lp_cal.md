@@ -192,7 +192,7 @@ was removed on 2026-10-13; it also covered the readout timeout, which no
 current test covers. Since 2026-12-17 (memory-controllers BUG-015, BUG-017)
 pumice and granite top-level tests run the sequence on BANK_PICK with
 `HAS_LPDDR2` 1: `dv/tests/top/test_pumice_lpddr2_dq_cal.py` and
-`product-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
+`perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_lpddr2_dq_cal.py`,
 sharing `dv/tbclasses/lpddr2_cal_checks.py`. Their cells: a calibration on
 an idle controller then traffic (`cal_idle`); a calibration started under
 eight-id traffic across every bank (`cal_traffic`); periodic ZQ beside

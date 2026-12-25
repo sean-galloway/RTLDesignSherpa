@@ -23,7 +23,7 @@
 
 # `mc_dfi_2p1_plane` — DFI 2.1 Command / Write / Read Pipeline
 
-**Module:** `mc_dfi_2p1_plane.sv` · **Location:** `common-ip/rtl/macro/` · **Built by:** `granite_core` (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1193`) and `pumice_core` (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1344`); the DDR3 cores build `mc_dfi_3p1_plane` (chapter 8).
+**Module:** `mc_dfi_2p1_plane.sv` · **Location:** `common-ip/rtl/macro/` · **Built by:** `granite_core` (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1193`) and `pumice_core` (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1344`); the DDR3 cores build `mc_dfi_3p1_plane` (chapter 8).
 
 > Architectural context is in the family HAS ([common_has](../../common_has/common_has_index.md)); this chapter documents the block microarchitecture only.
 
@@ -95,7 +95,7 @@ The read-return FIFO must cover the whole read-admission domain; `RD_FIFO_DEPTH`
 
 The plane defaults (`CMD_FIFO_DEPTH` 8, `WD_FIFO_DEPTH` 16, `RD_FIFO_DEPTH` 32) are what a bare instantiation gets. Every core overrides all three, and the two DDR2 cores use different rules.
 
-**Granite** derives each depth from `DFI_CDC_EN` (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1161-1191`). The same-clock build (`DFI_CDC_EN = 0`, the DDR2 boards) takes the core parameters as given: `DFI_RD_FIFO_DEPTH` 4, `DFI_WD_FIFO_DEPTH` 16, `DFI_CMD_FIFO_DEPTH` 4 (`granite_core.sv:101-103`). With one clock the return drains a beat per cycle, so 4 holds the return; 16 write words and 4 commands measured cycle-identical to 32 and 8. A crossing build raises them:
+**Granite** derives each depth from `DFI_CDC_EN` (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1161-1191`). The same-clock build (`DFI_CDC_EN = 0`, the DDR2 boards) takes the core parameters as given: `DFI_RD_FIFO_DEPTH` 4, `DFI_WD_FIFO_DEPTH` 16, `DFI_CMD_FIFO_DEPTH` 4 (`granite_core.sv:101-103`). With one clock the return drains a beat per cycle, so 4 holds the return; 16 write words and 4 commands measured cycle-identical to 32 and 8. A crossing build raises them:
 
 | FIFO | Same clock (`DFI_CDC_EN = 0`) | Crossing (`DFI_CDC_EN = 1`) | Why |
 |---|---|---|---|
@@ -105,7 +105,7 @@ The plane defaults (`CMD_FIFO_DEPTH` 8, `WD_FIFO_DEPTH` 16, `RD_FIFO_DEPTH` 32) 
 
 : Table 7.1: Granite DFI FIFO depth rule
 
-Gabbro and scoria copy this rule unchanged for `mc_dfi_3p1_plane` (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1386-1392`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1363-1369`).
+Gabbro and scoria copy this rule unchanged for `mc_dfi_3p1_plane` (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1386-1392`, `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1363-1369`).
 
 **Pumice** sizes the FIFOs for the crossing whatever `DFI_CDC_EN` is (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1357-1368`): `RD_FIFO_DEPTH = RD_RET_DEPTH x BURST_WORDS` and `RD_MAX_OUTSTANDING = RD_RET_DEPTH`, `WD_FIFO_DEPTH = 32` (the write data is staged `CMD_DELAY` cycles ahead of its command), and `CMD_FIFO_DEPTH = DFI_CMD_FIFO_DEPTH`, a core parameter that defaults to 32 (`pumice_core.sv:194-203`). A same-clock pumice build therefore carries the crossing depths; it has no same-clock relaxation like granite's. Pumice leaves `CMD_FALLTHRU` at 0.
 

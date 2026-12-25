@@ -32,7 +32,7 @@
 Extracted from `mc_scheduler_plane` on 2026-10-15 (spec:
 `docs/superpowers/specs/2026-10-15-mc-init-plane-design.md`). Both xDDR2
 rocks — granite (product) and pumice (research) — instantiate this plane
-identically (`product-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:866`,
+identically (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:866`,
 `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:999`), so init work on
 one translates directly to the other. The DDR3 cores, gabbro (product) and
 scoria (research), do not build this plane: each instantiates
@@ -177,7 +177,7 @@ Gabbro and scoria build no `mc_init_plane`. Each core instantiates three
 common DDR3 FUBs directly, and sets the scheduler plane's
 `HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0` and `HAS_REFRESH_CTRL = 0`
 so the plane's internal DDR2 sequencer, shadow and refresh controller are not
-built (`product-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1006-1123`, `1149-1151`;
+built (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1006-1123`, `1149-1151`;
 `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:947`, `1077-1079`).
 The DDR2 cores keep the scheduler plane's internal `mc_xddr2_refresh_ctrl`
 (chapter 4).

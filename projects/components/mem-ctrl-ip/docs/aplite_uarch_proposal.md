@@ -203,7 +203,7 @@ step 2.
 ## 6. Plan
 
 1. Ruling on section 5.
-2. Step 2: RTL in `product-ip/aplite-ddr2-lpddr2/` from granite's files,
+2. Step 2: RTL in `perf-efficient-ip/aplite-ddr2-lpddr2/` from granite's files,
    `make perf` at component level (285 cells, 0 mismatches), synthesis per
    block against this budget.
 3. Step 3: the board (Nexys A7, 75 MHz, the eight profiles at
