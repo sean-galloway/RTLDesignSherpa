@@ -675,8 +675,8 @@ addrmap granite_csr {
 
         field {
             sw = rw; hw = r;
-            desc = "age_threshold mode: age (MC cycles/16) above which a reference is boosted. INERT in granite: the store is built with HAS_AGE=0 (no per-slot ages; pumice TASK-059), so this field has no effect; the pick orders by bank state and class only";
-        } age_thresh[23:16] = 8'h0;
+            desc = "Pool-age threshold of the FIFO store (HAS_AGE builds; granite's default since memory-controllers MC-058, the Micro Architect 2026-12-25). An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them (the tie-break only: the PRE courtesy and the row lane ignore it, LANE_AGED / PRE_COURTESY_AGED 0). 0 = off: the class pick round-robins. RESET 4: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x, single-direction column streams lose a cycle at each bank change; 16: 1.000x / 0.985x; 64: never fires). Inert at HAS_AGE 0";
+        } age_thresh[23:16] = 8'h4;
 
         field {
             sw = rw; hw = r;
@@ -1159,6 +1159,69 @@ addrmap granite_csr {
         desc = "AR handshakes. Snapped by PERF_CTRL.snap.";
         field { sw = r; hw = w; desc = "AR handshakes"; } VAL[31:0];
     } PERF_RD_LAT_CNT @ 0x34C;
+
+    //=========================================================================
+    // Pool-age counters (0x350 - 0x373): mc_age_perf_counters (common-ip;
+    // memory-controllers MC-058). granite only: the per-bank FIFO store's
+    // age rule. Same build parameter and the same PERF_CTRL.snap as the block
+    // above. A queue head "at age 0" is the oldest class of the pool; in
+    // orderly flow exactly one head is there.
+    //=========================================================================
+
+    reg {
+        name = "PERF_AGE_RET";
+        desc = "Retirements (bank-queue pops: one per column command). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Retirements (bank-queue pops)"; } VAL[31:0];
+    } PERF_AGE_RET @ 0x350;
+
+    reg {
+        name = "PERF_AGE_RET_OOO";
+        desc = "Retirements of a queue head that was NOT at age 0 while another head WAS at age 0: the pick passed over the oldest class, out of age order (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Retirements of a head not at age 0 while another head was at age 0 (out of age order)"; } VAL[31:0];
+    } PERF_AGE_RET_OOO @ 0x354;
+
+    reg {
+        name = "PERF_AGE_RET_TIE";
+        desc = "Retirements of a head at age 0 while two or more heads were at age 0: the pick's rotation chose among them (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Retirements of a head at age 0 with two or more heads at age 0"; } VAL[31:0];
+    } PERF_AGE_RET_TIE @ 0x358;
+
+    reg {
+        name = "PERF_AGE_CYC_ANY0";
+        desc = "Cycles with one or more queue heads at age 0. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles with one or more queue heads at age 0"; } VAL[31:0];
+    } PERF_AGE_CYC_ANY0 @ 0x35C;
+
+    reg {
+        name = "PERF_AGE_CYC_MULTI0";
+        desc = "Cycles with two or more queue heads at age 0 (also in PERF_AGE_CYC_ANY0). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles with two or more queue heads at age 0"; } VAL[31:0];
+    } PERF_AGE_CYC_MULTI0 @ 0x360;
+
+    reg {
+        name = "PERF_AGE_HEADS0_MAX";
+        desc = "Most queue heads at age 0 in any cycle (0 .. 16). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Most queue heads at age 0 in any cycle"; } VAL[7:0];
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:8] = 24'h0;
+    } PERF_AGE_HEADS0_MAX @ 0x364;
+
+    reg {
+        name = "PERF_AGE_RET_NONE0";
+        desc = "Retirements while NO queue head was at age 0: the store's registered retirement strobe had not stepped the ages yet (back-to-back columns), so the pick had no age class to honour (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Retirements while no queue head was at age 0"; } VAL[31:0];
+    } PERF_AGE_RET_NONE0 @ 0x368;
+
+    reg {
+        name = "PERF_AGE_RET_H2_0";
+        desc = "Retirements of a queue whose SECOND record (head2) was at age 0 as well: after the pop that queue still shows an aged head (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Retirements whose queue's second record was at age 0"; } VAL[31:0];
+    } PERF_AGE_RET_H2_0 @ 0x36C;
+
+    reg {
+        name = "PERF_AGE_CYC_H2_0";
+        desc = "Cycles with one or more second records (head2) at age 0: two entries of one bank queue at age 0. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Cycles with one or more second records at age 0"; } VAL[31:0];
+    } PERF_AGE_CYC_H2_0 @ 0x370;
 
     //=========================================================================
     // Module Identification (0xFF0 – 0xFFC)

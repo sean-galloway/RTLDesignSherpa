@@ -94,7 +94,17 @@ module granite_core
     // Scheduler / DFI knobs (pumice TASK-055), granite defaults = the measured form:
     parameter bit HAS_PAGE_POLICY   = 1'b1, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store: per-bank cap while the other direction holds entries (pumice TASK-058; 0 = off)
-    parameter bit HAS_AGE           = 1'b0, // store age promotion (CSR age_thresh -> aged-first pick); 0 compiles the ages out (pumice TASK-059)
+    parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
+    // LANE_AGED (memory-controllers MC-058): the row lane reads the store's aged
+    // set. 0 for granite: the lane shares the main row select's rotor, so on
+    // the aged set both pick the same ACT and the lane never fires. Inert at
+    // HAS_AGE 0.
+    parameter bit LANE_AGED         = 1'b0,
+    // PRE_COURTESY_AGED (MC-058): the aged flag lifts the PRE courtesy. 0 for
+    // granite: the aged flag is the oldest-first tie-break, not a starvation
+    // signal; the direction register's batch cap bounds the wait. Inert at
+    // HAS_AGE 0.
+    parameter bit PRE_COURTESY_AGED = 1'b0,
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
     parameter int BANK_TW           = 5,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
     parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
@@ -237,6 +247,7 @@ module granite_core
     // performance counters (GRANITE_PERF_CNT; '0 and snap unread otherwise)
     input  logic                       perf_snap_i,     // PERF_CTRL.snap
     output mc_perf_stat_t              perf_stat_o,
+    output mc_age_perf_stat_t          perf_age_stat_o, // pool-age counters (MC-058; '0 without GRANITE_PERF_CNT)
     // store combining telemetry (STORE_MERGE_EN; constant 0 otherwise)
     output logic [31:0]                stat_wr_merge_o,
     output logic [31:0]                stat_rd_merge_o,
@@ -615,7 +626,11 @@ module granite_core
     // Plane 1b: storage backend. STORE_BACKEND selects the per-bank FIFO store
     // (default) or the entry store + records; both present the plane contract.
     // ======================================================================
+    // the FIFO store's pool-age events for the performance counters (MC-058);
+    // '0 on every other backend
+    mc_age_evt_t w_age_evt;
     generate if (STORE_BACKEND == 2) begin : g_dir_store
+        assign w_age_evt = '0;
         // aplite (MC-051): one in-order queue per direction, the bank-prepare
         // register as a row-only (gated) record; BANK_PICK runs with GATED_ROW
         if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
@@ -829,7 +844,8 @@ module granite_core
             .ar_merge_o         (rt_alloc_merge),
             .ar_merge_ticket_o  (rt_alloc_src),
             .stat_wr_merge_o    (stat_wr_merge_o),
-            .stat_rd_merge_o    (stat_rd_merge_o)
+            .stat_rd_merge_o    (stat_rd_merge_o),
+            .age_evt_o          (w_age_evt)
         );
         // The FR-FCFS core's N-wide vectors do not exist on this backend; the
         // scheduler plane's BANK_PICK branch sinks them.
@@ -847,6 +863,7 @@ module granite_core
         assign w_rd_sch_qos   = '0;
         assign w_rd_sch_hrel  = '0;
     end else begin : g_entry_store
+        assign w_age_evt = '0;
         // mc_xddr2_entry_store has no combiner: the shadow alloc is the FIFO
         // store's (STORE_MERGE_EN) and pumice's (mc_storage_plane)
         assign rt_alloc_merge  = 1'b0;
@@ -1067,7 +1084,9 @@ module granite_core
         .REF_HAS_PULLIN  (1'b0),
         .REF_HAS_REFPB   (1'b0),
         .REF_HAS_DRAIN_BURST(1'b0),
-        .GATED_ROW       (STORE_BACKEND == 2)
+        .GATED_ROW       (STORE_BACKEND == 2),
+        .LANE_AGED       (LANE_AGED),
+        .PRE_COURTESY_AGED(PRE_COURTESY_AGED)
     ) u_sched_plane (
         .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
@@ -1457,9 +1476,19 @@ module granite_core
             .rd_lat_sum_o  (perf_stat_o.rd_lat_sum),
             .rd_lat_cnt_o  (perf_stat_o.rd_lat_cnt)
         );
+        // pool age (MC-058): heads at age 0, out-of-age-order retirements;
+        // the same snap, its own shadows (the PERF_AGE_* CSRs)
+        mc_age_perf_counters u_age_perf (
+            .aclk    (aclk),
+            .aresetn (aresetn),
+            .snap_i  (perf_snap_i),
+            .evt_i   (w_age_evt),
+            .stat_o  (perf_age_stat_o)
+        );
     end else begin : g_no_perf
-        assign perf_stat_o = '0;
-        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt};
+        assign perf_stat_o     = '0;
+        assign perf_age_stat_o = '0;
+        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt, w_age_evt};
     end endgenerate
 
     // ======================================================================

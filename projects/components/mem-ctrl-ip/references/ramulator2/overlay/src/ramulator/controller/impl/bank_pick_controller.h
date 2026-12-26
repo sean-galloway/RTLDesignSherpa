@@ -182,6 +182,14 @@ class BankPickController : public McPlaneController {
                                 //   with no command (the live idle-slot fire MC-014 cut); 2 = alone one slot after an idle
                                 //   main slot (a registered idle), the main's row winner yielding that slot
   bool m_alternate = true;
+  bool m_age_top = false;       // MC-058: the store's aged heads (McHead::aged) at the TOP of the select -- an aged request of
+                                //   any class or direction outranks the hint, the direction register and the alternation (the
+                                //   2026-10-25 form). false = the RTL as built: age refines the set the class choice left
+                                //   (age_refine before rr_onehot), and the row lane reads it the same way. Inert with no aged heads
+  int m_age_scope = 0;          // MC-058: where the age tie-break applies. 0 = the RTL (the main select's column and row sets and
+                                //   the row lane, both from w_req_aged_row); 1 = not the row lane (the lane round-robins: with the
+                                //   main row select and the lane refining the same aged set, both pick the oldest head's ACT and the
+                                //   lane, never to the main winner's bank, cannot fire); 2 = the column sets only
   int m_stuck = 0;           // consecutive slots with queued requests and no command: the deadlock detector
   int m_la_short = 0;                                                   // LA - 1: a hop this short is the speculation's
 
@@ -191,6 +199,7 @@ class BankPickController : public McPlaneController {
   // ---- registers ----
   std::vector<bool> m_req;    // [pair] the request register (decoded last slot)
   std::vector<int> m_cls;     // [pair] its class
+  std::vector<bool> m_aged;   // [pair] r_aged: the request's head was aged at the decode (req && age_exceed)
   std::vector<bool> m_stale;  // [pair] the self-stale mask this slot
   Win m_win;                  // the effective winner the fire stage serves
   Win m_lane_w;               // the row lane's winner
@@ -243,6 +252,15 @@ class BankPickController : public McPlaneController {
     for (int p = from; p < np; p++) if (set[p]) return p;
     for (int p = 0; p < from; p++) if (set[p]) return p;
     return -1;
+  }
+  // rr_onehot with the age tie-break (mc_cmd_arb_bank age_refine): the aged members of the set if it has any, then the rotor
+  int rr_pick_aged(const std::vector<bool>& set, int from, bool use_age = true) const {
+    if (!use_age) return rr_pick(set, from);
+    const int np = 2 * m_num_banks;
+    std::vector<bool> a(np, false);
+    bool any = false;
+    for (int p = 0; p < np; p++) if (set[p] && m_aged[p]) { a[p] = true; any = true; }
+    return rr_pick(any ? a : set, from);
   }
   static bool any_of(const std::vector<bool>& v) {
     for (bool b : v) if (b) return true;

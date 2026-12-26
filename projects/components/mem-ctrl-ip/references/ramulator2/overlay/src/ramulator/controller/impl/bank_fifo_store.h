@@ -61,6 +61,26 @@ struct BankFifoStoreConfig {
   //   read in another queue is shown gated (ACT / PRE free, no column), so same-id reads issue in AR order and the
   //   return path may release in issue order (ret_mode 3, aplite's plain read FIFO)
   bool sid_gate = false;
+  // ar_gate (MC-051 RTL, 2026-12-24): the read column gate counts EVERY older read in another queue, whatever its id:
+  //   read columns issue in AR order across the queues (ACT / PRE free), so R leaves in AR order and the AR-order
+  //   intake FIFO and the narrow pack stay as they are. Implies the gate (sid_gate need not be set)
+  bool ar_gate = false;
+  // ar_hide (MC-051 RTL, 2026-12-24): as ar_gate, but the out-of-turn read head is HIDDEN from the pick (no ACT /
+  //   PRE either): granite's pick runs GATED_ROW only on a post-edge store, so the RTL on the lagged bank FIFO store
+  //   can gate a read queue only by withholding its records. Implies ar_gate
+  bool ar_hide = false;
+  // has_age (memory-controllers MC-058, 2026-12-25): the pool age of mc_bank_fifo_store HAS_AGE / gaxi_age_fifo_sync.
+  //   ONE rank space over both directions' queues: a landing entry's age is 0 into an empty pool, else the largest
+  //   live age + 1; every column issued (either direction: the RTL's w_age_dec = write commit or read issue) steps
+  //   every live age toward 0. A head at age 0 counts its slots there (r_rq_wait / r_wq_wait, cleared when the head
+  //   changes or leaves age 0) and is aged once it has waited age_thresh - 1 slots (1 = the moment it is at 0).
+  //   false = granite as built (HAS_AGE 0)
+  bool has_age = false;
+  int age_thresh = 1;
+  // starve_thresh (MC-058): the RTL lifts the PRE courtesy (a miss holds its close while the other direction hits
+  //   the open row) on the same age_exceed flag the tie-break reads (0 = that, the RTL). N > 0 = lifted only once
+  //   the age-0 head has waited N - 1 slots there; -1 = never lifted (no starvation bound).
+  int starve_thresh = 0;
 };
 
 class BankFifoStore final : public McStore {
@@ -74,11 +94,13 @@ class BankFifoStore final : public McStore {
   void note_pop(int dir, int bank, const Request& req) override {
     m_pops[dir].push_back({m_env.clk, bank});
     if (dir == 0) m_axi.erase(req.id);
+    age_retire(dir, req);
   }
   void register_stats(Stats& stats) override {
     stats.add("sku_cap_refused", s_cap_refused);
     stats.add("sku_q_refused", s_q_refused);
     stats.add("sku_sid_gated", s_sid_gated);
+    stats.add("sku_aged_heads", s_aged_heads);
   }
 
  private:
@@ -100,6 +122,14 @@ class BankFifoStore final : public McStore {
   std::deque<std::pair<Clk_t, int>> m_pops[2];
   int pops_hidden(int d, int lag_slots, int bank = -1) const;
   void prune_pops();
+  // ---- the pool age (has_age) ----
+  size_t s_aged_heads = 0;                   // slots x heads shown aged
+  std::unordered_map<int64_t, int> m_age;    // a live entry's pool age by age_key
+  std::vector<int64_t> m_wait_key;           // [pair] the head the wait counter counts for (-1 none)
+  std::vector<int> m_wait;                   // [pair] slots that head has sat at age 0
+  static int64_t age_key(int dir, int64_t id) { return 2 * id + dir; }
+  void age_stamp(int dir, const Request& req);
+  void age_retire(int dir, const Request& req);
 };
 
 }  // namespace Ramulator

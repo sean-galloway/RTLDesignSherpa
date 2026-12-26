@@ -197,6 +197,11 @@ module mc_scheduler_plane
     // GATED_ROW (MC-051, aplite): BANK_PICK reads the records' gated bit as
     // "row candidate only" (mc_cmd_arb_bank GATED_ROW). 0 = bit-identical.
     parameter bit GATED_ROW = 1'b0,
+    // LANE_AGED (MC-058): the row lane reads the aged set (mc_cmd_arb_bank
+    // LANE_AGED). 1 = as before.
+    parameter bit LANE_AGED = 1'b1,
+    // PRE_COURTESY_AGED (MC-058): mc_cmd_arb_bank PRE_COURTESY_AGED. 1 = as before.
+    parameter bit PRE_COURTESY_AGED = 1'b1,
     // DEMAND_PIPE (pumice TASK-063 round 7): the per-entry open-row demand
     // vector (the page policy's idle-timeout veto, FR-FCFS core) takes one
     // more register stage -- per-entry "wants its bank's open row" bits with
@@ -1529,7 +1534,9 @@ module mc_scheduler_plane
             .CAM_LOOKUP  (CAM_LOOKUP),
             .DIR_ADAPT   (DIR_ADAPT),
             .REC_LOCK    (REC_LOCK),
-            .GATED_ROW   (GATED_ROW)
+            .GATED_ROW   (GATED_ROW),
+            .LANE_AGED   (LANE_AGED),
+            .PRE_COURTESY_AGED(PRE_COURTESY_AGED)
         ) u_bank_pick (
             .aclk               (aclk),
             .aresetn            (aresetn),

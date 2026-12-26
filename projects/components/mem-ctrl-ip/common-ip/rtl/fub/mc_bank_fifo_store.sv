@@ -303,7 +303,13 @@ module mc_bank_fifo_store
     output logic                ar_merge_o,
     output logic [RTW-1:0]      ar_merge_ticket_o,
     output logic [31:0]         stat_wr_merge_o,
-    output logic [31:0]         stat_rd_merge_o
+    output logic [31:0]         stat_rd_merge_o,
+
+    // ----- pool-age events for the performance counters (MC-058): one
+    // register behind this store's cycle; '0 at HAS_AGE 0. Nothing in the
+    // store reads them: a build that leaves the port open carries no logic
+    // for it (mc_age_perf_counters, behind the core's PERF_CNT parameter) -----
+    output mc_age_evt_t         age_evt_o
 );
 
     generate if (CAM_LOOKUP != '0) begin : g_bad_cam_lookup
@@ -1076,92 +1082,59 @@ module mc_bank_fifo_store
     assign w_rd_cap_ok = (BANK_CAP_MIXED == 0) || !w_any_wr || (int'(r_rq_cnt[w_ars_bank]) < BANK_CAP_MIXED);
 
     // ======================================================================
-    // Pool age (gaxi_age_fifo_sync's writer rule across all 2 x NUM_BANKS
-    // queues): one retirement strobe per commit or issue -- the pick fires
-    // one command per cycle, so the two are exclusive -- and the pushed age
-    // is 0 into an empty pool, else the pool's largest `youngest` plus one,
-    // or that `youngest` itself when a retirement lands at the same edge.
-    // An AW and an AR accepted in one cycle both take that age and tie,
-    // which the rule allows (age <= rank holds for both). `youngest` is a
-    // balanced max tree over the queues' outputs, one array per level
-    // (handbook: reduction-tree-one-array-per-level). HAS_AGE = 0 ties the
-    // age inputs off; the column folds to constants and age_exceed is 0.
+    // Pool age (memory-controllers MC-058, the Micro Architect 2026-12-25):
+    // the age is held in, and comes out of, the bank FIFOs
+    // (gaxi_age_fifo_sync): the store gives each entry its age at the push,
+    // every entry's age steps toward 0 on age_dec and saturates there, and
+    // the head and peek age-0 flags come out of the FIFO. The writer rule is
+    // the FIFO's: 0 into an empty pool, else the pool's youngest age plus
+    // one, or that youngest age itself when a retirement lands at the same
+    // edge (one strobe per commit or issue; the pick fires one command per
+    // cycle, so the two are exclusive). An AW and an AR accepted in one cycle
+    // both take that age and tie.
+    //
+    // The retirement strobe, age_dec, comes off a register, r_age_dec, one
+    // cycle after the commit or issue (the Micro Architect, 2026-12-26). The
+    // pop still takes the fire of its own cycle; the ages, r_young and the
+    // pushed age see the retirement one cycle later. The fire is six levels
+    // into the pick and age_dec reaches every entry of every queue, so taken
+    // in the same cycle it missed 100 MHz by 0.231 ns.
+    //
+    // The pool's youngest age is ONE register, r_young, not a tree: a push
+    // loads it with the pushed age (the pushed entry is the youngest); each
+    // retirement steps it toward 0, saturating, as every entry steps. It
+    // stays above the youngest live age after the youngest entry retires
+    // while older ones remain, so an entry pushed then lands higher than
+    // youngest + 1; the order is kept (a new entry is younger than every live
+    // one), so age 0 still means the oldest and ties at 0 still round-robin.
+    // HAS_AGE = 0 ties the age inputs off and age_exceed is 0.
     // ======================================================================
-    localparam int NQ  = 2 * NUM_BANKS;
-    localparam int NQP = 1 << $clog2(NQ);
-    localparam int NQL = $clog2(NQ);
-    logic [AGEW-1:0] w_yleaf [NQP];
-    logic [AGEW-1:0] w_pool_young;
-    logic            w_pool_empty;
-    // Per-queue tail age, tracked HERE rather than read off the FIFO's
-    // `youngest` (a max tree over its entry array). This store is the pool
-    // writer, so it knows every push and every decrement: a queue's newest
-    // entry is its tail, it leaves last, and its age is the queue's largest
-    // -- the register loads the pushed age (the same-cycle age_dec term is
-    // already in it), steps toward zero with age_dec like the entry does,
-    // and reads 0 while the queue is empty. Exact under the writer rule,
-    // and it takes the FIFO's entry array and tree out of the pool-age
-    // path: with HAS_AGE on the board that path (entry age -> queue tree
-    // -> 16-queue max -> +1 -> every entry's age register) was 19 LUT
-    // levels, -1.5 ns at 75 MHz (2026-10-29). The FIFO's `youngest` output
-    // is left unconnected and its tree is pruned.
-    logic [AGEW-1:0] r_wq_tail_age [NUM_BANKS];
-    logic [AGEW-1:0] r_rq_tail_age [NUM_BANKS];
-    `ALWAYS_FF_RST(aclk, aresetn, begin
-        if (`RST_ASSERTED(aresetn)) begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
-                r_wq_tail_age[b] <= '0;
-                r_rq_tail_age[b] <= '0;
-            end
-        end else begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
-                if (w_wq_push[b] && w_wq_wr_ready[b])            r_wq_tail_age[b] <= w_new_age;
-                else if (w_age_dec && (r_wq_tail_age[b] != '0)) r_wq_tail_age[b] <= r_wq_tail_age[b] - 1'b1;
-                if (w_rq_push[b] && w_rq_wr_ready[b])            r_rq_tail_age[b] <= w_new_age;
-                else if (w_age_dec && (r_rq_tail_age[b] != '0)) r_rq_tail_age[b] <= r_rq_tail_age[b] - 1'b1;
-            end
-        end
-    end)
-    generate
-        for (genvar i = 0; i < NQP; i++) begin : g_yleaf
-            if (i < NUM_BANKS) begin : g_wr
-                assign w_yleaf[i] = w_wq_rd_valid[i] ? r_wq_tail_age[i] : '0;
-            end else if (i < NQ) begin : g_rd
-                assign w_yleaf[i] = w_rq_rd_valid[i - NUM_BANKS] ? r_rq_tail_age[i - NUM_BANKS] : '0;
-            end else begin : g_pad
-                assign w_yleaf[i] = '0;
-            end
-        end
-        for (genvar lvl = 0; lvl < NQL; lvl++) begin : g_ylvl
-            localparam int N_OUT = NQP >> (lvl + 1);
-            logic [AGEW-1:0] w_max [N_OUT];
-            for (genvar k = 0; k < N_OUT; k++) begin : g_node
-                logic [AGEW-1:0] w_a, w_b;
-                if (lvl == 0) begin : g_from_leaf
-                    assign w_a = w_yleaf[2*k];
-                    assign w_b = w_yleaf[2*k+1];
-                end else begin : g_from_lvl
-                    assign w_a = g_ylvl[lvl-1].w_max[2*k];
-                    assign w_b = g_ylvl[lvl-1].w_max[2*k+1];
-                end
-                assign w_max[k] = (w_a > w_b) ? w_a : w_b;
-            end
-        end
-        assign w_pool_young = g_ylvl[NQL-1].w_max[0];   // NQ >= 2, so NQL >= 1
-    endgenerate
+    logic [AGEW-1:0] r_young;
+    logic            w_pool_empty, w_any_push;
+    logic            r_age_dec;
+    assign w_any_push   = (|(w_wq_push & w_wq_wr_ready)) || (|(w_rq_push & w_rq_wr_ready));
     assign w_pool_empty = !((|w_wq_rd_valid) || (|w_rq_rd_valid));
-    assign w_age_dec    = HAS_AGE && (w_wr_commit_fire || w_rd_issue_fire);
+    `ALWAYS_FF_RST(aclk, aresetn, begin
+        if (`RST_ASSERTED(aresetn)) r_age_dec <= 1'b0;
+        else                        r_age_dec <= HAS_AGE && (w_wr_commit_fire || w_rd_issue_fire);
+    end)
+    assign w_age_dec    = r_age_dec;
     always_comb begin
-        if (!HAS_AGE || w_pool_empty)            w_new_age = '0;
-        else if (w_age_dec)                      w_new_age = w_pool_young;
-        else if (w_pool_young == {AGEW{1'b1}})   w_new_age = w_pool_young;   // clamp; rank < 2N keeps this unreachable
-        else                                     w_new_age = w_pool_young + 1'b1;
+        if (!HAS_AGE || w_pool_empty)        w_new_age = '0;
+        else if (w_age_dec)                  w_new_age = r_young;
+        else if (r_young == {AGEW{1'b1}})    w_new_age = r_young;   // clamp
+        else                                 w_new_age = r_young + 1'b1;
     end
+    `ALWAYS_FF_RST(aclk, aresetn, begin
+        if (`RST_ASSERTED(aresetn))           r_young <= '0;
+        else if (w_any_push)                  r_young <= w_new_age;
+        else if (w_age_dec && (r_young != '0)) r_young <= r_young - 1'b1;
+    end)
 
     // The queues. With the pool age (HAS_AGE) each is a gaxi_age_fifo_sync: a
     // FIFO controller per queue, an age column, and the head and two peeks
-    // read through asynchronous muxes on the entry memory. Without it (the
-    // board), mc_bank_queue: the head and the PEEK entries behind it are a
+    // read through asynchronous muxes on the entry memory. Without it
+    // (HAS_AGE 0), mc_bank_queue: the head and the PEEK entries behind it are a
     // shift register of flops, the rest a reset-free LUTRAM touched once per
     // push and once per pop, valids are compares on one registered count --
     // the FPGA shape of ISSUE-001 row 2 (memory-controllers MC-010,
@@ -1379,6 +1352,53 @@ module mc_bank_fifo_store
         assign w_wq_aged[b] = w_aged_en && (r_wq_wait[b] >= (sched_age_thresh_i - 8'd1));
         assign w_rq_aged[b] = w_aged_en && (r_rq_wait[b] >= (sched_age_thresh_i - 8'd1));
     end endgenerate
+
+    // ----------------------------------------------------------------------
+    // Pool-age events for the performance counters (memory-controllers
+    // MC-058; the Micro Architect, 2026-12-26). The pops and the heads'
+    // age-0 flags (rd_age_thresh) are registered as they stand, so nothing
+    // here adds a level behind the pick's fire; the three event fields are
+    // decoded from those registers. Streaming flops: reload every cycle, no
+    // enable, no hold. A retirement that pops a head whose flag is down is an
+    // out-of-age-order retirement: the only way a second head reaches age 0
+    // (see mc_age_perf_counters). The second records' flags (head2, the
+    // first peek position) are registered the same way: a second record at
+    // age 0 means two entries of ONE queue sit at age 0.
+    // ----------------------------------------------------------------------
+    logic [NUM_BANKS-1:0] r_ev_wpop, r_ev_rpop, r_ev_wthr, r_ev_rthr;
+    logic [NUM_BANKS-1:0] w_ev_wh2, w_ev_rh2, r_ev_wh2, r_ev_rh2;
+    always_comb begin
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            w_ev_wh2[b] = HAS_AGE && HEAD2_EN && w_wq_pk_thr[b][0];
+            w_ev_rh2[b] = HAS_AGE && HEAD2_EN && w_rq_pk_thr[b][0];
+        end
+    end
+    `ALWAYS_FF_RST(aclk, aresetn, begin
+        if (`RST_ASSERTED(aresetn)) begin
+            r_ev_wpop <= '0;
+            r_ev_rpop <= '0;
+            r_ev_wthr <= '0;
+            r_ev_rthr <= '0;
+            r_ev_wh2  <= '0;
+            r_ev_rh2  <= '0;
+        end else begin
+            r_ev_wpop <= HAS_AGE ? w_wq_pop : '0;
+            r_ev_rpop <= HAS_AGE ? w_rq_pop : '0;
+            r_ev_wthr <= HAS_AGE ? w_wq_thr : '0;
+            r_ev_rthr <= HAS_AGE ? w_rq_thr : '0;
+            r_ev_wh2  <= w_ev_wh2;
+            r_ev_rh2  <= w_ev_rh2;
+        end
+    end)
+    always_comb begin
+        age_evt_o.ret     = (|r_ev_wpop) || (|r_ev_rpop);
+        age_evt_o.ret_at0 = (|(r_ev_wpop & r_ev_wthr)) || (|(r_ev_rpop & r_ev_rthr));
+        age_evt_o.h2_any0    = (|r_ev_wh2) || (|r_ev_rh2);
+        age_evt_o.ret_h2_at0 = (|(r_ev_wpop & r_ev_wh2)) || (|(r_ev_rpop & r_ev_rh2));
+        age_evt_o.heads0  = '0;
+        for (int b = 0; b < NUM_BANKS; b++)
+            age_evt_o.heads0 = age_evt_o.heads0 + 6'(r_ev_wthr[b]) + 6'(r_ev_rthr[b]);
+    end
 
     // ======================================================================
     // Records off the FIFO fronts, registered at the edge. A write record is

@@ -661,11 +661,16 @@ class ControllerConfig:
         drv.set_sched_policy(
             order_mode=self.order_mode if self.order_mode is not None else 0,
             # CHAR_AGE_THRESH=<n> (env) fills the field for every config that
-            # leaves it unset: granite's store reads it as an enable for the
-            # oldest-in-pool class (HAS_AGE builds, TASK-003 item 5), pumice
-            # as 16*n cycles under order_mode 3. Default 0 = off, as before.
+            # leaves it unset: granite's store reads it as the pool-age
+            # threshold (HAS_AGE builds, memory-controllers MC-058), pumice
+            # as 16*n cycles under order_mode 3. Without it the field gets
+            # the controller's own RDL reset (granite 4 since 2026-12-25,
+            # pumice 0), read from the regmap like page_reset: until then
+            # this wrote 0, which would have turned granite's default off.
             age_thresh=(self.age_thresh if self.age_thresh is not None
-                        else int(os.environ.get("CHAR_AGE_THRESH", "0") or 0, 0)),
+                        else int(os.environ["CHAR_AGE_THRESH"], 0)
+                        if os.environ.get("CHAR_AGE_THRESH", "").strip()
+                        else drv.pumice.field_default("SCHED_POLICY", "age_thresh")),
             prio_sub=self.prio_sub if self.prio_sub is not None else 0,
             row_sel=self.row_sel if self.row_sel is not None else 0,
             col_sel=self.col_sel if self.col_sel is not None else 0,

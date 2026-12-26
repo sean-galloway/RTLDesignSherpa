@@ -31,6 +31,9 @@ struct McHead {
   bool rec_more = false;   // a record store: the head's own record has bursts after this one (left > 1)
   bool gated = false;      // a record store's gate-soon head (mc_rec_rd_cam r_gsoon): its column may be REQUESTED, but
                            //   the fire and the record lock need the same-id gate open (mc_cmd_arb_bank w_cgs vs w_cok)
+  bool starved = false;    // MC-058: the PRE courtesy lift (RTL: the same age_exceed flag; starve_thresh splits it)
+  bool aged = false;       // the store's age_exceed (memory-controllers MC-058): the head is at pool age 0 and has waited
+                           //   age_thresh - 1 slots there; the pick's aged-first refinement reads it
 };
 
 // The AXI identity a trace line may carry (TimedLoadStoreTrace, MC-053 step 2), as the frontend packs it into

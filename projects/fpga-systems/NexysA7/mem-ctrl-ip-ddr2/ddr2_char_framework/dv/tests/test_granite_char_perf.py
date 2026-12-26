@@ -1330,7 +1330,7 @@ def _run_granite_perf(request, over=None):
               "HAS_PAGE_POLICY": _g("TEST_HAS_PAGE_POLICY", "1"),
               "BANK_TW": _g("TEST_BANK_TW", "5"),
               "BANK_CAP_MIXED": _g("TEST_BANK_CAP_MIXED", "6"),
-              "HAS_AGE": _g("TEST_HAS_AGE", "0"),
+              "HAS_AGE": _g("TEST_HAS_AGE", "1"),
               "PP_TIMEOUT_CLOSE": _g("TEST_PP_TIMEOUT_CLOSE", "1"),
               "DFI_CMD_FIFO_DEPTH": _g("TEST_DFI_CMD_FIFO_DEPTH", "4"),
               "DFI_WD_FIFO_DEPTH": _g("TEST_DFI_WD_FIFO_DEPTH", "16"),

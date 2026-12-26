@@ -178,7 +178,8 @@ class GaxiAgeFifoTB(TBBase):
             'rd_valid': 1 if n else 0,
             'rd_data': head[0] if head else None,
             'rd_data_age': head[1] if head else None,
-            'youngest': max((e[1] for e in self.model), default=0),
+            # the age of the last entry pushed (no compare tree in the RTL)
+            'youngest': self.model[-1][1] if n else 0,
             'rd_age_thresh': 1 if (head and head[1] == 0) else 0,
         }
 

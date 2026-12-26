@@ -350,6 +350,23 @@ module mc_cmd_arb_bank
     // (the store's records are post-edge). 0 = the bit is unread,
     // bit-identical.
     parameter bit GATED_ROW = 1'b0,
+    // LANE_AGED (memory-controllers MC-058): the row lane's tie-break reads
+    // the aged set (r_aged). The lane shares the main row select's rotor and
+    // does not see its winner, so with ages on both pick the same aged ACT and
+    // the lane, barred from the winner's bank, never fires (model: lane ACTs
+    // 723,600 -> 0 on bank_interleave col_major_bl8). 0 = the lane takes only
+    // the oldest-read-ACT term (r_oact, REC_LOCK builds) and round-robins
+    // otherwise. 1 = as before.
+    parameter bit LANE_AGED = 1'b1,
+    // PRE_COURTESY_AGED (MC-058): the store's age_exceed lifts the PRE
+    // courtesy (a miss holds its close while the other direction hits the
+    // open row). On a store whose aged flag is the oldest-first tie-break
+    // (granite's pool age at age_thresh 1) every oldest head is "aged", so the
+    // courtesy is gone and the oldest miss closes rows the other streams use
+    // (concurrent col_major_bl8: demand PRE 12 -> 1,568, 356 -> 154 MB/s).
+    // 0 = the courtesy ignores age; the direction register's batch cap
+    // (k_dir_owns_rows) still bounds the wait. 1 = as before.
+    parameter bit PRE_COURTESY_AGED = 1'b1,
 
     parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -926,7 +943,7 @@ module mc_cmd_arb_bank
                         // direction is still streaming hits on that row
                         // (aging lifts the courtesy: no starvation)
                         if (bank_pre_ready_la_i[RK0][pb]
-                            && (!w_hit[p ^ 1] || w_cand[p].age_exceed
+                            && (!w_hit[p ^ 1] || (PRE_COURTESY_AGED && w_cand[p].age_exceed)
                                 || (k_dir_owns_rows && (p[0] == r_dir) && !r_batch_done)
                                 || (w_own_blk && (p[0] == r_dir)))) begin
                             req = 1'b1; cls = CL_PRE;
@@ -1060,6 +1077,7 @@ module mc_cmd_arb_bank
 
     logic [NPAIR-1:0] w_req_ok, w_req_col, w_req_col_dir, w_req_row, w_req_aged;
     logic [NPAIR-1:0] w_req_aged_row;    // the row sets' tie-break: aged, or the oldest read record's ACT
+    logic [NPAIR-1:0] w_req_aged_lane;   // the row lane's tie-break (LANE_AGED)
     logic [NPAIR-1:0] w_sel, w_below_mask, w_hint_vec;
     logic             w_sel_is_hint;
     logic [NPAIR-1:0] w_pick_onehot;
@@ -1256,6 +1274,7 @@ module mc_cmd_arb_bank
             w_req_row    [p] = w_req_ok[p] && !r_is_col[p];
             w_req_aged   [p] = w_req_ok[p] && r_aged[p];
             w_req_aged_row[p] = w_req_ok[p] && (r_aged[p] || r_oact[p]);
+            w_req_aged_lane[p] = w_req_ok[p] && ((LANE_AGED && r_aged[p]) || r_oact[p]);
         end
         w_rd_row_any = 1'b0; w_wr_row_any = 1'b0;
         for (int b = 0; b < NUM_BANKS; b++) begin
@@ -2097,7 +2116,7 @@ module mc_cmd_arb_bank
             .col_pend_i          (w2_col_pend),
             .ride_wr_i           (r_dir),        // the batch direction
             .load_en_i           (w_dual),
-            .aged_i              (w_req_aged_row),
+            .aged_i              (w_req_aged_lane),
             .below_i             (w_below_mask),
             .upd_i               (1'b1),
             .bank_row_active_i   (bank_row_active_i[RK0]),

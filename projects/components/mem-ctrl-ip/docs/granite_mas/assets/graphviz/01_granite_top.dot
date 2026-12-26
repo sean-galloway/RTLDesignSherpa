@@ -1,0 +1,80 @@
+// granite: the controller as the board SKU builds it (granite_top_geared ->
+// granite_core), commit acdf31cdd with the MC-058 change set. Classes from the RTL:
+//   mc_axi4_plane, mc_dfi_2p1_plane, granite_csr: outputs leave through
+//   skids / FIFOs / flops -> Registered.
+//   mc_bank_fifo_store: per-bank queues + write-data RAM -> Storage.
+//   mc_cmd_arb_bank: one command per DFI word from 2 x NUM_BANKS pairs -> pick.
+//   mc_xddr2_init_sequencer: named-state sequencer -> FSM.
+//   width gearing, training (HAS_LPDDR2), perf counters, ocelus: build-dependent -> Optional.
+digraph granite_top {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.5, ranksep=1.0, compound=true, fontname="Helvetica",
+           label=<<B>granite as the board SKU builds it (granite_top_geared over granite_core)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- ports of granite_top_geared --------------------------------------
+    host [label="Host AXI4 slave\ns_axi_* (AW W AR B R)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    apb  [label="CSR port\ns_cpuif_* (PeakRDL\nrequest / ack)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; host; apb; }
+    host -> apb [style=invis];
+
+    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\n(host width != DFI width only)",
+          shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    csr  [label="CSR block\ngranite_csr", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    axi  [label="AXI4 plane\nmc_axi4_plane\nintakes, burst chopper,\nread return ring", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    store [label="Per-bank FIFO store\nmc_bank_fifo_store\n8 banks x {rd, wr} queues,\n16 slots per direction,\npool age (oldest first)", shape=cylinder, fillcolor="#E8DFF5"];
+
+    init [label="Init plane\nmc_init_plane\n(mc_xddr2_init_sequencer)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    train [label="Training plane\nmc_training_plane\n(LPDDR2 ZQ + DQ cal;\nHAS_LPDDR2)", shape=box, style="filled,dashed", fillcolor="white"];
+
+    pick [label="Scheduler plane\nmc_scheduler_plane\nBANK_PICK (mc_cmd_arb_bank),\nbank + global timers, page policy", shape=invtrapezium, fillcolor="#FFF2CC"];
+
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane\ncommand path, FIFOs, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    perf [label="Perf counters\nmc_perf_counters\n(GRANITE_PERF_CNT)", shape=box, style="filled,dashed", fillcolor="white"];
+    ocel [label="Ocelus plane\nmc_ocelus_plane\n(HAS_MON)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    phy  [label="DFI 2.1 to the PHY\ndfi_* (command, write data, read data)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9, fontsize=12];
+
+    { rank=same; axi; csr; }
+    { rank=same; init; pick; train; }
+    { rank=same; dfi; perf; ocel; }
+
+    // ---- request flow -----------------------------------------------------
+    host -> gear  [xlabel="AXI4 bursts"];
+    gear -> axi   [xlabel="AXI4 at DFI width"];
+    axi  -> store [xlabel="RD / WR push\n{bank, row, col, id,\nwrite beats}"];
+    store -> pick [xlabel="head records\n(head, head2 per bank\nand direction)"];
+    pick -> dfi   [xlabel="one command per\nDFI word + row lane"];
+    dfi  -> phy   [xlabel="dfi_address, dfi_bank,\ncs/ras/cas/we, wrdata"];
+
+    // ---- return flow (green, drawn down with dir=back) --------------------
+    store -> dfi  [xlabel="write beats\nat column fire"];
+
+    // ---- maintenance into the pick -----------------------------------------
+    init  -> pick [xlabel="init commands\n(external-init mode)"];
+    train -> pick [style=dashed, color="#777777", xlabel="ZQ / MRR\nrequests"];
+
+    // ---- issue / commit back to the store ----------------------------------
+    pick -> store [style=dashed, color="#777777", xlabel="issue / commit\n(pops the queue)"];
+
+    // ---- read return -------------------------------------------------------
+    dfi -> axi [color="#1A7A1A", xlabel="read data\n{data, slot}"];
+    axi -> host [color="#1A7A1A", xlabel="R, B"];
+
+    // ---- configuration sideband -------------------------------------------
+    apb -> csr  [xlabel="register access"];
+    csr -> pick [style=dashed, color="#777777", xlabel="policy, timings,\npage mode"];
+    csr -> axi  [style=dashed, color="#777777", xlabel="bank_lsb, hash"];
+    csr -> store [style=dashed, color="#777777", xlabel="age_thresh"];
+    csr -> init [style=dashed, color="#777777", xlabel="MR values,\ninit waits"];
+
+    // ---- observability (optional) ------------------------------------------
+    pick -> perf [style=dashed, color="#777777", xlabel="fire events"];
+    axi  -> ocel [style=dashed, color="#777777", xlabel="AXI taps"];
+}

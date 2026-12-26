@@ -1,0 +1,64 @@
+// granite store: the pool age as built (memory-controllers MC-058,
+// 2026-12-26): held in and read from the bank FIFOs (gaxi_age_fifo_sync),
+// with one youngest register for the pushed age (mc_bank_fifo_store.sv:1078-1187).
+// Classes:
+//   gaxi_age_fifo_sync (x16): entries with a per-entry age -> Storage.
+//   r_young (one youngest register), r_age_dec (the retirement strobe),
+//   r_*q_wait: flops -> Registered. None is a skid buffer: r_age_dec and the
+//   head records reload every cycle; r_young and the wait counters hold state.
+//   pushed age: no state -> Combinational.
+digraph granite_store_age_fifo {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.6, compound=true, fontname="Helvetica",
+           label=<<B>granite store pool age: the age lives in, and comes out of, each bank FIFO</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    push [label="Admitted push\nAW / AR hold to a bank queue", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    fire [label="Pick fire\nwrite commit / read issue", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    csr  [label="CSR\nSCHED_POLICY.age_thresh (reset 4)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; fire; push; csr; }
+    fire -> push [style=invis];
+    push -> csr  [style=invis];
+
+    subgraph cluster_pool {
+        label=<<B>Once per store: the pushed age</B>>; labeljust=l; style=dashed; color="#777777"; fontsize=11;
+        adec  [label="Retirement strobe r_age_dec (1 bit)\nthe fire of cycle N, seen in N + 1\nStreaming: yes (no enable, no hold)\nRefreshes: every cycle, from the pick fire", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        young [label="Youngest register r_young (5 bits)\nStreaming: no (holds its value)\nRefreshes: on a push (loads the pushed age),\nelse on age_dec (-1, saturating at 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        nage  [label="Pushed age (the FIFO header's rule)\nempty pool: 0\nretirement (age_dec) this edge: r_young\nelse: r_young + 1", shape=box];
+    }
+
+    subgraph cluster_q {
+        label=<<B>Per bank queue, x16: gaxi_age_fifo_sync (8 write, 8 read)</B>>; labeljust=l; style=dashed; color="#777777"; fontsize=11;
+        fifo [label="Bank FIFO: gaxi_age_fifo_sync\n16 entries x {same-row bit, slot, AGE}\nthe writer gives the age; every age -1 per\nretirement (age_dec), saturating at 0", shape=cylinder, fillcolor="#E8DFF5"];
+        outs [label="Out of the FIFO\nrd_age_thresh: head at age 0\npk_age_thresh[k]: peek k at age 0\nyoungest: not used", shape=box];
+        wait [label="Aged head\nr_*q_wait: cycles at age 0\naged = wait >= age_thresh - 1\nStreaming: no (a counter)\nRefreshes: +1 each cycle the head is at age 0\n(stops at 255); clears on a pop or when\nthe head is not at age 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    }
+
+    rec [label="Head-record registers (per bank)\nwr / rd head, head2\nage_exceed = aged AND age 0\nStreaming: yes (no enable, no hold)\nRefreshes: every cycle, from the FIFO\nheads and the age flags", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rule [shape=note, label="The rule (the Micro Architect, MC-058)\l- push at the pool youngest + 1, at the youngest\l  when a retirement lands, 0 into an empty pool\l- every age -1 per retirement, saturating at 0\l- the retirement is registered: the pop is at\l  once, the ages step one cycle later\l- the age is held only in the FIFOs; no tree\l"];
+    { rank=same; rule; rec; }
+
+    bar [label="Store to scheduler: mc_head_rec_t records (registered)\nage_exceed = the BANK_PICK tie-break only (LANE_AGED 0, PRE_COURTESY_AGED 0)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.5, fontsize=12];
+
+    young -> nage  [xlabel="r_young"];
+    nage  -> fifo  [penwidth=1.8, xlabel="wr_data_age"];
+    push  -> fifo  [penwidth=1.8, xlabel="entry"];
+    fifo  -> outs  [xlabel="ages"];
+    outs  -> wait  [xlabel="head at 0"];
+    fifo  -> rec   [penwidth=1.8, xlabel="head, head2"];
+    outs  -> rec   [xlabel="age 0"];
+    wait  -> rec   [xlabel="aged"];
+    rec   -> bar   [penwidth=1.8, xlabel="head records"];
+
+    fire -> fifo  [style=dashed, color="#777777", xlabel="pop\n(that queue, same cycle)"];
+    fire -> adec  [style=dashed, color="#777777", xlabel="commit / issue"];
+    adec -> fifo  [style=dashed, color="#777777", xlabel="age_dec\n(to all 16)"];
+    adec -> nage  [style=dashed, color="#777777", xlabel="age_dec"];
+    nage -> young [style=dashed, color="#777777", xlabel="load on push"];
+    adec -> young [style=dashed, color="#777777", xlabel="age_dec"];
+    push -> young [style=dashed, color="#777777", xlabel="push"];
+    csr  -> wait  [style=dashed, color="#777777", xlabel="age_thresh"];
+}

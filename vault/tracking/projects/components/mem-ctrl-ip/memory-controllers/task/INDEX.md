@@ -1,11 +1,11 @@
 # memory-controllers — task lane
 
-**Next ID: MC-057** — never recycle a number.
+**Next ID: MC-059** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 9 | accepted, not started |
-| [active/](active/) | 4 | in progress right now |
+| [active/](active/) | 6 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 3 | ended without completing |
 | [deferred/](deferred/) | 4 | parked pending a named condition |
@@ -25,6 +25,12 @@
 - **MC-054** -- settle `ADDR_MAP.hash_en`: the characterization suite has no eviction traffic
   and hand-places its threads for the unhashed map; add stimulus that can show the hash, then
   model and both boards. Steps 1-2 (model) started 2026-12-21. [active/MC-054.md](active/MC-054.md).
+
+- **MC-057** -- one MAS per controller in `mem-ctrl-ip/docs` (`MAS_ddr2-perf-efficient-granite_v0.1`
+  drafted 2026-12-24; gabbro, pumice, scoria, aplite, rhyolite to follow). [active/MC-057.md](active/MC-057.md).
+- **MC-058** -- granite oldest-first across the bank queues (the pool age, age-0 mask). Model and
+  RTL A/B 2026-12-25: the aged flag also lifts the PRE courtesy, which costs the multi-master
+  cells; arm C (tie-break only) running. [active/MC-058.md](active/MC-058.md).
 
 ## Open
 

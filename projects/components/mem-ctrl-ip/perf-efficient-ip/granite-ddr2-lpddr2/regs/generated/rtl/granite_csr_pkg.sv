@@ -321,6 +321,78 @@ package granite_csr_pkg;
     } granite_csr__PERF_RD_LAT_CNT__in_t;
 
     typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_RET__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_RET__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_RET__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_RET_OOO__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_RET_OOO__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_RET_OOO__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_RET_TIE__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_RET_TIE__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_RET_TIE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_CYC_ANY0__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_CYC_ANY0__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_CYC_ANY0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_CYC_MULTI0__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_CYC_MULTI0__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_CYC_MULTI0__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } granite_csr__PERF_AGE_HEADS0_MAX__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_HEADS0_MAX__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_HEADS0_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_RET_NONE0__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_RET_NONE0__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_RET_NONE0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_RET_H2_0__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_RET_H2_0__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_RET_H2_0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } granite_csr__PERF_AGE_CYC_H2_0__VAL__in_t;
+
+    typedef struct {
+        granite_csr__PERF_AGE_CYC_H2_0__VAL__in_t VAL;
+    } granite_csr__PERF_AGE_CYC_H2_0__in_t;
+
+    typedef struct {
         granite_csr__STATUS__in_t STATUS;
         granite_csr__DFI_PHASE__in_t DFI_PHASE;
         granite_csr__CAL_MRR32_DATA__in_t CAL_MRR32_DATA[4];
@@ -351,6 +423,15 @@ package granite_csr_pkg;
         granite_csr__PERF_RD_LAT_SUM_LO__in_t PERF_RD_LAT_SUM_LO;
         granite_csr__PERF_RD_LAT_SUM_HI__in_t PERF_RD_LAT_SUM_HI;
         granite_csr__PERF_RD_LAT_CNT__in_t PERF_RD_LAT_CNT;
+        granite_csr__PERF_AGE_RET__in_t PERF_AGE_RET;
+        granite_csr__PERF_AGE_RET_OOO__in_t PERF_AGE_RET_OOO;
+        granite_csr__PERF_AGE_RET_TIE__in_t PERF_AGE_RET_TIE;
+        granite_csr__PERF_AGE_CYC_ANY0__in_t PERF_AGE_CYC_ANY0;
+        granite_csr__PERF_AGE_CYC_MULTI0__in_t PERF_AGE_CYC_MULTI0;
+        granite_csr__PERF_AGE_HEADS0_MAX__in_t PERF_AGE_HEADS0_MAX;
+        granite_csr__PERF_AGE_RET_NONE0__in_t PERF_AGE_RET_NONE0;
+        granite_csr__PERF_AGE_RET_H2_0__in_t PERF_AGE_RET_H2_0;
+        granite_csr__PERF_AGE_CYC_H2_0__in_t PERF_AGE_CYC_H2_0;
     } granite_csr__in_t;
 
     typedef struct {

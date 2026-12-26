@@ -30,6 +30,9 @@ void BankPickController::init() {
   RAMULATOR_PARSE_PARAM(m_lane_idle, int, "lane_idle").default_val(0);
   RAMULATOR_PARSE_PARAM(m_lane_avoid_main, int, "lane_avoid_main").default_val(0);
   RAMULATOR_PARSE_PARAM(m_alternate, bool, "alternate").default_val(true);
+  RAMULATOR_PARSE_PARAM(m_age_top, bool, "age_top").default_val(false);
+  RAMULATOR_PARSE_PARAM(m_age_scope, int, "age_scope").default_val(0);
+  if (m_age_scope < 0 || m_age_scope > 2) throw std::runtime_error(std::string(model_name()) + ": age_scope is 0..2");
   if (m_hit_lag < 0) throw std::runtime_error(std::string(model_name()) + ": hit_lag must be >= 0");
   if (m_close_lag < 0) throw std::runtime_error(std::string(model_name()) + ": close_lag must be >= 0");
   if (m_ap_row_lag < 0) throw std::runtime_error(std::string(model_name()) + ": ap_row_lag must be >= 0");
@@ -39,6 +42,7 @@ void BankPickController::init() {
   const int np = 2 * m_num_banks;
   m_req.assign(np, false);
   m_cls.assign(np, CL_NONE);
+  m_aged.assign(np, false);
   m_stale.assign(np, false);
 }
 
@@ -95,7 +99,9 @@ void BankPickController::decode(bool ref_pending, std::vector<bool>& req_nxt, st
       // unless this direction owns the bus and its batch is not done
       const Head& o = m_oldest[p ^ 1];
       const bool other_hit = o.vld && o.is_col;
-      const bool courtesy = !other_hit || (m_dir_owns_rows && d == m_dir && !m_batch_done);
+      // ... and the RTL's age_exceed lifts it (mc_cmd_arb_bank "aging lifts the courtesy"; MC-058: missing here
+      // until 2026-12-25, so the first age pass under-priced the mask)
+      const bool courtesy = !other_hit || h.starved || (m_dir_owns_rows && d == m_dir && !m_batch_done);
       if (courtesy && decode_timer(h.cmd, h.it->addr_vec, m_pick_la)) { req_nxt[p] = true; cls_nxt[p] = CL_PRE; }
     } else if (h.cmd == m_cmd_act) {
       if (ref_pending) continue;
@@ -153,6 +159,8 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   std::vector<bool> req_nxt(np, false);
   std::vector<int> cls_nxt(np, CL_NONE);
   decode(ref_pending, req_nxt, cls_nxt);
+  std::vector<bool> aged_nxt(np, false);
+  for (int p = 0; p < np; p++) aged_nxt[p] = req_nxt[p] && m_heads[p].vld && m_heads[p].aged;
 
   // ---- the registered request sets the select reads ----
   std::vector<bool> req_ok(np, false), req_col(np, false), req_col_dir(np, false), req_row(np, false);
@@ -328,7 +336,13 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     else if (any_of(req_col_dir))          { sel = &req_col_dir; src = SRC_CDIR; }
     else if (xdir_ok)                      { sel = &req_col; src = SRC_COL; }
   }
-  int pick_pair = sel ? rr_pick(*sel, rotor_eff) : -1;
+  // MC-058 age_top: an aged request of any class outranks every choice above (the 2026-10-25 form)
+  std::vector<bool> aged_top(np, false);
+  if (m_age_top) {
+    for (int p = 0; p < np; p++) aged_top[p] = req_ok[p] && m_aged[p];
+    if (any_of(aged_top)) { sel = &aged_top; src = SRC_ROW; }
+  }
+  int pick_pair = sel ? rr_pick_aged(*sel, rotor_eff, m_age_scope < 2 || src == SRC_CDIR || src == SRC_COL) : -1;
   const bool pick_vld = pick_pair >= 0;
   int pick_cls = CL_NONE;
   if (pick_vld) {
@@ -344,7 +358,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
       if (!lane_cand[p]) continue;
       if (m_cls[p] == CL_ACT) { act_set[p] = true; any_act = true; } else pre_set[p] = true;
     }
-    lane_pick = rr_pick(any_act ? act_set : pre_set, rotor_eff);
+    lane_pick = rr_pick_aged(any_act ? act_set : pre_set, rotor_eff, m_age_scope == 0);
     // lane_avoid_main: next slot's main winner (held, speculated or picked) owns its bank; a lane command to it
     // would only clash, so take another candidate of the same class when there is one
     const int main_nxt = m_lane_avoid_main == 1 ? (W.vld ? W.pair : -1)
@@ -353,7 +367,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
       std::vector<bool>& set = any_act ? act_set : pre_set;
       std::vector<bool> alt = set;
       for (int p = 0; p < np; p++) if (alt[p] && bank_of(p) == bank_of(main_nxt)) alt[p] = false;
-      if (any_of(alt)) lane_pick = rr_pick(alt, rotor_eff);
+      if (any_of(alt)) lane_pick = rr_pick_aged(alt, rotor_eff, m_age_scope == 0);
     }
   }
 
@@ -531,6 +545,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
   // ---- commit the registers ----
   m_req = req_nxt;
   m_cls = cls_nxt;
+  m_aged = aged_nxt;
   m_stale = stale_nxt;
   m_win = win_nxt;
   m_lane_w = lane_nxt;

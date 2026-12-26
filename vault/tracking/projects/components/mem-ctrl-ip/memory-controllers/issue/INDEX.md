@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-029** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-030** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 5 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 6 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 23 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,6 +23,9 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-029** -- the model's AR-order column gate (`argate`) livelocks at 6 or more tag-bound
+  queues per direction (bi `mixed_bl8` 2 MB/s at 7); not buildable today, explain before GATED_ROW on a
+  lagged store. [open/ISSUE-029.md](open/ISSUE-029.md).
 - **ISSUE-028** -- `mc_cmd_arb_bank`'s speculation chain can starve the fresh pick when tRCD / tRP / tWR
   fit in LA_SHORT; fixed for aplite (GATED_ROW), latent for the GATED_ROW = 0 builds at 50 MHz.
   [open/ISSUE-028.md](open/ISSUE-028.md).

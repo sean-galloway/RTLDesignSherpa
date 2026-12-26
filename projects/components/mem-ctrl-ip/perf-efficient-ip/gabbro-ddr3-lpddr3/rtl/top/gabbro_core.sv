@@ -798,7 +798,8 @@ module gabbro_core
             .ar_merge_o         (rt_alloc_merge),
             .ar_merge_ticket_o  (rt_alloc_src),
             .stat_wr_merge_o    (stat_wr_merge_o),
-            .stat_rd_merge_o    (stat_rd_merge_o)
+            .stat_rd_merge_o    (stat_rd_merge_o),
+            .age_evt_o          ()
         );
         // The FR-FCFS core's N-wide vectors do not exist on this backend; the
         // scheduler plane's BANK_PICK branch sinks them.

@@ -53,7 +53,7 @@ module granite_top_geared
     // Scheduler / DFI knobs (pumice TASK-055), granite defaults = the measured form:
     parameter bit HAS_PAGE_POLICY   = 1'b1, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store per-bank cap while the other direction holds entries (0 = off)
-    parameter bit HAS_AGE           = 1'b0, // store age promotion (CSR age_thresh -> aged-first pick); 0 compiles the ages out (pumice TASK-059)
+    parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
     parameter int BANK_TW           = 5,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
     parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
@@ -367,6 +367,7 @@ module granite_top_geared
     logic [15:0]               w_zqcs_total;
     logic [31:0]               w_stat_wr_merge, w_stat_rd_merge;
     mc_perf_stat_t             w_perf;
+    mc_age_perf_stat_t         w_perf_age;
 
     // ---- Ocelus: MON_* CSRs -> the core's config struct, status back ----
     mc_common_pkg::mc_mon_cfg_t  w_mon_cfg;
@@ -427,6 +428,15 @@ module granite_top_geared
         hwif_in.PERF_RD_LAT_SUM_LO.VAL.next   = w_perf.rd_lat_sum[31:0];
         hwif_in.PERF_RD_LAT_SUM_HI.VAL.next   = w_perf.rd_lat_sum[47:32];
         hwif_in.PERF_RD_LAT_CNT.VAL.next      = w_perf.rd_lat_cnt;
+        hwif_in.PERF_AGE_RET.VAL.next         = w_perf_age.ret;
+        hwif_in.PERF_AGE_RET_OOO.VAL.next     = w_perf_age.ret_ooo;
+        hwif_in.PERF_AGE_RET_TIE.VAL.next     = w_perf_age.ret_tie;
+        hwif_in.PERF_AGE_CYC_ANY0.VAL.next    = w_perf_age.cyc_any0;
+        hwif_in.PERF_AGE_CYC_MULTI0.VAL.next  = w_perf_age.cyc_multi0;
+        hwif_in.PERF_AGE_HEADS0_MAX.VAL.next  = w_perf_age.heads0_max;
+        hwif_in.PERF_AGE_RET_NONE0.VAL.next   = w_perf_age.ret_none0;
+        hwif_in.PERF_AGE_RET_H2_0.VAL.next    = w_perf_age.ret_h2_0;
+        hwif_in.PERF_AGE_CYC_H2_0.VAL.next    = w_perf_age.cyc_h2_0;
         hwif_in.MON_ERR_STATUS.REC_COUNT.next  = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next    = w_mon_stat.dropped_count;
         hwif_in.MON_RD_STATS.ERRORS.next       = w_mon_stat.rd_error_count;
@@ -632,6 +642,7 @@ module granite_top_geared
         .zqcs_total_o       (w_zqcs_total),
         .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
         .perf_stat_o        (w_perf),
+        .perf_age_stat_o    (w_perf_age),
         .stat_wr_merge_o    (w_stat_wr_merge),
         .stat_rd_merge_o    (w_stat_rd_merge),
         .mon_cfg_i          (w_mon_cfg),

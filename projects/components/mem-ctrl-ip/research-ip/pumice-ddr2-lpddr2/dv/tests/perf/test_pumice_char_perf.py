@@ -76,6 +76,12 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
                     granite through the same suite as pumice.
   PERF_PARAMS       "NAME=value,...": extra TB-top parameters (a directed A/B;
                     give it its own --tag)
+  PERF_AGE_STAT     1 (default): per cell, the controller's pool-age counters
+                    (mc_age_perf_counters, the PERF_AGE_* CSRs; memory-
+                    controllers MC-058) read through the host port, on a build
+                    that carries them (granite with GRANITE_PERF_CNT, which
+                    this suite sets when the TB top has the parameter); 0 = no
+                    extra host accesses between cells
   PERF_CELL_RESET   1 (default): soft reset + the same setup before EVERY
                     cell, so a cell does not depend on the cells before it
                     (nor on the job split); 0 = the proxy's carried history
@@ -86,6 +92,7 @@ import json
 import os
 import sys
 import time
+from typing import Dict
 
 import pytest
 import cocotb
@@ -184,6 +191,95 @@ def _make_ref_align(dut, offset: int):
         raise AssertionError(f"refresh alignment: no REFRESH in {_REF_TIMEOUT_CYCLES} cycles "
                              "(refresh off in this config? set PERF_REF_ALIGN=off)")
     return _align
+
+
+class _CmdTrace:
+    """PERF_CMD_TRACE=1: per cell, the DRAM commands on the DFI pins, by phase
+    (phase 1 is the row lane's row_phase), and the column direction turns.
+    Per-cycle sampling, so opt-in (memory-controllers MC-058: why an RTL A/B
+    moved where the model did not)."""
+
+    _CMDS = {(0, 1, 1): "act", (0, 1, 0): "pre", (1, 0, 1): "rd", (1, 0, 0): "wr"}
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.cnt: Dict[str, int] = {}
+        self.last_col = ""
+        self.cyc = 0
+        self.last_col_cyc = -1
+        self.last_bank = -1
+        cocotb.start_soon(self._run(dut.aclk))
+
+    def take(self) -> dict:
+        out, self.cnt = dict(sorted(self.cnt.items())), {}
+        return out
+
+    async def _run(self, clk):
+        d, rate = self.dut, hp.DFI_RATE
+        while True:
+            await RisingEdge(clk)
+            await ReadOnly()
+            self.cyc += 1
+            # AR wait outside the controller: the latency histogram starts at
+            # the AR handshake, so a cycle spent here is not in rd_lat.
+            m = d.u_dut.u_dut
+            if int(m.rd_arvalid.value):
+                k = "ar_hs" if int(m.rd_arready.value) else "ar_stall"
+                self.cnt[k] = self.cnt.get(k, 0) + 1
+            cs, ras = int(d.phy_dfi_cs_n.value), int(d.phy_dfi_ras_n.value)
+            cas, we = int(d.phy_dfi_cas_n.value), int(d.phy_dfi_we_n.value)
+            bk = int(d.phy_dfi_bank.value)
+            bkw = len(d.phy_dfi_bank) // rate
+            for p in range(rate):
+                if cs >> p & 1:
+                    continue
+                c = self._CMDS.get((ras >> p & 1, cas >> p & 1, we >> p & 1))
+                if c is None:
+                    continue
+                k = f"{c}_p{p}"
+                self.cnt[k] = self.cnt.get(k, 0) + 1
+                if c in ("rd", "wr"):
+                    if self.last_col and c != self.last_col:
+                        self.cnt["turns"] = self.cnt.get("turns", 0) + 1
+                    elif self.last_col_cyc >= 0:
+                        # same-direction column-to-column gap, cycles (8 = 8 or more)
+                        g = min(8, self.cyc - self.last_col_cyc)
+                        b = bk >> (p * bkw) & ((1 << bkw) - 1)
+                        k = f"{c}_gap{g}{'s' if b == self.last_bank else 'x'}"
+                        self.cnt[k] = self.cnt.get(k, 0) + 1
+                    self.last_col = c
+                    self.last_col_cyc = self.cyc
+                    self.last_bank = bk >> (p * bkw) & ((1 << bkw) - 1)
+
+
+class _AgeStat:
+    """Per cell, the store's pool-age counters (mc_age_perf_counters; memory-
+    controllers MC-058) through the controller's own PERF_AGE_* registers:
+    PERF_CTRL.snap when the cell starts (after its reset and setup) and again
+    when the next cell is announced, so the shadows hold exactly that cell.
+    Host accesses only, between cells: nothing is sampled per cycle. Inert on
+    a controller or build without the registers (pumice; GRANITE_PERF_CNT 0)."""
+
+    _REGS = {"ret": "PERF_AGE_RET", "ret_ooo": "PERF_AGE_RET_OOO",
+             "ret_none0": "PERF_AGE_RET_NONE0",
+             "ret_h2_0": "PERF_AGE_RET_H2_0", "cyc_h2_0": "PERF_AGE_CYC_H2_0",
+             "ret_tie": "PERF_AGE_RET_TIE", "cyc_any0": "PERF_AGE_CYC_ANY0",
+             "cyc_multi0": "PERF_AGE_CYC_MULTI0", "heads0_max": "PERF_AGE_HEADS0_MAX"}
+
+    def __init__(self, drv):
+        self.regs = drv.pumice.regs
+        self.on = ("PERF_AGE_RET" in self.regs.registers
+                   and bool(self.regs.field("PERF_INFO", "built")))
+
+    def start(self) -> None:
+        if self.on:
+            self.regs.write("PERF_CTRL", snap=1)
+
+    def take(self) -> dict:
+        if not self.on:
+            return {}
+        self.regs.write("PERF_CTRL", snap=1)
+        return {k: int(self.regs.field(reg, "VAL")) for k, reg in self._REGS.items()}
 
 
 class _IdTrace:
@@ -315,16 +411,34 @@ async def cocotb_test_pumice_char_perf(dut):
 
     cell_reset = os.environ.get("PERF_CELL_RESET", "1") == "1"
     id_trace = _IdTrace(dut) if os.environ.get("PERF_ID_TRACE", "0") == "1" else None
+    cmd_trace = _CmdTrace(dut) if os.environ.get("PERF_CMD_TRACE", "0") == "1" else None
     id_seen = {}
+    cmd_seen = {}
     cur = {"name": None}
+    # the pool-age counters: built in prog() (its first access is a CSR read,
+    # which blocks on the host port and so belongs to the bridge thread)
+    age = {"stat": None, "name": None}
+    age_seen = {}
+
+    def _age_take():
+        if age["stat"] is not None and age["name"] is not None:
+            age_seen[age["name"]] = age["stat"].take()
 
     def _progress(name, i, n):
+        if cmd_trace is not None:
+            if cur["name"] is not None:
+                cmd_seen[cur["name"]] = cmd_trace.take()
+            else:
+                cmd_trace.take()
         if id_trace is not None:
             if cur["name"] is not None:
                 id_seen[cur["name"]] = id_trace.take()
             else:
                 id_trace.take()
             cur["name"] = name
+        if cmd_trace is not None and id_trace is None:
+            cur["name"] = name
+        _age_take()          # the cell that just ended, before its state is reset
         msg = f"[{job}] cell {i}/{n} {name} (+{time.monotonic() - t0:.0f}s)"
         dut._log.info("%s", msg)
         _progress_line(msg)
@@ -336,19 +450,33 @@ async def cocotb_test_pumice_char_perf(dut):
         # so the job split would change the numbers.
         if cell_reset:
             _configure(drv, dfi)
+        if age["stat"] is not None:
+            age["stat"].start()
+            age["name"] = name
 
     def prog():
         timings = _configure(drv, dfi)
+        if os.environ.get("PERF_AGE_STAT", "1") == "1":
+            age["stat"] = _AgeStat(drv)
         recs = pc.run_profile(drv, prof,
                               txn_scale=int(os.environ.get("PERF_TXN_SCALE", "32"), 0),
                               clk_mhz=clk_mhz, do_leveling=False, timeout_s=600.0,
                               progress=_progress)
+        _age_take()
         return timings, recs
 
     timings, recs = await bridge(prog)()
     _svc = getattr(dfi.dram.policy, "soft_violation_counts", {})
     viol = {k: v for k, v in dict(_svc() if callable(_svc) else _svc).items() if v}
     cells = {f"{r.config}/{r.scenario.name}": _record(r) for r in recs}
+    if cmd_trace is not None and cur["name"] is not None:
+        cmd_seen[cur["name"]] = cmd_trace.take()
+        for name, c in cmd_seen.items():
+            if name in cells:
+                cells[name]["cmds"] = c
+    for name, a in age_seen.items():
+        if a and name in cells:
+            cells[name]["age"] = a
     if id_trace is not None and cur["name"] is not None:
         id_seen[cur["name"]] = id_trace.take()
         for name, ids in id_seen.items():
@@ -458,6 +586,8 @@ def test_pumice_char_perf(request):
         "PERF_PROGRESS": os.environ.get("PERF_PROGRESS", ""),
         "PERF_REF_ALIGN": os.environ.get("PERF_REF_ALIGN", "16"),
         "PERF_ID_TRACE": os.environ.get("PERF_ID_TRACE", "0"),
+        "PERF_CMD_TRACE": os.environ.get("PERF_CMD_TRACE", "0"),
+        "PERF_AGE_STAT": os.environ.get("PERF_AGE_STAT", "1"),
         "PERF_AGG": os.environ.get("PERF_AGG", ""),
         "PERF_CONTROLLER": _CTRL,
         # fixed seeds: nothing in a cell may depend on the run (see module doc)
@@ -484,6 +614,13 @@ def test_pumice_char_perf(request):
               "NUM_GEN": "4", "UART_BAUD": str(_FPGA_CLK_HZ // 4),
               "DFI_RATE": "2", "DRAM_BL": os.environ.get("PERF_DRAM_BL", "4"), "DRAM_BEAT_WIDTH": "32",
               "DRAM_DEVICE_WIDTH": "16", **_CONTROLLERS[_CTRL]["params"]}
+    # The controller's performance counters (PERF_* and the pool-age PERF_AGE_*,
+    # memory-controllers MC-058), where the tree's TB top has the parameter (an
+    # older A/B tree does not, and -G of an unknown parameter is an error).
+    # Observers only: the board build leaves it 0.
+    tb_top = [p for p in srcs if p.endswith(f"/{_TOP}.sv")]
+    if tb_top and "GRANITE_PERF_CNT" in open(tb_top[0]).read():
+        params["GRANITE_PERF_CNT"] = "1"
     # PERF_PARAMS="NAME=value,..." (memory-controllers MC-045): extra TB-top
     # parameters for a directed A/B (give the run its own --tag: a different
     # elaboration is a different model)

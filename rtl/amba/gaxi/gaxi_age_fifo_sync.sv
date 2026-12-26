@@ -64,9 +64,10 @@
 //   - age_thresh is set from the NEXT age_cnt: it rises at the edge where
 //     age_cnt reaches 0 (age_cnt == 1 with age_dec, or a write of age 0),
 //     so the head's flag is a flop, not a compare off the counter
-//   - youngest is a balanced max tree over the valid entries,
-//     ceil(log2(DEPTH)) comparators deep; it does not depend on the
-//     writer's age discipline
+//   - youngest is the age of the last entry pushed, read through one mux
+//     off a last-pushed-slot register (r_young_id), 0 once that entry has
+//     left. It is the largest age held when the writer keeps the
+//     one-above-largest discipline; there is no compare tree
 //   - Mux read only: rd_data, rd_data_age, youngest and rd_age_thresh are
 //     combinational off the registers and move the cycle after an edge
 //   - PEEK > 0 exposes the PEEK entries behind the head (pk_valid, pk_data,
@@ -103,7 +104,7 @@
 //   Outputs:
 //     wr_ready:       Not full
 //     count:          Occupancy, [AW:0]
-//     youngest:       Largest age among valid entries; 0 when empty
+//     youngest:       Age of the last entry pushed; 0 when it has left (empty)
 //     rd_valid:       Not empty
 //     rd_data:        Head payload
 //     rd_data_age:    Head age_cnt; meaningful only while rd_valid (otherwise
@@ -171,10 +172,11 @@
 //   thresh flag are read off the same arrays as the head. PEEK >= DEPTH
 //   would wrap a peek onto the head and does not elaborate.
 //
-//   If the writer keeps the one-above-largest discipline the ages in one
-//   queue are non-decreasing from head to tail and `youngest` equals the
-//   tail's age; the tree is kept anyway so the output stays correct under
-//   any writer.
+//   With the one-above-largest writer discipline the ages in one queue are
+//   non-decreasing from head to tail, so the last entry pushed holds the
+//   largest age. `youngest` reads that entry and nothing else (the Micro
+//   Architect, 2026-12-26): a writer that pushes ages out of order gets the
+//   last-pushed age, not the largest.
 //==============================================================================
 module gaxi_age_fifo_sync #(
     parameter int  DATA_WIDTH = 4,
@@ -196,7 +198,7 @@ module gaxi_age_fifo_sync #(
     input  logic [AGEW-1:0] wr_data_age,
     input  logic            rd_ready,
     output logic [AW:0]     count,
-    output logic [AGEW-1:0] youngest,       // largest age among valid entries
+    output logic [AGEW-1:0] youngest,       // age of the last entry pushed
     output logic            rd_valid,       // not empty
     output logic [DW-1:0]   rd_data,
     output logic [AGEW-1:0] rd_data_age,
@@ -346,49 +348,18 @@ module gaxi_age_fifo_sync #(
     endgenerate
 
     // ---------------------------------------------------------------------
-    // youngest: balanced max tree over the valid entries
+    // youngest: the age of the last entry pushed
     // ---------------------------------------------------------------------
-    // NP pads DEPTH up to a power of two; padding leaves and invalid slots
-    // contribute zero. Level 0 holds the NP leaves, each later level halves
-    // the count, the last level is one value. Each level is its own array in
-    // its own generate scope: one array for the whole tree reads as a
-    // combinational loop to Verilator (UNOPTFLAT) even though no node feeds
-    // itself.
-    localparam int NP   = 1 << $clog2(D);
-    localparam int NLVL = $clog2(D);          // levels above the leaves
+    // r_young_id is the slot of the last push. The entry stays there until
+    // every older one has been read, so its valid bit says whether any entry
+    // is held; its age steps with age_dec like every other.
+    logic [AW-1:0] r_young_id;
 
-    logic [AGEW-1:0] w_leaf [NP];
+    `ALWAYS_FF_RST(axi_aclk, axi_aresetn,
+        if (`RST_ASSERTED(axi_aresetn)) r_young_id <= '0;
+        else if (w_write)               r_young_id <= r_wr_addr;
+    )
 
-    generate
-        for (genvar i = 0; i < NP; i++) begin : g_leaf
-            if (i < D) begin : g_slot
-                assign w_leaf[i] = r_valid[i] ? r_age[i] : '0;
-            end else begin : g_pad
-                assign w_leaf[i] = '0;
-            end
-        end
-
-        for (genvar lvl = 0; lvl < NLVL; lvl++) begin : g_lvl
-            localparam int N_OUT = NP >> (lvl + 1);
-            logic [AGEW-1:0] w_max [N_OUT];
-            for (genvar k = 0; k < N_OUT; k++) begin : g_node
-                logic [AGEW-1:0] w_a, w_b;
-                if (lvl == 0) begin : g_from_leaf
-                    assign w_a = w_leaf[2*k];
-                    assign w_b = w_leaf[2*k+1];
-                end else begin : g_from_lvl
-                    assign w_a = g_lvl[lvl-1].w_max[2*k];
-                    assign w_b = g_lvl[lvl-1].w_max[2*k+1];
-                end
-                assign w_max[k] = (w_a > w_b) ? w_a : w_b;
-            end
-        end
-
-        if (NLVL == 0) begin : g_root_leaf
-            assign youngest = w_leaf[0];
-        end else begin : g_root_tree
-            assign youngest = g_lvl[NLVL-1].w_max[0];
-        end
-    endgenerate
+    assign youngest = r_valid[r_young_id] ? r_age[r_young_id] : '0;
 
 endmodule : gaxi_age_fifo_sync

@@ -30,6 +30,14 @@ probe waits), so the pins and the scheduler's stream agree on the window.
           scheduler's pick stream (itself checked against the DFI pins)
   idle    a second snap right after: every counter 0 but cycles
 
+The pool-age counters (mc_age_perf_counters, the PERF_AGE_* registers;
+memory-controllers MC-058) ride the same snap. Their reference is
+common-ip/dv/tbclasses/mc_age_perf_model.AgePerfProbe: the store's pops and
+its heads' age-0 flags sampled every cycle and run through the block's
+contract. In every window all nine == the probe, and retirements == RD + WR
+columns. serial has one bank queue busy at a time, so it is the orderly case:
+no cycle with two heads at age 0.
+
 Pattern B: cocotb_test_* function, pytest wrapper launches it.
 """
 
@@ -58,6 +66,7 @@ for _p in (_PUMICE_DV, _COMMON_TB):
 
 from tbclasses.pumice_axi_bfm import PumiceAxiBfm  # noqa: E402
 from mc_perf_model import CpuifCsr, PerfProbe, PERF_REGS, read_perf  # noqa: E402
+from mc_age_perf_model import AGE_KEYS, AGE_REGS, AgePerfProbe, read_age_perf  # noqa: E402
 
 _FILELIST = ("projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/"
              "rtl/filelists/top/granite_top_geared.f")
@@ -155,6 +164,8 @@ async def cocotb_test_granite_top_perf(dut):
     for key, (lo, hi) in PERF_REGS.items():
         for reg in (lo, hi) if hi else (lo,):
             chk(await csr.read(reg) == 0, f"{reg} reads nonzero at reset")
+    for reg in AGE_REGS.values():
+        chk(await csr.read(reg) == 0, f"{reg} reads nonzero at reset")
     chk(await csr.read_field("PERF_INFO", "built") == 1, "PERF_INFO.built reads 0")
 
     cocotb.start_soon(_dfi_responder(dut))
@@ -170,6 +181,15 @@ async def cocotb_test_granite_top_perf(dut):
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(dut.u_core.g_perf.u_perf)
     probe.start()
+    age = AgePerfProbe(dut.aclk, dut.u_core.g_fifo_store.u_fifo_store, dut.u_core.perf_snap_i)
+
+    async def age_window(what, got):
+        """PERF_AGE_* against the probe's shadow of the same snap."""
+        agot = await read_age_perf(csr)
+        _compare(chk, dut._log, f"{what} age", agot, age.model.shadow, AGE_KEYS)
+        cols = got["cmd_rd"] + got["cmd_wr"]
+        chk(agot["ret"] == cols, f"{what}: {agot['ret']} retirements for {cols} RD + WR columns")
+        return agot
     await csr.write("CTRL", soft_reset=1)
     for _ in range(4000):
         await RisingEdge(dut.aclk)
@@ -207,6 +227,10 @@ async def cocotb_test_granite_top_perf(dut):
     chk(all(cls[k] > 0 for k in ("row_hit", "row_empty", "row_conflict")),
         f"serial: not every row outcome occurred {cls}")
     chk(got["cmd_rd"] == 64 * BL_WORDS, f"serial: {got['cmd_rd']} RD for 64 x {BL_WORDS}")
+    agot = await age_window("serial", got)
+    chk(agot["ret"] > 0 and agot["cyc_any0"] > 0, f"serial: the age counters never moved {agot}")
+    chk(agot["cyc_multi0"] == 0 and agot["heads0_max"] == 1 and agot["ret_tie"] == 0,
+        f"serial: one bank queue at a time, yet two heads at age 0 {agot}")
 
     # ---- storm: hybrid paging, refresh on, 96 bursts on 16 ids -------------
     await csr.write("PAGE_POLICY_CFG", policy_mode=4)
@@ -225,6 +249,7 @@ async def cocotb_test_granite_top_perf(dut):
         f"storm: no AR back-pressure or no multi-beat bursts to measure: {got}")
     dut._log.info(f"PERF storm rows: hit {got['row_hit']} empty {got['row_empty']} "
                   f"conflict {got['row_conflict']}")
+    await age_window("storm", got)
 
     # ---- mixed: writes in flight beside reads (the release delay live) ------
     s2 = await _quiet_snap(dut, csr, probe, chk, "mixed start")
@@ -249,6 +274,7 @@ async def cocotb_test_granite_top_perf(dut):
         for d in probe.class_diff(s2, s3m):
             dut._log.info(f"PERF_DEBUG {d}")
     chk(got["cmd_wr"] > 0 and got["cmd_rd"] > 0, f"mixed: no traffic in both directions {got}")
+    await age_window("mixed", got)
     s2 = s3m
 
     # ---- idle: a second snap with nothing between --------------------------
@@ -262,6 +288,10 @@ async def cocotb_test_granite_top_perf(dut):
     chk(got["cycles"] == s3 - s2, f"idle: cycles {got['cycles']}, snaps {s3 - s2} apart")
     nz = {k: v for k, v in got.items() if k != "cycles" and v}
     chk(not nz, f"idle: counters not cleared by the snap: {nz}")
+    anz = {k: v for k, v in (await read_age_perf(csr)).items() if v}
+    chk(not anz, f"idle: age counters not cleared by the snap: {anz}")
+    chk(age.max_pops == 1, f"{age.max_pops} bank queues popped in one cycle: a retirement "
+                           f"is one column (the age strobe is one bit)")
     for s in (s0, s1, s2, s3):
         near = probe.quiet_around(s)
         chk(not near, f"command within 48 cycles of the snap at {s}: {near[:3]}")

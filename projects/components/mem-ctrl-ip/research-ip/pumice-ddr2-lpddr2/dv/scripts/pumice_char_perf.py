@@ -192,6 +192,12 @@ def _tail_progress(path: str, pos: int) -> int:
         return pos
 
 
+# retirements, of a head not at age 0, of a head at age 0 with 2+ heads there;
+# cycles with 1+ and 2+ heads at age 0; most heads at age 0 in a cycle
+_AGE_COLS = ("ret", "ret_ooo", "ret_none0", "ret_tie", "cyc_any0", "cyc_multi0", "heads0_max",
+             "ret_h2_0", "cyc_h2_0")
+
+
 def _rows(dumps: Dict[str, str], cell_re: Optional[str]) -> List[dict]:
     rows = []
     rx = re.compile(cell_re) if cell_re else None
@@ -215,7 +221,10 @@ def _rows(dumps: Dict[str, str], cell_re: Optional[str]) -> List[dict]:
                          "wr_lat_mean": c.get("wr_lat_mean", 0), "wr_lat_p99": c.get("wr_lat_p99", 0),
                          "wr_lat_max": c.get("wr_lat_max_x", 0),
                          "wr_bp_pct": (round(100.0 * c["wr_bp"] / c["wr_meter_total"], 2)
-                                       if c.get("wr_meter_total") else 0.0)})
+                                       if c.get("wr_meter_total") else 0.0),
+                         # the store's pool-age counters over the cell (the PERF_AGE_*
+                         # CSRs, memory-controllers MC-058); blank where the build has none
+                         **{f"age_{k}": c.get("age", {}).get(k, "") for k in _AGE_COLS}})
     return rows
 
 
@@ -367,7 +376,7 @@ def main() -> int:
     out = os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}.csv")
     cols = ["profile", "cell", "wr_mbs", "rd_mbs", "union_mbs", "mismatches", "ok",
             "wr_cycles", "rd_cycles", "job", "rd_lat_mean", "rd_lat_p99", "rd_lat_max",
-            "wr_lat_mean", "wr_lat_p99", "wr_lat_max", "wr_bp_pct"]
+            "wr_lat_mean", "wr_lat_p99", "wr_lat_max", "wr_bp_pct"] + [f"age_{k}" for k in _AGE_COLS]
     with open(out, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()

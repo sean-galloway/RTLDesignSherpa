@@ -20,8 +20,8 @@ namespace Ramulator {
 //
 //   * Not carried (the error bars): the pop shadow (the fire reads the live
 //     head, which is the shadow's effect), the write-data fill and the sink
-//     back-pressure (the read return ring is the core's, ret_mode 1, since 2026-12-22), the age overlay (HAS_AGE with age_thresh 0
-//     is inert on the SKU), the hybrid page predictor of the board's
+//     back-pressure (the read return ring is the core's, ret_mode 1, since 2026-12-22), the age overlay off by default (HAS_AGE 0 on
+//     the SKU; has_age / age_thresh / age_top carry it since MC-058, 2026-12-25), the hybrid page predictor of the board's
 //     `defaults` (modelled as open_page), per-bank refresh PREs, the AXI
 //     combiner, and the host path latency.
 class GraniteSKUController final : public BankPickController {
@@ -41,6 +41,11 @@ class GraniteSKUController final : public BankPickController {
     int peek_depth;
     int num_queues;
     bool sid_gate;
+    bool ar_gate;
+    bool ar_hide;
+    bool has_age;
+    int age_thresh;
+    int starve_thresh;
     RAMULATOR_PARSE_PARAM(bank_cap_mixed, int, "bank_cap_mixed").default_val(6);
     RAMULATOR_PARSE_PARAM(cap_per_beat, bool, "cap_per_beat").default_val(true);
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
@@ -51,6 +56,11 @@ class GraniteSKUController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(peek_depth, int, "peek_depth").default_val(1);
     RAMULATOR_PARSE_PARAM(num_queues, int, "num_queues").default_val(0);
     RAMULATOR_PARSE_PARAM(sid_gate, bool, "sid_gate").default_val(false);
+    RAMULATOR_PARSE_PARAM(ar_gate, bool, "ar_gate").default_val(false);
+    RAMULATOR_PARSE_PARAM(ar_hide, bool, "ar_hide").default_val(false);
+    RAMULATOR_PARSE_PARAM(has_age, bool, "has_age").default_val(false);
+    RAMULATOR_PARSE_PARAM(age_thresh, int, "age_thresh").default_val(1);
+    RAMULATOR_PARSE_PARAM(starve_thresh, int, "starve_thresh").default_val(0);
     BankFifoStoreConfig cfg;
     cfg.bank_cap_mixed = bank_cap_mixed;
     cfg.cap_per_beat = cap_per_beat;
@@ -62,6 +72,11 @@ class GraniteSKUController final : public BankPickController {
     cfg.peek_depth = peek_depth;
     cfg.num_queues = num_queues;
     cfg.sid_gate = sid_gate;
+    cfg.ar_gate = ar_gate || ar_hide;
+    cfg.ar_hide = ar_hide;
+    cfg.has_age = has_age;
+    cfg.age_thresh = age_thresh;
+    cfg.starve_thresh = starve_thresh;
     m_store = std::make_unique<BankFifoStore>(store_env(), cfg);
   }
 

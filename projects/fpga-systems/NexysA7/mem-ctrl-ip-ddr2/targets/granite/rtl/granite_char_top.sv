@@ -582,8 +582,9 @@ module granite_char_top #(
         // THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08): the macro's
         // defaults are the SKU -- the FIFO-store combiner off (~1,420 LUT and a
         // cross-plane cone the board never shows a benefit for), the narrow
-        // pack off (the board never issues a narrow burst); snarf and the pool
-        // age were already 0. GRANITE_RESEARCH_CFG (create_project.tcl env
+        // pack off (the board never issues a narrow burst); snarf was already
+        // 0. The pool age is ON (HAS_AGE 1, memory-controllers MC-058,
+        // 2026-12-25). GRANITE_RESEARCH_CFG (create_project.tcl env
         // GRANITE_RESEARCH_CFG=1) builds the research configuration with both
         // on; it wins over the per-knob GRANITE_STORE_MERGE_EN define.
         // GRANITE_FPGA_SKU=1 is accepted and does nothing.

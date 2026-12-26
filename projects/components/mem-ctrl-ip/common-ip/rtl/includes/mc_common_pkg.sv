@@ -394,6 +394,31 @@ package mc_common_pkg;
         logic [31:0] rd_lat_cnt;
     } mc_perf_stat_t;
 
+    // Pool-age events of the per-bank FIFO store (mc_bank_fifo_store
+    // age_evt_o; memory-controllers MC-058), one register behind the store's
+    // own cycle: what mc_age_perf_counters accumulates.
+    typedef struct packed {
+        logic       ret_h2_at0; // the popped queue's SECOND record was at age 0 too
+        logic       h2_any0;  // one or more second records (head2) at age 0
+        logic       ret;      // a retirement (a bank-queue pop)
+        logic       ret_at0;  // the popped head's age-0 flag was up
+        logic [5:0] heads0;   // queue heads at age 0, both directions (0 .. 32)
+    } mc_age_evt_t;
+
+    // mc_age_perf_counters' snapped shadows (the PERF_AGE_* CSRs). A core
+    // built without its <PRODUCT>_PERF_CNT parameter drives it '0.
+    typedef struct packed {
+        logic [31:0] ret;         // retirements
+        logic [31:0] ret_ooo;     // ... of a head not at age 0, another head at age 0
+        logic [31:0] ret_none0;   // ... with no head at age 0
+        logic [31:0] ret_tie;     // ... of a head at age 0 with 2+ heads at 0
+        logic [31:0] cyc_any0;    // cycles with 1+ heads at age 0
+        logic [31:0] cyc_multi0;  // cycles with 2+ heads at age 0
+        logic [31:0] ret_h2_0;    // retirements whose queue's second record was at age 0
+        logic [31:0] cyc_h2_0;    // cycles with 1+ second records at age 0
+        logic [7:0]  heads0_max;  // most heads at age 0 in a cycle
+    } mc_age_perf_stat_t;
+
     // The command the scheduler fired, AT ITS PICK (mc_scheduler_plane
     // pick_evt_o): the main lane's accept into the release FIFO and the row
     // lane beside it. Observers that classify against the pick core's state

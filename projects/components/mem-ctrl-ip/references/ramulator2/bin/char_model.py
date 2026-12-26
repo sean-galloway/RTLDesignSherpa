@@ -117,6 +117,7 @@ import argparse
 import csv
 import os
 import random
+import re
 import sys
 import tempfile
 import time
@@ -669,6 +670,14 @@ class ModelConfig:
     la_skip_open: int = 0              # Aplite: a beat whose row is already open takes no register turn (MC-051)
     num_queues: int = 0                # GraniteSKU: tag-bound bank queues per direction (MC-051 2026-12-24; 0 = one per bank)
     q_sid_gate: bool = False           # GraniteSKU: the read same-id gate at the column across queues (needs axi_ids)
+    q_ar_gate: bool = False            # GraniteSKU: read columns in AR order across queues, any id (ACT / PRE free)
+    q_ar_hide: bool = False            # GraniteSKU: as q_ar_gate, the out-of-turn read head hidden (no ACT / PRE either)
+    has_age: bool = False              # GraniteSKU: the store's pool age (HAS_AGE, MC-058); False = granite as built
+    age_thresh: int = 1                # GraniteSKU: SCHED_POLICY.age_thresh, slots an age-0 head waits before it is aged (1 = at once)
+    starve_thresh: int = 0             # GraniteSKU: the PRE courtesy lift (MC-058): 0 = on the aged flag (the RTL), N = after N slots at age 0, -1 = never
+    age_top: bool = False              # GraniteSKU: aged requests at the TOP of the select (the 2026-10-25 form); False = the RTL's
+                                       #   within-class tie-break
+    age_scope: int = 0                 # GraniteSKU: 0 the RTL (main column + row sets and the row lane), 1 not the lane, 2 columns only
     ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
                                        #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
@@ -988,23 +997,77 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
 #   aplq<NQ>_ring  granite's AR-order read return ring (ret_mode 1): reads issue in any order
 #   aplq<NQ>_gate  aplite's plain read FIFO (R in issue order, ret_mode 3) with the same-id gate at the column
 #   aplq<NQ>_gate_cap0  as _gate with BANK_CAP_MIXED off
+#   aplq<NQ>_argate[_cap0]  read columns in AR order across the queues, any id (ACT / PRE free): R in AR order, so the
+#                    intake's AR-order FIFO and the narrow pack stand (the RTL's constraint, 2026-12-24)
+#   aplq<NQ>_arhide  as _argate, the out-of-turn read head HIDDEN (no ACT / PRE either): what the RTL can build on
+#                    granite's lagged store, whose pick runs GATED_ROW only on post-edge records (2026-12-24)
 # The trace carries the AXI identity (axi_ids) in every one, so the gate has ids to read.
 APLQ_POOLS = (16, 8, 4)
 for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
     _tail = _b.name[len("granite_"):]
     for _n in APLQ_POOLS:
-        for _nq in (1, 2, 3):
+        # MC-051 queue sweep (the Micro Architect, 2026-12-25): 4 to 8 queues per direction, pool 8
+        # only (the ruled pool); 8 = one queue per bank, granite's store at pool 8 with the tag rule
+        for _nq in ((1, 2, 3, 4, 5, 6, 7, 8) if _n == 8 else (1, 2, 3)):
             for _tag, _rm, _sg, _cap in (("ring", 1, False, _b.bank_cap_mixed), ("gate", 3, True, _b.bank_cap_mixed),
-                                         ("gate_cap0", 3, True, 0)):
+                                         ("gate_cap0", 3, True, 0), ("argate", 1, False, _b.bank_cap_mixed),
+                                         ("argate_cap0", 1, False, 0), ("arhide", 1, False, _b.bank_cap_mixed)):
                 _nm = f"aplq{_nq}_{_tag}_{_tail}_p{_n}"
                 CONFIGS[_nm] = replace(
-                    _b, name=_nm, num_queues=_nq, q_sid_gate=_sg, ret_mode=_rm, ret_depth=BOARD_RET_DEPTH,
+                    _b, name=_nm, num_queues=_nq, q_sid_gate=_sg, q_ar_gate=_tag.startswith("argate") or _tag == "arhide",
+                    q_ar_hide=(_tag == "arhide"), ret_mode=_rm,
+                    ret_depth=BOARD_RET_DEPTH,
                     axi_ids=True, bank_cap_mixed=_cap, read_buffer=_n, write_buffer=_n, tune_as=_b.name,
                     note=f"aplite as granite's bank FIFO store with {_nq} tag-bound queue(s) per direction on {_b.name}, "
                          f"pool {_n} beats per direction, "
-                         + ("the AR-order return ring" if _rm == 1 else "R in issue order with the same-id column gate")
+                         + ("read columns in AR order across queues, the out-of-turn read head hidden, R in AR order"
+                            if _tag == "arhide" else
+                            "read columns in AR order across queues (the AR-order gate), R in AR order"
+                            if _tag.startswith("argate") else
+                            "the AR-order return ring" if _rm == 1 else "R in issue order with the same-id column gate")
                          + ("" if _cap else ", BANK_CAP_MIXED off"))
 APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_") or n.startswith("aplq")]
+
+# MC-058 (the Micro Architect, 2026-12-25): oldest-first ACROSS the bank queues. Granite builds HAS_AGE 0, so the pick
+# round-robins over the pairs of a class and the oldest head waits behind the rotor. The pool age (one rank space over
+# both directions: 0 into an empty pool, else the largest live age + 1, every column issued steps every age toward 0),
+# with the age-0 heads masked in and round-robin among them, on each 75 MHz board preset with sibling hold:
+#   <base>_age1     the RTL as built at age_thresh 1: the mask refines the set the class choice left (and the row lane's)
+#   <base>_age1top  the mask at the TOP of the select (the 2026-10-25 form): an aged request beats direction and alternation
+#   <base>_age16    age_thresh 16, the bound measured neutral on 2026-10-29 (granite TASK-003 item 5), for reference
+#   <base>_age1nl   as _age1, the row lane round-robin (age_scope 1): the RTL feeds the lane the main row select's aged set,
+#                   so both pick the oldest head's ACT and the lane never fires (bank_interleave col_major: lane_act 0)
+#   <base>_age1col  as _age1, the column sets only (age_scope 2): row commands round-robin in the main select and the lane
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    for _tag, _th, _top, _sc, _desc in (
+            ("age1", 1, False, 0, "the age-0 mask inside the class (the RTL at age_thresh 1)"),
+            ("age1top", 1, True, 0, "the age-0 mask at the top of the select"),
+            ("age16", 16, False, 0, "the age-0 mask inside the class after 16 slots at age 0"),
+            ("age1nl", 1, False, 1, "the age-0 mask inside the class, not in the row lane"),
+            ("age1col", 1, False, 2, "the age-0 mask on the column sets only")):
+        CONFIGS[f"{_b.name}_{_tag}"] = replace(_b, name=f"{_b.name}_{_tag}", has_age=True, age_thresh=_th, age_top=_top,
+                                               age_scope=_sc, tune_as=_b.name, note=_b.note + f"; pool age on, {_desc}")
+# MC-058 RTL A/B (2026-12-25): the RTL's aged flag also lifts the PRE courtesy (a miss holding its close while the
+# other direction hits the open row), so at age_thresh 1 the oldest miss closes rows the other streams still use
+# (RTL concurrent col_major_bl8: ACT 778 -> 2,334, demand PRE 12 -> 1,568, 356 -> 154 MB/s). The model lacked that
+# term until now. The split: age 0 is the tie-break only, the courtesy lifted after N slots at age 0 (-1 = never).
+#   <base>_age1nl_s<N>   as _age1nl, starve_thresh N
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    for _st, _tag in ((16, "s16"), (64, "s64"), (255, "s255"), (-1, "snever")):
+        _nm = f"{_b.name}_age1nl_{_tag}"
+        CONFIGS[_nm] = replace(CONFIGS[f"{_b.name}_age1nl"], name=_nm, starve_thresh=_st,
+                               note=CONFIGS[f"{_b.name}_age1nl"].note + f"; the PRE courtesy lifted "
+                               + ("never" if _st < 0 else f"after {_st} slots at age 0"))
+# The Micro Architect's ruling (2026-12-25): granite builds HAS_AGE 1 with age_thresh resetting to 4, the row lane
+# and the PRE courtesy blind to age (LANE_AGED 0, PRE_COURTESY_AGED 0). RTL arm C on the 285-cell suite at 4: 0.999x
+# bandwidth, 0.955x read latency mean against HAS_AGE 0.
+#   <base>_age4nl_snever   granite as built from 2026-12-25
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _nm = f"{_b.name}_age4nl_snever"
+    CONFIGS[_nm] = replace(CONFIGS[f"{_b.name}_age1nl_snever"], name=_nm, age_thresh=4,
+                           note=_b.note + "; pool age on at age_thresh 4, not in the row lane, the PRE courtesy never "
+                           "lifted (granite's default from 2026-12-25)")
+AGE_CONFIGS = [n for n in CONFIGS if re.search(r"_age(1(top|nl|col)?(_s\w+)?|16|4nl_snever)$", n)]
 
 # MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
 # (ddr2_char_top: 16 records per direction, N_SRAM_SLOTS 16 write bursts, RD_RET_DEPTH 64, the row lane, close on
@@ -1138,7 +1201,8 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             # the bank-FIFO store's own knobs
             sku_kw.update(bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat, cap_gate_lag=cfg.cap_gate_lag,
                           peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag, num_queues=cfg.num_queues,
-                          sid_gate=cfg.q_sid_gate)
+                          sid_gate=cfg.q_sid_gate, ar_gate=cfg.q_ar_gate, ar_hide=cfg.q_ar_hide,
+                          has_age=cfg.has_age, age_thresh=cfg.age_thresh, starve_thresh=cfg.starve_thresh, age_top=cfg.age_top, age_scope=cfg.age_scope)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.GraniteSKU(**sku_kw)
         elif cfg.controller == "Pumice":

@@ -1,0 +1,5 @@
+profile,cell,wr_mbs,rd_mbs,union_mbs,mismatches,ok,wr_cycles,rd_cycles,job,rd_lat_mean,rd_lat_p99,rd_lat_max,wr_lat_mean,wr_lat_p99,wr_lat_max,wr_bp_pct
+every,defaults/col_major_bl4,484.5,553.5,1038.0,0,1,10145,8880,every.defaults.col_major,48.2,127,78,0.0,0,0,17.04
+every,defaults/col_major_bl16,541.1,542.8,1083.9,0,1,36338,36219,every.defaults.col_major,69.9,127,92,0.0,0,0,9.56
+every,defaults/col_major_interleaved_bl4,464.3,569.8,1034.1,0,1,10587,8626,every.defaults.col_major_interleaved,43.4,127,73,0.0,0,0,20.28
+every,open_page/col_major_interleaved_bl8,576.8,516.5,1093.3,0,1,17043,19031,every.open_page.col_major_interleaved,53.7,127,75,0.0,0,0,3.52

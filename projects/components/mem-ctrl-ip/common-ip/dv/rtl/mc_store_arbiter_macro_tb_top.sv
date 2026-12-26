@@ -371,7 +371,8 @@ module mc_store_arbiter_macro_tb_top
             .ar_merge_o         (),
             .ar_merge_ticket_o  (),
             .stat_wr_merge_o    (),
-            .stat_rd_merge_o    ()
+            .stat_rd_merge_o    (),
+            .age_evt_o          ()
         );
         // the FR-FCFS vectors do not exist on this backend
         assign wr_sch_valid = '0; assign wr_sch_pend = '0; assign wr_sch_bank = '0;

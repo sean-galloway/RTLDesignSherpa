@@ -20,6 +20,27 @@ BankFifoStore::BankFifoStore(McStoreEnv env, const BankFifoStoreConfig& cfg) : M
   need(m_cfg.wr_fill_lag >= 0, "wr_fill_lag must be >= 0");
   need(m_cfg.num_queues >= 0 && m_cfg.num_queues <= m_env.num_banks, "num_queues must be 0..num_banks");
   need(!(m_cfg.num_queues > 0 && m_cfg.peek_depth > 1), "num_queues and peek_depth > 1 are not modelled together");
+  need(m_cfg.age_thresh >= 1 && m_cfg.age_thresh <= 255, "age_thresh must be 1..255 (0 is HAS_AGE off: has_age false)");
+  need(m_cfg.starve_thresh >= -1 && m_cfg.starve_thresh <= 255, "starve_thresh must be -1..255");
+  m_wait_key.assign(2 * m_env.num_banks, -1);
+  m_wait.assign(2 * m_env.num_banks, 0);
+}
+
+// The pool writer rule (mc_bank_fifo_store w_new_age): 0 into an empty pool, else one above the largest live age.
+// The model lands beats at slot_begin and retires them in the schedule after it, so a retirement of the slot before
+// is already in the ages (the RTL's same-cycle term gives the same rank).
+void BankFifoStore::age_stamp(int dir, const Request& req) {
+  if (!m_cfg.has_age) return;
+  int young = -1;
+  for (const auto& kv : m_age) young = std::max(young, kv.second);
+  m_age[age_key(dir, req.id)] = young + 1;
+}
+
+// One column issued: the entry leaves, and every live age steps toward 0 (w_age_dec on every queue).
+void BankFifoStore::age_retire(int dir, const Request& req) {
+  if (!m_cfg.has_age) return;
+  if (m_age.erase(age_key(dir, req.id)) == 0) return;   // not a store entry (a refresh retiring through the issue path)
+  for (auto& kv : m_age) if (kv.second > 0) kv.second--;
 }
 
 int BankFifoStore::pops_hidden(int d, int lag_slots, int bank) const {
@@ -45,6 +66,7 @@ void BankFifoStore::slot_begin() {
       if (!buf.enqueue(m_staged[d].front().req)) {
         throw std::runtime_error("bank FIFO store: a staged beat found no pool slot (the admission reserved one)");
       }
+      age_stamp(d, m_staged[d].front().req);
       m_staged[d].pop_front();
     }
   }
@@ -104,7 +126,7 @@ bool BankFifoStore::offer(Request& req, int64_t id) {
   const int axi_id = mc_axi_id_of(req);
   req.arrive = m_env.clk;
   req.id = id;
-  if (!is_wr && m_cfg.sid_gate) {
+  if (!is_wr && m_cfg.sid_gate && !m_cfg.ar_gate) {
     if (axi_id < 0) throw std::runtime_error("bank FIFO store: sid_gate needs the AXI identity in the trace (axi_ids)");
     m_axi[id] = axi_id;
   }
@@ -113,6 +135,8 @@ bool BankFifoStore::offer(Request& req, int64_t id) {
   } else if (!own.enqueue(req)) {
     req.arrive = -1;
     return false;
+  } else {
+    age_stamp(d, req);
   }
   m_last_admitted[d] = req.addr;
   if (m_env.dbg()) std::cout << "[sku] clk " << m_env.clk << " admit " << (is_wr ? "wr" : "rd") << " bank " << m_env.device.get_flat_bank_id(req.addr_vec)
@@ -165,16 +189,20 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
       heads[p] = h;
     }
     // the same-id gate (reads): an older read of the head's AXI id in another bank's queue holds its column
-    if (d == 0 && m_cfg.sid_gate) {
+    if (d == 0 && (m_cfg.sid_gate || m_cfg.ar_gate)) {
       for (int bank = 0; bank < m_env.num_banks; bank++) {
         McHead& h = heads[mc_pair_of(bank, false)];
         if (!h.vld) continue;
-        const int hid = m_axi.at(h.it->id);
+        const int hid = m_cfg.ar_gate ? 0 : m_axi.at(h.it->id);
         for (auto it = buf.begin(); it != buf.end(); ++it) {
           if (it->id >= h.it->id || m_env.device.get_flat_bank_id(it->addr_vec) == bank) continue;
-          if (m_axi.at(it->id) == hid) {
+          if (m_cfg.ar_gate || m_axi.at(it->id) == hid) {
             h.gated = true;
             oldest[mc_pair_of(bank, false)].gated = true;
+            if (m_cfg.ar_hide) {
+              h.vld = false;
+              oldest[mc_pair_of(bank, false)].vld = false;
+            }
             s_sid_gated++;
             break;
           }
@@ -216,6 +244,24 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
         heads[p] = sub;
         done[bank] = true;
       }
+    }
+  }
+  // the age_exceed flag (has_age): the strict head at pool age 0, waited age_thresh - 1 slots there
+  if (m_cfg.has_age) {
+    for (int p = 0; p < 2 * m_env.num_banks; p++) {
+      const McHead& o = oldest[p];
+      const int64_t k = o.vld ? age_key(p & 1, o.it->id) : -1;
+      const bool thr = o.vld && m_age.at(k) == 0;
+      if (!thr || k != m_wait_key[p]) m_wait[p] = 0;
+      else if (m_wait[p] < 255) m_wait[p]++;
+      m_wait_key[p] = thr ? k : -1;
+      const bool aged = thr && m_wait[p] >= m_cfg.age_thresh - 1;
+      const bool starved = m_cfg.starve_thresh == 0 ? aged
+                         : m_cfg.starve_thresh > 0 && thr && m_wait[p] >= m_cfg.starve_thresh - 1;
+      oldest[p].aged = aged;
+      oldest[p].starved = starved;
+      if (heads[p].vld && heads[p].it == o.it) { heads[p].aged = aged; heads[p].starved = starved; }
+      if (aged && heads[p].vld) s_aged_heads++;
     }
   }
 }

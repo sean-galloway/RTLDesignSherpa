@@ -74,7 +74,8 @@ module granite_char_uart_tb_top
     // Scheduler / DFI knobs (pumice TASK-055), granite defaults = the measured form:
     parameter bit HAS_PAGE_POLICY   = 1'b1, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store per-bank cap while the other direction holds entries (0 = off)
-    parameter bit HAS_AGE           = 1'b0, // store age promotion (CSR age_thresh -> aged-first pick); 0 compiles the ages out (pumice TASK-059)
+    parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
+    parameter bit GRANITE_PERF_CNT  = 1'b0, // the controller's PERF_* / PERF_AGE_* counters (mc_perf_counters, mc_age_perf_counters); 0 = the board build, 1 = the perf proxy reads them per cell (MC-058)
     parameter bit HAS_MON           = 1'b0, // Ocelus plane (granite TASK-008); the macro's write-ack sink takes its packets
     parameter bit STORE_MERGE_EN    = 1'b0, // the board SKU (granite_char_harness default since 2026-11-08); this TB carried 1 until MC-045
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
@@ -173,6 +174,7 @@ module granite_char_uart_tb_top
         .BANK_TW           (BANK_TW),
         .BANK_CAP_MIXED    (BANK_CAP_MIXED),
         .HAS_AGE           (HAS_AGE),
+        .GRANITE_PERF_CNT  (GRANITE_PERF_CNT),
         .HAS_MON           (HAS_MON),
         .STORE_MERGE_EN    (STORE_MERGE_EN),
         .PP_TIMEOUT_CLOSE  (PP_TIMEOUT_CLOSE),
