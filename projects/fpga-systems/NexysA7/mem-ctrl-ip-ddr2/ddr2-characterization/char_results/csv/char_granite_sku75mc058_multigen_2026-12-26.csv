@@ -1,0 +1,9 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,incremental_bl8,incremental,8,32000,0,0,1,0,4096000,75.0,1096743,0.0237,140.05,1096743,0.0474,280.10,94.76,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x200000",87.29,23,367
+defaults,row_major_bl8,row_major,8,32000,0,0,1,0,4096000,75.0,807735,0.0237,190.16,807735,0.0474,380.32,52.79,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x800; cell tune: rd_priority wr_burst 32 wr_starve 1024",55.19,23,133
+defaults,col_major_bl8,col_major,8,32000,0,0,1,0,4096000,75.0,1266327,0.0237,121.30,1266327,0.0474,242.59,118.53,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000",98.20,23,543
+defaults,col_major_interleaved_bl8,col_major_interleaved,8,32000,0,0,1,0,4096000,75.0,1028071,0.0237,149.41,1028071,0.0474,298.81,54.85,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000; cell tune: rd_priority wr_burst 32 wr_starve 1024",59.87,23,208
+open_page,incremental_bl8,incremental,8,32000,0,0,1,0,4096000,75.0,1096768,0.0237,140.05,1096768,0.0475,280.10,94.74,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x200000",87.29,23,367
+open_page,row_major_bl8,row_major,8,32000,0,0,1,0,4096000,75.0,848455,0.0237,181.03,848455,0.0474,362.07,72.82,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x800",73.05,23,326
+open_page,col_major_bl8,col_major,8,32000,0,0,1,0,4096000,75.0,1266341,0.0237,121.29,1266341,0.0474,242.59,118.52,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000",98.20,23,543
+open_page,col_major_interleaved_bl8,col_major_interleaved,8,32000,0,0,1,0,4096000,75.0,1026150,0.0237,149.69,1026150,0.0475,299.37,54.56,64000,0,2,"concurrent 1w+2r of 4w+4r built, region 0x2000000; cell tune: rd_priority wr_burst 32 wr_starve 1024",59.79,23,160

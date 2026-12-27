@@ -195,7 +195,10 @@ def _tail_progress(path: str, pos: int) -> int:
 # retirements, of a head not at age 0, of a head at age 0 with 2+ heads there;
 # cycles with 1+ and 2+ heads at age 0; most heads at age 0 in a cycle
 _AGE_COLS = ("ret", "ret_ooo", "ret_none0", "ret_tie", "cyc_any0", "cyc_multi0", "heads0_max",
-             "ret_h2_0", "cyc_h2_0")
+             "ret_h2_0", "cyc_h2_0",
+             # bank-queue depth (PERF_QDEPTH_*): deepest queue per direction, pushes
+             # at or over the depth under test, and that depth
+             "wq_depth_max", "rq_depth_max", "wq_over", "rq_over", "wq_thresh", "rq_thresh")
 
 
 def _rows(dumps: Dict[str, str], cell_re: Optional[str]) -> List[dict]:
@@ -240,6 +243,31 @@ def _compare(rows: List[dict], ref_csv: str) -> None:
         print(f"{r['profile']:<13} {r['cell']:<44} {a:8.1f} -> {b:8.1f}  {pct:+6.2f}%")
 
 
+def _seed_spread(by_seed, out, cols) -> None:
+    """Every row of every seed with its seed, and the per-cell spread of the
+    bandwidth and the mean read latency across the seeds."""
+    with open(out, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["seed"] + cols)
+        w.writeheader()
+        for seed, rows in by_seed.items():
+            w.writerows(dict(r, seed=seed) for r in rows)
+    cells: Dict[tuple, dict] = {}
+    for seed, rows in by_seed.items():
+        for r in rows:
+            cells.setdefault((r["profile"], r["cell"]), {})[seed] = r
+    moved = []
+    for key, per in cells.items():
+        bw = [float(r["union_mbs"] or 0) for r in per.values()]
+        lat = [float(r["rd_lat_mean"] or 0) for r in per.values()]
+        if max(bw) - min(bw) >= 0.005 * max(max(bw), 1e-9) or max(lat) - min(lat) >= 1.0:
+            moved.append((max(bw) - min(bw), key, min(bw), max(bw), min(lat), max(lat)))
+    print(f"wrote {out}: {len(by_seed)} seeds x {len(cells)} cells; {len(moved)} cells move with "
+          f"the seed (bandwidth by 0.5 % or more, or mean read latency by a cycle or more)")
+    for _, key, b0, b1, l0, l1 in sorted(moved, reverse=True)[:20]:
+        print(f"   {key[0]} {key[1]}: bandwidth {b0:.1f} .. {b1:.1f} MB/s, "
+              f"mean read latency {l0:.1f} .. {l1:.1f} cycles")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--profiles", default=",".join(DEFAULT_PROFILES),
@@ -269,6 +297,11 @@ def main() -> int:
     ap.add_argument("--host-clks-per-bit", default="0.25",
                     help="host access spacing in UART clocks/bit (4 = the proxy's UART timing)")
     ap.add_argument("--compare", default="", help="a previous CSV of this script: print deltas")
+    ap.add_argument("--seeds", default="0",
+                    help="comma list of generator seeds (CHAR_SEED). 0 = the suite of record, "
+                         "written to the usual CSV; seed N is written beside it as ..._sN.csv, "
+                         "and with more than one seed a ..._seeds.csv holds every row with its "
+                         "seed plus the per-cell spread")
     ap.add_argument("--status-s", type=float, default=30.0)
     ap.add_argument("--rm-build", action="store_true", help="delete the model when done")
     ap.add_argument("--dram-bl", default="4", choices=("4", "8"),
@@ -341,61 +374,74 @@ def main() -> int:
         return 1
     print(f"     built in {time.monotonic() - t0:.0f}s", flush=True)
 
-    print(f"==== [2/3] running {len(jobs)} jobs", flush=True)
-    dumps = {j[0]: os.path.join(run_dir, f"{j[0]}.json") for j in jobs}
-    results: Dict[str, int] = {}
+    seeds = [int(x, 0) for x in a.seeds.split(",") if x.strip()] or [0]
+    any_bad = False
+    by_seed = {}
+    for seed in seeds:
+        ssfx = f"_s{seed}" if seed else ""
+        seed_dir = os.path.join(run_dir, f"s{seed}") if len(seeds) > 1 or seed else run_dir
+        os.makedirs(seed_dir, exist_ok=True)
+        if len(seeds) > 1 or seed:
+            print(f"==== seed {seed} (CHAR_SEED)", flush=True)
+        print(f"==== [2/3] running {len(jobs)} jobs", flush=True)
+        dumps = {j[0]: os.path.join(seed_dir, f"{j[0]}.json") for j in jobs}
+        results: Dict[str, int] = {}
 
-    def run_job(job):
-        name, prof, cfgs, fams, cells, scale = job
-        env = dict(base, PERF_PREBUILT="1", PERF_JOB=name, PERF_PROFILE=prof,
-                   CHAR_CONFIGS=cfgs, CHAR_FAMILIES=fams, PERF_DUMP=dumps[name],
-                   CHAR_CELLS=cells, PERF_TXN_SCALE=scale)
-        t = time.monotonic()
-        rc = _pytest(env, os.path.join(run_dir, f"{name}.log"))
-        results[name] = rc
-        print(f"   job {name}: {'PASS' if rc == 0 else f'FAIL rc={rc}'} "
-              f"in {time.monotonic() - t:.0f}s", flush=True)
+        def run_job(job):
+            name, prof, cfgs, fams, cells, scale = job
+            env = dict(base, PERF_PREBUILT="1", PERF_JOB=name, PERF_PROFILE=prof, CHAR_SEED=str(seed),
+                       CHAR_CONFIGS=cfgs, CHAR_FAMILIES=fams, PERF_DUMP=dumps[name],
+                       CHAR_CELLS=cells, PERF_TXN_SCALE=scale)
+            t = time.monotonic()
+            rc = _pytest(env, os.path.join(seed_dir, f"{name}.log"))
+            results[name] = rc
+            print(f"   job {name}: {'PASS' if rc == 0 else f'FAIL rc={rc}'} "
+                  f"in {time.monotonic() - t:.0f}s", flush=True)
 
-    pos = 0
-    with ThreadPoolExecutor(max_workers=n_par) as ex:
-        futs = [ex.submit(run_job, j) for j in jobs]
-        last = 0.0
-        while not all(f.done() for f in futs):
-            time.sleep(2)
-            pos = _tail_progress(progress, pos)
-            if time.monotonic() - last >= a.status_s:
-                last = time.monotonic()
-                print(f"   ... {len(results)}/{len(jobs)} jobs done, "
-                      f"+{time.monotonic() - t0:.0f}s", flush=True)
-        for f in futs:
-            f.result()
-    _tail_progress(progress, pos)
+        pos = 0
+        with ThreadPoolExecutor(max_workers=n_par) as ex:
+            futs = [ex.submit(run_job, j) for j in jobs]
+            last = 0.0
+            while not all(f.done() for f in futs):
+                time.sleep(2)
+                pos = _tail_progress(progress, pos)
+                if time.monotonic() - last >= a.status_s:
+                    last = time.monotonic()
+                    print(f"   ... {len(results)}/{len(jobs)} jobs done, "
+                          f"+{time.monotonic() - t0:.0f}s", flush=True)
+            for f in futs:
+                f.result()
+        _tail_progress(progress, pos)
 
-    print("==== [3/3] merging", flush=True)
-    rows = _rows(dumps, a.cells or None)
-    out = os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}.csv")
-    cols = ["profile", "cell", "wr_mbs", "rd_mbs", "union_mbs", "mismatches", "ok",
-            "wr_cycles", "rd_cycles", "job", "rd_lat_mean", "rd_lat_p99", "rd_lat_max",
-            "wr_lat_mean", "wr_lat_p99", "wr_lat_max", "wr_bp_pct"] + [f"age_{k}" for k in _AGE_COLS]
-    with open(out, "w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
-    failed = sorted(j for j, rc in results.items() if rc)
-    bad = [r for r in rows if r["mismatches"] or not r["ok"]]
-    print(f"wrote {out}: {len(rows)} cells, {len(failed)} failed jobs, "
-          f"{len(bad)} cells with mismatches / incomplete, total {time.monotonic() - t0:.0f}s")
-    for j in failed:
-        print(f"   FAILED job {j}: {run_dir}/{j}.log")
-    for r in bad:
-        print(f"   BAD cell {r['profile']} {r['cell']}: mismatches {r['mismatches']} ok {r['ok']}")
-    if a.compare:
-        _compare(rows, a.compare)
+        print("==== [3/3] merging", flush=True)
+        rows = _rows(dumps, a.cells or None)
+        out = os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}{ssfx}.csv")
+        cols = ["profile", "cell", "wr_mbs", "rd_mbs", "union_mbs", "mismatches", "ok",
+                "wr_cycles", "rd_cycles", "job", "rd_lat_mean", "rd_lat_p99", "rd_lat_max",
+                "wr_lat_mean", "wr_lat_p99", "wr_lat_max", "wr_bp_pct"] + [f"age_{k}" for k in _AGE_COLS]
+        with open(out, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=cols)
+            w.writeheader()
+            w.writerows(rows)
+        failed = sorted(j for j, rc in results.items() if rc)
+        bad = [r for r in rows if r["mismatches"] or not r["ok"]]
+        print(f"wrote {out}: {len(rows)} cells, {len(failed)} failed jobs, "
+              f"{len(bad)} cells with mismatches / incomplete, total {time.monotonic() - t0:.0f}s")
+        for j in failed:
+            print(f"   FAILED job {j}: {seed_dir}/{j}.log")
+        for r in bad:
+            print(f"   BAD cell {r['profile']} {r['cell']}: mismatches {r['mismatches']} ok {r['ok']}")
+        if a.compare:
+            _compare(rows, a.compare)
+        any_bad = any_bad or bool(failed or bad)
+        by_seed[seed] = rows
+    if len(seeds) > 1:
+        _seed_spread(by_seed, os.path.join(a.out_dir, f"{a.controller}_char_perf{sfx}_seeds.csv"), cols)
     for d in (build, run_dir):
         _unmark_busy(d)
     if a.rm_build:
         shutil.rmtree(build, ignore_errors=True)
-    return 1 if failed or bad else 0
+    return 1 if any_bad else 0
 
 
 if __name__ == "__main__":

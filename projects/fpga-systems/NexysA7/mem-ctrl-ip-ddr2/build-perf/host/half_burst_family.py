@@ -73,6 +73,14 @@ HALF_BYTES_MIN = 4          # the narrowest half we issue (AXI_SIZE_4)
 IDS_PER_THREAD = 32         # disjoint COUNTER-mode id bases
 
 
+def _slot(t: int, threads: int) -> int:
+    """Thread t's injector: t itself, or the CHAR_SEED permutation
+    (perf_mixed_family.gen_slot), imported here so this module stays
+    importable on its own."""
+    import perf_mixed_family as pmf
+    return pmf.gen_slot(t, threads)
+
+
 def is_half_family(fam: str) -> bool:
     return fam in _SPEC
 
@@ -145,7 +153,7 @@ def programs(fam: str, n_bursts: int, geom, dc, *, burst_bytes: int, threads: in
                         # IDS_PER_THREAD base per thread (see the module doc)
                         id_mode=mode,
                         axi_id=(t if fixed_axis else t * IDS_PER_THREAD) & 0xFF,
-                        axi_size=size, data_mode=True, gen=t, **fields))
+                        axi_size=size, data_mode=True, gen=_slot(t, threads), **fields))
     return out
 
 

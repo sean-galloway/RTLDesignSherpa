@@ -1,0 +1,1428 @@
+{
+ "top": "granite_top_geared",
+ "modules": {
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[1].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[0].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_xddr2_cmd_formatter$granite_top_geared.u_core.u_dfi_plane.u_cmd.g_row2.u_fmt_row2": {
+   "seq": 14.58,
+   "comb": 26.244000000000007,
+   "flops": 40,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_axi_burst_chopper$granite_top_geared.u_core.u_axi_plane.u_wr_split.u_aw_chop": {
+   "seq": 28.7955,
+   "comb": 71.64612000000001,
+   "flops": 79,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_dfi_rd_aligner$granite_top_geared.u_core.u_dfi_plane.u_rd": {
+   "seq": 18.224999999999998,
+   "comb": 28.22688,
+   "flops": 50,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_dfi_wr_serializer$granite_top_geared.u_core.u_dfi_plane.u_wr": {
+   "seq": 12.7575,
+   "comb": 13.530239999999997,
+   "flops": 35,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_dfi_cmd_path$granite_top_geared.u_core.u_dfi_plane.u_cmd": {
+   "seq": 1.458,
+   "comb": 7.654500000000002,
+   "flops": 4,
+   "subs": {
+    "mc_xddr2_cmd_formatter$granite_top_geared.u_core.u_dfi_plane.u_cmd.g_row2.u_fmt_row2": 1,
+    "mc_xddr2_cmd_formatter$granite_top_geared.u_core.u_dfi_plane.u_cmd.g_sub[0].u_fmt": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_dfi_cdc$granite_top_geared.u_core.u_dfi_plane.u_cdc": {
+   "seq": 1127.763,
+   "comb": 1207.3406400000001,
+   "flops": 3094,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_training_shell$granite_top_geared.u_core.u_train_plane.u_shell": {
+   "seq": 143.613,
+   "comb": 52.22556,
+   "flops": 394,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_cmd_release$granite_top_geared.u_core.u_sched_plane.u_cmd_release": {
+   "seq": 396.2115,
+   "comb": 620.84556,
+   "flops": 1087,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_cmd_arb_bank$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick": {
+   "seq": 84.9285,
+   "comb": 631.4452200000002,
+   "flops": 233,
+   "subs": {
+    "mc_row_lane$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick.g_lane2.u_row_lane": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_global_timers$granite_top_geared.u_core.u_sched_plane.u_global_timers": {
+   "seq": 25.8795,
+   "comb": 82.18745999999996,
+   "flops": 71,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timers$granite_top_geared.u_core.u_sched_plane.u_bank_timers": {
+   "seq": 34.6275,
+   "comb": 146.87891999999997,
+   "flops": 95,
+   "subs": {
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[0].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[1].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[2].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[3].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[4].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[5].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[6].u_bt": 1,
+    "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[7].u_bt": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_page_policy$granite_top_geared.u_core.u_sched_plane.g_page_policy.u_page_policy": {
+   "seq": 110.079,
+   "comb": 186.75521999999998,
+   "flops": 302,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_xddr2_refresh_ctrl$granite_top_geared.u_core.u_sched_plane.g_refresh.u_refresh": {
+   "seq": 26.6085,
+   "comb": 37.99548,
+   "flops": 73,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_xddr2_mode_register$granite_top_geared.u_core.u_init_plane.u_mode_reg": {
+   "seq": 12.0285,
+   "comb": 18.531180000000006,
+   "flops": 33,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_xddr2_init_sequencer$granite_top_geared.u_core.u_init_plane.u_init": {
+   "seq": 12.7575,
+   "comb": 61.10478000000001,
+   "flops": 35,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_rq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_wq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_rq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_wq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_rq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_wq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_rq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_wq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_rq": {
+   "seq": 35.3565,
+   "comb": 45.89784,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_wq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_rq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_wq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_rq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_wq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_rq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_wq": {
+   "seq": 35.3565,
+   "comb": 44.104499999999994,
+   "flops": 97,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_xddr2_cmd_formatter$granite_top_geared.u_core.u_dfi_plane.u_cmd.g_sub[0].u_fmt": {
+   "seq": 14.58,
+   "comb": 26.244000000000007,
+   "flops": 40,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring": {
+   "seq": 493.1685,
+   "comb": 789.1716600000001,
+   "flops": 1353,
+   "subs": {},
+   "unknown": {},
+   "sram": 945.3676799999998,
+   "macros": [
+    "128x128"
+   ]
+  },
+  "mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake": {
+   "seq": 860.949,
+   "comb": 990.6089399999998,
+   "flops": 2362,
+   "subs": {
+    "mc_addr_mapper$granite_top_geared.u_core.u_axi_plane.u_rd_intake.g_map.u_addr_mapper": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake": {
+   "seq": 243.486,
+   "comb": 324.31752,
+   "flops": 668,
+   "subs": {
+    "mc_addr_mapper$granite_top_geared.u_core.u_axi_plane.u_wr_intake.g_map.u_addr_mapper": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_axi_burst_chopper$granite_top_geared.u_core.u_axi_plane.u_rd_split": {
+   "seq": 28.7955,
+   "comb": 73.2645,
+   "flops": 79,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_wr_splitter$granite_top_geared.u_core.u_axi_plane.u_wr_split": {
+   "seq": 14.58,
+   "comb": 48.94506,
+   "flops": 40,
+   "subs": {
+    "mc_axi_burst_chopper$granite_top_geared.u_core.u_axi_plane.u_wr_split.u_aw_chop": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_ocelus_plane$granite_top_geared.u_core.u_ocelus_plane": {
+   "seq": 0.0,
+   "comb": 0.0,
+   "flops": 0,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_dfi_2p1_plane$granite_top_geared.u_core.u_dfi_plane": {
+   "seq": 0.0,
+   "comb": 0.61236,
+   "flops": 0,
+   "subs": {
+    "mc_dfi_cdc$granite_top_geared.u_core.u_dfi_plane.u_cdc": 1,
+    "mc_dfi_cmd_path$granite_top_geared.u_core.u_dfi_plane.u_cmd": 1,
+    "mc_dfi_rd_aligner$granite_top_geared.u_core.u_dfi_plane.u_rd": 1,
+    "mc_dfi_wr_serializer$granite_top_geared.u_core.u_dfi_plane.u_wr": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_training_plane$granite_top_geared.u_core.u_train_plane": {
+   "seq": 0.0,
+   "comb": 0.0,
+   "flops": 0,
+   "subs": {
+    "mc_training_shell$granite_top_geared.u_core.u_train_plane.u_shell": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_scheduler_plane$granite_top_geared.u_core.u_sched_plane": {
+   "seq": 3.645,
+   "comb": 4.388579999999999,
+   "flops": 10,
+   "subs": {
+    "mc_bank_timers$granite_top_geared.u_core.u_sched_plane.u_bank_timers": 1,
+    "mc_cmd_arb_bank$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick": 1,
+    "mc_cmd_release$granite_top_geared.u_core.u_sched_plane.u_cmd_release": 1,
+    "mc_global_timers$granite_top_geared.u_core.u_sched_plane.u_global_timers": 1,
+    "mc_page_policy$granite_top_geared.u_core.u_sched_plane.g_page_policy.u_page_policy": 1,
+    "mc_xddr2_refresh_ctrl$granite_top_geared.u_core.u_sched_plane.g_refresh.u_refresh": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_init_plane$granite_top_geared.u_core.u_init_plane": {
+   "seq": 0.0,
+   "comb": 0.0,
+   "flops": 0,
+   "subs": {
+    "mc_xddr2_init_sequencer$granite_top_geared.u_core.u_init_plane.u_init": 1,
+    "mc_xddr2_mode_register$granite_top_geared.u_core.u_init_plane.u_mode_reg": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store": {
+   "seq": 1203.579,
+   "comb": 1701.7047000000005,
+   "flops": 3302,
+   "subs": {
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_wq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_rq": 1,
+    "mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_wq": 1
+   },
+   "unknown": {},
+   "sram": 596.7955199999999,
+   "macros": [
+    "32x128"
+   ]
+  },
+  "mc_axi4_plane$granite_top_geared.u_core.u_axi_plane": {
+   "seq": 0.0,
+   "comb": 0.26244,
+   "flops": 0,
+   "subs": {
+    "mc_axi_burst_chopper$granite_top_geared.u_core.u_axi_plane.u_rd_split": 1,
+    "mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake": 1,
+    "mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring": 1,
+    "mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake": 1,
+    "mc_wr_splitter$granite_top_geared.u_core.u_axi_plane.u_wr_split": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_row_lane$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick.g_lane2.u_row_lane": {
+   "seq": 2.187,
+   "comb": 52.15265999999998,
+   "flops": 6,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[7].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[6].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[5].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_addr_mapper$granite_top_geared.u_core.u_axi_plane.u_rd_intake.g_map.u_addr_mapper": {
+   "seq": 0.0,
+   "comb": 17.875079999999997,
+   "flops": 0,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[4].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[3].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_addr_mapper$granite_top_geared.u_core.u_axi_plane.u_wr_intake.g_map.u_addr_mapper": {
+   "seq": 0.0,
+   "comb": 17.875079999999997,
+   "flops": 0,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "mc_bank_timer$granite_top_geared.u_core.u_sched_plane.u_bank_timers.g_rank[0].g_bank[2].u_bt": {
+   "seq": 21.505499999999998,
+   "comb": 47.73492,
+   "flops": 59,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "granite_core$granite_top_geared.u_core": {
+   "seq": 0.0,
+   "comb": 12.23262,
+   "flops": 0,
+   "subs": {
+    "mc_axi4_plane$granite_top_geared.u_core.u_axi_plane": 1,
+    "mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store": 1,
+    "mc_dfi_2p1_plane$granite_top_geared.u_core.u_dfi_plane": 1,
+    "mc_init_plane$granite_top_geared.u_core.u_init_plane": 1,
+    "mc_ocelus_plane$granite_top_geared.u_core.u_ocelus_plane": 1,
+    "mc_scheduler_plane$granite_top_geared.u_core.u_sched_plane": 1,
+    "mc_training_plane$granite_top_geared.u_core.u_train_plane": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "granite_csr$granite_top_geared.u_csr": {
+   "seq": 301.077,
+   "comb": 523.33452,
+   "flops": 826,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "axi4_dwidth_converter_rd$granite_top_geared.g_conv.u_rd_conv": {
+   "seq": 3298.725,
+   "comb": 6604.3026,
+   "flops": 9050,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv": {
+   "seq": 340.0785,
+   "comb": 566.4767400000001,
+   "flops": 933,
+   "subs": {},
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  },
+  "granite_top_geared": {
+   "seq": 0.0,
+   "comb": 9.9873,
+   "flops": 0,
+   "subs": {
+    "axi4_dwidth_converter_rd$granite_top_geared.g_conv.u_rd_conv": 1,
+    "axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv": 1,
+    "granite_core$granite_top_geared.u_core": 1,
+    "granite_csr$granite_top_geared.u_csr": 1
+   },
+   "unknown": {},
+   "sram": 0.0,
+   "macros": []
+  }
+ },
+ "mems": [
+  {
+   "module": "\\axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv",
+   "name": "\\gen_aw_upsize.wlane_mem",
+   "depth": 16,
+   "width": 19,
+   "bits": 304,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv",
+   "name": "\\b_skid.r_data",
+   "depth": 2,
+   "width": 18,
+   "bits": 36,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv",
+   "name": "\\aw_skid.r_data",
+   "depth": 2,
+   "width": 77,
+   "bits": 154,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_wr$granite_top_geared.g_conv.u_wr_conv",
+   "name": "\\w_skid.r_data",
+   "depth": 2,
+   "width": 162,
+   "bits": 324,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_rd$granite_top_geared.g_conv.u_rd_conv",
+   "name": "\\ar_skid.r_data",
+   "depth": 4,
+   "width": 77,
+   "bits": 308,
+   "rd": 5,
+   "wr": 6,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_rd$granite_top_geared.g_conv.u_rd_conv",
+   "name": "\\gen_rilv.r_in_skid.r_data",
+   "depth": 2,
+   "width": 147,
+   "bits": 294,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\axi4_dwidth_converter_rd$granite_top_geared.g_conv.u_rd_conv",
+   "name": "\\r_skid.r_data",
+   "depth": 2,
+   "width": 166,
+   "bits": 332,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_rd_row",
+   "depth": 16,
+   "width": 13,
+   "bits": 208,
+   "rd": 32,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_sk_data",
+   "depth": 2,
+   "width": 144,
+   "bits": 288,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_sk_blast",
+   "depth": 2,
+   "width": 1,
+   "bits": 2,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_sk_slast",
+   "depth": 2,
+   "width": 1,
+   "bits": 2,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_sk_pos",
+   "depth": 2,
+   "width": 6,
+   "bits": 12,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_sk_mgpos",
+   "depth": 2,
+   "width": 6,
+   "bits": 12,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_wr_last",
+   "depth": 16,
+   "width": 1,
+   "bits": 16,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_wr_pos",
+   "depth": 16,
+   "width": 6,
+   "bits": 96,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\u_wr_drain_q.gen_auto.mem",
+   "depth": 16,
+   "width": 4,
+   "bits": 64,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_wr_row",
+   "depth": 16,
+   "width": 13,
+   "bits": 208,
+   "rd": 32,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_bq_id",
+   "depth": 64,
+   "width": 8,
+   "bits": 512,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_mem",
+   "depth": 32,
+   "width": 128,
+   "bits": 4096,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_strb",
+   "depth": 32,
+   "width": 16,
+   "bits": 512,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_rd_ticket",
+   "depth": 16,
+   "width": 6,
+   "bits": 96,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_wr_col",
+   "depth": 16,
+   "width": 10,
+   "bits": 160,
+   "rd": 24,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_rd_col",
+   "depth": 16,
+   "width": 10,
+   "bits": 160,
+   "rd": 24,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_splitter$granite_top_geared.u_core.u_axi_plane.u_wr_split",
+   "name": "\\g_lead.u_skip_q.gen_auto.mem",
+   "depth": 4,
+   "width": 1,
+   "bits": 4,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_slave_wr.i_b_channel.r_data",
+   "depth": 2,
+   "width": 18,
+   "bits": 36,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_aw_meta_fifo.gen_auto.mem",
+   "depth": 4,
+   "width": 47,
+   "bits": 188,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_slave_wr.i_w_channel.r_data",
+   "depth": 2,
+   "width": 153,
+   "bits": 306,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_slave_wr.i_aw_channel.r_data",
+   "depth": 2,
+   "width": 77,
+   "bits": 154,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_aw_side_fifo.gen_auto.mem",
+   "depth": 6,
+   "width": 2,
+   "bits": 12,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_wr_intake$granite_top_geared.u_core.u_axi_plane.u_wr_intake",
+   "name": "\\u_b_fifo.gen_auto.mem",
+   "depth": 4,
+   "width": 10,
+   "bits": 40,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake",
+   "name": "\\u_slave_rd.i_r_channel.r_data",
+   "depth": 2,
+   "width": 147,
+   "bits": 294,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake",
+   "name": "\\u_ar_side_fifo.gen_auto.mem",
+   "depth": 6,
+   "width": 2,
+   "bits": 12,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake",
+   "name": "\\u_slave_rd.i_ar_channel.r_data",
+   "depth": 2,
+   "width": 77,
+   "bits": 154,
+   "rd": 2,
+   "wr": 3,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_intake$granite_top_geared.u_core.u_axi_plane.u_rd_intake",
+   "name": "\\u_order_fifo.gen_auto.mem",
+   "depth": 72,
+   "width": 26,
+   "bits": 1872,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_src",
+   "depth": 64,
+   "width": 6,
+   "bits": 384,
+   "rd": 97,
+   "wr": 2,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_sk_data",
+   "depth": 2,
+   "width": 128,
+   "bits": 256,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_sk_blast",
+   "depth": 2,
+   "width": 1,
+   "bits": 2,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_sk_resp",
+   "depth": 2,
+   "width": 2,
+   "bits": 4,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\u_issue_q.gen_auto.mem",
+   "depth": 64,
+   "width": 6,
+   "bits": 384,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_mem",
+   "depth": 128,
+   "width": 128,
+   "bits": 16384,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[0].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[1].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[2].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[3].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[4].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[5].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[6].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_wq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_wq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_rq",
+   "name": "\\r_sr",
+   "depth": 4,
+   "width": 5,
+   "bits": 20,
+   "rd": 4,
+   "wr": 5,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_bank_queue$granite_top_geared.u_core.g_fifo_store.u_fifo_store.g_q_fifo.g_q[7].u_rq",
+   "name": "\\r_tail",
+   "depth": 13,
+   "width": 5,
+   "bits": 65,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_cmd_arb_bank$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick",
+   "name": "$auto$memory_bmux2rom.cc:63:execute$40564",
+   "depth": 16,
+   "width": 1,
+   "bits": 16,
+   "rd": 1,
+   "wr": 0,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_cmd_arb_bank$granite_top_geared.u_core.u_sched_plane.g_bank_pick.u_bank_pick",
+   "name": "$auto$memory_bmux2rom.cc:63:execute$40561",
+   "depth": 16,
+   "width": 1,
+   "bits": 16,
+   "rd": 1,
+   "wr": 0,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_cmd_release$granite_top_geared.u_core.u_sched_plane.u_cmd_release",
+   "name": "\\u_cmd_fifo.gen_auto.mem",
+   "depth": 16,
+   "width": 53,
+   "bits": 848,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_dfi_cdc$granite_top_geared.u_core.u_dfi_plane.u_cdc",
+   "name": "\\g_sync.u_rd_fifo.gen_auto.mem",
+   "depth": 4,
+   "width": 131,
+   "bits": 524,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_dfi_cdc$granite_top_geared.u_core.u_dfi_plane.u_cdc",
+   "name": "\\g_sync.u_cmd_fifo.gen_auto.mem",
+   "depth": 4,
+   "width": 52,
+   "bits": 208,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  },
+  {
+   "module": "\\mc_dfi_cdc$granite_top_geared.u_core.u_dfi_plane.u_cdc",
+   "name": "\\g_sync.u_wd_fifo.gen_auto.mem",
+   "depth": 16,
+   "width": 145,
+   "bits": 2320,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": false
+  }
+ ],
+ "macros": [
+  {
+   "module": "\\mc_bank_fifo_store$granite_top_geared.u_core.g_fifo_store.u_fifo_store",
+   "name": "\\r_mem",
+   "depth": 32,
+   "width": 128,
+   "bits": 4096,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true,
+   "um2": 596.7955199999999
+  },
+  {
+   "module": "\\mc_rd_return_ring$granite_top_geared.u_core.u_axi_plane.u_rd_ring",
+   "name": "\\r_mem",
+   "depth": 128,
+   "width": 128,
+   "bits": 16384,
+   "rd": 1,
+   "wr": 1,
+   "sync_rd": true,
+   "um2": 945.3676799999998
+  }
+ ]
+}

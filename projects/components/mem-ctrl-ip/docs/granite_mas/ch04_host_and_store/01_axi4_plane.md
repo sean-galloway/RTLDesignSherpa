@@ -23,13 +23,13 @@
 
 # `mc_axi4_plane` as granite builds it
 
-This section names every block inside granite's host AXI4 plane, down to the leaf modules, with the value granite gives each parameter and whether granite builds the block at all. Everything is read from commit acdf31cdd with the memory-controllers MC-058 change set applied (the documented tree, [Document information](../ch00_front_matter/00_document_info.md)). Paths are relative to `projects/components/mem-ctrl-ip/` unless they start with `rtl/` or `projects/`, in which case they are relative to the repository root. Instance paths are relative to `granite_core` (instance `u_core` in `granite_top_geared`, `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:548`).
+This section names every block inside granite's host AXI4 plane, down to the leaf modules, with the value granite gives each parameter and whether granite builds the block at all. Everything is read from commit acdf31cdd with the memory-controllers MC-058 change set applied (the documented tree, [Document information](../ch00_front_matter/00_document_info.md)). Paths are relative to `projects/components/mem-ctrl-ip/` unless they start with `rtl/` or `projects/`, in which case they are relative to the repository root. Instance paths are relative to `granite_core` (instance `u_core` in `granite_top_geared`, `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:552`).
 
 The common MAS owns the plane's internals: [ch02, `mc_axi4_plane`](../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md) (sections "Child-instance map", "Burst chop, split, and final coalescing", "Read return ring: ordering contract") and [ch03, section "`mc_addr_mapper`"](../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md). This section says what granite builds of it.
 
 ## Purpose in granite
 
-`u_axi_plane` is granite's AXI4 slave. It takes the host AXI4 port at the core width, cuts every host burst into sub-commands of exactly one DRAM burst each, decodes each sub-command's address into {bank, row, column}, and pushes the write and read descriptors to the store (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:491-623`). It passes the write data to the store beat by beat and turns the store's write-done notifications into one B per host burst (`common-ip/rtl/macro/mc_axi4_plane.sv:482-487`, `common-ip/rtl/fub/mc_wr_intake.sv:449-479`).
+`u_axi_plane` is granite's AXI4 slave. It takes the host AXI4 port at the core width, cuts every host burst into sub-commands of exactly one DRAM burst each, decodes each sub-command's address into {bank, row, column}, and pushes the write and read descriptors to the store (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:493-625`). It passes the write data to the store beat by beat and turns the store's write-done notifications into one B per host burst (`common-ip/rtl/macro/mc_axi4_plane.sv:482-487`, `common-ip/rtl/fub/mc_wr_intake.sv:449-479`).
 
 On the read side it holds every read in flight: each admitted read takes a ticket in the read return ring, the DFI read data lands in the ticket's slot, and R leaves in AR order (`common-ip/rtl/fub/mc_rd_return_ring.sv:8-26`). The ring, not the store, bounds the reads in flight; a store read slot is free again the cycle its column issues (`common-ip/rtl/fub/mc_bank_fifo_store.sv:1064`).
 
@@ -37,7 +37,7 @@ Granite builds the lean form of the plane: no snarf path, no intake data FIFOs, 
 
 ## Geometry that sets the plane's widths
 
-The plane's widths come from granite_core's derived parameters. The plane is DFI-word granular: one AXI beat at the core width is one DFI word, so granite passes the AXI data width as the plane's `DRAM_BEAT_WIDTH` (`granite_core.sv:494`, `:496`; `mc_axi4_plane.sv:29-35`).
+The plane's widths come from granite_core's derived parameters. The plane is DFI-word granular: one AXI beat at the core width is one DFI word, so granite passes the AXI data width as the plane's `DRAM_BEAT_WIDTH` (`granite_core.sv:496`, `:498`; `mc_axi4_plane.sv:29-35`).
 
 | Quantity | granite_core expression | granite_core default | Nexys A7 rig, DFI 1:2 | Nexys A7 rig, DFI 1:4 |
 |---|---|---|---|---|
@@ -56,14 +56,14 @@ The rig columns are the values the Nexys A7 granite rig passes down through its 
 
 ## Instance parameters
 
-`u_axi_plane` is instantiated at `granite_core.sv:491-521`. Every parameter granite passes:
+`u_axi_plane` is instantiated at `granite_core.sv:493-523`. Every parameter granite passes:
 
 | Parameter | granite value | granite_core line | Meaning in the plane |
 |---|---|---|---|
 | `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` = 8 | `:481` | AXI ID width (`mc_axi4_plane.sv:25`) |
 | `AXI_ADDR_WIDTH` | `AW` = 32 | `:482` | AXI address width |
 | `AXI_DATA_WIDTH` | `DW` (Table 6.1) | `:483` | Core-side AXI data width |
-| `AXI_USER_WIDTH` | `UW`; 1 in granite_core, 8 from `granite_top_geared` (`granite_top_geared.sv:503`) | `:493` | User width. The intakes drive BUSER and RUSER to 0 (`mc_wr_intake.sv:477`, `mc_rd_intake.sv:655`) |
+| `AXI_USER_WIDTH` | `UW`; 1 in granite_core, 8 from `granite_top_geared` (`granite_top_geared.sv:507`) | `:497` | User width. The intakes drive BUSER and RUSER to 0 (`mc_wr_intake.sv:477`, `mc_rd_intake.sv:655`) |
 | `DRAM_BEAT_WIDTH` | `DW` | `:485` | Only sizes the localparam `DRAM_BURST_BYTES`, which nothing reads (`mc_axi4_plane.sv:93`) |
 | `NUM_RANKS` | 1 | `:486` | Rank count; the rank field is decoded and dropped (`mc_axi4_plane.sv:490`, `:572`) |
 | `NUM_BANKS` | 8 | `:487` | Bank count; bank field width `BKW` = 3 |
@@ -187,7 +187,7 @@ Its children:
 - **`g_wd_fifo.u_wr_data_fifo`**: not built (`WDATA_FIFO_DEPTH = 0`): `wd_*` comes straight from the W skid (`mc_wr_intake.sv:416-437`).
 - **`u_b_fifo`** (`gaxi_fifo_sync`, `DATA_WIDTH = 2 + IW` = 10, `DEPTH = 4`): `{resp, id}` per host burst. A ragged-burst SLVERR takes priority over a `wr_done` in the same cycle, and `wr_done_ready_o` is low while the FIFO is full (memory-controllers BUG-001), so a done is never dropped (`mc_wr_intake.sv:444-479`). The plane ties `wr_done_resp_i` to OKAY (`mc_axi4_plane.sv:507`).
 
-The push to the store is `aw_push_valid_o = meta head valid` and pops the meta FIFO on `aw_push_ready_i` (`mc_wr_intake.sv:390-400`). One B per host burst holds because the store queues a B only for the last sub-command of a host burst (`common-ip/rtl/fub/mc_bank_fifo_store.sv:1571-1577`).
+The push to the store is `aw_push_valid_o = meta head valid` and pops the meta FIFO on `aw_push_ready_i` (`mc_wr_intake.sv:390-400`). One B per host burst holds because the store queues a B only for the last sub-command of a host burst (`common-ip/rtl/fub/mc_bank_fifo_store.sv:1603-1609`).
 
 ## `u_rd_intake`: the read intake
 
@@ -211,7 +211,7 @@ Its children:
 
 - **`u_slave_rd`** (`axi4_slave_rd`, `mc_rd_intake.sv:199-250`): the AXI read slave shell, skids `i_ar_channel` (depth 2) and `i_r_channel` (depth `SKID_DEPTH_R` = 2) (`axi4_slave_rd.sv:112-115`, `:140-143`). The R skid is the only read buffer between the ring and the host, because granite builds no read-data FIFO (`mc_rd_intake.sv:647-652`).
 - **`g_map.u_addr_mapper`** (`mc_addr_mapper`, `mc_rd_intake.sv:293-323`): decodes the AR skid head's address, aligned down to the DRAM burst; the beats before the start are the `skip` count carried in the order word (`mc_rd_intake.sv:279-289`).
-- **`g_snarf`** (no sub-instance): with `HAS_SNARF = 0` and `AR_STAGE_REG = 1` this branch builds the AR stage `r_s_*` (bank, row, column, id, len, skip, qos) as a plain register with `w_hit = 0`. It costs one cycle of AR latency and cuts the address decode off the store's admission cone (`mc_rd_intake.sv:57-62`, `:393-446`). The branch still drives `snarf_probe_*` from the stage (`mc_rd_intake.sv:412-418`); the FIFO store ignores them (`mc_bank_fifo_store.sv:1589-1592`).
+- **`g_snarf`** (no sub-instance): with `HAS_SNARF = 0` and `AR_STAGE_REG = 1` this branch builds the AR stage `r_s_*` (bank, row, column, id, len, skip, qos) as a plain register with `w_hit = 0`. It costs one cycle of AR latency and cuts the address decode off the store's admission cone (`mc_rd_intake.sv:57-62`, `:393-446`). The branch still drives `snarf_probe_*` from the stage (`mc_rd_intake.sv:412-418`); the FIFO store ignores them (`mc_bank_fifo_store.sv:1621-1624`).
 - **`u_ar_side_fifo`** (`gaxi_fifo_sync`, `DATA_WIDTH = 2`, `DEPTH = SKID_DEPTH_AR + AR_FIFO_DEPTH` = 6): `{agg, last}` across the AR skid (`mc_rd_intake.sv:472-496`).
 - **`u_order_fifo`** (`gaxi_fifo_sync`, `DATA_WIDTH = ORD_W = 3 + 16 + IW` = 27, `DEPTH = ORDER_FIFO_DEPTH`): `{agg, last, source, skip, len, id}` per admitted read, in AR order (`mc_rd_intake.sv:379`, `:506-510`, `:528-540`). With `RD_PER_ID = 0` granite uses it (`g_ord_fifo`, `mc_rd_intake.sv:550-555`).
 - **`g_rd_fifo.u_rd_data_fifo`**: not built (`RD_FIFO_DEPTH = 0`).
@@ -255,18 +255,18 @@ Its contents:
 
 ## The B path
 
-There is no separate B block. The store releases one `wr_done` per host burst, in AW order, from its B release queue (`mc_bank_fifo_store.sv:408-419`, `:1577-1580`). `u_wr_intake.u_b_fifo` takes it when it has room and presents it on the B skid `u_slave_wr.i_b_channel` to the host (`mc_wr_intake.sv:459-479`). With `NARROW_EN = 0` B passes the host edge as wires (`mc_axi4_plane.sv:317-318`).
+There is no separate B block. The store releases one `wr_done` per host burst, in AW order, from its B release queue (`mc_bank_fifo_store.sv:408-419`, `:1609-1612`). `u_wr_intake.u_b_fifo` takes it when it has room and presents it on the B skid `u_slave_wr.i_b_channel` to the host (`mc_wr_intake.sv:459-479`). With `NARROW_EN = 0` B passes the host edge as wires (`mc_axi4_plane.sv:317-318`).
 
 ## Ports between the plane and the store
 
-The plane talks to the store only. It has no port to the scheduler: the scheduler commits and issues against the store, and the store forwards the read ticket to the ring (`granite_core.sv:571-614`, `:810-815`).
+The plane talks to the store only. It has no port to the scheduler: the scheduler commits and issues against the store, and the store forwards the read ticket to the ring (`granite_core.sv:573-616`, `:812-817`).
 
 | Group | Direction | Signals | Contract |
 |---|---|---|---|
-| Write descriptor | plane to store | `aw_push_valid/ready`, `aw_push_bank/row/col/id/qos/agg/last` | One per write sub-command (one DRAM burst), AW order. The FIFO store ignores `qos` and `agg` (`mc_bank_fifo_store.sv:1589-1592`) |
+| Write descriptor | plane to store | `aw_push_valid/ready`, `aw_push_bank/row/col/id/qos/agg/last` | One per write sub-command (one DRAM burst), AW order. The FIFO store ignores `qos` and `agg` (`mc_bank_fifo_store.sv:1621-1624`) |
 | Write data | plane to store | `wd_valid/ready`, `wd_data/strb/last` | One beat per AXI beat at `DW`, in AW order (AXI4 W is not interleaved) |
 | Write done | store to plane | `wr_done_valid/ready`, `wr_done_id` | One per host burst, AW order; ready is the intake's B FIFO room |
-| Snarf | both | `snarf_probe_*`, `snarf_hit`, `snarf_accept`, `snarf_rd_*` | Dead in granite: the store ties `snarf_hit_o` and `snarf_rd_*` to 0 (`mc_bank_fifo_store.sv:1564-1567`) |
+| Snarf | both | `snarf_probe_*`, `snarf_hit`, `snarf_accept`, `snarf_rd_*` | Dead in granite: the store ties `snarf_hit_o` and `snarf_rd_*` to 0 (`mc_bank_fifo_store.sv:1596-1599`) |
 | Read descriptor | plane to store | `ar_push_valid/ready`, `ar_push_bank/row/col/id/qos` | One per read sub-command, AR order |
 | Ring allocation | plane to store | `rt_alloc_ready`, `rt_alloc_ticket` | The ring's room and tail ticket; the store folds `rt_alloc_ready` into `ar_push_ready` and keeps the ticket with the read (`mc_bank_fifo_store.sv:960-961`) |
 | Store insert ready | store to plane | `rd_cam_ins_ready` | Qualifies the ring allocation (`mc_axi4_plane.sv:666`) |
@@ -279,16 +279,16 @@ The plane talks to the store only. It has no port to the scheduler: the schedule
 
 | Group | Peer | Signals | Notes |
 |---|---|---|---|
-| Host AXI4 | `granite_core` ports (from `granite_top_geared`) | `s_axi_aw*`, `s_axi_w*`, `s_axi_b*`, `s_axi_ar*`, `s_axi_r*` | Core width `DW`; the top's width gearing is chapter 4 (`granite_core.sv:527-570`) |
-| DFI read return | `u_dfi_plane` (`mc_dfi_2p1_plane`) | `rd_dfi_ret_valid/ready/data/resp/last` | Read beats in issue order at `DW` (`granite_core.sv:615-619`, `:1379-1381`) |
-| Busy | none | `busy_o` | Left open (`granite_core.sv:620`) |
-| Debug taps | `u_ocelus_plane` | `dbg_aw_ragged_o`, `dbg_ret_orphan_o` | Ragged-AW and ring-orphan events; pruned when `HAS_MON = 0` (`granite_core.sv:621-622`, `:1536-1538`) |
+| Host AXI4 | `granite_core` ports (from `granite_top_geared`) | `s_axi_aw*`, `s_axi_w*`, `s_axi_b*`, `s_axi_ar*`, `s_axi_r*` | Core width `DW`; the top's width gearing is chapter 4 (`granite_core.sv:529-572`) |
+| DFI read return | `u_dfi_plane` (`mc_dfi_2p1_plane`) | `rd_dfi_ret_valid/ready/data/resp/last` | Read beats in issue order at `DW` (`granite_core.sv:617-621`, `:1381-1383`) |
+| Busy | none | `busy_o` | Left open (`granite_core.sv:622`) |
+| Debug taps | `u_ocelus_plane` | `dbg_aw_ragged_o`, `dbg_ret_orphan_o` | Ragged-AW and ring-orphan events; pruned when `HAS_MON = 0` (`granite_core.sv:623-624`, `:1541-1543`) |
 
 : Table 6.8: The plane's other connections in granite
 
 ## CSR inputs the plane consumes
 
-The plane reads three runtime configuration inputs, all from the `ADDR_MAP` register (offset 0x04C) of `granite_csr`, and hands them to both address mappers (`granite_top_geared.sv:573-575`; `mc_axi4_plane.sv:98-100`, `:458-460`, `:544-546`).
+The plane reads three runtime configuration inputs, all from the `ADDR_MAP` register (offset 0x04C) of `granite_csr`, and hands them to both address mappers (`granite_top_geared.sv:577-579`; `mc_axi4_plane.sv:98-100`, `:458-460`, `:544-546`).
 
 | Input | CSR field | Reset | Effect |
 |---|---|---|---|

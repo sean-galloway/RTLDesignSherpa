@@ -219,13 +219,27 @@ def check_mc_clk_hz(drv, claimed: int, tol: float = 0.10) -> float:
     return got
 
 
+# The seed axis (memory-controllers MC-058, the Micro Architect 2026-12-26).
+# CHAR_SEED 0 (the default) is the suite as it has always run: every number on
+# record. CHAR_SEED N != 0 gives every scenario a different, still
+# reproducible, LFSR / hash stream, so a result can be checked against the
+# generators' one realisation per cell. Sim and board read the same variable.
+CHAR_SEED = int(os.environ.get("CHAR_SEED", "0") or "0", 0)
+if CHAR_SEED:
+    print(f"[char] CHAR_SEED={CHAR_SEED}: every scenario seed is re-derived", file=sys.stderr, flush=True)
+
+
 def _stable_seed(name: str) -> int:
     """Deterministic 32-bit seed from a scenario name (FNV-1a). Python's
     built-in hash() is per-process randomized, which would make runs
-    non-reproducible; this keeps the LFSR/hash pattern stable across runs."""
+    non-reproducible; this keeps the LFSR/hash pattern stable across runs.
+    CHAR_SEED != 0 folds the run's seed in (four more FNV rounds)."""
     h = 0x811C_9DC5
     for ch in name.encode():
         h = ((h ^ ch) * 0x0100_0193) & 0xFFFF_FFFF
+    if CHAR_SEED:
+        for ch in (CHAR_SEED & 0xFFFF_FFFF).to_bytes(4, "little"):
+            h = ((h ^ ch) * 0x0100_0193) & 0xFFFF_FFFF
     return h or 0x1EAF_F00D          # never all-zero (LFSR/seed guard)
 
 # Access-pattern families.
@@ -1740,7 +1754,7 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
         diag: Dict[str, object] = {}
         r = pmf.measure(drv, dc, _pm_shim, geom, n_gen=n_gen, blen=blen, txn=txn, gap=gap,
                         clk_mhz=clk_mhz, hist_mean=lambda h, t: 0.0, diag=diag, host_diag=None,
-                        timeout_s=max(timeout_s, 60.0), place_seed=sc.place_seed)
+                        timeout_s=max(timeout_s, 60.0), place_seed=sc.place_seed or CHAR_SEED)
         notes.append(f"mixed: {n_gen} writers + {n_gen} readers from one GO, union "
                      f"{r['mixed_bw_mb_s']} MB/s over {r['mixed_cycles']} cycles; layout {r['layout']}")
         if not r["prepass_ok"]:
@@ -1764,9 +1778,9 @@ def measure_window(drv: DDR2CharDriver, sc: Scenario, *,
                           n_wr_gen=n_gen, n_rd_gen=n_gen, notes=tuple(notes))
 
     progs = pmf.family_programs(sc.family, n_gen, geom, dc, blen=blen, txn=txn, gap=gap,
-                                place_seed=sc.place_seed)
-    if sc.place_seed:
-        notes.append(f"place_seed {sc.place_seed}: starts "
+                                place_seed=sc.place_seed or CHAR_SEED)
+    if sc.place_seed or CHAR_SEED:
+        notes.append(f"place_seed {sc.place_seed or CHAR_SEED}: starts "
                      + " ".join(f"{p['start_addr']:#x}" for p in progs))
     assert progs is not None, f"{sc.family} is not a window family"
     for p in progs:
@@ -2314,9 +2328,9 @@ def measure_concurrent(drv: DDR2CharDriver, sc: Scenario, *,
 
     # ---- timed concurrent window -----------------------------------------
     for w in range(n_wr):
-        drv.program_wr_engine(gen=w, **_prog(w))
+        drv.program_wr_engine(gen=pmf.gen_slot(w, n_wr), **_prog(w))
     for r in range(n_rd):
-        drv.program_rd_engine(gen=r, **_prog(n_wr + r))
+        drv.program_rd_engine(gen=pmf.gen_slot(r, n_rd), **_prog(n_wr + r))
     drv.clear_stats()
     # Bracket the whole concurrent window -- see the rd_stats note below for
     # why this cannot be attributed per direction.

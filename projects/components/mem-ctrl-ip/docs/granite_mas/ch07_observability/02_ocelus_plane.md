@@ -80,7 +80,7 @@ window (GCO:7-23).
 
 ## Instance, build switch and parameters
 
-The instance is `granite_core.u_ocelus_plane` (GC:1498-1590). It is always
+The instance is `granite_core.u_ocelus_plane` (GC:1503-1595). It is always
 instantiated, but everything inside sits under
 `generate if (HAS_MON) begin : g_mon` (OP:165). With `HAS_MON` 0, `g_no_mon`
 ties every output to 0 and `m_axil_bready` to 1, and nothing else is built
@@ -88,22 +88,22 @@ ties every output to 0 and `m_axil_bready` to 1, and nothing else is built
 
 | Parameter | Value in granite | Default in granite | Source |
 |---|---|---|---|
-| `HAS_MON` | `HAS_MON` | 0 (GC, GT) | GC:1499, GC:120, GT:65 |
-| `AXI_ID_WIDTH` | `IW` | 8 | GC:1500 |
-| `AXI_ADDR_WIDTH` | `AW` | 32 | GC:1501 |
-| `MON_ADDR_WIDTH` | 32 | - | GC:1502 |
-| `ACLK_MHZ` | `MON_ACLK_MHZ` | 100 (rig: `FPGA_CLK_HZ / 1e6`, CH:720) | GC:1503, GC:121 |
-| `UNIT_ID` | `MON_UNIT_ID` | `8'h20` | GC:1504, GC:122 |
-| `AGENT_RD` | `MON_AGENT_RD` | `16'h0010` | GC:1505, GC:123 |
-| `AGENT_WR` | `MON_AGENT_WR` | `16'h0011` | GC:1506, GC:124 |
-| `AGENT_CORE` | `MON_AGENT_CORE` | `16'h0012` | GC:1507, GC:125 |
+| `HAS_MON` | `HAS_MON` | 0 (GC, GT) | GC:1504, GC:120, GT:65 |
+| `AXI_ID_WIDTH` | `IW` | 8 | GC:1505 |
+| `AXI_ADDR_WIDTH` | `AW` | 32 | GC:1506 |
+| `MON_ADDR_WIDTH` | 32 | - | GC:1507 |
+| `ACLK_MHZ` | `MON_ACLK_MHZ` | 100 (rig: `FPGA_CLK_HZ / 1e6`, CH:720) | GC:1508, GC:121 |
+| `UNIT_ID` | `MON_UNIT_ID` | `8'h20` | GC:1509, GC:122 |
+| `AGENT_RD` | `MON_AGENT_RD` | `16'h0010` | GC:1510, GC:123 |
+| `AGENT_WR` | `MON_AGENT_WR` | `16'h0011` | GC:1511, GC:124 |
+| `AGENT_CORE` | `MON_AGENT_CORE` | `16'h0012` | GC:1512, GC:125 |
 | `MAX_TRANSACTIONS` | not passed, plane default 8 | 8 | OP:66 |
 | `REF_BACKLOG_MAX` | not passed, plane default `4'd8` | 8 | OP:67 |
 
 : Table 13.1: Parameters of `u_ocelus_plane`
 
 The top passes `HAS_MON`, `MON_ACLK_MHZ` and the four IDs to the core
-(GT:528-533).
+(GT:532-537).
 
 ### Which builds turn it on
 
@@ -130,7 +130,7 @@ registers.
 
 | Instance path | Module | File | Built in granite |
 |---|---|---|---|
-| `u_ocelus_plane` | `mc_ocelus_plane` | OP | Always instantiated (GC:1498) |
+| `u_ocelus_plane` | `mc_ocelus_plane` | OP | Always instantiated (GC:1503) |
 | `u_ocelus_plane.g_mon` | event register stage, timeout map | OP | `HAS_MON` = 1 (OP:165-243) |
 | `g_mon.u_rd_mon` | `axi_monitor_lite`, `IS_READ` 1 | AML | `HAS_MON` = 1 (OP:254-309) |
 | `g_mon.u_rd_mon.u_tick` | `counter_freq_invariant` | `rtl/common/counter_freq_invariant.sv` | Yes (AML:197-212) |
@@ -198,7 +198,7 @@ It has no performance, debug or ID-filter packets (AML:25-36).
 
 : Table 13.4: Port-monitor taps
 
-The taps are the core's own `s_axi_*` signals (GC:1511-1532), after
+The taps are the core's own `s_axi_*` signals (GC:1516-1537), after
 `granite_top_geared`'s width gearing. They are not the top's host port.
 
 Both monitors use `CFI_MIN_FREQ_MHZ` = `CFI_MAX_FREQ_MHZ` = `ACLK_MHZ`
@@ -218,28 +218,28 @@ events one by one (ML:54-56, ML:183).
 
 | Code | Event | Class | granite tap | Source |
 |---|---|---|---|---|
-| 0x00 | `CAL_ERR` | Error | `cal_err_o` (training plane) | GC:1533, ML:167 |
-| 0x01 | `ZQ_OVERDUE` | Error | `zq_overdue_o` (training plane) | GC:1534, ML:168 |
-| 0x02 | `REF_BACKLOG` | Error | `w_ev_ref_pending` reaching 8 (scheduler `dbg_ref_pending_o`) | GC:1535, GC:1257, ML:169 |
-| 0x03 | `AW_RAGGED` | Error | `w_ev_aw_ragged` (AXI plane `dbg_aw_ragged_o`) | GC:1536, GC:621, ML:170 |
-| 0x04 | `RD_BEAT_LOST` | Error | `w_ev_rd_beat_lost` (DFI plane) | GC:1537, GC:1385, ML:171 |
-| 0x05 | `RET_ORPHAN` | Error | `w_ev_ret_orphan` (AXI plane `dbg_ret_orphan_o`) | GC:1538, GC:622, ML:172 |
+| 0x00 | `CAL_ERR` | Error | `cal_err_o` (training plane) | GC:1538, ML:167 |
+| 0x01 | `ZQ_OVERDUE` | Error | `zq_overdue_o` (training plane) | GC:1539, ML:168 |
+| 0x02 | `REF_BACKLOG` | Error | `w_ev_ref_pending` reaching 8 (scheduler `dbg_ref_pending_o`) | GC:1540, GC:1259, ML:169 |
+| 0x03 | `AW_RAGGED` | Error | `w_ev_aw_ragged` (AXI plane `dbg_aw_ragged_o`) | GC:1541, GC:623, ML:170 |
+| 0x04 | `RD_BEAT_LOST` | Error | `w_ev_rd_beat_lost` (DFI plane) | GC:1542, GC:1387, ML:171 |
+| 0x05 | `RET_ORPHAN` | Error | `w_ev_ret_orphan` (AXI plane `dbg_ret_orphan_o`) | GC:1543, GC:624, ML:172 |
 | 0x06 | `DROPPED` | Error | internal drop counter | ML:240-243 |
-| 0x08 | `INIT_DONE` | Debug | `init_done_o` rising | GC:1539, ML:173 |
-| 0x09 | `INIT_STATE` | Debug | `w_ev_init_state` changed | GC:1540, ML:174 |
-| 0x0A | `DIR_FLIP` | Debug | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` | GC:1541-1544, GC:1253-1256, ML:175 |
-| 0x0B | `REFRESH` | Debug | `w_ev_accept` with a REF or REFpb op | GC:1545-1546, GC:1250, GC:1252, ML:176 |
-| 0x0C | `ZQ` | Debug | `w_ev_accept` with a ZQCS or ZQCL op | GC:1545-1546, ML:177 |
-| 0x0D | `PAGE_TO_PRE` | Debug | `w_ev_to_pre`, a page-timeout PRE | GC:1547, GC:1258, ML:178 |
-| 0x0E | `STORE_FULL` | Debug | `aw_push_valid && !aw_push_ready`, `ar_push_valid && !ar_push_ready` | GC:1548-1549, ML:179 |
-| 0x0F | `RING_FULL` | Debug | `!rt_alloc_ready` | GC:1550, ML:180 |
+| 0x08 | `INIT_DONE` | Debug | `init_done_o` rising | GC:1544, ML:173 |
+| 0x09 | `INIT_STATE` | Debug | `w_ev_init_state` changed | GC:1545, ML:174 |
+| 0x0A | `DIR_FLIP` | Debug | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` | GC:1546-1549, GC:1255-1258, ML:175 |
+| 0x0B | `REFRESH` | Debug | `w_ev_accept` with a REF or REFpb op | GC:1550-1551, GC:1252, GC:1254, ML:176 |
+| 0x0C | `ZQ` | Debug | `w_ev_accept` with a ZQCS or ZQCL op | GC:1550-1551, ML:177 |
+| 0x0D | `PAGE_TO_PRE` | Debug | `w_ev_to_pre`, a page-timeout PRE | GC:1552, GC:1260, ML:178 |
+| 0x0E | `STORE_FULL` | Debug | `aw_push_valid && !aw_push_ready`, `ar_push_valid && !ar_push_ready` | GC:1553-1554, ML:179 |
+| 0x0F | `RING_FULL` | Debug | `!rt_alloc_ready` | GC:1555, ML:180 |
 
 : Table 13.5: Internal events and their granite taps
 
 The event codes are `mc_event_e` (PKG:320-336). The `ZQ` event never fires in
 granite. granite's ZQ goes through the maintenance channel as an MRW to MR10
 (`OP_MRS`), not as a ZQCS or ZQCL op (section 10.4), so
-`is_zq_op` never matches (PKG:466-468).
+`is_zq_op` never matches (PKG:478-480).
 
 ### `u_arb`, the monitor-bus arbiter
 
@@ -290,10 +290,10 @@ and completion, threshold and debug packets go to the trace window.
 
 ## `mon_irq_o`
 
-`mon_irq_o` is the group's `irq_out` (OP:467, GC:1582). It pulses once for
+`mon_irq_o` is the group's `irq_out` (OP:467, GC:1587). It pulses once for
 each whole error record whose three write responses have all returned. So
 when software sees a pulse, the record is already in memory
-(GCO:15-19). `MON_ERR_STATUS.REC_COUNT` counts the same records (GT:440).
+(GCO:15-19). `MON_ERR_STATUS.REC_COUNT` counts the same records (GT:444).
 `mon_irq_o` leaves `granite_top_geared` as a top-level output (GT:140) and is
 not routed to any CSR. With `HAS_MON` 0 it is 0 (OP:534).
 
@@ -301,13 +301,13 @@ not routed to any CSR. With `HAS_MON` 0 it is 0 (OP:534).
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clock, reset | `aclk`, `aresetn` | core | GC:1509-1510 |
-| AXI taps | `tap_ar*`, `tap_r*`, `tap_aw*`, `tap_w*`, `tap_b*` | core `s_axi_*` | GC:1511-1532 |
-| Event taps | `ev_*_i`, Table 13.5 | training, scheduler, AXI, DFI planes, store, ring | GC:1533-1550 |
-| Configuration | `cfg_*` from `mon_cfg_i` (`mc_mon_cfg_t`) | top, `MON_*` CSRs | GC:1551-1570, PKG:340-361, GT:375-396 |
-| Packet writer | `m_axil_aw*`, `m_axil_w*`, `m_axil_b*` -> `m_axil_mon_*` | top output, memory | GC:1571-1581, GT:141-151 |
-| Interrupt | `irq_o` -> `mon_irq_o` | top output | GC:1582, GT:140 |
-| Status | `err_rec_count`, `rd_/wr_error_count`, `rd_/wr_compl_count`, `core_error_count`, `dropped_count` -> `mon_stat_o` (`mc_mon_stat_t`) | top, `MON_*` status CSRs | GC:1583-1589, PKG:363-371, GT:440-446 |
+| Clock, reset | `aclk`, `aresetn` | core | GC:1514-1515 |
+| AXI taps | `tap_ar*`, `tap_r*`, `tap_aw*`, `tap_w*`, `tap_b*` | core `s_axi_*` | GC:1516-1537 |
+| Event taps | `ev_*_i`, Table 13.5 | training, scheduler, AXI, DFI planes, store, ring | GC:1538-1555 |
+| Configuration | `cfg_*` from `mon_cfg_i` (`mc_mon_cfg_t`) | top, `MON_*` CSRs | GC:1556-1575, PKG:340-361, GT:375-396 |
+| Packet writer | `m_axil_aw*`, `m_axil_w*`, `m_axil_b*` -> `m_axil_mon_*` | top output, memory | GC:1576-1586, GT:141-151 |
+| Interrupt | `irq_o` -> `mon_irq_o` | top output | GC:1587, GT:140 |
+| Status | `err_rec_count`, `rd_/wr_error_count`, `rd_/wr_compl_count`, `core_error_count`, `dropped_count` -> `mon_stat_o` (`mc_mon_stat_t`) | top, `MON_*` status CSRs | GC:1588-1594, PKG:363-371, GT:444-450 |
 
 : Table 13.7: Ocelus plane interfaces
 
@@ -318,7 +318,7 @@ not routed to any CSR. With `HAS_MON` 0 it is 0 (OP:534).
 
 The `MON_*` block starts at 0x200. The top copies every field into
 `mc_mon_cfg_t` (GT:375-396) and returns `mc_mon_stat_t` into the status
-registers (GT:440-446).
+registers (GT:444-450).
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
@@ -342,11 +342,11 @@ registers (GT:440-446).
 | `MON_ERR_LIMIT_ADDR` | 0x21C | `VAL` | 31:0 | 0 | error window limit | RDL:989, GT:394 |
 | `MON_WATERMARK` | 0x220 | `FLUSH` | 15:0 | 8 | trace flush, beats | RDL:994, GT:392 |
 | `MON_WATERMARK` | 0x220 | `ERR_FLUSH` | 31:16 | 3 | error flush, beats | RDL:995, GT:395 |
-| `MON_ERR_STATUS` | 0x224 | `REC_COUNT` | 15:0 | hw | error records landed (wraps) | RDL:1002, GT:440 |
-| `MON_ERR_STATUS` | 0x224 | `DROPPED` | 31:16 | hw | events lost at the sources (saturating) | RDL:1003, GT:441 |
-| `MON_RD_STATS` | 0x228 | `ERRORS`, `COMPLETIONS` | 15:0, 31:16 | hw | read monitor error + timeout, completion packets | RDL:1008-1009, GT:442-443 |
-| `MON_WR_STATS` | 0x22C | `ERRORS`, `COMPLETIONS` | 15:0, 31:16 | hw | write monitor counts | RDL:1014-1015, GT:444-445 |
-| `MON_CORE_STATS` | 0x230 | `ERRORS` | 15:0 | hw | `mc_monlite` error packets | RDL:1020, GT:446 |
+| `MON_ERR_STATUS` | 0x224 | `REC_COUNT` | 15:0 | hw | error records landed (wraps) | RDL:1002, GT:444 |
+| `MON_ERR_STATUS` | 0x224 | `DROPPED` | 31:16 | hw | events lost at the sources (saturating) | RDL:1003, GT:445 |
+| `MON_RD_STATS` | 0x228 | `ERRORS`, `COMPLETIONS` | 15:0, 31:16 | hw | read monitor error + timeout, completion packets | RDL:1008-1009, GT:446-447 |
+| `MON_WR_STATS` | 0x22C | `ERRORS`, `COMPLETIONS` | 15:0, 31:16 | hw | write monitor counts | RDL:1014-1015, GT:448-449 |
+| `MON_CORE_STATS` | 0x230 | `ERRORS` | 15:0 | hw | `mc_monlite` error packets | RDL:1020, GT:450 |
 
 : Table 13.8: The `MON_*` CSR fields
 

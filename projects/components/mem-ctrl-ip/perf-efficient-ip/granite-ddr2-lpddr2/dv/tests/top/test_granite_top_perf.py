@@ -181,7 +181,8 @@ async def cocotb_test_granite_top_perf(dut):
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(dut.u_core.g_perf.u_perf)
     probe.start()
-    age = AgePerfProbe(dut.aclk, dut.u_core.g_fifo_store.u_fifo_store, dut.u_core.perf_snap_i)
+    age = AgePerfProbe(dut.aclk, dut.u_core.g_fifo_store.u_fifo_store, dut.u_core.perf_snap_i,
+                       dut.u_core.perf_qd_wr_thresh_i, dut.u_core.perf_qd_rd_thresh_i)
 
     async def age_window(what, got):
         """PERF_AGE_* against the probe's shadow of the same snap."""

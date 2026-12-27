@@ -58,21 +58,21 @@ demand ACT or PRE to a different bank (SP:1883-1892, AB:83-115).
 
 granite builds the BANK_PICK pick core, `mc_cmd_arb_bank`. `SCHED_CORE`
 defaults to `MC_SCHED_BANK_PICK` (GC:48), granite_top_geared does not
-override it (GT:500-547), and the plane elaborates `g_bank_pick`
+override it (GT:504-551), and the plane elaborates `g_bank_pick`
 (SP:1511-1679). The FR-FCFS core `mc_cmd_arb_frfcfs` is not built. The pick
 reads the per-bank head records `{head, head2}` for each direction from
-`mc_bank_fifo_store` (GC:1183-1184, GC:1197-1198). The FIFO store requires
-BANK_PICK and refuses to elaborate otherwise (GC:749-751).
+`mc_bank_fifo_store` (GC:1185-1186, GC:1199-1200). The FIFO store requires
+BANK_PICK and refuses to elaborate otherwise (GC:751-753).
 
 The row lane (DUAL_ISSUE) is built: `DUAL_ISSUE = 1` (GC:80). It runs only
 when the effective enable `w_dual_en` is true. That needs the build, the CSR
 `SCHED_POLICY.dual_issue`, DDR2 memtype, a `row_phase` different from both
-`rd_phase` and `wr_phase`, and one column command per DFI word (GC:426-429).
+`rd_phase` and `wr_phase`, and one column command per DFI word (GC:428-431).
 Inside the core the lane fires only beside a main-lane column (AB:2083-2092).
 
 The plane runs in external-init mode. `HAS_INIT_SEQUENCER = 0` and
-`HAS_MODE_REGISTER = 0` (GC:1075-1076). `u_init_plane` owns the JEDEC init
-sequence and injects its commands through `init_cmd_*_i` (GC:1160-1164).
+`HAS_MODE_REGISTER = 0` (GC:1077-1078). `u_init_plane` owns the JEDEC init
+sequence and injects its commands through `init_cmd_*_i` (GC:1162-1166).
 The plane passes them straight to the core (SP:761-774). `init_done_i` gates
 all demand (AB:1975-1976).
 
@@ -82,7 +82,7 @@ each cycle, in this order (AB:1758-1817):
 1. Init commands, while `init_done_i` is low (AB:1764-1777).
 2. Refresh: the drain PREs that close open banks, then REF once every bank
    is ACT-ready (AB:1778-1800). granite builds REFab only (section 8.3.6).
-3. ZQCS, which is not built (`HAS_ZQ = 0`, GC:1072, so the AB:1801 branch is
+3. ZQCS, which is not built (`HAS_ZQ = 0`, GC:1074, so the AB:1801 branch is
    constant false).
 4. Generic maintenance from the training plane (LPDDR2 ZQ MRW and the DQ
    calibration MRR): the drain PREs first (AB:1804-1809), then the command
@@ -95,50 +95,50 @@ override nor a demand command fires (AB:2065-2081).
 
 ## Instance parameters
 
-The plane is instantiated as `u_sched_plane` at GC:1052-1263. The full
-instance path from the top is `u_core.u_sched_plane` (GT:548). Table 8.1
+The plane is instantiated as `u_sched_plane` at GC:1054-1265. The full
+instance path from the top is `u_core.u_sched_plane` (GT:552). Table 8.1
 lists every parameter granite_core passes. Table 8.2 lists every parameter
 that granite leaves at the plane's default. The values are granite's build
 defaults; granite_top_geared passes through only the geometry and the
-granite_core knobs it names (GT:500-547).
+granite_core knobs it names (GT:504-551).
 
 | Parameter | granite value | Source (GC line) | Meaning |
 |---|---|---|---|
-| `HAS_PAGE_POLICY` | 1 | GC:1053 (GC:95) | Build `mc_page_policy` (SP:861-916) |
-| `PP_TIMEOUT_CLOSE` | 1 | GC:1054 (GC:108) | Page policy idle-timeout close built (SP:867) |
-| `PP_TELEMETRY` | 0 | GC:1055 | Page-policy stat counters not built; granite wires no `*_STATS` CSRs |
-| `BANK_TW` | 5 | GC:1056 (GC:109) | Per-bank timer width; a CSR value above 31 arms the out-of-range guard (SP:963) |
-| `BANK_EVT_REG` | 1 | GC:1057 (GC:110) | Bank timer counters load one register after the fire strobe (SP:964) |
-| `HAS_STALL_STATS` | 0 | GC:1058 | The core's eight stall counters read 0 (AB:2808-2825) |
-| `NUM_RANKS` | 1 | GC:1059 (GC:31) | One rank |
-| `NUM_BANKS` | 8 | GC:1060 (GC:32) | Eight banks, 16 pairs |
-| `ROW_WIDTH` | 14 | GC:1061 (GC:33) | Row address width |
-| `COL_WIDTH` | 10 | GC:1062 (GC:34) | Column address width |
-| `AXI_ID_WIDTH` | 8 (`IW`) | GC:1063 (GC:29, GC:162) | AXI ID width (streak cap only; not built) |
-| `NUM_ENTRIES` | 16 | GC:1064 (GC:39, GP:33 `GRANITE_SEAM_N`) | Store slots per direction; sets the commit / issue slot width |
-| `AGE_WIDTH` | 16 | GC:1065 (GC:42) | Passed; not read by the BANK_PICK path |
-| `CMD_DELAY` | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS` when `CMD_DELAY` is 0 (the default) | GC:1066 (GC:321, GC:41) | Command release delay, pick to DFI, so a write's data leads its command. 13 at the DV default geometry (`DFI_RATE` 2, BL8, beat = device width, so `BURST_WORDS` 4, GC:152-154) |
-| `FAST_RD_RELEASE` | 1 | GC:1067 (GP:69) | Build the zero-delay release while no write is in the line |
-| `FAST_REARM_SPAN` | 1 | GC:1068 (GC:49, GP:74) | Build the span re-arm of the fast release |
-| `DIR_OWNS_ROWS` | 1 | GC:1069 (GP:118) | The direction holding the bus may close the other direction's row until the batch cap (AB:222-245, AB:945-948) |
-| `DIR_HOLD_IDLE` | 8 | GC:1070 (GP:119) | Direction register holds up to 8 idle cycles while it has a queued head (AB:1321-1324) |
-| `HAS_RD_PRIO` | 1 | GC:1071 (GP:125) | Build the read-priority direction mode; selected at run time by `SCHED_POLICY.dir_mode` (AB:2346-2375) |
-| `HAS_ZQ` | 0 | GC:1072 | No ZQCS port; the tZQCS counter never loads (AB:866-879) |
-| `HAS_INIT_SEQUENCER` | 0 | GC:1075 | External init: pass-through from `u_init_plane` (SP:761-774) |
-| `HAS_MODE_REGISTER` | 0 | GC:1076 | No MR shadow here; `cl_o`, `cwl_o`, `bl_o` read 0 (SP:801-805) |
-| `MAINT_EXTRA_WIDTH` | 1 | GC:1077 | One sideband bit with a maintenance command (the MRR flag, GC:1233, GC:1244) |
-| `CLOSE_ON_DRAIN` | 1 | GC:1078 | Exact close-on-drain auto-precharge (AB:80-81, AB:2211) |
-| `BANK_AP_SIBLING_HOLD` | 1 (`GRANITE_AP_SIBLING_HOLD`) | GC:1079 (GP:133) | Close-page AP withheld while a same-row entry is live behind the column in either direction (AB:187-194) |
-| `DUAL_ISSUE` | 1 | GC:1080 (GC:80) | Row lane built |
-| `SCHED_CORE` | `MC_SCHED_BANK_PICK` (1) | GC:1081 (GC:48, `common-ip/rtl/includes/mc_common_pkg.sv:137`) | BANK_PICK pick core |
-| `HAS_CMD_HISTORY` | 0 | GC:1082 | No command-history scoreboard |
-| `REF_HAS_POSTPONE` | 0 | GC:1083 | Refresh postpone credit not built (strict) |
-| `REF_HAS_PULLIN` | 0 | GC:1084 | Refresh pull-in credit not built |
-| `REF_HAS_REFPB` | 0 | GC:1085 | REFab only |
-| `REF_HAS_DRAIN_BURST` | 0 | GC:1086 | No refresh drain-burst counter |
-| `GATED_ROW` | 0 (`STORE_BACKEND == 2`, and `STORE_BACKEND` is 1) | GC:1087 (GC:61) | Records' `gated` bit not read |
-| `LANE_AGED` | 0 | GC:1088 (GC:98-102) | The row lane's tie-break ignores the store's age (MC-058; section "Order across bank queues") |
-| `PRE_COURTESY_AGED` | 0 | GC:1089 (GC:103-107) | An aged candidate does not lift the precharge courtesy (MC-058) |
+| `HAS_PAGE_POLICY` | 1 | GC:1055 (GC:95) | Build `mc_page_policy` (SP:861-916) |
+| `PP_TIMEOUT_CLOSE` | 1 | GC:1056 (GC:108) | Page policy idle-timeout close built (SP:867) |
+| `PP_TELEMETRY` | 0 | GC:1057 | Page-policy stat counters not built; granite wires no `*_STATS` CSRs |
+| `BANK_TW` | 5 | GC:1058 (GC:109) | Per-bank timer width; a CSR value above 31 arms the out-of-range guard (SP:963) |
+| `BANK_EVT_REG` | 1 | GC:1059 (GC:110) | Bank timer counters load one register after the fire strobe (SP:964) |
+| `HAS_STALL_STATS` | 0 | GC:1060 | The core's eight stall counters read 0 (AB:2808-2825) |
+| `NUM_RANKS` | 1 | GC:1061 (GC:31) | One rank |
+| `NUM_BANKS` | 8 | GC:1062 (GC:32) | Eight banks, 16 pairs |
+| `ROW_WIDTH` | 14 | GC:1063 (GC:33) | Row address width |
+| `COL_WIDTH` | 10 | GC:1064 (GC:34) | Column address width |
+| `AXI_ID_WIDTH` | 8 (`IW`) | GC:1065 (GC:29, GC:162) | AXI ID width (streak cap only; not built) |
+| `NUM_ENTRIES` | 16 | GC:1066 (GC:39, GP:33 `GRANITE_SEAM_N`) | Store slots per direction; sets the commit / issue slot width |
+| `AGE_WIDTH` | 16 | GC:1067 (GC:42) | Passed; not read by the BANK_PICK path |
+| `CMD_DELAY` | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS` when `CMD_DELAY` is 0 (the default) | GC:1068 (GC:323, GC:41) | Command release delay, pick to DFI, so a write's data leads its command. 13 at the DV default geometry (`DFI_RATE` 2, BL8, beat = device width, so `BURST_WORDS` 4, GC:152-154) |
+| `FAST_RD_RELEASE` | 1 | GC:1069 (GP:69) | Build the zero-delay release while no write is in the line |
+| `FAST_REARM_SPAN` | 1 | GC:1070 (GC:49, GP:74) | Build the span re-arm of the fast release |
+| `DIR_OWNS_ROWS` | 1 | GC:1071 (GP:118) | The direction holding the bus may close the other direction's row until the batch cap (AB:222-245, AB:945-948) |
+| `DIR_HOLD_IDLE` | 8 | GC:1072 (GP:119) | Direction register holds up to 8 idle cycles while it has a queued head (AB:1321-1324) |
+| `HAS_RD_PRIO` | 1 | GC:1073 (GP:125) | Build the read-priority direction mode; selected at run time by `SCHED_POLICY.dir_mode` (AB:2346-2375) |
+| `HAS_ZQ` | 0 | GC:1074 | No ZQCS port; the tZQCS counter never loads (AB:866-879) |
+| `HAS_INIT_SEQUENCER` | 0 | GC:1077 | External init: pass-through from `u_init_plane` (SP:761-774) |
+| `HAS_MODE_REGISTER` | 0 | GC:1078 | No MR shadow here; `cl_o`, `cwl_o`, `bl_o` read 0 (SP:801-805) |
+| `MAINT_EXTRA_WIDTH` | 1 | GC:1079 | One sideband bit with a maintenance command (the MRR flag, GC:1235, GC:1246) |
+| `CLOSE_ON_DRAIN` | 1 | GC:1080 | Exact close-on-drain auto-precharge (AB:80-81, AB:2211) |
+| `BANK_AP_SIBLING_HOLD` | 1 (`GRANITE_AP_SIBLING_HOLD`) | GC:1081 (GP:133) | Close-page AP withheld while a same-row entry is live behind the column in either direction (AB:187-194) |
+| `DUAL_ISSUE` | 1 | GC:1082 (GC:80) | Row lane built |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` (1) | GC:1083 (GC:48, `common-ip/rtl/includes/mc_common_pkg.sv:137`) | BANK_PICK pick core |
+| `HAS_CMD_HISTORY` | 0 | GC:1084 | No command-history scoreboard |
+| `REF_HAS_POSTPONE` | 0 | GC:1085 | Refresh postpone credit not built (strict) |
+| `REF_HAS_PULLIN` | 0 | GC:1086 | Refresh pull-in credit not built |
+| `REF_HAS_REFPB` | 0 | GC:1087 | REFab only |
+| `REF_HAS_DRAIN_BURST` | 0 | GC:1088 | No refresh drain-burst counter |
+| `GATED_ROW` | 0 (`STORE_BACKEND == 2`, and `STORE_BACKEND` is 1) | GC:1089 (GC:61) | Records' `gated` bit not read |
+| `LANE_AGED` | 0 | GC:1090 (GC:98-102) | The row lane's tie-break ignores the store's age (MC-058; section "Order across bank queues") |
+| `PRE_COURTESY_AGED` | 0 | GC:1091 (GC:103-107) | An aged candidate does not lift the precharge courtesy (MC-058) |
 
 : Table 8.1: Parameters granite_core passes to `u_sched_plane`
 
@@ -242,7 +242,7 @@ AB:2180), `g_ovr_now` (AB:1910-1918), `g_rd_prio` (AB:2346), `g_no_dir_adapt`
 (AB:2475), `g_no_rec_lock` (AB:2656) and `g_no_stall_stats` (AB:2825).
 
 Inputs from CSRs (through the plane): `page_policy_i`, `dual_issue_en_i`
-(already gated by GC:426-429), the page policy's outputs, the timing CSRs
+(already gated by GC:428-431), the page policy's outputs, the timing CSRs
 `t_rfc_i`, `t_ccd_i`, `t_rcd_i`, `t_rp_i`, `t_wr_i`, `t_rtp_i` and
 `ref_trfc_pb_i`, `sched_wr_batch_max_i` as `dir_batch_max_i`, and
 `sched_rd_prio_en_i`, `sched_wr_starve_i` and `sched_wr_burst_i`
@@ -269,7 +269,7 @@ direction. This is the bank core's measured choice
 `w_dual = DUAL_ISSUE && dual_issue_en_i` (AB:1055). The PRE rides only in
 the direction that holds the bus (`ride_wr_i = r_dir`, AB:2117). CSR inputs:
 `SCHED_POLICY.dual_issue` together with the `DFI_PHASE` and memtype gate in
-granite_core (GC:426-429, GT:612-613).
+granite_core (GC:428-431, GT:616-617).
 
 ### `mc_bank_timers` and `mc_bank_timer`
 
@@ -311,7 +311,7 @@ The BANK_PICK core uses `tfaw_ok`, `trrd_ok`, `twtr_ok` and `trtw_ok`
 it is in the BANK_PICK branch's unused list (SP:1672). The core enforces
 tCCD with its own forward counter (section 8.5). CSR inputs: `t_faw_i`,
 `t_rrd_i`, `t_wtr_i`, `t_rtw_i` and `t_ccd_i` (SP:1021-1025). The four L/S
-pair inputs are tied to 0 by granite_core (GC:1130-1133).
+pair inputs are tied to 0 by granite_core (GC:1132-1135).
 
 ### `mc_xddr2_refresh_ctrl`
 
@@ -323,18 +323,18 @@ refresh is pending the request to the core stays high
 
 Instance: `g_refresh.u_refresh` (SP:810-848). Parameters: `NUM_BANKS` 8 and
 `HAS_POSTPONE`, `HAS_PULLIN`, `HAS_REFPB` and `HAS_DRAIN_BURST` all 0
-(GC:1083-1086). Branches built: `g_refpb_off`, `g_post_off`, `g_pull_off`,
+(GC:1085-1088). Branches built: `g_refpb_off`, `g_post_off`, `g_pull_off`,
 `g_grant_early_off`, `g_drain_off`, `g_rotor_off` and `g_idle_off`. So
 granite has REFab only, a strict request (no postpone under demand), no
 pull-in, and no drain-burst window: `refresh_drain_active_o` is constant 0
 (mc_xddr2_refresh_ctrl.sv:134-345).
 
 CSR inputs: `t_refi_i` (`TIMINGS_RFC_REFI.tREFI`) and `refi_reload_i` (a
-top-level pin, GT:137, GT:590). The `refresh_burst_i` input
-(`PHY_TIMING.refresh_burst`, GT:592) is unused under `g_drain_off`
+top-level pin, GT:137, GT:594). The `refresh_burst_i` input
+(`PHY_TIMING.refresh_burst`, GT:596) is unused under `g_drain_off`
 (mc_xddr2_refresh_ctrl.sv:265-271). `ref_trefi_pb_i` is tied 0 at the top
-(GT:595). `ref_postpone_i`, `ref_pullin_i` and `ref_mode_i` are tied 0 by
-granite_core (GC:1138-1140).
+(GT:599). `ref_postpone_i`, `ref_pullin_i` and `ref_mode_i` are tied 0 by
+granite_core (GC:1140-1142).
 
 ### `mc_page_policy`
 
@@ -363,8 +363,8 @@ Instance: `g_page_policy.u_page_policy` (SP:863-916). Parameters:
 (mc_page_policy.sv:59). It watches the fire-side command stream
 (`a_cmd_valid && a_cmd_ready`) and the row lane (SP:885-896). CSR inputs:
 `policy_mode_i` = `PAGE_POLICY_CFG.policy_mode` and `tr_init_i` =
-`PAGE_TIMEOUT_CFG.tr_init` (GT:555-556). Its `stat_*` outputs read 0 and
-are left open (GC:1109-1116).
+`PAGE_TIMEOUT_CFG.tr_init` (GT:559-560). Its `stat_*` outputs read 0 and
+are left open (GC:1111-1118).
 
 ### `mc_cmd_release` and its FIFO
 
@@ -395,9 +395,9 @@ flop array with a combinational read (`rtl/amba/gaxi/gaxi_fifo_sync.sv:27-30`,
 `rtl/amba/gaxi/gaxi_fifo_sync.sv:193-210`). Inside it are two `counter_bin`
 pointers and one `fifo_control`.
 
-CSR inputs: `fast_rd_en_i` and `fast_rearm_span_i` are tied 1 (GC:1096-1097).
+CSR inputs: `fast_rd_en_i` and `fast_rearm_span_i` are tied 1 (GC:1098-1099).
 The scan reads all the timing CSRs (SP:1935-1941). `t_rfc_pb_i` and
-`t_zqcs_i` are 0 in granite (GT:596, GC:1262).
+`t_zqcs_i` are 0 in granite (GT:600, GC:1264).
 
 ### Children granite does not build
 
@@ -407,7 +407,7 @@ The scan reads all the timing CSRs (SP:1935-1941). `t_rfc_pb_i` and
   granite.
 - `mc_row_hit_track` (SP:610): FR-FCFS only (SP:607).
 - `mc_xddr2_init_sequencer` (SP:721) and `mc_xddr2_mode_register` (SP:779):
-  granite's init is in `u_init_plane` (GC:1073-1076).
+  granite's init is in `u_init_plane` (GC:1075-1078).
 - `mc_sched_blk_mask` (SP:1481): needs `HAS_STREAK_CAP`.
 - `mc_cmd_history_checker` (SP:1973): needs `HAS_CMD_HISTORY` and
   `CMD_HISTORY_EN`.
@@ -424,8 +424,8 @@ its head record, or its `head2` record in the one cycle after that pair's
 column fired (AB:647-648). With `CAM_LOOKUP` '0 there is no lookup-lane
 override (AB:636, AB:657). The record's `hit` is classified by the store
 against the scheduler's registered row image, so it is one cycle stale
-(AB:672-676, `common-ip/rtl/fub/mc_bank_fifo_store.sv:1464`,
-`common-ip/rtl/fub/mc_bank_fifo_store.sv:1498`). The command's row and
+(AB:672-676, `common-ip/rtl/fub/mc_bank_fifo_store.sv:1496`,
+`common-ip/rtl/fub/mc_bank_fifo_store.sv:1530`). The command's row and
 column are looked up by the record's slot from the store's slot fields, not
 read from the record (AB:430-439, AB:2233-2240).
 
@@ -500,7 +500,7 @@ age, and each head record carries `age_exceed`
   rotor decides; with none, the round-robin is plain.
 
 The age is the tie-break only. Two parameters, both new with MC-058 and
-both 0 in granite (GC:98-107, passed at GC:1088-1089; SP:200-204,
+both 0 in granite (GC:98-107, passed at GC:1090-1091; SP:200-204,
 SP:1538-1539; AB:353-369), keep it out of the two places where it cost
 bandwidth in the A/B:
 
@@ -545,7 +545,7 @@ state (AB:2484-2544) checks these conditions in order:
 The cap is `dir_batch_max_i` in symmetric mode. In read-priority mode there
 is no cap on reads and `wr_burst_i` caps writes (AB:2756-2762). granite
 drives `dir_batch_max_i` from the build constant `DIR_BATCH_MAX` = 255
-(GT:77, GT:565, GP:60).
+(GT:77, GT:569, GP:60).
 
 `DIR_HOLD_IDLE = 8` keeps the bus with a direction that has a queued head,
 for up to 8 cycles without a command of its own (AB:1303-1324, AB:2546-2553).
@@ -601,7 +601,7 @@ also exports the column the fire stage holds this cycle, as coordinates:
 `wr_commit_cand_o` or `rd_issue_cand_o`, `cand_bank_o` and `cand_second_o`.
 These come from registers, so the store's merge search never waits on the
 fire (AB:464-477, AB:2259-2262). granite_core wires all of these to the FIFO
-store (GC:1185-1188, GC:1205-1211).
+store (GC:1187-1190, GC:1207-1213).
 
 ### Next-op hint and short-hop speculation
 
@@ -615,12 +615,12 @@ row lane's fire raises its own hint when the main lane raised none
 
 ## JEDEC timing enforcement
 
-granite_core drives every plane timing input through a mux (GC:323-346).
+granite_core drives every plane timing input through a mux (GC:325-348).
 With `FIXED_TIMINGS = 0` (the default, GC:141) the input is the CSR. With
 `FIXED_TIMINGS = 1` it is the `T_*` constant, and both AP-path tRPs take
-`T_RP` (GC:331-332). The tCCD the plane sees is floored to `BURST_WORDS`
-(GC:345-346). The tRTW the core sees is floored at the top to
-`t_rddata_en + ceil(DRAM_BL / DFI_RATE) - t_phy_wrlat` (GT:489-497).
+`T_RP` (GC:333-334). The tCCD the plane sees is floored to `BURST_WORDS`
+(GC:347-348). The tRTW the core sees is floored at the top to
+`t_rddata_en + ceil(DRAM_BL / DFI_RATE) - t_phy_wrlat` (GT:493-501).
 
 | Constraint | Enforced by | Where | CSR (FIXED_TIMINGS = 0) | Constant (FIXED_TIMINGS = 1) |
 |---|---|---|---|---|
@@ -634,8 +634,8 @@ With `FIXED_TIMINGS = 0` (the default, GC:141) the input is the CSR. With
 | tFAW | `mc_global_timers` four-slot window gates the ACT fire (`tfaw_ok`) | mc_global_timers.sv:7-11, mc_global_timers.sv:281, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tFAW` (RDL:219) | `T_FAW` = 4 |
 | tRRD | `mc_global_timers` counter gates the ACT fire (`trrd_ok`) | mc_global_timers.sv:27-28, mc_global_timers.sv:284-285, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD` (RDL:218) | `T_RRD` = 2 |
 | tWTR | `mc_global_timers` counter (`twtr_ok`) plus the core's one-cycle write-fire history gate a read column | mc_global_timers.sv:287, AB:2000 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR` (RDL:220) | `T_WTR` = 4 |
-| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, floored at the top (RDL:243, GT:495-497) | `T_RTW` = 20 |
-| tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1672 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, floored to `BURST_WORDS` (RDL:221, GC:346) | `T_CCD` = 1, floored |
+| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, floored at the top (RDL:243, GT:499-501) | `T_RTW` = 20 |
+| tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1672 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, floored to `BURST_WORDS` (RDL:221, GC:348) | `T_CCD` = 1, floored |
 | tREFI | `mc_xddr2_refresh_ctrl` countdown, reloaded with tREFI - 1 | mc_xddr2_refresh_ctrl.sv:150-205 | `TIMINGS_RFC_REFI.tREFI` (RDL:210) | `T_REFI` = 585 |
 | tRFC | The core's 16-bit `r_rfc_cnt`, loaded at the REF grant. While it runs it blocks demand to the refreshed banks, and REF is held until it is idle | AB:828-865, AB:1731 | `TIMINGS_RFC_REFI.tRFC` (RDL:209) | `T_RFC` = 11 |
 
@@ -651,35 +651,35 @@ part at the 75 MHz board clock (GC:132-140).
 ## CSR inputs the plane consumes
 
 Table 8.6 lists every CSR field that reaches `u_sched_plane`, its effect in
-granite and its reset value (RDL). Wiring is at GT:553-613 and, where a
+granite and its reset value (RDL). Wiring is at GT:557-617 and, where a
 field is gated or tied, in granite_core. The timing CSRs are in Table 8.5.
 
 | Field | Plane port | Effect in granite | Reset |
 |---|---|---|---|
 | `PAGE_POLICY_CFG.policy_mode` | `page_mode_i` | Page-policy mode, Table 8.4 | 4, hybrid (RDL:759) |
 | `PAGE_TIMEOUT_CFG.tr_init` | `page_tr_init_i` | Idle MC cycles before the timeout PRE in modes 3 and 4; 0 disables it | 2 (RDL:777) |
-| `REFRESH_TUNING.page_policy_or` | `page_policy_i` (decoded at GT:480-487) | 1 = OPEN, 2 = CLOSE, otherwise OPEN. Read by the AP rule when the runtime policy is off (AB:2210) | 0 (RDL:413) |
-| `SCHED_POLICY.dual_issue` | `dual_issue_en_i` (as `w_dual_en`, GC:426-429) | Row-lane enable | 1 (RDL:672) |
-| `DFI_PHASE.row_phase`, `rd_phase`, `wr_phase` | (gate in GC:426-429) | The lane runs only with `row_phase` off both column phases | 0, 0, 0 (RDL:285-308): lane inert at reset |
+| `REFRESH_TUNING.page_policy_or` | `page_policy_i` (decoded at GT:484-491) | 1 = OPEN, 2 = CLOSE, otherwise OPEN. Read by the AP rule when the runtime policy is off (AB:2210) | 0 (RDL:413) |
+| `SCHED_POLICY.dual_issue` | `dual_issue_en_i` (as `w_dual_en`, GC:428-431) | Row-lane enable | 1 (RDL:672) |
+| `DFI_PHASE.row_phase`, `rd_phase`, `wr_phase` | (gate in GC:428-431) | The lane runs only with `row_phase` off both column phases | 0, 0, 0 (RDL:285-308): lane inert at reset |
 | `PHY_TIMING.memtype` | `memtype_i` | Gates the lane (DDR2 only) | 0, DDR2 (RDL:334) |
 | `SCHED_POLICY.dir_mode` | `sched_rd_prio_en_i` | 0 = symmetric direction register, 1 = read priority | 0 (RDL:684) |
 | `SCHED_DIR_RP.wr_starve` | `sched_wr_starve_i` | Read-priority mode: write-starvation bound, cycles (0 = never) | 512 (RDL:815) |
 | `SCHED_DIR_RP.wr_burst` | `sched_wr_burst_i` | Read-priority mode: write hold cap, columns (0 = none) | 128 (RDL:822) |
-| `SCHED_WR_WM.wr_batch_max` | `sched_wr_batch_max_i` | Symmetric-mode batch cap. The field is read-only; the plane gets the build constant `DIR_BATCH_MAX` (GT:565) | 255 (RDL:746) |
+| `SCHED_WR_WM.wr_batch_max` | `sched_wr_batch_max_i` | Symmetric-mode batch cap. The field is read-only; the plane gets the build constant `DIR_BATCH_MAX` (GT:569) | 255 (RDL:746) |
 | `SCHED_WR_WM.wr_high_wm`, `wr_low_wm` | `sched_wr_high_wm_i`, `sched_wr_low_wm_i` | Inert: FR-FCFS only (SP:1669-1670) | 2, 1 (RDL:730-735) |
 | `SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`, `access_pref`, `qos_en` | `sched_order_mode_i` .. `sched_qos_en_i` | Inert: FR-FCFS only (SP:1669-1671) | all 0 (RDL:640-667) |
 | `PHY_TIMING.refresh_burst` | `refresh_burst_i` | Inert: `REF_HAS_DRAIN_BURST = 0` (mc_xddr2_refresh_ctrl.sv:265-271) | 1 (RDL:336) |
-| `TIMINGS_CL_CWL_WR.tRFCpb` | (not wired; `ref_trfc_pb_i` tied 0, GT:596) | None | 70 (RDL:232) |
+| `TIMINGS_CL_CWL_WR.tRFCpb` | (not wired; `ref_trfc_pb_i` tied 0, GT:600) | None | 70 (RDL:232) |
 | `INIT_TIMING0/1.*`, `MR0..MR3.VAL` | `t_*_wait_i`, `mr*_i` | Unread by the plane: `HAS_INIT_SEQUENCER = 0` (SP:771-773). `u_init_plane` reads them | RDL:484-496, RDL:356-383 |
 
 : Table 8.6: CSR fields that reach the scheduler plane
 
 `SCHED_POLICY.age_thresh` (RDL:678-679, reset 4) goes to the store, not to
-the plane (GC:816). The store turns it into each record's `age_exceed`,
+the plane (GC:818). The store turns it into each record's `age_exceed`,
 which the core reads as its tie-break inside a class (section "Order across
 bank queues"). The plane's non-CSR control inputs are tied in
-granite_core: `fast_rd_en_i` and `fast_rearm_span_i` to 1 (GC:1096-1097),
-the external page-policy and refresh pass-throughs to 0 (GC:1165-1172),
-`zq_req_i` and `t_zqcs_i` to 0 (GC:1260-1262), and `rd_sch_pend_i` to 0
-(GC:1179). The maintenance port comes from `u_train_plane`: `maint_busy_i`
-is `cal_busy` and `maint_hold_i` is `zq_busy_o` (GC:1238-1246).
+granite_core: `fast_rd_en_i` and `fast_rearm_span_i` to 1 (GC:1098-1099),
+the external page-policy and refresh pass-throughs to 0 (GC:1167-1174),
+`zq_req_i` and `t_zqcs_i` to 0 (GC:1262-1264), and `rd_sch_pend_i` to 0
+(GC:1181). The maintenance port comes from `u_train_plane`: `maint_busy_i`
+is `cal_busy` and `maint_hold_i` is `zq_busy_o` (GC:1240-1248).

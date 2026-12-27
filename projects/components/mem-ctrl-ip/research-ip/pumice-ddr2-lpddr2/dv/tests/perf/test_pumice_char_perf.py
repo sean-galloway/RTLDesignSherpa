@@ -273,13 +273,28 @@ class _AgeStat:
 
     def start(self) -> None:
         if self.on:
+            if "PERF_QDEPTH_CFG" in self.regs.registers:
+                self.regs.write("PERF_QDEPTH_CFG",
+                                wr_thresh=int(os.environ.get("PERF_QD_WR", "8"), 0),
+                                rd_thresh=int(os.environ.get("PERF_QD_RD", "8"), 0))
             self.regs.write("PERF_CTRL", snap=1)
 
     def take(self) -> dict:
         if not self.on:
             return {}
         self.regs.write("PERF_CTRL", snap=1)
-        return {k: int(self.regs.field(reg, "VAL")) for k, reg in self._REGS.items()}
+        out = {k: int(self.regs.field(reg, "VAL")) for k, reg in self._REGS.items()}
+        # bank-queue depth (PERF_QDEPTH_*, 2026-12-26), when the build has it:
+        # the deepest queue per direction and the pushes at or over the depth
+        # under test (PERF_QDEPTH_CFG, reset 8 / 8; PERF_QD_WR / PERF_QD_RD set it)
+        if "PERF_QDEPTH_WR_MAX" in self.regs.registers:
+            out["wq_depth_max"] = int(self.regs.field("PERF_QDEPTH_WR_MAX", "VAL"))
+            out["rq_depth_max"] = int(self.regs.field("PERF_QDEPTH_RD_MAX", "VAL"))
+            out["wq_over"] = int(self.regs.field("PERF_QDEPTH_WR_OVER", "VAL"))
+            out["rq_over"] = int(self.regs.field("PERF_QDEPTH_RD_OVER", "VAL"))
+            out["wq_thresh"] = int(self.regs.field("PERF_QDEPTH_CFG", "wr_thresh"))
+            out["rq_thresh"] = int(self.regs.field("PERF_QDEPTH_CFG", "rd_thresh"))
+        return out
 
 
 class _IdTrace:
@@ -588,6 +603,8 @@ def test_pumice_char_perf(request):
         "PERF_ID_TRACE": os.environ.get("PERF_ID_TRACE", "0"),
         "PERF_CMD_TRACE": os.environ.get("PERF_CMD_TRACE", "0"),
         "PERF_AGE_STAT": os.environ.get("PERF_AGE_STAT", "1"),
+        "PERF_QD_WR": os.environ.get("PERF_QD_WR", "8"),
+        "PERF_QD_RD": os.environ.get("PERF_QD_RD", "8"),
         "PERF_AGG": os.environ.get("PERF_AGG", ""),
         "PERF_CONTROLLER": _CTRL,
         # fixed seeds: nothing in a cell may depend on the run (see module doc)
@@ -596,6 +613,8 @@ def test_pumice_char_perf(request):
         "CHAR_FAMILIES": os.environ.get("CHAR_FAMILIES", ""),
         "CHAR_THREADS": os.environ.get("CHAR_THREADS", ""),
         "CHAR_CELLS": os.environ.get("CHAR_CELLS", ""),
+        # the generators' seed axis (pumice_char.CHAR_SEED); 0 = the suite of record
+        "CHAR_SEED": os.environ.get("CHAR_SEED", "0"),
         "TEST_TREFI": os.environ.get("TEST_TREFI", "585"),
         # the profile path's ControllerConfig re-programs the read-path pair and
         # the JEDEC derivation from these (as the proxy pins them)

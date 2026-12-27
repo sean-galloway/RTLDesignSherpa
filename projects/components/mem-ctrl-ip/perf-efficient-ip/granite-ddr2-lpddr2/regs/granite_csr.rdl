@@ -1223,6 +1223,37 @@ addrmap granite_csr {
         field { sw = r; hw = w; desc = "Cycles with one or more second records at age 0"; } VAL[31:0];
     } PERF_AGE_CYC_H2_0 @ 0x370;
 
+    reg {
+        name = "PERF_QDEPTH_CFG";
+        desc = "Bank-queue depth under test, per direction. PERF_QDEPTH_WR_OVER / RD_OVER count the pushes into a queue that already holds this many entries or more: the pushes a queue of this depth would have refused. Measurement only; it changes no behaviour.";
+        field { sw = rw; hw = r; desc = "Write bank-queue depth under test"; } wr_thresh[7:0] = 8'd8;
+        field { sw = rw; hw = r; desc = "Read bank-queue depth under test";  } rd_thresh[15:8] = 8'd8;
+    } PERF_QDEPTH_CFG @ 0x374;
+
+    reg {
+        name = "PERF_QDEPTH_WR_MAX";
+        desc = "The deepest any write bank queue got in the window. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Entries in the deepest write bank queue"; } VAL[7:0];
+    } PERF_QDEPTH_WR_MAX @ 0x378;
+
+    reg {
+        name = "PERF_QDEPTH_RD_MAX";
+        desc = "The deepest any read bank queue got in the window. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Entries in the deepest read bank queue"; } VAL[7:0];
+    } PERF_QDEPTH_RD_MAX @ 0x37C;
+
+    reg {
+        name = "PERF_QDEPTH_WR_OVER";
+        desc = "Write pushes into a bank queue already holding PERF_QDEPTH_CFG.wr_thresh entries or more. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Write pushes at or over the depth under test"; } VAL[31:0];
+    } PERF_QDEPTH_WR_OVER @ 0x380;
+
+    reg {
+        name = "PERF_QDEPTH_RD_OVER";
+        desc = "Read pushes into a bank queue already holding PERF_QDEPTH_CFG.rd_thresh entries or more. Snapped by PERF_CTRL.snap.";
+        field { sw = r; hw = w; desc = "Read pushes at or over the depth under test"; } VAL[31:0];
+    } PERF_QDEPTH_RD_OVER @ 0x384;
+
     //=========================================================================
     // Module Identification (0xFF0 – 0xFFC)
     //=========================================================================

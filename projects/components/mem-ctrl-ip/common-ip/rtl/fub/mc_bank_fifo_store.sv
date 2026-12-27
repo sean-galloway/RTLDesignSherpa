@@ -1367,6 +1367,20 @@ module mc_bank_fifo_store
     // ----------------------------------------------------------------------
     logic [NUM_BANKS-1:0] r_ev_wpop, r_ev_rpop, r_ev_wthr, r_ev_rthr;
     logic [NUM_BANKS-1:0] w_ev_wh2, w_ev_rh2, r_ev_wh2, r_ev_rh2;
+    // Queue depth (the Micro Architect, 2026-12-26): the deepest queue of each
+    // direction, and at a push how many entries the queue already held. From
+    // the store's own occupancy counts (r_wq_cnt / r_rq_cnt), with or without
+    // the age column. Streaming flops like the rest of the event stage.
+    logic [5:0] w_ev_wqd, w_ev_rqd, r_ev_wqd, r_ev_rqd, r_ev_wpd, r_ev_rpd;
+    logic       r_ev_wpush, r_ev_rpush;
+    always_comb begin
+        w_ev_wqd = '0;
+        w_ev_rqd = '0;
+        for (int b = 0; b < NUM_BANKS; b++) begin
+            if (6'(r_wq_cnt[b]) > w_ev_wqd) w_ev_wqd = 6'(r_wq_cnt[b]);
+            if (6'(r_rq_cnt[b]) > w_ev_rqd) w_ev_rqd = 6'(r_rq_cnt[b]);
+        end
+    end
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++) begin
             w_ev_wh2[b] = HAS_AGE && HEAD2_EN && w_wq_pk_thr[b][0];
@@ -1381,7 +1395,19 @@ module mc_bank_fifo_store
             r_ev_rthr <= '0;
             r_ev_wh2  <= '0;
             r_ev_rh2  <= '0;
+            r_ev_wqd  <= '0;
+            r_ev_rqd  <= '0;
+            r_ev_wpd  <= '0;
+            r_ev_rpd  <= '0;
+            r_ev_wpush <= 1'b0;
+            r_ev_rpush <= 1'b0;
         end else begin
+            r_ev_wqd  <= w_ev_wqd;
+            r_ev_rqd  <= w_ev_rqd;
+            r_ev_wpd  <= 6'(r_wq_cnt[r_awh_bank]);
+            r_ev_rpd  <= 6'(r_rq_cnt[w_ars_bank]);
+            r_ev_wpush <= |w_wq_push;
+            r_ev_rpush <= |w_rq_push;
             r_ev_wpop <= HAS_AGE ? w_wq_pop : '0;
             r_ev_rpop <= HAS_AGE ? w_rq_pop : '0;
             r_ev_wthr <= HAS_AGE ? w_wq_thr : '0;
@@ -1395,6 +1421,12 @@ module mc_bank_fifo_store
         age_evt_o.ret_at0 = (|(r_ev_wpop & r_ev_wthr)) || (|(r_ev_rpop & r_ev_rthr));
         age_evt_o.h2_any0    = (|r_ev_wh2) || (|r_ev_rh2);
         age_evt_o.ret_h2_at0 = (|(r_ev_wpop & r_ev_wh2)) || (|(r_ev_rpop & r_ev_rh2));
+        age_evt_o.wq_depth      = r_ev_wqd;
+        age_evt_o.rq_depth      = r_ev_rqd;
+        age_evt_o.wq_push       = r_ev_wpush;
+        age_evt_o.wq_push_depth = r_ev_wpd;
+        age_evt_o.rq_push       = r_ev_rpush;
+        age_evt_o.rq_push_depth = r_ev_rpd;
         age_evt_o.heads0  = '0;
         for (int b = 0; b < NUM_BANKS; b++)
             age_evt_o.heads0 = age_evt_o.heads0 + 6'(r_ev_wthr[b]) + 6'(r_ev_rthr[b]);

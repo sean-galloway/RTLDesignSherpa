@@ -74,6 +74,7 @@ the same way in the Ramulator2 model (references/ramulator2/bin/char_model.py):
     victim's B returns, and a victim's AW waits for its CACHE_COPY-cycle copy.
     The ideal form of the client's pattern.
 """
+import os
 import random
 
 ROW_THRASH_ROW = 0x11    # first of the two rows (second is the next row)
@@ -85,7 +86,26 @@ RANDOM_ROWS = 2          # rows per thread in the random region
 # import these, so a grid cell is the same address and data stream on each
 # controller by construction, and every result record carries the seeds it ran
 # with (Micro Architect, 2026-10-23: "ensure all three agents are seeded the same").
-PERF_SEED = 0xABCD1234
+# The seed axis (MC-058, the Micro Architect 2026-12-26): CHAR_SEED 0 is the
+# suite of record, bit for bit. CHAR_SEED N != 0 moves the LFSR / hash seed of
+# every thread, and pumice_char also draws each injector's start from it
+# (place_offsets), so a cell is no longer one hand-laid realisation.
+CHAR_SEED = int(os.environ.get("CHAR_SEED", "0") or "0", 0)
+PERF_SEED = 0xABCD1234 if not CHAR_SEED else (
+    0x2000_0000 + ((0xABCD1234 ^ (CHAR_SEED * 0x9E37_79B1)) & 0x7FFF_FFFF))
+
+
+def gen_slot(g, n_gen):
+    """The injector that carries thread g of n_gen. CHAR_SEED 0: thread g on
+    injector g, as always. Otherwise a seeded permutation of the n_gen
+    injectors (the Micro Architect, 2026-12-26): every injector still starts
+    on the one GO, but which thread sits on injector 0 -- the one the port
+    merge serves first -- varies with the seed."""
+    if not CHAR_SEED or n_gen < 2:
+        return g
+    order = list(range(n_gen))
+    random.Random(f"slot-{CHAR_SEED}-{n_gen}").shuffle(order)
+    return order[g]
 
 
 def gen_seed(g, region=0, seed=PERF_SEED):
@@ -133,7 +153,7 @@ def family_programs(fam, n_gen, geom, dc, *, blen, txn, gap, seed=PERF_SEED, pla
     out = []
     for g in range(n_gen):
         common = dict(burst_len=blen, txn_count=txn, gap=gap, id_mode=dc.ID_MODE_FIXED,
-                      axi_size=dc.AXI_SIZE_8, data_mode=True, gen=g,
+                      axi_size=dc.AXI_SIZE_8, data_mode=True, gen=gen_slot(g, n_gen),
                       **seed_fields(g, seed=seed))
         if fam == "row_thrash":
             bank = g % (1 << geom.bank_width)
@@ -178,7 +198,7 @@ def programs(n_gen, geom, dc, *, blen, txn, gap, seed, region, place_seed=0):
         out.append(dict(start_addr=_placed_start(start, deltas[g], geom.page_bytes, geom),
                         burst_len=blen, txn_count=txn, stride_0=stride,
                         wrap_mask_0=wrap, gap=gap, id_mode=dc.ID_MODE_FIXED,
-                        axi_size=dc.AXI_SIZE_8, data_mode=True, gen=g,
+                        axi_size=dc.AXI_SIZE_8, data_mode=True, gen=gen_slot(g, n_gen),
                         **seed_fields(g, region, seed)))
     return out
 

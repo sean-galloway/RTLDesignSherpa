@@ -437,6 +437,10 @@ module granite_top_geared
         hwif_in.PERF_AGE_RET_NONE0.VAL.next   = w_perf_age.ret_none0;
         hwif_in.PERF_AGE_RET_H2_0.VAL.next    = w_perf_age.ret_h2_0;
         hwif_in.PERF_AGE_CYC_H2_0.VAL.next    = w_perf_age.cyc_h2_0;
+        hwif_in.PERF_QDEPTH_WR_MAX.VAL.next   = w_perf_age.wq_depth_max;
+        hwif_in.PERF_QDEPTH_RD_MAX.VAL.next   = w_perf_age.rq_depth_max;
+        hwif_in.PERF_QDEPTH_WR_OVER.VAL.next  = w_perf_age.wq_over;
+        hwif_in.PERF_QDEPTH_RD_OVER.VAL.next  = w_perf_age.rq_over;
         hwif_in.MON_ERR_STATUS.REC_COUNT.next  = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next    = w_mon_stat.dropped_count;
         hwif_in.MON_RD_STATS.ERRORS.next       = w_mon_stat.rd_error_count;
@@ -641,6 +645,8 @@ module granite_top_geared
         .zq_overdue_o       (w_zq_overdue),
         .zqcs_total_o       (w_zqcs_total),
         .perf_snap_i        (hwif_out.PERF_CTRL.snap.value),
+        .perf_qd_wr_thresh_i (hwif_out.PERF_QDEPTH_CFG.wr_thresh.value),
+        .perf_qd_rd_thresh_i (hwif_out.PERF_QDEPTH_CFG.rd_thresh.value),
         .perf_stat_o        (w_perf),
         .perf_age_stat_o    (w_perf_age),
         .stat_wr_merge_o    (w_stat_wr_merge),

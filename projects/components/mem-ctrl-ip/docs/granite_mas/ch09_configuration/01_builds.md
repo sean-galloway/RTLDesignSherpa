@@ -85,7 +85,7 @@ a change to either moves gabbro too.
 The package comment at `pkg:115-117` says nothing reads the two
 `GRANITE_SCHED_DIR_*` constants. The RTL contradicts it: `granite_core`
 passes both to the scheduler plane, which passes them to `mc_cmd_arb_bank`
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1069-1070`;
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:1071-1072`;
 `common-ip/rtl/macro/mc_scheduler_plane.sv:1511-1528`). The RTL is
 authoritative: both are live.
 

@@ -57,7 +57,8 @@ from mc_age_perf_model import (AGE_KEYS as KEYS, TOP32, AgePerfModel as Model,  
 
 _LIVE = {"ret": "r_ret", "ret_ooo": "r_ooo", "ret_none0": "r_none0", "ret_tie": "r_tie",
          "cyc_any0": "r_any0", "cyc_multi0": "r_multi0",
-         "ret_h2_0": "r_rh2", "cyc_h2_0": "r_ch2"}
+         "ret_h2_0": "r_rh2", "cyc_h2_0": "r_ch2",
+         "wq_over": "r_wover", "rq_over": "r_rover"}
 _CYCLES = {"GATE": 3000, "FUNC": 20000, "FULL": 80000}
 _CELLS = {"basic": {"sat": False}, "sat": {"sat": True}}
 
@@ -74,6 +75,8 @@ async def cocotb_test_mc_age_perf_counters(dut):
     dut.aresetn.value = 0
     dut.snap_i.value = 0
     dut.evt_i.value = 0
+    dut.wr_thresh_i.value = 8
+    dut.rd_thresh_i.value = 8
     for _ in range(5):
         await RisingEdge(dut.aclk)
     await RisingEdge(dut.aclk)
@@ -119,9 +122,21 @@ async def cocotb_test_mc_age_perf_counters(dut):
         # the second-record flags: off in the orderly phase, random after it
         rh2 = int(t >= cycles // 3 and rng.random() < 0.4) if not cell["sat"] else (t >> 2) & 1
         h2 = int(t >= cycles // 3 and rng.random() < 0.5) if not cell["sat"] else (t >> 1) & 1
-        dut.evt_i.value = (rh2 << 9) | (h2 << 8) | (ret << 7) | (at0 << 6) | h
+        # queue depth: the deepest queue per direction, pushes and the pushed
+        # queue's occupancy; the depth under test moves with the window
+        if cell["sat"]:
+            wqd, rqd, wpush, wpd, rpush, rpd = 16, 16, 1, 16, 1, 16
+        else:
+            wqd, rqd = rng.randint(0, 16), rng.randint(0, 16)
+            wpush, rpush = int(rng.random() < 0.4), int(rng.random() < 0.4)
+            wpd, rpd = rng.randint(0, 15), rng.randint(0, 15)
+        dut.wr_thresh_i.value = model.wr_thresh
+        dut.rd_thresh_i.value = model.rd_thresh
+        dut.evt_i.value = ((rpush << 35) | (rpd << 29) | (wpush << 28) | (wpd << 22)
+                           | (rqd << 16) | (wqd << 10)
+                           | (rh2 << 9) | (h2 << 8) | (ret << 7) | (at0 << 6) | h)
         await RisingEdge(dut.aclk)
-        model.step(snap, ret, at0, h, rh2, h2)
+        model.step(snap, ret, at0, h, rh2, h2, wqd, rqd, wpush, wpd, rpush, rpd)
         await FallingEdge(dut.aclk)
         if not snap:
             continue
@@ -137,6 +152,8 @@ async def cocotb_test_mc_age_perf_counters(dut):
                 f"{k} {model.shadow[k]}" for k in KEYS))
         if not cell["sat"]:
             next_snap = t + rng.randint(50, 400)
+            # a new depth under test per window, 0 (every push) .. 17 (none)
+            model.wr_thresh, model.rd_thresh = rng.randint(0, 17), rng.randint(0, 17)
     dut.snap_i.value = 0
 
     dut._log.info(f"{snaps} snaps compared, {len(fails)} mismatches; largest shadows "

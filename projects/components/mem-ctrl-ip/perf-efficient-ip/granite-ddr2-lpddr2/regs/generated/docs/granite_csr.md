@@ -97,6 +97,11 @@ Don't override. Generated from: $root
 | 0x368|   PERF_AGE_RET_NONE0  |             PERF_AGE_RET_NONE0            |
 | 0x36C|   PERF_AGE_RET_H2_0   |             PERF_AGE_RET_H2_0             |
 | 0x370|   PERF_AGE_CYC_H2_0   |             PERF_AGE_CYC_H2_0             |
+| 0x374|    PERF_QDEPTH_CFG    |              PERF_QDEPTH_CFG              |
+| 0x378|   PERF_QDEPTH_WR_MAX  |             PERF_QDEPTH_WR_MAX            |
+| 0x37C|   PERF_QDEPTH_RD_MAX  |             PERF_QDEPTH_RD_MAX            |
+| 0x380|  PERF_QDEPTH_WR_OVER  |            PERF_QDEPTH_WR_OVER            |
+| 0x384|  PERF_QDEPTH_RD_OVER  |            PERF_QDEPTH_RD_OVER            |
 | 0xFF0|           ID          |                 Module ID                 |
 | 0xFF4|         BUILD         |                 Build Hash                |
 
@@ -2242,6 +2247,91 @@ shadow and restarted from zero in the same cycle.</p>
 #### VAL field
 
 <p>Cycles with one or more second records at age 0</p>
+
+### PERF_QDEPTH_CFG register
+
+- Absolute Address: 0x374
+- Base Offset: 0x374
+- Size: 0x4
+
+<p>Bank-queue depth under test, per direction. PERF_QDEPTH_WR_OVER / RD_OVER count the pushes into a queue that already holds this many entries or more: the pushes a queue of this depth would have refused. Measurement only; it changes no behaviour.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0| wr_thresh|  rw  | 0x8 |  — |
+|15:8| rd_thresh|  rw  | 0x8 |  — |
+
+#### wr_thresh field
+
+<p>Write bank-queue depth under test</p>
+
+#### rd_thresh field
+
+<p>Read bank-queue depth under test</p>
+
+### PERF_QDEPTH_WR_MAX register
+
+- Absolute Address: 0x378
+- Base Offset: 0x378
+- Size: 0x4
+
+<p>The deepest any write bank queue got in the window. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Entries in the deepest write bank queue</p>
+
+### PERF_QDEPTH_RD_MAX register
+
+- Absolute Address: 0x37C
+- Base Offset: 0x37C
+- Size: 0x4
+
+<p>The deepest any read bank queue got in the window. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Entries in the deepest read bank queue</p>
+
+### PERF_QDEPTH_WR_OVER register
+
+- Absolute Address: 0x380
+- Base Offset: 0x380
+- Size: 0x4
+
+<p>Write pushes into a bank queue already holding PERF_QDEPTH_CFG.wr_thresh entries or more. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Write pushes at or over the depth under test</p>
+
+### PERF_QDEPTH_RD_OVER register
+
+- Absolute Address: 0x384
+- Base Offset: 0x384
+- Size: 0x4
+
+<p>Read pushes into a bank queue already holding PERF_QDEPTH_CFG.rd_thresh entries or more. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read pushes at or over the depth under test</p>
 
 ### ID register
 

@@ -60,7 +60,7 @@ The training plane does the LPDDR2 work that has to run after init:
 
 Neither client drives the DRAM itself. Each raises a request on a slot of a
 small maintenance shell. The shell sends one request at a time to the
-scheduler's maintenance port, and the scheduler issues it (GC:1238-1246).
+scheduler's maintenance port, and the scheduler issues it (GC:1240-1248).
 
 The plane does nothing on DDR2. Both clients run only when `memtype_i` is
 LPDDR2 and `init_done_i` is high (ZQ:92, DQ:102). On a DDR2-only build
@@ -68,18 +68,18 @@ LPDDR2 and `init_done_i` is high (ZQ:92, DQ:102). On a DDR2-only build
 
 ## Instance and parameters
 
-The instance is `granite_core.u_train_plane` (GC:1268-1311). The module file
+The instance is `granite_core.u_train_plane` (GC:1270-1313). The module file
 is TP.
 
 | Parameter | Value in granite | Source |
 |---|---|---|
-| `NUM_SLOTS` | 2 | GC:1269 |
-| `BKW` | `BKW` = `$clog2(NUM_BANKS)` = 3 | GC:1270, GC:166 |
-| `ROW_WIDTH` | `ROW_WIDTH` (14 core default, 13 on the Nexys A7 rig) | GC:1271, GC:33, CT:29 |
-| `EXTRA_WIDTH` | 1 (the MRR flag) | GC:1272 |
-| `CAL_DATA_WIDTH` | `DFI_DATA_WIDTH` = `DRAM_BEAT_WIDTH * DFI_RATE` | GC:1273, GC:159 |
-| `HAS_LP_ZQ` | `HAS_LPDDR2` | GC:1274 |
-| `HAS_LP_DQ_CAL` | `HAS_LPDDR2` | GC:1275 |
+| `NUM_SLOTS` | 2 | GC:1271 |
+| `BKW` | `BKW` = `$clog2(NUM_BANKS)` = 3 | GC:1272, GC:166 |
+| `ROW_WIDTH` | `ROW_WIDTH` (14 core default, 13 on the Nexys A7 rig) | GC:1273, GC:33, CT:29 |
+| `EXTRA_WIDTH` | 1 (the MRR flag) | GC:1274 |
+| `CAL_DATA_WIDTH` | `DFI_DATA_WIDTH` = `DRAM_BEAT_WIDTH * DFI_RATE` | GC:1275, GC:159 |
+| `HAS_LP_ZQ` | `HAS_LPDDR2` | GC:1276 |
+| `HAS_LP_DQ_CAL` | `HAS_LPDDR2` | GC:1277 |
 
 : Table 10.1: Parameters of `u_train_plane`
 
@@ -97,7 +97,7 @@ With the rig's `DRAM_BEAT_WIDTH` 32 and `DFI_RATE` 2, `CAL_DATA_WIDTH` is 64
 
 | Instance path | Module | File | Built in granite |
 |---|---|---|---|
-| `u_train_plane` | `mc_training_plane` | TP | Yes, always (GC:1268) |
+| `u_train_plane` | `mc_training_plane` | TP | Yes, always (GC:1270) |
 | `u_train_plane.g_zq.u_zq` | `mc_lpddr2_zq_ctrl` | ZQ | Only when `HAS_LPDDR2` = 1 (TP:121-143) |
 | `u_train_plane.g_no_zq` | tie-offs | TP | When `HAS_LPDDR2` = 0 (TP:144-154) |
 | `u_train_plane.g_dq_cal.u_lp_cal` | `mc_lpddr2_dq_cal` | DQ | Only when `HAS_LPDDR2` = 1 (TP:158-189) |
@@ -132,7 +132,7 @@ ZQCL instead of ZQCS (ZQ:148-168). `obs_overdue_o` and `obs_zqcs_total_o`
 report on it (ZQ:186-191). The `zq_is_zqcl_o` output is left open (TP:139).
 
 `demand_i` is `|w_wr_sch_v || |w_rd_sch_v`, any store slot ready to schedule
-(GC:1281).
+(GC:1283).
 
 ### `g_dq_cal.u_lp_cal`, the DQ calibration
 
@@ -140,7 +140,7 @@ This block runs once per `CAL_CTRL.cal_start` pulse (DQ:132-140). It requests
 an MRR of MR32, arms the DFI plane's capture with a one-cycle `cal_expect`,
 waits for the captured word, waits `t_mrr` cycles, then does the same for
 MR40 (DQ:141-205). The two captured words go to `CAL_MRR32_DATA` and
-`CAL_MRR40_DATA` (GT:448-449). `cal_done` and `cal_err` are sticky until the
+`CAL_MRR40_DATA` (GT:452-453). `cal_done` and `cal_err` are sticky until the
 next `cal_start` (DQ:132-136). `cal_abort` returns the FSM to idle but does
 not clear them (DQ:123-127).
 
@@ -203,15 +203,15 @@ The shell's output is the scheduler plane's maintenance channel:
 
 | Training plane | Scheduler plane port | Meaning | Source |
 |---|---|---|---|
-| `trn_cmd_req_o` -> `w_trn_req` | `maint_req_i` | a client wants the bus | GC:1292, GC:1238 |
-| `trn_cmd_grant_i` <- `w_trn_grant` | `maint_grant_o` | the command fired | GC:1293, GC:1239 |
-| `trn_cmd_op_o` | `maint_op_i` | `OP_MRS` (MRW or MRR) | GC:1294, GC:1240 |
-| `trn_cmd_bank_o` | `maint_bank_i` | 0 | GC:1295, GC:1241 |
-| `trn_cmd_row_o` | `maint_row_i` | `{MA, OP}` | GC:1296, GC:1242 |
-| - | `maint_col_i` | tied `'0` | GC:1243 |
-| `trn_cmd_mrr_o` -> `w_trn_mrr` | `maint_extra_i` | 1 = MRR | GC:1297, GC:1244 |
-| `cal_busy_o` -> `w_cal_busy` | `maint_busy_i` | a client is active | GC:1303, GC:1245 |
-| `zq_busy_o` | `maint_hold_i` | ZQ hold after the grant | GC:1308, GC:1246 |
+| `trn_cmd_req_o` -> `w_trn_req` | `maint_req_i` | a client wants the bus | GC:1294, GC:1240 |
+| `trn_cmd_grant_i` <- `w_trn_grant` | `maint_grant_o` | the command fired | GC:1295, GC:1241 |
+| `trn_cmd_op_o` | `maint_op_i` | `OP_MRS` (MRW or MRR) | GC:1296, GC:1242 |
+| `trn_cmd_bank_o` | `maint_bank_i` | 0 | GC:1297, GC:1243 |
+| `trn_cmd_row_o` | `maint_row_i` | `{MA, OP}` | GC:1298, GC:1244 |
+| - | `maint_col_i` | tied `'0` | GC:1245 |
+| `trn_cmd_mrr_o` -> `w_trn_mrr` | `maint_extra_i` | 1 = MRR | GC:1299, GC:1246 |
+| `cal_busy_o` -> `w_cal_busy` | `maint_busy_i` | a client is active | GC:1305, GC:1247 |
+| `zq_busy_o` | `maint_hold_i` | ZQ hold after the grant | GC:1310, GC:1248 |
 
 : Table 10.3: Training plane to scheduler maintenance channel
 
@@ -230,21 +230,21 @@ while `maint_hold_i` is high, plus two cycles (AB:816-826). `maint_busy_i`
 also blocks demand while a client is active (AB:951, AB:969, AB:2002).
 
 The scheduler's own ZQ request is not used: granite builds the scheduler with
-`HAS_ZQ` 0 and ties `zq_req_i` and `t_zqcs_i` to 0 (GC:1072, GC:1260-1262).
+`HAS_ZQ` 0 and ties `zq_req_i` and `t_zqcs_i` to 0 (GC:1074, GC:1262-1264).
 All ZQ in granite comes through the maintenance channel.
 
 ## The calibration sideband to the DFI plane
 
 | Signal | Direction | Domain | Connects to | Source |
 |---|---|---|---|---|
-| `cal_expect_o` -> `w_cal_expect` | training to DFI | `dfi_clk` (after `u_expect_sync`) | DFI plane `cal_expect_i`, read aligner arm | GC:1300, GC:1411 |
-| `cal_data_i` <- `w_cal_data` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_data_o` | GC:1301, GC:1412 |
-| `cal_valid_i` <- `w_cal_valid` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_valid_o` | GC:1302, GC:1413 |
+| `cal_expect_o` -> `w_cal_expect` | training to DFI | `dfi_clk` (after `u_expect_sync`) | DFI plane `cal_expect_i`, read aligner arm | GC:1302, GC:1413 |
+| `cal_data_i` <- `w_cal_data` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_data_o` | GC:1303, GC:1414 |
+| `cal_valid_i` <- `w_cal_valid` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_valid_o` | GC:1304, GC:1415 |
 
 : Table 10.4: Calibration sideband
 
 The DFI plane builds the capture only when `HAS_CAL_CAPTURE` is 1, which
-granite sets to `HAS_LPDDR2` (GC:1358). The aligner captures the first valid
+granite sets to `HAS_LPDDR2` (GC:1360). The aligner captures the first valid
 beat inside the MRR's own enable window while no demand read is outstanding
 (RA:193-249; chapter 11).
 
@@ -252,44 +252,44 @@ beat inside the MRR's own enable window while no demand read is outstanding
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clocks | `mc_clk` = `aclk`, `mc_rst_n`; `dfi_clk`, `dfi_rstn` | core | GC:1277-1278, GC:1298-1299 |
-| Enables | `init_done_i` (from the init plane), `memtype_i`, `demand_i` | init plane, top, store | GC:1279-1281 |
-| ZQ controls | `zq_en_i`, `zq_defer_en_i`, `zq_interval_i`, `t_zqcs_i`, `t_zqcl_i`, `zq_overdue_max_i` | top CSRs | GC:1282-1287 |
-| DQ-cal controls | `cal_start_i`, `cal_abort_i`, `t_mrr_i`, `t_readout_i` | top CSRs | GC:1288-1291 |
-| Maintenance channel | Table 10.3 | scheduler plane | GC:1292-1297 |
-| Sideband | Table 10.4 | DFI plane | GC:1300-1302 |
-| Status | `cal_busy_o`, `cal_done_o`, `cal_err_o`, `mrr32_data_o`, `mrr40_data_o`, `zq_busy_o`, `zq_overdue_o`, `zqcs_total_o` | core outputs, Ocelus plane | GC:1303-1310 |
+| Clocks | `mc_clk` = `aclk`, `mc_rst_n`; `dfi_clk`, `dfi_rstn` | core | GC:1279-1280, GC:1300-1301 |
+| Enables | `init_done_i` (from the init plane), `memtype_i`, `demand_i` | init plane, top, store | GC:1281-1283 |
+| ZQ controls | `zq_en_i`, `zq_defer_en_i`, `zq_interval_i`, `t_zqcs_i`, `t_zqcl_i`, `zq_overdue_max_i` | top CSRs | GC:1284-1289 |
+| DQ-cal controls | `cal_start_i`, `cal_abort_i`, `t_mrr_i`, `t_readout_i` | top CSRs | GC:1290-1293 |
+| Maintenance channel | Table 10.3 | scheduler plane | GC:1294-1299 |
+| Sideband | Table 10.4 | DFI plane | GC:1302-1304 |
+| Status | `cal_busy_o`, `cal_done_o`, `cal_err_o`, `mrr32_data_o`, `mrr40_data_o`, `zq_busy_o`, `zq_overdue_o`, `zqcs_total_o` | core outputs, Ocelus plane | GC:1305-1312 |
 
 : Table 10.5: Training plane interfaces
 
 `cal_err_o` and `zq_overdue_o` also feed the Ocelus plane as the `CAL_ERR`
-and `ZQ_OVERDUE` error events (GC:1533-1534; chapters 12 and 13).
+and `ZQ_OVERDUE` error events (GC:1538-1539; chapters 12 and 13).
 
 ## CSR fields that drive the plane
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `CAL_CTRL` | 0x0A0 | `zq_en` | 0 | 0 | `zq_en_i` | RDL:519, GT:622 |
-| `CAL_CTRL` | 0x0A0 | `zq_defer_en` | 1 | 0 | `zq_defer_en_i` | RDL:519, GT:623 |
-| `CAL_CTRL` | 0x0A0 | `cal_start` | 4 | 0, single pulse | `cal_start_i` | RDL:519, GT:631 |
-| `CAL_CTRL` | 0x0A0 | `cal_abort` | 5 | 0, single pulse | `cal_abort_i` | RDL:519, GT:632 |
-| `CAL_CTRL` | 0x0A0 | `zq_overdue_max` | 28:16 | 0 | `zq_overdue_max_i` | RDL:519, GT:627 |
-| `CAL_ZQ_INTERVAL` | 0x0A4 | `VAL` | 31:0 | 0 | `zq_interval_i` | RDL:527, GT:624 |
-| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcs` | 15:0 | 0 | `t_zqcs_i` | RDL:536, GT:625 |
-| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcl` | 31:16 | 0 | `t_zqcl_i` | RDL:536, GT:626 |
-| `CAL_TRAIN_TIMING` | 0x0AC | `t_mrr` | 15:0 | 2 | `t_mrr_i` | RDL:545, GT:633 |
-| `CAL_TRAIN_TIMING` | 0x0AC | `t_readout` | 31:16 | 0 | `t_readout_i` | RDL:545, GT:634 |
-| `CAL_MRR32_DATA[4]` | 0x0B0 | `VAL` | 31:0 each | hw | from `mrr32_data_o` | RDL:555, GT:448 |
-| `CAL_MRR40_DATA[4]` | 0x0E0 | `VAL` | 31:0 each | hw | from `mrr40_data_o` | RDL:565, GT:449 |
+| `CAL_CTRL` | 0x0A0 | `zq_en` | 0 | 0 | `zq_en_i` | RDL:519, GT:626 |
+| `CAL_CTRL` | 0x0A0 | `zq_defer_en` | 1 | 0 | `zq_defer_en_i` | RDL:519, GT:627 |
+| `CAL_CTRL` | 0x0A0 | `cal_start` | 4 | 0, single pulse | `cal_start_i` | RDL:519, GT:635 |
+| `CAL_CTRL` | 0x0A0 | `cal_abort` | 5 | 0, single pulse | `cal_abort_i` | RDL:519, GT:636 |
+| `CAL_CTRL` | 0x0A0 | `zq_overdue_max` | 28:16 | 0 | `zq_overdue_max_i` | RDL:519, GT:631 |
+| `CAL_ZQ_INTERVAL` | 0x0A4 | `VAL` | 31:0 | 0 | `zq_interval_i` | RDL:527, GT:628 |
+| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcs` | 15:0 | 0 | `t_zqcs_i` | RDL:536, GT:629 |
+| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcl` | 31:16 | 0 | `t_zqcl_i` | RDL:536, GT:630 |
+| `CAL_TRAIN_TIMING` | 0x0AC | `t_mrr` | 15:0 | 2 | `t_mrr_i` | RDL:545, GT:637 |
+| `CAL_TRAIN_TIMING` | 0x0AC | `t_readout` | 31:16 | 0 | `t_readout_i` | RDL:545, GT:638 |
+| `CAL_MRR32_DATA[4]` | 0x0B0 | `VAL` | 31:0 each | hw | from `mrr32_data_o` | RDL:555, GT:452 |
+| `CAL_MRR40_DATA[4]` | 0x0E0 | `VAL` | 31:0 each | hw | from `mrr40_data_o` | RDL:565, GT:453 |
 | `CAL_STATUS` | 0x0F0 | `zq_busy`, `cal_busy`, `cal_done`, `cal_err`, `zq_overdue` | 0-4 | hw | from the status outputs | RDL:579, GT:403-407 |
 | `CAL_STATUS` | 0x0F0 | `zqcs_total` | 31:16 | hw | from `zqcs_total_o` | RDL:579, GT:408 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` (run gate) | RDL:334, GT:476-477 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` (run gate) | RDL:334, GT:480-481 |
 
 : Table 10.6: CSR fields of the training plane
 
 `cal_start` and `cal_abort` are single-pulse fields: a write of 1 gives one
-cycle of 1 (GT:628-632). `CAL_MRR32_DATA` and `CAL_MRR40_DATA` slice the
-`CAL_DATA_WIDTH`-bit captured word into 32-bit registers (GT:447-449); four
+cycle of 1 (GT:632-636). `CAL_MRR32_DATA` and `CAL_MRR40_DATA` slice the
+`CAL_DATA_WIDTH`-bit captured word into 32-bit registers (GT:451-453); four
 registers cover 128 bits.
 
 ## Defects, stale comments and open questions
@@ -298,8 +298,8 @@ RTL defect:
 
 - `granite_core` declares the output `cal_busy_o` (GC:241) but never drives
   it. The training plane's `cal_busy_o` goes to the local net `w_cal_busy`
-  (GC:1303), which feeds only the scheduler's `maint_busy_i` (GC:1245). The top
-  connects the core's `cal_busy_o` to `CAL_STATUS.cal_busy` (GT:404, GT:637),
+  (GC:1305), which feeds only the scheduler's `maint_busy_i` (GC:1247). The top
+  connects the core's `cal_busy_o` to `CAL_STATUS.cal_busy` (GT:404, GT:641),
   so that field reads an undriven net. The likely fix is
   `assign cal_busy_o = w_cal_busy;` in GC.
 

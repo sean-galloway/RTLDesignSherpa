@@ -398,6 +398,14 @@ package mc_common_pkg;
     // age_evt_o; memory-controllers MC-058), one register behind the store's
     // own cycle: what mc_age_perf_counters accumulates.
     typedef struct packed {
+        // queue depth (the Micro Architect, 2026-12-26): what depth the bank
+        // queues actually use, per direction
+        logic       rq_push;       // a read record entered a bank queue
+        logic [5:0] rq_push_depth; // ... which already held this many entries
+        logic       wq_push;       // a write record entered a bank queue
+        logic [5:0] wq_push_depth; // ... which already held this many entries
+        logic [5:0] rq_depth;      // entries in the deepest read bank queue
+        logic [5:0] wq_depth;      // entries in the deepest write bank queue
         logic       ret_h2_at0; // the popped queue's SECOND record was at age 0 too
         logic       h2_any0;  // one or more second records (head2) at age 0
         logic       ret;      // a retirement (a bank-queue pop)
@@ -417,6 +425,10 @@ package mc_common_pkg;
         logic [31:0] ret_h2_0;    // retirements whose queue's second record was at age 0
         logic [31:0] cyc_h2_0;    // cycles with 1+ second records at age 0
         logic [7:0]  heads0_max;  // most heads at age 0 in a cycle
+        logic [7:0]  wq_depth_max; // deepest any write bank queue got
+        logic [7:0]  rq_depth_max; // deepest any read bank queue got
+        logic [31:0] wq_over;     // write pushes into a queue already holding >= wr_thresh
+        logic [31:0] rq_over;     // read pushes into a queue already holding >= rd_thresh
     } mc_age_perf_stat_t;
 
     // The command the scheduler fired, AT ITS PICK (mc_scheduler_plane

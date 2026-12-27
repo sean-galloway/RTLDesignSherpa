@@ -147,6 +147,11 @@ module granite_csr (
         logic PERF_AGE_RET_NONE0;
         logic PERF_AGE_RET_H2_0;
         logic PERF_AGE_CYC_H2_0;
+        logic PERF_QDEPTH_CFG;
+        logic PERF_QDEPTH_WR_MAX;
+        logic PERF_QDEPTH_RD_MAX;
+        logic PERF_QDEPTH_WR_OVER;
+        logic PERF_QDEPTH_RD_OVER;
         logic ID;
         logic BUILD;
     } decoded_reg_strb_t;
@@ -238,6 +243,11 @@ module granite_csr (
         decoded_reg_strb.PERF_AGE_RET_NONE0 = cpuif_req_masked & (cpuif_addr == 12'h368);
         decoded_reg_strb.PERF_AGE_RET_H2_0 = cpuif_req_masked & (cpuif_addr == 12'h36c);
         decoded_reg_strb.PERF_AGE_CYC_H2_0 = cpuif_req_masked & (cpuif_addr == 12'h370);
+        decoded_reg_strb.PERF_QDEPTH_CFG = cpuif_req_masked & (cpuif_addr == 12'h374);
+        decoded_reg_strb.PERF_QDEPTH_WR_MAX = cpuif_req_masked & (cpuif_addr == 12'h378);
+        decoded_reg_strb.PERF_QDEPTH_RD_MAX = cpuif_req_masked & (cpuif_addr == 12'h37c);
+        decoded_reg_strb.PERF_QDEPTH_WR_OVER = cpuif_req_masked & (cpuif_addr == 12'h380);
+        decoded_reg_strb.PERF_QDEPTH_RD_OVER = cpuif_req_masked & (cpuif_addr == 12'h384);
         decoded_reg_strb.ID = cpuif_req_masked & (cpuif_addr == 12'hff0);
         decoded_reg_strb.BUILD = cpuif_req_masked & (cpuif_addr == 12'hff4);
     end
@@ -710,6 +720,16 @@ module granite_csr (
                 logic load_next;
             } snap;
         } PERF_CTRL;
+        struct {
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } wr_thresh;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } rd_thresh;
+        } PERF_QDEPTH_CFG;
     } field_combo_t;
     field_combo_t field_combo;
 
@@ -1077,6 +1097,14 @@ module granite_csr (
                 logic value;
             } snap;
         } PERF_CTRL;
+        struct {
+            struct {
+                logic [7:0] value;
+            } wr_thresh;
+            struct {
+                logic [7:0] value;
+            } rd_thresh;
+        } PERF_QDEPTH_CFG;
     } field_storage_t;
     field_storage_t field_storage;
 
@@ -3277,6 +3305,52 @@ module granite_csr (
         end
     end
     assign hwif_out.PERF_CTRL.snap.value = field_storage.PERF_CTRL.snap.value;
+    // Field: granite_csr.PERF_QDEPTH_CFG.wr_thresh
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PERF_QDEPTH_CFG.wr_thresh.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PERF_QDEPTH_CFG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PERF_QDEPTH_CFG.wr_thresh.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
+            load_next_c = '1;
+        end
+        field_combo.PERF_QDEPTH_CFG.wr_thresh.next = next_c;
+        field_combo.PERF_QDEPTH_CFG.wr_thresh.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PERF_QDEPTH_CFG.wr_thresh.value <= 8'h8;
+        end else begin
+            if(field_combo.PERF_QDEPTH_CFG.wr_thresh.load_next) begin
+                field_storage.PERF_QDEPTH_CFG.wr_thresh.value <= field_combo.PERF_QDEPTH_CFG.wr_thresh.next;
+            end
+        end
+    end
+    assign hwif_out.PERF_QDEPTH_CFG.wr_thresh.value = field_storage.PERF_QDEPTH_CFG.wr_thresh.value;
+    // Field: granite_csr.PERF_QDEPTH_CFG.rd_thresh
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PERF_QDEPTH_CFG.rd_thresh.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PERF_QDEPTH_CFG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PERF_QDEPTH_CFG.rd_thresh.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
+            load_next_c = '1;
+        end
+        field_combo.PERF_QDEPTH_CFG.rd_thresh.next = next_c;
+        field_combo.PERF_QDEPTH_CFG.rd_thresh.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PERF_QDEPTH_CFG.rd_thresh.value <= 8'h8;
+        end else begin
+            if(field_combo.PERF_QDEPTH_CFG.rd_thresh.load_next) begin
+                field_storage.PERF_QDEPTH_CFG.rd_thresh.value <= field_combo.PERF_QDEPTH_CFG.rd_thresh.next;
+            end
+        end
+    end
+    assign hwif_out.PERF_QDEPTH_CFG.rd_thresh.value = field_storage.PERF_QDEPTH_CFG.rd_thresh.value;
 
     //--------------------------------------------------------------------------
     // Write response
@@ -3294,7 +3368,7 @@ module granite_csr (
     logic [31:0] readback_data;
 
     // Assign readback values to a flattened array
-    logic [31:0] readback_array[85];
+    logic [31:0] readback_array[90];
     assign readback_array[0][0:0] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_start.value : '0;
     assign readback_array[0][1:1] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_force_restart.value : '0;
     assign readback_array[0][3:2] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 2'h0 : '0;
@@ -3500,11 +3574,20 @@ module granite_csr (
     assign readback_array[80][31:0] = (decoded_reg_strb.PERF_AGE_RET_NONE0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_NONE0.VAL.next : '0;
     assign readback_array[81][31:0] = (decoded_reg_strb.PERF_AGE_RET_H2_0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_H2_0.VAL.next : '0;
     assign readback_array[82][31:0] = (decoded_reg_strb.PERF_AGE_CYC_H2_0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_CYC_H2_0.VAL.next : '0;
-    assign readback_array[83][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
-    assign readback_array[83][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[83][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h2 : '0;
-    assign readback_array[83][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd2 : '0;
-    assign readback_array[84][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
+    assign readback_array[83][7:0] = (decoded_reg_strb.PERF_QDEPTH_CFG && !decoded_req_is_wr) ? field_storage.PERF_QDEPTH_CFG.wr_thresh.value : '0;
+    assign readback_array[83][15:8] = (decoded_reg_strb.PERF_QDEPTH_CFG && !decoded_req_is_wr) ? field_storage.PERF_QDEPTH_CFG.rd_thresh.value : '0;
+    assign readback_array[83][31:16] = '0;
+    assign readback_array[84][7:0] = (decoded_reg_strb.PERF_QDEPTH_WR_MAX && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_WR_MAX.VAL.next : '0;
+    assign readback_array[84][31:8] = '0;
+    assign readback_array[85][7:0] = (decoded_reg_strb.PERF_QDEPTH_RD_MAX && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_RD_MAX.VAL.next : '0;
+    assign readback_array[85][31:8] = '0;
+    assign readback_array[86][31:0] = (decoded_reg_strb.PERF_QDEPTH_WR_OVER && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_WR_OVER.VAL.next : '0;
+    assign readback_array[87][31:0] = (decoded_reg_strb.PERF_QDEPTH_RD_OVER && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_RD_OVER.VAL.next : '0;
+    assign readback_array[88][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
+    assign readback_array[88][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[88][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h2 : '0;
+    assign readback_array[88][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd2 : '0;
+    assign readback_array[89][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
 
     // Reduce the array
     always_comb begin
@@ -3512,7 +3595,7 @@ module granite_csr (
         readback_done = decoded_req & ~decoded_req_is_wr;
         readback_err = '0;
         readback_data_var = '0;
-        for(int i=0; i<85; i++) readback_data_var |= readback_array[i];
+        for(int i=0; i<90; i++) readback_data_var |= readback_array[i];
         readback_data = readback_data_var;
     end
 

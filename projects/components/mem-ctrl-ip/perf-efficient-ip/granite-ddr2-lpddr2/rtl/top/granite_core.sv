@@ -246,6 +246,8 @@ module granite_core
     output logic [15:0]                zqcs_total_o,
     // performance counters (GRANITE_PERF_CNT; '0 and snap unread otherwise)
     input  logic                       perf_snap_i,     // PERF_CTRL.snap
+    input  logic [7:0]                 perf_qd_wr_thresh_i, // PERF_QDEPTH_CFG.wr_thresh: write queue depth under test
+    input  logic [7:0]                 perf_qd_rd_thresh_i, // PERF_QDEPTH_CFG.rd_thresh: read queue depth under test
     output mc_perf_stat_t              perf_stat_o,
     output mc_age_perf_stat_t          perf_age_stat_o, // pool-age counters (MC-058; '0 without GRANITE_PERF_CNT)
     // store combining telemetry (STORE_MERGE_EN; constant 0 otherwise)
@@ -1482,13 +1484,16 @@ module granite_core
             .aclk    (aclk),
             .aresetn (aresetn),
             .snap_i  (perf_snap_i),
+            .wr_thresh_i (perf_qd_wr_thresh_i),
+            .rd_thresh_i (perf_qd_rd_thresh_i),
             .evt_i   (w_age_evt),
             .stat_o  (perf_age_stat_o)
         );
     end else begin : g_no_perf
         assign perf_stat_o     = '0;
         assign perf_age_stat_o = '0;
-        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt, w_age_evt};
+        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt, w_age_evt,
+                              perf_qd_wr_thresh_i, perf_qd_rd_thresh_i};
     end endgenerate
 
     // ======================================================================

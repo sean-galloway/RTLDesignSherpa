@@ -74,33 +74,33 @@ Section 11.7).
 
 ## Instance and parameters
 
-The instance is `granite_core.u_dfi_plane` (GC:1345-1416). The module file is
+The instance is `granite_core.u_dfi_plane` (GC:1347-1418). The module file is
 DP.
 
 | Parameter | Value in granite | Core default value | Source |
 |---|---|---|---|
-| `NUM_RANKS` | `NUM_RANKS` | 1 | GC:1346, GC:31 |
-| `NUM_BANKS` | `NUM_BANKS` | 8 | GC:1347, GC:32 |
-| `ROW_WIDTH` | `ROW_WIDTH` | 14 (13 on the rig, CT:29) | GC:1348, GC:33 |
-| `COL_WIDTH` | `COL_WIDTH` | 10 | GC:1349, GC:34 |
-| `DFI_RATE` | `DFI_RATE` | 2 (rig: 2, or 4 under `GRANITE_DFI4`) | GC:1350, GC:35, CT:221-228 |
-| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 (rig: 32) | GC:1351, GC:36, CT:219 |
-| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 (rig: 2, or 4 under DFI4) | GC:1352, GC:149-152 |
-| `N_SUBCMD` | `N_SUBCMD` | 1 | GC:1353, GC:155 |
-| `SUB_COL_STRIDE` | `SUB_COL_STRIDE` = `DRAM_BL` | 8 | GC:1354, GC:156 |
-| `SUB_PHASE_STRIDE` | `SUB_PHASE_STRIDE` | 1 | GC:1355, GC:157 |
-| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | GC:1356, GC:320 |
-| `BURST_WORDS` | `BURST_WORDS` | 4 (rig: 1) | GC:1357, GC:154 |
-| `HAS_CAL_CAPTURE` | `HAS_LPDDR2 ? 1 : 0` | 1 (rig: 0, CT:536) | GC:1358 |
-| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 (rig: 64, CT:612-616) | GC:1359, GC:40 |
-| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | see Section 11.4 | GC:1360, GC:1321-1322 |
-| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | see Section 11.4 | GC:1361, GC:1331-1333 |
-| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | see Section 11.4 | GC:1362, GC:1342-1343 |
-| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 (rig: 0) | GC:1363, GC:88, CM:52 |
-| `CMD_FALLTHRU` | `GRANITE_DFI_CMD_FALLTHRU` = 1 | 1 | GC:1364, GP:92 |
-| `CMD_HISTORY_EN` | 0 | - | GC:1365 |
-| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | 0 | - | GC:1366-1368 |
-| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | GC:1369, GC:80 |
+| `NUM_RANKS` | `NUM_RANKS` | 1 | GC:1348, GC:31 |
+| `NUM_BANKS` | `NUM_BANKS` | 8 | GC:1349, GC:32 |
+| `ROW_WIDTH` | `ROW_WIDTH` | 14 (13 on the rig, CT:29) | GC:1350, GC:33 |
+| `COL_WIDTH` | `COL_WIDTH` | 10 | GC:1351, GC:34 |
+| `DFI_RATE` | `DFI_RATE` | 2 (rig: 2, or 4 under `GRANITE_DFI4`) | GC:1352, GC:35, CT:221-228 |
+| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 (rig: 32) | GC:1353, GC:36, CT:219 |
+| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 (rig: 2, or 4 under DFI4) | GC:1354, GC:149-152 |
+| `N_SUBCMD` | `N_SUBCMD` | 1 | GC:1355, GC:155 |
+| `SUB_COL_STRIDE` | `SUB_COL_STRIDE` = `DRAM_BL` | 8 | GC:1356, GC:156 |
+| `SUB_PHASE_STRIDE` | `SUB_PHASE_STRIDE` | 1 | GC:1357, GC:157 |
+| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | GC:1358, GC:322 |
+| `BURST_WORDS` | `BURST_WORDS` | 4 (rig: 1) | GC:1359, GC:154 |
+| `HAS_CAL_CAPTURE` | `HAS_LPDDR2 ? 1 : 0` | 1 (rig: 0, CT:536) | GC:1360 |
+| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 (rig: 64, CT:612-616) | GC:1361, GC:40 |
+| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | see Section 11.4 | GC:1362, GC:1323-1324 |
+| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | see Section 11.4 | GC:1363, GC:1333-1335 |
+| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | see Section 11.4 | GC:1364, GC:1344-1345 |
+| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 (rig: 0) | GC:1365, GC:88, CM:52 |
+| `CMD_FALLTHRU` | `GRANITE_DFI_CMD_FALLTHRU` = 1 | 1 | GC:1366, GP:92 |
+| `CMD_HISTORY_EN` | 0 | - | GC:1367 |
+| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | 0 | - | GC:1368-1370 |
+| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | GC:1371, GC:80 |
 
 : Table 11.1: Parameters granite passes to `u_dfi_plane`
 
@@ -117,14 +117,14 @@ DP.
 : Table 11.2: Plane parameters granite leaves at their defaults
 
 The core computes its own command-word width, which adds the row-lane fields
-when `DUAL_ISSUE` is 1 (GC:315-316), and packs the word to match
-(GC:416-422).
+when `DUAL_ISSUE` is 1 (GC:317-318), and packs the word to match
+(GC:418-424).
 
 ## Hierarchy
 
 | Instance path | Module | File | Built in granite |
 |---|---|---|---|
-| `u_dfi_plane` | `mc_dfi_2p1_plane` | DP | Yes (GC:1345) |
+| `u_dfi_plane` | `mc_dfi_2p1_plane` | DP | Yes (GC:1347) |
 | `u_dfi_plane.u_cdc` | `mc_dfi_cdc` | DC | Yes (DP:243-284) |
 | `u_cdc.g_async.u_cmd_fifo` | `gaxi_fifo_async` | `rtl/cdc/gaxi_fifo_async.sv` | `DFI_CDC_EN` = 1 (DC:128-147) |
 | `u_cdc.g_async.u_wd_fifo` | `gaxi_fifo_async` | `rtl/cdc/gaxi_fifo_async.sv` | `DFI_CDC_EN` = 1 (DC:194-210) |
@@ -212,7 +212,7 @@ is assigned only `'0` (CF:120, CF:140).
 PRE on `row_phase_i` in the same DFI word as the main command, DDR2 only
 (CP:337-393). The core enables the lane only when the memory is DDR2,
 `SCHED_POLICY.dual_issue` is 1, `row_phase` differs from both `rd_phase` and
-`wr_phase`, and `N_SUBCMD` is 1 at run time (GC:426-429). With the RDL
+`wr_phase`, and `N_SUBCMD` is 1 at run time (GC:428-431). With the RDL
 resets, all three phases are 0 (RDL:311), so the lane is off until software
 sets a distinct `row_phase`.
 
@@ -239,11 +239,11 @@ preamble `rddata_valid`, which comes one cycle before the window (RA:147-161).
 The `BURST_WORDS`-th word of a read is marked last (RA:178-181).
 
 `rd_ret_busy_o` is 1 while any read is outstanding (RA:183). It goes to the
-scheduler (GC:1382, GC:1212), which synchronizes it with two flops before use
+scheduler (GC:1384, GC:1214), which synchronizes it with two flops before use
 (SP:1061-1071). A captured word that meets a full read FIFO is lost and
 pulses `err_beat_lost_o` (RA:358). The plane carries that pulse to `aclk`
 through `u_lost_sync` when the CDC is on (DP:402-413). It reaches the Ocelus
-plane as the `RD_BEAT_LOST` event (GC:1385, GC:1536).
+plane as the `RD_BEAT_LOST` event (GC:1387, GC:1541).
 
 `g_cal_capture` is built when `HAS_CAL_CAPTURE` is 1. It arms on `cal_expect`,
 tracks the MRR's own enable window apart from the demand reads, and captures
@@ -258,18 +258,18 @@ A `sync_pulse` from `dfi_clk` to `ctl_clk` for the lost-beat pulse
 
 ## FIFO depths and the `DFI_CDC_EN` choice
 
-granite chooses each FIFO depth from `DFI_CDC_EN` (GC:1315-1343):
+granite chooses each FIFO depth from `DFI_CDC_EN` (GC:1317-1345):
 
 - **Read return.** `DFI_RD_FIFO_DEPTH` when the CDC is off and the parameter
-  is above 0. Otherwise `RD_RET_DEPTH x BURST_WORDS` (GC:1321-1322). The
+  is above 0. Otherwise `RD_RET_DEPTH x BURST_WORDS` (GC:1323-1324). The
   aligner cannot push back on `dfi_rddata_valid`, so across a crossing the
-  FIFO must hold every read the return ring can have in flight (GC:1315-1320).
+  FIFO must hold every read the return ring can have in flight (GC:1317-1322).
 - **Write data.** `DFI_WD_FIFO_DEPTH` when the CDC is off. With the CDC on, the
   next power of two at or above `CMD_DELAY_EFF + 1 + BURST_WORDS` if the given
-  depth is smaller (GC:1331-1333). `CMD_DELAY_EFF` is `5 + 2 x BURST_WORDS`
-  when `CMD_DELAY` is 0, the default (GC:321, GC:41).
+  depth is smaller (GC:1333-1335). `CMD_DELAY_EFF` is `5 + 2 x BURST_WORDS`
+  when `CMD_DELAY` is 0, the default (GC:323, GC:41).
 - **Command.** `DFI_CMD_FIFO_DEPTH` when the CDC is off. With the CDC on, 32
-  if the given depth is smaller (GC:1342-1343).
+  if the given depth is smaller (GC:1344-1345).
 
 | Build | `DFI_CDC_EN` | `BURST_WORDS` | `RD_RET_DEPTH` | Read FIFO | Write FIFO | Command FIFO | Source |
 |---|---|---|---|---|---|---|---|
@@ -288,32 +288,32 @@ async FIFOs on one clock. That is legal, only slower.
 
 `DFI_RATE` is the number of DFI phases per controller cycle, which must equal
 the PHY's `nphases`. It sets every DFI bus width (GC:159, GC:169-175). The top
-drives `gear_i` with `log2(DFI_RATE)` (GT:112, GT:616), and the top's
+drives `gear_i` with `log2(DFI_RATE)` (GT:112, GT:620), and the top's
 `DFI_PHASE.gear_ratio` field reads the same constant back (GT:402). With gear
 equal to `log2(DFI_RATE)` the plane's phase mask is all ones, and the enable
 outputs are unchanged (DP:209-227).
 
 | Knob | Field | Reset | Effect | Source |
 |---|---|---|---|---|
-| `rd_phase_i` | `DFI_PHASE.rd_phase` [2:0] | 0 | phase of RD / RDA | RDL:311, GT:610, CP:247 |
-| `wr_phase_i` | `DFI_PHASE.wr_phase` [6:4] | 0 | phase of WR / WRA | RDL:311, GT:611, CP:248 |
-| `row_phase_i` | `DFI_PHASE.row_phase` [15:13] | 0 | phase of every other command and of the row lane | RDL:311, GT:612, CP:249 |
-| `gear_i` | build constant; `DFI_PHASE.gear_ratio` [8:7] read-only | `log2(DFI_RATE)` | active phases = `1 << gear` | GT:112, GT:402, GT:616, DP:214-227 |
-| `bl_i` | `DFI_PHASE.bl` [12:9] | 8 | runtime sub-command count and strides | RDL:311, GT:617, GC:353-362 |
+| `rd_phase_i` | `DFI_PHASE.rd_phase` [2:0] | 0 | phase of RD / RDA | RDL:311, GT:614, CP:247 |
+| `wr_phase_i` | `DFI_PHASE.wr_phase` [6:4] | 0 | phase of WR / WRA | RDL:311, GT:615, CP:248 |
+| `row_phase_i` | `DFI_PHASE.row_phase` [15:13] | 0 | phase of every other command and of the row lane | RDL:311, GT:616, CP:249 |
+| `gear_i` | build constant; `DFI_PHASE.gear_ratio` [8:7] read-only | `log2(DFI_RATE)` | active phases = `1 << gear` | GT:112, GT:402, GT:620, DP:214-227 |
+| `bl_i` | `DFI_PHASE.bl` [12:9] | 8 | runtime sub-command count and strides | RDL:311, GT:621, GC:355-364 |
 
 : Table 11.5: Phase and gear controls
 
-The top passes only the low `PHW` bits of each phase field (GT:610-612). The
+The top passes only the low `PHW` bits of each phase field (GT:614-616). The
 core derives the run-time sub-command count from `bl_i` and the gear
-(GC:353-362). It is 1 in every committed build, because the active phase
+(GC:355-364). It is 1 in every committed build, because the active phase
 count never exceeds `bl_i >> BL_SHIFT` there.
 
 ## `t_phy_wrlat` and `t_rddata_en`
 
 | Knob | Field | Reset | Unit | Limit | Source |
 |---|---|---|---|---|---|
-| `t_phy_wrlat_i` | `PHY_TIMING.t_phy_wrlat` [7:0] | 1 | DFI cycles from the WR fire to the first `dfi_wrdata_en` | 31 (WS:75) | RDL:341, GT:614, WS:86-89 |
-| `t_rddata_en_i` | `PHY_TIMING.t_rddata_en` [15:8] | 6 | DFI cycles from the RD admit to the first `dfi_rddata_en` | 31 (RA:119) | RDL:341, GT:615, RA:122-131 |
+| `t_phy_wrlat_i` | `PHY_TIMING.t_phy_wrlat` [7:0] | 1 | DFI cycles from the WR fire to the first `dfi_wrdata_en` | 31 (WS:75) | RDL:341, GT:618, WS:86-89 |
+| `t_rddata_en_i` | `PHY_TIMING.t_rddata_en` [15:8] | 6 | DFI cycles from the RD admit to the first `dfi_rddata_en` | 31 (RA:119) | RDL:341, GT:619, RA:122-131 |
 
 : Table 11.6: PHY latency controls
 
@@ -326,33 +326,33 @@ formatter's registered outputs (CP:505-524).
 
 | Group | Signals | Domain | Neighbour | Source |
 |---|---|---|---|---|
-| Clocks | `ctl_clk` = `aclk`, `ctl_rstn`; `dfi_clk`, `dfi_rstn` | both | core | GC:1371-1372, GC:1386-1387 |
-| Command in | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` | ctl | scheduler release FIFO | GC:1373-1375 |
-| Write data in | `wd_valid_i`, `wd_ready_o`, `wd_data_i` = `{last, strb, data}` | ctl | store write-data drain | GC:1376-1378 |
-| Read data out | `rd_valid_o`, `rd_ready_i`, `rd_data_o` = `{last, resp, data}` | ctl | read-return ring | GC:1379-1381 |
-| Read busy | `rd_ret_busy_o` | dfi (synchronized in the scheduler) | scheduler | GC:1382 |
-| Init | `init_start_i`, `init_complete_o` | ctl | init plane | GC:1383-1384 |
-| Lost beat | `rd_beat_lost_o` | ctl | Ocelus plane | GC:1385 |
-| Config | `memtype_i`, `rd_phase_i`, `wr_phase_i`, `row_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | static | top CSRs, core | GC:1388-1397 |
-| Calibration | `cal_expect_i`, `cal_data_o`, `cal_valid_o` | dfi | training plane | GC:1411-1413 |
+| Clocks | `ctl_clk` = `aclk`, `ctl_rstn`; `dfi_clk`, `dfi_rstn` | both | core | GC:1373-1374, GC:1388-1389 |
+| Command in | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` | ctl | scheduler release FIFO | GC:1375-1377 |
+| Write data in | `wd_valid_i`, `wd_ready_o`, `wd_data_i` = `{last, strb, data}` | ctl | store write-data drain | GC:1378-1380 |
+| Read data out | `rd_valid_o`, `rd_ready_i`, `rd_data_o` = `{last, resp, data}` | ctl | read-return ring | GC:1381-1383 |
+| Read busy | `rd_ret_busy_o` | dfi (synchronized in the scheduler) | scheduler | GC:1384 |
+| Init | `init_start_i`, `init_complete_o` | ctl | init plane | GC:1385-1386 |
+| Lost beat | `rd_beat_lost_o` | ctl | Ocelus plane | GC:1387 |
+| Config | `memtype_i`, `rd_phase_i`, `wr_phase_i`, `row_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | static | top CSRs, core | GC:1390-1399 |
+| Calibration | `cal_expect_i`, `cal_data_o`, `cal_valid_o` | dfi | training plane | GC:1413-1415 |
 
 : Table 11.7: DFI plane interfaces toward the controller
 
 | DFI signal | Direction | Width (core default / rig 1:2) | Source |
 |---|---|---|---|
-| `dfi_address_o` | out | `ROW_WIDTH x DFI_RATE` (28 / 26) | GC:1398, DP:173 |
-| `dfi_bank_o` | out | `BKW x DFI_RATE` (6 / 6) | GC:1399, DP:174 |
-| `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o` | out | `DFI_RATE` each | GC:1400-1402, DP:175-177 |
-| `dfi_cs_n_o` | out | `NUM_RANKS x DFI_RATE` | GC:1403, DP:178 |
-| `dfi_odt_o` | out, always 0 | `NUM_RANKS x DFI_RATE` | GC:1404, DP:179 |
-| `dfi_wrdata_o` | out | `DFI_DATA_WIDTH` (128 / 64) | GC:1405, DP:181 |
-| `dfi_wrdata_en_o` | out | `DFI_RATE` | GC:1406, DP:182 |
-| `dfi_wrdata_mask_o` | out | `DFI_DATA_WIDTH / 8` | GC:1407, DP:183 |
-| `dfi_rddata_en_o` | out | `DFI_RATE` | GC:1408, DP:185 |
-| `dfi_rddata_i` | in | `DFI_DATA_WIDTH` | GC:1409, DP:186 |
-| `dfi_rddata_valid_i` | in | `DFI_RATE` | GC:1410, DP:187 |
-| `dfi_init_start_o` | out | 1 | GC:1414, DP:193 |
-| `dfi_init_complete_i` | in | 1 | GC:1415, DP:194 |
+| `dfi_address_o` | out | `ROW_WIDTH x DFI_RATE` (28 / 26) | GC:1400, DP:173 |
+| `dfi_bank_o` | out | `BKW x DFI_RATE` (6 / 6) | GC:1401, DP:174 |
+| `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o` | out | `DFI_RATE` each | GC:1402-1404, DP:175-177 |
+| `dfi_cs_n_o` | out | `NUM_RANKS x DFI_RATE` | GC:1405, DP:178 |
+| `dfi_odt_o` | out, always 0 | `NUM_RANKS x DFI_RATE` | GC:1406, DP:179 |
+| `dfi_wrdata_o` | out | `DFI_DATA_WIDTH` (128 / 64) | GC:1407, DP:181 |
+| `dfi_wrdata_en_o` | out | `DFI_RATE` | GC:1408, DP:182 |
+| `dfi_wrdata_mask_o` | out | `DFI_DATA_WIDTH / 8` | GC:1409, DP:183 |
+| `dfi_rddata_en_o` | out | `DFI_RATE` | GC:1410, DP:185 |
+| `dfi_rddata_i` | in | `DFI_DATA_WIDTH` | GC:1411, DP:186 |
+| `dfi_rddata_valid_i` | in | `DFI_RATE` | GC:1412, DP:187 |
+| `dfi_init_start_o` | out | 1 | GC:1416, DP:193 |
+| `dfi_init_complete_i` | in | 1 | GC:1417, DP:194 |
 
 : Table 11.8: DFI port list
 
@@ -364,15 +364,15 @@ constants, `dfi_cke` high and the rest 0 (CM:668-671).
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `DFI_PHASE` | 0x060 | `rd_phase` | 2:0 | 0 | `rd_phase_i` | RDL:311, GT:610 |
-| `DFI_PHASE` | 0x060 | `wr_phase` | 6:4 | 0 | `wr_phase_i` | RDL:311, GT:611 |
+| `DFI_PHASE` | 0x060 | `rd_phase` | 2:0 | 0 | `rd_phase_i` | RDL:311, GT:614 |
+| `DFI_PHASE` | 0x060 | `wr_phase` | 6:4 | 0 | `wr_phase_i` | RDL:311, GT:615 |
 | `DFI_PHASE` | 0x060 | `gear_ratio` | 8:7 | hw (read-only) | reads `log2(DFI_RATE)` | RDL:311, GT:402 |
-| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i` | RDL:311, GT:617 |
-| `DFI_PHASE` | 0x060 | `row_phase` | 15:13 | 0 | `row_phase_i` | RDL:311, GT:612 |
-| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i` | RDL:341, GT:614 |
-| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i` | RDL:341, GT:615 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:334, GT:476-477 |
-| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 1 | the row-lane enable, with the phase rule in Section 11.3.3 | RDL:672, RDL:688, GT:613, GC:426-429 |
+| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i` | RDL:311, GT:621 |
+| `DFI_PHASE` | 0x060 | `row_phase` | 15:13 | 0 | `row_phase_i` | RDL:311, GT:616 |
+| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i` | RDL:341, GT:618 |
+| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i` | RDL:341, GT:619 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:334, GT:480-481 |
+| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 1 | the row-lane enable, with the phase rule in Section 11.3.3 | RDL:672, RDL:688, GT:617, GC:428-431 |
 
 : Table 11.9: CSR fields of the DFI plane
 

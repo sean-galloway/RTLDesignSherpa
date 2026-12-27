@@ -29,38 +29,38 @@ The common MAS owns the store internals: [ch03, section "`mc_bank_fifo_store`"](
 
 ## Which store granite builds
 
-`granite_core` selects the store with `STORE_BACKEND` in one generate block (`granite_core.sv:632-1009`).
+`granite_core` selects the store with `STORE_BACKEND` in one generate block (`granite_core.sv:634-1011`).
 
 | `STORE_BACKEND` | Generate branch | Instances | Pick core it needs | Use |
 |---|---|---|---|---|
-| 1 (default) | `g_fifo_store` | `u_fifo_store` (`mc_bank_fifo_store`) | `BANK_PICK` (`$error` otherwise) | The product build: every granite build unless overridden (`granite_core.sv:61`, `:748-864`) |
-| 0 | `g_entry_store` | `u_entry_store` (`mc_xddr2_entry_store`), `u_wr_heads` and `u_rd_heads` (`mc_bank_head_records`) | not checked | A/B comparison against the flat pool with the N x N age matrix (`granite_core.sv:56-57`, `:865-1008`) |
-| 2 | `g_dir_store` | `u_dir_store` (`mc_dir_fifo_store`) | `BANK_PICK` with `GATED_ROW` | aplite budget-store experiments, memory-controllers MC-051 (`granite_core.sv:58-60`, `:632-747`) |
+| 1 (default) | `g_fifo_store` | `u_fifo_store` (`mc_bank_fifo_store`) | `BANK_PICK` (`$error` otherwise) | The product build: every granite build unless overridden (`granite_core.sv:61`, `:750-866`) |
+| 0 | `g_entry_store` | `u_entry_store` (`mc_xddr2_entry_store`), `u_wr_heads` and `u_rd_heads` (`mc_bank_head_records`) | not checked | A/B comparison against the flat pool with the N x N age matrix (`granite_core.sv:56-57`, `:867-1010`) |
+| 2 | `g_dir_store` | `u_dir_store` (`mc_dir_fifo_store`) | `BANK_PICK` with `GATED_ROW` | aplite budget-store experiments, memory-controllers MC-051 (`granite_core.sv:58-60`, `:634-749`) |
 
 : Table 7.1: Store backends granite_core can build
 
-Any value other than 0 and 2 builds the FIFO store: the branch condition is `STORE_BACKEND != 0` (`granite_core.sv:748`). `granite_top_geared` passes `STORE_BACKEND` through with default 1 (`granite_top_geared.sv:75`, `:539`), and the Nexys A7 rig overrides it only when `GRANITE_STORE_BACKEND` is defined (`granite_char_top.sv:546-547`).
+Any value other than 0 and 2 builds the FIFO store: the branch condition is `STORE_BACKEND != 0` (`granite_core.sv:750`). `granite_top_geared` passes `STORE_BACKEND` through with default 1 (`granite_top_geared.sv:75`, `:543`), and the Nexys A7 rig overrides it only when `GRANITE_STORE_BACKEND` is defined (`granite_char_top.sv:546-547`).
 
 ## `u_fifo_store`: instance parameters
 
-`mc_bank_fifo_store` is instantiated at `granite_core.sv:752-771`.
+`mc_bank_fifo_store` is instantiated at `granite_core.sv:754-773`.
 
 | Parameter | granite value | Source | Meaning |
 |---|---|---|---|
-| `NUM_ENTRIES` | `GRANITE_SEAM_N` = 16 | `granite_core.sv:753`, `:39`; `granite_pkg.sv:33` | Descriptor slots per direction; also the write-data buffer in bursts |
-| `BANK_FIFO_DEPTH` | 0, so each queue is `NUM_ENTRIES` = 16 deep | `granite_core.sv:754`, `:81` | Per (direction, bank) queue depth; 0 = pool-only admission (`mc_bank_fifo_store.sv:321-322`) |
-| `HEAD2_EN` | 1 | `granite_core.sv:755`, `:82` | Second record per bank is built |
-| `BANK_CAP_MIXED` | 6 | `granite_core.sv:756`, `:96` | Per-bank cap while the other direction holds entries |
-| `HAS_AGE` | 1 | `granite_core.sv:757`, `:97` | Pool age: oldest first across the 16 bank queues, read by the pick as its tie-break (memory-controllers MC-058, the Micro Architect 2026-12-25) |
-| `MERGE_EN` | `STORE_MERGE_EN` = 0 (FPGA SKU); 1 under `GRANITE_RESEARCH_CFG` | `granite_core.sv:758`, `:111`; `granite_char_top.sv:591-593` | Write and read combining |
-| `AXI_ID_WIDTH` / `AXI_DATA_WIDTH` | `IW` = 8 / `DW` | `granite_core.sv:759-760` | ID and data widths (`DW` in the AXI4 plane section, Table 6.1) |
-| `NUM_RANKS` / `NUM_BANKS` / `ROW_WIDTH` / `COL_WIDTH` | 1 / 8 / 14 / 10 | `granite_core.sv:761-764` | Geometry |
-| `AXI_BEATS_PER_BURST` | `BURST_WORDS` (4 default, 1 on the rig) | `granite_core.sv:765` | Beats per write slot |
-| `RD_RET_DEPTH` | 32 (64 on the rig) | `granite_core.sv:766` | Ticket width `RTW = $clog2(RD_RET_DEPTH)` |
-| `WR_DATA_BUF_WORDS` | `GRANITE_WR_DATA_BUF_WORDS` = 16 | `granite_core.sv:767`; `granite_pkg.sv:41` | Port compatibility only; unused (`mc_bank_fifo_store.sv:157`) |
-| `HEAD_BYPASS` | `GRANITE_STORE_HEAD_BYPASS` = 1 | `granite_core.sv:768`; `granite_pkg.sv:88` | A read entering an empty bank queue is the head record a cycle sooner |
-| `AR_DIRECT` | `GRANITE_STORE_AR_DIRECT` = 1 | `granite_core.sv:769`; `granite_pkg.sv:95` | An AR that can be placed at once skips the AR hold |
-| `POP_REG` | `GRANITE_STORE_POP_REG` = 0 | `granite_core.sv:770`; `granite_pkg.sv:109` | Pops are live, not one cycle late from a register (1 measured at 100 MHz on the pool-age build, MC-058: same results, worse timing) |
+| `NUM_ENTRIES` | `GRANITE_SEAM_N` = 16 | `granite_core.sv:755`, `:39`; `granite_pkg.sv:33` | Descriptor slots per direction; also the write-data buffer in bursts |
+| `BANK_FIFO_DEPTH` | 0, so each queue is `NUM_ENTRIES` = 16 deep | `granite_core.sv:756`, `:81` | Per (direction, bank) queue depth; 0 = pool-only admission (`mc_bank_fifo_store.sv:321-322`) |
+| `HEAD2_EN` | 1 | `granite_core.sv:757`, `:82` | Second record per bank is built |
+| `BANK_CAP_MIXED` | 6 | `granite_core.sv:758`, `:96` | Per-bank cap while the other direction holds entries |
+| `HAS_AGE` | 1 | `granite_core.sv:759`, `:97` | Pool age: oldest first across the 16 bank queues, read by the pick as its tie-break (memory-controllers MC-058, the Micro Architect 2026-12-25) |
+| `MERGE_EN` | `STORE_MERGE_EN` = 0 (FPGA SKU); 1 under `GRANITE_RESEARCH_CFG` | `granite_core.sv:760`, `:111`; `granite_char_top.sv:591-593` | Write and read combining |
+| `AXI_ID_WIDTH` / `AXI_DATA_WIDTH` | `IW` = 8 / `DW` | `granite_core.sv:761-762` | ID and data widths (`DW` in the AXI4 plane section, Table 6.1) |
+| `NUM_RANKS` / `NUM_BANKS` / `ROW_WIDTH` / `COL_WIDTH` | 1 / 8 / 14 / 10 | `granite_core.sv:763-766` | Geometry |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS` (4 default, 1 on the rig) | `granite_core.sv:767` | Beats per write slot |
+| `RD_RET_DEPTH` | 32 (64 on the rig) | `granite_core.sv:768` | Ticket width `RTW = $clog2(RD_RET_DEPTH)` |
+| `WR_DATA_BUF_WORDS` | `GRANITE_WR_DATA_BUF_WORDS` = 16 | `granite_core.sv:769`; `granite_pkg.sv:41` | Port compatibility only; unused (`mc_bank_fifo_store.sv:157`) |
+| `HEAD_BYPASS` | `GRANITE_STORE_HEAD_BYPASS` = 1 | `granite_core.sv:770`; `granite_pkg.sv:88` | A read entering an empty bank queue is the head record a cycle sooner |
+| `AR_DIRECT` | `GRANITE_STORE_AR_DIRECT` = 1 | `granite_core.sv:771`; `granite_pkg.sv:95` | An AR that can be placed at once skips the AR hold |
+| `POP_REG` | `GRANITE_STORE_POP_REG` = 0 | `granite_core.sv:772`; `granite_pkg.sv:109` | Pops are live, not one cycle late from a register (1 measured at 100 MHz on the pool-age build, MC-058: same results, worse timing) |
 | `CAM_LOOKUP` | `'0` (default, not passed) | `mc_bank_fifo_store.sv:188` | Must be 0 (`g_bad_cam_lookup`, `:315-317`) |
 
 : Table 7.2: `u_fifo_store` parameters as granite sets them
@@ -95,18 +95,18 @@ The localparams that follow from those values (`mc_bank_fifo_store.sv:191-196`, 
 | Pool age: the youngest register `r_young`, the pushed age `w_new_age`, the retirement strobe register `r_age_dec` | registers and logic | always (inert at `HAS_AGE` 0) | Yes | `:1084-1132` |
 | `g_pop_live` / `g_pop_reg` | logic: the logical queue view | `POP_REG` | `g_pop_live` | `:1255-1319` |
 | Wait counters `r_wq_wait`, `r_rq_wait`; `g_aged[0..7]` | registers and logic: aged-head compares against `age_thresh` | always generated | Yes | `:1331-1354` |
-| Age-event registers `r_ev_wpop`, `r_ev_rpop`, `r_ev_wthr`, `r_ev_rthr`, `r_ev_wh2`, `r_ev_rh2` | streaming registers (reload every cycle) and the decode of `age_evt_o` | always written; kept only where `age_evt_o` is read | Only with `GRANITE_PERF_CNT` = 1 (the board build reads nothing from them, so they are removed) | `:1356-1401` |
+| Age-event registers `r_ev_wpop`, `r_ev_rpop`, `r_ev_wthr`, `r_ev_rthr`, `r_ev_wh2`, `r_ev_rh2` | streaming registers (reload every cycle) and the decode of `age_evt_o` | always written; kept only where `age_evt_o` is read | Only with `GRANITE_PERF_CNT` = 1 (the board build reads nothing from them, so they are removed) | `:1356-1433` |
 | `g_bad_cam_lookup` | elaboration check | `CAM_LOOKUP != 0` | No (cannot fire) | `:315-317` |
 | AW and AR admission holds | registers | always | Yes | `:480-592`, `:934-1025` |
 | Write slots, read slots | register arrays | always | Yes | `:370-389`, `:909-920` |
 | Fill-order FIFO | circular register array | always | Yes | `:447-466` |
 | Write-beat BRAM `r_mem`, strobes `r_strb` | memory | always | Yes | `:391-397`, `:894-907` |
 | Drain fetch engine and 2-deep skid | registers | always | Yes | `:644-679`, `:731-754` |
-| B release queue | register array | always | Yes | `:408-432`, `:872-892`, `:1569-1580` |
+| B release queue | register array | always | Yes | `:408-432`, `:872-892`, `:1601-1612` |
 | Write and read merge search | logic | `MERGE_EN` | Folds to 0 | `:491-553`, `:963-989` |
 | Merge counters `stat_wr_merge_o`, `stat_rd_merge_o` | registers | always | Built, never increment | `:991-1000` |
-| Head-record formation and output registers | logic and registers | always | Yes | `:1403-1550` |
-| Pick-candidate resolution | logic | always | Feeds only the merge search, so inert | `:1520-1559` |
+| Head-record formation and output registers | logic and registers | always | Yes | `:1435-1582` |
+| Pick-candidate resolution | logic | always | Feeds only the merge search, so inert | `:1552-1591` |
 
 : Table 7.4: Everything inside granite's `mc_bank_fifo_store`
 
@@ -147,11 +147,11 @@ Write data arrives in AW order, so the **fill-order FIFO** `r_fo` (16 entries, c
 
 A commit names the head of its bank queue; the store pops the queue whose live head equals the committed slot (`:682-699`). The slot goes into **`u_wr_drain_q`** in commit order. `wr_commit_ready_o` is that FIFO's ready AND a registered room flag `r_dq_room`, which keeps a compare out of the commit-to-pop path (memory-controllers MC-011, `:600-642`). `wr_commit_ready_now_o` is the same signal (`:613-614`).
 
-A fetch engine reads the drain queue's head slot from `r_mem` one beat ahead of the output; a 2-deep skid with a credit count holds the beats and their tags, so the stream runs at one beat per cycle across slot boundaries (`:644-679`, `:731-754`, `:847-862`). The slot is freed at its last fetch, not at its last drain beat (`:864-871`). The DFI plane takes the stream on `wr_cm_rd_*` (`granite_core.sv:838-842`, `:1376-1378`).
+A fetch engine reads the drain queue's head slot from `r_mem` one beat ahead of the output; a 2-deep skid with a credit count holds the beats and their tags, so the stream runs at one beat per cycle across slot boundaries (`:644-679`, `:731-754`, `:847-862`). The slot is freed at its last fetch, not at its last drain beat (`:864-871`). The DFI plane takes the stream on `wr_cm_rd_*` (`granite_core.sv:840-844`, `:1378-1380`).
 
 ### B release queue
 
-Every write that owes a B takes one entry in a 64-entry release queue at admission: only the last sub-command of a host burst takes one (`:1571-1577`). The drain's host-burst-last beat marks the entry done, and Bs leave from the head, one per cycle, only while the head is done and the intake's B FIFO takes it (`:872-892`, `:1569`, `:1578-1580`). All Bs therefore leave in AW order, whatever order the pick commits in (granite BUG-001, `:408-419`). The drain never waits for the B side (`:656-657`).
+Every write that owes a B takes one entry in a 64-entry release queue at admission: only the last sub-command of a host burst takes one (`:1603-1609`). The drain's host-burst-last beat marks the entry done, and Bs leave from the head, one per cycle, only while the head is done and the intake's B FIFO takes it (`:872-892`, `:1601`, `:1610-1612`). All Bs therefore leave in AW order, whatever order the pick commits in (granite BUG-001, `:408-419`). The drain never waits for the B side (`:656-657`).
 
 ### Read slots and issue
 
@@ -226,10 +226,14 @@ precharge courtesy ignore it ([Chapter 8](../ch05_scheduler/01_scheduler_plane.m
 
 **Source:** [02_granite_store_age.dot](../assets/graphviz/02_granite_store_age.dot)
 
-The upper dashed region is built once per store: the retirement strobe
-register, the youngest register and the pushed age. The lower region is built once per bank queue, 16 times: the
-`gaxi_age_fifo_sync` FIFO holding each entry's age, the age-0 flags that
-come out of it, and the aged-head counter.
+The figure reads in three columns. The left column is the write side and the
+right column is the read side; each is built once per bank, eight times: the
+`gaxi_age_fifo_sync` FIFO holding each entry's age, the age-0 flags that come
+out of it for the head and the second record, and the aged-head counter. The
+middle column is built once per store and is shared by all sixteen queues:
+the retirement strobe register, the youngest register and the pushed age.
+The two sides meet at the head-record registers, which carry the write and
+read records to the scheduler.
 
 **Measured** (memory-controllers MC-058, 2026-12-26). On the 285-cell
 characterization suite every cell is 0 mismatched; against ages off,
@@ -429,30 +433,30 @@ up to three heads at age 0.
 ### Built but inert in granite
 
 - **Combining.** With `MERGE_EN = 0` every merge match term is 0 (`:516-517`, `:976`), so no write merges, `ar_merge_o` is 0, and the merge counters hold 0 (`:988-1000`). The pick-candidate inputs `wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i` feed only the merge searches (`:553`, `:977`), so in the FPGA SKU they change nothing.
-- **Snarf.** `snarf_hit_o` and `snarf_rd_*` are tied to 0, and the snarf probe inputs are unused (`:1564-1567`, `:1589-1592`).
+- **Snarf.** `snarf_hit_o` and `snarf_rd_*` are tied to 0, and the snarf probe inputs are unused (`:1596-1599`, `:1621-1624`).
 
 ## The head-record contract
 
-The store presents four registered arrays of `mc_head_rec_t`, one element per bank: `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` (`mc_bank_fifo_store.sv:278-282`, `:1535-1550`). The type is defined in `common-ip/rtl/includes/mc_common_pkg.sv:142-184` and is 17 bits wide (`MC_HEAD_SLOT_W = 8`, `:140`). The record's index is its bank; it carries no bank, row, column or id (`mc_common_pkg.sv:131-133`, `:144-147`).
+The store presents four registered arrays of `mc_head_rec_t`, one element per bank: `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` (`mc_bank_fifo_store.sv:278-282`, `:1567-1582`). The type is defined in `common-ip/rtl/includes/mc_common_pkg.sv:142-184` and is 17 bits wide (`MC_HEAD_SLOT_W = 8`, `:140`). The record's index is its bank; it carries no bank, row, column or id (`mc_common_pkg.sv:131-133`, `:144-147`).
 
 | Field | Width | Meaning (`mc_common_pkg.sv`) | How granite's store sets it |
 |---|---|---|---|
-| `vld` | 1 | A schedulable entry exists (`:143`) | Write head: the queue has a head and its data has landed (`r_wr_fdone`). Read head: the queue has a head (`mc_bank_fifo_store.sv:1459`, `:1493`). Write head2 / read head2: the same for the entry one behind (`:1466`, `:1500`) |
-| `slot` | 8 | Commit / issue handle (`:148`) | The queue entry's slot number (`:1460`, `:1467`, `:1494`, `:1501`) |
-| `behind_empty` | 1 | No younger schedulable entry of this bank behind this one (`:149`) | Head: the next position is absent or, for writes, not yet filled (`:1461`, `:1495`); head2: the same one position further (`:1468`, `:1502`) |
-| `behind_same_row` | 1 | A younger entry of this bank with the same row exists, schedulable or pending (`:150-156`) | The stored same-row-as-previous bit of the next position, filled or not (`:1462`, `:1469`, `:1496`, `:1503`) |
-| `age_exceed` | 1 | The backend's aging flag (`:157`) | The head (head2: the first peek) is at age 0 AND the head is aged: `r_*q_wait >= age_thresh - 1` with `age_thresh` non-zero (`:1463`, `:1470`, `:1497`, `:1504`; section "The pool age") |
-| `hit` | 1 | Row hit against the scheduler's registered row image when the record was formed (`:158-166`) | Head: `bank_row_active_i[b]` and the head's row equals `bank_open_row_i[b]` (`:1464`, `:1498`). Head2: the stored same-row bit, because head2 is read only in the cycle after the head fired a column to that row (`:1471`, `:1505`, `:36-48`) |
-| `gated`, `more`, `more2`, `gsoon` | 4 | Record-store and aplite extension bits (`:167-183`) | Always 0 in this store (records start at `'0` and these are never set, `:1458-1472`, `:1492-1514`) |
+| `vld` | 1 | A schedulable entry exists (`:143`) | Write head: the queue has a head and its data has landed (`r_wr_fdone`). Read head: the queue has a head (`mc_bank_fifo_store.sv:1491`, `:1525`). Write head2 / read head2: the same for the entry one behind (`:1498`, `:1532`) |
+| `slot` | 8 | Commit / issue handle (`:148`) | The queue entry's slot number (`:1492`, `:1499`, `:1526`, `:1533`) |
+| `behind_empty` | 1 | No younger schedulable entry of this bank behind this one (`:149`) | Head: the next position is absent or, for writes, not yet filled (`:1493`, `:1527`); head2: the same one position further (`:1500`, `:1534`) |
+| `behind_same_row` | 1 | A younger entry of this bank with the same row exists, schedulable or pending (`:150-156`) | The stored same-row-as-previous bit of the next position, filled or not (`:1494`, `:1501`, `:1528`, `:1535`) |
+| `age_exceed` | 1 | The backend's aging flag (`:157`) | The head (head2: the first peek) is at age 0 AND the head is aged: `r_*q_wait >= age_thresh - 1` with `age_thresh` non-zero (`:1495`, `:1502`, `:1529`, `:1536`; section "The pool age") |
+| `hit` | 1 | Row hit against the scheduler's registered row image when the record was formed (`:158-166`) | Head: `bank_row_active_i[b]` and the head's row equals `bank_open_row_i[b]` (`:1496`, `:1530`). Head2: the stored same-row bit, because head2 is read only in the cycle after the head fired a column to that row (`:1503`, `:1537`, `:36-48`) |
+| `gated`, `more`, `more2`, `gsoon` | 4 | Record-store and aplite extension bits (`:167-183`) | Always 0 in this store (records start at `'0` and these are never set, `:1490-1504`, `:1524-1546`) |
 
 : Table 7.8: `mc_head_rec_t` fields and how `mc_bank_fifo_store` fills them
 
-The row image `bank_row_active_i` / `bank_open_row_i` comes from the scheduler's bank timers, rank 0 (`granite_core.sv:828-829`). Two details matter to the pick:
+The row image `bank_row_active_i` / `bank_open_row_i` comes from the scheduler's bank timers, rank 0 (`granite_core.sv:830-831`). Two details matter to the pick:
 
-- A write record is masked in the very cycle a merge into it is admitted, so a commit can never take a write whose merged beats have not landed (`mc_bank_fifo_store.sv:1441-1459`). Inert with `MERGE_EN = 0`.
-- With `HEAD_BYPASS = 1`, a read placed into an empty bank queue becomes that bank's read head in the same cycle, registered at the edge the queue takes it: `vld = 1`, `behind_empty = 1`, `hit` from the incoming row (`:1507-1514`).
+- A write record is masked in the very cycle a merge into it is admitted, so a commit can never take a write whose merged beats have not landed (`mc_bank_fifo_store.sv:1473-1491`). Inert with `MERGE_EN = 0`.
+- With `HEAD_BYPASS = 1`, a read placed into an empty bank queue becomes that bank's read head in the same cycle, registered at the edge the queue takes it: `vld = 1`, `behind_empty = 1`, `hit` from the incoming row (`:1539-1546`).
 
-The records carry no row or column. The pick reads the command payload by slot from `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o`, which are the slot tag arrays laid out flat, no mux (`:283-288`, `:1416-1424`).
+The records carry no row or column. The pick reads the command payload by slot from `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o`, which are the slot tag arrays laid out flat, no mux (`:283-288`, `:1448-1456`).
 
 ## Admission and backpressure rules
 
@@ -467,7 +471,7 @@ The records carry no row or column. The pick reads the command payload by slot f
 | Mixed cap, reads | while any write slot is live, the read's bank queue holds fewer than 6 | `:1082` |
 | Commit accepted (`wr_commit_ready_o`) | `u_wr_drain_q` ready and `r_dq_room` | `:610-614` |
 | Issue accepted (`rd_issue_ready_o`) | the ring's issue queue has room | `:1003` |
-| B released (`wr_done_valid_o`) | the B queue head is done; leaves when the intake is ready | `:1578-1580` |
+| B released (`wr_done_valid_o`) | the B queue head is done; leaves when the intake is ready | `:1610-1612` |
 
 : Table 7.9: When `u_fifo_store` accepts and releases
 
@@ -478,16 +482,16 @@ A write blocked at admission holds the AW hold, so `aw_push_ready_o` drops and b
 1. The write intake presents a sub-command on `aw_push_*`; the store takes it into the AW hold (`:573-579`).
 2. Next cycle (at the earliest) the hold is admitted: the lowest free slot takes its tags, the slot is pushed with its same-row bit onto its bank's write queue, appended to the fill-order FIFO, and, if it is a host burst's last sub-command, given a B-queue entry (`:719-727`, `:790-800`, `:816-820`, `:876-879`, `:890-892`, `:1203-1205`).
 3. W beats land in `r_mem` at (slot, beat); the last beat sets fill-done and pops the fill-order FIFO (`:815`, `:830-839`, `:894-907`).
-4. Once the slot is the head of its queue and filled, the next edge registers a valid write record for its bank (`:1459`, `:1543`).
+4. Once the slot is the head of its queue and filled, the next edge registers a valid write record for its bank (`:1491`, `:1575`).
 5. The pick commits the slot: the queue pops, the slot enters the drain queue (`:610-642`, `:695-696`).
 6. The fetch engine reads the slot's beats into the skid and frees the slot at its last fetch; the DFI plane drains them (`:668-679`, `:864-871`).
-7. The host-burst-last beat marks the B entry done; the B leaves in AW order (`:880-883`, `:1578-1580`).
+7. The host-burst-last beat marks the B entry done; the B leaves in AW order (`:880-883`, `:1610-1612`).
 
 ## A read through the store
 
 1. The read intake presents `ar_push_*`; the store accepts it in the same handshake as the ring's ticket allocation (`:960-962`; `mc_axi4_plane.sv:666`).
 2. With `AR_DIRECT`, if the AR hold is empty and the read can be placed, it takes the lowest free read slot and its bank queue in that cycle; otherwise it waits in the hold (`:958`, `:1015-1023`, `:1041-1049`).
-3. With `HEAD_BYPASS`, into an empty bank queue it is that bank's read record at the next edge; otherwise the record appears when it reaches the head (`:1492-1514`).
+3. With `HEAD_BYPASS`, into an empty bank queue it is that bank's read record at the next edge; otherwise the record appears when it reaches the head (`:1524-1546`).
 4. The pick issues the slot: the queue pops, the slot frees, the ticket goes to the ring's issue queue (`:1002-1005`, `:1031-1032`, `:1064`).
 5. The DFI data returns to the ring, which drains it in AR order through the read intake to R (AXI4 plane section, `u_rd_ring`).
 
@@ -495,8 +499,8 @@ A write blocked at admission holds the AW hold, so `aw_push_ready_o` drops and b
 
 | Output | Registered or combinational | Lines |
 |---|---|---|
-| `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | Registered | `:1535-1550` |
-| `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o` | Register arrays, wired out | `:1416-1424` |
+| `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | Registered | `:1567-1582` |
+| `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o` | Register arrays, wired out | `:1448-1456` |
 | `aw_push_ready_o` | Combinational from registers only (no `aw_push_valid_i` term) | `:556-559` |
 | `wd_ready_o` | From a register (fill-order count) | `:463`, `:563` |
 | `ar_push_ready_o`, `rd_cam_ins_ready_o` | Combinational from registers, ANDed with `rt_alloc_ready_i` for `ar_push_ready_o` | `:950-961` |
@@ -504,18 +508,18 @@ A write blocked at admission holds the AW hold, so `aw_push_ready_o` drops and b
 | `rd_issue_ready_o` | Combinational pass of `rd_iss_ready_i` | `:1003` |
 | `rd_iss_valid_o`, `rd_iss_ticket_o` | Combinational from the scheduler's issue and a slot-indexed read | `:1004-1005` |
 | `wr_cm_rd_valid_o`, `_data_o`, `_strb_o`, `_last_o` | From the skid registers | `:651-665` |
-| `wr_done_valid_o`, `wr_done_id_o` | From the B queue registers | `:1578-1579` |
+| `wr_done_valid_o`, `wr_done_id_o` | From the B queue registers | `:1610-1611` |
 | `ar_merge_o`, `ar_merge_ticket_o` | Combinational from `ar_push_*`; 0 in granite | `:988-989` |
 | `stat_wr_merge_o`, `stat_rd_merge_o` | Registered counters; 0 in granite | `:992-1000` |
-| `age_evt_o` | Decoded from the age-event registers: a retirement, whether its head was at age 0, and how many heads are at age 0, each one cycle late; feeds only the pool-age counters | `:307-312`, `:1393-1401`; `granite_core.sv:848` |
-| `snarf_hit_o`, `snarf_rd_*` | Constant 0 | `:1564-1567` |
-| `busy_o` | Combinational OR of state; left open by granite | `:1582-1587`; `granite_core.sv:843` |
+| `age_evt_o` | Decoded from the age-event registers: a retirement, whether its head was at age 0, and how many heads are at age 0, each one cycle late; feeds only the pool-age counters | `:307-312`, `:1419-1433`; `granite_core.sv:850` |
+| `snarf_hit_o`, `snarf_rd_*` | Constant 0 | `:1596-1599` |
+| `busy_o` | Combinational OR of state; left open by granite | `:1614-1619`; `granite_core.sv:845` |
 
 : Table 7.10: `u_fifo_store` outputs
 
 ## Ports between the store and the scheduler
 
-| Group | Direction | Signals (`granite_core.sv:816-837`) | Notes |
+| Group | Direction | Signals (`granite_core.sv:818-839`) | Notes |
 |---|---|---|---|
 | Head records | store to scheduler | `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | Table 7.8 |
 | Slot payload | store to scheduler | `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o` | Row and column by slot |
@@ -527,24 +531,24 @@ A write blocked at admission holds the AW hold, so `aw_push_ready_o` drops and b
 
 : Table 7.11: Signal groups between `u_fifo_store` and `u_sched_plane`
 
-The FR-FCFS core's N-wide vectors (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; granite_core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:850-864`). The write-data stream to the DFI plane is in Table 7.10 (`wr_cm_rd_*`).
+The FR-FCFS core's N-wide vectors (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; granite_core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:852-866`). The write-data stream to the DFI plane is in Table 7.10 (`wr_cm_rd_*`).
 
 ## Alternative: `STORE_BACKEND = 0`
 
-The flat pool. `u_entry_store` (`mc_xddr2_entry_store`) allocates descriptors in FIFO order and presents N-wide schedulable vectors and an N x N insert-age matrix; `u_wr_heads` and `u_rd_heads` (`mc_bank_head_records`) find each bank's oldest and second-oldest entry from them and register the same `mc_head_rec_t` records (`granite_core.sv:865-1008`; `common-ip/rtl/fub/mc_xddr2_entry_store.sv:7-35`; `common-ip/rtl/fub/mc_bank_head_records.sv:8-26`). granite_core prices the matrix at 4 785 LUT at N = 8 (`granite_core.sv:56-57`).
+The flat pool. `u_entry_store` (`mc_xddr2_entry_store`) allocates descriptors in FIFO order and presents N-wide schedulable vectors and an N x N insert-age matrix; `u_wr_heads` and `u_rd_heads` (`mc_bank_head_records`) find each bank's oldest and second-oldest entry from them and register the same `mc_head_rec_t` records (`granite_core.sv:867-1010`; `common-ip/rtl/fub/mc_xddr2_entry_store.sv:7-35`; `common-ip/rtl/fub/mc_bank_head_records.sv:8-26`). granite_core prices the matrix at 4 785 LUT at N = 8 (`granite_core.sv:56-57`).
 
-- **`u_entry_store` parameters:** `NUM_ENTRIES` = 16, `AXI_ID_WIDTH = IW`, `AXI_DATA_WIDTH = DW`, `NUM_RANKS` = 1, `NUM_BANKS` = 8, `ROW_WIDTH` = 14, `COL_WIDTH` = 10, `AXI_BEATS_PER_BURST = BURST_WORDS`, `RD_RET_DEPTH`, `WR_DATA_BUF_WORDS` = 16 (`granite_core.sv:876-886`). Children: `u_wr_drain_q` (`gaxi_fifo_sync`, `mc_xddr2_entry_store.sv:353`) and a block-RAM beat array (`:211`). It has no AW/AR hold, no per-bank queues and no B release queue: it releases a B at the drain's host-burst-last beat, in commit order, and holds that beat until the intake takes the B (`mc_xddr2_entry_store.sv:383`, `:718-731`).
-- **`u_wr_heads`, `u_rd_heads` parameters:** `NUM_ENTRIES` = 16, `NUM_BANKS` = 8, `ROW_WIDTH` = 14; every other parameter at its default, so each builds the `g_flat` form (age-matrix search plus an `N x (N-1)` same-row compare per entry) (`granite_core.sv:966-1008`; `mc_bank_head_records.sv:128-188`, `:1110-1128`). The read side ties `sch_pend_i` to 0 (`granite_core.sv:998`). The `lu_o`, `cnt_o`, `iss_oh_o` outputs are left open.
-- **Tie-offs:** no combiner, so `rt_alloc_merge`, `rt_alloc_src` and both merge counters are 0 (`granite_core.sv:867-872`). The candidate coordinates from the scheduler are not connected.
+- **`u_entry_store` parameters:** `NUM_ENTRIES` = 16, `AXI_ID_WIDTH = IW`, `AXI_DATA_WIDTH = DW`, `NUM_RANKS` = 1, `NUM_BANKS` = 8, `ROW_WIDTH` = 14, `COL_WIDTH` = 10, `AXI_BEATS_PER_BURST = BURST_WORDS`, `RD_RET_DEPTH`, `WR_DATA_BUF_WORDS` = 16 (`granite_core.sv:878-888`). Children: `u_wr_drain_q` (`gaxi_fifo_sync`, `mc_xddr2_entry_store.sv:353`) and a block-RAM beat array (`:211`). It has no AW/AR hold, no per-bank queues and no B release queue: it releases a B at the drain's host-burst-last beat, in commit order, and holds that beat until the intake takes the B (`mc_xddr2_entry_store.sv:383`, `:718-731`).
+- **`u_wr_heads`, `u_rd_heads` parameters:** `NUM_ENTRIES` = 16, `NUM_BANKS` = 8, `ROW_WIDTH` = 14; every other parameter at its default, so each builds the `g_flat` form (age-matrix search plus an `N x (N-1)` same-row compare per entry) (`granite_core.sv:968-1010`; `mc_bank_head_records.sv:128-188`, `:1110-1128`). The read side ties `sch_pend_i` to 0 (`granite_core.sv:1000`). The `lu_o`, `cnt_o`, `iss_oh_o` outputs are left open.
+- **Tie-offs:** no combiner, so `rt_alloc_merge`, `rt_alloc_src` and both merge counters are 0 (`granite_core.sv:869-874`). The candidate coordinates from the scheduler are not connected.
 - **Checks:** granite_core has no `SCHED_CORE` check on this branch. `mc_bank_head_records` has elaboration checks for its optional forms (`HEAD_EXACT`, `RECORD`, `ISS_OH_REG`, `GS_HIT_REG`, field widths); none can fire at the defaults granite uses (`mc_bank_head_records.sv:324-349`).
 
 ## Alternative: `STORE_BACKEND = 2` (aplite)
 
 The aplite budget store of memory-controllers MC-051. `u_dir_store` (`mc_dir_fifo_store`) keeps one in-order ring of `NUM_ENTRIES` positions per direction; a position is the slot the pick names, and everything leaves in ring order, so there is no free-slot search, fill-order FIFO, drain queue or B release queue (`common-ip/rtl/fub/mc_dir_fifo_store.sv:8-31`). Its records are exact, formed from the post-edge ring: the head, the entry behind it in the same bank, and a bank-prepare record shown at another bank with `gated` set (a row candidate only) and `gsoon` when it is the very next entry (`mc_dir_fifo_store.sv:33-59`). It has no combining, no pool age and no CAM lookups (`:65-67`).
 
-- **Parameters granite passes:** `NUM_ENTRIES` = 16, `HEAD2_EN` = 1, `PREP_WIN_MAX` = 4, `AXI_ID_WIDTH`, `AXI_DATA_WIDTH`, `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` (`granite_core.sv:644-655`). `B_FIFO_DEPTH` stays at its default 0, so the B FIFO is `NUM_ENTRIES` deep (`mc_dir_fifo_store.sv:87`, `:236`). The prepare window input `prep_win_i` is the constant `PREP_WIN` = 4 (`granite_core.sv:642-643`, `:65`); in aplite's own build it is a CSR field (`granite_core.sv:62-64`).
+- **Parameters granite passes:** `NUM_ENTRIES` = 16, `HEAD2_EN` = 1, `PREP_WIN_MAX` = 4, `AXI_ID_WIDTH`, `AXI_DATA_WIDTH`, `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` (`granite_core.sv:646-657`). `B_FIFO_DEPTH` stays at its default 0, so the B FIFO is `NUM_ENTRIES` deep (`mc_dir_fifo_store.sv:87`, `:236`). The prepare window input `prep_win_i` is the constant `PREP_WIN` = 4 (`granite_core.sv:644-645`, `:65`); in aplite's own build it is a CSR field (`granite_core.sv:62-64`).
 - **Children:** `u_b_fifo` (`gaxi_fifo_sync`, `DATA_WIDTH = IW`, `DEPTH = BQD`) for Bs in drain order, reserved at AW admission (`mc_dir_fifo_store.sv:373-391`), and a block-RAM beat array with a 2-deep skid (`:274-282`).
-- **What changes around it:** the scheduler is built with `GATED_ROW = 1` (`granite_core.sv:1087`), and the AXI4 plane is built with `RD_RET_FIFO = 1`, which replaces the ring logic with `u_rd_ring.g_ret_fifo.u_fifo` (`mc_rd_return_fifo`) and forces `RD_MERGE_MARK_REG`, `RD_RET_BYPASS`, `RD_RET_FALLTHRU` to 0 (`granite_core.sv:73`, `:512-515`; `mc_rd_return_ring.sv:462-486`). That FIFO reserves a burst of room per admitted read so DFI never waits on RREADY (`mc_rd_return_fifo.sv:18-24`, `:103-128`). The FR-FCFS vectors are tied to 0 as on backend 1 (`granite_core.sv:735-747`).
-- **Elaboration checks:** granite_core requires `SCHED_CORE == BANK_PICK` (`g_bad_core`) and `STORE_MERGE_EN == 0` (`g_bad_merge`) (`granite_core.sv:636-641`). `mc_dir_fifo_store` requires `CAM_LOOKUP == 0`, `NUM_ENTRIES` a power of two of at least 2, and `PREP_WIN_MAX` in 1..min(`NUM_ENTRIES` - 1, 7) (`mc_dir_fifo_store.sv:202-212`). `mc_rd_return_fifo` rejects a merge mark, bypass, fall-through or per-ID release and a `DEPTH` that is not a power of two of at least 2 (`mc_rd_return_fifo.sv:95-101`).
+- **What changes around it:** the scheduler is built with `GATED_ROW = 1` (`granite_core.sv:1089`), and the AXI4 plane is built with `RD_RET_FIFO = 1`, which replaces the ring logic with `u_rd_ring.g_ret_fifo.u_fifo` (`mc_rd_return_fifo`) and forces `RD_MERGE_MARK_REG`, `RD_RET_BYPASS`, `RD_RET_FALLTHRU` to 0 (`granite_core.sv:73`, `:514-517`; `mc_rd_return_ring.sv:462-486`). That FIFO reserves a burst of room per admitted read so DFI never waits on RREADY (`mc_rd_return_fifo.sv:18-24`, `:103-128`). The FR-FCFS vectors are tied to 0 as on backend 1 (`granite_core.sv:737-749`).
+- **Elaboration checks:** granite_core requires `SCHED_CORE == BANK_PICK` (`g_bad_core`) and `STORE_MERGE_EN == 0` (`g_bad_merge`) (`granite_core.sv:638-643`). `mc_dir_fifo_store` requires `CAM_LOOKUP == 0`, `NUM_ENTRIES` a power of two of at least 2, and `PREP_WIN_MAX` in 1..min(`NUM_ENTRIES` - 1, 7) (`mc_dir_fifo_store.sv:202-212`). `mc_rd_return_fifo` rejects a merge mark, bypass, fall-through or per-ID release and a `DEPTH` that is not a power of two of at least 2 (`mc_rd_return_fifo.sv:95-101`).
 
 The common MAS has no section for `mc_dir_fifo_store` or `mc_rd_return_fifo` at this commit; their file headers are the reference.

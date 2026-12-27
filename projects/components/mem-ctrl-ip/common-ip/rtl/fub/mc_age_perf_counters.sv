@@ -42,6 +42,15 @@
 //            cyc_multi0  cycles with two or more heads at age 0
 //            heads0_max  most heads at age 0 in any cycle
 //
+//          Queue depth (the Micro Architect, 2026-12-26), to size the bank
+//          queues per direction from what a run actually used:
+//            wq_depth_max / rq_depth_max   the deepest any write / read bank
+//                        queue got in the window
+//            wq_over / rq_over   pushes into a queue that already held
+//                        wr_thresh_i / rd_thresh_i entries or more: the
+//                        pushes a queue of that depth would have refused
+//                        (PERF_QDEPTH_CFG, reset 8 and 8)
+//
 //          SNAP, as mc_perf_counters: in the snap cycle every shadow takes
 //          its live value and every live counter takes this cycle's
 //          increment, so no event is lost or counted twice. The events arrive
@@ -75,6 +84,10 @@ module mc_age_perf_counters
     // PERF_CTRL.snap (single-cycle pulse)
     input  logic               snap_i,
 
+    // PERF_QDEPTH_CFG: the queue depth under test, per direction
+    input  logic [7:0]         wr_thresh_i,
+    input  logic [7:0]         rd_thresh_i,
+
     // the store's pool-age events (mc_bank_fifo_store.age_evt_o)
     input  mc_age_evt_t        evt_i,
 
@@ -100,12 +113,19 @@ module mc_age_perf_counters
     assign w_ooo    = evt_i.ret && !evt_i.ret_at0 && w_any0;
     assign w_none0  = evt_i.ret && !w_any0;
     assign w_tie    = evt_i.ret && evt_i.ret_at0 && w_multi0;
+    logic w_wover, w_rover;
+    assign w_wover  = evt_i.wq_push && (8'(evt_i.wq_push_depth) >= wr_thresh_i);
+    assign w_rover  = evt_i.rq_push && (8'(evt_i.rq_push_depth) >= rd_thresh_i);
 
     // ---- live counters ---------------------------------------------------
     logic [CNT_W-1:0] r_ret, r_ooo, r_none0, r_tie, r_any0, r_multi0, r_rh2, r_ch2;
     logic [7:0]       r_max;
     logic [7:0]       w_max_base;
     assign w_max_base = snap_i ? 8'd0 : r_max;
+    logic [CNT_W-1:0] r_wover, r_rover;
+    logic [7:0]       r_wqd_max, r_rqd_max, w_wqd_base, w_rqd_base;
+    assign w_wqd_base = snap_i ? 8'd0 : r_wqd_max;
+    assign w_rqd_base = snap_i ? 8'd0 : r_rqd_max;
 
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
@@ -118,7 +138,15 @@ module mc_age_perf_counters
             r_rh2    <= '0;
             r_ch2    <= '0;
             r_max    <= '0;
+            r_wover  <= '0;
+            r_rover  <= '0;
+            r_wqd_max <= '0;
+            r_rqd_max <= '0;
         end else begin
+            r_wover  <= f_sat(snap_i ? '0 : r_wover, w_wover);
+            r_rover  <= f_sat(snap_i ? '0 : r_rover, w_rover);
+            r_wqd_max <= (8'(evt_i.wq_depth) > w_wqd_base) ? 8'(evt_i.wq_depth) : w_wqd_base;
+            r_rqd_max <= (8'(evt_i.rq_depth) > w_rqd_base) ? 8'(evt_i.rq_depth) : w_rqd_base;
             r_ret    <= f_sat(snap_i ? '0 : r_ret,    w_ret);
             r_ooo    <= f_sat(snap_i ? '0 : r_ooo,    w_ooo);
             r_none0  <= f_sat(snap_i ? '0 : r_none0,  w_none0);
@@ -145,6 +173,10 @@ module mc_age_perf_counters
             stat_o.ret_h2_0   <= r_rh2;
             stat_o.cyc_h2_0   <= r_ch2;
             stat_o.heads0_max <= r_max;
+            stat_o.wq_depth_max <= r_wqd_max;
+            stat_o.rq_depth_max <= r_rqd_max;
+            stat_o.wq_over      <= r_wover;
+            stat_o.rq_over      <= r_rover;
         end
     )
 

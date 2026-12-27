@@ -66,12 +66,12 @@ pick core's fire cone (PC:81-91).
 
 ## Instance, build switch and parameters
 
-The instance is `granite_core.g_perf.u_perf` (GC:1433-1478). It exists only
+The instance is `granite_core.g_perf.u_perf` (GC:1435-1480). It exists only
 under `generate if (GRANITE_PERF_CNT)`. With `GRANITE_PERF_CNT` 0,
-`g_no_perf` ties `perf_stat_o` to 0 (GC:1488-1492).
+`g_no_perf` ties `perf_stat_o` to 0 (GC:1492-1497).
 
 `GRANITE_PERF_CNT` defaults to 0 in the core and in the top (GC:116,
-GT:63), and the top passes it to the core (GT:527).
+GT:63), and the top passes it to the core (GT:531).
 
 | Build | `GRANITE_PERF_CNT` | Source |
 |---|---|---|
@@ -88,12 +88,12 @@ RDL:1024-1034).
 
 | Parameter | Value in granite | Source |
 |---|---|---|
-| `NUM_BANKS` | `NUM_BANKS` (8) | GC:1435, PC:131 |
-| `ROW_WIDTH` | `ROW_WIDTH` (14; 13 on the rig) | GC:1436, PC:132 |
-| `NUM_ENTRIES` | `NUM_ENTRIES` = `GRANITE_SEAM_N` = 16 | GC:1437, GC:39 |
-| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` (8) | GC:1438, GC:29 |
-| `HEAD_LAG` | 1 (the per-bank FIFO store's records lag a cycle) | GC:1439 |
-| `R_PER_ID` | 0 (R returns in AR order, no interleave) | GC:1440 |
+| `NUM_BANKS` | `NUM_BANKS` (8) | GC:1437, PC:131 |
+| `ROW_WIDTH` | `ROW_WIDTH` (14; 13 on the rig) | GC:1438, PC:132 |
+| `NUM_ENTRIES` | `NUM_ENTRIES` = `GRANITE_SEAM_N` = 16 | GC:1439, GC:39 |
+| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` (8) | GC:1440, GC:29 |
+| `HEAD_LAG` | 1 (the per-bank FIFO store's records lag a cycle) | GC:1441 |
+| `R_PER_ID` | 0 (R returns in AR order, no interleave) | GC:1442 |
 | `ROW_CLASS_EN` | default 1: row-outcome counters built | PC:136 |
 | `CNT_W` | default 32 | PC:138 |
 | `WIDE_W` | default 48 | PC:139 |
@@ -103,16 +103,16 @@ RDL:1024-1034).
 
 `R_PER_ID` 0 builds `g_mid_one`, a single mid-burst bit (PC:433-448). That is
 correct for granite because its read-return ring releases R in AR order with
-no interleave (GC:1431-1432).
+no interleave (GC:1433-1434).
 
 ## Hierarchy
 
 | Instance path | Module | File | Built in granite |
 |---|---|---|---|
-| `granite_core.g_perf.u_perf` | `mc_perf_counters` | PC | Only when `GRANITE_PERF_CNT` = 1 (GC:1433-1434) |
+| `granite_core.g_perf.u_perf` | `mc_perf_counters` | PC | Only when `GRANITE_PERF_CNT` = 1 (GC:1435-1436) |
 | `u_perf.g_mid_one` | logic, no sub-instance | PC | Yes, `R_PER_ID` = 0 (PC:440-448) |
 | `u_perf.g_mid_per_id` | logic, no sub-instance | PC | No (PC:433-439) |
-| `granite_core.g_no_perf` | tie-off | GC | When `GRANITE_PERF_CNT` = 0 (GC:1488-1492) |
+| `granite_core.g_no_perf` | tie-off | GC | When `GRANITE_PERF_CNT` = 0 (GC:1492-1497) |
 
 : Table 12.3: Instances of the performance counters
 
@@ -153,16 +153,16 @@ bits 47:32 of the 48-bit counters.
 ### Where granite taps the commands
 
 The command counters count at the scheduler's command stream where the DFI
-plane accepts it: `cmd_fire_i` = `w_cmd_v && w_cmd_rdy` (GC:1445). The row
+plane accepts it: `cmd_fire_i` = `w_cmd_v && w_cmd_rdy` (GC:1447). The row
 lane's ACT and PRE ride in the same word, so they count as `cmd2_act_i` and
-`cmd2_pre_i`, gated by `DUAL_ISSUE` (GC:1448-1449). The count is taken before
+`cmd2_pre_i`, gated by `DUAL_ISSUE` (GC:1450-1451). The count is taken before
 the DDR2 or LPDDR2 formatter and in `aclk`, so it is the same for both memory
-types and for either `DFI_CDC_EN` setting (GC:1421-1425). Every command
+types and for either `DFI_CDC_EN` setting (GC:1423-1427). Every command
 accepted there reaches the DFI pins one to one, because granite builds have
 `N_SUBCMD` 1 (PC:44-51, PC:121-122).
 
 `cmd_ap_i` = `w_cmd_ap` makes a column with the AP bit count as RDA or WRA,
-whatever its op code (GC:1447, PC:249).
+whatever its op code (GC:1449, PC:249).
 
 ### Where granite taps the row outcome
 
@@ -172,12 +172,12 @@ taps are as follows.
 
 | Port | granite net | Meaning | Source |
 |---|---|---|---|
-| `pick_i` | `w_pick_evt` | the scheduler plane's `pick_evt_o`: the command as the pick core fires it, and the row lane beside it | GC:1450, GC:1251 |
-| `rd_head_i` | `w_rd_head` | each bank's read-head record | GC:1451 |
-| `rd_head2_i` | `w_rd_head2` | each bank's second record (the pop shadow) | GC:1452 |
-| `rd_slot_row_i` | `w_rd_sch_row` | the store's per-slot rows | GC:1453 |
-| `rd_issue_i`, `rd_issue_slot_i` | `w_rd_issue_v && w_rd_issue_rdy`, `w_rd_issue_slot` | a read column issued, and its slot | GC:1454-1455 |
-| `bank_open_i` | `w_bank_row_active[0]` | rank 0's open-bank image | GC:1456 |
+| `pick_i` | `w_pick_evt` | the scheduler plane's `pick_evt_o`: the command as the pick core fires it, and the row lane beside it | GC:1452, GC:1253 |
+| `rd_head_i` | `w_rd_head` | each bank's read-head record | GC:1453 |
+| `rd_head2_i` | `w_rd_head2` | each bank's second record (the pop shadow) | GC:1454 |
+| `rd_slot_row_i` | `w_rd_sch_row` | the store's per-slot rows | GC:1455 |
+| `rd_issue_i`, `rd_issue_slot_i` | `w_rd_issue_v && w_rd_issue_rdy`, `w_rd_issue_slot` | a read column issued, and its slot | GC:1456-1457 |
+| `bank_open_i` | `w_bank_row_active[0]` | rank 0's open-bank image | GC:1458 |
 
 : Table 12.5: Row-outcome taps
 
@@ -193,13 +193,13 @@ release FIFO is empty (PC:72-75).
 ### Where granite taps the AXI read port
 
 `arvalid_i`, `arready_i`, `rvalid_i`, `rready_i`, `rlast_i` and `rid_i` are the
-core's own `s_axi_*` read signals (GC:1457-1462).
+core's own `s_axi_*` read signals (GC:1459-1464).
 
 ## `PERF_CTRL.snap` and reading a window
 
 `PERF_CTRL.snap` is a write-only single-pulse field (RDL:1036-1042). The top
-connects its value to `perf_snap_i` (GT:643). The core passes it to
-`snap_i` (GC:1444).
+connects its value to `perf_snap_i` (GT:647). The core passes it to
+`snap_i` (GC:1446).
 
 In the snap cycle:
 
@@ -232,12 +232,12 @@ The software sequence is (RDL:1024-1034):
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clock, reset | `aclk`, `aresetn` | core | GC:1442-1443 |
-| Snap | `snap_i` <- `perf_snap_i` | top, `PERF_CTRL.snap` | GC:1444, GC:248, GT:643 |
-| Command stream | `cmd_fire_i`, `cmd_op_i`, `cmd_ap_i`, `cmd2_act_i`, `cmd2_pre_i` | scheduler to DFI plane | GC:1445-1449 |
-| Row outcome | Table 12.5 | scheduler plane, store | GC:1450-1456 |
-| AXI read | `arvalid_i`, `arready_i`, `rvalid_i`, `rready_i`, `rlast_i`, `rid_i` | core AXI port | GC:1457-1462 |
-| Counters | 15 outputs into `perf_stat_o` | top, `PERF_*` registers | GC:1463-1477, GC:249, GT:413-430 |
+| Clock, reset | `aclk`, `aresetn` | core | GC:1444-1445 |
+| Snap | `snap_i` <- `perf_snap_i` | top, `PERF_CTRL.snap` | GC:1446, GC:248, GT:647 |
+| Command stream | `cmd_fire_i`, `cmd_op_i`, `cmd_ap_i`, `cmd2_act_i`, `cmd2_pre_i` | scheduler to DFI plane | GC:1447-1451 |
+| Row outcome | Table 12.5 | scheduler plane, store | GC:1452-1458 |
+| AXI read | `arvalid_i`, `arready_i`, `rvalid_i`, `rready_i`, `rlast_i`, `rid_i` | core AXI port | GC:1459-1464 |
+| Counters | 15 outputs into `perf_stat_o` | top, `PERF_*` registers | GC:1465-1479, GC:251, GT:413-430 |
 
 : Table 12.6: Performance-counter interfaces
 
@@ -245,7 +245,7 @@ The software sequence is (RDL:1024-1034):
 
 | Register | Offset | Field | Bits | Reset | Meaning | Source |
 |---|---|---|---|---|---|---|
-| `PERF_CTRL` | 0x300 | `snap` | 0 | 0, write-only pulse | snapshot and restart | RDL:1036-1042, GT:643 |
+| `PERF_CTRL` | 0x300 | `snap` | 0 | 0, write-only pulse | snapshot and restart | RDL:1036-1042, GT:647 |
 | `PERF_INFO` | 0x304 | `built` | 0 | hw: `GRANITE_PERF_CNT` | 1 = counters built | RDL:1044-1049, GT:412 |
 | `PERF_CYCLES_LO` to `PERF_RD_LAT_CNT` | 0x308-0x34C | `VAL` | 31:0 or 15:0 | hw, 0 at reset | Table 12.4 | RDL:1051-1161, GT:413-430 |
 
@@ -271,47 +271,63 @@ reached
 ### What the store exports
 
 `mc_bank_fifo_store` has one more output, `age_evt_o` (`mc_age_evt_t`,
-FS:307-312, PKG:397-406). It is decoded from six register vectors that
+FS:307-312, PKG:397-414). It is decoded from six register vectors that
 reload every cycle (streaming flops: no enable, no hold): the per-queue pops,
 the per-queue head age-0 flags and the per-queue second-record (head2) age-0
-flags, write and read (FS:1368-1392). Registering
+flags, write and read (FS:1368-1418). Registering
 them as they stand adds a load, not a logic level, behind the pick's fire.
 
 | Field | Width | Meaning | Source |
 |---|---|---|---|
-| `ret` | 1 | A retirement (a bank-queue pop) in the cycle before | FS:1394 |
-| `ret_at0` | 1 | The popped head's age-0 flag was up | FS:1395 |
-| `heads0` | 6 | Queue heads at age 0, both directions (0 to 16 in granite) | FS:1398-1400 |
-| `h2_any0` | 1 | One or more second records (head2, the first peek position) at age 0 | FS:1372-1373, FS:1396 |
-| `ret_h2_at0` | 1 | The popped queue's second record was at age 0 as well | FS:1397 |
+| `ret` | 1 | A retirement (a bank-queue pop) in the cycle before | FS:1420 |
+| `ret_at0` | 1 | The popped head's age-0 flag was up | FS:1421 |
+| `heads0` | 6 | Queue heads at age 0, both directions (0 to 16 in granite) | FS:1430-1432 |
+| `h2_any0` | 1 | One or more second records (head2, the first peek position) at age 0 | FS:1386-1387, FS:1422 |
+| `ret_h2_at0` | 1 | The popped queue's second record was at age 0 as well | FS:1423 |
+| `wq_depth`, `rq_depth` | 6 each | Entries in the deepest write / read bank queue, from the store's own occupancy counts | FS:1376-1383, FS:1424-1425 |
+| `wq_push`, `rq_push` | 1 each | A write / read record entered a bank queue | FS:1409-1410, FS:1426, FS:1428 |
+| `wq_push_depth`, `rq_push_depth` | 6 each | Entries that queue already held before the push | FS:1407-1408, FS:1427, FS:1429 |
 
 : Table 12.8: `mc_age_evt_t`, the store's pool-age events
 
-At `HAS_AGE` 0 the registers load 0 (FS:1385-1388). Nothing in the store reads
+At `HAS_AGE` 0 the registers load 0 (FS:1411-1414). Nothing in the store reads
 them, so a build that leaves the port unread (`GRANITE_PERF_CNT` 0, the board)
 carries no logic for it: `g_no_perf` only names the signal as unused
-(GC:1488-1491). The other store backends drive the event word 0 (GC:633,
-GC:866).
+(GC:1492-1496). The other store backends drive the event word 0 (GC:635,
+GC:868).
 
 ### The counters
 
-`u_age_perf` (GC:1481-1487) is a leaf module with no parameters and no FSM
-(APC:69-83). Each counter is a 32-bit saturating accumulator with one load
-term (APC:88-91, APC:110-132).
+`u_age_perf` (GC:1483-1491) is a leaf module with no parameters and no FSM
+(APC:78-96). Each counter is a 32-bit saturating accumulator with one load
+term (APC:101-104, APC:130-160).
 
 | Counter | Register | Counts | Source |
 |---|---|---|---|
-| `ret` | `PERF_AGE_RET` 0x350 | Retirements: one per column command | APC:99, APC:122 |
-| `ret_ooo` | `PERF_AGE_RET_OOO` 0x354 | Retirements of a head not at age 0 while another head WAS at age 0: the pick passed over the oldest (out of age order) | APC:94, APC:115 |
-| `ret_none0` | `PERF_AGE_RET_NONE0` 0x368 | Retirements while NO head was at age 0 (see below) | APC:101, APC:124 |
-| `ret_tie` | `PERF_AGE_RET_TIE` 0x358 | Retirements of a head at age 0 while two or more heads were at age 0 (the pick's rotation chose among them) | APC:102, APC:125 |
-| `cyc_any0` | `PERF_AGE_CYC_ANY0` 0x35C | Cycles with one or more heads at age 0 | APC:97, APC:126 |
-| `cyc_multi0` | `PERF_AGE_CYC_MULTI0` 0x360 | Cycles with two or more heads at age 0 | APC:98, APC:127 |
-| `heads0_max` | `PERF_AGE_HEADS0_MAX` 0x364 (bits 7:0) | Most heads at age 0 in any cycle | APC:108, APC:130 |
-| `ret_h2_0` | `PERF_AGE_RET_H2_0` 0x36C | Retirements of a queue whose second record (head2) was at age 0 as well: after the pop that queue still shows an aged head | APC:95, APC:128 |
-| `cyc_h2_0` | `PERF_AGE_CYC_H2_0` 0x370 | Cycles with one or more second records at age 0: two entries of one queue at age 0 | APC:96, APC:129 |
+| `ret` | `PERF_AGE_RET` 0x350 | Retirements: one per column command | APC:112, APC:150 |
+| `ret_ooo` | `PERF_AGE_RET_OOO` 0x354 | Retirements of a head not at age 0 while another head WAS at age 0: the pick passed over the oldest (out of age order) | APC:107, APC:135 |
+| `ret_none0` | `PERF_AGE_RET_NONE0` 0x368 | Retirements while NO head was at age 0 (see below) | APC:114, APC:152 |
+| `ret_tie` | `PERF_AGE_RET_TIE` 0x358 | Retirements of a head at age 0 while two or more heads were at age 0 (the pick's rotation chose among them) | APC:115, APC:153 |
+| `cyc_any0` | `PERF_AGE_CYC_ANY0` 0x35C | Cycles with one or more heads at age 0 | APC:110, APC:154 |
+| `cyc_multi0` | `PERF_AGE_CYC_MULTI0` 0x360 | Cycles with two or more heads at age 0 | APC:111, APC:155 |
+| `heads0_max` | `PERF_AGE_HEADS0_MAX` 0x364 (bits 7:0) | Most heads at age 0 in any cycle | APC:124, APC:158 |
+| `ret_h2_0` | `PERF_AGE_RET_H2_0` 0x36C | Retirements of a queue whose second record (head2) was at age 0 as well: after the pop that queue still shows an aged head | APC:108, APC:156 |
+| `cyc_h2_0` | `PERF_AGE_CYC_H2_0` 0x370 | Cycles with one or more second records at age 0: two entries of one queue at age 0 | APC:109, APC:157 |
+| `wq_depth_max`, `rq_depth_max` | `PERF_QDEPTH_WR_MAX` 0x378, `PERF_QDEPTH_RD_MAX` 0x37C (bits 7:0) | The deepest any write / read bank queue got in the window | APC:148-149 |
+| `wq_over`, `rq_over` | `PERF_QDEPTH_WR_OVER` 0x380, `PERF_QDEPTH_RD_OVER` 0x384 | Pushes into a queue that already held `PERF_QDEPTH_CFG.wr_thresh` / `rd_thresh` entries or more | APC:117-118, APC:146-147 |
 
-: Table 12.9: Every counter in `mc_age_perf_stat_t` (PKG:410-420)
+: Table 12.9: Every counter in `mc_age_perf_stat_t` (PKG:418-432)
+
+**Bank-queue depth** (the Micro Architect, 2026-12-26; built). The last two rows size the bank queues per direction from what a
+run actually used. Each bank queue is `NUM_ENTRIES` (16) deep today, the same
+as the pool, so a queue never refuses a record the pool admitted.
+`PERF_QDEPTH_WR_MAX` and `PERF_QDEPTH_RD_MAX` read the deepest a write queue
+and a read queue got.
+`PERF_QDEPTH_CFG` (0x374, read-write, reset 8 and 8) names a depth under test
+per direction, and the two `OVER` counters count the pushes that found their
+queue already holding that many entries: the pushes a queue of that depth
+would have refused. The threshold changes no behaviour (RDL:1227-1255,
+GT:440-443, GT:648-649).
 
 Every retirement falls in exactly one of three groups: the head was at age 0
 (`ret` minus the other two), `ret_ooo`, or `ret_none0`. `ret_tie` is the part
@@ -328,14 +344,14 @@ the ages step one cycle after a pop. A retirement in the very next cycle sees
 the flags from before the step: the pool's oldest entry still shows age 1 and
 no head is flagged. Back-to-back columns do this on every cycle of a stream.
 In that cycle the pick has no aged head to prefer, so the retirement is
-neither in nor out of age order by the flags the pick reads (APC:51-59). The
+neither in nor out of age order by the flags the pick reads (APC:60-68). The
 first cut of this block counted these under `ret_ooo`; the first 285-cell run
 showed that mixed two different things, and the counter was split the same
 day.
 
 The snap is the same `PERF_CTRL.snap` pulse and behaves as on `u_perf`: in the
 snap cycle each shadow takes its live value and each live counter restarts
-from that cycle's increment (APC:122-130, APC:135-149). The events arrive one
+from that cycle's increment (APC:150-158, APC:163-181). The events arrive one
 register late, so this block's window edges sit one cycle after `u_perf`'s
 command counters. A snap on a quiet controller, which is how every window in
 this document is taken, sees no difference.
@@ -344,9 +360,9 @@ this document is taken, sees no difference.
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clock, reset, snap | `aclk`, `aresetn`, `snap_i` <- `perf_snap_i` | core, `PERF_CTRL.snap` | GC:1482-1484 |
-| Events | `evt_i` <- `w_age_evt` <- `u_fifo_store.age_evt_o` | store | GC:1485, GC:631, GC:848 |
-| Counters | `stat_o` -> `perf_age_stat_o` -> `w_perf_age` | top, `PERF_AGE_*` registers | GC:1486, GC:250, GT:370, GT:431-439, GT:645 |
+| Clock, reset, snap | `aclk`, `aresetn`, `snap_i` <- `perf_snap_i` | core, `PERF_CTRL.snap` | GC:1484-1486 |
+| Events | `evt_i` <- `w_age_evt` <- `u_fifo_store.age_evt_o` | store | GC:1489, GC:633, GC:850 |
+| Counters | `stat_o` -> `perf_age_stat_o` -> `w_perf_age` | top, `PERF_AGE_*` registers | GC:1490, GC:252, GT:370, GT:431-439, GT:651 |
 | Registers | `PERF_AGE_RET` to `PERF_AGE_CYC_H2_0`, 0x350 to 0x370, read-only, `VAL` | software | RDL:1163-1224 |
 
 : Table 12.10: Pool-age counter interfaces and registers
@@ -377,11 +393,11 @@ same in gabbro and pumice; these nine sit after it (RDL:1163-1169).
 
 Stale or garbled comment:
 
-- GC:1427-1430 reads "the read issue (w_rd_issue_v / slot), the bank image,
+- GC:1429-1432 reads "the read issue (w_rd_issue_v / slot), the bank image,
   and (w_rd_head, either storage backend) and the store's per-slot rows". The
   phrase "and (w_rd_head, ...)" is a broken edit. The intended list is: the
   pick event, the read issue and slot, the bank image, the head records
-  `w_rd_head` / `w_rd_head2`, and the per-slot rows (GC:1450-1456).
+  `w_rd_head` / `w_rd_head2`, and the per-slot rows (GC:1452-1458).
 
 Open question:
 
