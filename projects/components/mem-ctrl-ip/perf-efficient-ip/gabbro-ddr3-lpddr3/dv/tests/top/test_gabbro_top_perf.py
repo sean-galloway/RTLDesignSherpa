@@ -59,6 +59,7 @@ if _COMMON_TB not in sys.path:
 
 from tbclasses.gabbro_top_tb import GabbroTopTB  # noqa: E402
 from mc_perf_model import PerfProbe, read_perf  # noqa: E402
+from mc_age_perf_model import AGE_KEYS, AGE_REGS, AgePerfProbe, read_age_perf  # noqa: E402
 
 ROW_WIDTH, COL_WIDTH, NUM_BANKS = 15, 10, 8
 DFI_RATE, DRAM_BL = 4, 8
@@ -141,6 +142,21 @@ async def cocotb_test_gabbro_top_perf(dut):
     probe.start()
 
     chk(await csr.read_field("PERF_INFO", "built") == 1, "PERF_INFO.built reads 0")
+    # the pool-age and queue-depth counters (mc_age_perf_counters; granite
+    # MC-058, ported 2026-12-26) ride the same snap; their reference is the
+    # store-side probe run through the block's contract
+    for reg in AGE_REGS.values():
+        chk(await csr.read(reg) == 0, f"{reg} reads nonzero at reset")
+    age = AgePerfProbe(dut.aclk, core.g_fifo_store.u_fifo_store, core.perf_snap_i,
+                       core.perf_qd_wr_thresh_i, core.perf_qd_rd_thresh_i)
+
+    async def age_window(what, got):
+        """PERF_AGE_* / PERF_QDEPTH_* against the probe's shadow of the same snap."""
+        agot = await read_age_perf(csr)
+        _compare(chk, tb.log, f"{what} age", agot, age.model.shadow, AGE_KEYS)
+        cols = got["cmd_rd"] + got["cmd_wr"]
+        chk(agot["ret"] == cols, f"{what}: {agot['ret']} retirements for {cols} RD + WR columns")
+        return agot
     rng = random.Random(seed)
 
     # ---- serial: static open page, one read at a time --------------------
@@ -167,6 +183,8 @@ async def cocotb_test_gabbro_top_perf(dut):
     exp = probe.expected(s0, s1)
     cls = probe.row_classes(reads, s0, s1)
     _compare(chk, tb.log, "serial", got, exp, _COUNTERS)
+    agot = await age_window("serial", got)
+    chk(agot["ret"] > 0 and agot["cyc_any0"] > 0, f"serial: the age counters never moved {agot}")
     _compare(chk, tb.log, "serial rows", got, cls,
              ("row_hit", "row_empty", "row_conflict"))
     chk(cls["unclassified"] == 0, f"serial: {cls['unclassified']} reads the row model "
@@ -193,6 +211,7 @@ async def cocotb_test_gabbro_top_perf(dut):
     got = await read_perf(csr)
     exp = probe.expected(s1, s2)
     _compare(chk, tb.log, "mixed", got, exp, _COUNTERS)
+    await age_window("mixed", got)
     rows_sum = got["row_hit"] + got["row_empty"] + got["row_conflict"]
     chk(rows_sum == got["cmd_rd"],
         f"mixed: hit + empty + conflict = {rows_sum}, RD = {got['cmd_rd']}")
@@ -226,6 +245,10 @@ async def cocotb_test_gabbro_top_perf(dut):
     chk(got["cycles"] == s3 - s2, f"idle: cycles {got['cycles']}, snaps {s3 - s2} apart")
     nonzero = {k: v for k, v in got.items() if k != "cycles" and v}
     chk(not nonzero, f"idle: counters not cleared by the snap: {nonzero}")
+    anz = {k: v for k, v in (await read_age_perf(csr)).items() if v}
+    chk(not anz, f"idle: age counters not cleared by the snap: {anz}")
+    chk(age.max_pops == 1, f"{age.max_pops} bank queues popped in one cycle: a retirement "
+                           f"is one column (the age strobe is one bit)")
     for s in (s0, s1, s2, s3):
         near = probe.quiet_around(s)
         chk(not near, f"command within 48 cycles of the snap at {s}: {near[:3]}")

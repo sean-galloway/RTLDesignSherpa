@@ -373,6 +373,110 @@ package gabbro_csr_pkg;
     } gabbro_csr__PERF_RD_LAT_CNT__in_t;
 
     typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_RET__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_RET__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_RET__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_RET_OOO__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_RET_OOO__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_RET_OOO__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_RET_TIE__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_RET_TIE__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_RET_TIE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_CYC_ANY0__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_CYC_ANY0__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_CYC_ANY0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_CYC_MULTI0__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_CYC_MULTI0__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_CYC_MULTI0__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } gabbro_csr__PERF_AGE_HEADS0_MAX__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_HEADS0_MAX__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_HEADS0_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_RET_NONE0__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_RET_NONE0__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_RET_NONE0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_RET_H2_0__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_RET_H2_0__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_RET_H2_0__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_AGE_CYC_H2_0__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_AGE_CYC_H2_0__VAL__in_t VAL;
+    } gabbro_csr__PERF_AGE_CYC_H2_0__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } gabbro_csr__PERF_QDEPTH_WR_MAX__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_QDEPTH_WR_MAX__VAL__in_t VAL;
+    } gabbro_csr__PERF_QDEPTH_WR_MAX__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+    } gabbro_csr__PERF_QDEPTH_RD_MAX__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_QDEPTH_RD_MAX__VAL__in_t VAL;
+    } gabbro_csr__PERF_QDEPTH_RD_MAX__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_QDEPTH_WR_OVER__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_QDEPTH_WR_OVER__VAL__in_t VAL;
+    } gabbro_csr__PERF_QDEPTH_WR_OVER__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__PERF_QDEPTH_RD_OVER__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__PERF_QDEPTH_RD_OVER__VAL__in_t VAL;
+    } gabbro_csr__PERF_QDEPTH_RD_OVER__in_t;
+
+    typedef struct {
         gabbro_csr__STATUS__in_t STATUS;
         gabbro_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
         gabbro_csr__ZQ_STATUS__in_t ZQ_STATUS;
@@ -408,6 +512,19 @@ package gabbro_csr_pkg;
         gabbro_csr__PERF_RD_LAT_SUM_LO__in_t PERF_RD_LAT_SUM_LO;
         gabbro_csr__PERF_RD_LAT_SUM_HI__in_t PERF_RD_LAT_SUM_HI;
         gabbro_csr__PERF_RD_LAT_CNT__in_t PERF_RD_LAT_CNT;
+        gabbro_csr__PERF_AGE_RET__in_t PERF_AGE_RET;
+        gabbro_csr__PERF_AGE_RET_OOO__in_t PERF_AGE_RET_OOO;
+        gabbro_csr__PERF_AGE_RET_TIE__in_t PERF_AGE_RET_TIE;
+        gabbro_csr__PERF_AGE_CYC_ANY0__in_t PERF_AGE_CYC_ANY0;
+        gabbro_csr__PERF_AGE_CYC_MULTI0__in_t PERF_AGE_CYC_MULTI0;
+        gabbro_csr__PERF_AGE_HEADS0_MAX__in_t PERF_AGE_HEADS0_MAX;
+        gabbro_csr__PERF_AGE_RET_NONE0__in_t PERF_AGE_RET_NONE0;
+        gabbro_csr__PERF_AGE_RET_H2_0__in_t PERF_AGE_RET_H2_0;
+        gabbro_csr__PERF_AGE_CYC_H2_0__in_t PERF_AGE_CYC_H2_0;
+        gabbro_csr__PERF_QDEPTH_WR_MAX__in_t PERF_QDEPTH_WR_MAX;
+        gabbro_csr__PERF_QDEPTH_RD_MAX__in_t PERF_QDEPTH_RD_MAX;
+        gabbro_csr__PERF_QDEPTH_WR_OVER__in_t PERF_QDEPTH_WR_OVER;
+        gabbro_csr__PERF_QDEPTH_RD_OVER__in_t PERF_QDEPTH_RD_OVER;
     } gabbro_csr__in_t;
 
     typedef struct {
@@ -996,6 +1113,19 @@ package gabbro_csr_pkg;
     } gabbro_csr__PERF_CTRL__out_t;
 
     typedef struct {
+        logic [7:0] value;
+    } gabbro_csr__PERF_QDEPTH_CFG__wr_thresh__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } gabbro_csr__PERF_QDEPTH_CFG__rd_thresh__out_t;
+
+    typedef struct {
+        gabbro_csr__PERF_QDEPTH_CFG__wr_thresh__out_t wr_thresh;
+        gabbro_csr__PERF_QDEPTH_CFG__rd_thresh__out_t rd_thresh;
+    } gabbro_csr__PERF_QDEPTH_CFG__out_t;
+
+    typedef struct {
         gabbro_csr__CTRL__out_t CTRL;
         gabbro_csr__TIMINGS_RC_RCD_RP_RAS__out_t TIMINGS_RC_RCD_RP_RAS;
         gabbro_csr__TIMINGS_RFC_REFI__out_t TIMINGS_RFC_REFI;
@@ -1036,5 +1166,6 @@ package gabbro_csr_pkg;
         gabbro_csr__MON_ERR_LIMIT_ADDR__out_t MON_ERR_LIMIT_ADDR;
         gabbro_csr__MON_WATERMARK__out_t MON_WATERMARK;
         gabbro_csr__PERF_CTRL__out_t PERF_CTRL;
+        gabbro_csr__PERF_QDEPTH_CFG__out_t PERF_QDEPTH_CFG;
     } gabbro_csr__out_t;
 endpackage

@@ -35,7 +35,7 @@ set_false_path -to   [get_ports {led[*]}]
 ## that adds it.
 ##==============================================================================
 set_false_path -from [get_cells -hierarchical -regexp \
-    {.*u_ctrl/u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TIMING[012]|MR[0-3]|ZQ_CFG|ZQ_INTERVAL|WRLVL_TIMING[012]|SCHED_POLICY|SCHED_WR_WM|SCHED_DIR_RP|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
+    {.*u_ctrl/u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TIMING[012]|MR[0-3]|ZQ_CFG|ZQ_INTERVAL|WRLVL_TIMING[012]|SCHED_POLICY|SCHED_WR_WM|SCHED_DIR_RP|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|PERF_QDEPTH_CFG|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
 
 ## The harness CSR's static configuration words: DFI tuning (cmd_delay and
 ## the read-data delay), the controller cfg / capability words (unused by

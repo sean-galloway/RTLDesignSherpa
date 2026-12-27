@@ -1,0 +1,445 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+
+# The Training Plane, `u_train_plane` (`mc_xddr3_training_plane`)
+
+This chapter covers `u_train_plane`, the one `mc_xddr3_training_plane` that
+`gabbro_core` instantiates. It holds the two DDR3 training clients gabbro
+builds: the periodic ZQ short calibration (ZQCS) and the write-leveling
+interface. It lists what gabbro builds of the plane, every child, the
+interfaces, the behaviour and the CSR fields. The shared training shell the
+plane wraps is described in the common MAS
+([common MAS chapter 5, the training plane](../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md)).
+
+gabbro's training plane is not granite's. granite builds `mc_training_plane`
+with two LPDDR2 clients (ZQ by mode-register write, DQ calibration) and sends
+their commands through the scheduler's maintenance port. gabbro builds the
+DDR3 wrapper: its ZQ client uses the scheduler's own ZQ port, write leveling
+uses no command at all, and the scheduler's maintenance port is tied off
+(GC:1329-1338). Nothing in this chapter is carried from the granite MAS.
+
+Citations are `file:line`, with paths relative to
+`projects/components/mem-ctrl-ip/`, read at commit 2d1b29b3e with the
+uncommitted working-tree changes applied (the documented tree,
+[Document information](../ch00_front_matter/00_document_info.md)). Paths that
+start `rtl/` or `projects/` are repository-root paths.
+
+Short path names used in this chapter:
+
+- GC = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`
+- GT = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv`
+- GP = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv`
+- RDL = `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl`
+- TP = `common-ip/rtl/macro/mc_xddr3_training_plane.sv`
+- ZQ = `common-ip/rtl/fub/mc_xddr3_zq_ctrl.sv`
+- WL = `common-ip/rtl/fub/mc_xddr3_wrlvl_ifc.sv`
+- TS = `common-ip/rtl/macro/mc_training_shell.sv`
+- MR = `common-ip/rtl/fub/mc_xddr3_mode_register.sv`
+- AB = `common-ip/rtl/fub/mc_cmd_arb_bank.sv`
+- DP = `common-ip/rtl/macro/mc_dfi_3p1_plane.sv`
+- CM = `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv`
+
+## Purpose in gabbro
+
+The training plane does the DDR3 work that runs after init:
+
+- **Periodic ZQCS.** A countdown asks the scheduler for one ZQ short
+  calibration per interval and waits for the grant. It never preempts
+  (ZQ:22, ZQ:165-179). The long calibration at power-up (ZQCL) is not here:
+  the init sequencer issues it as an init command (GC:1056, chapter 9).
+- **Write leveling, the interface only.** The plane sequences the JESD79-3
+  leveling windows, drives the DFI 3.1 per-chip-select leveling request, emits
+  one DQS strobe per host pulse and samples the DRAM's answer on the prime DQ
+  bit. The search over delay taps is host software's (WL:13-26).
+
+Neither client drives the DRAM command bus. ZQCS is issued by the scheduler
+on the plane's request; write leveling uses the DFI training pins, which
+cross to the PHY clock inside the DFI plane (chapter 12).
+
+## Instance and parameters
+
+The instance is `gabbro_core.u_train_plane` (GC:1361-1400). The module file
+is TP.
+
+| Parameter | Value in gabbro | Source |
+|---|---|---|
+| `NUM_CS` | `NUM_CS` = `NUM_RANKS` = 1 | GC:1362, GC:62, GP:31 |
+| `CSW` | `(NUM_CS > 1) ? $clog2(NUM_CS) : 1` = 1 | GC:1363 |
+
+: Table 11.1: Parameters of `u_train_plane`
+
+The plane has no build option that removes a client: both `u_zq` and
+`u_wrlvl` are always built (TP:100-143). Its clock and reset are `aclk` and
+`aresetn` (GC:1365-1366); the whole plane is in the controller clock domain.
+`memtype_i` is the core's constant `MEMTYPE_DDR3` (GC:389, GC:1368).
+
+The Genesys2 rig builds the plane at the same values (`NUM_RANKS` 1; CM:674).
+
+## Hierarchy
+
+| Instance path | Module | File | Built in gabbro |
+|---|---|---|---|
+| `u_train_plane` | `mc_xddr3_training_plane` | TP | Yes, always (GC:1361) |
+| `u_train_plane.u_zq` | `mc_xddr3_zq_ctrl` | ZQ | Yes, always (TP:100-115) |
+| `u_train_plane.u_wrlvl` | `mc_xddr3_wrlvl_ifc` | WL | Yes, always (TP:117-143) |
+| `u_train_plane.u_shell` | `mc_training_shell` | TS | Yes, always (TP:160-189); only its grant decode is used |
+| `u_train_plane.u_shell.u_expect_sync` | `sync_pulse` (3 stages) | `rtl/cdc/sync_pulse.sv` | Instantiated with a constant 0 input (TS:90-97, TP:183) |
+| `u_train_plane.u_shell.u_data_sync` | `cdc_synchronizer` (3 flops, 1 bit) | `rtl/cdc/cdc_synchronizer.sv` | Instantiated with a constant 0 input (TS:99-104, TP:165, TP:185) |
+| `u_train_plane.u_shell.u_valid_sync` | `sync_pulse` (3 stages) | `rtl/cdc/sync_pulse.sv` | Instantiated with a constant 0 input (TS:106-113, TP:186) |
+
+: Table 11.2: Every instance in gabbro's training plane
+
+The plane's own logic outside the children is one gate and the slot map: the
+ZQ run enable (TP:97-98) and the slot assignment that puts ZQ on shell slot 0
+and ties slot 1 off (TP:148-155).
+
+### `u_zq`, the ZQCS controller
+
+`mc_xddr3_zq_ctrl` is a four-state sequencer (ZQ:87-92).
+
+| State | Value | Meaning | Leaves when |
+|---|---|---|---|
+| `ZQ_IDLE` | 0 | counting the interval down | the count reaches 0 (ZQ:149-163) |
+| `ZQ_REQ` | 1 | request raised, waiting for the grant | `zq_grant_i` (ZQ:165-179) |
+| `ZQ_HOLD` | 2 | granted; holding `t_zqcs` before the reload | the hold count reaches 0 (ZQ:181-188) |
+| `ZQ_DEFER` | 3 | interval expired with demand high; deferring | demand drops, the placement changes, or the deferral cap is reached (ZQ:190-205) |
+
+: Table 11.3: States of `mc_xddr3_zq_ctrl`
+
+It runs only while `enable_i` is high and the interval is not 0
+(ZQ:104-108). In gabbro `enable_i` is `zq_enable_i && init_done_i &&
+(memtype_i == MEMTYPE_DDR3)` (TP:97-98), so the countdown starts at
+`init_done`. While it is not running, and on the first cycle out of reset,
+the state is parked in `ZQ_IDLE` and the interval register is reloaded from
+the CSR every cycle, so enabling it never fires at once (ZQ:139-146). The
+interval register resets to 0 and is seeded on the first cycle, not in the
+reset branch, so that it does not load a non-constant into an asynchronous
+reset (ZQ:129-134).
+
+Every output is a flop (ZQ:215-229): `zq_req_o` is `r_state == ZQ_REQ` one
+cycle later, `obs_busy_o` is `r_state == ZQ_HOLD` one cycle later, and the
+count, interval and overdue outputs are the registers one cycle later.
+
+`demand_i` is tied to 0 where the plane instantiates the controller (TP:106).
+The consequences are listed under "Open questions and stale comments".
+
+### `u_wrlvl`, the write-leveling interface
+
+`mc_xddr3_wrlvl_ifc` is a six-state window sequencer (WL:106-113). It holds
+no delay-tap search. The state value is what `WRLVL_STATUS1.wrlvl_state`
+reads (WL:267, GT:528).
+
+| State | Value | Meaning | Leaves when |
+|---|---|---|---|
+| `WL_OFF` | 0 | the DRAM is not in leveling mode (`wrlvl_en_i` 0) | `wrlvl_en_i` rises: to `WL_DQSEN`, loading `t_wldqsen` (WL:150-156) |
+| `WL_DQSEN` | 1 | tWLDQSEN: before DQS may be driven | the count reaches 0: to `WL_MRD`, loading `t_wlmrd` (WL:158-161) |
+| `WL_MRD` | 2 | tWLMRD: before the first DQS pulse | the count reaches 0 (WL:163-164) |
+| `WL_READY` | 3 | armed, waiting for a host strobe | a strobe: to `WL_WAIT_WLO`, loading `t_wlo`; or the timeout: to `WL_TIMEOUT` (WL:166-195) |
+| `WL_WAIT_WLO` | 4 | strobe sent, waiting tWLO for the answer | the count reaches 0: sample, back to `WL_READY` (WL:197-213) |
+| `WL_TIMEOUT` | 5 | armed and not strobed for `t_wlmrd_max` | only when `wrlvl_en_i` falls (WL:215-218, WL:138-145) |
+
+: Table 11.4: States of `mc_xddr3_wrlvl_ifc`, the encoding of `WRLVL_STATUS1.wrlvl_state`
+
+Each window lasts its CSR value plus one cycle: the count is loaded with the
+value and the state leaves on the cycle the count reads 0 (WL:158-164,
+WL:198-212).
+
+### `u_shell`, the training shell
+
+`mc_training_shell` is the family's fixed-priority maintenance-slot shell.
+gabbro's plane instantiates it with two slots and hard-coded widths (`BKW` 3,
+`ROW_WIDTH` 14, `EXTRA_WIDTH` 1, `CAL_DATA_WIDTH` 1; TP:160-165). These
+widths do not follow gabbro's `ROW_WIDTH` 15, which does not matter here:
+the slot bank, row and extra buses are all 0 (TP:150-152) and the shell's
+command outputs are left open (TP:175-180).
+
+The one function of the shell that gabbro uses is the grant decode. The
+scheduler's `zq_grant_o` enters as `trn_cmd_grant_i` (TP:176) and comes back
+as `slot_grant_o[0]` = `slot_req_i[0] && trn_cmd_grant_i && (w_sel == 0)`
+(TS:80-85), which is the ZQ controller's `zq_grant_i` (TP:154, TP:110). With
+slot 1 tied to 0 (TP:148), `w_sel` is always 0 (TS:67-72), so the grant
+reaches the controller whenever its request is up.
+
+The shell's calibration-data crossing is tied off: both clocks are `mc_clk`,
+the inputs are constants and the outputs are open (TP:181-188). The three
+synchronizers are instantiated but carry nothing.
+
+## ZQCS: from the interval to the wire
+
+The sequence for one periodic calibration:
+
+1. `u_zq` counts `ZQ_INTERVAL.zq_interval` controller cycles in `ZQ_IDLE`
+   (ZQ:160-162). At 0 it moves to `ZQ_REQ` (ZQ:156-159; the deferral branch
+   at ZQ:152-155 needs `demand_i`, which is 0).
+2. `zq_req_o` rises one cycle later (ZQ:223) and leaves the plane on
+   `zq_req_o` (TP:155), into the scheduler plane's `zq_req_i` (GC:1353). The
+   scheduler plane is built with `HAS_ZQ` 1 (GC:1166).
+3. The pick core treats the request as an override below init and refresh
+   and above the maintenance port (AB:1807-1809). It issues `OP_ZQCS` when
+   `w_maint_safe` holds: every bank closed and ready for an ACT, and neither
+   the tRFC nor the tZQCS recovery running (AB:1748). `zq_grant_o` is the
+   fire of that override (AB:2280).
+4. On the grant the pick core loads its tZQCS counter from `ZQ_CFG.t_zqcs`
+   and blocks every command until it expires (AB:801-805, AB:872-884,
+   GC:1355). The ZQCS travels the normal command stream to the DFI plane,
+   where the formatter drives CS low, RAS high, CAS high, WE low with A10 0
+   (chapter 12).
+5. The grant returns through the shell to `u_zq` (GC:1354, GC:1375,
+   TP:176, TP:154). `u_zq` counts the calibration (`r_total`), moves to
+   `ZQ_HOLD` and holds `t_zqcs` cycles (ZQ:172-175, ZQ:181-188), then
+   reloads the interval and returns to `ZQ_IDLE`.
+
+So one period is the interval, plus the wait for the grant, plus the hold;
+the hold is counted twice in parallel, once in the pick core (where it blocks
+commands) and once in `u_zq` (where it delays the next countdown).
+
+The plane's status outputs, all registered (ZQ:215-229):
+
+| Output | Core port | CSR field | Meaning | Source |
+|---|---|---|---|---|
+| `zq_busy_o` | `zq_busy_o` | `ZQ_STATUS.zq_busy` | in `ZQ_HOLD` | ZQ:224, GC:1376, GT:518 |
+| `zq_total_o` | `zq_total_o` | `ZQ_STATUS.zqcs_total` | grants since reset, 16 bits, wraps | ZQ:175, ZQ:225, GC:1377, GT:517 |
+| `zq_interval_cnt_o` | `zq_interval_cnt_o` | `ZQ_OBS_INTERVAL.zq_interval_cnt` | the live countdown | ZQ:226, GC:1378, GT:520 |
+| `zq_overdue_o` | `zq_overdue_o` | `ZQ_STATUS.zq_overdue` | interval expired with no grant while demand is up; constant 0 in gabbro (see the open questions) | ZQ:176-178, ZQ:227, GC:1379, GT:519 |
+
+: Table 11.5: ZQ status outputs
+
+`zq_overdue_o` also feeds the Ocelus plane's `ev_zq_overdue_i` (GC:1687,
+chapter 14).
+
+The DV cell that covers the path is `zq` in
+`perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tests/top/test_gabbro_core.py`
+(lines 18-19 and 86 of that file: `zq_en` 1, interval 150).
+
+## Write leveling: the sequence
+
+### Entering and leaving leveling mode
+
+The interface follows one signal, `wrlvl_en_i`: the mode-register shadow's
+decode of MR1 bit 7 (MR:243, registered at MR:272; GC:525-526, GC:1084,
+GC:1380). The shadow is written only by the init sequencer's MRS chain
+(GC:1068-1070); its software request port is tied off (GC:1072-1076). So in
+gabbro the DRAM enters leveling mode when an init sequence writes an MR1
+value with bit 7 set, and leaves it when a later init sequence writes MR1
+with bit 7 clear. The steps for software:
+
+1. Write `MR1.VAL` with bit 7 set, and pulse `CTRL.init_force_restart`
+   (RDL:85, GT:774). The init sequence runs again and loads MR1 (chapter 9).
+2. Poll `WRLVL_STATUS1.wrlvl_en` (the shadow's bit, GT:530) and
+   `WRLVL_STATUS1.wrlvl_state` until the state is `WL_READY` (3).
+3. For each delay tap: set the PHY's tap (the PHY's own registers, outside
+   gabbro), write `WRLVL_CFG.wrlvl_strobe` 1, wait for the state to return
+   to `WL_READY`, and read `WRLVL_STATUS1.wrlvl_result`.
+4. Write `MR1.VAL` with bit 7 clear and pulse `CTRL.init_force_restart`
+   again.
+
+The RTL has no path that sets MR1 bit 7 without an init restart; whether the
+init sequence is the intended way into leveling mode is an open question
+below. On the Genesys2 rig this interface is not used at all (see "On the
+board").
+
+### Windows
+
+While `wrlvl_en_i` is high the sequencer runs tWLDQSEN, then tWLMRD, then
+waits in `WL_READY` (WL:150-164). In `WL_READY` a host strobe starts one
+attempt: the attempt counter increments, the tWLO count is loaded, and the
+inactivity count restarts (WL:167-186). After tWLO the prime DQ bit is
+sampled into `r_result`, `r_result_valid` and `r_ever_done` are set, and a
+result that differs from the previous one increments the flip counter
+(WL:198-209). tWLOE is not waited on: one bit is sampled (WL:199-201).
+
+A strobe that arrives in any state but `WL_READY` is dropped, not deferred
+(WL:257-260): the DFI strobe output is `(r_state == WL_READY) && strobe_i`,
+registered.
+
+The timeout is the controller's own bound, since JESD79-3 leaves the maximum
+of tWLMRD to the controller (WL:37-42). In `WL_READY`, with
+`t_wlmrd_max` not 0, an inactivity count at or above `t_wlmrd_max` moves the
+state to `WL_TIMEOUT` and sets the sticky timeout flag (WL:187-194). The
+count is cleared on entry to leveling mode and on every accepted strobe
+(WL:154, WL:186), so it measures the time since the host last strobed. The
+flag clears on the next entry to leveling mode (WL:155).
+
+When `wrlvl_en_i` falls the state returns to `WL_OFF` and the result-valid
+and previous-result flags clear; the attempt and flip counters and
+`ever_done` are kept, as the record of the pass (WL:138-145). They clear
+only at reset (WL:127-137).
+
+### The DFI 3.1 leveling pins
+
+| Plane output | Value | Source |
+|---|---|---|
+| `dfi_phylvl_req_cs_n_o` | active low; the selected chip select's bit is 0 while `wrlvl_en_i` is high, all 1 otherwise | WL:255 |
+| `dfi_phy_wrlvl_cs_n_o` | the same value: selects write leveling for that chip select | WL:256 |
+| `dfi_wrlvl_strobe_o` | one cycle per accepted host strobe | WL:260 |
+
+: Table 11.6: Leveling outputs of `u_wrlvl`
+
+The chip select comes from `WRLVL_CFG.wrlvl_cs_sel` (4 bits), cast to `CSW`
+bits (TP:125). With `NUM_CS` 1 the cast keeps bit 0; a value of 1 selects no
+chip select, because the one-hot decode is guarded by
+`cs_sel_i < NUM_CS` (WL:229-238).
+
+All three outputs are flops in `aclk` (WL:240-269). They go to the DFI
+plane, which synchronizes the two levels and carries the strobe through a
+pulse synchronizer to `dfi_clk` (GC:1388-1391, GC:1494-1496; chapter 12).
+The answer comes back the other way: `dfi_prime_dq_i` and
+`dfi_phylvl_ack_cs_n_i` are synchronized to `aclk` in the DFI plane and
+enter the training plane as `wrlvl_prime_dq_i` and `dfi_phylvl_ack_cs_n_i`
+(GC:1389, GC:1392, GC:1497-1498).
+
+The acknowledge is carried to `u_wrlvl` but not read there: the port
+appears only in the module's port list (WL:86). The sequencer advances on
+its timers alone.
+
+### On the board
+
+The Genesys2 rig leaves the leveling pins unconnected: the two request
+outputs and the strobe are open, the acknowledge is tied high (inactive) and
+the prime DQ input is tied to 0 (CM:788-792). The rig's PHY is leveled from
+the host through the PHY's own calibration registers
+(`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/host/gabbro_leveling.py`,
+lines 3-11 of that file; the saved point is
+`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/k7_leveling.json`).
+So `u_wrlvl` is built on the board but has no effect there, and no board
+result exercises it.
+
+## Interfaces
+
+| Group | Signals | Neighbour | Source |
+|---|---|---|---|
+| Clock, reset | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn` | core | GC:1365-1366 |
+| Run gates | `init_done_i`, `memtype_i` (constant DDR3) | init sequencer, core | GC:1367-1368 |
+| ZQ configuration | `zq_enable_i`, `zq_interval_i` [31:0], `t_zqcs_i` [15:0], `zq_placement_i` [1:0], `zq_overdue_max_i` [12:0] | CSR block | GC:1369-1373 |
+| ZQ command channel | `zq_req_o`, `zq_grant_i` | scheduler plane ZQ port | GC:1374-1375, GC:1353-1354 |
+| ZQ status | `zq_busy_o`, `zq_total_o` [15:0], `zq_interval_cnt_o` [31:0], `zq_overdue_o` | CSR block; Ocelus plane (`zq_overdue_o`) | GC:1376-1379, GC:1687 |
+| Leveling mode | `wrlvl_en_i` | mode-register shadow, MR1[7] | GC:1380, GC:1084 |
+| Leveling controls | `wrlvl_strobe_i`, `wrlvl_cs_sel_i` [3:0], `t_wldqsen_i`, `t_wlmrd_i`, `t_wlmrd_max_i`, `t_wlo_i`, `t_wloe_i` (16 bits each) | CSR block | GC:1381-1387 |
+| Leveling pins, `aclk` side | `dfi_phylvl_req_cs_n_o`, `dfi_phy_wrlvl_cs_n_o`, `dfi_wrlvl_strobe_o`, `dfi_phylvl_ack_cs_n_i`, `wrlvl_prime_dq_i` | DFI plane write-leveling crossing | GC:1388-1392 |
+| Leveling status | `wrlvl_result_valid_o`, `wrlvl_result_o`, `wrlvl_attempts_o` [15:0], `wrlvl_flips_o` [15:0], `wrlvl_timeout_o`, `wrlvl_ever_done_o`, `wrlvl_state_o` [2:0] | CSR block | GC:1393-1399 |
+
+: Table 11.7: Interfaces of `u_train_plane`
+
+The plane has no data-path interface and no interface to the store.
+
+## CSR fields that drive the plane
+
+All fields are in `gabbro_csr` (chapter 15). The timer resets are counts of
+the 100 MHz controller clock (GP:52).
+
+| Register | Offset | Field | Bits | Reset | Drives or reads | Source |
+|---|---|---|---|---|---|---|
+| `ZQ_CFG` | 0x0C4 | `zq_enable` | 0 | 0 | `zq_en_i`: periodic ZQCS on | RDL:400, GT:793 |
+| `ZQ_CFG` | 0x0C4 | `placement` | 2:1 | 0 | `zq_placement_i`; 1 = defer under demand, inert in gabbro | RDL:401, GT:796 |
+| `ZQ_CFG` | 0x0C4 | `overdue_max` | 15:3 | 0 | `zq_overdue_max_i`: deferral cap, inert in gabbro | RDL:402, GT:797 |
+| `ZQ_CFG` | 0x0C4 | `t_zqcs` | 31:16 | 16 | `t_zqcs_i`: the hold in `u_zq` and the pick core's command block | RDL:403, GT:795, GC:1355, GC:1371 |
+| `ZQ_INTERVAL` | 0x0C8 | `zq_interval` | 31:0 | 0 | `zq_interval_i`; 0 = disabled | RDL:409, GT:794 |
+| `ZQ_STATUS` | 0x0CC | `zqcs_total` | 15:0 | read-only | `zq_total_o` | RDL:415, GT:517 |
+| `ZQ_STATUS` | 0x0CC | `zq_busy` | 16 | read-only | `zq_busy_o` | RDL:416, GT:518 |
+| `ZQ_STATUS` | 0x0CC | `zq_overdue` | 17 | read-only | `zq_overdue_o` | RDL:417, GT:519 |
+| `ZQ_OBS_INTERVAL` | 0x0E8 | `zq_interval_cnt` | 31:0 | read-only | `zq_interval_cnt_o` | RDL:425, GT:520 |
+| `WRLVL_CFG` | 0x0D0 | `wrlvl_strobe` | 0 | 0, single pulse | `wrlvl_strobe_i` | RDL:439, GT:803 |
+| `WRLVL_CFG` | 0x0D0 | `wrlvl_cs_sel` | 7:4 | 0 | `wrlvl_cs_sel_i` | RDL:441, GT:804 |
+| `WRLVL_TIMING0` | 0x0D4 | `t_wldqsen` | 15:0 | 7 | `t_wldqsen_i` | RDL:448, GT:805 |
+| `WRLVL_TIMING0` | 0x0D4 | `t_wlmrd` | 31:16 | 11 | `t_wlmrd_i` | RDL:449, GT:806 |
+| `WRLVL_TIMING1` | 0x0D8 | `t_wlmrd_max` | 15:0 | 4096 | `t_wlmrd_max_i`; 0 = no timeout | RDL:457, GT:807 |
+| `WRLVL_TIMING1` | 0x0D8 | `t_wlo` | 31:16 | 2 | `t_wlo_i` | RDL:458, GT:808 |
+| `WRLVL_TIMING2` | 0x0DC | `t_wloe` | 15:0 | 1 | `t_wloe_i`; not read by the RTL | RDL:465, GT:809, WL:82 |
+| `WRLVL_STATUS0` | 0x0E0 | `wrlvl_attempts` | 15:0 | read-only | `wrlvl_attempts_o` | RDL:473, GT:522 |
+| `WRLVL_STATUS0` | 0x0E0 | `wrlvl_flips` | 31:16 | read-only | `wrlvl_flips_o` | RDL:474, GT:523 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_result` | 0 | read-only | `wrlvl_result_o` | RDL:481, GT:524 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_result_valid` | 1 | read-only | `wrlvl_result_valid_o` | RDL:482, GT:525 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_timeout` | 2 | read-only | `wrlvl_timeout_o` | RDL:483, GT:526 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_ever_done` | 3 | read-only | `wrlvl_ever_done_o` | RDL:484, GT:527 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_state` | 6:4 | read-only | `wrlvl_state_o` (Table 11.4) | RDL:485, GT:528 |
+| `WRLVL_STATUS1` | 0x0E4 | `wrlvl_en` | 16 | read-only | the shadow's MR1[7] | RDL:489, GT:530 |
+| `MR1` | 0x024 | `VAL` bit 7 | 7 | 0 (`VAL` resets to 0x0006) | enters leveling mode through the init MRS chain | RDL:292, MR:243 |
+
+: Table 11.8: CSR fields of the training plane
+
+With the reset values the plane does nothing: `zq_enable` and `zq_interval`
+are 0, and MR1 bit 7 is 0.
+
+## Measured
+
+Nothing in this plane has a board measurement on gabbro that this book can
+cite: periodic ZQCS is off at reset, and the rig does not connect the
+leveling pins (CM:788-792). Not yet measured on gabbro.
+
+## Open questions and stale comments
+
+Open questions and suspected defects:
+
+1. **ZQCS deferral and the overdue flag are inert.** The plane ties the ZQ
+   controller's `demand_i` to 0 (TP:106). The controller enters `ZQ_DEFER`
+   only on `placement_i == 1 && demand_i` (ZQ:152), and sets the overdue flag
+   in `ZQ_REQ` only on `demand_i` (ZQ:176-178). So in gabbro
+   `ZQ_CFG.placement` and `ZQ_CFG.overdue_max` have no effect,
+   `ZQ_STATUS.zq_overdue` always reads 0, and the Ocelus event
+   `ev_zq_overdue_i` (GC:1687) never fires. The core has a demand signal,
+   `w_demand` (GC:1096-1101), that it gives to the refresh controller only.
+   Is the tie-off intended?
+2. **The leveling acknowledge is not read.** `dfi_phylvl_ack_cs_n_i` is
+   synchronized in the DFI plane (DP:478-483, DP:490) and connected to
+   `u_wrlvl` (TP:132), where no logic reads it (WL:86 is its only
+   appearance). The module header says it sequences "the DFI v3.1 per-CS
+   leveling handshake" (WL:28). As built the request is raised and the
+   windows run on timers whether or not the PHY acknowledges.
+3. **The way into leveling mode.** `wrlvl_en_i` follows MR1[7] of the
+   shadow, which only the init MRS chain writes (GC:1068-1076). The RTL
+   offers no single MRS outside init. Entering and leaving leveling mode
+   therefore takes two full init restarts, each with RESET# driven low
+   (RDL:70-83). Is that the intended flow, or is a run-time MRS path
+   missing?
+4. **`t_zqcs` 0 and the registered request.** `zq_req_o` is registered
+   (ZQ:223), so it is still high in the cycle after the grant. With
+   `t_zqcs` above 0 the pick core's tZQCS block (AB:877-879, AB:1748) keeps
+   that cycle from issuing a second ZQCS. With `ZQ_CFG.t_zqcs` 0 the block
+   never loads (AB:879), and nothing in the files read for this chapter
+   stops a second ZQCS in that cycle; `u_zq` would be in `ZQ_HOLD` and would
+   not count it. Not confirmed by simulation. The reset value 16 avoids it.
+5. **`wrlvl_cs_sel` is 4 bits for a 1-bit select.** The cast at TP:125 keeps
+   bit 0 at `NUM_CS` 1, so values 2, 4, 6 and so on select chip select 0 and
+   odd values select none (WL:235-237). Harmless on a one-rank build.
+6. **The shell's hard-coded widths.** `u_shell` is built with `ROW_WIDTH` 14
+   and `BKW` 3 (TP:162-163), not the core's 15 and `$clog2(NUM_BANKS)`.
+   Nothing reads the affected outputs today (TP:175-180).
+
+Stale or contradicting comments (the RTL wins):
+
+- TP:106 says "mc_xddr3_zq_ctrl does not use demand". The controller reads
+  `demand_i` at ZQ:152, ZQ:176 and ZQ:194.
+- ZQ:29-32 says tZQCS is enforced "by holding off the NEXT interval, not by
+  blocking traffic". In gabbro the pick core also blocks every command for
+  tZQCS after the grant (AB:801-805).
+- ZQ:119-120 says "the scheduler additionally gates enable_i on init_done".
+  The gate is in the training plane (TP:98).
+- ZQ:17-20 says the module presents the same request / grant interface as the
+  refresh controller "with a source tag". There is no tag: the scheduler has
+  a dedicated ZQ port (GC:1353-1354).
+- TP:8-9, TP:15-16, ZQ:10-11 and WL:10-11 describe the modules by the
+  controller they were first written for and point at that controller's
+  documents; the modules are common-ip blocks that gabbro builds.
+- RDL:397-399 describes the ZQ registers as carried from another controller;
+  the reset values are what matter here and are in Table 11.8.

@@ -79,7 +79,7 @@ module gabbro_top_geared
     parameter bit SHARED_ADDR_MAP  = 1'b0,
     parameter bit HAS_PAGE_POLICY  = 1'b1,
     parameter int BANK_CAP_MIXED   = 6,
-    parameter bit HAS_AGE          = 1'b0,
+    parameter bit HAS_AGE          = 1'b1, // store pool age across the bank queues (granite MC-058, ported 2026-12-26); 0 compiles the ages out
     parameter bit PP_TIMEOUT_CLOSE = 1'b1,
     parameter int BANK_TW          = 5,
     parameter bit BANK_EVT_REG     = 1'b1,
@@ -298,6 +298,7 @@ module gabbro_top_geared
     logic [2:0]  w_wl_state;
     logic [31:0] w_stat_wr_merge, w_stat_rd_merge;
     mc_perf_stat_t w_perf;
+    mc_age_perf_stat_t w_perf_age;
 
     // ---- Ocelus: MON_* CSRs -> the core's config struct, status back ----
     mc_mon_cfg_t  w_mon_cfg;
@@ -558,6 +559,19 @@ module gabbro_top_geared
         hwif_in.PERF_RD_LAT_SUM_LO.VAL.next            = w_perf.rd_lat_sum[31:0];
         hwif_in.PERF_RD_LAT_SUM_HI.VAL.next            = w_perf.rd_lat_sum[47:32];
         hwif_in.PERF_RD_LAT_CNT.VAL.next               = w_perf.rd_lat_cnt;
+        hwif_in.PERF_AGE_RET.VAL.next                  = w_perf_age.ret;
+        hwif_in.PERF_AGE_RET_OOO.VAL.next              = w_perf_age.ret_ooo;
+        hwif_in.PERF_AGE_RET_TIE.VAL.next              = w_perf_age.ret_tie;
+        hwif_in.PERF_AGE_CYC_ANY0.VAL.next             = w_perf_age.cyc_any0;
+        hwif_in.PERF_AGE_CYC_MULTI0.VAL.next           = w_perf_age.cyc_multi0;
+        hwif_in.PERF_AGE_HEADS0_MAX.VAL.next           = w_perf_age.heads0_max;
+        hwif_in.PERF_AGE_RET_NONE0.VAL.next            = w_perf_age.ret_none0;
+        hwif_in.PERF_AGE_RET_H2_0.VAL.next             = w_perf_age.ret_h2_0;
+        hwif_in.PERF_AGE_CYC_H2_0.VAL.next             = w_perf_age.cyc_h2_0;
+        hwif_in.PERF_QDEPTH_WR_MAX.VAL.next            = w_perf_age.wq_depth_max;
+        hwif_in.PERF_QDEPTH_RD_MAX.VAL.next            = w_perf_age.rq_depth_max;
+        hwif_in.PERF_QDEPTH_WR_OVER.VAL.next           = w_perf_age.wq_over;
+        hwif_in.PERF_QDEPTH_RD_OVER.VAL.next           = w_perf_age.rq_over;
         // Ocelus
         hwif_in.MON_ERR_STATUS.REC_COUNT.next          = w_mon_stat.err_rec_count;
         hwif_in.MON_ERR_STATUS.DROPPED.next            = w_mon_stat.dropped_count;
@@ -802,7 +816,10 @@ module gabbro_top_geared
         .wrlvl_state_o               (w_wl_state),
         // store combining telemetry
         .perf_snap_i                 (hwif_out.PERF_CTRL.snap.value),
+        .perf_qd_wr_thresh_i         (hwif_out.PERF_QDEPTH_CFG.wr_thresh.value),
+        .perf_qd_rd_thresh_i         (hwif_out.PERF_QDEPTH_CFG.rd_thresh.value),
         .perf_stat_o                 (w_perf),
+        .perf_age_stat_o             (w_perf_age),
         .stat_wr_merge_o             (w_stat_wr_merge),
         .stat_rd_merge_o             (w_stat_rd_merge),
         // Ocelus

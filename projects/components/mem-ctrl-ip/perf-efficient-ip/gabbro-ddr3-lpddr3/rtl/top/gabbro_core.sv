@@ -99,7 +99,16 @@ module gabbro_core
     // Scheduler / DFI knobs, granite defaults:
     parameter bit HAS_PAGE_POLICY   = 1'b1,
     parameter int BANK_CAP_MIXED    = 6,
-    parameter bit HAS_AGE           = 1'b0,
+    // Store pool age (granite's MC-058, ported 2026-12-26 at the Micro
+    // Architect's request): oldest-first across the bank queues as the pick's
+    // tie-break (CSR SCHED_POLICY.age_thresh, reset 4). 0 compiles the ages out.
+    parameter bit HAS_AGE           = 1'b1,
+    // LANE_AGED / PRE_COURTESY_AGED, as granite: the row lane does not read the
+    // aged set (it shares the main row select's rotor), and the aged flag is
+    // the oldest-first tie-break, not a starvation signal that lifts the PRE
+    // courtesy. Inert at HAS_AGE 0.
+    parameter bit LANE_AGED         = 1'b0,
+    parameter bit PRE_COURTESY_AGED = 1'b0,
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1,
     // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz); a CSR
     // value above 31 arms mc_bank_timers' out-of-range guard (never enforced short, ISSUE-010)
@@ -295,7 +304,10 @@ module gabbro_core
 
     // ---- performance counters (GABBRO_PERF_CNT; '0 and snap unread otherwise) ----
     input  logic                       perf_snap_i,     // PERF_CTRL.snap
+    input  logic [7:0]                 perf_qd_wr_thresh_i, // PERF_QDEPTH_CFG.wr_thresh: write queue depth under test
+    input  logic [7:0]                 perf_qd_rd_thresh_i, // PERF_QDEPTH_CFG.rd_thresh: read queue depth under test
     output mc_perf_stat_t              perf_stat_o,
+    output mc_age_perf_stat_t          perf_age_stat_o, // pool-age and queue-depth counters ('0 without GABBRO_PERF_CNT)
 
     // ---- store combining telemetry (STORE_MERGE_EN; constant 0 otherwise) ----
     output logic [31:0]                stat_wr_merge_o,
@@ -479,6 +491,9 @@ module gabbro_core
     // pick_evt_o): the perf counters' row outcome reads it, not w_cmd_*,
     // which trail the pick by the release delay (MC-042)
     mc_pick_evt_t              w_pick_evt;
+    // the FIFO store's pool-age and queue-depth events for the performance
+    // counters; '0 on the entry-store backend
+    mc_age_evt_t               w_age_evt;
     generate if (DUAL_ISSUE) begin : g_cmd2_word
         assign w_cmd_data = {row_phase_i, w_cmd2_act, w_cmd2_pre, w_cmd2_bank, w_cmd2_row,
                              w_cmd_ap, w_cmd_col, w_cmd_row, w_cmd_bank, w_cmd_rank, w_cmd_op};
@@ -799,7 +814,7 @@ module gabbro_core
             .ar_merge_ticket_o  (rt_alloc_src),
             .stat_wr_merge_o    (stat_wr_merge_o),
             .stat_rd_merge_o    (stat_rd_merge_o),
-            .age_evt_o          ()
+            .age_evt_o          (w_age_evt)
         );
         // The FR-FCFS core's N-wide vectors do not exist on this backend; the
         // scheduler plane's BANK_PICK branch sinks them.
@@ -817,6 +832,7 @@ module gabbro_core
         assign w_rd_sch_qos   = '0;
         assign w_rd_sch_hrel  = '0;
     end else begin : g_entry_store
+        assign w_age_evt = '0;
         // mc_xddr2_entry_store has no combiner: the shadow alloc is the FIFO
         // store's (STORE_MERGE_EN) and pumice's (mc_storage_plane)
         assign rt_alloc_merge  = 1'b0;
@@ -1155,7 +1171,9 @@ module gabbro_core
         .CLOSE_ON_DRAIN(1'b1),
         .DUAL_ISSUE    (DUAL_ISSUE),  // the row lane (mc_dfi_3p1_plane's second formatter)
         .SCHED_CORE    (SCHED_CORE),
-        .HAS_CMD_HISTORY(1'b0)
+        .HAS_CMD_HISTORY(1'b0),
+        .LANE_AGED     (LANE_AGED),
+        .PRE_COURTESY_AGED(PRE_COURTESY_AGED)
     ) u_sched_plane (
         .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
@@ -1608,9 +1626,22 @@ module gabbro_core
             .rd_lat_sum_o  (perf_stat_o.rd_lat_sum),
             .rd_lat_cnt_o  (perf_stat_o.rd_lat_cnt)
         );
+        // pool age and queue depth (granite MC-058): the same snap, its own
+        // shadows (the PERF_AGE_* / PERF_QDEPTH_* CSRs)
+        mc_age_perf_counters u_age_perf (
+            .aclk        (aclk),
+            .aresetn     (aresetn),
+            .snap_i      (perf_snap_i),
+            .wr_thresh_i (perf_qd_wr_thresh_i),
+            .rd_thresh_i (perf_qd_rd_thresh_i),
+            .evt_i       (w_age_evt),
+            .stat_o      (perf_age_stat_o)
+        );
     end else begin : g_no_perf
-        assign perf_stat_o = '0;
-        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt};
+        assign perf_stat_o     = '0;
+        assign perf_age_stat_o = '0;
+        wire _unused_perf = &{1'b0, perf_snap_i, w_pick_evt, w_age_evt,
+                              perf_qd_wr_thresh_i, perf_qd_rd_thresh_i};
     end endgenerate
 
     // ======================================================================

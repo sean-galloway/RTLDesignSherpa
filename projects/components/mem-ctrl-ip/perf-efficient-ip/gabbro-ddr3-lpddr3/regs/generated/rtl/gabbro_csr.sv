@@ -140,6 +140,20 @@ module gabbro_csr (
         logic PERF_RD_LAT_SUM_LO;
         logic PERF_RD_LAT_SUM_HI;
         logic PERF_RD_LAT_CNT;
+        logic PERF_AGE_RET;
+        logic PERF_AGE_RET_OOO;
+        logic PERF_AGE_RET_TIE;
+        logic PERF_AGE_CYC_ANY0;
+        logic PERF_AGE_CYC_MULTI0;
+        logic PERF_AGE_HEADS0_MAX;
+        logic PERF_AGE_RET_NONE0;
+        logic PERF_AGE_RET_H2_0;
+        logic PERF_AGE_CYC_H2_0;
+        logic PERF_QDEPTH_CFG;
+        logic PERF_QDEPTH_WR_MAX;
+        logic PERF_QDEPTH_RD_MAX;
+        logic PERF_QDEPTH_WR_OVER;
+        logic PERF_QDEPTH_RD_OVER;
         logic ID;
         logic BUILD;
     } decoded_reg_strb_t;
@@ -224,6 +238,20 @@ module gabbro_csr (
         decoded_reg_strb.PERF_RD_LAT_SUM_LO = cpuif_req_masked & (cpuif_addr == 12'h344);
         decoded_reg_strb.PERF_RD_LAT_SUM_HI = cpuif_req_masked & (cpuif_addr == 12'h348);
         decoded_reg_strb.PERF_RD_LAT_CNT = cpuif_req_masked & (cpuif_addr == 12'h34c);
+        decoded_reg_strb.PERF_AGE_RET = cpuif_req_masked & (cpuif_addr == 12'h350);
+        decoded_reg_strb.PERF_AGE_RET_OOO = cpuif_req_masked & (cpuif_addr == 12'h354);
+        decoded_reg_strb.PERF_AGE_RET_TIE = cpuif_req_masked & (cpuif_addr == 12'h358);
+        decoded_reg_strb.PERF_AGE_CYC_ANY0 = cpuif_req_masked & (cpuif_addr == 12'h35c);
+        decoded_reg_strb.PERF_AGE_CYC_MULTI0 = cpuif_req_masked & (cpuif_addr == 12'h360);
+        decoded_reg_strb.PERF_AGE_HEADS0_MAX = cpuif_req_masked & (cpuif_addr == 12'h364);
+        decoded_reg_strb.PERF_AGE_RET_NONE0 = cpuif_req_masked & (cpuif_addr == 12'h368);
+        decoded_reg_strb.PERF_AGE_RET_H2_0 = cpuif_req_masked & (cpuif_addr == 12'h36c);
+        decoded_reg_strb.PERF_AGE_CYC_H2_0 = cpuif_req_masked & (cpuif_addr == 12'h370);
+        decoded_reg_strb.PERF_QDEPTH_CFG = cpuif_req_masked & (cpuif_addr == 12'h374);
+        decoded_reg_strb.PERF_QDEPTH_WR_MAX = cpuif_req_masked & (cpuif_addr == 12'h378);
+        decoded_reg_strb.PERF_QDEPTH_RD_MAX = cpuif_req_masked & (cpuif_addr == 12'h37c);
+        decoded_reg_strb.PERF_QDEPTH_WR_OVER = cpuif_req_masked & (cpuif_addr == 12'h380);
+        decoded_reg_strb.PERF_QDEPTH_RD_OVER = cpuif_req_masked & (cpuif_addr == 12'h384);
         decoded_reg_strb.ID = cpuif_req_masked & (cpuif_addr == 12'hff0);
         decoded_reg_strb.BUILD = cpuif_req_masked & (cpuif_addr == 12'hff4);
     end
@@ -690,6 +718,16 @@ module gabbro_csr (
                 logic load_next;
             } snap;
         } PERF_CTRL;
+        struct {
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } wr_thresh;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } rd_thresh;
+        } PERF_QDEPTH_CFG;
     } field_combo_t;
     field_combo_t field_combo;
 
@@ -1053,6 +1091,14 @@ module gabbro_csr (
                 logic value;
             } snap;
         } PERF_CTRL;
+        struct {
+            struct {
+                logic [7:0] value;
+            } wr_thresh;
+            struct {
+                logic [7:0] value;
+            } rd_thresh;
+        } PERF_QDEPTH_CFG;
     } field_storage_t;
     field_storage_t field_storage;
 
@@ -2063,7 +2109,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_POLICY.age_thresh.value <= 8'h0;
+            field_storage.SCHED_POLICY.age_thresh.value <= 8'h4;
         end else begin
             if(field_combo.SCHED_POLICY.age_thresh.load_next) begin
                 field_storage.SCHED_POLICY.age_thresh.value <= field_combo.SCHED_POLICY.age_thresh.next;
@@ -3204,6 +3250,52 @@ module gabbro_csr (
         end
     end
     assign hwif_out.PERF_CTRL.snap.value = field_storage.PERF_CTRL.snap.value;
+    // Field: gabbro_csr.PERF_QDEPTH_CFG.wr_thresh
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PERF_QDEPTH_CFG.wr_thresh.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PERF_QDEPTH_CFG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PERF_QDEPTH_CFG.wr_thresh.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
+            load_next_c = '1;
+        end
+        field_combo.PERF_QDEPTH_CFG.wr_thresh.next = next_c;
+        field_combo.PERF_QDEPTH_CFG.wr_thresh.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PERF_QDEPTH_CFG.wr_thresh.value <= 8'h8;
+        end else begin
+            if(field_combo.PERF_QDEPTH_CFG.wr_thresh.load_next) begin
+                field_storage.PERF_QDEPTH_CFG.wr_thresh.value <= field_combo.PERF_QDEPTH_CFG.wr_thresh.next;
+            end
+        end
+    end
+    assign hwif_out.PERF_QDEPTH_CFG.wr_thresh.value = field_storage.PERF_QDEPTH_CFG.wr_thresh.value;
+    // Field: gabbro_csr.PERF_QDEPTH_CFG.rd_thresh
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PERF_QDEPTH_CFG.rd_thresh.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PERF_QDEPTH_CFG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PERF_QDEPTH_CFG.rd_thresh.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
+            load_next_c = '1;
+        end
+        field_combo.PERF_QDEPTH_CFG.rd_thresh.next = next_c;
+        field_combo.PERF_QDEPTH_CFG.rd_thresh.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PERF_QDEPTH_CFG.rd_thresh.value <= 8'h8;
+        end else begin
+            if(field_combo.PERF_QDEPTH_CFG.rd_thresh.load_next) begin
+                field_storage.PERF_QDEPTH_CFG.rd_thresh.value <= field_combo.PERF_QDEPTH_CFG.rd_thresh.next;
+            end
+        end
+    end
+    assign hwif_out.PERF_QDEPTH_CFG.rd_thresh.value = field_storage.PERF_QDEPTH_CFG.rd_thresh.value;
 
     //--------------------------------------------------------------------------
     // Write response
@@ -3221,7 +3313,7 @@ module gabbro_csr (
     logic [31:0] readback_data;
 
     // Assign readback values to a flattened array
-    logic [31:0] readback_array[76];
+    logic [31:0] readback_array[90];
     assign readback_array[0][0:0] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 1'h0 : '0;
     assign readback_array[0][1:1] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_force_restart.value : '0;
     assign readback_array[0][31:2] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 30'h0 : '0;
@@ -3422,11 +3514,30 @@ module gabbro_csr (
     assign readback_array[72][15:0] = (decoded_reg_strb.PERF_RD_LAT_SUM_HI && !decoded_req_is_wr) ? hwif_in.PERF_RD_LAT_SUM_HI.VAL.next : '0;
     assign readback_array[72][31:16] = (decoded_reg_strb.PERF_RD_LAT_SUM_HI && !decoded_req_is_wr) ? 16'h0 : '0;
     assign readback_array[73][31:0] = (decoded_reg_strb.PERF_RD_LAT_CNT && !decoded_req_is_wr) ? hwif_in.PERF_RD_LAT_CNT.VAL.next : '0;
-    assign readback_array[74][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
-    assign readback_array[74][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[74][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h4 : '0;
-    assign readback_array[74][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd3 : '0;
-    assign readback_array[75][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
+    assign readback_array[74][31:0] = (decoded_reg_strb.PERF_AGE_RET && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET.VAL.next : '0;
+    assign readback_array[75][31:0] = (decoded_reg_strb.PERF_AGE_RET_OOO && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_OOO.VAL.next : '0;
+    assign readback_array[76][31:0] = (decoded_reg_strb.PERF_AGE_RET_TIE && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_TIE.VAL.next : '0;
+    assign readback_array[77][31:0] = (decoded_reg_strb.PERF_AGE_CYC_ANY0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_CYC_ANY0.VAL.next : '0;
+    assign readback_array[78][31:0] = (decoded_reg_strb.PERF_AGE_CYC_MULTI0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_CYC_MULTI0.VAL.next : '0;
+    assign readback_array[79][7:0] = (decoded_reg_strb.PERF_AGE_HEADS0_MAX && !decoded_req_is_wr) ? hwif_in.PERF_AGE_HEADS0_MAX.VAL.next : '0;
+    assign readback_array[79][31:8] = (decoded_reg_strb.PERF_AGE_HEADS0_MAX && !decoded_req_is_wr) ? 24'h0 : '0;
+    assign readback_array[80][31:0] = (decoded_reg_strb.PERF_AGE_RET_NONE0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_NONE0.VAL.next : '0;
+    assign readback_array[81][31:0] = (decoded_reg_strb.PERF_AGE_RET_H2_0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_RET_H2_0.VAL.next : '0;
+    assign readback_array[82][31:0] = (decoded_reg_strb.PERF_AGE_CYC_H2_0 && !decoded_req_is_wr) ? hwif_in.PERF_AGE_CYC_H2_0.VAL.next : '0;
+    assign readback_array[83][7:0] = (decoded_reg_strb.PERF_QDEPTH_CFG && !decoded_req_is_wr) ? field_storage.PERF_QDEPTH_CFG.wr_thresh.value : '0;
+    assign readback_array[83][15:8] = (decoded_reg_strb.PERF_QDEPTH_CFG && !decoded_req_is_wr) ? field_storage.PERF_QDEPTH_CFG.rd_thresh.value : '0;
+    assign readback_array[83][31:16] = '0;
+    assign readback_array[84][7:0] = (decoded_reg_strb.PERF_QDEPTH_WR_MAX && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_WR_MAX.VAL.next : '0;
+    assign readback_array[84][31:8] = '0;
+    assign readback_array[85][7:0] = (decoded_reg_strb.PERF_QDEPTH_RD_MAX && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_RD_MAX.VAL.next : '0;
+    assign readback_array[85][31:8] = '0;
+    assign readback_array[86][31:0] = (decoded_reg_strb.PERF_QDEPTH_WR_OVER && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_WR_OVER.VAL.next : '0;
+    assign readback_array[87][31:0] = (decoded_reg_strb.PERF_QDEPTH_RD_OVER && !decoded_req_is_wr) ? hwif_in.PERF_QDEPTH_RD_OVER.VAL.next : '0;
+    assign readback_array[88][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
+    assign readback_array[88][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[88][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h4 : '0;
+    assign readback_array[88][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd3 : '0;
+    assign readback_array[89][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
 
     // Reduce the array
     always_comb begin
@@ -3434,7 +3545,7 @@ module gabbro_csr (
         readback_done = decoded_req & ~decoded_req_is_wr;
         readback_err = '0;
         readback_data_var = '0;
-        for(int i=0; i<76; i++) readback_data_var |= readback_array[i];
+        for(int i=0; i<90; i++) readback_data_var |= readback_array[i];
         readback_data = readback_data_var;
     end
 

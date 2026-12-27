@@ -88,6 +88,20 @@ Don't override. Generated from: $root
 | 0x344|   PERF_RD_LAT_SUM_LO  |             PERF_RD_LAT_SUM_LO            |
 | 0x348|   PERF_RD_LAT_SUM_HI  |             PERF_RD_LAT_SUM_HI            |
 | 0x34C|    PERF_RD_LAT_CNT    |              PERF_RD_LAT_CNT              |
+| 0x350|      PERF_AGE_RET     |                PERF_AGE_RET               |
+| 0x354|    PERF_AGE_RET_OOO   |              PERF_AGE_RET_OOO             |
+| 0x358|    PERF_AGE_RET_TIE   |              PERF_AGE_RET_TIE             |
+| 0x35C|   PERF_AGE_CYC_ANY0   |             PERF_AGE_CYC_ANY0             |
+| 0x360|  PERF_AGE_CYC_MULTI0  |            PERF_AGE_CYC_MULTI0            |
+| 0x364|  PERF_AGE_HEADS0_MAX  |            PERF_AGE_HEADS0_MAX            |
+| 0x368|   PERF_AGE_RET_NONE0  |             PERF_AGE_RET_NONE0            |
+| 0x36C|   PERF_AGE_RET_H2_0   |             PERF_AGE_RET_H2_0             |
+| 0x370|   PERF_AGE_CYC_H2_0   |             PERF_AGE_CYC_H2_0             |
+| 0x374|    PERF_QDEPTH_CFG    |              PERF_QDEPTH_CFG              |
+| 0x378|   PERF_QDEPTH_WR_MAX  |             PERF_QDEPTH_WR_MAX            |
+| 0x37C|   PERF_QDEPTH_RD_MAX  |             PERF_QDEPTH_RD_MAX            |
+| 0x380|  PERF_QDEPTH_WR_OVER  |            PERF_QDEPTH_WR_OVER            |
+| 0x384|  PERF_QDEPTH_RD_OVER  |            PERF_QDEPTH_RD_OVER            |
 | 0xFF0|           ID          |                 Module ID                 |
 | 0xFF4|         BUILD         |                 Build Hash                |
 
@@ -732,7 +746,7 @@ act.</p>
 |  11 |   qos_en  |  rw  | 0x0 |  — |
 |  12 | dual_issue|  rw  | 0x0 |  — |
 |15:13| RSVD_15_13|   r  | 0x0 |  — |
-|23:16| age_thresh|  rw  | 0x0 |  — |
+|23:16| age_thresh|  rw  | 0x4 |  — |
 |  24 |  dir_mode |  rw  | 0x0 |  — |
 |31:25| RSVD_31_25|   r  | 0x0 |  — |
 
@@ -774,7 +788,7 @@ act.</p>
 
 #### age_thresh field
 
-<p>age_threshold mode: age (MC cycles/16) above which a reference is boosted. INERT at HAS_AGE = 0 (the SKU).</p>
+<p>Pool-age threshold of the FIFO store (HAS_AGE builds; granite's memory-controllers MC-058, ported to gabbro 2026-12-26). An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them (the tie-break only: the PRE courtesy and the row lane ignore it, LANE_AGED / PRE_COURTESY_AGED 0). 0 = off: the class pick round-robins. RESET 4: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x, single-direction column streams lose a cycle at each bank change; 16: 1.000x / 0.985x; 64: never fires). Inert at HAS_AGE 0</p>
 
 #### dir_mode field
 
@@ -2015,6 +2029,240 @@ shadow and restarted from zero in the same cycle.</p>
 #### VAL field
 
 <p>AR handshakes</p>
+
+### PERF_AGE_RET register
+
+- Absolute Address: 0x350
+- Base Offset: 0x350
+- Size: 0x4
+
+<p>Retirements (bank-queue pops: one per column command). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Retirements (bank-queue pops)</p>
+
+### PERF_AGE_RET_OOO register
+
+- Absolute Address: 0x354
+- Base Offset: 0x354
+- Size: 0x4
+
+<p>Retirements of a queue head that was NOT at age 0 while another head WAS at age 0: the pick passed over the oldest class, out of age order (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Retirements of a head not at age 0 while another head was at age 0 (out of age order)</p>
+
+### PERF_AGE_RET_TIE register
+
+- Absolute Address: 0x358
+- Base Offset: 0x358
+- Size: 0x4
+
+<p>Retirements of a head at age 0 while two or more heads were at age 0: the pick's rotation chose among them (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Retirements of a head at age 0 with two or more heads at age 0</p>
+
+### PERF_AGE_CYC_ANY0 register
+
+- Absolute Address: 0x35C
+- Base Offset: 0x35C
+- Size: 0x4
+
+<p>Cycles with one or more queue heads at age 0. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Cycles with one or more queue heads at age 0</p>
+
+### PERF_AGE_CYC_MULTI0 register
+
+- Absolute Address: 0x360
+- Base Offset: 0x360
+- Size: 0x4
+
+<p>Cycles with two or more queue heads at age 0 (also in PERF_AGE_CYC_ANY0). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Cycles with two or more queue heads at age 0</p>
+
+### PERF_AGE_HEADS0_MAX register
+
+- Absolute Address: 0x364
+- Base Offset: 0x364
+- Size: 0x4
+
+<p>Most queue heads at age 0 in any cycle (0 .. 16). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|    VAL   |   r  |  —  |  — |
+|31:8|   RSVD   |   r  | 0x0 |  — |
+
+#### VAL field
+
+<p>Most queue heads at age 0 in any cycle</p>
+
+#### RSVD field
+
+<p>Reserved</p>
+
+### PERF_AGE_RET_NONE0 register
+
+- Absolute Address: 0x368
+- Base Offset: 0x368
+- Size: 0x4
+
+<p>Retirements while NO queue head was at age 0: the store's registered retirement strobe had not stepped the ages yet (back-to-back columns), so the pick had no age class to honour (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Retirements while no queue head was at age 0</p>
+
+### PERF_AGE_RET_H2_0 register
+
+- Absolute Address: 0x36C
+- Base Offset: 0x36C
+- Size: 0x4
+
+<p>Retirements of a queue whose SECOND record (head2) was at age 0 as well: after the pop that queue still shows an aged head (also in PERF_AGE_RET). Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Retirements whose queue's second record was at age 0</p>
+
+### PERF_AGE_CYC_H2_0 register
+
+- Absolute Address: 0x370
+- Base Offset: 0x370
+- Size: 0x4
+
+<p>Cycles with one or more second records (head2) at age 0: two entries of one bank queue at age 0. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Cycles with one or more second records at age 0</p>
+
+### PERF_QDEPTH_CFG register
+
+- Absolute Address: 0x374
+- Base Offset: 0x374
+- Size: 0x4
+
+<p>Bank-queue depth under test, per direction. PERF_QDEPTH_WR_OVER / RD_OVER count the pushes into a queue that already holds this many entries or more: the pushes a queue of this depth would have refused. Measurement only; it changes no behaviour.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0| wr_thresh|  rw  | 0x8 |  — |
+|15:8| rd_thresh|  rw  | 0x8 |  — |
+
+#### wr_thresh field
+
+<p>Write bank-queue depth under test</p>
+
+#### rd_thresh field
+
+<p>Read bank-queue depth under test</p>
+
+### PERF_QDEPTH_WR_MAX register
+
+- Absolute Address: 0x378
+- Base Offset: 0x378
+- Size: 0x4
+
+<p>The deepest any write bank queue got in the window. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Entries in the deepest write bank queue</p>
+
+### PERF_QDEPTH_RD_MAX register
+
+- Absolute Address: 0x37C
+- Base Offset: 0x37C
+- Size: 0x4
+
+<p>The deepest any read bank queue got in the window. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Entries in the deepest read bank queue</p>
+
+### PERF_QDEPTH_WR_OVER register
+
+- Absolute Address: 0x380
+- Base Offset: 0x380
+- Size: 0x4
+
+<p>Write pushes into a bank queue already holding PERF_QDEPTH_CFG.wr_thresh entries or more. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Write pushes at or over the depth under test</p>
+
+### PERF_QDEPTH_RD_OVER register
+
+- Absolute Address: 0x384
+- Base Offset: 0x384
+- Size: 0x4
+
+<p>Read pushes into a bank queue already holding PERF_QDEPTH_CFG.rd_thresh entries or more. Snapped by PERF_CTRL.snap.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>Read pushes at or over the depth under test</p>
 
 ### ID register
 

@@ -223,6 +223,11 @@ module gabbro_core_tb
     logic          perf_snap_i;
     mc_perf_stat_t perf_stat_o;
     assign perf_snap_i = 1'b0;
+    // pool-age / queue-depth counters (granite MC-058, ported 2026-12-26): unbuilt here
+    logic [7:0]        perf_qd_wr_thresh_i, perf_qd_rd_thresh_i;
+    mc_age_perf_stat_t perf_age_stat_o;
+    assign perf_qd_wr_thresh_i = 8'd8;
+    assign perf_qd_rd_thresh_i = 8'd8;
     logic [NUM_CS-1:0] dfi_phylvl_req_cs_n_o;
     logic [NUM_CS-1:0] dfi_phy_wrlvl_cs_n_o;
     logic dfi_wrlvl_strobe_o;
