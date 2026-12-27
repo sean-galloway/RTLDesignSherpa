@@ -43,6 +43,21 @@ PERF_REGS = {
 
 #: the CSV / print columns, raw then derived
 RAW_COLS = tuple(PERF_REGS)
+
+# The store's pool-age and bank-queue-depth counters (mc_age_perf_counters;
+# memory-controllers MC-058, on gabbro since 2026-12-26). They ride the same
+# snap. A bitstream older than the port has none of these registers: read_all
+# leaves the columns out and the CSV cells stay empty.
+AGE_REGS = {
+    "age_ret": "PERF_AGE_RET", "age_ret_ooo": "PERF_AGE_RET_OOO",
+    "age_ret_none0": "PERF_AGE_RET_NONE0", "age_ret_tie": "PERF_AGE_RET_TIE",
+    "age_cyc_any0": "PERF_AGE_CYC_ANY0", "age_cyc_multi0": "PERF_AGE_CYC_MULTI0",
+    "age_heads0_max": "PERF_AGE_HEADS0_MAX",
+    "age_ret_h2_0": "PERF_AGE_RET_H2_0", "age_cyc_h2_0": "PERF_AGE_CYC_H2_0",
+    "age_wq_depth_max": "PERF_QDEPTH_WR_MAX", "age_rq_depth_max": "PERF_QDEPTH_RD_MAX",
+    "age_wq_over": "PERF_QDEPTH_WR_OVER", "age_rq_over": "PERF_QDEPTH_RD_OVER",
+}
+AGE_COLS = (*AGE_REGS, "age_wq_thresh", "age_rq_thresh")
 DERIVED_COLS = ("row_hit_pct", "row_empty_pct", "row_conflict_pct",
                 "rd_lat_avg_cyc", "rdq_depth_avg", "act_per_col",
                 "mix_rd_pct", "mix_wr_pct", "mix_act_pct", "mix_pre_pct")
@@ -64,6 +79,11 @@ def read_all(ctrl) -> Dict[str, int]:
         if hi:
             v |= ctrl.field(hi, "VAL") << 32
         out[k] = v
+    if ctrl.has("PERF_QDEPTH_CFG"):
+        for k, reg in AGE_REGS.items():
+            out[k] = ctrl.field(reg, "VAL")
+        out["age_wq_thresh"] = ctrl.field("PERF_QDEPTH_CFG", "wr_thresh")
+        out["age_rq_thresh"] = ctrl.field("PERF_QDEPTH_CFG", "rd_thresh")
     return out
 
 

@@ -306,6 +306,11 @@ def test_perf_registers_are_in_the_regmap():
         assert c.has(lo) and (hi is None or c.has(hi))
     assert c.has("PERF_CTRL") and c.has("PERF_INFO")
     assert c.addr("PERF_CTRL") == 0x300
+    # the pool-age / queue-depth counters (MC-058), at granite's offsets
+    for reg in gp.AGE_REGS.values():
+        assert c.has(reg), reg
+    assert c.addr("PERF_AGE_RET") == 0x350 and c.addr("PERF_QDEPTH_CFG") == 0x374
+    assert c.addr("PERF_QDEPTH_RD_OVER") == 0x384
 
 
 def test_perf_derived_figures():

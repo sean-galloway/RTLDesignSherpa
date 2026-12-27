@@ -244,7 +244,7 @@ def attach_perf(recs: List["pc.CharRecord"],
 def write_perf_csv(rows: List[Dict[str, object]], path: str) -> None:
     cols = ["config", "scenario", "phase", "burst_len", "txn_count", "bytes_moved",
             "wr_bw_mb_s", "rd_bw_mb_s", "phase_bw_mb_s", "engine_span_cyc",
-            *gp.RAW_COLS, *gp.DERIVED_COLS]
+            *gp.RAW_COLS, *gp.DERIVED_COLS, *gp.AGE_COLS]
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", newline="") as fh:
         w = _csv.DictWriter(fh, fieldnames=cols)
