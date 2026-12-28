@@ -1,0 +1,39 @@
+// The DDR3 init side as gabbro_core and scoria_core build it: no mc_init_plane;
+// three common FUBs instantiated in the core (u_init, u_mode_reg, u_refresh).
+// Classes from the RTL:
+//   mc_xddr3_init_sequencer: named-state sequencer -> FSM.
+//   mc_xddr3_mode_register: MR register file, outputs flopped -> Storage.
+//   mc_xddr3_refresh_ctrl: counters, every output a flop -> Registered.
+//   the quiesce condition is core logic (two up/down counters + the bank image).
+digraph init_ddr3_side {
+    graph [splines=ortho, nodesep=1.7, ranksep=1.25, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR3 init side (gabbro_core and scoria_core, on aclk): init sequencer, mode-register shadow and refresh controller, built in the core</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    csr_i [label="Init CSR values (levels)\nwaits incl. tXPR and tZQinit,\nMR0..MR3 base values", style="rounded,filled", fillcolor="#E2EFDA"];
+    qs    [label="Restart and quiesce (core logic)\nrestart edge; quiesce done = no bank open,\nno read or write in flight", peripheries=2, fillcolor="#D6E4F0"];
+    csr_r [label="Refresh CSR values and demand\ntREFI, burst, postpone / pull-in limits,\nelastic and derate modes; demand level", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr_i; qs; csr_r; }
+    csr_i -> qs -> csr_r [style=invis];
+
+    seq [label="DDR3 init sequencer\nmc_xddr3_init_sequencer - u_init\nRESET# and CKE pins, MR2 / MR3 / MR1 / MR0, ZQCL",
+         style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    mr  [label="Mode-register shadow and decode\nmc_xddr3_mode_register - u_mode_reg\ndecode outputs flopped", shape=cylinder, fillcolor="#E8DFF5"];
+    rf  [label="Refresh controller\nmc_xddr3_refresh_ctrl - u_refresh\nenable = init done; every output flopped", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; mr; rf; }
+    mr -> rf [style=invis];
+
+    bar [label="Core seams:   scheduler plane external-init port and refresh port   |   DFI 3.1 plane: RESET#, CKE, PHY init handshake   |   training plane: write-leveling mode",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    csr_i -> seq [style=dashed, color="#777777", xlabel="waits,\nMR values"];
+    qs    -> seq [style=dashed, color="#777777", xlabel="restart edge,\nquiesce done"];
+    csr_r -> rf  [style=dashed, color="#777777", xlabel="refresh settings,\ndemand"];
+    seq -> mr  [xlabel="shadow write\n(we, index, data)"];
+    seq -> rf  [style=dashed, color="#777777", headlabel="init done\n(enable)", labeldistance=7, labelangle=22];
+    seq -> bar [penwidth=1.8, headlabel="INIT commands\n(MRS, ZQCL);\nRESET#, CKE;\ninit done", labeldistance=8, labelangle=-30];
+    mr  -> bar [style=dashed, color="#777777", xlabel="CL, CWL, BL, WR,\nleveling mode"];
+    rf  -> bar [dir=both, xlabel="refresh request,\ndrain, kind, bank;\ngrant back"];
+}

@@ -1,0 +1,52 @@
+// render: no-key
+// The family line-up as a matrix: flavor (rows) by DRAM generation (columns).
+// A figure in the matrix vocabulary, not a block diagram: no key.
+// Sources (2026-12-28): mem-ctrl-ip/README.md "Layout", budget-ip/README.md,
+// pare-ms-ip/README.md, perf-efficient-ip/README.md, the *_core.sv of each
+// controller. Shading: blue = RTL built; white = planned, no RTL.
+digraph lineup {
+    graph [bgcolor="white", fontname="Helvetica", fontsize=12,
+           label=<<B>The mem-ctrl-ip line-up: four flavors by three DRAM generations, on one common-ip stack</B>>,
+           labelloc=t, labeljust=c];
+    node [shape=plain, fontname="Helvetica", fontsize=10];
+    m [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8">
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>Flavor</B><BR/>(directory)</TD>
+  <TD BGCOLOR="#E2EFDA"><B>DDR2 / LPDDR2</B><BR/>DFI 2.1: mc_dfi_2p1_plane</TD>
+  <TD BGCOLOR="#E2EFDA"><B>DDR3 / LPDDR3</B><BR/>DFI 3.1: mc_dfi_3p1_plane</TD>
+  <TD BGCOLOR="#E2EFDA"><B>DDR4 / LPDDR4</B><BR/>DFI 4.0: mc_dfi_4p0_plane</TD>
+ </TR>
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>budget</B><BR/>budget-ip/</TD>
+  <TD><B>aplite</B><BR/>planned, no directory<BR/>mc_store_bank_fifo with NUM_QUEUES 1 to 3<BR/>(a granite build option today)</TD>
+  <TD>no controller named</TD>
+  <TD>no controller named</TD>
+ </TR>
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>PARE-MS</B><BR/>pare-ms-ip/</TD>
+  <TD><B>rhyolite</B><BR/>planned, no RTL<BR/>modelled first</TD>
+  <TD>no controller named</TD>
+  <TD>no controller named</TD>
+ </TR>
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>perf-efficient</B><BR/>perf-efficient-ip/</TD>
+  <TD BGCOLOR="#D6E4F0"><B>granite</B><BR/>built, board: Nexys A7<BR/>mc_store_bank_fifo, read return ring</TD>
+  <TD BGCOLOR="#D6E4F0"><B>gabbro</B><BR/>built, board: Genesys 2<BR/>mc_store_bank_fifo, read return ring</TD>
+  <TD><B>diorite</B><BR/>configuration document only<BR/>no RTL</TD>
+ </TR>
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>research</B><BR/>research-ip/</TD>
+  <TD BGCOLOR="#D6E4F0"><B>pumice</B><BR/>built, board: Nexys A7<BR/>mc_store_cam, return FIFO</TD>
+  <TD BGCOLOR="#D6E4F0"><B>scoria</B><BR/>built, board: Genesys 2<BR/>mc_store_cam, return FIFO</TD>
+  <TD BGCOLOR="#D6E4F0"><B>andesite</B><BR/>built, simulated, no board<BR/>mc_store_cam, return FIFO</TD>
+ </TR>
+ <TR>
+  <TD BGCOLOR="#E2EFDA"><B>shared by all</B><BR/>common-ip/</TD>
+  <TD COLSPAN="3" BGCOLOR="#D6E4F0">mc_axi4_plane (the one axi4-plane)  -  mc_scheduler_plane with BANK_PICK (mc_cmd_arb_bank)  -  mc_common_pkg, mc_rec_pkg</TD>
+ </TR>
+ <TR>
+  <TD COLSPAN="4" BORDER="0" ALIGN="LEFT">Blue: RTL built.  White: planned, no RTL.  LPDDR is carried in RTL where built and is not board-run: there is no LPDDR board.</TD>
+ </TR>
+</TABLE>>];
+}

@@ -82,7 +82,7 @@ With `REF_CTRL.postpone_limit` above 0, a due refresh is withheld while demand i
 3. Repeat back-to-back while `refresh_drain_active` is high (each REF spaced
    by tRFC), until the accumulator is drained.
 
-This "wait until the banks are precharged" behavior is implicit in the core's readiness gating rather than an explicit bank-grant handshake. The detailed safety terms are in the common MAS ([chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
+This "wait until the banks are precharged" behavior is implicit in the core's readiness gating rather than an explicit bank-grant handshake. The detailed safety terms are in the common MAS ([chapter 4](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md)).
 
 ## Notes and Scope
 

@@ -29,7 +29,7 @@ software restart. It lists what pumice gives the plane, every child the
 plane builds, the init sequences as pumice runs them, the quiescing restart
 that pumice can build and does not ship, and the CSR fields that drive it.
 How the shared plane works inside is in the common MAS
-([common MAS chapter 10, the init plane](../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md)).
+([common MAS, the init plane](../../shared_mas/ch_init_plane/01_init_plane.md)).
 
 ## Block diagram
 

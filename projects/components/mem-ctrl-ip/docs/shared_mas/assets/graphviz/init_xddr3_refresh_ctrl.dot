@@ -1,0 +1,42 @@
+// mc_xddr3_refresh_ctrl (common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv).
+// Classes from the RTL: every block is counters / flops -> Registered, except
+// the request rule w_req (assign) -> Combinational. All outputs are flops.
+digraph init_xddr3_refresh_ctrl {
+    graph [splines=ortho, nodesep=0.9, ranksep=1.15, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR3 refresh controller (mc_xddr3_refresh_ctrl, on mc_clk): tREFI countdown, backlog and pull-in credit, request rule, drain quota</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    cfg [label="Interval settings (levels)\nt_refi_i, trefi_pb_i, refpb_mode_i,\ntcr_en_i, trefi_derate_i, refi_reload_i", style="rounded,filled", fillcolor="#E2EFDA"];
+    dem [label="demand_i, enable_i (levels)\npostpone / pull-in limits,\nelastic enable and streak lengths", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; cfg; dem; }
+    cfg -> dem [style=invis];
+
+    refi [label="tREFI countdown r_refi_cnt\nreload = derated interval - 1\nheld at reload while not enabled", peripheries=2, fillcolor="#D6E4F0"];
+    idle [label="Idle and demand streak counters\nr_idle_cnt (idle after 16 cycles,\nor the elastic streak), r_demand_streak", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; refi; idle; }
+    refi -> idle [style=invis];
+
+    acc [label="Backlog and credit\nr_pending 0..8, r_pullin 0..8\ntick: use a credit, else add a pending\ngrant: retire a pending, else bank a credit", peripheries=2, fillcolor="#D6E4F0"];
+
+    drn [label="Drain quota and REFpb rotor\nr_burst_remaining = min(burst, pending)\nr_bank_rotor advances per REFpb grant\nr_grants_total, event counters", peripheries=2, fillcolor="#D6E4F0"];
+    req [label="Request rule w_req\nidle: pending, or credit below the pull-in limit\ndemand: pending above the postpone limit (at most 6)\nelastic and short streak: any pending"];
+    { rank=same; drn; req; }
+    drn -> req [style=invis];
+
+    oreg [label="Output flops\nrefresh_req_o, drain active, kind, bank,\npending count, obs_* values", peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Refresh controller edge:   scheduler plane refresh port (request, drain, kind, bank: flopped; grant in)   |   observability values (flopped)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    cfg  -> refi [style=dashed, color="#777777", xlabel="interval,\nderate"];
+    dem  -> idle [style=dashed, color="#777777", xlabel="demand"];
+    refi -> acc  [xlabel="tREFI tick"];
+    idle -> req  [style=dashed, color="#777777", xlabel="idle,\nstreak"];
+    acc  -> drn  [xlabel="pending"];
+    acc  -> req  [xlabel="pending,\ncredit"];
+    req  -> oreg [penwidth=1.8, xlabel="request"];
+    drn  -> oreg [xlabel="drain active,\nrotor bank, counts"];
+    drn  -> bar  [dir=back, style=dashed, color="#777777", xlabel="grant in (to the backlog,\nthe quota and the rotor)"];
+    oreg -> bar  [penwidth=1.8, xlabel="refresh request,\ndrain, kind, bank"];
+}

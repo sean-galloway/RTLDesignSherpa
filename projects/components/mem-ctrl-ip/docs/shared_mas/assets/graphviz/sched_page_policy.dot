@@ -1,0 +1,33 @@
+// mc_page_policy. common-ip/rtl/fub/mc_page_policy.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_page_policy {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_page_policy: auto-precharge mode, close-on-drain permission, idle-timeout close, telemetry</B>>];
+
+    mode [label="CSR values (flopped)\npolicy_mode_i [3], tr_init_i [8],\nopen_drain_arm_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    cmd  [group=m, label="Issued commands (comb from the fire stage)\nmain lane: op, bank, row, AP, timeout flag;\nrow lane: ACT / PRE, bank, row", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    row  [label="Row image (flopped)\nbank_row_active, bank_open_row;\nopen_row_demand_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; mode; cmd; row; }
+
+    dec  [label="Mode decode (comb)\n1 static open, 2 static close,\n3 fixed open, 4 hybrid; 0 legacy", shape=box];
+    creg [group=m, label="Command register\ng_pred_cmd_reg (PRED_CMD_REG):\none cycle late view", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    idle [label="Idle timers\ng_timeout (HAS_TIMEOUT_CLOSE):\nr_idle [8] per bank, r_expired", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; dec; creg; idle; }
+
+    pred [group=m, label="Per-bank predictor\nr_last_row, r_row_cols, r_drain_arm,\nr_keep_open, r_to_closed, r_ap_closed", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    tel  [label="Telemetry counters\ng_telemetry (HAS_TELEMETRY):\npage hit / miss / empty, ACT / PRE / REF", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; pred; tel; }
+    bar  [group=m, label="To the pick core: ap_mode_en_o, ap_close_o, ap_conflict_only_o (comb from the mode); drain_close_ok_o, timeout_pre_req_o + bank (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    mode -> dec  [xlabel="mode  "];
+    cmd  -> creg [xlabel="commands  "];
+    row  -> idle [xlabel="row open,\ndemand  "];
+    creg -> pred [xlabel="ACT, PRE,\ncolumns  "];
+    creg -> tel  [style=dashed, color="#777777", xlabel="issued\nops  "];
+    idle -> bar  [xlabel="expired open bank,\nnot keep-open  "];
+    pred -> bar  [penwidth=1.8, xlabel="armed and\nnot keep-open  "];
+    dec  -> bar  [style=dashed, color="#777777", xlabel="AP mode  "];
+}

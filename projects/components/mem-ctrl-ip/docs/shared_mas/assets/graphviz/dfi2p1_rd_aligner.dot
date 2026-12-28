@@ -1,0 +1,56 @@
+// mc_dfi_rd_aligner (common-ip/rtl/fub/mc_dfi_rd_aligner.sv), built by all
+// three DFI planes (u_rd). This .dot is the source. Classes: r_outstanding,
+// r_age, r_credit, r_rcnt are flops -> Registered; admit, the enable window
+// and the capture gate are combinational -> Logic; the calibration capture is
+// built only with HAS_CAL_CAPTURE = 1 (the 2.1 plane on an LPDDR2 build) ->
+// dashed.
+digraph dfi2p1_rd_aligner {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.75, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_rd_aligner: enable window down the left, captured read data back up the right, on dfi_clk (no FSM)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_fire [label="Read fire (flop) in /\nslot free (op_ready) out\ncommand path", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_busy [label="rd_ret_busy out\n(a read is outstanding)\nto the scheduler", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    p_out  [label="Read data out (comb)\n{last, resp OKAY, data} (+ DBI on 4.0)\nto the CDC read FIFO; beat-lost pulse", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    p_cal  [label="MRR fire, cal_expect in /\ncal_data, cal_valid out\ntraining plane", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    { rank=same; p_fire; p_busy; p_out; p_cal; }
+    p_fire -> p_busy -> p_out -> p_cal [style=invis];
+
+    admit [label="Admit (comb)\nw_admit = read fire AND slot free", group=A];
+    outst [label="Outstanding reads r_outstanding\n+1 at admit, -1 at a read's last word\nslot free = count below MAX_OUTSTANDING", peripheries=2, fillcolor="#D6E4F0", group=B];
+    { rank=same; admit; outst; }
+
+    age   [label="Admit delay line r_age\n(31 + EN_CYC flops)\nbit j = a read admitted j cycles ago", peripheries=2, fillcolor="#D6E4F0", group=A];
+    rcnt  [label="Word counter r_rcnt\nBL_WORDS words per read;\nthe last one sets last", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; age; rcnt; }
+
+    win   [label="Enable window (comb)\nw_en = any admit aged t_rddata_en\nto t_rddata_en + EN_CYC - 1", group=A];
+    cred  [label="Enable-window credit r_credit\n+1 per enable cycle, -1 per captured word;\nthis cycle's enable counts at once", peripheries=2, fillcolor="#D6E4F0", group=B];
+    { rank=same; win; cred; }
+
+    cap   [label="Capture gate (comb)\nword valid = any dfi_rddata_valid AND credit\npush = word valid AND a read outstanding\ncaptured only if the FIFO is ready", group=D];
+    cal   [label="Calibration capture (flops)\nHAS_CAL_CAPTURE = 1 only\nMRR delay line and window;\nfirst valid with no read outstanding", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=E];
+    { rank=same; cap; cal; }
+
+    bar [label="DFI read pins (dfi_clk): dfi_rddata_en out, every phase, comb from the delay lines | dfi_rddata, dfi_rddata_valid in (no backpressure)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5];
+
+    p_fire -> admit [dir=both, xlabel="   read fire /   \n   slot free   "];
+    admit  -> age   [xlabel="   admit   "];
+    admit  -> outst [style=invis];
+    outst  -> admit [style=dashed, color="#777777", constraint=false, xlabel=" \n \nslot free"];
+    p_busy -> outst [dir=back, style=dashed, color="#777777", xlabel="   count not 0   "];
+    age    -> win   [xlabel="   admit history   "];
+    win    -> bar   [penwidth=1.8, xlabel="   dfi_rddata_en   "];
+    outst  -> cred  [style=invis];
+    win    -> cred  [style=invis];
+    cred   -> win   [dir=back, style=dashed, color="#777777", constraint=false, xlabel=" \n \nenable cycle"];
+    cred   -> cap   [style=dashed, color="#777777", xlabel="   credit   "];
+    p_out  -> rcnt  [style=invis];
+    rcnt   -> cap   [dir=both, style=dashed, color="#777777", xlabel="   word index /   \n   word captured   "];
+    p_out  -> cap   [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="   read data   \n   + last   "];
+    cap    -> bar   [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="   Read from DDR   "];
+    p_cal  -> cal   [dir=both, style=dashed, color="#777777", xlabel="   MRR fire, arm /   \n   captured word   "];
+    cal    -> bar   [dir=both, style=dashed, color="#777777", xlabel="   MRR enable window /   \n   data + valid   "];
+}

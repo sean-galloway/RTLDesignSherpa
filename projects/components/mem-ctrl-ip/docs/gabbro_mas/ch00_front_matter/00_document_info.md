@@ -40,7 +40,7 @@ this block, and how is it set in gabbro?" from this book alone.
 
 The internals of a shared block (how a bank queue keeps its slots, how the
 pick core arbitrates) belong to the common MAS
-([common_mas](../../../common-ip/docs/common_mas/common_mas_index.md)),
+([common_mas](../../common_mas/common_mas_index.md)),
 because every controller of the family builds the same RTL. Where this book
 needs those internals, it points at the common MAS section by name.
 
@@ -128,8 +128,8 @@ controller because its parameter values differ; that chapter says in what.
 
 | Key | Document |
 |---|---|
-| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `common-ip/docs/common_mas/` |
-| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `common-ip/docs/common_has/` |
+| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `docs/common_mas/` |
+| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `docs/family_has/` |
 | granite_mas | granite (DDR2 perf-efficient) MAS, `docs/granite_mas/`, `docs/MAS_ddr2-perf-efficient-granite_v0.1.pdf` |
 | product_config | gabbro product configuration, `perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md` |
 | gabbro_csr | Generated register reference, `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/generated/docs/gabbro_csr.md` |

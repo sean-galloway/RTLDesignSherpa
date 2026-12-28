@@ -32,7 +32,7 @@
 > [ch02 macro 02](../ch02_macros/02_command_scheduler_macro.md) for how
 > `mc_scheduler_plane` is bound. The module still lives in common-ip
 > (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv`) for the other controllers that
-> select it; [common_mas Chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)
+> select it; [common_mas Chapter 4](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md)
 > owns its description.
 >
 > **Everything below this banner is history:** the per-entry FR-FCFS core as
@@ -439,7 +439,7 @@ rank 0 (`RK0`) — v1 is a single-rank pick.
 
 ## Pumice's FR-FCFS build (2026-12-05, history)
 
-Between 2026-11-29 and 2026-12-05 the arbiter gained a set of build options that bring pumice level with granite's BANK_PICK core. Each defaults off in common-ip, so scoria and andesite are unchanged. [common_mas section 8.2](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) describes each rule; this table records what `pumice_core` builds.
+Between 2026-11-29 and 2026-12-05 the arbiter gained a set of build options that bring pumice level with granite's BANK_PICK core. Each defaults off in common-ip, so scoria and andesite are unchanged. [common_mas section 8.2](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md) describes each rule; this table records what `pumice_core` builds.
 
 | Option (`pumice_core` name) | Pumice | Item | Effect in one line |
 |----------------------------|-------------|---------------|--------------------------------------------|

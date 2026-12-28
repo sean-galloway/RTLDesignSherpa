@@ -236,7 +236,7 @@ refresh included, issues from the grant to the end of a ZQ hold; a refresh may
 issue between the two MRRs of a DQ calibration, which JEDEC allows
 (memory-controllers ISSUE-023, 2026-12-21). The detailed terms are in the
 common MAS
-([chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
+([chapter 4](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md)).
 
 The per-entry FR-FCFS core that this chapter described before 2026-12-10
 (`w_trn_safe`, `w_out_safe`, `r_pick_valid`) is retired on pumice (MC-043).

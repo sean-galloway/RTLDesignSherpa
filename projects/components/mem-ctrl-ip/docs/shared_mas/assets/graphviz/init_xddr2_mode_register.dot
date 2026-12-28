@@ -1,0 +1,32 @@
+// mc_xddr2_mode_register (common-ip/rtl/fub/mc_xddr2_mode_register.sv),
+// u_mode_reg inside mc_init_plane. Classes from the RTL:
+//   r_mr_shadow [NUM_RANKS][MAX_MR_IDX] -> Storage (register file).
+//   decode always_comb / assigns -> Combinational.
+//   cl_o .. odt_o flops -> Registered. mr_req_* are flops held at 0.
+digraph init_xddr2_mode_register {
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR2 / LPDDR2 mode-register shadow (mc_xddr2_mode_register, on mc_clk): register file, live decode from rank 0, flopped outputs</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    wr [label="Shadow write port (comb from the init sequencer)\nmr_we_i, mr_index_i[4:0], mr_data_i[15:0], mr_rank_i", style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    mt [label="memtype_i\n(DDR2 or LPDDR2 field map)", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; wr; mt; }
+    wr -> mt [style=invis];
+
+    sh [label="MR shadow r_mr_shadow\nNUM_RANKS x MAX_MR_IDX (17) x 16 bits, reset 0\nwritten when mr_we_i and index < 17", shape=cylinder, fillcolor="#E8DFF5"];
+    dec [label="Live decode of rank 0, MR0 / MR1 / MR2\nBL: DDR2 MR0[2:0], LPDDR2 MR1[2:0] (BL16 reads 8)\nCL: DDR2 MR0[6:4], LPDDR2 RL from MR2[3:0]\nCWL: DDR2 CL - 1, LPDDR2 WL from MR2[3:0]\nAL, drive, ODT: DDR2 MR1 fields, LPDDR2 0"];
+    oreg [label="Output flops\ncl_o, cwl_o, bl_o (reset 4), al_o,\ndrv_strength_o, odt_o", peripheries=2, fillcolor="#D6E4F0"];
+    nt [label="mr_req_o, mr_req_index_o, mr_req_data_o,\lmr_req_rank_o: flops held at 0\l(no hot mode-register update path)\l", shape=note];
+    { rank=same; oreg; nt; }
+    oreg -> nt [style=invis];
+
+    bar [label="Mode-register edge:   decoded values to the controller (flopped, one cycle after the shadow)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9, height=0.5, fontsize=12];
+
+    wr -> sh [penwidth=1.8, xlabel="MR write"];
+    sh -> dec [xlabel="rank 0:\nMR0, MR1, MR2"];
+    mt -> dec [style=dashed, color="#777777", xlabel="field map\nselect"];
+    dec -> oreg [xlabel="next values"];
+    oreg -> bar [penwidth=1.8, xlabel="CL, CWL, BL, AL,\ndrive, ODT"];
+}

@@ -30,7 +30,7 @@ and drives the DFI 2.1 bus. It lists what granite gives the plane, every
 child down to the leaf FIFOs, the FIFO depths granite chooses, the phase and
 latency knobs, and the DFI port list. How the shared plane works inside is in
 the common MAS
-([common MAS chapter 7, the DFI 2.1 plane](../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md)).
+([common MAS, the DFI 2.1 plane](../../shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md)).
 
 ## Block diagram
 

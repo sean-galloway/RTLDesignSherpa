@@ -10,7 +10,7 @@
 //          already has and emits one 128-bit house-format PROTOCOL_CORE
 //          packet per event. Drives nothing in the observed path.
 //
-// Documentation: projects/components/mem-ctrl-ip/common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md
+// Documentation: projects/components/mem-ctrl-ip/docs/shared_mas/ch_ocelus_plane/01_ocelus_plane.md
 // Subsystem: mem-ctrl-ip common-ip
 //
 // Author: sean galloway

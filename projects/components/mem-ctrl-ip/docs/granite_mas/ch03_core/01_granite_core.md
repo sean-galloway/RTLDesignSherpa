@@ -335,15 +335,15 @@ plane explains what each setting does.
 The `GRANITE_*` package constants are listed with their meaning in
 [Chapter 16](../ch09_configuration/01_builds.md). The internals behind each
 setting are in the common MAS:
-[`mc_axi4_plane`](../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md),
-[storage plane and stores](../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)
+[`mc_axi4_plane`](../../shared_mas/ch_axi4_plane/01_axi4_plane.md),
+[storage plane and stores](../../shared_mas/ch_store_bank_fifo/01_store.md)
 (section "`mc_bank_fifo_store`"),
-[`mc_scheduler_plane`](../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)
+[`mc_scheduler_plane`](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)
 (section "BANK_PICK on the CAM stores"),
-[`mc_training_plane`](../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md),
-[`mc_dfi_2p1_plane`](../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md),
-[`mc_init_plane`](../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md),
-[`mc_ocelus_plane` and `mc_perf_counters`](../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md).
+[`mc_training_plane`](../../shared_mas/ch_training_plane_shell/01_training_plane_shell.md),
+[`mc_dfi_2p1_plane`](../../shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md),
+[`mc_init_plane`](../../shared_mas/ch_init_plane/01_init_plane.md),
+[`mc_ocelus_plane` and `mc_perf_counters`](../../shared_mas/ch_ocelus_plane/01_ocelus_plane.md).
 
 ## Build-time options and elaboration checks
 

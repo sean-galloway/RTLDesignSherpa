@@ -27,7 +27,7 @@ The command-scheduling plane is the common `mc_scheduler_plane` (`common-ip/rtl/
 
 Until 2026-10-09 this block was a pumice-local plane. The pick machinery and timers moved to common-ip in the Phase-2 campaign, and on 2026-10-11 the DDR2/LPDDR2 children followed. Pumice selects its scheduler purely by parameter.
 
-The plane does not hold the transaction queue. The records live in `mc_axi4_rec_plane`, which presents the per-bank head records, the lookup lanes and the per-bank counts to the plane, and takes the commit (write) and issue (read) handshakes back. The scheduler plane itself is documented in the family MAS ([`mc_scheduler_plane`](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)) and the record store in [mc_record_store.md](../../../../../common-ip/docs/mc_record_store.md). This chapter describes how pumice configures and connects it.
+The plane does not hold the transaction queue. The records live in `mc_axi4_rec_plane`, which presents the per-bank head records, the lookup lanes and the per-bank counts to the plane, and takes the commit (write) and issue (read) handshakes back. The scheduler plane itself is documented in the family MAS ([`mc_scheduler_plane`](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md)) and the record store in [mc_record_store.md](../../../../../common-ip/docs/mc_record_store.md). This chapter describes how pumice configures and connects it.
 
 ## Composition
 

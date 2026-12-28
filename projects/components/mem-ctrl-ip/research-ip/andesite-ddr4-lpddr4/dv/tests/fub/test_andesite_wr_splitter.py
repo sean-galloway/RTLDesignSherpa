@@ -346,7 +346,7 @@ def test_andesite_wr_splitter(request, test_type, chunk):
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
         filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
-                       "rtl/filelists/fub/mc_wr_splitter.f"))
+                       "rtl/filelists/archive/mc_wr_splitter.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,

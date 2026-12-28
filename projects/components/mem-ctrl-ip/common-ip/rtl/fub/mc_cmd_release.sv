@@ -25,7 +25,7 @@
 //   - head_op_i / head_act2_i / head_pre2_i are the FIFO head's command(s),
 //     decoded by the parent from cmd_data_o (the span rule reads them on a pop).
 //   - Timing CSRs are static during traffic (host-written at init).
-// Documentation: projects/components/mem-ctrl-ip/common-ip/docs/common_mas (the scheduler plane chapter)
+// Documentation: projects/components/mem-ctrl-ip/docs/common_mas/ (the scheduler plane chapter)
 `timescale 1ns / 1ps
 `include "reset_defs.svh"
 

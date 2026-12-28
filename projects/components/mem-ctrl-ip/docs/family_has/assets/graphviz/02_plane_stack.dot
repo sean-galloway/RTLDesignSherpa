@@ -1,0 +1,59 @@
+// The plane stack at plane scale: which parts are fixed and which are chosen
+// per controller. Drawn from the *_core.sv files at HEAD (2026-12-28):
+//   pumice_core.sv, scoria_core.sv, andesite_core.sv: mc_axi4_plane
+//     (RD_RETURN_RING = 0) + mc_store_cam
+//   granite_core.sv, gabbro_core.sv: mc_axi4_plane (RD_RETURN_RING = 1) +
+//     mc_store_bank_fifo (NUM_QUEUES from STORE_QUEUES)
+//   every core: mc_scheduler_plane with BANK_PICK; one DFI plane.
+// mc_ras_plane is instantiated by no controller; mc_ocelus_plane by pumice,
+// granite, gabbro and scoria.
+digraph plane_stack {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="0.9", ranksep="0.75", splines=ortho,
+           label=<<B>The plane stack: fixed planes and the two per-controller choices<BR/>(storage-plane and DFI revision)</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.08"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    host [label="Host AXI4 port\n(AW, W, AR in / B, R out)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    axi  [label="The axi4-plane\nmc_axi4_plane - the same module in every controller\nrecords out, W padded to whole DRAM bursts, B and R back,\nread return by RD_RETURN_RING", peripheries=2, fillcolor="#D6E4F0", group=C, width=5.2];
+
+    cam  [label="Record CAM storage-plane\nmc_store_cam\npumice, scoria, andesite\n(axi4-plane RD_RETURN_RING = 0)", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    fifo [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo (NUM_QUEUES)\ngranite, gabbro\n(axi4-plane RD_RETURN_RING = 1)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+
+    gen  [label="Init, mode registers,\nrefresh, training plane\n(one set per\nDRAM generation)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    sched [label="Scheduler plane\nmc_scheduler_plane - BANK_PICK (mc_cmd_arb_bank)", shape=invtrapezium, fillcolor="#FFF2CC", width=6.5, group=C];
+    ras  [label="RAS plane (optional)\nmc_ras_plane\nbuilt by no controller today", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    dfi  [label="DFI plane - one per controller\nmc_dfi_2p1_plane (pumice, granite)\nmc_dfi_3p1_plane (scoria, gabbro)\nmc_dfi_4p0_plane (andesite)", peripheries=2, fillcolor="#D6E4F0", group=C, width=5.2];
+    oce  [label="Observation (optional)\nmc_ocelus_plane, mc_perf_counters\nwatch only, drive nothing", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    phy  [label="DDR PHY  (DFI 2.1, 3.1 or 4.0)", style="rounded,filled,bold", fillcolor="#E2EFDA", width=7.0, fontsize=11, group=C];
+
+    host -> axi [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    axi -> cam  [xlabel="records +\nW bursts"];
+    axi -> fifo [xlabel="records +\nW bursts"];
+    cam -> sched  [xlabel="head records\n+ per-slot facts"];
+    fifo -> sched [xlabel="head records"];
+    gen -> sched  [xlabel="INIT / MRS /\nREF / ZQ", weight=10];
+    sched -> dfi [penwidth=1.8, xlabel="DDR command"];
+    dfi -> phy [dir=both, penwidth=1.8, xlabel="command, write data down\nread data back"];
+    { rank=same; ras; host; oce; }
+    ras -> host -> oce [style=invis];
+    { rank=same; cam; gen; fifo; }
+    cam -> gen -> fifo [style=invis];
+    axi -> gen [style=invis, weight=10];
+    // write data: each store to the DFI plane on its own lane
+    wl [shape=point, style=invis, width=0.01];
+    wr [shape=point, style=invis, width=0.01];
+    rr [shape=point, style=invis, width=0.01];
+    { rank=same; wl; sched; wr; rr; }
+    wl -> sched -> wr -> rr [style=invis];
+    cam -> wl  [dir=none, headclip=false, xlabel="write data\n(commit order)"];
+    wl -> dfi  [tailclip=false];
+    fifo -> wr [dir=none, headclip=false];
+    wr -> dfi  [tailclip=false, xlabel="write data\n(commit order)"];
+    // read data: DFI plane back to the axi4-plane, own lane (green)
+    axi -> rr [dir=back, color="#1A7A1A", headclip=false];
+    rr -> dfi [dir=none, color="#1A7A1A", tailclip=false, xlabel="read data\n(issue order)"];
+}

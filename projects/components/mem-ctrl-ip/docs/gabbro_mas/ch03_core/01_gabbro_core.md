@@ -369,11 +369,11 @@ plane's default
 `:975-1006`). The `GABBRO_*` package constants are listed with their
 meaning in Chapter 17. The internals behind each setting are in the common
 MAS:
-[`mc_axi4_plane`](../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md),
-[storage plane and stores](../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md),
-[`mc_scheduler_plane`](../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md),
-[`mc_dfi_3p1_plane`](../../../common-ip/docs/common_mas/ch08_dfi_3p1_plane/01_mc_dfi_3p1_plane.md),
-[`mc_ocelus_plane` and `mc_perf_counters`](../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md).
+[`mc_axi4_plane`](../../shared_mas/ch_axi4_plane/01_axi4_plane.md),
+[storage plane and stores](../../shared_mas/ch_store_bank_fifo/01_store.md),
+[`mc_scheduler_plane`](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md),
+[`mc_dfi_3p1_plane`](../../shared_mas/ch_dfi_3p1_plane/01_dfi_3p1_plane.md),
+[`mc_ocelus_plane` and `mc_perf_counters`](../../shared_mas/ch_ocelus_plane/01_ocelus_plane.md).
 
 ## Build-time options and elaboration checks
 

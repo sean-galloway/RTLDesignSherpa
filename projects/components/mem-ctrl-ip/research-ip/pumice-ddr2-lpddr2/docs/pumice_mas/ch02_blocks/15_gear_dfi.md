@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_dfi_2p1_plane`; its microarchitecture is owned by [common_mas mc_dfi_2p1_plane — DFI 2.1 Command / Write / Read Pipeline](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md). This chapter keeps the pumice provenance and measured history; for current interfaces and parameters, read the common chapter.
+> **Status (2026-10-10): this block lives in common-ip now.** The RTL is `mc_dfi_2p1_plane`; its microarchitecture is owned by [common_mas mc_dfi_2p1_plane — DFI 2.1 Command / Write / Read Pipeline](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md). This chapter keeps the pumice provenance and measured history; for current interfaces and parameters, read the common chapter.
 
 # DFI Plane and Host-Width Gearing (`mc_dfi_2p1_plane` + `pumice_top_geared`)
 

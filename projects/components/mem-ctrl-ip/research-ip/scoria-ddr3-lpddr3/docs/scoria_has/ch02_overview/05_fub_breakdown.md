@@ -26,7 +26,7 @@
 This section records which common-ip blocks scoria consumes, where each is
 wired in `scoria_core` and in the reference cores, and what TASK-010 retired.
 The per-block microarchitecture is in the common MAS
-(`common-ip/docs/common_mas/`); the DDR3 blocks, which scoria wrote first, are
+(`docs/common_mas/`); the DDR3 blocks, which scoria wrote first, are
 detailed in the scoria MAS.
 
 ## What scoria consumes from common-ip

@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_storage_plane.sv` / **Instance:** `scoria_core.sv:699` (`u_store_plane`) / **Status:** built
 
 > **Owned by common-ip.** Microarchitecture:
-> `common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md`.
+> `docs/shared_mas/ch_store_cam/01_store_cam.md`.
 
 ## What the plane does
 

@@ -28,7 +28,7 @@ This chapter covers `u_sched_plane`, the one `mc_scheduler_plane` that
 plane, every child the plane builds (or does not build) for those
 parameters, down to the leaf modules, and every CSR field that reaches the
 plane. The way the shared blocks work inside is the common MAS's
-([common MAS chapter 4, the scheduler plane](../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
+([common MAS, the scheduler plane](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)).
 This chapter says what granite builds of them.
 
 ## Block diagram
@@ -259,7 +259,7 @@ a round-robin search and class alternation, under the direction register.
 It fires the winner when the live timers allow, or fires a maintenance
 override in its place (AB:14-53). On a column fire it tells the store to
 commit (writes) or issue (reads) the record's slot (AB:2255-2258). The full
-mechanism is in common MAS chapter 4, sections 8 and 8.3.
+mechanism is in common MAS, sections 8 and 8.3.
 
 Instance: `g_bank_pick.u_bank_pick` (SP:1512-1540). Parameters as granite
 builds it: `NUM_RANKS` 1, `NUM_BANKS` 8, `ROW_WIDTH` 14, `COL_WIDTH` 10,

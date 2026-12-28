@@ -1,0 +1,51 @@
+// The record seam: what crosses between mc_axi4_plane and a storage-plane,
+// and between a storage-plane and the scheduler. Drawn from the port lists at
+// HEAD (2026-12-28):
+//   common-ip/rtl/macro/mc_axi4_plane.sv      "Record interface to the storage-plane"
+//   common-ip/rtl/macro/mc_store_cam.sv       record interface + scheduler contract
+//   common-ip/rtl/macro/mc_store_bank_fifo.sv record interface + scheduler contract
+//   common-ip/rtl/includes/mc_rec_pkg.sv      mc_rec_wr_t, mc_rec_rd_t
+digraph record_seam {
+    graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
+           nodesep="1.1", ranksep="1.0", splines=ortho,
+           label=<<B>The record seam: axi4-plane to storage-plane (records), storage-plane to scheduler (head records)<BR/>the same ports on mc_store_cam and mc_store_bank_fifo; single clock aclk</B>>,
+           labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
+           fillcolor="white", color="black", margin="0.14,0.08"];
+    edge  [fontname="Helvetica", fontsize=9, color="#333333", arrowsize=0.7];
+
+    wr_axi [label="Write Record Intake + Burst Padder\nmc_axi4_plane - mc_rec_wr_intake, mc_rec_wr_pad", peripheries=2, fillcolor="#D6E4F0", group=W];
+    rd_axi [label="Read Record Intake\nmc_axi4_plane - mc_rec_rd_intake", peripheries=2, fillcolor="#D6E4F0", group=R];
+    ret    [label="Read Return\nmc_axi4_plane\nring or FIFO", shape=cylinder, fillcolor="#E8DFF5", group=X];
+
+    st_wr [label="Write side of the storage-plane\nrecords (CAM) or one entry per DRAM burst (queues)\n+ the write data buffer", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    st_rd [label="Read side of the storage-plane\nrecords (CAM) or one entry\nper DRAM burst (queues)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    par   [shape=note, label="Parameter (fixed at build)\lRD_RETURN_RING on mc_axi4_plane:\l  1 = ring: entry taken when the burst is\l      admitted (AR order), ticket back,\l      issue notify when its command issues\l  0 = FIFO: entry taken when the burst's\l      command issues\l"];
+
+    heads [label="Per-bank Head Records\nmc_head_rec_t: head + head2\nper bank and direction", peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="Below the seam:  mc_scheduler_plane (the pick)  and the DFI plane (write data)", style="rounded,filled,bold", fillcolor="#E2EFDA", width=11.5, fontsize=11, group=C];
+
+    wr_axi -> st_wr [dir=both, xlabel="write record (mc_rec_wr_t)\nW beats in whole DRAM bursts\nAW done back (one per AW)"];
+    rd_axi -> st_rd [xlabel="read record\n(mc_rec_rd_t)"];
+    st_rd -> ret [style=dashed, color="#777777", xlabel="return entry per DRAM burst\n(id, first / last kept\nbeat, RLAST)"];
+    { rank=same; wr_axi; rd_axi; }
+    wr_axi -> rd_axi [style=invis];
+    sp [style=invis, fixedsize=true, width=1.9, height=0.02, label=""];
+    { rank=same; st_wr; st_rd; sp; ret; }
+    st_wr -> st_rd -> sp -> ret [style=invis];
+    ret -> par [style=invis];
+
+    st_wr -> heads [xlabel="WR heads"];
+    st_rd -> heads [xlabel="RD heads"];
+    heads -> bar [dir=both, penwidth=1.8, xlabel="head records down\nopen-row image back"];
+
+    pw [shape=point, style=invis, width=0.01, group=W];
+    pr [shape=point, style=invis, width=0.01, group=R];
+    { rank=same; pw; heads; pr; }
+    pw -> heads -> pr [style=invis];
+    st_wr -> pw [dir=back, headclip=false, xlabel="write data (commit order)\ncommit slot back"];
+    pw -> bar   [tailclip=false];
+    st_rd -> pr [dir=back, style=dashed, color="#777777", headclip=false];
+    pr -> bar   [style=dashed, color="#777777", tailclip=false, xlabel="issue slot back; per-slot\nvectors and lock facts down\n(mc_store_cam only)"];
+}

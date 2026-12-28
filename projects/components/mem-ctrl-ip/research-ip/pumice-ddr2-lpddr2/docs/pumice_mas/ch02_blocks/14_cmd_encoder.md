@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_xddr2_cmd_formatter`, inside `mc_dfi_cmd_path` of `mc_dfi_2p1_plane`; the plane that composes it is documented in [common_mas mc_dfi_2p1_plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_xddr2_cmd_formatter`, inside `mc_dfi_cmd_path` of `mc_dfi_2p1_plane`; the plane that composes it is documented in [common_mas mc_dfi_2p1_plane](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # DFI Command Formatter (`mc_xddr2_cmd_formatter`)
 

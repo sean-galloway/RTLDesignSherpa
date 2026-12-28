@@ -32,7 +32,7 @@ family covers. This directory is where a controller *graduates* from the
 
 A product is a **configuration of the common stack** — planes selected,
 knobs set, rock children chosen — **not a new RTL tree**
-([common_has ch5.2](../common-ip/docs/common_has/ch05_lineup/02_products_and_research.md)).
+([common_has ch5.2](../docs/family_has/ch05_lineup/02_products_and_research.md)).
 The RTL a product builds with lives in `common-ip/rtl/`; what lives here is
 the product's chosen configuration, its composition core, SKU package, CSR
 block and top (`rtl/`, `regs/`), its tests (`dv/`), and a short product

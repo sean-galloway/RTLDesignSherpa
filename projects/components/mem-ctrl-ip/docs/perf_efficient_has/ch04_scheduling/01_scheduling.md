@@ -29,7 +29,7 @@ Every controller in the family schedules first-ready, first-come-first-served:
 of the requests whose next command is legal now, serve the one that has
 waited longest, and prefer a command that uses an open row. The classes do
 not differ in policy. They differ in how the pick is implemented
-([common HAS, the plane stack](../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md),
+([common HAS, the plane stack](../../family_has/ch02_architecture/01_plane_stack.md),
 line 124: "Every controller in the family schedules FR-FCFS. Two pick cores
 implement it").
 

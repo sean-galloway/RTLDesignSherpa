@@ -1,0 +1,51 @@
+// mc_scheduler_plane as every controller builds it on 2026-12-28: the
+// BANK_PICK core. common-ip/rtl/macro/mc_scheduler_plane.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_plane_overview {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_scheduler_plane (aclk): head records in, one DDR command word out per cycle</B>>];
+
+    cfg   [label="CSR values (flopped)\ntimings t_*, page policy, fairness,\ndirection, knobs_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rec   [group=m, label="Head records (flopped)\nstorage-plane: head, head2 per bank and direction;\nper-slot bank, row, col, facts", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rreq  [label="Refresh controls (flopped)\ninterval, limits, or an\nexternal refresh request", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mreq  [label="ZQ, maintenance and init\ncommand requests (flopped)\ninit plane, training plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; cfg; rec; rreq; mreq; }
+    cfg -> rec -> rreq -> mreq [style=invis];
+
+    knob  [label="Policy knob latch\ng_knob_latch\n(RUNTIME_POLICY_KNOBS)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    cap   [group=m, label="Streak cap and block mask\ng_streak_cap, mc_sched_blk_mask - u_blk_mask\n(HAS_STREAK_CAP)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    refc  [label="Refresh controller\nmc_xddr2_refresh_ctrl - u_refresh\n(HAS_REFRESH_CTRL)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    sp1 [label="", shape=box, style=invis, width=2.0];
+    { rank=same; knob; cap; sp1; refc; }
+    knob -> cap -> sp1 -> refc [style=invis];
+    sp0 [label="", shape=box, style=invis, width=1.4];
+    rec -> sp0 [style=invis]; sp0 -> rreq [style=invis];
+    { rank=same; rec; sp0; rreq; }
+
+    core  [group=m, label="Pick core: decode, select, fire; row lane inside\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick", shape=invtrapezium, fillcolor="#FFF2CC", width=7.5, height=0.9];
+
+    pp    [label="Page policy\nmc_page_policy - u_page_policy\n(HAS_PAGE_POLICY)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    rel   [group=m, label="Command release line\nmc_cmd_release - u_cmd_release\n(FIFO, CMD_DELAY tokens, fast release)", shape=cylinder, fillcolor="#E8DFF5"];
+    tim   [label="Bank timers and global timers\nmc_bank_timers - u_bank_timers\nmc_global_timers - u_global_timers", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; pp; rel; tim; }
+    pp -> rel -> tim [style=invis];
+
+    bar   [group=m, label="Plane boundary: DFI plane (command word: main lane + row lane), flopped by the release FIFO", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    rec  -> cap  [xlabel="head records,\nslot vectors  "];
+    cap  -> core [xlabel="records the\ncore may pick  "];
+    rreq -> refc [style=dashed, color="#777777", xlabel="demand,\nlimits  "];
+    refc -> core [xlabel="refresh request,\nkind, bank  "];
+    mreq -> core [xlabel="ZQ, maintenance,\ninit command  "];
+    cfg  -> knob [style=dashed, color="#777777", xlabel="knobs_i  "];
+    knob -> core [style=dashed, color="#777777", xlabel="latched\nknobs  "];
+    core -> tim  [dir=both, xlabel="fires (evt, evt2) /\nready, windows  "];
+    core -> pp   [dir=both, style=dashed, color="#777777", xlabel="issued commands /\nAP mode, drain ok,\ntimeout PRE  "];
+    core -> rel  [penwidth=1.8, xlabel="picked\ncommand word  "];
+    rel  -> bar  [xlabel="cmd_valid /\ncmd_ready  "];
+    bar  -> rec  [style=invis];
+    core -> rec  [color="#1A7A1A", constraint=false, xlabel="  write commit,\n  read issue (slot),\n  block mask\n  from the cap"];
+}

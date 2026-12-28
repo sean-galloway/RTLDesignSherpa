@@ -83,8 +83,8 @@ Short path names used in this chapter:
   `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/`
 - `gabbro_csr.rdl` = `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl`
 
-How the blocks relate to the rest of the common IP is in the common MAS
-(`common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md`).
+How the blocks relate to the rest of the common IP is in the overview of
+the common MAS (`docs/common_mas/ch01_overview/01_overview.md`).
 
 ## Purpose
 

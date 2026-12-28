@@ -1,0 +1,37 @@
+// mc_dfi_wr_serializer (common-ip/rtl/fub/mc_dfi_wr_serializer.sv), built by
+// all three DFI planes (u_wr). This .dot is the source. Classes: r_age and
+// r_owed are flops -> Registered; the maturity tap, the drive decision and the
+// DBI stage are combinational -> Logic; the DBI stage exists only with
+// HAS_DBI = 1 (the 4.0 plane) -> dashed.
+digraph dfi2p1_wr_serializer {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.7, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_wr_serializer: no FSM; a fire delay line and an owed-burst count drive one DFI word per dfi_clk cycle</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_fire [label="Write fire (flop)\nfrom the command path,\nwith the WR on the pins", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_lat  [label="t_phy_wrlat (runtime input,\nquasi-static), 0 to 32", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    p_fifo [label="Write data FIFO head (dfi_clk)\n{last, strb, data} (+ DBI on 4.0)\nfrom mc_dfi_cdc", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; p_fire; p_lat; p_fifo; }
+    p_fire -> p_lat -> p_fifo [style=invis];
+
+    age  [label="Fire delay line r_age (32 flops)\nw_fired = {r_age, wr_fire}:\nbit j = a WR fired j cycles ago", peripheries=2, fillcolor="#D6E4F0", group=A];
+    mat  [label="Maturity tap (comb)\nw_mature = w_fired[t_phy_wrlat]\nthe burst may drive from this cycle", group=A];
+    owed [label="Owed-burst count r_owed (3 flops)\n+1 when a fire matures\n-1 when a driven word carries last", peripheries=2, fillcolor="#D6E4F0", group=A];
+    drv  [label="Drive decision (comb)\nw_drive = (owed, this cycle's maturity\nincluded) AND FIFO valid", group=A];
+    dbi  [label="Write DBI (comb), HAS_DBI = 1 only\ndata XOR the per-byte DBI flags;\nthe mask pins then carry the flags", style="filled,dashed", group=D];
+    { rank=same; drv; dbi; }
+
+    bar [label="DFI write pins (comb, dfi_clk): dfi_wrdata_en = every phase while driving | FIFO pop = driving | dfi_wrdata = FIFO data | dfi_wrdata_mask = NOT strb while driving, else 0", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5];
+
+    p_fire -> age  [xlabel="   WR fired   "];
+    age    -> mat  [xlabel="   fire history   "];
+    p_lat  -> mat  [style=dashed, color="#777777", xlabel="   tap select   "];
+    mat    -> owed [xlabel="   +1   "];
+    owed   -> drv  [dir=both, xlabel="   bursts owed /   \n   last word driven   "];
+    p_fifo -> dbi  [penwidth=1.8, xlabel="   write data,   \n   strobes, last   "];
+    drv    -> bar  [xlabel="   enable, pop   "];
+    dbi    -> bar  [penwidth=1.8, xlabel="   Write to DDR   "];
+    dbi    -> drv  [style=dashed, color="#777777", constraint=false, xlabel="FIFO valid, last\n \n "];
+}

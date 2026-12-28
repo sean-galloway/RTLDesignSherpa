@@ -26,8 +26,8 @@
 **Location:** `common-ip/rtl/fub/` / **Parents:** `mc_axi4_plane`, `mc_storage_plane` / **Status:** built (all instantiated by scoria)
 
 > **Owned by common-ip.** Each block below is documented at signal level in
-> `common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md` (host side)
-> and `common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md`
+> `docs/shared_mas/ch_axi4_plane/01_axi4_plane.md` (host side)
+> and `docs/shared_mas/ch_store_cam/01_store_cam.md`
 > (CAMs). The 0.3 edition carried a full page per block from when scoria had
 > its own copies; those copies no longer exist, and a second description is
 > the copy nobody reconciles. This page keeps one paragraph per block: what it

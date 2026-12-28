@@ -1,0 +1,35 @@
+// mc_init_plane (common-ip/rtl/macro/mc_init_plane.sv), built by granite_core
+// and pumice_core as u_init_plane. Shared chapter docs/shared_mas/ch_init_plane.
+// Classes from the RTL:
+//   u_init (mc_xddr2_init_sequencer): named-state sequencer -> FSM.
+//   u_mode_reg (mc_xddr2_mode_register): per-rank MR register file, decode
+//     outputs flopped -> Storage.
+//   init_cmd_* is decoded combinationally from the FSM state; the status
+//   outputs and cl/cwl/bl are flops.
+digraph init_plane {
+    graph [splines=ortho, nodesep=1.0, ranksep=1.2, fontname="Helvetica", bgcolor="white",
+           label=<<B>DRAM init plane (mc_init_plane, DDR2 / LPDDR2, on mc_clk): the JEDEC init sequencer and the mode-register shadow</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    csr [label="CSR values (mc_clk levels)\ninit waits, MR0..MR3 base values,\nLPDDR2 MR1/2/3 OP data, memtype", style="rounded,filled", fillcolor="#E2EFDA"];
+    rst [label="Restart controls\ninit_restart_i (edge),\nquiesce_done_i, restart_quiesce_en_i", style="rounded,filled", fillcolor="#E2EFDA"];
+    phy [label="DFI PHY init handshake\ndfi_init_start_o (flopped)\ndfi_init_complete_i", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; rst; phy; }
+    csr -> rst -> phy [style=invis];
+
+    seq [label="JEDEC init sequencer\nmc_xddr2_init_sequencer - u_init\nDDR2 chain or LPDDR2 MRW chain,\none command state per cycle, then a timed wait",
+         style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    mr  [label="Mode-register shadow and decode\nmc_xddr2_mode_register - u_mode_reg\nNUM_RANKS x 17 registers of 16 bits;\ndecode outputs flopped", shape=cylinder, fillcolor="#E8DFF5"];
+
+    bar [label="Plane edge:   scheduler plane external-init port (init_cmd_*, comb from the sequencer state)   |   core: init_done_o, init_busy_o, init_state_o, cl_o / cwl_o / bl_o (flopped)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    csr -> seq [style=dashed, color="#777777", xlabel="waits, MR values,\nchain select"];
+    rst -> seq [style=dashed, color="#777777", xlabel="restart edge,\nquiesce done"];
+    phy -> seq [dir=both, style=dashed, color="#777777", xlabel="start down;\ncomplete back"];
+    seq -> mr  [xlabel="shadow write\n(we, index, data)"];
+    seq -> bar [penwidth=1.8, xlabel="   INIT commands (PREA, REF, MRS);\n   init done / busy / state"];
+    mr  -> bar [style=dashed, color="#777777", xlabel="CL, CWL, BL"];
+}

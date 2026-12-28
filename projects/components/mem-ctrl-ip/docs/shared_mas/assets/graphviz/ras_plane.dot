@@ -1,0 +1,30 @@
+// mc_ras_plane (common-ip/rtl/macro/mc_ras_plane.sv). Instantiated by no
+// controller. Replaces common_ras_plane, which drew ECC blocks the RTL does not
+// have and the downstream seam as a storage cylinder.
+// Classes from the RTL: both generate branches (gen_ecc_off, gen_ecc_reserved)
+// are continuous assigns -> Combinational; every crossing is combinational.
+digraph ras_plane {
+    graph [splines=ortho, nodesep=1.6, ranksep=1.2, fontname="Helvetica", bgcolor="white",
+           label=<<B>RAS plane (mc_ras_plane, combinational; built by no controller): two data seams wired straight through at every HAS_ECC value</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    up_w [label="Write data in (comb)\nwdata_valid_i, data, strb, last;\nwdata_ready_o back", style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    csr  [label="Reserved CSR surface\l  csr_ecc_en_i, csr_ecc_mode_i: not read\l  csr_ecc_stat_o: constant 0\l  busy_o: constant 0\l  clk, rst_n: not used\l", shape=note];
+    up_r [label="Read return out (comb)\nrdata_valid_o, data, resp, last;\nrdata_ready_i in", style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; up_w; csr; up_r; }
+    up_w -> csr -> up_r [style=invis];
+
+    wr [label="Write-data forward seam\nfive assigns, no logic\n(where an ECC insert would go)"];
+    rd [label="Read-return backward seam\nfive assigns, no logic\n(where an ECC check would go)"];
+    { rank=same; wr; rd; }
+    wr -> rd [style=invis];
+
+    bar [label="Plane edge (downstream, comb):   wdata_*_o out, wdata_ready_i in   |   rdata_*_i in, rdata_ready_o out",
+         style="rounded,filled,dashed", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.5, fontsize=12];
+
+    up_w -> wr [penwidth=1.8, xlabel="write data,\nstrobe, last"];
+    wr -> bar  [penwidth=1.8, xlabel="unchanged"];
+    up_r -> rd [dir=back, color="#1A7A1A", xlabel="read data,\nresp, last"];
+    rd -> bar  [dir=back, color="#1A7A1A", xlabel="unchanged"];
+}

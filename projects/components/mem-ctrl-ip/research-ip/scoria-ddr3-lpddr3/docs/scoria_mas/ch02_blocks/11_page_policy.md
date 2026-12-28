@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/fub/mc_page_policy.sv` / **Parent:** `mc_scheduler_plane` (`HAS_PAGE_POLICY = 1`, `mc_scheduler_plane.sv:673-712`) / **Status:** built; scoria takes the plane default `HAS_PAGE_POLICY = 1` (`scoria_core.sv:927-967` does not override it)
 
 > **Owned by common-ip.** Signal-level description:
-> `common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md`
+> `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`
 > (page-policy section).
 
 ## Purpose

@@ -1,0 +1,36 @@
+// mc_cmd_release. common-ip/rtl/fub/mc_cmd_release.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_cmd_release {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_cmd_release: command FIFO, CMD_DELAY release tokens and the fast release</B>>];
+
+    push [group=m, label="Picked command word (comb from the fire stage)\npush_valid / push_ready, push_data, push_op", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [label="Timing CSRs, fast_rd_en_i,\nfast_rearm_span_i, hold_i (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; push; }
+    csr -> push [style=invis];
+
+    fifo [group=m, label="Command FIFO\ngaxi_fifo_sync - u_cmd_fifo\n(CMD_FIFO_DEPTH words)", shape=cylinder, fillcolor="#E8DFF5"];
+    shift [label="Token shift register\nr_tok_shift [CMD_DELAY]:\none token per slow push", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fast [label="Fast release\ng_fast: r_gm scan, r_idle, r_fast;\ng_span: r_sp_*, r_wait (optional)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    spf [label="", style=invis, width=1.5];
+    { rank=same; fast; spf; shift; fifo; }
+
+    fast -> spf -> shift -> fifo [style=invis];
+
+    tok  [label="Token count\nr_tok_cnt: matured tokens\nnot yet used by a pop", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    gate [group=m, label="Release gate (comb)\ncmd_valid_o = FIFO not empty AND\n(a token counted OR one maturing now)", shape=box];
+    { rank=same; tok; gate; }
+    bar  [group=m, label="To the DFI plane: cmd_valid_o / cmd_ready_i, cmd_data_o (FIFO output); head_valid_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=12];
+
+    push -> fifo  [xlabel="word  "];
+    push -> shift [xlabel="slow push:\ntoken in  "];
+    csr  -> fast  [style=dashed, color="#777777", xlabel="spacings,\nenables  "];
+    fast -> shift [style=dashed, color="#777777", constraint=false, xlabel="w_fast_now: token\nmatures on push"];
+    shift -> tok  [xlabel="matured\ntokens  "];
+    fifo -> gate  [xlabel="head word  "];
+    tok  -> gate  [style=dashed, color="#777777", xlabel="token\navailable  "];
+    gate -> bar   [penwidth=1.8, xlabel="released command  "];
+}

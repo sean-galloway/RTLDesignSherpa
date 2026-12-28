@@ -57,4 +57,4 @@
   the per-id read return was not built and R stayed in AR order. scoria
   keeps `mc_wr_data_cam` and its snarf port; granite and gabbro run the
   per-bank FIFO store, whose snarf port is tied off (see
-  [common_mas mc_storage_plane](../../../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)).
+  [common_mas mc_storage_plane](../../../../../docs/shared_mas/ch_store_cam/01_store_cam.md)).

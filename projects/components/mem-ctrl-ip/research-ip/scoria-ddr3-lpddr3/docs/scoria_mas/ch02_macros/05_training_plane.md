@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_xddr3_training_plane.sv` / **Instance:** `scoria_core.sv:1150` (`u_train_plane`); gabbro `gabbro_core.sv:1315` / **Status:** built
 
 > **Owned by common-ip.** The shell it wraps is
-> `common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md`.
+> `docs/shared_mas/ch_training_plane_shell/01_training_plane_shell.md`.
 > Its two leaf FUBs are DDR3 blocks with pages in this book: ZQ controller
 > (Chapter 2.15) and write-leveling interface (Chapter 2.18).
 

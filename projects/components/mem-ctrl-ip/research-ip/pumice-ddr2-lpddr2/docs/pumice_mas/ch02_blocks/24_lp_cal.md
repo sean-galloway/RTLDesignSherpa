@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_lpddr2_dq_cal`, slot 1 of `mc_training_plane`; the plane that composes it is documented in [common_mas Chapter 5 — mc_training_plane](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Status (2026-10-11): this block lives in common-ip now.** The RTL is `mc_lpddr2_dq_cal`, slot 1 of `mc_training_plane`; the plane that composes it is documented in [common_mas Chapter 5 — mc_training_plane](../../../../../docs/shared_mas/ch_training_plane_shell/01_training_plane_shell.md). This chapter keeps pumice's provenance and measured history.
 
 # LPDDR2 DQ-Calibration Sequencer (`mc_lpddr2_dq_cal`)
 

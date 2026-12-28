@@ -1,0 +1,32 @@
+// The write-leveling crossing inside mc_dfi_3p1_plane
+// (common-ip/rtl/macro/mc_dfi_3p1_plane.sv, the "Write-leveling CDC" block).
+// This .dot is the source. Classes: every synchronizer is a flop chain ->
+// Registered; ports -> Interface. Drawn in its destination domain per the
+// CDC mapping of the house style.
+digraph dfi3p1_wrlvl_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>Write-leveling crossing in mc_dfi_3p1_plane: levels through 3-flop synchronizers, the strobe through sync_pulse</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_dn [label="From the training plane (ctl_clk levels)\nwl_req_cs_n, wl_wrlvl_cs_n", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_st [label="From the training plane (ctl_clk)\nwl_strobe, one-cycle pulse", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    p_up [label="To the training plane (ctl_clk, flopped)\nwl_ack_cs_n, wl_prime_dq", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; p_dn; p_st; p_up; }
+    p_dn -> p_st -> p_up [style=invis];
+
+    s_dn [label="Request and mode synchronizers\ncdc_synchronizer - u_wl_req_sync, u_wl_mode_sync\n3 flops on dfi_clk, NUM_CS bits each\ncrossed active high, inverted at both ends", peripheries=2, fillcolor="#D6E4F0", group=A];
+    s_st [label="Strobe pulse crossing\nsync_pulse - u_wl_strobe_sync\ntoggle on ctl_clk, 3 stages and\nedge detect on dfi_clk: one pulse out per pulse in", peripheries=2, fillcolor="#D6E4F0", group=B];
+    s_up [label="Acknowledge and result synchronizers\ncdc_synchronizer - u_wl_ack_sync, u_wl_dq_sync\n3 flops on ctl_clk; ack NUM_CS bits\n(crossed active high), prime_dq 1 bit", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; s_dn; s_st; s_up; }
+
+    bar [label="DFI 3.1 leveling pins (dfi_clk): dfi_phylvl_req_cs_n, dfi_phy_wrlvl_cs_n out (flopped) | dfi_wrlvl_strobe out (flopped) | dfi_phylvl_ack_cs_n, dfi_prime_dq in", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5];
+
+    p_dn -> s_dn [xlabel="   leveling request,   \n   leveling mode   "];
+    s_dn -> bar  [xlabel="   request, mode   "];
+    p_st -> s_st [penwidth=1.8, xlabel="   strobe pulse   "];
+    s_st -> bar  [penwidth=1.8, xlabel="   strobe pulse   "];
+    p_up -> s_up [dir=back, color="#1A7A1A", xlabel="   acknowledge,   \n   sampled DQ level   "];
+    s_up -> bar  [dir=back, color="#1A7A1A", xlabel="   acknowledge,   \n   prime DQ   "];
+}

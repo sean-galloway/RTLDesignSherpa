@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-12-17): pumice builds the record intakes.** Since memory-controllers MC-043 (2026-12-12) `pumice_core` instantiates `mc_axi4_rec_plane`, whose intakes are `mc_rec_wr_intake` and `mc_rec_rd_intake`. The per-burst intakes `mc_wr_intake` / `mc_rd_intake`, the write splitter and the burst chopper of `mc_axi4_plane` are not built by pumice (granite, gabbro and scoria keep them; their microarchitecture is in [common_mas mc_axi4_plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md)).
+> **Status (2026-12-17): pumice builds the record intakes.** Since memory-controllers MC-043 (2026-12-12) `pumice_core` instantiates `mc_axi4_rec_plane`, whose intakes are `mc_rec_wr_intake` and `mc_rec_rd_intake`. The per-burst intakes `mc_wr_intake` / `mc_rd_intake`, the write splitter and the burst chopper of `mc_axi4_plane` are not built by pumice (granite, gabbro and scoria keep them; their microarchitecture is in [common_mas mc_axi4_plane](../../../../../docs/shared_mas/ch_axi4_plane/01_axi4_plane.md)).
 
 # AXI4 Slave + Record Intakes (`mc_rec_wr_intake` / `mc_rec_rd_intake`)
 

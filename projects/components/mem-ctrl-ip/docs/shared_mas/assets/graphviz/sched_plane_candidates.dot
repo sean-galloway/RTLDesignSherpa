@@ -1,0 +1,28 @@
+// What the pick core picks from, under each storage-plane.
+// common-ip/rtl/fub/mc_cmd_arb_bank.sv 638-678 (Stage 0), mc_scheduler_plane.sv 1481-1491.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_plane_candidates {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>One candidate per pair (bank, direction): lagged records from mc_store_bank_fifo, exact records from mc_store_cam</B>>];
+
+    fifo [group=a, label="mc_store_bank_fifo (flopped)\nhead, head2 = first and second entry\nof each bank queue; one cycle behind a pop", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    cam  [group=b, label="mc_store_cam (flopped)\nhead, head2 = oldest two records per bank,\nexact after every edge; row-hit lane rd_lu / wr_lu", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; fifo; cam; }
+
+    shadow [group=a, label="Pop shadow (registered)\nr_shadow: the pair whose column\nfired last cycle (EXACT_REC 0 only)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    mask   [group=b, label="Block mask (comb)\nmc_sched_blk_mask - u_blk_mask\nAPPLY = not HEAD_EXACT: a pass-through\non the exact store", shape=box, style="filled,dashed"];
+    { rank=same; shadow; mask; }
+
+    sel  [label="Candidate select per pair (comb)\nshadow set: head2; row-hit lane valid and the head\nis no usable hit and not aged: the lane; else head", shape=invtrapezium, fillcolor="#FFF2CC", width=7.2, height=0.9];
+    bar  [label="Stage 1 decode of the pick core: candidate, hit = candidate.vld AND candidate.hit (comb into the request registers)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.5, height=0.5, fontsize=12];
+
+    fifo -> shadow [style=invis];
+    fifo -> sel    [xlabel="head, head2  "];
+    shadow -> sel  [style=dashed, color="#777777", xlabel="serve head2\nfor one cycle  "];
+    cam  -> mask   [xlabel="head, head2,\nrow-hit lane  "];
+    mask -> sel    [xlabel="records  "];
+    sel  -> bar    [penwidth=1.8, xlabel="w_cand [2 x NUM_BANKS]  "];
+}

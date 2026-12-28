@@ -65,12 +65,12 @@ which drives all configuration by name.
 
 The family architecture (plane contract, descriptor seam and doctrines) is
 documented in
-[common_has](../../../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md).
+[common_has](../../../../../docs/family_has/ch02_architecture/01_plane_stack.md).
 The record store itself is described in
 [mc_record_store.md](../../../../../common-ip/docs/mc_record_store.md), and the
 aggregation CAM in [mc_agg_cam.md](../../../../../common-ip/docs/mc_agg_cam.md).
 Per-block microarchitecture for the common-ip planes is in
-[common_mas](../../../../../common-ip/docs/common_mas/common_mas_index.md).
+[common_mas](../../../../../docs/common_mas/common_mas_index.md).
 
 ![PUMICE DDR2 / LPDDR2 controller whole-unit block diagram](../assets/graphviz/01_block_diagram.png)
 

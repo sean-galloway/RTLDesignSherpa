@@ -1,0 +1,35 @@
+// mc_xddr3_wrlvl_ifc (common-ip/rtl/fub/mc_xddr3_wrlvl_ifc.sv). Classes from the RTL:
+//   r_state (WL_OFF .. WL_TIMEOUT) with r_cnt, r_since_mrd and the result
+//     registers -> FSM.
+//   w_cs_onehot always_comb -> Combinational.
+//   every output a flop -> Registered.
+digraph trnshell_xddr3_wrlvl_ifc {
+    graph [splines=ortho, nodesep=1.2, ranksep=1.1, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR3 write-leveling interface (mc_xddr3_wrlvl_ifc, on mc_clk): window sequencer, chip-select decode, flopped DFI leveling pins and telemetry; the tap search is in firmware</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    mode [label="wrlvl_en_i (level)\nthe DRAM is in leveling mode\n(MR1[7] from the mode-register shadow)", style="rounded,filled", fillcolor="#E2EFDA"];
+    host [label="Host controls\nstrobe_i (pulse), cs_sel_i,\nt_wldqsen_i, t_wlmrd_i, t_wlmrd_max_i, t_wlo_i", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; mode; host; }
+    mode -> host [style=invis];
+
+    fsm [label="Leveling window sequencer r_state\nWL_OFF, WL_DQSEN, WL_MRD: wait the entry windows\nWL_READY: a strobe starts WL_WAIT_WLO (tWLO), then sample\nWL_TIMEOUT: armed and unstrobed for t_wlmrd_max\nr_cnt, r_since_mrd, r_attempts, r_flips, r_result",
+         style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    cs  [label="Chip-select decode w_cs_onehot\none-hot of cs_sel_i,\n0 when the index is out of range"];
+    { rank=same; fsm; cs; }
+    fsm -> cs [style=invis];
+
+    oreg [label="Output flops\nrequest and write-leveling mode per CS (active low,\nwhile wrlvl_en_i); DQS strobe = WL_READY and strobe_i;\nresult, attempts, flips, timeout, ever-done, state", peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Interface edge:   DFI leveling pins to the DFI plane crossing (flopped)   |   prime DQ in   |   telemetry to the CSRs (flopped)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.5, height=0.5, fontsize=12];
+
+    mode -> fsm [style=dashed, color="#777777", xlabel="in leveling\nmode"];
+    host -> fsm [style=dashed, color="#777777", xlabel="strobe,\nwindows"];
+    host -> cs  [style=dashed, color="#777777", xlabel="CS select"];
+    fsm -> oreg [penwidth=1.8, xlabel="state, result,\ncounters"];
+    cs  -> oreg [xlabel="selected CS"];
+    oreg -> bar [penwidth=1.8, xlabel="leveling pins;\ntelemetry"];
+    fsm -> bar [dir=back, color="#1A7A1A", xlabel="prime DQ\nsample"];
+}

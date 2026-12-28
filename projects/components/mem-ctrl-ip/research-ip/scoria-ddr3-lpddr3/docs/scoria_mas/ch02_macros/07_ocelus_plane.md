@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_ocelus_plane.sv` / **Instance:** `scoria_core.sv:1354` (`u_ocelus_plane`); pumice `pumice_core.sv:1273`, gabbro `gabbro_core.sv:1522` / **Status:** built
 
 > **Owned by common-ip.** Microarchitecture:
-> `common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md`.
+> `docs/shared_mas/ch_ocelus_plane/01_ocelus_plane.md`.
 
 ## Purpose
 

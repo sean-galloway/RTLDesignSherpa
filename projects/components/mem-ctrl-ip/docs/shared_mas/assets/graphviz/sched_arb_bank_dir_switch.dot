@@ -1,0 +1,35 @@
+// The direction register of mc_cmd_arb_bank and the terms that turn it.
+// common-ip/rtl/fub/mc_cmd_arb_bank.sv 2344-2385, 2388-2488, 2490-2559, 2766-2768.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_arb_bank_dir_switch {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>Direction register of the pick core: which of reads or writes holds the column slot, and what turns it</B>>];
+
+    colf [group=m, label="Column fire (comb from the fire stage)\nw_col_fire_now, direction of the fired column", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    heads [label="Head records and requests (flopped)\nlive heads per direction, write depth,\ncolumn requests per direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [label="CSR values (flopped)\ndir_batch_max, wr_starve, wr_burst,\ndir_idle, dir_starve, wr_hi / wr_lo, tRTW, tWTR", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; colf; heads; }
+
+    rp   [label="Read-priority write starvation\ng_rd_prio: r_wr_wait, r_wr_starved\n(HAS_RD_PRIO)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    bat  [group=m, label="Batch count and cap\nr_dir_batch, r_batch_done", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ada  [label="Adaptive switch\ng_dir_adapt: r_cur_idle, r_oth_wait, r_stalled,\nr_starved, r_drain, r_rd_turn (DIR_ADAPT)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; rp; bat; ada; }
+
+    nxt  [group=m, label="Direction next state (priority, top first)\n1 leftover fire after a turn: stand; 2 cross-direction column fire: turn\n3 read priority and writes starved: to writes; 4 adaptive: w_adapt_go and a column ready\n5 owner drained, other side has a column, no idle hold, no row work; 6 batch cap", shape=invtrapezium, fillcolor="#FFF2CC", width=9.5, height=1.2];
+    reg  [group=m, label="Direction register\nr_dir (0 reads, 1 writes), r_dir_flip, r_dir_idle", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    bar  [group=m, label="To the select: column set of the holder first, w_xdir_ok for the other side; row preference and w_row_yield; PRE courtesy in the decode", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    colf -> bat  [xlabel="count a\ncolumn  "];
+    csr  -> rp   [style=dashed, color="#777777", xlabel="wr_starve  "];
+    csr  -> bat  [style=dashed, color="#777777", xlabel="cap  "];
+    heads -> ada [xlabel="live heads,\nwrite depth  "];
+    rp   -> nxt  [xlabel="writes\nstarved  "];
+    bat  -> nxt  [xlabel="cap\nreached  "];
+    ada  -> nxt  [xlabel="w_adapt_go  "];
+    nxt  -> reg  [penwidth=1.8, xlabel="w_dir_nxt  "];
+    reg  -> bar  [xlabel="r_dir  "];
+    reg  -> ada  [color="#1A7A1A", constraint=false, taillabel="a turn clears the counters", labeldistance=9, labelangle=-8];
+}

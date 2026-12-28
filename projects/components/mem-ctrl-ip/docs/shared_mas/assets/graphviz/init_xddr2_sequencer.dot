@@ -1,0 +1,36 @@
+// mc_xddr2_init_sequencer (common-ip/rtl/fub/mc_xddr2_init_sequencer.sv),
+// u_init inside mc_init_plane. Classes from the RTL:
+//   r_state / r_next / r_wait / r_restart_d: 21-state sequencer -> FSM.
+//   always_comb per-state decode of init_cmd_* and mr_seq_* -> Combinational.
+//   dfi_init_start_o, init_busy_o, init_done_o, init_state_o: flops -> Registered.
+digraph init_xddr2_sequencer {
+    graph [splines=ortho, nodesep=1.0, ranksep=1.2, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR2 / LPDDR2 init sequencer (mc_xddr2_init_sequencer, on mc_clk): one state machine, a combinational command decode and flopped status</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    cfg [label="CSR values (levels)\nwaits: t_init, t_dll, t_mrd, t_rp, t_rfc\nMR0..MR3, LPDDR2 MR1/2/3 OP, memtype", style="rounded,filled", fillcolor="#E2EFDA"];
+    rst [label="init_restart_i (level, edge detected here)\nquiesce_done_i, restart_quiesce_en_i\n(read only with RESTART_QUIESCE = 1)", style="rounded,filled", fillcolor="#E2EFDA"];
+    phy [label="dfi_init_complete_i\n(from the DFI plane)", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; cfg; rst; phy; }
+    cfg -> rst -> phy [style=invis];
+
+    fsm [label="Init state machine\nr_state (21 states), resume state r_next, countdown r_wait,\nrestart edge detect r_restart_d\ncommand state: 1 cycle, then S_WAIT until r_wait = 0",
+         style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    dec [label="Per-state command and shadow decode\nPREA / REF / MRS with bank = MR index, row = MR data\nMR0 | 0x100 on the DLL-reset load, MR1 | 0x380 on OCD default\nLPDDR2: row = {MA[5:0], OP[7:0]}"];
+    sts [label="Status flops\ndfi_init_start_o = state is not S_RESET\ninit_busy_o = state is not S_DONE\ninit_done_o, init_state_o", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; dec; sts; }
+    dec -> sts [style=invis];
+
+    bar [label="Sequencer edge:   init command init_cmd_* and shadow write mr_seq_* (comb from the state)   |   status and dfi_init_start_o (flopped)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+
+    cfg -> fsm [style=dashed, color="#777777", xlabel="wait lengths,\nchain select"];
+    rst -> fsm [style=dashed, color="#777777", xlabel="restart,\nquiesce done"];
+    phy -> fsm [style=dashed, color="#777777", xlabel="PHY ready"];
+    fsm -> dec [penwidth=1.8, xlabel="current state"];
+    fsm -> sts [xlabel="current state"];
+    dec -> bar [penwidth=1.8, xlabel="one-cycle command;\nshadow write"];
+    sts -> bar [xlabel="done, busy, state,\nPHY init start"];
+}

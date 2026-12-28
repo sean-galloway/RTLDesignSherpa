@@ -29,7 +29,7 @@
 **Instance:** `u_rec_plane` (`rtl/top/pumice_core.sv:832-948`)
 **Child FUBs:** `mc_rec_wr_intake` (with `mc_rec_page_split`, `mc_addr_mapper`), `mc_rec_rd_intake` (same), `mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_rec_rd_return`, two `mc_bank_head_records` (`u_wr_heads`, `u_rd_heads`), and `mc_agg_wr` / `mc_agg_rd` when `AGG_DEPTH > 0`
 
-> **Status (2026-12-17).** Since memory-controllers MC-043 package 5 (2026-12-10) `pumice_core` builds `mc_axi4_rec_plane` in place of `mc_axi4_plane` + `mc_storage_plane`. The macro page for `mc_axi4_plane` described the pre-record core and is superseded here; granite, gabbro and scoria keep `mc_axi4_plane` (see [common_mas mc_axi4_plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md)).
+> **Status (2026-12-17).** Since memory-controllers MC-043 package 5 (2026-12-10) `pumice_core` builds `mc_axi4_rec_plane` in place of `mc_axi4_plane` + `mc_storage_plane`. The macro page for `mc_axi4_plane` described the pre-record core and is superseded here; granite, gabbro and scoria keep `mc_axi4_plane` (see [common_mas mc_axi4_plane](../../../../../docs/shared_mas/ch_axi4_plane/01_axi4_plane.md)).
 
 ## Purpose
 

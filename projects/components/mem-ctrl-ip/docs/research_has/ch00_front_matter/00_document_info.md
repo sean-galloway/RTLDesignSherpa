@@ -186,9 +186,9 @@ The simulation results on the documented tree are in Table 12.2.
 
 | Key | Document |
 |---|---|
-| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `common-ip/docs/common_has/` |
-| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `common-ip/docs/common_mas/` |
-| doctrine | Family doctrine, `common-ip/docs/02_family_doctrine.md` and `common-ip/docs/common_has/ch04_doctrine/01_new_doctrines.md` |
+| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `docs/family_has/` |
+| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `docs/common_mas/` |
+| doctrine | Family doctrine, `common-ip/docs/02_family_doctrine.md` and `docs/family_has/ch04_doctrine/01_new_doctrines.md` |
 | record_store | The record store design note, `common-ip/docs/mc_record_store.md` |
 | model | The DRAM cycle model method, `vault/handbook/dv/dram-cycle-model.md` |
 | ddr2_compare | LiteDRAM, granite and pumice comparison, `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/compare_three_way_2026-12-22.md` |

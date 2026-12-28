@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_page_policy`, built as `g_page_policy.u_page_policy` inside `mc_scheduler_plane` (`HAS_PAGE_POLICY = 1`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history. Several measurements below were taken on the per-entry arbiter, which pumice no longer builds (MC-043); the engine and its CSRs are unchanged.
+> **Common-ip block.** The RTL is `mc_page_policy`, built as `g_page_policy.u_page_policy` inside `mc_scheduler_plane` (`HAS_PAGE_POLICY = 1`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md). This chapter keeps pumice's provenance and measured history. Several measurements below were taken on the per-entry arbiter, which pumice no longer builds (MC-043); the engine and its CSRs are unchanged.
 
 # Page-Policy Engine (`mc_page_policy`)
 

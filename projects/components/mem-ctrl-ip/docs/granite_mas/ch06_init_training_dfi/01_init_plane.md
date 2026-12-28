@@ -28,7 +28,7 @@ This chapter covers `u_init_plane`, the one `mc_init_plane` that
 software restart. It lists what granite gives the plane, every child the
 plane builds, the init sequences as granite runs them, and the CSR fields
 that drive it. How the shared plane works inside is in the common MAS
-([common MAS chapter 10, the init plane](../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md)).
+([common MAS, the init plane](../../shared_mas/ch_init_plane/01_init_plane.md)).
 
 ## Block diagram
 

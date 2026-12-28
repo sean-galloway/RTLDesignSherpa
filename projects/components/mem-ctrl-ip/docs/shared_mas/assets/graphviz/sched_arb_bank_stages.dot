@@ -1,0 +1,47 @@
+// mc_cmd_arb_bank: the three registered stages and the feedback from the fire.
+// common-ip/rtl/fub/mc_cmd_arb_bank.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_arb_bank_stages {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_cmd_arb_bank (aclk): decode, select and fire, each stage fed by flops</B>>];
+
+    rec  [group=m, label="Candidates (comb from flopped records)\none per pair, pair = 2 x bank + direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    la   [label="Lookahead ready (flopped)\nmc_bank_timers: act / rdwr / pre ready\nLA cycles ahead", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    spa [label="", style=invis, width=1.6];
+    { rank=same; rec; spa; la; }
+    rec -> spa -> la [style=invis];
+
+    dec  [group=m, label="Stage 1: request registers\nr_req, r_cls (ACT / COL / PRE), r_aged, r_oact", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    hint [label="Next-op hint (registered)\nr_hint_vld / pair / cls:\nACT to COL, PRE to ACT", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dir  [label="Direction register\nr_dir, r_dir_batch, r_batch_done;\nDIR_ADAPT flags", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; dir; dec; hint; }
+
+    sel  [group=m, label="Stage 2: select\nclass alternation, direction gate, hint first,\nage tie-break, round-robin from the rotor", shape=invtrapezium, fillcolor="#FFF2CC", width=6.4, height=1.0];
+    win  [group=m, label="Winner register\nr_win: valid, pair, class\n(held winner, speculation or fresh pick)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    lane [label="Row lane\nmc_row_lane - g_lane2.u_row_lane\n(DUAL_ISSUE)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; win; lane; }
+
+    ovr  [label="Override (comb, registered\nunder REC_LOCK): init, quiesce PRE,\nrefresh, ZQCS, maintenance", shape=box];
+    fire [group=m, label="Stage 3: fire (comb)\nlive bank ready, tCCD, tWTR / tRTW, tFAW, tRRD,\ndemand blocks, sink ready; payload by slot", shape=box];
+    live [label="Live ready and windows (flopped)\nmc_bank_timers, mc_global_timers", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; ovr; fire; live; }
+
+    bar  [group=m, label="Core boundary: cmd_* and cmd2_* to the release line; evt_* to the timers; write commit / read issue to the store (comb from the fire)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    rec  -> dec  [xlabel="candidate,\nhit  "];
+    la   -> dec  [style=dashed, color="#777777", xlabel="ready within\nthe pipe depth  "];
+    dec  -> sel  [xlabel="requests  "];
+    dir  -> sel  [style=dashed, color="#777777", xlabel="direction,\nswitch ok  "];
+    hint -> sel  [style=dashed, color="#777777", xlabel="hinted\npair  "];
+    sel  -> win  [penwidth=1.8, xlabel="winning pair\n+ class  "];
+    dec  -> lane [xlabel="row requests  "];
+    win  -> fire [xlabel="effective\nwinner  "];
+    lane -> fire [xlabel="ACT / PRE to\nanother bank  "];
+    ovr  -> fire [xlabel="takes\nthe slot  "];
+    live -> fire [style=dashed, color="#777777", xlabel="live\ngate  "];
+    fire -> bar  [penwidth=1.8, xlabel="one command word  "];
+    fire -> hint [color="#1A7A1A", constraint=false, xlabel="  fired pair's next op"];
+}

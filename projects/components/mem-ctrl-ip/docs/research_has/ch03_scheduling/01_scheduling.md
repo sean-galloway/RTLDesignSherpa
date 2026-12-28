@@ -104,7 +104,7 @@ built it two ways:
 
 The family's common MAS states the rule: both cores "are FR-FCFS
 schedulers; they differ only in the hardware that implements it"
-(`common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md:26`).
+(`docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`).
 A new scheduler in this class is therefore a new implementation of the
 same policy, and it is compared against the others on that footing.
 
@@ -166,7 +166,7 @@ gate opens, and the live bits at the fire, which decide
 (`mc_cmd_arb_bank.sv:21-25`, `:39-54`). Every timing is a count of
 controller clock cycles, programmed by software; a change of clock
 frequency invalidates the whole set at once (family doctrine 6,
-`common-ip/docs/common_has/ch04_doctrine/01_new_doctrines.md`).
+`docs/family_has/ch04_doctrine/01_new_doctrines.md`).
 
 ### The command release line
 

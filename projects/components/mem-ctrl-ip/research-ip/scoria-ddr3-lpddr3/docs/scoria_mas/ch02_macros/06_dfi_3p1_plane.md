@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_dfi_3p1_plane.sv` / **Instance:** `scoria_core.sv:1218` (`u_dfi_plane`); gabbro `gabbro_core.sv:1379` / **Status:** built
 
 > **Owned by common-ip.** Microarchitecture:
-> `common-ip/docs/common_mas/ch08_dfi_3p1_plane/01_mc_dfi_3p1_plane.md`.
+> `docs/shared_mas/ch_dfi_3p1_plane/01_dfi_3p1_plane.md`.
 > The plane was extracted from scoria's own DFI plane in the Phase-2
 > reorganization (2026-10-10), so the DDR3 surface it carries is scoria's.
 

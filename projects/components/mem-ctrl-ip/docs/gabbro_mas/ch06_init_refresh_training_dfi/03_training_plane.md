@@ -44,7 +44,7 @@ builds: the periodic ZQ short calibration (ZQCS) and the write-leveling
 interface. It lists what gabbro builds of the plane, every child, the
 interfaces, the behaviour and the CSR fields. The shared training shell the
 plane wraps is described in the common MAS
-([common MAS chapter 5, the training plane](../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md)).
+([common MAS, the training plane](../../shared_mas/ch_training_plane_shell/01_training_plane_shell.md)).
 
 gabbro's training plane is not granite's. granite builds `mc_training_plane`
 with two LPDDR2 clients (ZQ by mode-register write, DQ calibration) and sends

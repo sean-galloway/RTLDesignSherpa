@@ -1,0 +1,50 @@
+// mc_dfi_cdc (common-ip/rtl/fub/mc_dfi_cdc.sv), the crossing every DFI plane
+// builds (u_cdc). Drawn in the crossing form (DFI_CDC_EN = 1); the label of
+// each FIFO says what the same-clock form (DFI_CDC_EN = 0) builds instead.
+// This .dot is the source. Classes: ports -> Interface; gaxi_fifo_async /
+// gaxi_fifo_sync children -> Storage; r_wtok_push, the edge detects and the
+// sticky latches -> Registered.
+digraph dfi2p1_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.7, ranksep=0.8, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_cdc: five FIFOs between ctl_clk (top) and dfi_clk (bottom); crossing form shown, same-clock form in the labels</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd   [label="Write data in (ctl_clk)\n{last, strb, data}, DFI words\nready = both FIFOs have room", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    p_cmd  [label="Command in (ctl_clk)\nopaque command word\nwrite-side stalls are counted", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_init [label="Init levels (ctl_clk)\ninit_start in\ninit_complete out (flop)", style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    p_rd   [label="Read data out (ctl_clk)\n{last, resp, data}\n(FIFO output)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; p_wd; p_cmd; p_init; p_rd; }
+    p_wd -> p_cmd -> p_init -> p_rd [style=invis];
+
+    tokp  [label="Token push flop r_wtok_push\nset by an accepted last word:\nthe token is pushed one ctl_clk\ncycle after the data word\n(same-clock form: same cycle)", peripheries=2, fillcolor="#D6E4F0", group=T];
+    iedge [label="Rising-edge detect\nr_istart_d (ctl_clk)\none token per rise", peripheries=2, fillcolor="#D6E4F0", group=I];
+    { rank=same; tokp; iedge; }
+
+    f_wd  [label="Write data FIFO\ngaxi_fifo_async - u_wd_fifo\ndepth WD_DEPTH\n(same-clock: gaxi_fifo_sync)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    f_tok [label="Staged-burst token FIFO\ngaxi_fifo_async - u_wtok_fifo\n1 bit, depth 2 x WD_DEPTH\n(same-clock: sync, WD_DEPTH)", shape=cylinder, fillcolor="#E8DFF5", group=T];
+    f_cmd [label="Command FIFO\ngaxi_fifo_async - u_cmd_fifo\ndepth CMD_DEPTH\n(same-clock: gaxi_fifo_sync;\nCMD_FALLTHRU = 1 skips it when empty)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    f_it  [label="Init token FIFOs\ngaxi_fifo_async - u_istart_tok,\nu_icmp_tok: 1 bit, depth 4\n(same-clock: not built)", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    f_rd  [label="Read data FIFO\ngaxi_fifo_async - u_rd_fifo\ndepth RD_DEPTH\n(same-clock: gaxi_fifo_sync)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; f_wd; f_tok; f_cmd; f_it; f_rd; }
+    f_wd -> f_tok -> f_cmd -> f_it -> f_rd [style=invis];
+
+    lat   [label="Sticky latches\npinit_start_o (dfi_clk)\ninit_complete_o (ctl_clk)\nset once, cleared by reset", peripheries=2, fillcolor="#D6E4F0", group=I];
+
+    bar [label="dfi_clk side (all FIFO outputs): write data to the write serializer | burst-staged token to the command path | command to the command path | dfi_init_start, dfi_init_complete at the PHY | read data from the read aligner", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17, height=0.5];
+
+    p_wd  -> f_wd  [xlabel="   write data word   "];
+    p_wd  -> tokp  [style=dashed, color="#777777", xlabel="   last word   \n   accepted   "];
+    tokp  -> f_tok [xlabel="   1 token   \n   per burst   "];
+    f_wd  -> bar   [xlabel="   write data   "];
+    f_tok -> bar   [style=dashed, color="#777777", dir=both, xlabel="   burst staged /   \n   pop with the WR   "];
+    p_cmd -> f_cmd [penwidth=1.8, xlabel="   DDR Command   "];
+    f_cmd -> bar   [penwidth=1.8, xlabel="   DDR Command   "];
+    p_init -> iedge [style=dashed, color="#777777", dir=both, xlabel="   init_start /   \n   init_complete   "];
+    iedge -> f_it  [style=dashed, color="#777777", dir=both, xlabel="   start token /   \n   complete token   "];
+    f_it  -> lat   [style=dashed, color="#777777", dir=both, xlabel="   tokens   "];
+    lat   -> bar   [style=dashed, color="#777777", dir=both, xlabel="   dfi_init_start /   \n   dfi_init_complete   "];
+    p_rd  -> f_rd  [dir=back, color="#1A7A1A", xlabel="   read data   "];
+    f_rd  -> bar   [dir=back, color="#1A7A1A", xlabel="   read data   "];
+}

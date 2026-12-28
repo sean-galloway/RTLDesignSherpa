@@ -1,0 +1,38 @@
+// common-ip MAS, chapter "Overview": the two interfaces of a storage-plane.
+// Above it the record interface (the same ports on both stores, from
+// mc_axi4_plane); below it the head-record interface to mc_scheduler_plane.
+// Signal groups only, read from the port lists at HEAD e55f22837:
+//   mc_axi4_plane.sv:134-165, mc_store_cam.sv:114-209,
+//   mc_store_bank_fifo.sv:77-128, mc_scheduler_plane.sv:380-464.
+// Classes: mc_axi4_plane -> Registered (records leave the intakes' record
+// stage); the two stores -> Storage; the scheduler plane is the boundary bar
+// of this drawing (its pick core reads the records); host AXI4 -> Interface.
+// The write-data drain to the DFI plane and the read data from the DFI plane
+// are in the plane-stack figure and are not repeated here.
+digraph common_record_interface {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=2.6, ranksep=1.2, newrank=true, fontname="Helvetica",
+           label=<<B>The record interface (axi4-plane to storage-plane) and the head-record interface (storage-plane to scheduler plane), by signal group</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="Host AXI4 slave port\ns_axi_* (flopped at the AXI slave skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+
+    axi  [label="axi4-plane\nmc_axi4_plane\none record per page chunk of an AW or an AR (mc_rec_wr_t, mc_rec_rd_t),\nwrite beats padded to whole DRAM bursts, the read return, one B per AW", shape=box, peripheries=2, fillcolor="#D6E4F0", width=9.5];
+
+    cam  [label="Record CAM storage-plane\nmc_store_cam\none CAM entry per record;\nthe read return entry is taken\nat the burst's issue\n(needs RD_RETURN_RING 0)", shape=cylinder, fillcolor="#E8DFF5"];
+    fifo [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo\neach record expanded into one\nqueue entry per DRAM burst; the return\nticket is taken at admission\n(needs RD_RETURN_RING 1)", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; cam; fifo; }
+    cam -> fifo [style=invis];
+
+    sched [label="Scheduler plane boundary: mc_scheduler_plane (the BANK_PICK core mc_cmd_arb_bank reads the head records and returns one commit or issue per column command)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15.5, height=0.55, fontsize=12];
+
+    host -> axi [dir=both, xlabel="AXI4 bursts down       \nB, R back       "];
+
+    axi -> cam  [dir=both, minlen=2, xlabel="down: aw_rec_* (WR record), ar_rec_* (RD record,       \n+ ar_rec_mlast member mask), wd_* (write beats)       \nback: wr_done_* (one per AW), rd_alloc_* (return entry       \n{id, skip, keep, last, mlast} at issue),       \nwr_live / rd_live (records held)       "];
+    axi -> fifo [dir=both, minlen=2, xlabel="down: aw_rec_* (WR record), ar_rec_* (RD record),       \nwd_* (write beats), rd_alloc_ticket (the ring slot)       \nback: wr_done_* (one per AW), rd_alloc_* (return ticket       \n{id, skip, keep, last} at admission),       \nrd_iss_* (the ticket whose read issued)       "];
+
+    cam -> sched  [dir=both, minlen=2, xlabel="down: wr / rd head, head2 and lookup lane (mc_head_rec_t       \nper bank), per-slot row and column, per-slot lock facts       \n(slot_x), offered ids, insert hold per bank       \nback: commit / issue {slot}, winner bank,       \nopen-row image, streak block, rows being opened       "];
+    fifo -> sched [dir=both, minlen=2, xlabel="down: wr / rd head and head2 (mc_head_rec_t per bank),       \nper-slot row and column       \nback: commit / issue {slot}, the pick's candidate       \n{write, read, bank, second}, open-row image       "];
+}

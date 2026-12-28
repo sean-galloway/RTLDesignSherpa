@@ -31,7 +31,7 @@ settings granite gives it, the sub-blocks inside it and the registers that
 drive it, so that no block has to be guessed at. The internals of a shared
 block (how `mc_bank_fifo_store` keeps its queues, how `mc_cmd_arb_bank`
 picks) are the common MAS's
-(`common-ip/docs/common_mas/`); this
+(`docs/common_mas/`); this
 book says what granite builds of it and points to the section.
 
 > **Read this first.** Every claim is read from the RTL at commit ae51a748f

@@ -23,8 +23,8 @@ The Micro Architect chose the classic DDR memory-controller course diagram as th
 reference. Its repo implementation is the family whole-unit diagram, and it
 is the one to mirror:
 
-- source: `projects/components/mem-ctrl-ip/common-ip/docs/common_has/assets/graphviz/01_whole_unit.dot`
-- render: `.../common_has/assets/graphviz/01_whole_unit.png`
+- source: `projects/components/mem-ctrl-ip/docs/family_has/assets/graphviz/01_whole_unit.dot`
+- render: `.../family_has/assets/graphviz/01_whole_unit.png`
 
 **The Micro Architect values how clearly the flows read.** Flow clarity is the
 contract; the element key (below) makes each box's kind readable at a glance,
@@ -1033,7 +1033,7 @@ answer boxes, and every arrow labeled with its answer.
 - The repo-root `AGENTS.md` restates the non-negotiables for every agent and
   points here.
 - `docs/DOCUMENTATION_STANDARDS.md` points here.
-- `common_has/assets/graphviz/STYLE.md` keeps only the memory-controller
+- `mem-ctrl-ip/docs/family_has/assets/graphviz/STYLE.md` keeps only the memory-controller
   specifics (the DDR flow geography and label vocabulary) and points here.
 
 Related: [[spec-doc-standards]], [[doc-pipeline]], [[doc-placement]],

@@ -29,7 +29,7 @@ optional planes at minimum and absent); of that plan it keeps the absent
 RAS plane, and it builds the per-bank FIFO storage-plane
 (`mc_store_bank_fifo`) at 16 entries per direction rather than a one-entry
 seam
-([common_has ch5.2](../../common-ip/docs/common_has/ch05_lineup/02_products_and_research.md)).
+([common_has ch5.2](../../docs/family_has/ch05_lineup/02_products_and_research.md)).
 
 | | |
 |---|---|
@@ -137,5 +137,5 @@ none appear in this SKU.
 - `dv/` — the product tests (`dv/tests/top/`).
 
 The product book is short by doctrine: the
-[common architecture book](../../common-ip/docs/common_has/common_has_index.md)
+[common architecture book](../../docs/family_has/family_has_index.md)
 + this configuration + the product's board.

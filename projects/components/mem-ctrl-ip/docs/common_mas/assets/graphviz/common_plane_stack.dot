@@ -1,0 +1,78 @@
+// common-ip MAS, chapter "Overview", first figure: the plane stack every
+// controller core builds from common-ip/rtl. Controller-neutral: no instance
+// names, no board values. Read at HEAD e55f22837 (2026-12-28).
+// Classes from the RTL:
+//   s_axi_*, dfi_*: ports of a core -> Interface.
+//   mc_axi4_plane: everything it emits leaves through the AXI slave skids and
+//     the intakes' record registers -> Registered.
+//   mc_store_cam / mc_store_bank_fifo: record CAMs or bank queues, the write
+//     data memory, head-record flops -> Storage.
+//   mc_scheduler_plane: mc_cmd_arb_bank picks one command per cycle out of
+//     the per-bank head records -> pick.
+//   mc_dfi_2p1_plane / _3p1 / _4p0: FIFOs (mc_dfi_cdc) and registered DFI pins
+//     -> Registered.
+//   init: mc_xddr2_init_sequencer / mc_xddr3_init_sequencer have a state enum
+//     -> FSM.
+//   training: mc_lpddr2_zq_ctrl, mc_lpddr2_dq_cal, mc_xddr3_zq_ctrl,
+//     mc_xddr3_wrlvl_ifc have state enums -> FSM.
+//   mc_ras_plane: straight wiring at HAS_ECC = ECC_OFF, instantiated by no
+//     core -> Combinational, Optional.
+//   mc_perf_counters / mc_age_perf_counters, mc_ocelus_plane: counters and
+//     packet registers behind a build parameter -> Registered, Optional.
+digraph common_plane_stack {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>The common-ip plane stack: what every controller core builds between its host AXI4 port and its DFI pins</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="Host AXI4 slave port of a core\ns_axi_* (AW, W, AR in; B, R out)\n(flopped at the axi4-plane's AXI slave skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cfg  [label="Not drawn as edges\nConfiguration (timings, policy, address map)\nreaches every plane on ports of the core;\nthe CSR block is the controller's own RTL,\noutside common-ip", shape=note, group=L];
+    { rank=same; cfg; host; }
+
+    axi  [label="axi4-plane\nmc_axi4_plane\nbursts cut into records (one per page chunk),\npartial DRAM bursts padded, read return\n(RD_RETURN_RING: 1 = ring, 0 = issue-order FIFO)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    init  [label="Init\nmc_init_plane (DDR2 / LPDDR2), or\nmc_xddr3_init_sequencer +\nmc_xddr3_mode_register in the core (DDR3)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training\nmc_training_plane (LPDDR2 ZQ, DQ cal), or\nmc_xddr3_training_plane (ZQ, write leveling);\nboth on mc_training_shell", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L2];
+    store [label="Storage-plane, one of two kinds\nmc_store_cam: record CAMs, one entry per record\nmc_store_bank_fifo: bank queues, one entry per DRAM burst\nboth hold the write data and form the head records", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; init; train; store; }
+    init -> train -> store [style=invis, weight=10];
+
+    sched [label="Scheduler plane\nmc_scheduler_plane\nBANK_PICK pick core (mc_cmd_arb_bank) + row lane, bank and global timers,\npage policy, refresh request, command release line", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=19.5, height=1.2, group=C];
+
+    ras  [label="RAS plane\nmc_ras_plane\nwrite-data and read-return seams;\ninstantiated by no controller core", shape=box, style="filled,dashed", fillcolor="white", group=L];
+    obs  [label="Observers, each behind a build parameter\nmc_perf_counters, mc_age_perf_counters\nmc_ocelus_plane (also taps the host AXI4 pins);\nnothing driven back", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=L2];
+    dfi  [label="DFI plane, one per DFI generation\nmc_dfi_2p1_plane, mc_dfi_3p1_plane, mc_dfi_4p0_plane\nclock crossing FIFOs (mc_dfi_cdc), command path,\nwrite serializer, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; ras; obs; dfi; }
+    ras -> obs -> dfi [style=invis];
+
+    phy  [label="DFI pin bus to the PHY (dfi_*: DDR command, write to DDR, read from DDR; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+
+    // ---- request flow, centre column ----
+    host -> axi   [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    axi  -> store [dir=both, minlen=2, xlabel="record interface\ndown: WR record, RD record,\nwrite beats in whole DRAM bursts\nback: write done (one per AW),\nread return entry (one per burst)"];
+    store -> sched [dir=both, minlen=2, xlabel="head-record interface\ndown: head and head2 records\nper bank and direction\nback: commit / issue {slot},\nopen-row image"];
+    sched -> dfi  [penwidth=1.8, minlen=2, xlabel="DDR command, one per cycle\n{op, rank, bank, row, col, ap}\n+ row lane {ACT / PRE, bank, row}"];
+    dfi  -> phy   [dir=both, minlen=2, xlabel="down: DDR command, write to DDR\nup: read from DDR"];
+
+    // ---- write data, its own lane ----
+    wdl [label="write data lane\n{data, strb, last}\nat the commit", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    rdret [label="read return lane\n{data, resp, last}", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    { rank=same; sched; wdl; rdret; }
+    sched -> wdl -> rdret [style=invis];
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="WR data"];
+
+    // ---- read return, green, climbing the right edge ----
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="RD data\ninto the read return"];
+    rdret -> dfi [dir=back, color="#1A7A1A"];
+
+    // ---- maintenance into the pick (wide edge) ----
+    init  -> sched [xlabel="INIT: PREA / MRS / REF   \n(owns the bus until init_done)   "];
+    train -> sched [style=dashed, color="#777777", xlabel="ZQ / MRR   \nrequests   "];
+
+    // ---- observers ----
+    sched -> obs [style=dashed, color="#777777", xlabel="pick, command and   \ndirection events   "];
+    cfg -> init [style=invis];
+}

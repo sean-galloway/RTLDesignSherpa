@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_cmd_arb_bank` (`common-ip/rtl/fub/mc_cmd_arb_bank.sv`), instantiated as `g_bank_pick.u_bank_pick` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1501-1527`). Its general microarchitecture is owned by [common_mas chapter 4](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md); the record-store additions are designed in `common-ip/docs/mc_record_store.md` section 5. This page records pumice's configuration of the core and the pumice-specific behaviour.
+> **Common-ip block.** The RTL is `mc_cmd_arb_bank` (`common-ip/rtl/fub/mc_cmd_arb_bank.sv`), instantiated as `g_bank_pick.u_bank_pick` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1501-1527`). Its general microarchitecture is owned by [common_mas chapter 4](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md); the record-store additions are designed in `common-ip/docs/mc_record_store.md` section 5. This page records pumice's configuration of the core and the pumice-specific behaviour.
 
 # BANK_PICK on the Record Store (`mc_cmd_arb_bank`)
 

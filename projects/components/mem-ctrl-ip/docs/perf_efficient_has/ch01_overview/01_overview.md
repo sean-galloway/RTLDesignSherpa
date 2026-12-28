@@ -27,7 +27,7 @@
 
 `mem-ctrl-ip` builds its controllers in four classes, one controller per
 DRAM technology in each class
-([common HAS, the lineup](../../../common-ip/docs/common_has/ch05_lineup/02_products_and_research.md)):
+([common HAS, the lineup](../../family_has/ch05_lineup/02_products_and_research.md)):
 
 | Class | Aim | DDR2 / LPDDR2 | DDR3 / LPDDR3 | DDR4 / LPDDR4 |
 |---|---|---|---|---|

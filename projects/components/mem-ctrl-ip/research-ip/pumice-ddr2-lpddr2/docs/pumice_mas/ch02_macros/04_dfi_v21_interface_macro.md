@@ -33,7 +33,7 @@
 
 Until 2026-10-09 pumice used a local `mc_dfi_cmd_path` / `mc_dfi_cdc` / `mc_dfi_wr_serializer` / `mc_dfi_rd_aligner` stack, corresponding to the old `dfi_v21_interface_macro`; the Phase-2 extraction moved that logic into `mc_dfi_2p1_plane`.
 
-The common DFI 2.1 microarchitecture is documented in [Chapter 7 of the common MAS](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md); the family plane-stack and descriptor-seam architecture are defined in the [common HAS](../../../../../common-ip/docs/common_has/common_has_index.md).
+The common DFI 2.1 microarchitecture is documented in [Chapter 7 of the common MAS](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md); the family plane-stack and descriptor-seam architecture are defined in the [common HAS](../../../../../docs/family_has/family_has_index.md).
 
 ## Pumice integration details
 

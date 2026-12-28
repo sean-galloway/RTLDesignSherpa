@@ -1,0 +1,37 @@
+// mc_xddr3_training_plane (common-ip/rtl/macro/mc_xddr3_training_plane.sv),
+// u_train_plane of gabbro_core and scoria_core. Replaces common_training_plane
+// (which drew mc_training_plane; that plane is in ch_training_plane_ddr2).
+// Classes from the RTL:
+//   u_zq (mc_xddr3_zq_ctrl): 4 named states -> FSM.
+//   u_wrlvl (mc_xddr3_wrlvl_ifc): 6 named states -> FSM.
+//   u_shell (mc_training_shell): the slot pick; here slot 1 is tied off, its
+//     trn_cmd_* outputs are open and its three synchronizers have constant
+//     inputs, so the only live path through it is the slot-0 grant.
+digraph trnshell_xddr3_plane {
+    graph [splines=ortho, nodesep=1.3, ranksep=1.3, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR3 training plane (mc_xddr3_training_plane, on mc_clk): periodic ZQCS client, write-leveling interface, and the shell used for the slot-0 grant only</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    csr_zq [label="ZQ controls and run gate (levels)\nzq_enable, interval, tZQCS, placement,\noverdue cap; init_done, memtype = DDR3", style="rounded,filled", fillcolor="#E2EFDA"];
+    csr_wl [label="Write-leveling controls (levels and a pulse)\nwrlvl_en (MR1[7]), strobe, CS select,\ntWLDQSEN, tWLMRD, its maximum, tWLO, tWLOE", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr_zq; csr_wl; }
+    csr_zq -> csr_wl [style=invis];
+
+    zq [label="Periodic ZQCS client\nmc_xddr3_zq_ctrl - u_zq\ninterval countdown, request, tZQCS hold\n(demand input tied 0 here)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    wl [label="Write-leveling interface\nmc_xddr3_wrlvl_ifc - u_wrlvl\nwindow sequencer, one DQS strobe per\nhost pulse, prime-DQ sample, counters", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    { rank=same; zq; wl; }
+    zq -> wl [style=invis];
+
+    shell [label="Training shell\nmc_training_shell - u_shell\nslot 0 = ZQCS, slot 1 tied off", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=3.8, height=0.8];
+
+    bar [label="Plane edge:   scheduler plane ZQ port: zq_req_o (flopped in the client), zq_grant_i   |   DFI 3.1 plane leveling crossing: request, mode, strobe (flopped); ack, prime DQ in",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    csr_zq -> zq [dir=both, style=dashed, color="#777777", xlabel="settings down;\nbusy, count, countdown,\noverdue back"];
+    csr_wl -> wl [dir=both, style=dashed, color="#777777", xlabel="settings down;\nresult, attempts, flips,\ntimeout, state back"];
+    zq -> shell [dir=both, xlabel="slot 0 request;\ngrant back"];
+    shell -> bar [dir=back, style=dashed, color="#777777", xlabel="ZQ grant in"];
+    zq -> bar [penwidth=1.8, xlabel="ZQCS request"];
+    wl -> bar [dir=both, xlabel="leveling request, mode,\nDQS strobe down;\nack, prime DQ back"];
+}

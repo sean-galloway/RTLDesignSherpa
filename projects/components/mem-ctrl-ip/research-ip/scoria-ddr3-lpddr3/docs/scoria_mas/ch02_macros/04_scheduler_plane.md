@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_scheduler_plane.sv` / **Instance:** `scoria_core.sv:927` (`u_sched_plane`), instantiated directly / **Status:** built
 
 > **Owned by common-ip.** Microarchitecture:
-> `common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md`.
+> `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`.
 > This page records how scoria builds and wires the plane, and the four
 > interfaces the DDR3 modes of Chapter 3 attach to.
 

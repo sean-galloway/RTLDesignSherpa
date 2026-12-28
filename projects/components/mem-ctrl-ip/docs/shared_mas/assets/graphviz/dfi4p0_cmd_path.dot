@@ -1,0 +1,42 @@
+// mc_dfi_4p0_cmd_path (common-ip/rtl/fub/mc_dfi_4p0_cmd_path.sv), the DFI 4.0
+// command path (mc_dfi_4p0_plane.u_cmd_path). This .dot is the source.
+// Classes: unpack, hold and address routing are combinational -> Logic;
+// andesite_dfi_cmd_formatter registers every pin -> Registered; the fire
+// strobes are flops -> Registered.
+digraph dfi4p0_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_4p0_cmd_path (DFI 4.0): one DDR4 command per dfi_clk cycle, one registered pin vector (no per-phase slots)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_slot [label="Read-aligner slot free\n(op_ready, flop compare)", style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    p_tok  [label="Burst-staged token\nfrom mc_dfi_cdc (FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    p_cmd  [label="Command word (dfi_clk)\nhead of the CDC command FIFO", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_cfg  [label="memtype, parity_en\n(runtime inputs)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; p_slot; p_tok; p_cmd; p_cfg; }
+    p_slot -> p_tok -> p_cmd -> p_cfg [style=invis];
+
+    unpack [label="Unpack (comb)\n{ap, col, row, bg, bank, rank, op}", group=C];
+
+    gate [label="Structural holds (comb, no timing)\nRD / RDA: needs a free aligner slot\nWR / WRA: needs a staged-burst token\nevery other op: always accepted", group=G];
+    route [label="Address routing by op (comb)\nMRS, ZQCL: the row field on the address\nRD / WR: column, AP on bit 10\nPREA: bit 10 set; PRE: bit 10 clear\nnothing accepted: OP_NOP", group=C];
+    { rank=same; gate; route; }
+
+    fire [label="Fire strobes (one flop)\nwr_fire, rd_fire, fire_rank\nsame cycle as the command pins", peripheries=2, fillcolor="#D6E4F0", group=G];
+    fmt  [label="DDR4 pin encode + CA parity\nandesite_dfi_cmd_formatter - u_formatter\nACT_n / RAS_n / CAS_n / WE_n truth table,\nACT sends the row, every other op the routed address\nall pins one flop", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; fire; fmt; }
+
+    bar [label="DFI 4.0 command pins (flopped): dfi_cs, dfi_act_n, dfi_ras_n, dfi_cas_n, dfi_we_n, dfi_bank, dfi_bg, dfi_address, dfi_parity_in | fire strobes to the write serializer and the read aligner", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5];
+
+    p_cmd  -> unpack [penwidth=1.8, xlabel="   command word   "];
+    p_tok  -> gate   [style=dashed, color="#777777", xlabel="   burst staged   "];
+    p_slot -> gate   [style=dashed, color="#777777", xlabel="   slot free   "];
+    unpack -> gate   [style=dashed, color="#777777", xlabel="   op class   \n   RD / WR   \n \n "];
+    unpack -> route  [penwidth=1.8, xlabel="   command fields   "];
+    gate   -> fire   [xlabel="   accepted   \n   RD / WR   "];
+    route  -> fmt    [penwidth=1.8, xlabel="   op, bank, bank group,   \n   row, address, rank   "];
+    p_cfg  -> fmt    [style=dashed, color="#777777", xlabel="   DDR4 select,   \n   parity enable   "];
+    fmt    -> bar    [penwidth=1.8, xlabel="   DDR Command   "];
+    fire   -> bar    [style=dashed, color="#777777", xlabel="   write fire, read fire;   \n   FIFO pop, token pop (comb)   "];
+}

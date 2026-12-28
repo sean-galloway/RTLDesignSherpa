@@ -35,7 +35,7 @@
 
 Until 2026-10-09 this was a pumice-local plane that bundled all of those functions. The Phase-2 extraction moved the pick machinery and timers into the common `mc_scheduler_plane`, and a thin `pumice_scheduler_plane` wrapper kept the DDR2/LPDDR2 children for one day. On 2026-10-11 those children moved into common-ip as the `mc_xddr2_*` FUBs and `mc_page_policy`, the common plane gained `HAS_*` selectors to compose them, and the wrapper was removed. Pumice now configures the plane purely by parameter and port wiring.
 
-The common scheduler microarchitecture is documented in [Chapter 4 of the common MAS](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md); the family plane-stack and descriptor-seam architecture are defined in the [common HAS](../../../../../common-ip/docs/common_has/common_has_index.md).
+The common scheduler microarchitecture is documented in [Chapter 4 of the common MAS](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md); the family plane-stack and descriptor-seam architecture are defined in the [common HAS](../../../../../docs/family_has/family_has_index.md).
 
 ## Children built in the pumice configuration
 
@@ -125,4 +125,4 @@ Because pumice is a DDR2/LPDDR2 single-rank rock, several common features are di
 
 ## Tests
 
-The common `mc_scheduler_plane` owns the macro-level description of the pick machinery, bank/global timers, and command FIFO; see the [common MAS](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). In pumice, scheduler behaviour is exercised through `pumice_core` / `pumice_top` (`dv/tests/top/`). The two scheduler-level macro tests, `test_pumice_scheduler_plane.py` and `test_pumice_sched_matrix.py`, still named the removed `pumice_scheduler_plane` wrapper; both were removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs); no common-ip replacement exists yet. The page-policy sweep the matrix carried now lives in the pumice_top pairwise covering array (`dv/tests/top/test_pumice_config_sweep.py`).
+The common `mc_scheduler_plane` owns the macro-level description of the pick machinery, bank/global timers, and command FIFO; see the [common MAS](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md). In pumice, scheduler behaviour is exercised through `pumice_core` / `pumice_top` (`dv/tests/top/`). The two scheduler-level macro tests, `test_pumice_scheduler_plane.py` and `test_pumice_sched_matrix.py`, still named the removed `pumice_scheduler_plane` wrapper; both were removed from the pumice area 2026-10-13 (pumice tests target only pumice DUTs); no common-ip replacement exists yet. The page-policy sweep the matrix carried now lives in the pumice_top pairwise covering array (`dv/tests/top/test_pumice_config_sweep.py`).

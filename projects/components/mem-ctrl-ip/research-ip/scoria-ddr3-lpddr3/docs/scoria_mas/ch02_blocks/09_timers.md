@@ -26,7 +26,7 @@
 **Location:** `common-ip/rtl/fub/` / **Parent:** `mc_scheduler_plane` / **Status:** built
 
 > **Owned by common-ip.** Signal-level description:
-> `common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md`.
+> `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`.
 > Proofs: `formal/mc_common/mc_bank_timer`, `mc_bank_timers`, `mc_global_timers`.
 
 ## `mc_bank_timer` and `mc_bank_timers`

@@ -1,0 +1,55 @@
+// mc_dfi_3p1_cmd_path (common-ip/rtl/fub/mc_dfi_3p1_cmd_path.sv), the DFI 3.1
+// command path (mc_dfi_3p1_plane.u_cmd). Same skeleton as dfi2p1_cmd_path;
+// the differences are the DDR3 formatter (no row-phase input), the row phase
+// carried in the command word, and the rotation stage. This .dot is the
+// source. Classes: as dfi2p1_cmd_path; r_rot_main / r_rot_lane are flops ->
+// Registered (dashed: built only with DUAL_ISSUE and DFI_RATE > 1).
+digraph dfi3p1_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.8, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_3p1_cmd_path (DFI 3.1): the 2.1 command path with the DDR3 formatter and the row-phase rotation</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_tok  [label="Burst-staged token\nfrom mc_dfi_cdc (FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    p_cmd  [label="Command word (dfi_clk)\nhead of the CDC command FIFO", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_slot [label="Read-aligner slot free\n(op_ready, flop compare)", style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    { rank=same; p_slot; p_tok; p_cmd; }
+    p_slot -> p_tok -> p_cmd [style=invis];
+
+    unpack [label="Unpack (comb)\nmain: {ap, col, row, bank, rank, op} (no MRR bit)\nDUAL_ISSUE: {row_phase, act, pre, bank, row}\nin the top bits of the same word", group=C];
+
+    gate [label="Accept gate w_gate (no timing)\nRD / RDA: needs a free aligner slot\nWR / WRA: needs a staged-burst token\nevery other op: always accepted", group=G];
+    sub  [label="Sub-command fan-out g_sub[N_SUBCMD] (comb)\nbase phase: RD rd_phase, WR wr_phase, other 0\nsub s: phase base + s x sub_phase_stride,\ncolumn col + s x sub_col_stride", group=C];
+    { rank=same; gate; sub; }
+
+    fire [label="Fire strobes (one flop)\nwr_fire, rd_fire, fire_rank\nsame cycle as the command pins", peripheries=2, fillcolor="#D6E4F0", group=G];
+    fmain [label="Main formatters\nmc_xddr3_dfi_cmd_formatter - g_sub[s].u_fmt\ncolumn op on the sub's phase,\nevery other op on phase 0\nall outputs one flop; ready is constant 1", peripheries=2, fillcolor="#D6E4F0", group=C];
+    frow  [label="Row-lane formatter\nmc_xddr3_dfi_cmd_formatter - g_row2.u_fmt_row2\nDUAL_ISSUE = 1 and DFI_RATE > 1 only\nACT (wins) or PRE on phase 0, rank 0\nfires and drives only under DDR3", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=R];
+    { rank=same; fire; fmain; frow; }
+    fire -> fmain -> frow [style=invis];
+    rotr [label="Rotation amounts (one flop)\nr_rot_main: row_phase for a non-column\nDDR3 op, else 0\nr_rot_lane: row_phase", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=R];
+    rot  [label="Row-phase rotation (comb)\nout phase p = formatter phase (p - rot) mod DFI_RATE\nsub 0 by r_rot_main, the lane by r_rot_lane\nsubs above 0 are not rotated", style="filled,dashed", group=C];
+    { rank=same; rot; rotr; }
+    rot -> rotr [style=invis];
+
+    merge [label="Phase merge (comb)\none command slot per DFI phase\ncs_n, ras_n, cas_n, we_n: AND across formatters\naddress, bank, odt: OR across formatters", group=C];
+
+    bar [label="DFI 3.1 command pins (flopped in the formatters, rotated and merged comb): dfi_cs_n, dfi_ras_n, dfi_cas_n, dfi_we_n, dfi_address, dfi_bank, dfi_odt | fire strobes to the write serializer and the read aligner", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5];
+
+    p_cmd  -> unpack [penwidth=1.8, xlabel="   command word   "];
+    p_tok  -> gate   [style=dashed, color="#777777", xlabel="   burst staged   "];
+    unpack -> gate   [style=dashed, color="#777777", xlabel="   op class   \n   RD / WR   \n \n "];
+    p_slot -> gate   [style=dashed, color="#777777", xlabel="   slot free   "];
+    unpack -> sub    [penwidth=1.8, xlabel="   main command   "];
+    unpack -> frow   [xlabel="   row lane:   \n   ACT / PRE, bank, row   "];
+    gate   -> fire   [xlabel="   accepted   \n   RD / WR   "];
+    sub    -> fmain  [penwidth=1.8, xlabel="   op, address,   \n   phase per sub   "];
+    frow   -> rotr   [style=invis];
+    rot    -> rotr   [dir=back, style=dashed, color="#777777", xlabel=" \n \n \nrotation amount"];
+    fmain  -> rot    [penwidth=1.8, xlabel="   command on   \n   its phase   "];
+    frow   -> rot    [xlabel="   ACT / PRE on   \n   phase 0      "];
+    rot    -> merge  [penwidth=1.8, xlabel="   row commands   \n   on row_phase   "];
+    merge  -> bar    [penwidth=1.8, xlabel="   DDR Command   \n   (one multi-phase word)   "];
+    fire   -> bar    [style=dashed, color="#777777", xlabel="   write fire, read fire;   \n   FIFO pop, token pop (comb)   "];
+}

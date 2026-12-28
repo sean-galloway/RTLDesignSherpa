@@ -60,7 +60,7 @@ record. They are listed for correction at their source.
 
 | # | Document or comment | It says | The RTL or the record says |
 |---|---|---|---|
-| 1 | Common HAS, plane stack (`common-ip/docs/common_has/ch02_architecture/01_plane_stack.md:87`) | the FIFO store's queues are `mc_bank_queue` | With the pool age built they are `gaxi_age_fifo_sync` (ST:54-56, ST:1327-1377) |
+| 1 | Common HAS, plane stack (`docs/family_has/ch02_architecture/01_plane_stack.md:87`) | the FIFO store's queues are `mc_bank_queue` | With the pool age built they are `gaxi_age_fifo_sync` (ST:54-56, ST:1327-1377) |
 | 2 | `mc_bank_fifo_store.sv` header, lines 57-72 | an earlier form of the age, in which the size of the age threshold is not read | The body implements the pool age of Chapter 5 (ST:1268-1316) and compares the wait counter with the threshold (ST:1536-1537) |
 | 3 | `granite_core.sv`, the comment at GC:460 | "AXI4 plane <-> entry store inter-plane nets" | The core instantiates `mc_store_bank_fifo` (GC:615), with `mc_bank_fifo_store` inside it; the entry store is archived |
 | 4 | gabbro `README.md:35` | "Scaffold (2026-10-11), not built" | gabbro is built and board-proven (Chapter 10) |
@@ -85,7 +85,7 @@ comment records it.
 | LPDDR is worked only once there is a board for it | 2026-11-02, restated 2026-12-27 | `TRK/memory-controllers/INDEX.md:36` |
 | The age comes out of the FIFO | 2026-12-25 | ST:1269-1270; `TRK/memory-controllers/task/active/MC-058.md` |
 | granite and gabbro keep the read return ring | 2026-12-27 | `TRK/memory-controllers/task/dropped/MC-059.md` |
-| Every controller schedules FR-FCFS | date not recorded | `common-ip/docs/common_has/ch02_architecture/01_plane_stack.md:124` |
+| Every controller schedules FR-FCFS | date not recorded | `docs/family_has/ch02_architecture/01_plane_stack.md:124` |
 | Settings are runtime register fields wherever that is safe; modes reset to the recommended value | date not recorded | `common-ip/docs/02_family_doctrine.md`, doctrine 1 |
 | Sizing is stated as a range; the value belongs to the build | date not recorded | not found outside this book |
 | Nothing is combined across AXI ids | 2026-11-03 | `TRK/perf-efficient-ip/granite-ddr2-lpddr2/task/closed/TASK-006.md:213` |

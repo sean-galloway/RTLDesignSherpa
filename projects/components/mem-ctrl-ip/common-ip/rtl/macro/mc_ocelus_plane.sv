@@ -11,7 +11,7 @@
 //          monbus_arbiter, and monbus_axil4_group_1wr writing every packet to
 //          memory over one AXI-Lite master port (error window + trace window).
 //
-// Documentation: projects/components/mem-ctrl-ip/common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md
+// Documentation: projects/components/mem-ctrl-ip/docs/shared_mas/ch_ocelus_plane/01_ocelus_plane.md
 // Subsystem: mem-ctrl-ip common-ip
 //
 // Author: sean galloway

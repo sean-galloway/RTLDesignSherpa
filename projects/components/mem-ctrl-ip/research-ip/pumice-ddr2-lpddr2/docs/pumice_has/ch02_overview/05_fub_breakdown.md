@@ -26,9 +26,9 @@
 This section lists the pumice block breakdown as of 2026-12-17. Pumice
 consumes the common-ip memory-controller stack and owns no leaf FUBs. The
 family-wide architecture, ownership rules and plane stack are documented in
-[common-ip HAS ch05](../../../../../common-ip/docs/common_has/ch05_lineup/01_common_ip_layout.md).
+[common-ip HAS ch05](../../../../../docs/family_has/ch05_lineup/01_common_ip_layout.md).
 Per-block microarchitecture is in
-[common-ip MAS](../../../../../common-ip/docs/common_mas/common_mas_index.md).
+[common-ip MAS](../../../../../docs/common_mas/common_mas_index.md).
 This chapter records only which common blocks pumice uses and where they are
 wired. Line numbers are those of `rtl/top/pumice_core.sv` at the 2026-12-17
 RTL.
@@ -42,26 +42,26 @@ them directly.
 
 | Common block | common_mas chapter | Pumice instantiation site |
 |---|---|---|
-| `mc_common_pkg` | [ch01 package](../../../../../common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md) | imported at [`pumice_core.sv:35`](../../../rtl/top/pumice_core.sv) |
-| `mc_axi4_rec_plane` | [ch12 record plane](../../../../../common-ip/docs/common_mas/ch12_rec_plane/01_mc_axi4_rec_plane.md) | [`pumice_core.sv:832`](../../../rtl/top/pumice_core.sv) (`u_rec_plane`) |
+| `mc_common_pkg` | [ch01 package](../../../../../docs/common_mas/ch02_package/01_mc_common_pkg.md) | imported at [`pumice_core.sv:35`](../../../rtl/top/pumice_core.sv) |
+| `mc_axi4_rec_plane` | [ch12 record plane](../../../../../docs/shared_mas/ch_store_cam/01_store_cam.md) | [`pumice_core.sv:832`](../../../rtl/top/pumice_core.sv) (`u_rec_plane`) |
 | `mc_rec_wr_intake`, `mc_rec_rd_intake` | ch12 | inside `mc_axi4_rec_plane`; each holds `axi4_slave_wr` / `axi4_slave_rd`, `mc_rec_page_split` and `mc_addr_mapper` |
 | `mc_rec_wr_cam`, `mc_rec_rd_cam` | ch12 | inside `mc_axi4_rec_plane` |
 | `mc_rec_rd_return` | ch12 | inside `mc_axi4_rec_plane` |
 | `mc_bank_head_records` (x2) | ch12 | inside `mc_axi4_rec_plane` (`u_wr_heads`, `u_rd_heads`) |
 | `mc_agg_wr`, `mc_agg_rd` (each with `mc_agg_cam`) | [mc_agg_cam.md](../../../../../common-ip/docs/mc_agg_cam.md) | inside `mc_axi4_rec_plane`, only when `AGG_DEPTH > 0` |
-| `mc_init_plane` | [ch10 init plane](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md) | [`pumice_core.sv:999`](../../../rtl/top/pumice_core.sv) (`u_init_plane`) |
+| `mc_init_plane` | [ch10 init plane](../../../../../docs/shared_mas/ch_init_plane/01_init_plane.md) | [`pumice_core.sv:999`](../../../rtl/top/pumice_core.sv) (`u_init_plane`) |
 | `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register` | ch10 | inside `mc_init_plane` |
-| `mc_scheduler_plane` | [ch04 scheduler plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) | [`pumice_core.sv:1041`](../../../rtl/top/pumice_core.sv) (`u_sched_plane`) |
+| `mc_scheduler_plane` | [ch04 scheduler plane](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md) | [`pumice_core.sv:1041`](../../../rtl/top/pumice_core.sv) (`u_sched_plane`) |
 | `mc_cmd_arb_bank` (with `mc_row_lane`) | ch04 | inside `mc_scheduler_plane` (`g_bank_pick`) |
 | `mc_bank_timers` / `mc_bank_timer`, `mc_global_timers` | ch04 | inside `mc_scheduler_plane` |
 | `mc_sched_blk_mask`, `mc_cmd_release` | ch04 | inside `mc_scheduler_plane` |
 | `mc_xddr2_refresh_ctrl`, `mc_page_policy` | ch04 | inside `mc_scheduler_plane` |
-| `mc_training_plane` | [ch05 training plane](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md) | [`pumice_core.sv:1296`](../../../rtl/top/pumice_core.sv) (`u_train_plane`) |
+| `mc_training_plane` | [ch05 training plane](../../../../../docs/shared_mas/ch_training_plane_shell/01_training_plane_shell.md) | [`pumice_core.sv:1296`](../../../rtl/top/pumice_core.sv) (`u_train_plane`) |
 | `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`, `mc_training_shell` | ch05 | inside `mc_training_plane` (the two clients only when `HAS_LPDDR2 = 1`) |
-| `mc_dfi_2p1_plane` | [ch07 DFI 2.1 plane](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) | [`pumice_core.sv:1344`](../../../rtl/top/pumice_core.sv) (`u_dfi_plane`) |
+| `mc_dfi_2p1_plane` | [ch07 DFI 2.1 plane](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md) | [`pumice_core.sv:1344`](../../../rtl/top/pumice_core.sv) (`u_dfi_plane`) |
 | `mc_dfi_cdc`, `mc_dfi_cmd_path` (with `mc_xddr2_cmd_formatter`), `mc_dfi_wr_serializer`, `mc_dfi_rd_aligner` | ch07 | inside `mc_dfi_2p1_plane` |
-| `mc_perf_counters` | ch04 / [mc_common_pkg](../../../../../common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md) | [`pumice_core.sv:1440`](../../../rtl/top/pumice_core.sv) (`g_perf.u_perf`, only when `PUMICE_PERF_CNT = 1`) |
-| `mc_ocelus_plane` | [ch11 Ocelus plane](../../../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md) | [`pumice_core.sv:1495`](../../../rtl/top/pumice_core.sv) (`u_ocelus_plane`; monitors only when `HAS_MON = 1`) |
+| `mc_perf_counters` | ch04 / [mc_common_pkg](../../../../../docs/common_mas/ch02_package/01_mc_common_pkg.md) | [`pumice_core.sv:1440`](../../../rtl/top/pumice_core.sv) (`g_perf.u_perf`, only when `PUMICE_PERF_CNT = 1`) |
+| `mc_ocelus_plane` | [ch11 Ocelus plane](../../../../../docs/shared_mas/ch_ocelus_plane/01_ocelus_plane.md) | [`pumice_core.sv:1495`](../../../rtl/top/pumice_core.sv) (`u_ocelus_plane`; monitors only when `HAS_MON = 1`) |
 | `mc_dfi_3p1_cmd_path`, `mc_dfi_4p0_cmd_path` | ch08, ch09 | not used by pumice |
 | `mc_axi4_plane`, `mc_storage_plane`, `mc_cmd_arb_frfcfs` | ch02, ch03, ch04 | not used by pumice since MC-043 (gabbro and scoria still use them) |
 

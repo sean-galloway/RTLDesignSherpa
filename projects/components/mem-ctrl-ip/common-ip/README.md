@@ -33,8 +33,8 @@ under `rtl/*/archive/` and built by no controller: `mc_storage_plane`,
 `mc_axi4_rec_plane`, the per-burst axi4 plane, the per-burst CAMs,
 `mc_dir_fifo_store`, `mc_tagq_fifo_store`, `mc_rd_return_fifo` and
 `mc_xddr2_entry_store` (memory-controllers MC-060, MC-062). The architecture is specified in
-[docs/common_has/](docs/common_has/common_has_index.md) and the per-block
-microarchitecture in [docs/common_mas/](docs/common_mas/common_mas_index.md)
+[docs/common_has/](../docs/family_has/family_has_index.md) and the per-block
+microarchitecture in [docs/common_mas/](../docs/common_mas/common_mas_index.md)
 — read those first.
 
 Boundary rule: a block moves here only when it has **two live customers**

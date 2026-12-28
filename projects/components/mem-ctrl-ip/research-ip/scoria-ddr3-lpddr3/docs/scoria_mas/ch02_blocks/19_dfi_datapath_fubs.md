@@ -26,9 +26,9 @@
 **Location:** `common-ip/rtl/fub/` / **Parent:** `mc_dfi_3p1_plane` / **Status:** built
 
 > **Owned by common-ip.** Signal-level description:
-> `common-ip/docs/common_mas/ch08_dfi_3p1_plane/01_mc_dfi_3p1_plane.md`;
+> `docs/shared_mas/ch_dfi_3p1_plane/01_dfi_3p1_plane.md`;
 > the CDC and the serializer / aligner are shared with the DFI 2.1 plane,
-> `common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md`.
+> `docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md`.
 > Proof: `formal/mc_common/mc_dfi_cdc`.
 
 | Block | Function | What matters to scoria |

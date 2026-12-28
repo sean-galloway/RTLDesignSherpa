@@ -56,8 +56,8 @@
 > `pumice_dfi_plane`, and `dfi_signal_pack` no longer exist as RTL. See
 > [What Moved to Common](ch02_overview/06_what_moved_to_common.md) and the
 > family books
-> [common_has](../../../../common-ip/docs/common_has/common_has_index.md) /
-> [common_mas](../../../../common-ip/docs/common_mas/common_mas_index.md),
+> [common_has](../../../../docs/family_has/family_has_index.md) /
+> [common_mas](../../../../docs/common_mas/common_mas_index.md),
 > which now own the moved blocks' microarchitecture.
 
 > **Current composition (synced to the RTL 2026-12-17):** since

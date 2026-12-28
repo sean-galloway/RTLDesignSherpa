@@ -1,0 +1,40 @@
+// common-ip MAS, chapter "The family package": the record types of
+// mc_rec_pkg and the head-record type of mc_common_pkg, with the block that
+// writes each and the blocks that read it. Read at HEAD e55f22837:
+//   mc_rec_pkg.sv:59-69 (mc_rec_rd_t), :122-133 (mc_rec_wr_t);
+//   mc_common_pkg.sv:142-184 (mc_head_rec_t);
+//   writers: mc_rec_wr_intake.sv:376-385, mc_rec_rd_intake.sv:374-382,
+//   mc_bank_head_records.sv:312-316, mc_bank_fifo_store.sv:1642-1731;
+//   readers: mc_rec_wr_cam.sv:264-265, :332-333, :651, :807;
+//   mc_rec_rd_cam.sv:554-558; mc_store_bank_fifo.sv:175-181, :214-222, :349;
+//   mc_sched_blk_mask.sv:37-48; mc_cmd_arb_bank.sv:405-411.
+// Classes: the intakes -> Registered (record stage); the stores -> Storage;
+// the type boxes are notes (no logic); the scheduler plane is the bar.
+digraph pkg_record_types {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=2.4, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The record types and the head-record type: fields, the block that writes them and the blocks that read them</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    intake [label="Record intakes of the axi4-plane\nmc_rec_wr_intake, mc_rec_rd_intake\none record per page chunk of an AW / AR, at the record stage", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    rec [label="mc_rec_wr_t (75 bits) and mc_rec_rd_t (74 bits), mc_rec_pkg\lbank  [3:0]    the chunk's bank\lrow   [17:0]   the chunk's row\lcol   [13:0]   column of the record's first burst\lid    [15:0]   AXI id\lqos   [3:0]    AxQOS\lleft  [8:0]    DRAM bursts in the record, 1 to 256\lskip  [3:0]    beats of the first burst before the request\lkeep  [3:0]    index of the last requested beat of the last burst\lfirst, last   (write only) first / last record of its AW\lrlast         (read only) the record holds the AR's last beat\l", shape=note, fontname="Courier", fontsize=10, group=C];
+
+    cam  [label="mc_store_cam\nmc_rec_wr_cam, mc_rec_rd_cam hold the records;\n2 x mc_bank_head_records form the head records", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    fifo [label="mc_store_bank_fifo\ntwo expanders turn a record into bursts;\nmc_bank_fifo_store forms the head records", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; cam; fifo; }
+    cam -> fifo [style=invis];
+
+    head [label="mc_head_rec_t (17 bits), mc_common_pkg: one per bank, per direction, for head and head2\lvld              [16]    a schedulable entry exists\lslot             [15:8]  the entry's slot: commit / issue handle\lbehind_empty     [7]     no younger schedulable entry of the bank behind it\lbehind_same_row  [6]     a younger entry of the bank on the same row exists\lage_exceed       [5]     the store's aging flag\lhit              [4]     row hit against the registered open-row image\lgated            [3]     a same-id-gated read      (mc_store_cam only; 0 from the FIFO store)\lmore             [2]     bursts after the next one (mc_store_cam only; 0 from the FIFO store)\lmore2            [1]     and after that one        (mc_store_cam only; 0 from the FIFO store)\lgsoon            [0]     the gate opens soon       (mc_store_cam only; 0 from the FIFO store)\l", shape=note, fontname="Courier", fontsize=10, group=C];
+
+    sched [label="Scheduler plane boundary: mc_scheduler_plane (mc_sched_blk_mask clears vld of a streak-blocked slot; mc_cmd_arb_bank reads every field)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.55, fontsize=12, group=C];
+
+    intake -> rec [xlabel="writes every field       "];
+    rec -> cam  [xlabel="write CAM reads all but skip, keep       \nread CAM reads every field       "];
+    rec -> fifo [xlabel="write expander reads all but       \nskip, keep, first       \nread expander reads every field       "];
+    cam -> head  [xlabel="writes all ten fields       "];
+    fifo -> head [xlabel="writes vld to hit;       \nthe last four stay 0       "];
+    head -> sched [penwidth=1.8, xlabel="head, head2 (and the lookup lane       \nfrom mc_store_cam), every cycle       "];
+}

@@ -37,7 +37,7 @@ from
 
 The return path has its own contract, separate from the scheduler's
 (family doctrine 10,
-`common-ip/docs/common_has/ch04_doctrine/01_new_doctrines.md`). On the
+`docs/family_has/ch04_doctrine/01_new_doctrines.md`). On the
 record store the contract toward the host is
 (`common-ip/docs/mc_record_store.md` section 6, "The R contract"):
 

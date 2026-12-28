@@ -34,7 +34,7 @@ how is it set in granite?" from this book alone.
 
 The internals of a shared block (how a bank queue keeps its slots, how the
 pick core arbitrates) belong to the common MAS
-([common_mas](../../../common-ip/docs/common_mas/common_mas_index.md)),
+([common_mas](../../common_mas/common_mas_index.md)),
 because every controller of the family builds the same RTL. Where this book
 needs those internals, it points at the common MAS section by name.
 
@@ -188,8 +188,8 @@ failures. Chapter 17 holds the area, timing and board status.
 
 | Key | Document |
 |---|---|
-| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `common-ip/docs/common_mas/` (0.76) |
-| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `common-ip/docs/common_has/` |
+| common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `docs/common_mas/` |
+| common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `docs/family_has/` |
 | pumice_mas | DDR2 / LPDDR2 research controller (pumice) MAS, `docs/pumice_mas/` (`docs/MAS_ddr2-research-pumice_v0.1.pdf`) |
 | JESD79-2 | JEDEC DDR2 SDRAM Specification |
 | JESD209-2 | JEDEC Low Power Double Data Rate 2 (LPDDR2) Specification |

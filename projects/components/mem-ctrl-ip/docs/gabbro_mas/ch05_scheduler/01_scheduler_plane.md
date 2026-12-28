@@ -42,7 +42,7 @@ This chapter covers `u_sched_plane`, the one `mc_scheduler_plane` that
 plane, every child the plane builds (or does not build) for those
 parameters, down to the leaf modules, and every CSR field that reaches the
 plane. The way the shared blocks work inside is the common MAS's
-([common MAS chapter 4, the scheduler plane](../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)).
+([common MAS, the scheduler plane](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)).
 This chapter says what gabbro builds of them.
 
 gabbro builds the same plane as its DDR2 sibling granite, with the same

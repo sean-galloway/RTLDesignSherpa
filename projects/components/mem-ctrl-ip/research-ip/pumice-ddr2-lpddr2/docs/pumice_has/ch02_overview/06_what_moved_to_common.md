@@ -29,7 +29,7 @@ extracted into `mem-ctrl-ip/common-ip/`, and pumice was re-integrated onto it
 the same weekend. This chapter records what moved, what stayed, and where
 each is documented now. The family architecture the extraction implements —
 the plane stack and the descriptor seam — is owned by the family HAS
-([common_has](../../../../../common-ip/docs/common_has/common_has_index.md));
+([common_has](../../../../../docs/family_has/family_has_index.md));
 this chapter is pumice's delta against it, and it is the only place in this
 book that tells the move story.
 
@@ -44,13 +44,13 @@ pumice with the record store, `mc_axi4_rec_plane` (see
 
 | Common block | Role in pumice | Microarchitecture |
 |---|---|---|
-| `mc_axi4_rec_plane` | AXI4 slave intakes, page split, address map, write and read record CAMs, burst-slot pool, read return FIFO, exact head records, optional aggregation CAM (MC-043, MC-044) | [common_mas ch12](../../../../../common-ip/docs/common_mas/ch12_rec_plane/01_mc_axi4_rec_plane.md) |
-| `mc_init_plane` | JEDEC init sequencing, mode-register shadow + CL/CWL/BL decode, DFI PHY init handshake, `init_state_o` telemetry (extracted from the scheduler plane 2026-10-15; granite instantiates the identical plane) | [common_mas ch10](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md) |
-| `mc_scheduler_plane` | BANK_PICK pick core (`mc_cmd_arb_bank`), timers, generic maintenance slot, in external-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`), plus its DDR2/LPDDR2 children `mc_xddr2_refresh_ctrl` and `mc_page_policy` | [common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) |
-| `mc_training_plane` | LPDDR2 ZQ (`mc_lpddr2_zq_ctrl`) and DQ calibration (`mc_lpddr2_dq_cal`) behind the two-slot arbiter and `mc_training_shell` CDC | [common_mas ch05](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md) |
-| `mc_dfi_2p1_plane` | DFI 2.1 command/data pipeline (`mc_xddr2_cmd_formatter` inside `mc_dfi_cmd_path`) + the datapath aclk to dfi_clk CDC | [common_mas ch07](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md) |
-| `mc_perf_counters` | PERF_* event counters with snapshot shadows (MC-042); built only when `PUMICE_PERF_CNT = 1` | [common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md) |
-| `mc_ocelus_plane` | Ocelus monitor-packet writer; built only when `HAS_MON = 1` | [common_mas ch11](../../../../../common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md) |
+| `mc_axi4_rec_plane` | AXI4 slave intakes, page split, address map, write and read record CAMs, burst-slot pool, read return FIFO, exact head records, optional aggregation CAM (MC-043, MC-044) | [common_mas ch12](../../../../../docs/shared_mas/ch_store_cam/01_store_cam.md) |
+| `mc_init_plane` | JEDEC init sequencing, mode-register shadow + CL/CWL/BL decode, DFI PHY init handshake, `init_state_o` telemetry (extracted from the scheduler plane 2026-10-15; granite instantiates the identical plane) | [common_mas ch10](../../../../../docs/shared_mas/ch_init_plane/01_init_plane.md) |
+| `mc_scheduler_plane` | BANK_PICK pick core (`mc_cmd_arb_bank`), timers, generic maintenance slot, in external-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`), plus its DDR2/LPDDR2 children `mc_xddr2_refresh_ctrl` and `mc_page_policy` | [common_mas ch04](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md) |
+| `mc_training_plane` | LPDDR2 ZQ (`mc_lpddr2_zq_ctrl`) and DQ calibration (`mc_lpddr2_dq_cal`) behind the two-slot arbiter and `mc_training_shell` CDC | [common_mas ch05](../../../../../docs/shared_mas/ch_training_plane_shell/01_training_plane_shell.md) |
+| `mc_dfi_2p1_plane` | DFI 2.1 command/data pipeline (`mc_xddr2_cmd_formatter` inside `mc_dfi_cmd_path`) + the datapath aclk to dfi_clk CDC | [common_mas ch07](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md) |
+| `mc_perf_counters` | PERF_* event counters with snapshot shadows (MC-042); built only when `PUMICE_PERF_CNT = 1` | [common_mas ch04](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md) |
+| `mc_ocelus_plane` | Ocelus monitor-packet writer; built only when `HAS_MON = 1` | [common_mas ch11](../../../../../docs/shared_mas/ch_ocelus_plane/01_ocelus_plane.md) |
 
 The package is the family's `mc_common_pkg`; `pumice_pkg` remains and
 re-exports it (the shipping-CSR widening argument for not migrating the

@@ -1,0 +1,40 @@
+// Override path of the fire stage: init, restart quiesce, refresh, ZQ, maintenance.
+// common-ip/rtl/fub/mc_cmd_arb_bank.sv 813-891, 1697-1823, 1851-1915, 2050-2087.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_arb_bank_override {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>Override path of the fire stage: what takes the command slot ahead of demand</B>>];
+
+    init [label="Init command (flopped)\ninit_cmd_*; init_done_i low", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    ref  [group=m, label="Refresh request (flopped)\nrefresh_req / drain, kind, bank", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mnt  [label="ZQCS and maintenance requests (flopped)\nzq_req_i (HAS_ZQ); maint_req / op / bank /\nrow / col, maint_hold_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; init; ref; mnt; }
+    init -> ref -> mnt [style=invis];
+
+    cnt  [group=l, label="tRFC and tZQCS counters\nr_rfc_cnt, r_zqcs_cnt,\nr_maint_gap", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pri  [group=m, label="Override priority (top first)\n1 init command; 2 restart-quiesce PRE; 3 refresh: drain PREs, then REF / REFpb\n4 ZQCS; 5 maintenance drain PRE; 6 maintenance command", shape=invtrapezium, fillcolor="#FFF2CC", width=10.5, height=1.1];
+    { rank=same; cnt; pri; }
+
+    blk  [group=l, label="Demand blocks (comb from flops)\nrefresh episode, tRFC window,\ntZQCS window, maintenance quiet", shape=box];
+    oreg [group=m, label="Override register\ng_ovr_reg: r_ovr_vld / kind / bank\n(REC_LOCK builds)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; blk; oreg; }
+
+    dmd  [group=l, label="Demand winner and timeout PRE\n(comb) fire only when no\noverride is valid", shape=box];
+    safe [group=m, label="Live safety and fire (comb)\nPRE: row open and pre ready; REF: every bank ACT ready, no ACT in flight;\nmaintenance: every bank ACT ready, no tRFC / tZQCS", shape=box];
+    { rank=same; safe; dmd; }
+    bar  [group=m, label="Command out (comb): cmd_valid_o = cmd_ready_i AND (override ? safe : demand ok OR timeout PRE); grants to the requesters", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    init -> pri [xlabel="init  "];
+    ref  -> pri [xlabel="refresh  "];
+    mnt  -> pri [xlabel="ZQ,\nmaintenance  "];
+    cnt  -> blk [style=dashed, color="#777777", xlabel="window\nbusy  "];
+    pri  -> oreg [penwidth=1.8, xlabel="c_ovr_*  "];
+    oreg -> safe [xlabel="override\nop, bank  "];
+    blk  -> dmd  [style=dashed, color="#777777", xlabel="blocks decode\nand fire  "];
+    dmd  -> bar  [xlabel="demand  "];
+    safe -> bar  [penwidth=1.8, xlabel="override fires  "];
+    safe -> cnt  [color="#1A7A1A", constraint=false, taillabel="REF / ZQCS grant\nloads the window", labeldistance=7, labelangle=12];
+}

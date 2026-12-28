@@ -1,0 +1,30 @@
+// mc_bank_timers and one mc_bank_timer. common-ip/rtl/fub/mc_bank_timers.sv, mc_bank_timer.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_bank_timers {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_bank_timers: one mc_bank_timer per bank, shared CSR derivatives, out-of-range guard</B>>];
+
+    csr  [label="Timing CSRs (flopped)\ntRCD, tRP, tRAS, tRC, tWR, tRTP,\ntRP_AP_RD, tRP_AP_WR (8 bits each)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    evt  [group=m, label="Fire strobes (comb from the fire stage)\nevt_act / rd / wr / pre / ap + bank, row;\nevt2_act / pre + bank, row (row lane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; evt; }
+
+    der  [label="CSR derivatives\nr_ld_* = max(t - LD, 0), r_*_la,\nsaturated to TW bits", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    route [group=m, label="Route to the addressed bank (comb)\nw_sel: rank and bank match; w_sel2: lane bank", shape=box];
+    { rank=same; der; route; }
+
+    bt   [group=m, label="Per bank: mc_bank_timer - g_rank[k].g_bank[b].u_bt\ncounters rcd, ras, rc, rp, preblk; r_row_valid, r_open_row,\nr_ap_pending (auto-precharge self-close)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    grd  [label="Out-of-range guard\ng_ovf_guard (TW < 8): r_ovf,\nr_guard [9], r_blk, r_blk_la", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; bt; grd; }
+    bar  [group=m, label="To the pick core and the page policy: act / rdwr / pre ready (live and LA cycles ahead), row active, open row, bank state (comb from the counters)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    csr  -> der   [xlabel="t_*_i  "];
+    evt  -> route [xlabel="strobes  "];
+    der  -> bt    [style=dashed, color="#777777", xlabel="loads,\nflags  "];
+    route -> bt   [xlabel="set_act / rd / wr /\npre / ap, row  "];
+    csr  -> grd   [style=dashed, color="#777777", xlabel="max over the\neight CSRs  "];
+    bt   -> bar   [penwidth=1.8, xlabel="safe_* per bank  "];
+    grd  -> bar   [style=dashed, color="#777777", xlabel="hold: every bank\nnot ready  "];
+}

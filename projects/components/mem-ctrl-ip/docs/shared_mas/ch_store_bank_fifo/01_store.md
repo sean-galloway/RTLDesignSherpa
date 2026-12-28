@@ -32,7 +32,7 @@ In this chapter "the storage-plane" is `mc_store_bank_fifo` and "the store" or "
 
 ## Block diagram
 
-### Figure 8.1: The per-bank FIFO store: what is pushed, the pool age, the head records
+### Figure SB.1: The per-bank FIFO store: what is pushed, the pool age, the head records
 
 ![The per-bank FIFO store: what is pushed, the pool age, the head records](../assets/graphviz/store_bank_fifo_pool_age.png)
 
@@ -42,17 +42,17 @@ The figure is the same for granite and gabbro. It reads in three columns. The le
 
 Every register in the figure is on `aclk`. The registered boundaries are the bank FIFOs (an entry is visible at a FIFO's head the cycle after its push), the retirement strobe `r_age_dec` (a commit or issue of cycle N steps the ages in cycle N + 1), the aged-head counters, and the head-record registers, which are the only thing the scheduler sees. The pick fire that pops a queue arrives combinationally from the scheduler.
 
-The figure shows the queue entries, the pool age and the head records. The other parts have their own figures: the record expanders in front of the core (Figure 8.2), one bank queue inside (Figure 8.3), the write path from admission to the write-data stream and the B release (Figure 8.4), and the read path from admission to the issue (Figure 8.5). The fields of the figure are walked through in the section "The pool age", with the slot fields in Table 8.4 and the queue entry in Table 8.5.
+The figure shows the queue entries, the pool age and the head records. The other parts have their own figures: the record expanders in front of the core (Figure SB.2), one bank queue inside (Figure SB.3), the write path from admission to the write-data stream and the B release (Figure SB.4), and the read path from admission to the issue (Figure SB.5). The fields of the figure are walked through in the section "The pool age", with the slot fields in Table SB.4 and the queue entry in Table SB.5.
 
 **This chapter is shared.** granite and gabbro build the same module, `mc_store_bank_fifo`, with the same parameter values; only the widths that follow the DRAM device and the build differ (section "Per controller"). The Micro Architect ruled on 2026-12-27 that a plane built the same way by several controllers has one set of Markdown files and one set of figures, so this file and its figures are included by both the granite book and the gabbro book. The mechanism is described once, controller-neutral. Everything that belongs to one controller (instance path, line citations into its core, alternative backends, measurements) is in the section "Per controller" and the two "Measured on" sections, each labelled with the controller it belongs to. No measurement of one controller is used for the other.
 
 Citations are `file:line`, read in the working tree of 2026-12-27 (commit `ae51a748f` plus the single axi4-plane change of that day). Paths are relative to `projects/components/mem-ctrl-ip/` unless they start with `rtl/` or `projects/`, in which case they are relative to the repository root. In this chapter a bare `:N` is a line of the core, `common-ip/rtl/fub/mc_bank_fifo_store.sv`; lines of the storage-plane are written out as `mc_store_bank_fifo.sv:N` (`common-ip/rtl/macro/mc_store_bank_fifo.sv`). `granite_core.sv` is `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` and `gabbro_core.sv` is `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`. Other chapters of the book are named by title, because their numbers differ between the two books.
 
-The common MAS also describes the store internals: `common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md`, section "`mc_bank_fifo_store`" and its subsection "`mc_bank_queue`", the section "`mc_bank_head_records`" of the same chapter, and `common-ip/docs/common_mas/ch01_package/01_mc_common_pkg.md`, section 1.3.1 "`mc_head_rec_t`".
+The head-record type `mc_head_rec_t` is described field by field in the family package chapter of the common MAS (`docs/common_mas/ch02_package/01_mc_common_pkg.md`).
 
 ## The record expanders
 
-### Figure 8.2: `mc_store_bank_fifo`: the two record expanders in front of the core
+### Figure SB.2: `mc_store_bank_fifo`: the two record expanders in front of the core
 
 ![mc_store_bank_fifo: the two record expanders in front of the core](../assets/graphviz/store_rec_expanders.png)
 
@@ -60,7 +60,7 @@ The common MAS also describes the store internals: `common-ip/docs/common_mas/ch
 
 The figure is the same for granite and gabbro. The top row is the record interface to the axi4-plane; the bar at the bottom is the edge to the scheduler plane, the DFI plane and the return ring. A write record enters the write record expander and a read record the read record expander. Each expander is a set of registers that holds one record and offers its DRAM bursts to the core one at a time. The W beats and the B do not pass through an expander: the beats go straight into the core and the B comes straight out of it (green). On the right, the read record expander asks the return ring in the axi4-plane for one ticket per burst; the ring's ready and ticket go to the core, which keeps the ticket in the burst's read slot.
 
-The registered boundaries in the figure are the expanders' registers (`r_w_*`, `r_r_*`) and, inside the core, everything Figures 8.1 and 8.3 to 8.5 show. The record interface itself is combinational out of the axi4-plane, so a record is registered once here before any of it reaches the core.
+The registered boundaries in the figure are the expanders' registers (`r_w_*`, `r_r_*`) and, inside the core, everything Figures SB.1 and SB.3 to SB.5 show. The record interface itself is combinational out of the axi4-plane, so a record is registered once here before any of it reaches the core.
 
 **What the storage-plane stores, stated plainly.**
 
@@ -91,7 +91,7 @@ A write record with `left` = 3, column C, `last` = 1, with the core ready every 
 | 2 | 2 | C + `COL_STRIDE` | 0 | Queue entry 2, the same bank and row | 0 |
 | 3 | 1 | C + 2 x `COL_STRIDE` | 1 | Queue entry 3; this one also takes the AW's B release entry | 1 (the next record may load) |
 
-: Table 8.23: One write record of three bursts becoming three queue entries
+: Table SB.23: One write record of three bursts becoming three queue entries
 
 With `last` = 0 on the record (the AW continues in another page, so another record follows) `aw_push_last_i` stays 0 on all three and the B entry is taken by the last burst of the AW's last record. Bank, row, id and QoS are the record's and do not change between its bursts. If the core's AW hold is not free in a cycle, the expander holds the same burst until it is.
 
@@ -117,7 +117,7 @@ A read record with `left` = 3, column C, `skip` = s, `keep` = k, `rlast` = 1, wi
 | 2 | 2 | C + `COL_STRIDE` | 0 | B - 1 | 0 | 0 to B - 1 (all) |
 | 3 | 1 | C + 2 x `COL_STRIDE` | 0 | k | 1 | 0 to k; RLAST on beat k |
 
-: Table 8.24: One read record of three bursts becoming three ring allocations and three queue entries
+: Table SB.24: One read record of three bursts becoming three ring allocations and three queue entries
 
 With `rlast` = 0 (the AR continues in another record) `rd_alloc_last_o` stays 0 on all three. A record of one burst is both first and last: its one allocation carries `skip` = s and `keep` = k. At one AXI beat per DRAM burst (gabbro, and granite's board build) `skip` and `keep` are both 0 and every burst returns its one beat. Each of the three pushes takes one read slot and one entry in the bank's read queue, with its ticket in the slot.
 
@@ -146,7 +146,7 @@ With `rlast` = 0 (the AR continues in another record) `rd_alloc_last_o` stays 0 
 | `POP_REG` | 0 | Core: pops one cycle late from a register | `:60` |
 | `CAM_LOOKUP` | `'0` | Passed to the core, where it must be 0 | `:61` |
 
-: Table 8.21: `mc_store_bank_fifo` parameters and their module defaults (lines of `mc_store_bank_fifo.sv`). The values granite and gabbro pass are in Table 8.1
+: Table SB.21: `mc_store_bank_fifo` parameters and their module defaults (lines of `mc_store_bank_fifo.sv`). The values granite and gabbro pass are in Table SB.1
 
 Every parameter but `COL_STRIDE` is passed to the core under the same name (`mc_store_bank_fifo.sv:244-264`). The core's `MERGE_EN` is not a parameter of the storage-plane; it is tied to 0 (`mc_store_bank_fifo.sv:250`).
 
@@ -172,23 +172,23 @@ Every parameter but `COL_STRIDE` is passed to the core under the same name (`mc_
 | | `rd_issue_valid_i`, `rd_issue_slot_i`, `rd_issue_ready_o` | in, in, out | 1, `PTRW`, 1 | Read issue of one burst |
 | | `wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i` | in | 1, 1, `BKW`, 1 | The pick's column candidate; inert with combining tied off |
 | | `bank_row_active_i`, `bank_open_row_i` | in | `NUM_BANKS`, `NUM_BANKS` x `ROW_WIDTH` | Row image |
-| | `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | out | `mc_head_rec_t` x `NUM_BANKS` | Head records (Table 8.7) |
+| | `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | out | `mc_head_rec_t` x `NUM_BANKS` | Head records (Table SB.7) |
 | | `wr_sch_row_o`, `rd_sch_row_o` | out | `NUM_ENTRIES` x `ROW_WIDTH` | Row by slot |
 | | `wr_sch_col_o`, `rd_sch_col_o` | out | `NUM_ENTRIES` x `COL_WIDTH` | Column by slot |
 | **Write data to the DFI plane** (`:133-137`) | `wr_cm_rd_valid_o`, `wr_cm_rd_ready_i` | out, in | 1 | Write-data stream handshake |
 | | `wr_cm_rd_data_o`, `wr_cm_rd_strb_o`, `wr_cm_rd_last_o` | out | `DW`, `SW`, 1 | Beat, strobes, last beat of the burst |
 | **Observability** (`:142-145`) | `ev_aw_stall_o` | out | 1 | A write burst waits for the core: `r_w_vld && !aw_push_ready` (`:345`) |
 | | `ev_ar_stall_o` | out | 1 | A read burst waits for the core (`:346`) |
-| | `age_evt_o` | out | `mc_age_evt_t` | Table 8.6 |
+| | `age_evt_o` | out | `mc_age_evt_t` | Table SB.6 |
 | | `busy_o` | out | 1 | The core's busy OR either expander holding a record (`:347`) |
 
-: Table 8.22: `mc_store_bank_fifo` ports (lines of `mc_store_bank_fifo.sv`): the record interface on top, the scheduler contract and the data to the DFI plane below
+: Table SB.22: `mc_store_bank_fifo` ports (lines of `mc_store_bank_fifo.sv`): the record interface on top, the scheduler contract and the data to the DFI plane below
 
 The scheduler contract, the write-data stream and `age_evt_o` are the core's ports wired straight through (`mc_store_bank_fifo.sv:310-342`). The storage-plane has no `rd_alloc_mlast` port; both cores tie the axi4-plane's `rd_alloc_mlast_i` to 0 and leave its `ar_rec_mlast_o` open (`granite_core.sv:572`, `:579`; `gabbro_core.sv:666`, `:673`).
 
 ## Parameters as both controllers set them
 
-Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:707-727`; `granite_core.sv:615-635`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table 8.1 are the same in both controllers; the per-controller sources are in Table 8.13.
+Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:707-727`; `granite_core.sv:615-635`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers; the per-controller sources are in Table SB.13.
 
 | Parameter | Value (both) | Meaning |
 |---|---|---|
@@ -199,7 +199,7 @@ Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass
 | `BANK_CAP_MIXED` | 6 | Per-bank cap while the other direction holds entries |
 | `HAS_AGE` | 1 | Pool age: oldest first across the 16 bank queues, read by the pick as its tie-break (memory-controllers MC-058; the Micro Architect, 2026-12-25 for granite, ported to gabbro 2026-12-26) |
 | `MERGE_EN` (core only) | 0 | Not a parameter of the storage-plane: it ties the core's `MERGE_EN` to 0 (`mc_store_bank_fifo.sv:250`). Combining and snarf are tied off by the storage-plane |
-| `COL_STRIDE` | `REC_COL_STRIDE` | Column step from one DRAM burst of a record to the next; read by the expanders only (Table 8.13) |
+| `COL_STRIDE` | `REC_COL_STRIDE` | Column step from one DRAM burst of a record to the next; read by the expanders only (Table SB.13) |
 | `AXI_ID_WIDTH` | `IW` = 8 | ID width |
 | `NUM_RANKS` / `NUM_BANKS` | 1 / 8 | Rank and bank count; 8 write queues and 8 read queues |
 | `COL_WIDTH` | 10 | Column field width |
@@ -208,9 +208,9 @@ Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass
 | `AR_DIRECT` | 1 | A read burst that can be placed at once skips the AR hold |
 | `POP_REG` | 0 | Pops are live, not one cycle late from a register |
 | `CAM_LOOKUP` | `'0` (default, not passed) | Must be 0 (`g_bad_cam_lookup`, `:497-499`) |
-| `ROW_WIDTH`, `AXI_DATA_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` | follow the device and the build | Table 8.13 |
+| `ROW_WIDTH`, `AXI_DATA_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` | follow the device and the build | Table SB.13 |
 
-: Table 8.1: `u_fifo_store` parameters as the two cores pass them, the values common to granite and gabbro
+: Table SB.1: `u_fifo_store` parameters as the two cores pass them, the values common to granite and gabbro
 
 The four parameters in the last row set widths and the size of the write-beat RAM. They do not change which blocks exist or how they connect, with one exception stated here so it is not missed: at `AXI_BEATS_PER_BURST` = 1 (gabbro, and granite's board build) a write slot holds one beat and the slot's last beat is its only beat; at 4 (granite_core's own default) a slot holds four.
 
@@ -219,7 +219,7 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 | Localparam | Expression | Value |
 |---|---|---|
 | `PTRW` | `$clog2(NUM_ENTRIES)` | 4 |
-| `RTW` | `$clog2(RD_RET_DEPTH)` | 5 at `RD_RET_DEPTH` 32, 6 at 64 (Table 8.13) |
+| `RTW` | `$clog2(RD_RET_DEPTH)` | 5 at `RD_RET_DEPTH` 32, 6 at 64 (Table SB.13) |
 | `BCW` | `$clog2(AXI_BEATS_PER_BURST)`, at least 1 | 1 at 1 beat per burst, 2 at 4 |
 | `DQ_DEPTH` | `NUM_ENTRIES` | 16 |
 | `QD` | `NUM_ENTRIES` when `BANK_FIFO_DEPTH` is 0 | 16 |
@@ -231,11 +231,11 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 | `BQ_DEPTH` | `4 * NUM_ENTRIES` | 64 |
 | `AGEW` | `$clog2(2 * NUM_ENTRIES)` | 5 (ages 0..31) |
 
-: Table 8.2: Derived sizes of the core `u_store`
+: Table SB.2: Derived sizes of the core `u_store`
 
 ## Child hierarchy
 
-`mc_store_bank_fifo` (`g_fifo_store.u_fifo_store`) has one child, the core `u_store` (`mc_store_bank_fifo.sv:244-343`); the two expanders are registers and logic in its body (`mc_store_bank_fifo.sv:153-237`). The core `mc_bank_fifo_store` has two module types as children; the rest is logic in the module body. Paths in Table 8.3 are under `g_fifo_store.u_fifo_store.u_store`.
+`mc_store_bank_fifo` (`g_fifo_store.u_fifo_store`) has one child, the core `u_store` (`mc_store_bank_fifo.sv:244-343`); the two expanders are registers and logic in its body (`mc_store_bank_fifo.sv:153-237`). The core `mc_bank_fifo_store` has two module types as children; the rest is logic in the module body. Paths in Table SB.3 are under `g_fifo_store.u_fifo_store.u_store`.
 
 | Instance or block | Module / kind | Condition | Built | Lines |
 |---|---|---|---|---|
@@ -245,7 +245,7 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 | Pool age: the youngest register `r_young`, the pushed age `w_new_age`, the retirement strobe register `r_age_dec` | registers and logic | always (inert at `HAS_AGE` 0) | Yes | `:1268-1316` |
 | `g_pop_live` / `g_pop_reg` | logic: the logical queue view | `POP_REG` | `g_pop_live` | `:1439-1503` |
 | Wait counters `r_wq_wait`, `r_rq_wait`; `g_aged[0..7]` | registers and logic: aged-head compares against `age_thresh` | always generated | Yes | `:1515-1538` |
-| Event registers: pool age `r_ev_wpop`, `r_ev_rpop`, `r_ev_wthr`, `r_ev_rthr`, `r_ev_wh2`, `r_ev_rh2`; queue depth `r_ev_wqd`, `r_ev_rqd`, `r_ev_wpd`, `r_ev_rpd`, `r_ev_wpush`, `r_ev_rpush` | streaming registers (reload every cycle) and the decode of `age_evt_o` | always written; kept only where `age_evt_o` is read | Only in a build with the core's performance-counter parameter at 1 (Table 8.13); at the default 0 nothing reads `age_evt_o`, so synthesis removes them | `:1540-1617` |
+| Event registers: pool age `r_ev_wpop`, `r_ev_rpop`, `r_ev_wthr`, `r_ev_rthr`, `r_ev_wh2`, `r_ev_rh2`; queue depth `r_ev_wqd`, `r_ev_rqd`, `r_ev_wpd`, `r_ev_rpd`, `r_ev_wpush`, `r_ev_rpush` | streaming registers (reload every cycle) and the decode of `age_evt_o` | always written; kept only where `age_evt_o` is read | Only in a build with the core's performance-counter parameter at 1 (Table SB.13); at the default 0 nothing reads `age_evt_o`, so synthesis removes them | `:1540-1617` |
 | `g_bad_cam_lookup` | elaboration check | `CAM_LOOKUP != 0` | No (cannot fire) | `:497-499` |
 | AW and AR admission holds | registers | always | Yes | `:662-774`, `:1116-1209` |
 | Write slots, read slots | register arrays | always | Yes | `:552-571`, `:1091-1102` |
@@ -258,11 +258,11 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 | Head-record formation and output registers | logic and registers | always | Yes | `:1619-1766` |
 | Pick-candidate resolution | logic | always | Feeds only the merge search, so inert | `:1736-1775` |
 
-: Table 8.3: Everything inside the core `mc_bank_fifo_store` (`u_store`) as granite and gabbro build it
+: Table SB.3: Everything inside the core `mc_bank_fifo_store` (`u_store`) as granite and gabbro build it
 
 ### `gaxi_age_fifo_sync` (16 instances)
 
-#### Figure 8.3: One bank queue: gaxi_age_fifo_sync with an age beside every entry
+#### Figure SB.3: One bank queue: gaxi_age_fifo_sync with an age beside every entry
 
 ![One bank queue: gaxi_age_fifo_sync with an age beside every entry](../assets/graphviz/store_age_fifo.png)
 
@@ -276,13 +276,13 @@ Everything the store reads leaves through the read muxes at the bottom, and none
 
 ## How the store works
 
-### Figure 8.4: The store's write path: admission, write beats, commit and drain, B release
+### Figure SB.4: The store's write path: admission, write beats, commit and drain, B release
 
 ![The store's write path: admission, write beats, commit and drain, B release](../assets/graphviz/store_wr_data_path.png)
 
 **Source:** [store_wr_data_path.dot](../assets/graphviz/store_wr_data_path.dot)
 
-The figure is the same for granite and gabbro and covers the next four sections. The figure starts at the core's push ports, below the write record expander of Figure 8.2. The burst descriptor comes down the middle: into the one-entry AW hold, and from there, at admission, into a write slot, the fill-order FIFO, the bank write queue of its bank (Figure 8.1) and, for the last DRAM burst of an AW, the B release queue. The write beats come down the left: the fill-order FIFO names the slot each beat belongs to and the beat is written into the write-beat RAM.
+The figure is the same for granite and gabbro and covers the next four sections. The figure starts at the core's push ports, below the write record expander of Figure SB.2. The burst descriptor comes down the middle: into the one-entry AW hold, and from there, at admission, into a write slot, the fill-order FIFO, the bank write queue of its bank (Figure SB.1) and, for the last DRAM burst of an AW, the B release queue. The write beats come down the left: the fill-order FIFO names the slot each beat belongs to and the beat is written into the write-beat RAM.
 
 The scheduler's commit enters top right and puts the committed slot into the drain queue. The drain fetch reads that slot's beats from the RAM one beat ahead and hands them to the 2-deep skid, which is the write-data stream to the DFI plane at the bottom bar. The green edge is the return: when the AW's last beat leaves the skid its B release entry is marked done, and Bs leave from the head of that queue to the axi4-plane.
 
@@ -299,13 +299,13 @@ Each direction of the core takes its push into a one-entry hold register first a
 
 A write is placed in the lowest free write slot (`:616-627`). Its tags (bank, row, column, id, last, B-queue position) are written once into reset-free arrays so they can map to RAM; valid, fill-done and beat count are reset flops (`:893-911`, `:970-982`).
 
-Write data arrives in AW order, in whole DRAM bursts: the axi4-plane pads a partial burst before it reaches the storage-plane, and the store never sees a partial burst or pads one (`mc_store_bank_fifo.sv:33`, `:80`). So the **fill-order FIFO** `r_fo` (16 entries, circular) names the slot the next W beat belongs to. `wd_ready_o` is high whenever that FIFO is non-empty (`:629-648`, `:745`, `:992-1002`). Each beat goes into **`r_mem`**, one `DW`-bit word per (slot, beat), `ram_style = "block"`, `NUM_ENTRIES * AXI_BEATS_PER_BURST` words (sizes per controller in Table 8.13). The strobes are a separate array `r_strb` beside the data RAM (`:573-579`, `:1076-1089`). The slot's fill-done bit is set by its last beat, which is the beat with `wd_last_i` or the beat that brings the slot's count to `AXI_BEATS_PER_BURST` - 1 (`:744`, `:1012-1021`).
+Write data arrives in AW order, in whole DRAM bursts: the axi4-plane pads a partial burst before it reaches the storage-plane, and the store never sees a partial burst or pads one (`mc_store_bank_fifo.sv:33`, `:80`). So the **fill-order FIFO** `r_fo` (16 entries, circular) names the slot the next W beat belongs to. `wd_ready_o` is high whenever that FIFO is non-empty (`:629-648`, `:745`, `:992-1002`). Each beat goes into **`r_mem`**, one `DW`-bit word per (slot, beat), `ram_style = "block"`, `NUM_ENTRIES * AXI_BEATS_PER_BURST` words (sizes per controller in Table SB.13). The strobes are a separate array `r_strb` beside the data RAM (`:573-579`, `:1076-1089`). The slot's fill-done bit is set by its last beat, which is the beat with `wd_last_i` or the beat that brings the slot's count to `AXI_BEATS_PER_BURST` - 1 (`:744`, `:1012-1021`).
 
 ### Commit, drain and the write-data stream
 
 A commit names the head of its bank queue; the store pops the queue whose live head equals the committed slot (`:864-881`). The slot goes into **`u_wr_drain_q`** in commit order. `wr_commit_ready_o` is that FIFO's ready AND a registered room flag `r_dq_room`, which keeps a compare out of the commit-to-pop path (memory-controllers MC-011, `:782-824`). `wr_commit_ready_now_o` is the same signal (`:795-796`).
 
-A fetch engine reads the drain queue's head slot from `r_mem` one beat ahead of the output; a 2-deep skid with a credit count holds the beats and their tags, so the stream runs at one beat per cycle across slot boundaries (`:826-861`, `:913-936`, `:1029-1044`). The slot is freed at its last fetch, not at its last drain beat (`:1046-1053`). The DFI plane takes the stream on `wr_cm_rd_*` (Table 8.13).
+A fetch engine reads the drain queue's head slot from `r_mem` one beat ahead of the output; a 2-deep skid with a credit count holds the beats and their tags, so the stream runs at one beat per cycle across slot boundaries (`:826-861`, `:913-936`, `:1029-1044`). The slot is freed at its last fetch, not at its last drain beat (`:1046-1053`). The DFI plane takes the stream on `wr_cm_rd_*` (Table SB.13).
 
 ### B release queue
 
@@ -313,13 +313,13 @@ Every AW owes one B and takes one entry in a 64-entry release queue: only the bu
 
 ### Read slots and issue
 
-#### Figure 8.5: The store's read path: admission, the read slot, the issue
+#### Figure SB.5: The store's read path: admission, the read slot, the issue
 
 ![The store's read path: admission, the read slot, the issue](../assets/graphviz/store_rd_path.png)
 
 **Source:** [store_rd_path.dot](../assets/graphviz/store_rd_path.dot)
 
-The figure is the same for granite and gabbro and starts at the core's push ports, below the read record expander of Figure 8.2. The burst descriptor, with the return-ring ticket the axi4-plane allocates in the same handshake, comes down the middle into the placement logic. With `AR_DIRECT` = 1 a burst that can be placed goes into its read slot and its bank read queue in the push cycle; only a burst that cannot be placed is parked in the one-entry AR hold on the left and placed from there. The scheduler's issue comes down the right: it names a slot, the slot's ticket is looked up and sent to the read return ring at the bottom bar, and the slot is freed. The only registers on the path are the AR hold and the slot table; the issue is combinational from the scheduler to the ring. The bank read queue's entries and their ages are in Figure 8.1.
+The figure is the same for granite and gabbro and starts at the core's push ports, below the read record expander of Figure SB.2. The burst descriptor, with the return-ring ticket the axi4-plane allocates in the same handshake, comes down the middle into the placement logic. With `AR_DIRECT` = 1 a burst that can be placed goes into its read slot and its bank read queue in the push cycle; only a burst that cannot be placed is parked in the one-entry AR hold on the left and placed from there. The scheduler's issue comes down the right: it names a slot, the slot's ticket is looked up and sent to the read return ring at the bottom bar, and the slot is freed. The only registers on the path are the AR hold and the slot table; the issue is combinational from the scheduler to the ring. The bank read queue's entries and their ages are in Figure SB.1.
 
 A read is placed in the lowest free read slot, with its ring ticket (`:1104-1114`, `:1222-1233`). An issue pops the bank queue whose live head is the issued slot, frees the slot, and forwards the slot's ticket to the ring: `rd_iss_valid_o = rd_issue_valid_i && rd_iss_ready_i`, `rd_iss_ticket_o = r_rd_ticket[rd_issue_slot_i]` (`:1186-1189`, `:1211-1219`, `:1248`). `rd_issue_ready_o` is the ring's issue-queue room, passed straight through (`:1187`).
 
@@ -339,13 +339,13 @@ Beside each queue the store keeps a registered occupancy and the row of the last
 
 **Where `r_young` and the youngest live age differ.** When the youngest entry retires while older entries remain, `r_young` stays above the youngest live age until retirements bring it down or the pool empties. An entry pushed in that window lands higher than youngest + 1. The order is kept: a new entry is still younger than every live one, so age 0 still means the oldest, and ties at 0 still round-robin (`:1287-1293`). This is the accepted cost of having no tree (the Micro Architect, 2026-12-25).
 
-**The aged head** (`:1515-1538`). A per-queue 8-bit saturating counter counts the cycles the head has sat at age 0, and clears on a pop or when the head is not at 0 (`:1528-1531`). With `SCHED_POLICY.age_thresh` non-zero, the head is aged once the count reaches `age_thresh` - 1; 0 turns the aged flag off (`w_aged_en`, `:1519`, `:1536-1537`). At the reset value 4 (both controllers) a head is aged after three cycles at age 0. The record carries `age_exceed` = aged AND at age 0 (Table 8.7).
+**The aged head** (`:1515-1538`). A per-queue 8-bit saturating counter counts the cycles the head has sat at age 0, and clears on a pop or when the head is not at 0 (`:1528-1531`). With `SCHED_POLICY.age_thresh` non-zero, the head is aged once the count reaches `age_thresh` - 1; 0 turns the aged flag off (`w_aged_en`, `:1519`, `:1536-1537`). At the reset value 4 (both controllers) a head is aged after three cycles at age 0. The record carries `age_exceed` = aged AND at age 0 (Table SB.7).
 
 **What the pick does with it.** BANK_PICK keeps the aged members of the selected class set when it has any and round-robins among them: the age is the tie-break inside a class, nothing more. Both controllers build the pick with `LANE_AGED = 0` and `PRE_COURTESY_AGED = 0` (`granite_core.sv:96`, `:101`, `:795-796`; `gabbro_core.sv:115-116`, `:1005-1006`), so the row lane and the precharge courtesy ignore it (the scheduler chapter of this book).
 
-### Figure 8.1, part by part
+### Figure SB.1, part by part
 
-Figure 8.1 is at the head of this chapter. This section walks through it.
+Figure SB.1 is at the head of this chapter. This section walks through it.
 
 Top of each side: an admitted write or read does two things in the same cycle. It **writes a slot** in its direction's slot table (the lowest free slot), and it **pushes a queue entry** that names that slot into the bank queue of its bank.
 
@@ -364,7 +364,7 @@ Top of each side: an admitted write or read does two things in the same cycle. I
 | `r_rd_ticket` | `RTW` | - | Yes | Sent to the return ring at issue (`rd_iss_ticket_o`) |
 | `r_wr_cmt`, `r_wr_mgv`, `r_wr_mgfill`, `r_wr_yng` | 1 each | Yes | - | Combining state; inert at `MERGE_EN` 0 (`:561-571`) |
 
-: Table 8.4: What an admitted write or read stores in its slot
+: Table SB.4: What an admitted write or read stores in its slot
 
 **What an admit pushes: the queue entry.** The FIFO's `wr_data` is `{same-row bit, slot}`, `QDW` = 5 bits, and its `wr_data_age` is the pushed age, `AGEW` = 5 bits, so each queue position holds 10 bits (`:517-518`, `:1338-1341`, `:1362-1365`).
 
@@ -374,11 +374,11 @@ Top of each side: an admitted write or read does two things in the same cycle. I
 | Same-row bit | 1 | `w_wq_sp_new` / `w_rq_sp_new` | The queue was not empty and this entry's row equals the row of the entry pushed before it (`:888`, `:1220`) |
 | Slot | 4 (`PTRW`) | `w_wr_free_slot` / `w_rd_free_slot` | Index into that direction's slot table |
 
-: Table 8.5: The queue entry pushed into a bank FIFO (10 bits per position)
+: Table SB.5: The queue entry pushed into a bank FIFO (10 bits per position)
 
 The entry carries no bank (the queue is the bank), no row, column or id (they stay in the slot table) and no direction (each direction has its own eight queues).
 
-**Out of the FIFO.** Each FIFO reads out its head and the two entries behind it (`PEEK` = 2). The head is the bank's first record and the first peek is its second record (head2); the second peek is read only to say what is behind head2. With each of them comes its age-0 flag. The aged-head counter (`r_wq_wait`, `r_rq_wait`) counts the cycles the head's flag has been up and compares against the CSR `SCHED_POLICY.age_thresh`. The head-record registers reload every cycle from the FIFO heads, the slot tables (the head slot's row for `hit`, and `r_wr_fdone` for a write) and the aged flags. Table 8.7 gives every field of the record.
+**Out of the FIFO.** Each FIFO reads out its head and the two entries behind it (`PEEK` = 2). The head is the bank's first record and the first peek is its second record (head2); the second peek is read only to say what is behind head2. With each of them comes its age-0 flag. The aged-head counter (`r_wq_wait`, `r_rq_wait`) counts the cycles the head's flag has been up and compares against the CSR `SCHED_POLICY.age_thresh`. The head-record registers reload every cycle from the FIFO heads, the slot tables (the head slot's row for `hit`, and `r_wr_fdone` for a write) and the aged flags. Table SB.7 gives every field of the record.
 
 **The middle column.** The pick's fire (a write commit or a read issue) pops the one queue whose head it names in the same cycle, and is registered into `r_age_dec`; one cycle later `age_dec` steps every age in all sixteen FIFOs and steps `r_young` when nothing is pushed. The pushed age comes from `r_young` and goes to both sides.
 
@@ -397,7 +397,7 @@ The store registers, every cycle, what the performance counters need and decodes
 | `wq_push`, `rq_push` | 1 each | A write / read record entered a bank queue | `:1593-1594`, `:1610`, `:1612` |
 | `wq_push_depth`, `rq_push_depth` | 6 each | How many entries that queue already held | `:1591-1592`, `:1611`, `:1613` |
 
-: Table 8.6: `mc_age_evt_t` as `mc_bank_fifo_store` drives it
+: Table SB.6: `mc_age_evt_t` as `mc_bank_fifo_store` drives it
 
 Every field is one register behind the store's own cycle. The pool-age fields are forced to 0 at `HAS_AGE` 0; the queue-depth fields come from the occupancy counts `r_wq_cnt` / `r_rq_cnt` and are live with or without the age column (`:1554-1558`, `:1589-1600`). The performance counters chapter of this book describes the counters that read them.
 
@@ -405,7 +405,7 @@ Every field is one register behind the store's own cycle. The pool-age fields ar
 
 The storage-plane ties combining and snarf off: `MERGE_EN` is 0 and every snarf input is 0, with the snarf and merge outputs left unconnected (`mc_store_bank_fifo.sv:250`, `:275`, `:285-296`, `:338-341`). What that leaves in the core:
 
-- **Combining.** With `MERGE_EN = 0` every merge match term is 0 (`:698-699`, `:1160`), so no write merges, `ar_merge_o` is 0, and the merge counters hold 0 (`:1172-1184`). The pick-candidate inputs `wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i` feed only the merge searches (`:735`, `:1161`), so they change nothing. The registered compares of the held AW against the write slots (`r_awh_am`, `r_awh_ie`, `:713-726`, `:766-774`) feed only the merge match as well. The core's two counter outputs are unconnected; each controller core drives its own `stat_wr_merge_o` and `stat_rd_merge_o` to 0 (Table 8.13), so the CSR fields `STORE_STATS_MERGE` and `STORE_STATS_RD_MERGE` read 0 (Table 8.11).
+- **Combining.** With `MERGE_EN = 0` every merge match term is 0 (`:698-699`, `:1160`), so no write merges, `ar_merge_o` is 0, and the merge counters hold 0 (`:1172-1184`). The pick-candidate inputs `wr_commit_cand_i`, `rd_issue_cand_i`, `cand_bank_i`, `cand_second_i` feed only the merge searches (`:735`, `:1161`), so they change nothing. The registered compares of the held AW against the write slots (`r_awh_am`, `r_awh_ie`, `:713-726`, `:766-774`) feed only the merge match as well. The core's two counter outputs are unconnected; each controller core drives its own `stat_wr_merge_o` and `stat_rd_merge_o` to 0 (Table SB.13), so the CSR fields `STORE_STATS_MERGE` and `STORE_STATS_RD_MERGE` read 0 (Table SB.11).
 - **Snarf.** The core ties `snarf_hit_o` and `snarf_rd_*` to 0 and does not read the snarf probe inputs (`:1780-1783`, `:1805-1808`).
 
 ## The head-record contract: `mc_head_rec_t`
@@ -427,11 +427,11 @@ In the table, "position 0" is the FIFO head, "position 1" the first peek and "po
 | `more2` | 1 | ... and after the one behind that (`:182`, `:188`) | Constant 0 | Constant 0 |
 | `gsoon` | 1 | A gated read whose gate opens soon (`:183-184`, `:189`) | Constant 0 | Constant 0 |
 
-: Table 8.7: `mc_head_rec_t`, 17 bits: how `mc_bank_fifo_store` forms each field for the head and for head2
+: Table SB.7: `mc_head_rec_t`, 17 bits: how `mc_bank_fifo_store` forms each field for the head and for head2
 
 The four last fields are extension bits of other storage backends; the package says they are constant 0 in every other build and pruned (`mc_common_pkg.sv:167-169`). With `HEAD2_EN` 0 the whole head2 record would be `'0` (`:1511`, `:1545`); both controllers build it.
 
-The row image `bank_row_active_i` / `bank_open_row_i` comes from the scheduler's bank timers, rank 0 (Table 8.13). Details that matter to the pick:
+The row image `bank_row_active_i` / `bank_open_row_i` comes from the scheduler's bank timers, rank 0 (Table SB.13). Details that matter to the pick:
 
 - A write record is masked in the very cycle a merge into it is admitted, so a commit can never take a write whose merged beats have not landed (`:1657-1675`). Inert with `MERGE_EN = 0`.
 - With `HEAD_BYPASS = 1`, a read placed into an empty bank queue becomes that bank's read head in the same cycle, registered at the edge the queue takes it: `vld = 1`, `slot` = the free slot it takes, `behind_empty = 1`, `hit` from the incoming row (`:1723-1730`). That bypassed record has `age_exceed = 0` and `behind_same_row = 0` for its first cycle whatever its age: the record is rebuilt from `'0` (`:1725`).
@@ -454,7 +454,7 @@ The records carry no row or column. The pick reads the command payload by slot f
 | Issue accepted (`rd_issue_ready_o`) | the ring's issue queue has room | `:1187` |
 | B released (`wr_done_valid_o`) | the B queue head is done; leaves when the axi4-plane is ready (`wr_done_ready_i`) | `:1794-1796` |
 
-: Table 8.8: When the core `u_store` accepts and releases
+: Table SB.8: When the core `u_store` accepts and releases
 
 A write burst blocked at admission holds the AW hold, so `aw_push_ready_o` drops, the write record expander keeps its record, `aw_rec_ready_o` drops (`mc_store_bank_fifo.sv:165`) and the back-pressure reaches the axi4-plane. W beats are not accepted ahead of their burst's admission (`wd_ready_o` is low while the fill-order FIFO is empty), so they wait in the axi4-plane. A read burst blocked at placement holds the AR hold and the read record expander the same way (`mc_store_bank_fifo.sv:204`). There is no cap per bank below the pool depth: `BANK_FIFO_DEPTH = 0` (a cap of 4 was measured at -23 percent on eight threads, `:90-95`; a granite-era measurement).
 
@@ -494,19 +494,19 @@ The pool is 16 slots per direction, and with `BANK_FIFO_DEPTH = 0` one bank queu
 | `wr_done_valid_o`, `wr_done_id_o` | From the B queue registers | `:1794-1795` |
 | `ar_merge_o`, `ar_merge_ticket_o` | Combinational from `ar_push_*`; 0 at `MERGE_EN` 0; unconnected in the storage-plane | `:1172-1173` |
 | `stat_wr_merge_o`, `stat_rd_merge_o` | Registered counters; 0 at `MERGE_EN` 0; unconnected in the storage-plane | `:1176-1184` |
-| `age_evt_o` | Decoded from the event registers (Table 8.6), one cycle late; feeds only `mc_age_perf_counters` | `:313-318`, `:1603-1617` |
+| `age_evt_o` | Decoded from the event registers (Table SB.6), one cycle late; feeds only `mc_age_perf_counters` | `:313-318`, `:1603-1617` |
 | `snarf_hit_o`, `snarf_rd_*` | Constant 0; unconnected in the storage-plane | `:1780-1783` |
 | `busy_o` | Combinational OR of state. The storage-plane ORs it with the two expanders' valid flops for its own `busy_o` (`mc_store_bank_fifo.sv:347`), which both cores leave open | `:1798-1803` |
 
-: Table 8.9: Outputs of the core `u_store`. Every one that is connected passes through the storage-plane unchanged (`mc_store_bank_fifo.sv:265-343`); the storage-plane's own outputs are in Table 8.22
+: Table SB.9: Outputs of the core `u_store`. Every one that is connected passes through the storage-plane unchanged (`mc_store_bank_fifo.sv:265-343`); the storage-plane's own outputs are in Table SB.22
 
 ## Ports between the storage-plane and the scheduler
 
-These ports are the core's; the storage-plane wires each of them straight through (`mc_store_bank_fifo.sv:310-331`). The full port list of the storage-plane is Table 8.22.
+These ports are the core's; the storage-plane wires each of them straight through (`mc_store_bank_fifo.sv:310-331`). The full port list of the storage-plane is Table SB.22.
 
 | Group | Direction | Signals | Notes |
 |---|---|---|---|
-| Head records | store to scheduler | `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | Table 8.7 |
+| Head records | store to scheduler | `wr_head_o`, `wr_head2_o`, `rd_head_o`, `rd_head2_o` | Table SB.7 |
 | Slot payload | store to scheduler | `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o` | Row and column by slot |
 | Write commit | scheduler to store | `wr_commit_valid_i`, `wr_commit_slot_i`; back `wr_commit_ready_o`, `wr_commit_ready_now_o` | Names a bank queue head |
 | Read issue | scheduler to store | `rd_issue_valid_i`, `rd_issue_slot_i`; back `rd_issue_ready_o` | Names a bank queue head |
@@ -514,9 +514,9 @@ These ports are the core's; the storage-plane wires each of them straight throug
 | Row image | scheduler to store | `bank_row_active_i`, `bank_open_row_i` | Rank 0 of the bank timers |
 | Age CSR | CSR to store | `sched_age_thresh_i` (`SCHED_POLICY.age_thresh`) | Aged-head threshold, reset 4; 0 turns the aged flag off |
 
-: Table 8.10: Signal groups between `u_fifo_store` and `u_sched_plane`
+: Table SB.10: Signal groups between `u_fifo_store` and `u_sched_plane`
 
-The per-entry N-wide vectors of the other pick core (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; each core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:698-710`, `gabbro_core.sv:790-802`). The write-data stream to the DFI plane is in Table 8.9 (`wr_cm_rd_*`). The port lines in each core are in Table 8.13.
+The per-entry N-wide vectors of the other pick core (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; each core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:698-710`, `gabbro_core.sv:790-802`). The write-data stream to the DFI plane is in Table SB.9 (`wr_cm_rd_*`). The port lines in each core are in Table SB.13.
 
 ## CSR fields that reach the store
 
@@ -528,7 +528,7 @@ The field names, offsets and reset values are the same in both controllers' regi
 | `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | 0x18C, 0x190 | 0 | from each core's `stat_wr_merge_o`, `stat_rd_merge_o`, which are constant 0 | Read-only combine counters; always 0, because the storage-plane builds no combining |
 | `PERF_QDEPTH_CFG.wr_thresh`, `.rd_thresh` | 0x374 | 8, 8 | `mc_age_perf_counters`, not the store | The queue depths under test; the store only exports the events |
 
-: Table 8.11: CSR fields and the store
+: Table SB.11: CSR fields and the store
 
 Sources: granite `perf-efficient-ip/granite-ddr2-lpddr2/regs/granite_csr.rdl:678-679` (`age_thresh`), `:933`, `:942` (the merge counters), `:1234-1238` (`PERF_QDEPTH_CFG`), wired at `granite_top_geared.sv:587`, `:410-411`; gabbro `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:513`, `:517`, `:603`, `:610`, `:914-916`, wired at `gabbro_top_geared.sv:726`, `:540-541`, `:819-820`.
 
@@ -541,9 +541,9 @@ Added 2026-12-27 at the Micro Architect's ruling: the store has a queue-count pa
 | 0 (default) | One per bank (8 on granite and gabbro) | granite, gabbro | The bank number is the queue number (`g_bankq`, `:344-359`) |
 | N, 1 to `NUM_BANKS` - 1 | N, each holding one bank at a time | No controller sets it yet; granite and gabbro pass it from their `STORE_QUEUES` parameter (default 0); the budget build (1 to 3) | A bank tag per queue (`g_tagq`, `:360-495`) |
 
-: Table 8.20: `NUM_QUEUES`
+: Table SB.20: `NUM_QUEUES`
 
-### Figure 8.6: The store with `NUM_QUEUES` above 0: a bank tag per queue binds banks to queues
+### Figure SB.6: The store with `NUM_QUEUES` above 0: a bank tag per queue binds banks to queues
 
 ![The store with NUM_QUEUES above 0: a bank tag per queue binds banks to queues](../assets/graphviz/store_queue_binding.png)
 
@@ -578,7 +578,7 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 | 0 (archived 2026-12-27) | `g_no_store` | none; was `mc_xddr2_entry_store` + two `mc_bank_head_records` | Elaboration error (`granite_core.sv:711-716`) | Elaboration error (`gabbro_core.sv:803-808`) |
 | 2, 3 (archived 2026-12-27) | none | were `mc_dir_fifo_store` and `mc_tagq_fifo_store` | Build backend 1 (`granite_core.sv:611`) | Build backend 1 (`gabbro_core.sv:702`) |
 
-: Table 8.12: Store backends each core can build
+: Table SB.12: Store backends each core can build
 
 `granite_top_geared` passes `STORE_BACKEND` through with default 1 (`granite_top_geared.sv:75`, `:554`), and the Nexys A7 rig overrides it only when `GRANITE_STORE_BACKEND` is defined (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:546-547`). `gabbro_top_geared` passes it through with default 1 (`gabbro_top_geared.sv:67`, `:673`), and the Genesys2 rig does not override it (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:668-687`).
 
@@ -615,7 +615,7 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 | Other readers of the head records | The scheduler only | Also the refresh controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`gabbro_core.sv:926-931`; the refresh control chapter), and the restart quiesce counters `r_wr_infl` / `r_rd_infl`, fed by the commit and issue handshakes (`gabbro_core.sv:837-840`; the scheduler chapter) |
 | Where the settings come from | Measured on granite (granite TASK-003, MC-058) | Carried from granite and not re-measured on DDR3 (`gabbro_pkg.sv:15-17`, `:55-59`); the pool age was ported on 2026-12-26 at the Micro Architect's request (`gabbro_core.sv:107-110`) |
 
-: Table 8.13: The store instance, per controller
+: Table SB.13: The store instance, per controller
 
 ### Archived: `STORE_BACKEND = 0` (both cores)
 
@@ -671,7 +671,7 @@ Each retirement is one of three cases, by the flags the pick reads in that cycle
 | `windows` | 9 | 172,032 | 43.0 % | 15.7 % | 41.3 % | 20.8 % | 30.2 % | 3 |
 | All | 285 | 31,047,672 | 38.0 % | 36.3 % | 25.7 % | 8.4 % | 15.6 % | 5 |
 
-: Table 8.14: granite: retirements by age case, per char profile (percent of retirements; the cycle column is a percent of the cycles with any head at age 0)
+: Table SB.14: granite: retirements by age case, per char profile (percent of retirements; the cycle column is a percent of the cycles with any head at age 0)
 
 "Ties at age 0" is the part of the at-age-0 retirements that had a second head at age 0 beside them, so the pick's rotation chose.
 
@@ -679,7 +679,7 @@ Each retirement is one of three cases, by the flags the pick reads in that cycle
 |---|---|---|---|---|---|
 | Cells (of 285) | 115 | 44 | 87 | 28 | 11 |
 
-: Table 8.15: granite: cells by the most queue heads ever at age 0 together
+: Table SB.15: granite: cells by the most queue heads ever at age 0 together
 
 **The second record (head2).** The FIFO exposes each queue's head and the record behind it, and the pick reads both. Inside one queue the ages rise from head to tail, so a second record at age 0 means two entries of the same queue are aged.
 
@@ -695,7 +695,7 @@ Each retirement is one of three cases, by the flags the pick reads in that cycle
 | `concurrent` | 8 of 8 | 31.7 % | 89.6 % |
 | All | 206 of 285 | 4.0 % | 9.9 % |
 
-: Table 8.16: granite: the second record at age 0, per char profile
+: Table SB.16: granite: the second record at age 0, per char profile
 
 In the three profiles closest to mixed traffic (`concurrent`, `multigen`, `windows`) a second record is aged in 80 to 90 % of the cycles that have any aged head. The overall 9.9 % is low only because the single-stream profiles carry most of the retirements.
 
@@ -728,7 +728,7 @@ Not measured on gabbro:
 - An ages-on against ages-off comparison in simulation or on the board (the 56.52 -> 54.51 cycle mean read latency figure is granite's).
 - Whether the same-cycle form of the retirement strobe would close timing on the Genesys2 build.
 - `SCHED_POLICY.age_thresh` values other than the reset 4.
-- The breakdown of retirements by age case (the equivalent of Tables 8.14 to 8.16). The counters are recorded per window in the board CSVs named above; the analysis has not been written up for gabbro.
+- The breakdown of retirements by age case (the equivalent of Tables SB.14 to SB.16). The counters are recorded per window in the board CSVs named above; the analysis has not been written up for gabbro.
 - ASAP7 area for gabbro with the age column.
 - What a queue shallower than 16 costs.
 
@@ -749,7 +749,7 @@ Ring as built (`..._gate_col_2026-12-26.csv`, the `_ids` configurations) against
 | close page | 452.9 | 452.9 | 468.3 | 471.4 | 32.5 | 27.4 | 496.5 | 496.5 |
 | open page | 452.9 | 452.9 | 468.3 | 471.4 | 32.5 | 27.4 | 496.5 | 496.5 |
 
-: Table 8.17: Model: the return ring against the ring removed, per preset
+: Table SB.17: Model: the return ring against the ring removed, per preset
 
 On the defaults, close-page and open-page presets no cell loses more than 2 percent of read bandwidth and one gains (`col_ilv_s4_bl8`, 490.8 to 579.0). On the bank-interleave preset eleven cells lose more than 2 percent and two gain:
 
@@ -769,7 +769,7 @@ On the defaults, close-page and open-page presets no cell loses more than 2 perc
 | `mixed_bl8` | 181.3 | 300.6 |
 | `mixed_bl8_t8` | 186.6 | 196.6 |
 
-: Table 8.18: Model: bank-interleave cells that move more than 2 percent
+: Table SB.18: Model: bank-interleave cells that move more than 2 percent
 
 Why these lose: every generator in the suite uses one AXI id, and on the bank-interleave map consecutive reads of that id land in different banks. The ring let their columns go in any order; the gate holds them to AR order across the banks.
 
@@ -780,9 +780,9 @@ Forms of the gate tried, same suite, mean read MB/s on defaults and on bank inte
 | Gated heads always request | 418.0 | 388.1 | `col_major_interleaved_bl4` 570.7 to 230.0 |
 | Request with at most one older read | 454.0 | 314.2 | |
 | Request with at most two older reads, no front test | 466.3 | 409.9 | bank-interleave `mixed_bl16` 187.4 to 10.1 |
-| At most two, front at its column (the form in Tables 8.17 and 8.18) | 466.3 | 439.5 | |
+| At most two, front at its column (the form in Tables SB.17 and SB.18) | 466.3 | 439.5 | |
 
-: Table 8.19: Model: forms of the gate
+: Table SB.19: Model: forms of the gate
 
 ### Why the ring is kept
 
@@ -805,5 +805,5 @@ On the bank-interleave map consecutive reads of an id land in different banks, a
 13. **granite_core comment on backend 1.** `granite_core.sv:611` selects the FIFO store for any non-zero `STORE_BACKEND`, while the `$error` text at `:613` speaks only of the value 1 (the parameter comment at `:52-63` says 2 and 3 build backend 1); `gabbro_core.sv:702` does the same for any non-zero value.
 14. **Comments that still name the blocks in front of the core before 2026-12-27.** The core's header describes the admission hold in terms of the intake's meta FIFOs (`:97-109`) and the B queue comment speaks of "chopped" host bursts (`:1787-1792`). Neither changes behaviour.
 15. **The write record's `skip`, `keep` and `first` are not read by this storage-plane** (`mc_store_bank_fifo.sv:349`). The axi4-plane pads every write burst to a whole burst before it arrives, so the storage-plane needs no write window. Recorded so the unused fields are not taken for a missing connection.
-16. **`aw_push_qos_i` / `ar_push_qos_i`.** The expanders carry the record's QoS to the core (`mc_store_bank_fifo.sv:274`, `:303`). The core does not read either (they are in its unused list, `:1807-1808`), and the head record carries no QoS field (Table 8.7): QoS does not order anything in this storage-plane.
-17. **One burst per cycle from an expander is an upper bound, not a measurement.** An expander offers its next burst in the cycle after the previous one is taken (`mc_store_bank_fifo.sv:164`, `:182-185`); whether the core's hold takes one every cycle depends on the admission of the burst in front (Table 8.8). No measurement of the push rate with the expanders exists for either controller; the "Measured on" sections were taken before the expanders, with the previous blocks pushing one burst at a time into the same core.
+16. **`aw_push_qos_i` / `ar_push_qos_i`.** The expanders carry the record's QoS to the core (`mc_store_bank_fifo.sv:274`, `:303`). The core does not read either (they are in its unused list, `:1807-1808`), and the head record carries no QoS field (Table SB.7): QoS does not order anything in this storage-plane.
+17. **One burst per cycle from an expander is an upper bound, not a measurement.** An expander offers its next burst in the cycle after the previous one is taken (`mc_store_bank_fifo.sv:164`, `:182-185`); whether the core's hold takes one every cycle depends on the admission of the burst in front (Table SB.8). No measurement of the push rate with the expanders exists for either controller; the "Measured on" sections were taken before the expanders, with the previous blocks pushing one burst at a time into the same core.

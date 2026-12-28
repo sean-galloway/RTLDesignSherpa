@@ -57,7 +57,7 @@ verification engineer reads before writing checkers.
 scoria is the DDR3 / LPDDR3 research controller of the family, in the role
 pumice plays for DDR2 / LPDDR2. Since the Phase-2 extraction almost every block
 it uses is owned by common-ip, and the common blocks' microarchitecture is
-owned by the family MAS (`common-ip/docs/common_mas/`). This book therefore
+owned by the family MAS (`docs/common_mas/`). This book therefore
 does three things:
 
 - states how scoria composes and configures the common planes, and what
@@ -92,7 +92,7 @@ does three things:
 | Hardware Architecture Specification | `../scoria_has/` | the architecture this book expands (HAS 0.13) |
 | design-requirements.md | `../design-requirements.md` | the delta analysis against JESD79-3F / JESD209-3C / DFI 3.1 |
 | PRD | `../../PRD.md` | product requirements |
-| common MAS | `common-ip/docs/common_mas/` | owns every common plane and leaf block |
+| common MAS | `docs/common_mas/` | owns every common plane and leaf block |
 | pumice MAS | `research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` | the structure this book follows; the DDR2 research controller |
 | gabbro product config | `perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md` | the DDR3 product on the same DDR3 blocks |
 | CSR reference | `../../regs/generated/docs/scoria_csr.md` | generated register documentation |

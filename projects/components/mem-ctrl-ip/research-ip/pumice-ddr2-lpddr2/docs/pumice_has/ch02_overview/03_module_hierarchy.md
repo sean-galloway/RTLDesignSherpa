@@ -99,9 +99,9 @@ path, write serializer and read aligner run on `dfi_clk`.
 |---|---|---|
 | `mc_axi4_rec_plane` | common-ip | AXI4 slave intakes, page split, address map, write and read record CAMs, burst-slot pool, read return FIFO, head records, optional aggregation CAM ([mc_record_store.md](../../../../../common-ip/docs/mc_record_store.md)) |
 | `mc_init_plane` | common-ip | `mc_xddr2_init_sequencer`, `mc_xddr2_mode_register`, DFI init handshake |
-| `mc_scheduler_plane` | common-ip | `mc_cmd_arb_bank` (with `mc_row_lane`), `mc_bank_timers`, `mc_global_timers`, `mc_sched_blk_mask`, `mc_cmd_release`; children `mc_xddr2_refresh_ctrl`, `mc_page_policy` ([common_mas ch04](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)) |
-| `mc_training_plane` | common-ip | `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`, two-slot arbiter, `mc_training_shell` ([common_mas ch05](../../../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md)) |
-| `mc_dfi_2p1_plane` | common-ip | datapath CDC, command formatter and pipeline, write serializer, read aligner ([common_mas ch07](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md)) |
+| `mc_scheduler_plane` | common-ip | `mc_cmd_arb_bank` (with `mc_row_lane`), `mc_bank_timers`, `mc_global_timers`, `mc_sched_blk_mask`, `mc_cmd_release`; children `mc_xddr2_refresh_ctrl`, `mc_page_policy` ([common_mas ch04](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md)) |
+| `mc_training_plane` | common-ip | `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`, two-slot arbiter, `mc_training_shell` ([common_mas ch05](../../../../../docs/shared_mas/ch_training_plane_shell/01_training_plane_shell.md)) |
+| `mc_dfi_2p1_plane` | common-ip | datapath CDC, command formatter and pipeline, write serializer, read aligner ([common_mas ch07](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md)) |
 | `mc_perf_counters` | common-ip | PERF_* event counters with snapshot shadows (MC-042) |
 | `mc_ocelus_plane` | common-ip | Ocelus monitor bus and its AXI4-Lite write master |
 | `pumice_core` | pumice | composes the planes above; parameter guards; restart-quiesce counters |
@@ -120,7 +120,7 @@ not an elaboration parameter. The memtype-dependent logic lives in:
 - **`mc_dfi_2p1_plane`**: its command formatter branches on memtype. DDR2
   drives ras/cas/we; LPDDR2 packs the 10-bit JESD209-2F CA-bus command (two
   edges) onto `dfi_address`
-  ([common_mas ch07](../../../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md)).
+  ([common_mas ch07](../../../../../docs/shared_mas/ch_dfi_2p1_plane/01_dfi_2p1_plane.md)).
 - **`mc_xddr2_init_sequencer`** (in `mc_init_plane`): runs the DDR2 or
   LPDDR2 JEDEC MR/init sequence.
 - **`mc_xddr2_mode_register`** (in `mc_init_plane`): the CL / CWL / BL / AL
@@ -156,7 +156,7 @@ common-IP campaign moved the shared logic into `common-ip`
 generation-specific children moved there too (`mc_xddr2_*`, `mc_lpddr2_*`,
 `mc_page_policy`) and the pumice wrappers were removed. See the family
 architecture in
-[common_has](../../../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md).
+[common_has](../../../../../docs/family_has/ch02_architecture/01_plane_stack.md).
 
 MC-043 (closed 2026-12-15) then replaced `mc_axi4_plane` and
 `mc_storage_plane` with the record store, `mc_axi4_rec_plane`, and retired

@@ -45,8 +45,8 @@ DIRECTORY that takes the compound form.
 | Directory | Codename | Controller scope | DFI | RTL prefix | Status |
 |---|---|---|---|---|---|
 | [`research-ip/pumice-ddr2-lpddr2/`](research-ip/pumice-ddr2-lpddr2/) | **pumice** | DDR2 + LPDDR2 unified | v2.1 | `pumice_*` | Built and board-validated on the Nexys A7 |
-| [`research-ip/scoria-ddr3-lpddr3/`](research-ip/scoria-ddr3-lpddr3/) | **scoria** | DDR3 + LPDDR3 unified | v3.1 | `scoria_*` | RTL complete, sim-verified; not board-validated |
-| [`research-ip/andesite-ddr4-lpddr4/`](research-ip/andesite-ddr4-lpddr4/) | **andesite** | DDR4 + LPDDR4 unified | v4.0 | `andesite_*` | Planned; structure only |
+| [`research-ip/scoria-ddr3-lpddr3/`](research-ip/scoria-ddr3-lpddr3/) | **scoria** | DDR3 + LPDDR3 unified | v3.1 | `scoria_*` | Built on the single axi4-plane and `mc_store_cam`; board-run on the Genesys2 at 100 MHz (2026-12-27) |
+| [`research-ip/andesite-ddr4-lpddr4/`](research-ip/andesite-ddr4-lpddr4/) | **andesite** | DDR4 + LPDDR4 unified | v4.0 | `andesite_*` | RTL on the single axi4-plane and `mc_store_cam`, sim-verified; no board run |
 | (planned) | basalt | DDR5 | | `basalt_*` | Not started |
 | (planned) | gabbro | DDR6 | | `gabbro_*` | Not started |
 
@@ -72,13 +72,13 @@ per controller inside it. The four DDR2 flavors set the names.
 - [`common-ip/`](common-ip/) holds every block the controllers share (AXI
   front end, store, scheduler, training, init, DFI, observability), one
   parameterized source per plane. Its MAS covers those shared blocks only.
-  Start at [the architecture](common-ip/docs/common_has/common_has_index.md).
+  Start at [the architecture](docs/family_has/family_has_index.md).
 - [`docs/`](docs/) holds the MAS for every controller: each book names
   every sub-block that controller builds, with its settings, and points
   into the common MAS for the block's internals.
 - A non-research controller is a configuration of the common stack, not a
   new RTL tree
-  ([common_has ch5.2](common-ip/docs/common_has/ch05_lineup/02_products_and_research.md)).
+  ([common_has ch5.2](docs/family_has/ch05_lineup/02_products_and_research.md)).
   granite (Nexys A7) and gabbro (Genesys2) are built and
   board-characterized; both run the per-bank FIFO store (`mc_axi4_plane` +
   `mc_bank_fifo_store`). Current granite figures (7,982 LUT / 5,715 FF at

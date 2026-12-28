@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_global_timers` (`common-ip/rtl/fub/mc_global_timers.sv`), built as `u_global_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1002-1008`). Its general description is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md); [ch02/19](19_global_timers.md) is this book's companion page for the same block. This chapter keeps the pumice provenance and measured history.
+> **Common-ip block.** The RTL is `mc_global_timers` (`common-ip/rtl/fub/mc_global_timers.sv`), built as `u_global_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:1002-1008`). Its general description is owned by [common_mas Chapter 4 — Scheduler Plane and Pick Machinery](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md); [ch02/19](19_global_timers.md) is this book's companion page for the same block. This chapter keeps the pumice provenance and measured history.
 
 # Global Timers (`mc_global_timers`)
 

@@ -6,7 +6,7 @@
 SHELL := /bin/bash
 REPO_ROOT ?= $(shell git rev-parse --show-toplevel)
 SV2V      ?= sv2v
-FUB_F           := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub
+FUB_F           := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/archive
 FLAT            := burst_split_flat.v
 FLAT_FILELIST   := $(FUB_F)/mc_wr_splitter.f $(FUB_F)/mc_wr_intake.f $(FUB_F)/mc_rd_intake.f
 include $(REPO_ROOT)/make/formal_flat.mk

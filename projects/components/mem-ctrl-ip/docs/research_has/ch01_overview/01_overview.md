@@ -134,7 +134,7 @@ storage and scheduling structure and differ in what surrounds it.
 
 The record store is the class architecture by ruling. It stays in
 common-ip "for pumice and all future research controllers"
-(`common-ip/docs/common_has/ch04_doctrine/01_new_doctrines.md:125-131`,
+(`docs/family_has/ch04_doctrine/01_new_doctrines.md`, doctrine 11,
 ruled 2026-12-21).
 
 Four rulings of the Micro Architect, all of 2026-12-27, fix what is built

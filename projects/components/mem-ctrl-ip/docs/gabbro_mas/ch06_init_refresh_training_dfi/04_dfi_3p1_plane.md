@@ -59,7 +59,7 @@ adds after it: the static ODT stage and the write-data offset stage. It lists
 what gabbro builds of the plane, every child down to the leaf FIFOs, the FIFO
 depths gabbro chooses, the phase and latency knobs, and the DFI pin list. How
 the shared plane works inside is in the common MAS
-([common MAS chapter 8, the DFI 3.1 plane](../../../common-ip/docs/common_mas/ch08_dfi_3p1_plane/01_mc_dfi_3p1_plane.md)).
+([common MAS, the DFI 3.1 plane](../../shared_mas/ch_dfi_3p1_plane/01_dfi_3p1_plane.md)).
 
 granite builds `mc_dfi_2p1_plane`. gabbro's plane reuses three of the same
 leaf blocks (the crossing `mc_dfi_cdc`, the write serializer and the read

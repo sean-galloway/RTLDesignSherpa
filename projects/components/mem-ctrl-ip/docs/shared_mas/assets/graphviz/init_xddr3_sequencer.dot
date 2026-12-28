@@ -1,0 +1,41 @@
+// mc_xddr3_init_sequencer (common-ip/rtl/fub/mc_xddr3_init_sequencer.sv).
+// Classes from the RTL:
+//   r_state / r_next / r_wait / r_restart_d -> FSM (19 named states).
+//   r_rstn_released, r_cke_on: latched pin state -> Registered; the pins are
+//     comb from the latches and memtype (dram_reset_n_o = !ddr3 || latch).
+//   always_comb per-state decode -> Combinational.
+//   dfi_init_start_o, init_busy_o, init_done_o flops -> Registered.
+digraph init_xddr3_sequencer {
+    graph [splines=ortho, nodesep=0.8, ranksep=1.2, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR3 / LPDDR3 init sequencer (mc_xddr3_init_sequencer, on mc_clk): state machine, RESET# and CKE pin latches, command decode, flopped status</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    cfg [label="CSR values (levels)\nwaits: t_init, t_xpr, t_mrd, t_dll, t_zqinit\nMR0..MR3, memtype", style="rounded,filled", fillcolor="#E2EFDA"];
+    rst [label="init_restart_i (level, edge detected here)\nquiesce_done_i, restart_quiesce_en_i", style="rounded,filled", fillcolor="#E2EFDA"];
+    phy [label="dfi_init_complete_i\n(from the DFI plane)", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; cfg; rst; phy; }
+    cfg -> rst -> phy [style=invis];
+
+    fsm [label="Init state machine\nr_state (19 states), resume state r_next, countdown r_wait,\nrestart edge detect r_restart_d\ncommand state: 1 cycle, then S_WAIT until r_wait = 0",
+         style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    pin [label="Pin latches\nr_rstn_released: set at S_D3_CKE\nr_cke_on: set at S_D3_XPR\nboth cleared at S_D3_RSTN", peripheries=2, fillcolor="#D6E4F0"];
+    dec [label="Per-state command and shadow decode\nMRS with bank = MR index, row = MR data\nMR0 | 0x100 on the wire, MR0 unmodified to the shadow\nZQCL; LPDDR3: row = {MA[5:0], OP[7:0]}"];
+    sts [label="Status flops\ndfi_init_start_o,\ninit_busy_o, init_done_o", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; pin; dec; sts; }
+    pin -> dec -> sts [style=invis];
+
+    bar [label="Sequencer edge:   dram_reset_n_o, cke_o (comb from the latches)   |   init command and shadow write (comb from the state)   |   status (flopped)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    cfg -> fsm [style=dashed, color="#777777", xlabel="wait lengths,\nchain select"];
+    rst -> fsm [style=dashed, color="#777777", xlabel="restart,\nquiesce done"];
+    phy -> fsm [style=dashed, color="#777777", xlabel="PHY ready"];
+    fsm -> pin [xlabel="release /\nassert points"];
+    fsm -> dec [penwidth=1.8, xlabel="current state"];
+    fsm -> sts [xlabel="current state"];
+    pin -> bar [xlabel="RESET#, CKE\nlevels"];
+    dec -> bar [penwidth=1.8, xlabel="one-cycle command;\nshadow write"];
+    sts -> bar [xlabel="done, busy,\nPHY init start"];
+}

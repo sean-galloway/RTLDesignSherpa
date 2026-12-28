@@ -83,7 +83,7 @@ This document does **not** cover:
 | LPDDR2 | JEDEC JESD209-2F, Low Power Double Data Rate 2 (LPDDR2) |
 | DFI | DDR PHY Interface (DFI) Specification, version 2.1.1 |
 | pumice HAS | DDR2 / LPDDR2 Family Controller HAS (`../pumice_has/`) |
-| common MAS | mem-ctrl common-ip MAS (`common-ip/docs/common_mas/`) -- per-block microarchitecture of the shared planes and FUBs |
+| common MAS | mem-ctrl common-ip MAS (`docs/common_mas/`) -- per-block microarchitecture of the shared planes and FUBs |
 | record store | `common-ip/docs/mc_record_store.md` -- the MC-043 record-store design note |
 | aggregation CAM | `common-ip/docs/mc_agg_cam.md` -- the MC-044 aggregation CAM design note |
 | CSR source | `rtl/macro/pumice_csr.rdl` -- the register map (PeakRDL source of truth) |

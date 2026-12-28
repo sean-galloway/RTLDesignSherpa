@@ -44,7 +44,7 @@
 > the pumice integration and point at the owning common chapters; block
 > chapters for moved FUBs carry a "lives in common-ip now" banner. The
 > per-block microarchitecture of every moved block is owned by
-> [common_mas](../../../../common-ip/docs/common_mas/common_mas_index.md);
+> [common_mas](../../../../docs/common_mas/common_mas_index.md);
 > this book keeps pumice's provenance and measured history.
 
 > **Note (v0.8):** LPDDR2 calibration and training landed in the RTL. New

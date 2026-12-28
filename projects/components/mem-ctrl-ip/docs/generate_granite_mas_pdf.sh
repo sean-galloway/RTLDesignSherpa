@@ -116,6 +116,7 @@ trap 'rm -f "${BUILD_STYLE}"' EXIT
 PC_CHAPTER=13   # shared_mas/ch_perf_counters in the granite book
 OC_CHAPTER=14   # shared_mas/ch_ocelus_plane in the granite book
 AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
+SB_CHAPTER=8    # shared_mas/ch_store_bank_fifo
 TR_CHAPTER=11   # shared_mas/ch_training_plane_ddr2 in the granite book
 BUILD_TREE=".build_granite_mas"
 rm -rf "${BUILD_TREE}"
@@ -130,6 +131,7 @@ find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
   -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
   -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
   -e "s/\bTR\.\([0-9]\)/${TR_CHAPTER}.\1/g" \
+  -e "s/\bSB\.\([0-9]\)/${SB_CHAPTER}.\1/g" \
   -e "s/\bAX\.\([0-9]\)/${AX_CHAPTER}.\1/g" {} +
 BUILD_INDEX="${BUILD_TREE}/${MAS_INDEX}"
 

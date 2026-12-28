@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_xddr2_mode_register`. In pumice it is built inside `mc_init_plane` (`u_init_plane`, `pumice_core.sv:999-1035`) as `u_mode_reg` (`mc_init_plane.sv:137-158`), written only by the init sequencer beside it ([ch02/12](12_init_engine.md)). `mc_scheduler_plane` is built with `HAS_MODE_REGISTER = 0`. The plane is documented in [common_mas Chapter 10 — Init Plane](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_xddr2_mode_register`. In pumice it is built inside `mc_init_plane` (`u_init_plane`, `pumice_core.sv:999-1035`) as `u_mode_reg` (`mc_init_plane.sv:137-158`), written only by the init sequencer beside it ([ch02/12](12_init_engine.md)). `mc_scheduler_plane` is built with `HAS_MODE_REGISTER = 0`. The plane is documented in [common_mas Chapter 10 — Init Plane](../../../../../docs/shared_mas/ch_init_plane/01_init_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # Mode Register (`mc_xddr2_mode_register`)
 

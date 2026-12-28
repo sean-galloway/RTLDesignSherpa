@@ -123,7 +123,7 @@ clocks are the same the crossing is compiled out (`DFI_CDC_EN` 0).
 The family builds one DFI plane per DFI generation. Each plane owns its
 command path; the crossing, the write serializer and the read aligner are
 shared
-(`common-ip/docs/common_has/ch03_dfi_generations/01_dfi_planes.md:31-44`).
+(`docs/family_has/ch03_dfi_generations/01_dfi_planes.md:31-44`).
 
 | Technology | DFI version | Plane | Command formatter |
 |---|---|---|---|
@@ -169,7 +169,7 @@ much as possible for settings"
 (`vault/tracking/projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/task/open/TASK-012.md:3-4`,
 2026-12-06). The doctrine draws the line on what "safe" means: "Safety is
 structure, policy is a CSR, and the two never mix"
-(`common-ip/docs/common_has/ch04_doctrine/01_new_doctrines.md:67`). A
+(`docs/family_has/ch04_doctrine/01_new_doctrines.md:67`). A
 JEDEC spacing is enforced by a timer whatever the policy fields say.
 
 What the register block of pumice holds, by group:

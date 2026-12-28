@@ -17,7 +17,7 @@ states is `git mv`, so an item is in exactly one state by construction.
 |---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | `MC-063` |
 | [bug/](bug/INDEX.md) | defects in the shared `common-ip` RTL, more than one controller | `BUG-023` |
-| [issue/](issue/INDEX.md) | undiagnosed problems spanning controllers | `ISSUE-032` |
+| [issue/](issue/INDEX.md) | undiagnosed problems spanning controllers | `ISSUE-033` |
 
 Open on 2026-11-07: ISSUE-001 (the microarchitecture is ASIC-shaped for the
 FPGA target; ranked rework list in its report, 14 of 16 rows still open).

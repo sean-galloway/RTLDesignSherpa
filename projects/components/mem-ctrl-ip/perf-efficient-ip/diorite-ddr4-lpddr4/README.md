@@ -40,7 +40,7 @@ The v4 product SKU, built from the common stack proven on
 - Carries the v4 generation command surface on the DFI 4.0 plane: bank
   groups (`cmd_bg`), gear-down phase mask, CA parity / `alert_n`, DBI —
   see the `mc_dfi_4p0_plane` chapter of the
-  [common MAS](../../common-ip/docs/common_mas/common_mas_index.md) for the
+  [common MAS](../../docs/common_mas/common_mas_index.md) for the
   current feature state (gear-down and CA parity are §TBC there).
 
 ## Contents

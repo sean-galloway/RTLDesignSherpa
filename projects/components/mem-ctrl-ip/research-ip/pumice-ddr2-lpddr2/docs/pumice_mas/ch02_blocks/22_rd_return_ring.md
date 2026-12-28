@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Status (2026-12-17): NOT BUILT in pumice.** Since memory-controllers MC-043 (2026-12-12) pumice returns read data through `mc_rec_rd_return`, a plain FIFO in issue order with one entry per DRAM burst taken at issue ([ch02/18](18_rd_data_path.md)). `mc_rd_return_ring` and `mc_rd_return_ring_id` belong to `mc_axi4_plane`, which pumice no longer builds; granite, gabbro and scoria keep them (see [common_mas mc_axi4_plane](../../../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md)). `pumice_core` requires `RD_PER_ID = 1`, `RD_RET_BYPASS = 0` and `RD_RET_FALLTHRU = 0` so older instantiations elaborate, and raises an elaboration `$error` otherwise (`g_bad_ret`, `rtl/top/pumice_core.sv:619-621`).
+> **Status (2026-12-17): NOT BUILT in pumice.** Since memory-controllers MC-043 (2026-12-12) pumice returns read data through `mc_rec_rd_return`, a plain FIFO in issue order with one entry per DRAM burst taken at issue ([ch02/18](18_rd_data_path.md)). `mc_rd_return_ring` and `mc_rd_return_ring_id` belong to `mc_axi4_plane`, which pumice no longer builds; granite, gabbro and scoria keep them (see [common_mas mc_axi4_plane](../../../../../docs/shared_mas/ch_axi4_plane/01_axi4_plane.md)). `pumice_core` requires `RD_PER_ID = 1`, `RD_RET_BYPASS = 0` and `RD_RET_FALLTHRU = 0` so older instantiations elaborate, and raises an elaboration `$error` otherwise (`g_bad_ret`, `rtl/top/pumice_core.sv:619-621`).
 
 # Read Return Ring (`mc_rd_return_ring`, not built)
 

@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_xddr2_init_sequencer`. In pumice it is built inside `mc_init_plane` (`u_init_plane`, `pumice_core.sv:999-1035`) as `u_init` (`mc_init_plane.sv:98-135`), beside the mode-register shadow `u_mode_reg` ([ch02/20](20_mode_register.md)). `mc_scheduler_plane` runs in its external-init mode (`HAS_INIT_SEQUENCER = 0`) and only forwards the sequencer's commands. The plane is documented in [common_mas Chapter 10 — Init Plane](../../../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_xddr2_init_sequencer`. In pumice it is built inside `mc_init_plane` (`u_init_plane`, `pumice_core.sv:999-1035`) as `u_init` (`mc_init_plane.sv:98-135`), beside the mode-register shadow `u_mode_reg` ([ch02/20](20_mode_register.md)). `mc_scheduler_plane` runs in its external-init mode (`HAS_INIT_SEQUENCER = 0`) and only forwards the sequencer's commands. The plane is documented in [common_mas Chapter 10 — Init Plane](../../../../../docs/shared_mas/ch_init_plane/01_init_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # Init Sequencer (`mc_xddr2_init_sequencer`)
 

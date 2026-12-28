@@ -1,0 +1,39 @@
+// mc_xddr2_refresh_ctrl. common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_refresh_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>mc_xddr2_refresh_ctrl (u_refresh, HAS_REFRESH_CTRL): tREFI ticks, the pending backlog and the request</B>>];
+
+    csr  [group=m, label="CSR values (flopped)\nt_refi_i, trefi_pb_i, refresh_burst_i, refpb_mode_i,\npostpone_limit_i, pullin_limit_i; enable_i = init done", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    dem  [label="Demand (flopped)\ndemand_i: any head\nrecord valid", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    gnt  [label="Grant (comb from the fire stage)\nrefresh_grant_i, grant_was_pb_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; dem; csr; gnt; }
+    dem -> csr -> gnt [style=invis];
+
+    refi [group=m, label="tREFI countdown\nr_refi_cnt [16]: reloads\ninterval - 1 at zero", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    idle [label="Idle confirm\nr_idle_cnt: 16 cycles\nwithout demand", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    rot  [label="REFpb bank rotor\nr_bank_rotor (HAS_REFPB),\nr_grants_total", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; idle; refi; rot; }
+    idle -> refi -> rot [style=invis];
+
+    pend [group=m, label="Backlog and credit\nr_pending (0 to 8), r_pullin (0 to 8, HAS_PULLIN)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    drn  [label="Drain quota\nr_burst_remaining: loads\nmin(burst, backlog)\n(HAS_DRAIN_BURST)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; req; drn; }
+    req  [group=m, label="Request rule (comb)\nidle: backlog > 0, or credit below the pull-in limit\nbusy: backlog > postpone limit (at most 6)", shape=box];
+    bar  [group=m, label="To the pick core (output registers): refresh_req_o, refresh_drain_active_o, refresh_kind_o, refresh_bank_o, pending_refreshes_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    csr  -> refi [xlabel="interval  "];
+    dem  -> idle [xlabel="demand  "];
+    gnt  -> rot  [xlabel="REFpb\ngranted  "];
+    refi -> pend [xlabel="tick: +1 pending\nor -1 credit  "];
+    gnt  -> pend [color="#1A7A1A", constraint=false, xlabel="grant: -1 pending\nor +1 credit  "];
+    pend -> drn  [style=dashed, color="#777777", headlabel="backlog   ", labeldistance=4.5, labelangle=20];
+    idle -> req  [style=dashed, color="#777777", xlabel="w_idle  "];
+    pend -> req  [xlabel="backlog,\ncredit  "];
+    req  -> bar  [penwidth=1.8, xlabel="w_req  "];
+    drn  -> bar  [style=dashed, color="#777777", xlabel="drain active  "];
+    rot  -> bar  [style=dashed, color="#777777", xlabel="bank  "];
+}

@@ -26,7 +26,7 @@
 ## What "settled" means
 
 The family is a stack of planes with fixed contracts between them
-([common HAS, the plane stack](../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md)).
+([common HAS, the plane stack](../../family_has/ch02_architecture/01_plane_stack.md)).
 For this class two of the planes are settled across the members: the
 axi4-plane at the host edge and the DFI plane at the PHY edge. A new idea for the
 class is tried in the store or the scheduler and priced in the model as a

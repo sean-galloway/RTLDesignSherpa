@@ -1,0 +1,48 @@
+// mc_dfi_cmd_path (common-ip/rtl/fub/mc_dfi_cmd_path.sv), the DFI 2.1 command
+// path (mc_dfi_2p1_plane.u_cmd). This .dot is the source. Classes: unpack,
+// gate, fan-out, merge are combinational -> Logic; mc_xddr2_cmd_formatter
+// registers every output -> Registered; the fire strobes are flops ->
+// Registered; the row-lane formatter is built only with DUAL_ISSUE -> dashed.
+digraph dfi2p1_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.8, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_dfi_cmd_path (DFI 2.1): one command word per dfi_clk cycle to the multi-phase DDR2 / LPDDR2 command pins</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_tok  [label="Burst-staged token\nfrom mc_dfi_cdc (FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    p_cmd  [label="Command word (dfi_clk)\nhead of the CDC command FIFO", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_slot [label="Read-aligner slot free\n(op_ready, flop compare)", style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    { rank=same; p_slot; p_tok; p_cmd; }
+    p_slot -> p_tok -> p_cmd [style=invis];
+
+    unpack [label="Unpack (comb)\nmain: {mrr, ap, col, row, bank, rank, op}\nDUAL_ISSUE: row lane {act, pre, bank, row}\nin the top bits of the same word", group=C];
+
+    gate [label="Accept gate w_gate (no timing)\nRD / RDA: needs a free aligner slot\nWR / WRA: needs a staged-burst token\nevery other op: always accepted", group=G];
+    sub  [label="Sub-command fan-out g_sub[N_SUBCMD] (comb)\nbase phase: RD rd_phase, WR wr_phase, other row_phase\nsub s: phase base + s x sub_phase_stride,\ncolumn col + s x sub_col_stride\nonly a column op uses subs above 0", group=C];
+    { rank=same; gate; sub; }
+
+    fire [label="Fire strobes (one flop)\nwr_fire, rd_fire, mrr_fire, fire_rank\nsame cycle as the command pins", peripheries=2, fillcolor="#D6E4F0", group=G];
+    fmain [label="Main formatters\nmc_xddr2_cmd_formatter - g_sub[s].u_fmt\nDDR2 truth table on the sub's phase;\nLPDDR2: the 20-bit CA word on dfi_address\nall outputs one flop; ready is constant 1", peripheries=2, fillcolor="#D6E4F0", group=C];
+    frow  [label="Row-lane formatter\nmc_xddr2_cmd_formatter - g_row2.u_fmt_row2\nDUAL_ISSUE = 1 only\nACT (wins) or PRE on row_phase, rank 0\noutput forced to NOP unless DDR2", peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=R];
+    { rank=same; fire; fmain; frow; }
+    fire -> fmain [style=invis];
+    fmain -> frow [style=invis, minlen=4];
+
+    merge [label="Phase merge (comb)\none command slot per DFI phase\ncs_n, ras_n, cas_n, we_n: AND across formatters\naddress, bank, odt: OR across formatters", group=C];
+
+    bar [label="DFI 2.1 command pins (flopped in the formatters, merged comb): dfi_cs_n, dfi_ras_n, dfi_cas_n, dfi_we_n, dfi_address, dfi_bank, dfi_odt | fire strobes to the write serializer and the read aligner", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5];
+
+    p_cmd  -> unpack [penwidth=1.8, xlabel="   command word   "];
+    p_tok  -> gate   [style=dashed, color="#777777", xlabel="   burst staged   "];
+    unpack -> gate   [style=dashed, color="#777777", xlabel="   op class   \n   RD / WR   \n \n "];
+    p_slot -> gate   [style=dashed, color="#777777", xlabel="   slot free   "];
+    unpack -> sub    [penwidth=1.8, xlabel="   main command   "];
+    unpack -> frow   [xlabel="   row lane:   \n   ACT / PRE, bank, row   "];
+    gate   -> fire   [xlabel="   accepted   \n   RD / WR   "];
+    sub    -> fmain  [penwidth=1.8, xlabel="   op, address,   \n   phase per sub   "];
+    fmain  -> merge  [penwidth=1.8, xlabel="   command on   \n   its phase   "];
+    frow   -> merge  [xlabel="   ACT / PRE on   \n   row_phase   "];
+    merge  -> bar    [penwidth=1.8, xlabel="   DDR Command   \n   (one multi-phase word)   "];
+    fire   -> bar    [style=dashed, color="#777777", xlabel="   write fire, read fire;   \n   FIFO pop, token pop (comb)   "];
+}

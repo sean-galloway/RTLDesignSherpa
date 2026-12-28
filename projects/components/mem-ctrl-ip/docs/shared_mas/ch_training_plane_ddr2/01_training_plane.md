@@ -28,9 +28,9 @@ the two DDR2 / LPDDR2 controller cores, `granite_core` and `pumice_core`,
 instantiates. It holds the two LPDDR2 maintenance clients, ZQ calibration and
 DQ calibration, and passes their commands to the scheduler's maintenance
 channel. It lists what the cores build of the plane, every child, the
-interfaces and the CSR fields. How the shared plane works inside is in the
-common MAS
-([common MAS chapter 5, the training plane](../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md)).
+interfaces and the CSR fields. The generic shell contract and the DDR3
+clients are in
+([the training shell chapter](../ch_training_plane_shell/01_training_plane_shell.md)).
 
 ## Block diagram
 

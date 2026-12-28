@@ -1,0 +1,42 @@
+// mc_training_shell (common-ip/rtl/macro/mc_training_shell.sv), the generic
+// shell every training plane wraps: mc_training_plane (granite, pumice),
+// mc_xddr3_training_plane (gabbro, scoria), andesite_training_plane.
+// Layout derived from training_shell.dot (the DDR2 / LPDDR2 instance, in
+// ch_training_plane_ddr2); this figure draws the module for any client.
+// Classes from the RTL:
+//   w_sel priority loop over slot_req_i -> pick (lowest requesting slot).
+//   payload mux and grant decode: assigns, no state -> Combinational.
+//   u_expect_sync, u_valid_sync (sync_pulse, 3 stages), u_data_sync
+//   (cdc_synchronizer, 3 flops) -> Registered.
+digraph trnshell_shell {
+    graph [splines=ortho, nodesep=1.2, ranksep=1.3, fontname="Helvetica", bgcolor="white",
+           label=<<B>Generic training shell (mc_training_shell, NUM_SLOTS slots): fixed-priority slot select on mc_clk and the three calibration synchronizers between mc_clk and dfi_clk</B>>, labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    slots [label="Slot bus in (mc_clk, comb from the wrapping plane)\nNUM_SLOTS slots, slot 0 = highest priority\nper slot: req, op, bank[BKW], row[ROW_WIDTH], extra[EXTRA_WIDTH]", style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    exp_i [label="cal_expect_i (mc_clk)\none-cycle arm pulse\nfrom a calibration client", style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    cal_o [label="Captured word out (mc_clk)\ncal_data_o[CAL_DATA_WIDTH],\ncal_valid_o, to the client", style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; slots; exp_i; cal_o; }
+    slots -> exp_i -> cal_o [style=invis];
+
+    sel [label="Slot select w_sel\nlowest-numbered requesting slot wins",
+         shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=5.0, height=0.7];
+
+    mux [label="Payload mux and grant decode\nrequest = OR of the slot requests\nop / bank / row / extra = the selected slot's\ngrant back to the selected slot only"];
+    exp_sync [label="Expect pulse synchronizer\nsync_pulse - u_expect_sync\n3 stages, mc_clk to dfi_clk", peripheries=2, fillcolor="#D6E4F0"];
+    dat_sync [label="Captured word synchronizers\ncdc_synchronizer - u_data_sync\n(3 flops per bit, no handshake)\nsync_pulse - u_valid_sync (3 stages)\ndfi_clk to mc_clk", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; mux; exp_sync; dat_sync; }
+    mux -> exp_sync -> dat_sync [style=invis];
+
+    bar [label="Shell edge:   trn_cmd_* to the scheduler (mc_clk, comb from the slot bus), trn_cmd_grant_i back   |   DFI side: cal_expect_o (dfi_clk, flopped), cal_data_i / cal_valid_i (dfi_clk)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    slots -> sel [xlabel="maintenance\nrequests"];
+    sel -> mux [penwidth=1.8, xlabel="selected slot"];
+    mux -> bar [dir=both, penwidth=1.8, xlabel="maintenance command;\ngrant back"];
+    exp_i -> exp_sync [style=dashed, color="#777777", xlabel="arm pulse\n(mc_clk)"];
+    exp_sync -> bar [style=dashed, color="#777777", xlabel="arm the capture\n(dfi_clk)"];
+    cal_o -> dat_sync [dir=back, color="#1A7A1A", xlabel="word + valid\n(mc_clk)"];
+    dat_sync -> bar [dir=back, color="#1A7A1A", xlabel="word + valid\n(dfi_clk)"];
+}

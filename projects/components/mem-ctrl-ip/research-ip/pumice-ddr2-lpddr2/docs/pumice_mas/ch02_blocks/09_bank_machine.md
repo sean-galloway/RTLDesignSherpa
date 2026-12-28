@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_bank_timer` / `mc_bank_timers`, built as `u_bank_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:947-956`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history, and records the pumice (BANK_PICK) configuration.
+> **Common-ip block.** The RTL is `mc_bank_timer` / `mc_bank_timers`, built as `u_bank_timers` inside `mc_scheduler_plane` (`mc_scheduler_plane.sv:947-956`); the plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md). This chapter keeps pumice's provenance and measured history, and records the pumice (BANK_PICK) configuration.
 
 # Bank Timer (`mc_bank_timer` + `mc_bank_timers`)
 

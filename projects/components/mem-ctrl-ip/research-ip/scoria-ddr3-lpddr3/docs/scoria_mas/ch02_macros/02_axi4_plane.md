@@ -26,7 +26,7 @@
 **Module:** `common-ip/rtl/macro/mc_axi4_plane.sv` / **Instance:** `scoria_core.sv:571` (`u_axi_plane`) / **Status:** built
 
 > **Owned by common-ip.** The plane's microarchitecture is in the family MAS,
-> `common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md`. This page
+> `docs/shared_mas/ch_axi4_plane/01_axi4_plane.md`. This page
 > records only what scoria configures. Nothing in this plane is DDR3-specific.
 
 ## What the plane does

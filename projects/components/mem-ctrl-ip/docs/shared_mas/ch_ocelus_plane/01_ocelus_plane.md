@@ -29,8 +29,7 @@ an arbiter, and a packet writer that stores every packet to memory over an
 AXI-Lite master port. It is built only when `HAS_MON` is 1, and the default
 is 0. This chapter lists every child down to the leaf modules, the taps, the
 `MON_*` registers, the two memory windows, `mon_irq_o`, and which builds turn
-the plane on. How the shared blocks work inside is in the common MAS
-(`common-ip/docs/common_mas/ch11_ocelus_plane/01_mc_ocelus_plane.md`).
+the plane on. The common MAS includes this chapter as its Ocelus chapter.
 
 ## Block diagram
 

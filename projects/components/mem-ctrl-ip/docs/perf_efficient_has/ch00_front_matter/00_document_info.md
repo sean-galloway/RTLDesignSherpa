@@ -39,7 +39,7 @@ sub-block of a member is in that member's Micro-Architecture Specification
 and [gabbro](../../gabbro_mas/gabbro_mas_index.md) for DDR3. The chapters
 those two books share are under `docs/shared_mas/`. The family-wide
 architecture (all four classes) is the common HAS
-([common_has](../../../common-ip/docs/common_has/common_has_index.md)).
+([common_has](../../../docs/family_has/family_has_index.md)).
 
 | Item | Value |
 |---|---|

@@ -1,0 +1,37 @@
+// g_streak_cap of mc_scheduler_plane (MC-037; record counting under REC_LOCK).
+// common-ip/rtl/macro/mc_scheduler_plane.sv 1152-1509.
+// House style: vault/handbook/authoring/block-diagrams.md.
+digraph sched_streak_cap {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [label=<<B>Streak cap (g_streak_cap, HAS_STREAK_CAP): a row-hit stream yields to a batch of waiting requests of other AXI ids</B>>];
+
+    push [label="Pushed AXI id (flopped)\nrd_push_id_i, wr_push_id_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    fire [group=m, label="Column handed to the store (comb)\nread issue / write commit, slot", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    slots [label="Per-slot vectors (flopped)\nvalid, pending, bank, row,\nold (age gate), facts", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; push; fire; slots; }
+
+    ids  [label="Id beside each slot\nr_rd_id [N], r_wr_id [N]", shape=cylinder, fillcolor="#E8DFF5"];
+    ff   [group=m, label="Registered fire (REC_LOCK)\nr_ff_vld, r_ff_rd, r_ff_slot, r_ff_last", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    oth  [label="Waiting set (comb)\nlive, another id, not on the\nstreaming (bank, row); a read needs COLOK", shape=box];
+    { rank=same; ids; ff; oth; }
+
+    st   [group=m, label="Streak registers\nr_lbank, r_lrow, r_sid, r_streak [8],\nr_cstreak (STREAK_COL_N backstop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    trig [group=m, label="Trigger (comb)\nstreak at fair_cap_i and an old waiter (REC_LOCK),\nor the column backstop; a waiter exists", shape=box];
+    bat  [group=m, label="Batch registers\nr_act, r_bat_rd [N], r_bat_wr [N], r_esc [10]\ndone: batch empty or r_esc = 1,023", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    blk  [group=m, label="Block mask\nevery live slot outside the batch\n(registered under REC_LOCK)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    bar  [group=m, label="Out: rd/wr_sch_blk_o and sch_blk_chg_o to an exact store; masked head records (mc_sched_blk_mask) on a lagged store; lock break and drain hold to the pick core", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.5, fontsize=12];
+
+    push -> ids [xlabel="load at\nslot visible  "];
+    fire -> ff  [xlabel="fire, slot  "];
+    slots -> oth [xlabel="per slot  "];
+    ids  -> oth [style=dashed, color="#777777", xlabel="id  "];
+    ff   -> st  [xlabel="bank, row, id\nof the fire  "];
+    st   -> trig [xlabel="streak,\ncolumns  "];
+    oth  -> trig [xlabel="waiters  "];
+    trig -> bat [penwidth=1.8, xlabel="snapshot\nthe waiters  "];
+    bat  -> blk [xlabel="r_act,\nmembers  "];
+    blk  -> bar [xlabel="blocked slots  "];
+}

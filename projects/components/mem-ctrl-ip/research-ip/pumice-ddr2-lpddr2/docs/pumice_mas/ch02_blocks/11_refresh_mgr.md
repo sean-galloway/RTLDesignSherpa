@@ -21,7 +21,7 @@
 
 <!-- End Header -->
 
-> **Common-ip block.** The RTL is `mc_xddr2_refresh_ctrl`, built as `u_refresh` inside `mc_scheduler_plane` (`HAS_REFRESH_CTRL = 1`, `mc_scheduler_plane.sv:806`; `enable_i` is the plane's `init_done`, which in pumice is `mc_init_plane`'s `init_done_o`). The plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
+> **Common-ip block.** The RTL is `mc_xddr2_refresh_ctrl`, built as `u_refresh` inside `mc_scheduler_plane` (`HAS_REFRESH_CTRL = 1`, `mc_scheduler_plane.sv:806`; `enable_i` is the plane's `init_done`, which in pumice is `mc_init_plane`'s `init_done_o`). The plane is documented in [common_mas Chapter 4 — Scheduler Plane](../../../../../docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md). This chapter keeps pumice's provenance and measured history.
 
 # Refresh Controller (`mc_xddr2_refresh_ctrl`)
 

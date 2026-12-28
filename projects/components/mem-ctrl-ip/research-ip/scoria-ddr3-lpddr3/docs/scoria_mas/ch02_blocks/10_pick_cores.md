@@ -27,7 +27,7 @@
 
 > **Owned by common-ip.** Both cores, their pipelines and their fire-stage
 > invariants are in
-> `common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md`
+> `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`
 > and the knob inventory `common-ip/docs/mc_scheduler_knobs.md`. Proofs:
 > `formal/mc_common/mc_cmd_arb_frfcfs`, `formal/mc_common/mc_cmd_arb_bank`.
 
