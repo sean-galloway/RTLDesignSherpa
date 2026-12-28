@@ -10,11 +10,11 @@
 //          per RECORD: the part of one AXI AW that falls in one page chunk,
 //          up to MAX_BURSTS DRAM bursts long. Its write data lives in a
 //          pool of N_SRAM_SLOTS burst-sized slots, filled in AW order
-//          from a free list and reclaimed out of order (c22). The pooled
-//          CAM store's sibling of
-//          mc_wr_data_cam (archived with mc_storage_plane, which only
-//          scoria still builds; granite moved to records at MC-045, gabbro
-//          builds the FIFO / entry store).
+//          from a free list and reclaimed out of order (c22). The record
+//          form of the archived mc_wr_data_cam (fub/archive/, with
+//          mc_storage_plane; no controller builds either). mc_store_cam
+//          builds this block (pumice, scoria, andesite); granite and gabbro
+//          build mc_store_bank_fifo.
 //
 // The record (mc_rec_pkg mc_rec_wr_t, from the record intake):
 //   {bank, row, col, id, qos, left, skip, keep, first, last}. The entry keeps
@@ -56,7 +56,7 @@
 //     position bits: the same 16:1 select, no list walk on the fire path.
 //   * Reclaim (c22, Micro Architect ruling 2026-12-12: out of order). A
 //     slot returns to the free list when its burst's last beat is read out
-//     of the SRAM (fetch-last, as mc_wr_data_cam frees). A drained slot is
+//     of the SRAM (fetch-last, as the archived mc_wr_data_cam freed). A drained slot is
 //     reusable at once, whatever is still pending ahead of it in the stream:
 //     the in-order head of earlier builds held a hole until every older
 //     burst drained (windows close_page random_bl8: 731 of 1145 W-stall
@@ -70,7 +70,7 @@
 // record STEPS (col += COL_STRIDE, left -= 1, wpos += 1) and stays; on its
 // last burst it leaves the schedulable set, and its entry is freed when that
 // burst's fetch completes. Commit rate matching (WR_DRAIN_AHEAD,
-// commit_ready_o / commit_ready_now_o) is mc_wr_data_cam's, unchanged.
+// commit_ready_o / commit_ready_now_o) is the archived mc_wr_data_cam's, unchanged.
 //
 // B (section 3): one B per AW, in AW order (B_AW_ORDER semantics, always on).
 // The AW's first record takes a release-queue entry {id, k, cnt, closed};
@@ -112,7 +112,7 @@
 // commit_ready_now_o.
 //
 // Not built (spec section 8): write merging, snarf, the per-entry lookup
-// ports and oldest port of mc_wr_data_cam (the per-entry core retires).
+// ports and oldest port of the archived mc_wr_data_cam (the per-entry core retires).
 //
 // Documentation: projects/components/mem-ctrl-ip/common-ip/docs/mc_record_store.md
 `timescale 1ns / 1ps
@@ -415,7 +415,7 @@ module mc_rec_wr_cam
     assign w_dq_pop           = w_dq_rd_valid && w_dq_rd_ready;
     assign w_dq_occ_next      = r_dq_occ + (w_commit_fire ? (PTRW+1)'(1) : (PTRW+1)'(0))
                                          - (w_dq_pop      ? (PTRW+1)'(1) : (PTRW+1)'(0));
-    // decision-time predicate (mc_wr_data_cam): will a commit decided now be
+    // decision-time predicate (as the archived mc_wr_data_cam): will a commit decided now be
     // accepted next cycle
     assign commit_ready_o     = w_dq_wr_ready && (w_dq_occ_next < (PTRW+1)'(WR_DRAIN_AHEAD));
 
@@ -519,7 +519,7 @@ module mc_rec_wr_cam
 
     // =========================================================================
     // Drain: 2-deep prefetch skid over the synchronous-read SRAM
-    // (mc_wr_data_cam's commit stream, without the snarf stream)
+    // (the archived mc_wr_data_cam's commit stream, without the snarf stream)
     // =========================================================================
     localparam int SKID_DEPTH = 2;
     localparam int MW = DW + SW;                     // {strb, data} per beat
@@ -849,7 +849,7 @@ module mc_rec_wr_cam
     // =========================================================================
     // Data storage: reset-free, one write port (fill), one registered read
     // port (drain). READ LATENCY IS EXACTLY ONE CYCLE: r_if_* is the matching
-    // one-deep tag pipeline (see mc_wr_data_cam before deepening either).
+    // one-deep tag pipeline (see fub/archive/mc_wr_data_cam.sv before deepening either).
     // A filler beat writes strobe 0 and data 0.
     // =========================================================================
     always_ff @(posedge aclk) begin

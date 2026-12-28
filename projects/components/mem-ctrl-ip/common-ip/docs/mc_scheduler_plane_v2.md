@@ -5,11 +5,17 @@ should work like this. Lets get the scheduler plane designed correctly and
 validated." This document is the design record for the rework; MC-003 tracks
 the work.
 
-> **Status 2026-12-20:** a design record (history). The landed core is
-> BANK_PICK (`mc_cmd_arb_bank`). Granite runs it over the per-bank FIFO store
-> (`mc_bank_fifo_store`, 16 slots per direction; back on it since
-> 2026-12-18); pumice runs it over the record store (`mc_axi4_rec_plane`).
-> The granite entry-store plan and board targets below are from 2026-10.
+> **Status 2026-12-27:** a design record (history). The landed core is
+> BANK_PICK (`mc_cmd_arb_bank`), the core every controller builds. Granite
+> and gabbro run it over the per-bank FIFO storage-plane
+> (`mc_store_bank_fifo` around `mc_bank_fifo_store`, 16 slots per
+> direction; granite back on it since 2026-12-18); pumice, scoria and
+> andesite run it over the record store (`mc_store_cam`). The granite
+> entry-store plan, the pumice storage-plane paragraph and the board
+> targets below are from 2026-10 to 2026-12-06: `mc_xddr2_entry_store`,
+> `mc_storage_plane` and the pooled per-burst CAMs they name are archived
+> (2026-12-27, memory-controllers MC-060 / MC-062), and no controller
+> builds the FR-FCFS core.
 
 ## 1. The architecture
 

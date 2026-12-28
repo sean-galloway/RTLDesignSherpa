@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-031** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-032** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 8 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 23 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -29,6 +29,9 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-030** -- andesite on the BANK_PICK core has no bank-group view: every pair is
   spaced at tCCD_L / tRRD_L, and the bank-group address bits are dropped by the record
   intakes. Needs a ruling. [open/ISSUE-030.md](open/ISSUE-030.md).
+- **ISSUE-031** -- scoria on the single axi4-plane and `mc_store_cam`: 33 of 189 board
+  cells slower than the 2026-12-06 pass (column-major under open_page, single-burst
+  cells under close_page); not root-caused. [open/ISSUE-031.md](open/ISSUE-031.md).
 - **ISSUE-028** -- `mc_cmd_arb_bank`'s speculation chain can starve the fresh pick when tRCD / tRP / tWR
   fit in LA_SHORT; fixed for aplite (GATED_ROW), latent for the GATED_ROW = 0 builds at 50 MHz.
   [open/ISSUE-028.md](open/ISSUE-028.md).

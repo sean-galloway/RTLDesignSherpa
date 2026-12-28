@@ -7,7 +7,7 @@
 // Module: mc_cmd_arb_bank
 // Purpose: Per-bank pick core for the scheduler plane (mem-ctrl recovery
 //          Phase 2, plan docs/superpowers/plans/2026-10-21-mem-ctrl-recovery.md
-//          section 2.2). Consumes the storage plane's REGISTERED per-bank head
+//          section 2.2). Consumes the storage-plane's REGISTERED per-bank head
 //          records ({head, 2nd} per direction and bank, mc_head_rec_t) and
 //          the bank/global timers, and issues one DRAM command per cycle.
 //
@@ -339,7 +339,7 @@ module mc_cmd_arb_bank
     // auto-precharge. Needs EXACT_REC. 0 = not built, bit-identical (the
     // extension inputs and rec_lock_brk_i are unread).
     parameter bit REC_LOCK = 1'b0,
-    // GATED_ROW (memory-controllers MC-051, aplite's mc_dir_fifo_store): a
+    // GATED_ROW (memory-controllers MC-051; its store, mc_dir_fifo_store, is archived): a
     // record's `gated` bit makes it a ROW candidate only (ACT / PRE, never a
     // column) without the record store's REC_LOCK machinery. The store's
     // bank-prepare register is such a record. The fire, the COL -> COL
@@ -401,7 +401,7 @@ module mc_cmd_arb_bank
     input  logic                      timeout_pre_req_i,
     input  logic [BKW-1:0]            timeout_pre_bank_i,
 
-    // ---- storage plane per-bank head records (registered contract) -------
+    // ---- storage-plane per-bank head records (registered contract) -------
     input  mc_head_rec_t [NUM_BANKS-1:0] wr_head_i,
     input  mc_head_rec_t [NUM_BANKS-1:0] wr_head2_i,
     input  mc_head_rec_t [NUM_BANKS-1:0] rd_head_i,
@@ -1119,7 +1119,7 @@ module mc_cmd_arb_bank
     // Sink room is checked HERE, one cycle before the fire, and not at the
     // fire stage: the write CAM's commit_ready answers "will a commit decided
     // now be accepted next cycle" and is itself a function of this cycle's
-    // commit_valid (mc_wr_data_cam, rate-matched commit), so gating the fire
+    // commit_valid (mc_rec_wr_cam, rate-matched commit), so gating the fire
     // on it is a combinational loop. A column that passed this check fires
     // unconditionally and the CAM accepts it by construction (only pops can
     // happen in between). The FRFCFS core makes the same split at its

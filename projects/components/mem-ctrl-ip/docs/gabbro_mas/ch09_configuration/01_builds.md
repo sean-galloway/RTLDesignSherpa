@@ -210,14 +210,14 @@ line (`cfg:7-9`):
   the per-bank FIFO store; the move to the record store (memory-controllers
   MC-046) was not taken (`cfg:15`). Since the Micro Architect's rulings of
   2026-12-27 the plane is the single `mc_axi4_plane` every controller
-  builds, here with `RD_RETURN_RING` 1 (`core:595`); `cfg:15` predates that
-  and does not mention it.
+  builds, here with `RD_RETURN_RING` 1 (`core:595`); `cfg:15` says the
+  same.
 - **Store.** `mc_storage_plane` is absent. `gabbro_core` builds a storage
   backend in its place, chosen by `STORE_BACKEND`: 1, the default, is
   the storage-plane `mc_store_bank_fifo` (record expanders in front of the
   core `mc_bank_fifo_store`, `core:707`); 0, the entry store, is archived
-  (2026-12-27) and stops elaboration (`cfg:16` still lists it, and names
-  `mc_bank_fifo_store` for 1).
+  (2026-12-27) and stops elaboration (`cfg:16` records both, and names
+  `mc_store_bank_fifo` for 1).
 - **Scheduler.** BANK_PICK, external init and refresh, `HAS_ZQ` 1. DDR3 init
   is `mc_xddr3_init_sequencer` with `mc_xddr3_mode_register`; the elastic
   DDR3 refresh `mc_xddr3_refresh_ctrl` sits outside the plane (`cfg:17`).

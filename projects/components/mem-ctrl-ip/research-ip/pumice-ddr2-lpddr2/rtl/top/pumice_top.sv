@@ -31,15 +31,15 @@ module pumice_top
     parameter int DRAM_BL             = 8,
     parameter int NUM_ENTRIES    = 16,   // per direction; 16 since 2026-11-30 (memory-controllers MC-031; MC-015 sized it, granite's SKU since 11-16)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
-    // (mc_axi4_rec_plane; MC-043 width ruling 2026-12-11). Longer AXI bursts
+    // (mc_axi4_plane, mc_store_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the
     // longest burst the host side issues at the shipping geometry.
     parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
-    parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the record store's return FIFO), power of 2
+    parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the axi4-plane's return FIFO), power of 2
     parameter int AGG_DEPTH      = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
     parameter bit RD_ISS_PIPE    = 1'b0, // MC-048 registered read head-record lookup (0 = c31)
-    parameter bit RD_RET_BYPASS  = 1'b0,  // retired (MC-043): an option of the old mc_rd_return_ring; pumice_core requires 0
+    parameter bit RD_RET_BYPASS  = 1'b0,  // retired for pumice (MC-043): an option of mc_rd_return_ring, which pumice does not build (RD_RETURN_RING 0); pumice_core requires 0
     parameter bit RD_RET_FALLTHRU = 1'b0, // retired (MC-043): as RD_RET_BYPASS; must be 0
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
     parameter int CMD_HISTORY_EN = 0,  // DV: arm the scheduler's history scoreboard
@@ -63,11 +63,11 @@ module pumice_top
     // FPGA SKU knobs (pumice_core; memory-controllers MC-006): combiners,
     // snarf and the narrow pack. All default 0 (the FPGA SKU), and since
     // MC-043 pumice_core rejects 1 on every one: the record store builds none.
-    parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_PER_ID      = !HAS_SNARF, // must be 1 (MC-043): R interleaves ids, one id's bursts in AR order (the record store's return FIFO answers in issue order)
-    parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit RD_PER_ID      = !HAS_SNARF, // must be 1 (MC-043): R interleaves ids, one id's bursts in AR order (the axi4-plane's return FIFO, RD_RETURN_RING 0, answers in issue order)
+    parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // feeds only the retired FR-FCFS core's SCHED_POLICY pick knobs (MC-009 c): inert on BANK_PICK

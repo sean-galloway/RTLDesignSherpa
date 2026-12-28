@@ -64,7 +64,7 @@ module gabbro_top_geared
     parameter int RD_RET_DEPTH    = 32,
     parameter int CMD_DELAY       = 0,
     parameter int AGE_WIDTH       = 16,
-    parameter int STORE_BACKEND   = 1,    // 1 = per-bank FIFO store, 0 = entry store
+    parameter int STORE_BACKEND   = 1,    // 1 = mc_store_bank_fifo; 0 = entry store, archived, elaboration error
     // the pick core's row lane (gabbro_core; granite's MC-014 on DDR3, gabbro
     // TASK-001); 1 = the FPGA SKU, as granite. Runtime: SCHED_POLICY.dual_issue
     // with DFI_PHASE.row_phase off rd_phase / wr_phase.

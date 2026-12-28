@@ -403,7 +403,7 @@ One storage-plane, `mc_store_bank_fifo` with the store core
 `mc_bank_fifo_store` inside it, is compiled into every build
 (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:611-615`).
 `granite.f` does not include the CSR block or the top. The
-header comment of `granite.f` lists none of the stores
+header comment of `granite.f` lists `mc_store_bank_fifo`
 (`granite.f:6-14`).
 
 ### `granite_top_geared.f`
@@ -458,9 +458,9 @@ adds the generated `a7ddrphy` netlist for the selected phase count
 5. `GRANITE_RD_RET_DEPTH` and `GRANITE_RD_DBG_FIFO` have no environment path:
    the tcl exports the `PUMICE_`-named defines, which granite's board top
    does not read (`tcl:257-260`, `tcl:279-282`, `char_top:615-624`).
-6. `product_config.md` records `HAS_AGE` 0 (`cfg:25`) and board area and
-   timing taken before the pool age (`cfg:111-118`). The RTL default is
-   `HAS_AGE` 1 (`granite_top_geared.sv:56`).
+6. `product_config.md` records `HAS_AGE` 1 (`cfg:25`), as the RTL default
+   (`granite_top_geared.sv:56`); its board area and timing were taken
+   before the pool age (`cfg:111-118`).
 7. `GRANITE_ENTRY_STORE_DEPTH`, `GRANITE_ACLK_MHZ` and `GRANITE_DFI_MHZ` are
    read by nothing (Table 16.2). `GRANITE_ACLK_MHZ` is 75 while the top's
    `MON_ACLK_MHZ` default is 100 (`granite_top_geared.sv:66`); the board rig

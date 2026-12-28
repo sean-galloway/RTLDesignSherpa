@@ -551,7 +551,7 @@ module gabbro_core
     logic [1:0]                w_ev_dir_cause;
     logic [7:0]                w_ev_dir_batch;
 
-    // ---- AXI4 plane <-> entry store inter-plane nets ----
+    // ---- axi4-plane <-> storage-plane inter-plane nets ----
     // ---- the single axi4-plane -> the per-bank FIFO storage-plane ---------
     // (Micro Architect 2026-12-27: one mc_axi4_plane for every controller,
     // records out, partial bursts padded in the plane; the store is
@@ -696,8 +696,8 @@ module gabbro_core
     );
 
     // ======================================================================
-    // Plane 1b: storage backend. STORE_BACKEND selects the per-bank FIFO store
-    // (default) or the entry store + records; both present the plane contract.
+    // Plane 1b: storage backend. STORE_BACKEND 1 is mc_store_bank_fifo, the only
+    // backend built; 0 (the entry store + records) is archived and stops elaboration.
     // ======================================================================
     generate if (STORE_BACKEND != 0) begin : g_fifo_store
         if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core

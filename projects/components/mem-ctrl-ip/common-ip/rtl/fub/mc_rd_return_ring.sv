@@ -26,7 +26,7 @@
 //          oldest pick: AR order IS the ring order.
 //
 //          The 2-deep prefetch skid over the synchronous-read BRAM is the one
-//          from mc_rd_cmd_cam (same 1-cycle read latency contract; see the
+//          from the archived mc_rd_cmd_cam (same 1-cycle read latency contract; see the
 //          note at the BRAM process).
 //
 //          Read combining (pumice TASK-060): a ticket may be allocated as a
@@ -70,15 +70,15 @@ module mc_rd_return_ring #(
     // PER_ID (pumice TASK-063 round 5): release in order PER AXI ID through
     // mc_rd_return_ring_id (its header has the rules); this module's AR-order
     // logic is then tied off (its inputs held at 0) and trims away. The id
-    // and the R framing ride in alloc_meta_i / drain_meta_o (mc_rd_intake's
-    // order-FIFO word). 0 = the AR-order ring below, unchanged.
+    // and the R framing ride in alloc_meta_i / drain_meta_o (the archived per-burst
+    // plane's order word). 0 = the AR-order ring below; mc_axi4_plane builds 0.
     parameter bit PER_ID         = 1'b0,
     // RET_FIFO: must be 0. 1 selected mc_rd_return_fifo, archived 2026-12-27;
     // it is now an elaboration error.
     //
     parameter bit RET_FIFO       = 1'b0,
     parameter int AXI_ID_WIDTH   = 8,
-    parameter int META_W         = 3 + 16 + AXI_ID_WIDTH,  // mc_rd_intake ORD_W ({agg, last, src, skip, len, id})
+    parameter int META_W         = 3 + 16 + AXI_ID_WIDTH,  // the per-burst plane's order word (mc_rd_intake ORD_W: {agg, last, src, skip, len, id}); mc_axi4_plane ties it 0
     parameter int AXI_DATA_WIDTH  = 64,
     parameter int AXI_BEATS_PER_BURST = 4,  // beats per DRAM burst
 
@@ -97,7 +97,7 @@ module mc_rd_return_ring #(
     output logic                alloc_ready_o,     // ring not full
     output logic [TW-1:0]       alloc_ticket_o,
     // read combining: this allocation is a shadow of alloc_src_i (an older
-    // allocated ticket whose read has not issued). Tie 0 without a combiner.
+    // allocated ticket whose read has not issued). Tie 0 without a combiner (mc_axi4_plane does).
     input  logic                alloc_merge_i,
     input  logic [TW-1:0]       alloc_src_i,
     input  logic [META_W-1:0]   alloc_meta_i,      // PER_ID: the read's {agg, last, src, len, id}
@@ -402,7 +402,7 @@ module mc_rd_return_ring #(
     // -------------------------------------------------------------------------
     // Data storage: reset-free clocked process so Vivado maps it to Block RAM.
     // READ LATENCY IS EXACTLY 1 CYCLE and the fetch pipeline depends on it
-    // (r_if_* pairs with r_rd_q the cycle after w_fetch). See mc_rd_cmd_cam
+    // (r_if_* pairs with r_rd_q the cycle after w_fetch). See fub/archive/mc_rd_cmd_cam.sv
     // for the full note.
     // -------------------------------------------------------------------------
     always_ff @(posedge aclk) begin

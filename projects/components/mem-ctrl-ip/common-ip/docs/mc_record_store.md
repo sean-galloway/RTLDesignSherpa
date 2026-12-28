@@ -9,6 +9,22 @@
 >   transfers keep working.
 > - Status at revision 2: design, not built. Ruled decisions are marked
 >   *(ruled)*. Section 12 lists only the questions the rulings leave open.
+> - **Status 2026-12-27: split into the single axi4-plane and
+>   `mc_store_cam`** (memory-controllers MC-062, MC-060). The plane this
+>   document calls `mc_axi4_rec_plane` no longer exists as one module: its
+>   AXI4 half (record intakes, page split, write padder, the issue-order
+>   return FIFO) is `common-ip/rtl/macro/mc_axi4_plane.sv`, the one
+>   axi4-plane every controller builds, and its store half (record CAMs,
+>   exact head records) is `common-ip/rtl/macro/mc_store_cam.sv`, cut out
+>   unchanged. pumice, scoria and andesite build that pair with
+>   `RD_RETURN_RING = 0`; granite and gabbro build the same axi4-plane with
+>   the return ring and `mc_store_bank_fifo`. `mc_axi4_rec_plane`,
+>   `mc_storage_plane`, the per-burst CAMs (`mc_rd_cmd_cam`,
+>   `mc_wr_data_cam`) and `mc_xddr2_entry_store` are archived under
+>   `common-ip/rtl/*/archive/`; the `file:line` references to them below
+>   are against the commit named at the end of this list. The formal
+>   directory `formal/mc_common/mc_axi4_rec_plane/` still targets the
+>   archived module.
 > - **Status 2026-12-20: built, and pumice-only.** The record store
 >   (`mc_axi4_rec_plane`) landed in pumice and granite on 2026-12-15
 >   (MC-045, closed; MC-049 stages, closed). On 2026-12-18 the Micro
@@ -665,7 +681,8 @@ fire -> `u_rd_cam` `r_tot` / `r_ahead` enables (13 levels: after the fire, a
 decode of the late issue slot, the 16-wide same-id AND-OR and a fan-out of
 about 115), or `u_rd_cam` flops -> the head records' rank -> `head_o` D.
 
-**What the switch builds** (`mc_axi4_rec_plane RD_ISS_PIPE` ->
+**What the switch builds** (`mc_store_cam RD_ISS_PIPE`, on
+`mc_axi4_rec_plane` when it was built, ->
 `mc_rec_rd_cam ISS_REG`; through `pumice_core` / `pumice_top` /
 `pumice_top_geared` / the ddr2_char harness; `PUMICE_RD_ISS_PIPE=1` on the
 board build, `make perf RD_ISS_PIPE=1` in sim). A build parameter, not a CSR:
@@ -768,8 +785,9 @@ CAM's insert. Four classes:
 4. *Read CAM insert.* `r_valid` / `r_id` -> id compare -> youngest-record
    select -> `+ left` adder -> `r_tot` D.
 
-**What is built** (three build parameters of `mc_axi4_rec_plane`, default
-ON; each 0 is the MC-048 plane wire for wire):
+**What is built** (three build parameters of `mc_store_cam`, on
+`mc_axi4_rec_plane` when they were built, default ON; each 0 is the MC-048
+plane wire for wire):
 
 - **`HR_ISS_OH` -> `mc_bank_head_records ISS_OH_REG`.** Two per-entry
   registers loaded with the records: `r_hoh[i]` = "entry i is its bank's

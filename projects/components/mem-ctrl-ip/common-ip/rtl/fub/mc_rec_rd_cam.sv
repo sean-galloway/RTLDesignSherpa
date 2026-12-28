@@ -6,14 +6,14 @@
 //
 // Module: mc_rec_rd_cam
 // Purpose: The record store's READ CAM (memory-controllers MC-043,
-//          common-ip/docs/mc_record_store.md sections 1, 4 and 6). The pooled
-//          CAM store of mc_rd_cmd_cam, holding RECORDS instead of DRAM bursts:
+//          common-ip/docs/mc_record_store.md sections 1, 4 and 6). The form of
+//          the archived mc_rd_cmd_cam, holding RECORDS instead of DRAM bursts:
 //          a record is the part of one AR that falls in one page chunk
 //          (mc_rec_pkg mc_rec_rd_t, from the record intake), so it never
 //          changes bank or row and issues `left` bursts in column order.
 //
-//          mc_rd_cmd_cam is untouched (archived with mc_storage_plane, which only
-//          scoria still builds); this block sits beside it.
+//          mc_rd_cmd_cam is archived (fub/archive/, with mc_storage_plane; no
+//          controller builds it); mc_store_cam builds this block.
 //
 //          Life of a record:
 //            insert  : a free slot (lowest), the youngest of the age matrix;

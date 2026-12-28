@@ -4,13 +4,13 @@
 # not a new RTL tree: this filelist IS the SKU's plane selection.
 #
 # Plane selection per config/product_config.md:
-#   mc_axi4_plane        - AXI4 front end
+#   mc_axi4_plane        - the single axi4-plane (RD_RETURN_RING 1: mc_rd_return_ring)
 #   mc_init_plane        - JEDEC init + MR shadow + PHY init handshake
 #   mc_scheduler_plane   - pick machinery + common v2 children (external-init mode)
 #   mc_training_plane    - shell composing the LPDDR2 clients
 #   mc_dfi_2p1_plane     - command / write / read pipelines + CDC
 #   mc_ocelus_plane      - Ocelus port monitors + internal events (HAS_MON)
-#   (mc_storage_plane    - ABSENT)
+#   mc_store_bank_fifo   - per-bank FIFO storage-plane (wraps mc_bank_fifo_store)
 #   (mc_ras_plane        - ABSENT)
 
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/includes/granite_pkg.f

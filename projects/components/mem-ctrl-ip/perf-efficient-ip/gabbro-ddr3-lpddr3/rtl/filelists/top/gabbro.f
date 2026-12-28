@@ -4,8 +4,8 @@
 # not a new RTL tree: this filelist IS the SKU's plane selection. gabbro is
 # granite's composition on the DDR3 blocks (mc_xddr3_*, mc_dfi_3p1_plane).
 #
-#   mc_axi4_plane            - AXI4 front end                         (as granite)
-#   mc_bank_fifo_store       - per-bank FIFO store (STORE_BACKEND 1)  (as granite)
+#   mc_axi4_plane            - the single axi4-plane, ring return     (as granite)
+#   mc_store_bank_fifo       - per-bank FIFO storage-plane            (as granite)
 #   mc_xddr3_init_sequencer - JESD79-3 power-up, RESET# + CKE
 #   mc_xddr3_mode_register   - MR shadow (CL/CWL/BL, tWR, write-leveling enable)
 #   mc_xddr3_refresh_ctrl    - elastic DDR3 refresh (outside the scheduler plane)
@@ -13,7 +13,7 @@
 #   mc_xddr3_training_plane  - ZQCS scheduling + write leveling
 #   mc_dfi_3p1_plane         - DFI 3.1 command / write / read pipelines + CDC
 #   mc_ocelus_plane          - Ocelus port monitors + internal events (HAS_MON)
-#   (mc_storage_plane        - ABSENT)
+#   (mc_store_cam            - ABSENT: the CAM storage-plane is pumice's)
 #   (mc_ras_plane            - ABSENT)
 
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f

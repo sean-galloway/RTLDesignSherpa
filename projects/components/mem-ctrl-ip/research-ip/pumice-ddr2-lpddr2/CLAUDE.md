@@ -89,32 +89,43 @@ is recorded.
    needs the ACT count with `TEST_TR_INIT=0` beside it.
 
 7. **R interleaves across ids (record store, MC-043).** R leaves through
-   `mc_rec_rd_return` (`u_rec_plane.u_rd_ret`), a plain FIFO in DRAM issue
+   `mc_rec_rd_return` (`u_axi_plane.g_fifo.u_rd_ret`, the axi4-plane built
+   with `RD_RETURN_RING = 0`), a plain FIFO in DRAM issue
    order: no per-id ring and no forced-shadow merge. Same-id order comes from
    the read CAM's same-id issue gate (a read issues only after every older
    same-id record finished issuing), so R is in AR order within an id, but
    bursts of DIFFERENT ids interleave (AXI4-legal). Anything that assumes
    AR-order, uninterleaved R from pumice is wrong: use an id-matched reader
    (the char harness's hash mode, the golden `_wr_rd_check`). The per-id
-   return ring of TASK-063 round 7 (`u_rd_ring.g_per_id.u_id`) and the
-   `RD_PER_ID = 0` AR-order ring are retired with the pre-record-store planes.
+   return ring of TASK-063 round 7 (`u_rd_ring.g_per_id.u_id`) is not built
+   by any controller, and the AR-order ring (`mc_rd_return_ring`,
+   `RD_RETURN_RING = 1`) is granite's and gabbro's, not pumice's.
 
 ## Scheduler shape
 
 **memory-controllers MC-043 package 5 (2026-12-10): pumice is on the RECORD
-STORE, outright.** `pumice_core` builds `mc_axi4_rec_plane` (common-ip) in
-place of `mc_axi4_plane` + `mc_storage_plane`: one CAM record per page chunk
+STORE, outright.** Since 2026-12-27 (memory-controllers MC-062)
+`pumice_core` builds the single axi4-plane, `mc_axi4_plane` (common-ip, the
+same module in every controller; here with `RD_RETURN_RING = 0`), and the
+record CAM storage-plane `mc_store_cam`. The two are the halves of the
+former `mc_axi4_rec_plane`, which is archived together with the per-burst
+axi4 plane and `mc_storage_plane`. One CAM record per page chunk
 of an AR / AW (16 per direction), the pooled exact head records, BANK_PICK
 with the record lock (`REC_LOCK`) and the MC-037 streak cap
-(`SCHED_FAIR_CFG`, reset on / 32), per-id read return with tickets taken at
-issue. The parameters that selected the per-entry arbiter, the lagged /
+(`SCHED_FAIR_CFG`, reset on / 32), an issue-order read return with entries
+taken at issue; partial DRAM bursts are padded in the axi4-plane
+(`mc_rec_wr_pad`). The parameters that selected the per-entry arbiter, the lagged /
 per-bank stores, combining, snarf and narrow are kept only so instantiations
 elaborate; a value that asks for the retired path is an elaboration
 `$error` (`test_pumice_core_elab_guards.py`). The text below describes the
-pre-record cores and is history until the record store is written up here.
-The live structure is `u_core.u_rec_plane.{u_rd_intake, u_wr_intake,
-u_rd_cam, u_wr_cam, u_rd_ret, u_rd_heads, u_wr_heads}`; `u_axi_plane` /
-`u_store_plane` (and the curated GTKW views naming them) are gone.
+pre-record cores and is history until the record store is written up here:
+the FR-FCFS core (`mc_cmd_arb_frfcfs`) it describes is not built by pumice,
+and `mc_wr_data_cam` is archived (B order per id is `mc_rec_wr_cam`'s,
+always on).
+The live structure is `u_core.u_axi_plane.{u_wr_intake, u_wr_pad,
+u_rd_intake, g_fifo.u_rd_ret}` and `u_core.u_store.{u_wr_cam, u_rd_cam,
+u_wr_heads, u_rd_heads}`; `u_rec_plane` and `u_store_plane` (and the
+curated GTKW views naming them) are gone.
 
 Two pick cores behind `pumice_core`'s `SCHED_CORE` parameter (mc_common_pkg
 `MC_SCHED_*`; the tb tops, `pumice_top_geared` and the ddr2_char harness

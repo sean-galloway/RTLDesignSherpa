@@ -113,7 +113,7 @@ module pumice_core
     // direction, NUM_ENTRIES then unused): admission per bank, age order per
     // bank, the head records scanning one bank's CAM. Needs SCHED_CORE =
     // BANK_PICK. BANK_CAM_WR_POOL = the write-data SRAM slots shared by the bank
-    // CAMs (0 = one per entry). 0 = the pooled CAM store, as before.
+    // CAMs (0 = one per entry). 0 = one pooled CAM, the only value built (MC-043).
     parameter int BANK_CAM_DEPTH = 0,
     parameter int BANK_CAM_WR_POOL    = 0,
     // memory-controllers MC-034: BANK_PICK auto-precharges on the armed
@@ -178,23 +178,23 @@ module pumice_core
     // per-bank oldest row hit, FR-FCFS inside the bank). Read only with
     // HEAD_REC_STORE = 1; '0 there = the store without lookups (ablation).
     parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
-    parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
+    parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
     // latency / generality features the DDR2 board never exercises; both sit
     // on the same-cycle cones the 75 MHz review named (snarf = the rd_cam
-    // failing set, narrow = the AW/AR rewrite through the host edge). Default
-    // on so the research configuration is unchanged; the board build turns
-    // them off with PUMICE_FPGA_SKU.
-    parameter bit HAS_SNARF   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_PER_ID      = !HAS_SNARF, // MUST be 1 (MC-043): R interleaves ids (the record store's return FIFO answers in issue order, one id's bursts in AR order); also feeds mc_perf_counters R_PER_ID
-    parameter bit NARROW_EN   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    // failing set, narrow = the AW/AR rewrite through the host edge). Both are
+    // 0 and must stay 0: neither is built on the record store (MC-043; the
+    // narrow pack needs the read return ring, which pumice does not build).
+    parameter bit HAS_SNARF   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit RD_PER_ID      = !HAS_SNARF, // MUST be 1 (MC-043): R interleaves ids (the axi4-plane's return FIFO, RD_RETURN_RING 0, answers in issue order, one id's bursts in AR order); also feeds mc_perf_counters R_PER_ID
+    parameter bit NARROW_EN   = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
     // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
     // counter logic, perf_stat_o reads 0, the core bit-identical to before.
     parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // passed to mc_scheduler_plane, where it feeds only the retired FR-FCFS core (SCHED_POLICY order / row / col / access knobs, MC-009 c); inert on BANK_PICK, the only pumice core since MC-043
-    parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
+    parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
     parameter bit DFI_CDC_EN = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing, synchronous FIFOs
     // DFI command CDC FIFO depth (mc_dfi_cdc CMD_DEPTH). It sits DOWNSTREAM
     // of the scheduler's fire, so a stall on its write side would be

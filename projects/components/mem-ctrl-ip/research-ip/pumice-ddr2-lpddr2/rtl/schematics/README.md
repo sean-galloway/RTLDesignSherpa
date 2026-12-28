@@ -78,14 +78,20 @@ TASK-011), `mc_rd_return_ring` and `mc_wr_data_cam` 5, `pumice_row_pred_table`
 `mc_rd_cmd_cam` / `mc_rd_intake` / `refresh_ctrl` / `powerdown_ctrl` 3,
 `mc_dfi_cdc` / `mc_dfi_rd_aligner` / `mc_dfi_wr_serializer` / `mc_wr_splitter`
 2, `mc_global_timers` / `mode_register` 1; `addr_mapper`, `dfi_cmd_formatter`
-and `dfi_signal_pack` are purely combinational (0). The live datapath FUBs
-(`mc_wr_intake`, `mc_rd_intake`, `mc_wr_splitter`, `mc_wr_data_cam`,
-`mc_rd_cmd_cam`, `mc_rd_return_ring`, `mc_bank_timers`, `mc_global_timers`,
-`mc_dfi_cdc`, `mc_dfi_cmd_path`, `mc_dfi_wr_serializer`, `mc_dfi_rd_aligner`)
-now live in `common-ip/rtl/fub` and are consumed through the common plane
-macros (`mc_axi4_plane`, `mc_storage_plane`, `mc_scheduler_plane`,
-`mc_dfi_2p1_plane`). The full table is in the MAS, ch01 "Pipeline Latency and
-Mux-Level Schematics".
+and `dfi_signal_pack` are purely combinational (0). That profile is of the
+2026-09-09 design. Of the FUBs it names, pumice still builds
+`mc_bank_timers`, `mc_global_timers`, `mc_dfi_cdc`, `mc_dfi_cmd_path`,
+`mc_dfi_wr_serializer` and `mc_dfi_rd_aligner`, from `common-ip/rtl/fub`
+through the common plane macros (`mc_scheduler_plane`, `mc_dfi_2p1_plane`).
+The rest of that datapath is gone from pumice: `mc_wr_data_cam` and
+`mc_rd_cmd_cam` are archived with `mc_storage_plane`, and pumice builds no
+`mc_wr_intake`, `mc_rd_intake`, `mc_wr_splitter` or `mc_rd_return_ring`.
+Since memory-controllers MC-043 / MC-062 its front end is the single
+axi4-plane `mc_axi4_plane` (`mc_rec_wr_intake`, `mc_rec_rd_intake`,
+`mc_rec_wr_pad`, `mc_rec_rd_return`) and its store is `mc_store_cam`
+(`mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_bank_head_records`); none of those
+has a row in this profile. The full 2026-09-09 table is in the MAS, ch01
+"Pipeline Latency and Mux-Level Schematics".
 
 ## The skin -- `make_skin.py`
 

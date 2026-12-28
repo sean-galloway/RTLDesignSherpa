@@ -681,8 +681,8 @@ class ModelConfig:
     age_top: bool = False              # GraniteSKU: aged requests at the TOP of the select (the 2026-10-25 form); False = the RTL's
                                        #   within-class tie-break
     age_scope: int = 0                 # GraniteSKU: 0 the RTL (main column + row sets and the row lane), 1 not the lane, 2 columns only
-    ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane),
-                                       #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_rec_plane)
+    ret_mode: int = 0                  # the read return path (mc_plane_controller.h): 0 none, 1 AR-order ring (mc_axi4_plane RD_RETURN_RING 1),
+                                       #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_plane RD_RETURN_RING 0, mc_store_cam)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
     ret_lat: int = 11                  # MC cycles from a read column to its data in the return buffer
     tune_as: str = ""                  # run the per-cell direction register of this board config (rhyolite and the _pool128
@@ -1092,7 +1092,7 @@ for _b in [CONFIGS[f"{c.name}_sibhold_age4nl_snever"] for c in _SKU75_PRESETS]:
 RETFIFO_CONFIGS = [n for n in CONFIGS if n.endswith("_ids") or "_retfifo" in n]
 AGE_CONFIGS = [n for n in CONFIGS if re.search(r"_age(1(top|nl|col)?(_s\w+)?|16|4nl_snever)$", n)]
 
-# MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
+# MC-053 step 4: pumice (the record store, mc_store_cam) on each 75 MHz board preset, as the board builds it
 # (ddr2_char_top: 16 records per direction, N_SRAM_SLOTS 16 write bursts, RD_RET_DEPTH 64, the row lane, close on
 # drain, the FPGA SKU's combiners and snarf off). pumice_core forces the BANK_PICK knobs whatever its parameters say
 # (BP_AP_SIBLING_HOLD, BP_AP_DRAIN_ARMED, BP_DRAIN_CLOSE_ARMED; PP_OPEN_DRAIN_ARM 1), and its page policy resets to

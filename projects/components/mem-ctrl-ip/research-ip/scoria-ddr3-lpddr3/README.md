@@ -29,6 +29,17 @@ from which its architecture is derived.
 
 ## Status
 
+**2026-12-27, memory-controllers MC-060 / MC-062:** scoria_core builds the
+single axi4-plane every controller builds (`mc_axi4_plane`, with the
+issue-order return FIFO, `RD_RETURN_RING = 0`), the record CAM
+storage-plane `mc_store_cam`, and `mc_scheduler_plane` with the BANK_PICK
+core, wired as `pumice_core`. `mc_storage_plane` and its per-burst CAMs are
+archived. scoria no longer has narrow-transfer support, write or read
+combining, snarf or the FR-FCFS core: each is an elaboration error
+(`SCHED_CORE` must be BANK_PICK; `NARROW_EN`, `WR_MERGE_EN`, `RD_MERGE_EN`
+and `HAS_SNARF` must be 0). The 2026-12-05 entry below describes the build
+before that.
+
 **2026-12-05, scoria TASK-010:** scoria_core is rebuilt on the common-ip plane
 stack -- pumice's composition (mc_axi4_plane, mc_storage_plane CAM store,
 mc_scheduler_plane with FR-FCFS by default / BANK_PICK selectable,

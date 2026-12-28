@@ -15,6 +15,12 @@
 >   the task file). The aggregation CAM is record-plane only, so it applies
 >   to pumice; granite went back to the per-bank FIFO store on 2026-12-18
 >   and builds none of it. Granite numbers below are history.
+> - **Status 2026-12-27:** the plane this document calls
+>   `mc_axi4_rec_plane` was split (memory-controllers MC-062): the
+>   aggregation blocks (`mc_agg_wr`, `mc_agg_rd`) now sit in the single
+>   axi4-plane, `mc_axi4_plane`, behind `AGG_DEPTH`, and the record CAMs are
+>   in `mc_store_cam`; `mc_axi4_rec_plane` is archived. Only pumice passes
+>   `AGG_DEPTH` through (default 0); every other core builds the plane with 0.
 > - Status at revision 2: design, not built. Rulings already made in the task are
 >   marked *(ruled)*. Recommendations are marked **Recommended**. Every
 >   number is labelled **measured** (board CSV, component sim or synthesis)
@@ -521,7 +527,7 @@ bypass. At A = 8 that is +8 cycles on a 22-cycle read or a 13-cycle write
 - With `bypass_thresh` = 0, (c) behaves like (b) in idle periods and like
   (a) under load.
 - The occupancy compare uses the registered per-direction counts the plane
-  already exports (`BANK_CNT`, `mc_axi4_rec_plane.sv`), so it adds no
+  already exports (`BANK_CNT`, `mc_axi4_rec_plane.sv` then, `mc_store_cam.sv` today), so it adds no
   scheduler-side path.
 
 **Zero-cycle pass-through for everything else.** A full-burst transaction,
@@ -892,7 +898,8 @@ unchanged (host unit test).
     per direction, each instantiating the core.
   - `mc_axi4_rec_plane` (changed) puts both between the host port and the
     intakes when `AGG_DEPTH > 0`. Otherwise it is the MC-043 plane, wire
-    for wire.
+    for wire. (Since 2026-12-27 that place is `mc_axi4_plane`, the single
+    axi4-plane; `mc_axi4_rec_plane` is archived.)
 - **The read member mask** travels `HAS_MLAST` (built only with the CAM):
   - `mc_rec_rd_intake` carries it beside AxUSER through the AR skid and
     counts one RLAST per member;

@@ -3,9 +3,16 @@
 # Curated GTKW groups per DUT top module. Signal names are dut-relative;
 # the generator skips (and warns on) any signal a given dump lacks.
 # fmt: 28 = digital, 22 = hex/buses.
+# Entries for mc_rd_cmd_cam, mc_wr_data_cam and mc_xddr2_entry_store are for
+# archived modules; mc_wr_splitter, mc_wr_intake and mc_rd_intake belong to the
+# archived per-burst axi4 plane. No controller builds any of them: every core
+# builds mc_axi4_plane with mc_store_cam or mc_store_bank_fifo. The record
+# blocks (mc_rec_*) have no curated group here.
 
 CURATED = {
     # ------------------------------------------------------------------
+    # archived module (common-ip/rtl/fub/archive/, no controller builds it); the
+    # group serves the benches that still compile the archive (MC-060 step 2)
     "mc_rd_cmd_cam": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("INSERT", [("ins_valid_i", 28), ("ins_ready_o", 28),
@@ -44,6 +51,8 @@ CURATED = {
                       ("u_dut.busy_o", 28)]),
     ],
     # ------------------------------------------------------------------
+    # block of the archived per-burst axi4 plane; no controller builds it since
+    # 2026-12-27 (MC-062), the group serves the fub benches that still exist
     "mc_wr_splitter": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("HOST AW", [("fub_awvalid", 28), ("fub_awready", 28),
@@ -69,6 +78,8 @@ CURATED = {
                               ("u_aw_chop.w_total", 22)]),
     ],
     # ------------------------------------------------------------------
+    # block of the archived per-burst axi4 plane; no controller builds it since
+    # 2026-12-27 (MC-062), the group serves the fub benches that still exist
     "mc_wr_intake": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("HOST AW", [("s_axi_awvalid", 28), ("s_axi_awready", 28),
@@ -89,6 +100,8 @@ CURATED = {
                   ("wr_done_resp_i", 22), ("busy_o", 28)]),
     ],
     # ------------------------------------------------------------------
+    # block of the archived per-burst axi4 plane; no controller builds it since
+    # 2026-12-27 (MC-062), the group serves the fub benches that still exist
     "mc_rd_intake": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("HOST AR", [("s_axi_arvalid", 28), ("s_axi_arready", 28),
@@ -109,6 +122,8 @@ CURATED = {
                         ("dfi_rd_resp_i", 22)]),
     ],
     # ------------------------------------------------------------------
+    # archived module (common-ip/rtl/fub/archive/, no controller builds it); the
+    # group serves the benches that still compile the archive (MC-060 step 2)
     "mc_xddr2_entry_store": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("WR DESCRIPTOR", [("aw_push_valid_i", 28), ("aw_push_ready_o", 28),
@@ -201,6 +216,8 @@ CURATED = {
                       ("w_mr_op", 22), ("w_lpddr2_ca", 22)]),
     ],
     # ------------------------------------------------------------------
+    # archived module (common-ip/rtl/fub/archive/, no controller builds it); the
+    # group serves the benches that still compile the archive (MC-060 step 2)
     "mc_wr_data_cam": [
         ("CLOCK/RESET", [("aclk", 28), ("aresetn", 28)]),
         ("INSERT", [("ins_valid_i", 28), ("ins_ready_o", 28),

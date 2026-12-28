@@ -22,7 +22,7 @@
 //          generate — the host AXI connects directly to the core, so existing
 //          builds are bit-identical (no converter, no added latency).
 //
-//          Burst geometry: the core's record store (mc_axi4_rec_plane,
+//          Burst geometry: the core's record path (mc_axi4_plane, mc_store_cam;
 //          MC-043) takes any legal INCR AxLEN at its DW side: an AXI burst is
 //          cut into one record per page chunk, each issuing as many DRAM
 //          bursts as it spans, with short / unaligned ends padded or dropped
@@ -81,10 +81,10 @@ module pumice_top_geared
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_top -> pumice_core; memory-controllers MC-006)
-    parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit WR_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit RD_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit HAS_SNARF      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
+    parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
     parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
@@ -113,17 +113,17 @@ module pumice_top_geared
     parameter int DRAM_BL              = 8,
     parameter int NUM_ENTRIES     = 16,  // per direction (MC-031)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
-    // (mc_axi4_rec_plane; MC-043 width ruling 2026-12-11). Longer AXI bursts
+    // (mc_axi4_plane, mc_store_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the
     // longest burst the host side issues at the shipping geometry.
     parameter int REC_MAX_BURSTS = 255,
     parameter int N_SRAM_SLOTS    = NUM_ENTRIES,
-    parameter int RD_RET_DEPTH    = 32,   // reads in flight (return ring)
+    parameter int RD_RET_DEPTH    = 32,   // reads in flight (the axi4-plane's return FIFO)
     parameter int AGG_DEPTH       = 0,    // MC-044 aggregation CAM entries per direction (0 = not built)
     parameter bit RD_ISS_PIPE     = 1'b0, // MC-048 registered read head-record lookup (0 = c31)
-    parameter bit RD_PER_ID      = !HAS_SNARF, // read return released in order per AXI id (mc_axi4_plane; pumice TASK-063, the default since round 7). Needs HAS_SNARF = 0, so the research configuration (snarf) keeps the AR-order ring
-    parameter bit RD_RET_BYPASS  = 1'b0,  // mc_rd_return_ring RET_BYPASS (pumice TASK-063 round 6; granite / gabbro run 1)
-    parameter bit RD_RET_FALLTHRU = 1'b0, // mc_rd_return_ring RET_FALLTHRU (needs RD_RET_BYPASS)
+    parameter bit RD_PER_ID      = !HAS_SNARF, // must be 1 (MC-043): R interleaves ids, one id's bursts in AR order (the axi4-plane's return FIFO, RD_RETURN_RING 0, answers in issue order)
+    parameter bit RD_RET_BYPASS  = 1'b0,  // retired for pumice (MC-043): pumice_core requires 0, pumice builds no return ring (granite / gabbro run 1)
+    parameter bit RD_RET_FALLTHRU = 1'b0, // retired for pumice (MC-043): pumice_core requires 0
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
 
     // ---- derived ----

@@ -49,6 +49,19 @@
 > two changes above, lands within 0.5 % of the record-store pumice. The
 > analysis and its measurements are otherwise left as written.
 
+> **Status 2026-12-27.** The module names below are those of the trees the
+> analysis was read against. Since memory-controllers MC-062 every
+> controller builds one axi4-plane, `mc_axi4_plane` (record intakes, write
+> padder), and one of two storage-planes. granite builds
+> `mc_store_bank_fifo`: record expanders, one queue entry per DRAM burst,
+> in front of the unchanged `mc_bank_fifo_store`, with the read return
+> ring (`RD_RETURN_RING` 1). pumice builds `mc_store_cam`, the store half
+> of what this document calls `mc_axi4_rec_plane` or "the record plane",
+> with the issue-order return FIFO. `mc_axi4_rec_plane`, the per-burst
+> plane with its splitter and chopper, `mc_xddr2_entry_store` and the
+> store combiner path are archived; no controller builds them. The request
+> unit that granite's queues hold is still one DRAM burst.
+
 ## Abbreviations
 
 | Term | Meaning |
@@ -236,6 +249,7 @@ times:
 | **2026-12-18** | **back to `mc_bank_fifo_store`** (959490acf, MC-045 reverted on granite) | BANK_PICK, head + head2 only ("option A"), `DIR_BATCH_MAX` 255; `DIR_ADAPT` / `SCHED_DIR_STARVE` / `SCHED_FAIR` removed | the record store stays on pumice only |
 | 2026-12-19 | | close-page sibling hold (`GRANITE_AP_SIBLING_HOLD`=1, e6eec497f) | |
 | 2026-12-20 | | read-priority direction register reset 0; host sets it per cell (`cell_tuning.py`, d553caf7a) | board 0.995x pumice geomean |
+| 2026-12-27 | `mc_store_bank_fifo`: record expanders in front of the unchanged `mc_bank_fifo_store`, behind the single `mc_axi4_plane` (record intakes, write padder, return ring) | BANK_PICK, unchanged | MC-062; `mc_xddr2_entry_store` and the per-burst plane archived, the combiner no longer buildable |
 
 The Micro Architect sketched the granite microarchitecture on paper and in
 their head well before the MICRO 2026 turn-ins, and built it out in September.

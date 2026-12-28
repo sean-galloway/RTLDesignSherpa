@@ -75,8 +75,8 @@
 //          lane of lu_o. MC_LU_ROW_HIT = the OLDEST candidate of the bank whose
 //          row is the registered open row (the row image of this cycle). With
 //          HEAD_EXACT the popped slot is excluded (an insert shows a cycle
-//          later); on the lagged builds (the pooled CAM store without
-//          HEAD_EXACT, the per-bank CAM store) it is formed from this cycle's
+//          later); on a lagged build (HEAD_EXACT 0; none is built today,
+//          mc_store_cam sets HEAD_EXACT) it is formed from this cycle's
 //          flops and lags one cycle like the heads -- the pick core masks the
 //          lane the cycle after it fires from it (mc_cmd_arb_bank). The
 //          consumer re-qualifies the hit at issue against the live bank timers,
@@ -135,11 +135,11 @@ module mc_bank_head_records
     // starvation bound). 0 = the oldest-first records, bit-identical.
     parameter bit HIT_FIRST   = 1'b0,
     // BANK_CAM_DEPTH (memory-controllers MC-034): the backend is the per-bank
-    // CAM store (mc_rd_cmd_cam / mc_wr_data_cam BANK_CAM_DEPTH), slot i in bank
+    // CAM store (the archived mc_rd_cmd_cam / mc_wr_data_cam BANK_CAM_DEPTH), slot i in bank
     // i / BANK_CAM_DEPTH, and its age matrix holds only same-group bits. The
     // records then scan each bank's own BANK_CAM_DEPTH slots: no bank compare, a
-    // D x D rank per bank instead of N x N. 0 = the pooled CAM store (or the
-    // per-bank FIFO store's vectors): any entry in any bank, as before.
+    // D x D rank per bank instead of N x N. 0 = one CAM for all banks (what
+    // mc_store_cam builds, the only builder): any entry in any bank, as before.
     parameter int BANK_CAM_DEPTH  = 0,
     // The head-record CAM store (scoria TASK-013; see the header). All
     // default off: the records as before, bit for bit, lu_o / cnt_o read 0.
@@ -317,7 +317,7 @@ module mc_bank_head_records
     // BANK_CNT: allocated entries per bank ('0 otherwise)
     output logic [NUM_BANKS-1:0][CNTW-1:0]      cnt_o,
     // RECORD: the entry that issues if the core fires (one-hot, w_iss1),
-    // for a CAM's *_iss precomputes (mc_axi4_rec_plane w_rd_iss_oh)
+    // for a CAM's *_iss precomputes (mc_store_cam w_rd_iss_oh)
     output logic [NUM_ENTRIES-1:0]              iss_oh_o
 );
 

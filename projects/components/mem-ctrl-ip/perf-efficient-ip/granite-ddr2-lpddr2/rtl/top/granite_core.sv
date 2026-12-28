@@ -46,7 +46,7 @@ module granite_core
     // core on the per-bank head records (mem-ctrl recovery Phase 2); FRFCFS
     // is the research arbiter the product shipped on until then.
     // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
-    // pumice (research) carries FR-FCFS. Both stay selectable.
+    // since 2026-12-27 it is the only core mc_store_bank_fifo builds on (MC-062).
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
     parameter bit FAST_REARM_SPAN = GRANITE_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; granite's default 1 = the span rule, 0 = the idle-run rule)
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):

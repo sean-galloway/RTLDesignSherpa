@@ -10,7 +10,7 @@
 //          MC-045, 2026-12-15, until the 2026-12-18 revert); the
 //          recovery plan's section 2.4 "FIFO backend", Phase 4.
 //
-//          Same ports and the same data path as mc_xddr2_entry_store (write
+//          Same ports and the same data path as the archived mc_xddr2_entry_store (write
 //          beats in one simple-dual-port BRAM, 2-deep prefetch skid, drain
 //          queue in commit order, B consolidation from the carried skid tag,
 //          read tickets forwarded at issue), but the scheduler's view is not
@@ -75,7 +75,7 @@
 //          the FIFO form carries NUM_BANKS x QD entries per direction and
 //          is measured against the list on the board. The queues are
 //          pool-deep by construction and admission is the pool's, exactly
-//          as the entry store's.
+//          as the archived entry store's.
 //
 //          The fill-order FIFO (the slot each W beat belongs to, AW order) is
 //          circular for the same reason -- it only ever pops its head.
@@ -146,7 +146,7 @@ module mc_bank_fifo_store
     // allocates it as a SHADOW of that entry's ticket (mc_rd_return_ring)
     // and the one DRAM burst returns twice. Different ids never combine
     // (Micro Architect's rule, 2026-11-03): two ids are two requestors. 0 = every access
-    // its own entry.
+    // its own entry, which is what mc_store_bank_fifo builds (the axi4-plane has no combiner).
     parameter bit MERGE_EN           = 1'b0,
     parameter bit HEAD2_EN           = 1'b1,// 0 = one head record per bank: head2 outputs are constant 0, and the pick
                                             //     core idles a pair for the cycle after each of its column fires (its
@@ -160,7 +160,7 @@ module mc_bank_fifo_store
     parameter int COL_WIDTH          = 10,
     parameter int AXI_BEATS_PER_BURST = 4,
     parameter int RD_RET_DEPTH       = 32,
-    parameter int WR_DATA_BUF_WORDS  = 16,  // port compatibility with mc_xddr2_entry_store (unused there too)
+    parameter int WR_DATA_BUF_WORDS  = 16,  // port compatibility with the archived mc_xddr2_entry_store (unused there too)
     // 1 = a read entering an EMPTY bank queue is that bank's head record in
     // the cycle it is written (from the AR hold), registered at the same edge
     // the FIFO takes it, instead of one cycle later off the FIFO front. One
@@ -228,7 +228,7 @@ module mc_bank_fifo_store
     input  logic                wr_done_ready_i,
     output logic [IW-1:0]       wr_done_id_o,
 
-    // RD snarf probe (storage-lite: hit tied off, as in the entry store)
+    // RD snarf probe (hit tied off; mc_store_bank_fifo ties the probe inputs 0)
     input  logic                snarf_probe_valid_i,
     input  logic [BKW-1:0]      snarf_probe_bank_i,
     input  logic [ROW_WIDTH-1:0]snarf_probe_row_i,
@@ -570,7 +570,7 @@ module mc_bank_fifo_store
     // merged B ahead of that younger write's
     logic                 r_wr_yng   [NUM_ENTRIES];
 
-    // Write-beat BRAM and its prefetch skid: identical to mc_xddr2_entry_store,
+    // Write-beat BRAM and its prefetch skid: identical to the archived mc_xddr2_entry_store,
     // except that the strobes live in flops beside a DATA-only RAM: a merge
     // fill writes only its strobed bytes (byte enables) and ORs its strobes.
     localparam int SRW = DW + SW;
@@ -775,7 +775,7 @@ module mc_bank_fifo_store
 
     // ======================================================================
     // WR commit -> drain queue (slots drain in scheduler commit order).
-    // Commit-ready is structural (registers only): see the entry store's
+    // Commit-ready is structural (registers only): see the archived entry store's
     // long note -- a slot-qualified ready closes a combinational circle with
     // the pick core's column mask.
     // ======================================================================

@@ -450,7 +450,7 @@ module mc_scheduler_plane
     output logic [NUM_BANKS-1:0]                sch_blk_chg_rd_bank_o,
     output logic [NUM_BANKS-1:0]                sch_blk_chg_wr_bank_o,
     // REC_LOCK (MC-043 B1): per bank, a request for the bank's open row waits
-    // at the record insert (mc_axi4_rec_plane, registered)
+    // at the record insert (mc_store_cam ins_hold_o, registered)
     input  wire logic [NUM_BANKS-1:0]           ins_hold_i = '0,
     input  logic                                rd_issue_ready_i,
     output logic                                rd_issue_valid_o,
@@ -1530,7 +1530,7 @@ module mc_scheduler_plane
             .DUAL_ISSUE  (DUAL_ISSUE),
             .RESTART_QUIESCE(RESTART_QUIESCE),
             .RUNTIME_POLICY_KNOBS(RUNTIME_POLICY_KNOBS),
-            .EXACT_REC   (HEAD_EXACT || GATED_ROW),   // GATED_ROW stores are exact (mc_dir_fifo_store)
+            .EXACT_REC   (HEAD_EXACT || GATED_ROW),   // GATED_ROW stores are exact (the archived mc_dir_fifo_store)
             .CAM_LOOKUP  (CAM_LOOKUP),
             .DIR_ADAPT   (DIR_ADAPT),
             .REC_LOCK    (REC_LOCK),

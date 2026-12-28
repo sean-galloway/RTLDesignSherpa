@@ -43,8 +43,8 @@ product's own board.
 
 | Product | Directory | Generation | Memory | DFI plane | Source rock (research-ip) | Role |
 |---|---|---|---|---|---|---|
-| **granite** | [`granite-ddr2-lpddr2/`](granite-ddr2-lpddr2/) | v2 | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | pumice (board-validated) | The DDR2 FPGA SKU on the Nexys A7 (75 MHz): `mc_axi4_plane` + the per-bank FIFO store (`mc_bank_fifo_store`), no storage plane, no RAS plane. On the record store from MC-045 (2026-12-15) until the Micro Architect reverted it on 2026-12-18 |
-| **gabbro** | [`gabbro-ddr3-lpddr3/`](gabbro-ddr3-lpddr3/) | v3 | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | scoria | The DDR3 product on the Genesys2: `mc_axi4_plane` + the per-bank FIFO store, which it keeps (ruled 2026-12-20, MC-046 not taken); consumes scoria's elastic-refresh convergence |
+| **granite** | [`granite-ddr2-lpddr2/`](granite-ddr2-lpddr2/) | v2 | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | pumice (board-validated) | The DDR2 FPGA SKU on the Nexys A7 (75 MHz): the single axi4-plane (`mc_axi4_plane`, read return ring) + the per-bank FIFO storage-plane (`mc_store_bank_fifo`, which wraps `mc_bank_fifo_store`), no RAS plane. On the record store from MC-045 (2026-12-15) until the Micro Architect reverted it on 2026-12-18 |
+| **gabbro** | [`gabbro-ddr3-lpddr3/`](gabbro-ddr3-lpddr3/) | v3 | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | scoria | The DDR3 product on the Genesys2: the same axi4-plane + `mc_store_bank_fifo`, the per-bank FIFO store it keeps (ruled 2026-12-20, MC-046 not taken); consumes scoria's elastic-refresh convergence |
 | **diorite** | [`diorite-ddr4-lpddr4/`](diorite-ddr4-lpddr4/) | v4 | DDR4 / LPDDR4 | `mc_dfi_4p0_plane` | andesite (planned) | Top line; carries the v4 command surface (bank groups, gear-down, CA parity, DBI) |
 
 The naming is igneous, ordered, and owned by the common architecture book.
@@ -58,11 +58,13 @@ future research rock), and the README will be reconciled.
 What a product **may** leave out (granite / v2 shown — each generation's
 list is in the product's own brief):
 
-- The separate **storage plane** — granite builds none: its entries live
-  in the per-bank FIFO store (`mc_bank_fifo_store`, 16 entries per
-  direction; `STORE_BACKEND = 0` builds `mc_xddr2_entry_store` for A/B),
-  the same store gabbro builds. "Off" is not literal: some entry store is
-  always present, never zero deep.
+- The **CAM storage-plane** (`mc_store_cam`) — granite builds the other
+  approved storage-plane, the per-bank FIFO store (`mc_store_bank_fifo`,
+  16 entries per direction, one queue entry per DRAM burst), the same
+  store gabbro builds. The former `mc_storage_plane` and
+  `mc_xddr2_entry_store` (`STORE_BACKEND = 0`) are archived and an
+  elaboration error. "Off" is not literal: some store is always present,
+  never zero deep.
 - **RAS plane absent** — a true bypass: no transform pair, no scrub.
 - Write-data buffer at the **SKU minimum** (staging can shrink, never to
   zero).

@@ -12,14 +12,27 @@ here once.
 - `mc_scheduler_plane` — policy-parameterized (FR-FCFS default)
 - `mc_training_plane` — training control plane (PHY mechanism stays behind
   a documented CSR contract)
-- `mc_storage_plane` — CAMs/SRAMs as a pipeline drop-in
+- storage — CAMs/SRAMs as a pipeline drop-in (it landed as
+  `mc_storage_plane`, archived 2026-12-27; today the two storage-planes
+  `mc_store_cam` and `mc_store_bank_fifo`)
 
-**Today** (post-Phase-2, 2026-10-10): the extraction has landed. `rtl/`
-holds the package (`mc_common_pkg`), eight planes (`mc_axi4_plane`,
-`mc_storage_plane`, `mc_scheduler_plane`, `mc_training_plane`,
-`mc_ras_plane`, `mc_dfi_2p1_plane`, `mc_dfi_3p1_plane`,
-`mc_dfi_4p0_plane`), and seventeen shared FUBs with filelists; pumice,
-scoria, and andesite consume them. The architecture is specified in
+**Today** (2026-12-27; the extraction landed 2026-10-10): `rtl/` holds
+the packages (`mc_common_pkg`, `mc_rec_pkg`), the planes in `rtl/macro/`
+and the shared FUBs in `rtl/fub/`, each with a filelist. Every controller
+core (granite, gabbro, pumice, scoria, andesite) builds ONE axi4-plane,
+`mc_axi4_plane`, which hands records to one of the two storage-planes:
+`mc_store_cam` (pumice, scoria, andesite) or `mc_store_bank_fifo`
+(granite, gabbro; `NUM_QUEUES`, around `mc_bank_fifo_store`), then
+`mc_scheduler_plane` with the BANK_PICK core. The read return is a
+parameter of the axi4-plane: `RD_RETURN_RING` 1 = `mc_rd_return_ring`
+(granite, gabbro), 0 = the issue-order FIFO (pumice, scoria, andesite).
+The other planes are `mc_init_plane`, `mc_training_plane`,
+`mc_xddr3_training_plane`, `mc_ras_plane`, `mc_ocelus_plane`,
+`mc_dfi_2p1_plane`, `mc_dfi_3p1_plane` and `mc_dfi_4p0_plane`. Archived
+under `rtl/*/archive/` and built by no controller: `mc_storage_plane`,
+`mc_axi4_rec_plane`, the per-burst axi4 plane, the per-burst CAMs,
+`mc_dir_fifo_store`, `mc_tagq_fifo_store`, `mc_rd_return_fifo` and
+`mc_xddr2_entry_store` (memory-controllers MC-060, MC-062). The architecture is specified in
 [docs/common_has/](docs/common_has/common_has_index.md) and the per-block
 microarchitecture in [docs/common_mas/](docs/common_mas/common_mas_index.md)
 — read those first.

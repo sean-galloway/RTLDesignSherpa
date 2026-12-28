@@ -72,7 +72,7 @@ module granite_top_geared
     parameter int DFI_WD_FIFO_DEPTH  = 16,  // DFI plane write-data FIFO (32 before; 16 measured cycle-identical)
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO, same-clock builds only (DFI_CDC_EN = 0); with the crossing on
                                             // granite_core uses the whole window, RD_RET_DEPTH x BURST_WORDS (pumice ISSUE-026)
-    parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = per-bank FIFO store, 0 = entry store)
+    parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = mc_store_bank_fifo; 0 = entry store, archived, elaboration error)
     parameter int STORE_QUEUES    = 0,    // mc_bank_fifo_store NUM_QUEUES: 0 = one queue per bank, N = N tag-bound queues per direction
     parameter bit DUAL_ISSUE      = 1'b1, // the pick core's row lane (granite_core; memory-controllers MC-014); 1 = the FPGA SKU since 2026-11-16 (MC-017 board cells)
     parameter int DIR_BATCH_MAX   = GRANITE_DIR_BATCH_MAX, // the direction register's column batch cap (0 = none); the package value, overridable for a sweep (memory-controllers MC-017)

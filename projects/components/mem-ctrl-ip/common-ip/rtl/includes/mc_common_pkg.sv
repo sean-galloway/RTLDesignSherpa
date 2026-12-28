@@ -124,7 +124,7 @@ package mc_common_pkg;
     // One record per (direction, bank), REGISTERED at the storage-plane edge:
     // the oldest schedulable entry of that bank (and, as a second record, the
     // one behind it). Every storage backend presents the same record
-    // (mc_bank_head_records derives it from a CAM's or an entry store's
+    // (mc_bank_head_records derives it from the record CAMs' (mc_store_cam)
     // per-entry vectors + age matrix; a per-bank FIFO backend reads it off its
     // head register), so the scheduler plane never sees a backend's internal
     // arrays. Padded like decoded_addr_t so the type can live in the package.
@@ -186,7 +186,7 @@ package mc_common_pkg;
     //=========================================================================
     // Head-record CAM store events (scoria TASK-013)
     //=========================================================================
-    // What a pooled CAM (mc_rd_cmd_cam / mc_wr_data_cam) does to its entries
+    // What a CAM (mc_rec_rd_cam / mc_rec_wr_cam, as mc_rec_ev_t's base) does to its entries
     // at the NEXT edge, so mc_bank_head_records HEAD_EXACT can register the
     // records of the post-edge state (no one-cycle lag) and keep a per-bank
     // occupancy count. Every field is the CAM's own handshake or a flop; the
@@ -207,10 +207,10 @@ package mc_common_pkg;
     //=========================================================================
     // CAM lookups (pumice TASK-063; the common scheduler path)
     //=========================================================================
-    // A CAM-based store (pooled CAM, per-bank CAM) can answer questions the
+    // A CAM-based store (mc_store_cam, the record CAMs) can answer questions the
     // age-ordered head records cannot. Each question is a LOOKUP KIND: a
     // registered per-bank mc_head_rec_t lane formed in mc_bank_head_records
-    // from the CAM's per-entry flops, carried store -> mc_storage_plane ->
+    // from the CAM's per-entry flops, carried mc_store_cam ->
     // mc_scheduler_plane -> mc_cmd_arb_bank as one packed array
     //     mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0]   (lane k = kind k)
     // and built only where the CAM_LOOKUP bit mask (one bit per kind) asks.

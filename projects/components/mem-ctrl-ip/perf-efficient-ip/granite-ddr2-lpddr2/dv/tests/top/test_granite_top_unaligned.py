@@ -3,14 +3,17 @@
 
 """
 Beat-aligned, DRAM-burst-UNALIGNED transfers through granite_top_geared
-(memory-controllers BUG-010 / MC-043 ruling NQ1, granite side; MC-045 put
-granite on the record store, mc_axi4_rec_plane).
+(memory-controllers BUG-010 / MC-043 ruling NQ1, granite side). granite builds
+the single axi4-plane (mc_axi4_plane) in front of the per-bank FIFO
+storage-plane (mc_store_bank_fifo), memory-controllers MC-062.
 
 Port of research-ip/pumice-ddr2-lpddr2/dv/tests/top/test_pumice_top_unaligned.py.
 A host burst may start on any AXI beat, not only on a DRAM-burst boundary
-(BL_WORDS beats). The record store takes a burst-aligned column with skip/keep
-beat windows; the pre-MC-045 chopper issued a burst-unaligned column (R hang
-near a row end, silent misplacement across a bank_lsb chunk).
+(BL_WORDS beats). The axi4-plane cuts the burst into records with a
+burst-aligned column and skip/keep beat windows (its write padder adds the
+zero-strobe beats, its read return drops the beats outside the window); the
+archived per-burst chopper issued a burst-unaligned column (R hang near a row
+end, silent misplacement across a bank_lsb chunk).
 
 Per case (start beat offset k in the burst, length L beats):
   * WRITE: an unaligned write of L beats lands on exactly those L beats. The
@@ -212,8 +215,9 @@ async def cocotb_test_granite_top_unaligned(dut):
         hi -= (hi - lo) % (BL_WORDS * BPW)
         n_sup = (hi - lo) // BPW
         # One read per sequence: each result is then unambiguously its own
-        # (R from different ids may interleave per DRAM burst at the default
-        # RD_PER_ID, pumice CLAUDE.md trap 7; granite's record store has the same per-id return).
+        # (on pumice R from different ids may interleave per DRAM burst, pumice
+        # CLAUDE.md trap 7; granite's return ring drains in AR order, and the
+        # one-read-per-sequence form of the pumice test is kept).
         by_id = {}
         for rid, ra, rl in ((3, start, L), (4, lo, n_sup)):
             rd = AXI4Sequence(name=f"ur{ci}_{rid}", data_width=DW)
@@ -260,8 +264,8 @@ async def cocotb_test_granite_top_unaligned(dut):
 #   bl4x16_*  the Nexys A7 board shape, 1 beat per burst (page/chunk crossing only)
 #   bl4x32_*  BL4 on a 32-bit device, 2 beats per burst
 #   bl8_*     BL8, 64-bit device, 4 beats per burst (the historical sim point)
-#   *_chunk*  bank_lsb 6: (bank,row) changes every 64 columns, the record store's
-#             split point inside a transfer
+#   *_chunk*  bank_lsb 6: (bank,row) changes every 64 columns, the axi4-plane's
+#             record split point inside a transfer
 # ---------------------------------------------------------------------------
 _GEOM = {
     "bl4x16": (2, 32, 16, 4),
