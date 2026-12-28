@@ -1,6 +1,6 @@
 // gabbro only: the JESD79-3 power-up sequence as u_init (mc_xddr3_init_sequencer)
 // steps it at MEMTYPE DDR3, and the runtime restart with RESTART_QUIESCE 1
-// (gabbro_core.sv:1024-1060). Event grid (handbook "Conversions": one row per
+// (gabbro_core.sv:856-892). Event grid (handbook "Conversions": one row per
 // signal, one column per event; shaded 1, white 0), not a block diagram, so it
 // carries no key. Every cell read from mc_xddr3_init_sequencer.sv: the state
 // case (r_state / r_next / r_wait), the always_comb command decode, and the

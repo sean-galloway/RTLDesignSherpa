@@ -1,13 +1,13 @@
-// scoria: u_dfi_plane (mc_dfi_3p1_plane, scoria_core.sv:1441-1519) and the two
-// scoria_core stages behind it (static ODT :1525-1546, tphy_wrdata offset
-// :1548-1571), the overview. This .dot is the source of the figure.
+// scoria: u_dfi_plane (mc_dfi_3p1_plane, scoria_core.sv:1449-1527) and the two
+// scoria_core stages behind it (static ODT :1533-1554, tphy_wrdata offset
+// :1556-1579), the overview. This .dot is the source of the figure.
 // Drawn for DFI_CDC_EN 0 at the scoria_pkg SCORIA_G2 values (DFI_RATE 4,
 // DRAM_BEAT_WIDTH 64, device 32, BL 8, ROW_WIDTH 15): the g_sync branch of
 // mc_dfi_cdc (mc_dfi_cdc.sv:312-408), four gaxi_fifo_sync: command 32, write
-// data 32, token 32 (mc_dfi_cdc.sv:368), read 4 (scoria_core.sv:165-167,
+// data 32, token 32 (mc_dfi_cdc.sv:368), read 4 (scoria_core.sv:167-169,
 // 1422-1428). scoria does not pass CMD_FALLTHRU (plane default 0,
 // mc_dfi_3p1_plane.sv:73), so there is no fall-through. Command word 57 bits =
-// 35 main + 22 row lane (scoria_core.sv:529-530). The DFI_CDC_EN 1 default is
+// 35 main + 22 row lane (scoria_core.sv:531-532). The DFI_CDC_EN 1 default is
 // in the note. HAS_CAL_CAPTURE 0, HAS_DBI 0, CMD_HISTORY_EN 0: not drawn.
 digraph scoria_dfi_plane {
     rankdir=TB;

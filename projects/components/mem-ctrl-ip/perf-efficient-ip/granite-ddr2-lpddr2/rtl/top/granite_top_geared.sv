@@ -27,6 +27,8 @@ module granite_top_geared
     import granite_pkg::*;
     import mc_common_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "granite_sched_cfg.svh"
     // ---- host AXI data width (free) ----
     parameter int HOST_AXI_DATA_WIDTH = 128,
     parameter int AXI_USER_WIDTH  = 8,
@@ -42,7 +44,7 @@ module granite_top_geared
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL         = 8,
-    parameter int NUM_ENTRIES     = GRANITE_SEAM_N,
+    parameter int NUM_ENTRIES     = CFG_NUM_ENTRIES,
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // AXI-plane lean knobs (pumice TASK-054), granite defaults = the measured lean form:
@@ -55,8 +57,8 @@ module granite_top_geared
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store per-bank cap while the other direction holds entries (0 = off)
     parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
-    parameter int BANK_TW           = 5,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
-    parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
+    parameter int BANK_TW           = CFG_BANK_TW,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
+    parameter bit BANK_EVT_REG      = CFG_BANK_EVT_REG, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // FIFO-store combining (TASK-006, default ON); 0 = none
     parameter bit NARROW_EN         = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // 0 on the FPGA SKU (GRANITE_FPGA_SKU)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
@@ -74,7 +76,7 @@ module granite_top_geared
                                             // granite_core uses the whole window, RD_RET_DEPTH x BURST_WORDS (pumice ISSUE-026)
     parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = mc_store_bank_fifo; 0 = entry store, archived, elaboration error)
     parameter int STORE_QUEUES    = 0,    // mc_bank_fifo_store NUM_QUEUES: 0 = one queue per bank, N = N tag-bound queues per direction
-    parameter bit DUAL_ISSUE      = 1'b1, // the pick core's row lane (granite_core; memory-controllers MC-014); 1 = the FPGA SKU since 2026-11-16 (MC-017 board cells)
+    parameter bit DUAL_ISSUE      = CFG_DUAL_ISSUE, // the pick core's row lane (granite_core; memory-controllers MC-014); 1 = the FPGA SKU since 2026-11-16 (MC-017 board cells)
     parameter int DIR_BATCH_MAX   = GRANITE_DIR_BATCH_MAX, // the direction register's column batch cap (0 = none); the package value, overridable for a sweep (memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
     parameter bit HEAD2_EN        = 1'b1, // 0 = one head record per bank (FIFO store)

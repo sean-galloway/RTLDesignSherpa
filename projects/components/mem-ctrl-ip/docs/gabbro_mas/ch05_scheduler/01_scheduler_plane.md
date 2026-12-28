@@ -50,13 +50,14 @@ pick core and the same policy knobs. It differs in what surrounds the
 pick: the DDR3 init sequencer, the mode-register shadow and the elastic
 refresh controller sit outside the plane in `gabbro_core` (Chapters 10 and
 11), the plane's ZQ port is built and driven by the DDR3 training plane
-(Chapter 12), the generic maintenance port is tied off, the runtime init
-restart quiesces the plane first, and the close-page sibling hold is not
-built.
+(Chapter 12), the generic maintenance port is tied off, and the runtime
+init restart quiesces the plane first. Since 2026-12-28 gabbro builds the
+close-page sibling hold, as granite does; the builds up to 2026-12-27 did
+not.
 
 Citations are `file:line`, with paths relative to
 `projects/components/mem-ctrl-ip/`. Every file is read from the RTL at
-commit ae51a748f with the fixes of 2026-12-27 applied. Three files are
+commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added. Three files are
 outside `mem-ctrl-ip` and are cited from the repository root:
 `rtl/amba/gaxi/gaxi_fifo_sync.sv`, `rtl/common/counter_bin.sv` and
 `rtl/common/fifo_control.sv`.
@@ -66,13 +67,18 @@ Short path names used in this chapter:
 - GC = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`
 - GT = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv`
 - GP = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv`
+- GS = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
 - RDL = `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl`
 - SP = `common-ip/rtl/macro/mc_scheduler_plane.sv`
 - AB = `common-ip/rtl/fub/mc_cmd_arb_bank.sv`
 
 ## Per controller, not shared
 
-This chapter is gabbro's own. granite builds the same module, `mc_scheduler_plane`, with different parameter values, so each book keeps its own scheduler chapter (the Micro Architect, 2026-12-27). gabbro's `u_sched_plane` differs from granite's in: `HAS_ZQ` 1 (granite 0); `RESTART_QUIESCE` 1 (granite leaves the default 0); `HAS_REFRESH_CTRL` 0, because gabbro's refresh controller `u_refresh` is outside the plane (granite leaves the default 1 and sets the four `REF_HAS_*` options to 0; gabbro does not pass them); `BANK_AP_SIBLING_HOLD` at its default 0 (granite 1); `GATED_ROW` not passed (granite passes 0); and the device geometry and timing defaults (`ROW_WIDTH`, `DFI_RATE`, the `T_*` constants). The pick-core knobs carried in the two packages (`FAST_RD_RELEASE`, `DIR_OWNS_ROWS`, `DIR_HOLD_IDLE`, `HAS_RD_PRIO`, `LANE_AGED`, `PRE_COURTESY_AGED`) have the same values in both (`gabbro_core.sv:975-1007` against `granite_core.sv:759-797`).
+This chapter is gabbro's own. granite builds the same module, `mc_scheduler_plane`, with different parameter values, so each book keeps its own scheduler chapter (the Micro Architect, 2026-12-27). gabbro's `u_sched_plane` differs from granite's in: `HAS_ZQ` 1 (granite 0); `RESTART_QUIESCE` 1 (granite leaves the default 0); `HAS_REFRESH_CTRL` 0, because gabbro's refresh controller `u_refresh` is outside the plane (granite leaves the default 1 and sets the four `REF_HAS_*` options to 0; gabbro does not pass them); `GATED_ROW` not passed (granite passes 0); and the device geometry and timing defaults (`ROW_WIDTH`, `DFI_RATE`, the `T_*` constants). The policy settings are no longer package constants: each controller reads them from its own settings file, and gabbro's file differs from granite's in one value, `CFG_RESTART_QUIESCE` (`gabbro_core.sv:977-1016` against `granite_core.sv:761-806`; next section). Up to the build of 2026-12-27 gabbro also left `BANK_AP_SIBLING_HOLD` at the plane's default 0 against granite's 1; since 2026-12-28 both pass 1.
+
+## Scheduler settings file
+
+gabbro's scheduler settings are in one file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh` (GS). It declares 29 `CFG_*` localparams, the same names in the same order as every other controller's file, and is included at the head of the parameter lists of `gabbro_core` (GC:59-60) and `gabbro_top_geared` (GT:47-48). The core's parameter defaults and the `u_sched_plane` instance read `CFG_*`; `gabbro_pkg` no longer holds `GABBRO_FAST_RD_RELEASE`, `GABBRO_FAST_REARM_SPAN`, `GABBRO_SCHED_DIR_OWNS_ROWS`, `GABBRO_SCHED_DIR_HOLD_IDLE` or `GABBRO_SCHED_RD_PRIO` (GP:77, GP:83, GP:94-96 are now comments that name the file). gabbro is in the perf-efficient class, whose reference is granite. One value differs from granite's and carries a `DRIFT` comment: `CFG_RESTART_QUIESCE` 1 against 0, because a DDR3 restart drops RESET# and the banks must be closed first (GS:35). `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28, granite's value (GS:20). The test `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds the same-names rule, the `DRIFT` rule, and that the resets of `SCHED_POLICY.dir_mode` and `SCHED_DIR_RP.{wr_starve, wr_burst}` equal `CFG_RD_PRIO_EN`, `CFG_WR_STARVE` and `CFG_WR_BURST`. The file-by-file comparison across the controllers is in the common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what) (Tables SP.2a, SP.2b and SP.2); it is not repeated here.
 
 ## Purpose in gabbro
 
@@ -83,20 +89,20 @@ the row lane built and enabled, the same command word can also carry one
 demand ACT or PRE to a different bank (SP:1883-1892, AB:83-115).
 
 gabbro builds the BANK_PICK pick core, `mc_cmd_arb_bank`. `SCHED_CORE`
-defaults to `MC_SCHED_BANK_PICK` (GC:77), `gabbro_top_geared` does not
-override it (GT:656-703), and the plane elaborates `g_bank_pick`
+defaults to `MC_SCHED_BANK_PICK` (GC:79), `gabbro_top_geared` does not
+override it (GT:658-705), and the plane elaborates `g_bank_pick`
 (SP:1511-1679). The FR-FCFS core `mc_cmd_arb_frfcfs` is not built. The pick
 reads the per-bank head records `{head, head2}` for each direction from
 the storage-plane `mc_store_bank_fifo`, whose core `mc_bank_fifo_store`
-produces them (GC:770-773, GC:1104-1105, GC:1118-1119). The FIFO store requires
-BANK_PICK and refuses to elaborate otherwise (GC:703-706).
+produces them (GC:772-775, GC:1119-1120, GC:1133-1134). The FIFO store requires
+BANK_PICK and refuses to elaborate otherwise (GC:705-708).
 
-The row lane (DUAL_ISSUE) is built: `DUAL_ISSUE = 1` (GC:86, GT:71). It
+The row lane (DUAL_ISSUE) is built: `DUAL_ISSUE = 1` (GC:88, GT:73). It
 runs only when the effective enable `w_dual_en` is true. That needs the
 build, the CSR `SCHED_POLICY.dual_issue`, a `row_phase` different from both
 `rd_phase` and `wr_phase`, and one column command per DFI word
-(GC:515-518). gabbro has no memtype term in this gate: it is DDR3 only
-(GC:510-514). Inside the core the lane fires only beside a main-lane column
+(GC:517-520). gabbro has no memtype term in this gate: it is DDR3 only
+(GC:512-516). Inside the core the lane fires only beside a main-lane column
 (AB:2083-2092). At reset the lane is off: `SCHED_POLICY.dual_issue` and the
 three `DFI_PHASE` fields all reset to 0 (RDL:511, RDL:216-229), so software
 must set the enable and move `row_phase` off both column phases before the
@@ -104,16 +110,16 @@ lane does anything (GP:102-107 gives the board values).
 
 The plane runs with external init and external refresh.
 `HAS_INIT_SEQUENCER = 0`, `HAS_MODE_REGISTER = 0` and
-`HAS_REFRESH_CTRL = 0` (GC:997-999):
+`HAS_REFRESH_CTRL = 0` (GC:999-1001):
 
-- `u_init` (`mc_xddr3_init_sequencer`, GC:854-890, Chapter 10) owns the
+- `u_init` (`mc_xddr3_init_sequencer`, GC:856-892, Chapter 10) owns the
   JESD79-3 sequence and injects its commands through `init_cmd_*_i`
-  (GC:1081-1084). The plane passes them straight to the core
+  (GC:1096-1099). The plane passes them straight to the core
   (SP:761-774). `init_done_i` gates all demand (AB:1969-1976).
-- `u_refresh` (`mc_xddr3_refresh_ctrl`, GC:933-970, Chapter 11) owns the
+- `u_refresh` (`mc_xddr3_refresh_ctrl`, GC:935-972, Chapter 11) owns the
   tREFI countdown and the elastic refresh credits. It drives the plane's
   `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i` and
-  `refresh_bank_i` and takes `refresh_grant_o` (GC:1085-1089). The plane
+  `refresh_bank_i` and takes `refresh_grant_o` (GC:1100-1104). The plane
   passes the four inputs straight to the core (SP:849-853) and returns the
   core's grant (SP:575, SP:1596).
 
@@ -126,12 +132,12 @@ each cycle, in this order (AB:1758-1817):
 2. Refresh: the drain PREs that close open banks, then REF once every bank
    is ACT-ready (AB:1778-1800). gabbro issues REFab only: `refresh_kind_i`
    is constant 0 because `u_refresh` is built with `refpb_mode_i = 0`
-   (GC:941, `common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv:396`).
-3. ZQCS, on the plane's ZQ port: `HAS_ZQ = 1` (GC:996). It is issued when
+   (GC:943, `common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv:396`).
+3. ZQCS, on the plane's ZQ port: `HAS_ZQ = 1` (GC:998). It is issued when
    `zq_req_i` is high and every bank is ACT-ready with no tRFC or tZQCS
    window running (AB:1801-1803, AB:1742).
 4. Generic maintenance (AB:1804-1816). This port is tied off in gabbro
-   (`maint_req_i = 0`, GC:1160-1168), so the branch never fires.
+   (`maint_req_i = 0`, GC:1175-1183), so the branch never fires.
 
 When an override is valid, the fire stage serves it instead of the demand
 winner. The page policy's idle-timeout PRE fires only when neither the
@@ -139,76 +145,81 @@ override nor a demand command fires (AB:2062-2081).
 
 ## Instance parameters
 
-The plane is instantiated as `u_sched_plane` at GC:975-1325. The full
-instance path from the top is `u_core.u_sched_plane` (GT:704). Table 9.1
+The plane is instantiated as `u_sched_plane` at GC:977-1340. The full
+instance path from the top is `u_core.u_sched_plane` (GT:706). Table 9.1
 lists every parameter `gabbro_core` passes. Table 9.2 lists every parameter
 that gabbro leaves at the plane's default. The values are gabbro's build
 defaults; `gabbro_top_geared` passes through only the geometry and the
-`gabbro_core` knobs it names (GT:656-703). It does not expose `SCHED_CORE`,
+`gabbro_core` knobs it names (GT:658-705). It does not expose `SCHED_CORE`,
 `FAST_REARM_SPAN`, `LANE_AGED` or `PRE_COURTESY_AGED`, so a build through
 the top always takes `gabbro_core`'s defaults for those four.
 
 | Parameter | gabbro value | Source (GC line) | Meaning |
 |---|---|---|---|
-| `HAS_PAGE_POLICY` | 1 | GC:976 (GC:105) | Build `mc_page_policy` (SP:861-916) |
-| `PP_TIMEOUT_CLOSE` | 1 | GC:977 (GC:117) | Page policy idle-timeout close built (SP:867) |
-| `PP_TELEMETRY` | 0 | GC:978 | Page-policy stat counters not built; gabbro wires no `*_STATS` CSRs |
-| `BANK_TW` | 5 | GC:979 (GC:120) | Per-bank timer width; a CSR value above 31 arms the out-of-range guard (SP:964) |
-| `BANK_EVT_REG` | 1 | GC:980 (GC:121) | Bank timer counters load one register after the fire strobe (SP:965) |
-| `HAS_STALL_STATS` | 0 | GC:981 | The core's eight stall counters read 0 (AB:2808-2825) |
-| `NUM_RANKS` | 1 | GC:982 (GC:61, GP:31) | One rank |
-| `NUM_BANKS` | 8 | GC:983 (GC:65, GP:32) | Eight banks, 16 pairs |
-| `ROW_WIDTH` | 15 | GC:984 (GC:66, GP:33) | Row address width |
-| `COL_WIDTH` | 10 | GC:985 (GC:67, GP:34) | Column address width |
-| `AXI_ID_WIDTH` | 8 (`IW`) | GC:986 (GC:59, GC:183) | AXI ID width (streak cap only; not built) |
-| `NUM_ENTRIES` | 16 | GC:987 (GC:72, GP:59 `GABBRO_SEAM_N`) | Store slots per direction; sets the commit / issue slot width |
-| `AGE_WIDTH` | 16 | GC:988 (GC:75) | Passed; not read by the BANK_PICK path |
-| `CMD_DELAY` | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS` when `CMD_DELAY` is 0 (the default) | GC:989 (GC:404, GC:74) | Command release delay, pick to DFI, so a write's data leads its command. 7 at the board geometry (`DFI_RATE` 4, BL8, 64-bit DFI phase on a 32-bit DQ bus, so `BURST_WORDS` 1, GC:161-165) |
-| `FAST_RD_RELEASE` | 1 | GC:990 (GP:77) | Build the zero-delay release while no write is in the line |
-| `FAST_REARM_SPAN` | 1 | GC:991 (GC:78, GP:83) | Build the span re-arm of the fast release |
-| `DIR_OWNS_ROWS` | 1 | GC:992 (GP:94) | The direction holding the bus may close the other direction's row until the batch cap (AB:222-245, AB:947) |
-| `DIR_HOLD_IDLE` | 8 | GC:993 (GP:95) | Direction register holds up to 8 idle cycles while it has a queued head (AB:1324) |
-| `HAS_RD_PRIO` | 1 | GC:994 (GP:96) | Build the read-priority direction mode; selected at run time by `SCHED_POLICY.dir_mode` (AB:2346-2375) |
-| `RESTART_QUIESCE` | 1 | GC:995 | While `init_done_i` is low the core closes every open bank with a PRE (AB:117-130, AB:1770-1777). Needs external init and one rank, which gabbro has (SP:513-516) |
-| `HAS_ZQ` | 1 | GC:996 | ZQCS port built: the tZQCS counter loads at each grant (AB:866-878) |
-| `HAS_INIT_SEQUENCER` | 0 | GC:997 | External init: pass-through from `u_init` (SP:761-774) |
-| `HAS_MODE_REGISTER` | 0 | GC:998 | No MR shadow here; the plane's `cl_o`, `cwl_o`, `bl_o` read 0 (SP:801-805) and are left open (GC:1077-1079) |
-| `HAS_REFRESH_CTRL` | 0 | GC:999 | External refresh: pass-through from `u_refresh` (SP:849-857) |
-| `MAINT_EXTRA_WIDTH` | 1 | GC:1000 | One sideband bit with a maintenance command. Unused in gabbro: `maint_extra_i` is 0 and `cmd_extra_o` is open (GC:1154, GC:1166) |
-| `CLOSE_ON_DRAIN` | 1 | GC:1001 | Exact close-on-drain auto-precharge (AB:80-81, AB:2211) |
-| `DUAL_ISSUE` | 1 | GC:1002 (GC:86) | Row lane built |
-| `SCHED_CORE` | `MC_SCHED_BANK_PICK` (1) | GC:1003 (GC:77, `common-ip/rtl/includes/mc_common_pkg.sv:137`) | BANK_PICK pick core |
-| `HAS_CMD_HISTORY` | 0 | GC:1004 | No command-history scoreboard |
-| `LANE_AGED` | 0 | GC:1005 (GC:111-115) | The row lane's tie-break ignores the store's age (section "Order across bank queues") |
-| `PRE_COURTESY_AGED` | 0 | GC:1006 (GC:116) | An aged candidate does not lift the precharge courtesy |
+| `HAS_PAGE_POLICY` | 1 | GC:978 (GC:107) | Build `mc_page_policy` (SP:861-916) |
+| `PP_TIMEOUT_CLOSE` | 1 | GC:979 (GC:119) | Page policy idle-timeout close built (SP:867) |
+| `PP_TELEMETRY` | 0 | GC:980 | Page-policy stat counters not built; gabbro wires no `*_STATS` CSRs |
+| `BANK_TW` | 5 | GC:981 (GC:122, GS:40 `CFG_BANK_TW`) | Per-bank timer width; a CSR value above 31 arms the out-of-range guard (SP:964) |
+| `BANK_EVT_REG` | 1 | GC:982 (GC:123, GS:41 `CFG_BANK_EVT_REG`) | Bank timer counters load one register after the fire strobe (SP:965) |
+| `HAS_STALL_STATS` | 0 | GC:983 | The core's eight stall counters read 0 (AB:2808-2825) |
+| `NUM_RANKS` | 1 | GC:984 (GC:63, GP:31) | One rank |
+| `NUM_BANKS` | 8 | GC:985 (GC:67, GP:32) | Eight banks, 16 pairs |
+| `ROW_WIDTH` | 15 | GC:986 (GC:68, GP:33) | Row address width |
+| `COL_WIDTH` | 10 | GC:987 (GC:69, GP:34) | Column address width |
+| `AXI_ID_WIDTH` | 8 (`IW`) | GC:988 (GC:61, GC:185) | AXI ID width (streak cap only; not built) |
+| `NUM_ENTRIES` | 16 | GC:989 (GC:74, GS:13 `CFG_NUM_ENTRIES`) | Store slots per direction; sets the commit / issue slot width |
+| `AGE_WIDTH` | 16 | GC:990 (GC:77) | Passed; not read by the BANK_PICK path |
+| `CMD_DELAY` | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS` when `CMD_DELAY` is 0 (the default) | GC:991 (GC:406, GC:76) | Command release delay, pick to DFI, so a write's data leads its command. 7 at the board geometry (`DFI_RATE` 4, BL8, 64-bit DFI phase on a 32-bit DQ bus, so `BURST_WORDS` 1, GC:163-167) |
+| `FAST_RD_RELEASE` | 1 | GC:992 (GS:15 `CFG_FAST_RD_RELEASE`) | Build the zero-delay release while no write is in the line |
+| `FAST_REARM_SPAN` | 1 | GC:993 (GC:80, GS:16 `CFG_FAST_REARM_SPAN`) | Build the span re-arm of the fast release |
+| `DIR_OWNS_ROWS` | 1 | GC:994 (GS:27 `CFG_DIR_OWNS_ROWS`) | The direction holding the bus may close the other direction's row until the batch cap (AB:222-245, AB:947) |
+| `DIR_HOLD_IDLE` | 8 | GC:995 (GS:28 `CFG_DIR_HOLD_IDLE`) | Direction register holds up to 8 idle cycles while it has a queued head (AB:1324) |
+| `HAS_RD_PRIO` | 1 | GC:996 (GS:23 `CFG_HAS_RD_PRIO`) | Build the read-priority direction mode; selected at run time by `SCHED_POLICY.dir_mode` (AB:2346-2375) |
+| `RESTART_QUIESCE` | 1 | GC:997 (GS:35 `CFG_RESTART_QUIESCE`, the one value that differs from granite's) | While `init_done_i` is low the core closes every open bank with a PRE (AB:117-130, AB:1770-1777). Needs external init and one rank, which gabbro has (SP:513-516) |
+| `HAS_ZQ` | 1 | GC:998 | ZQCS port built: the tZQCS counter loads at each grant (AB:866-878) |
+| `HAS_INIT_SEQUENCER` | 0 | GC:999 | External init: pass-through from `u_init` (SP:761-774) |
+| `HAS_MODE_REGISTER` | 0 | GC:1000 | No MR shadow here; the plane's `cl_o`, `cwl_o`, `bl_o` read 0 (SP:801-805) and are left open (GC:1092-1094) |
+| `HAS_REFRESH_CTRL` | 0 | GC:1001 | External refresh: pass-through from `u_refresh` (SP:849-857) |
+| `MAINT_EXTRA_WIDTH` | 1 | GC:1002 | One sideband bit with a maintenance command. Unused in gabbro: `maint_extra_i` is 0 and `cmd_extra_o` is open (GC:1169, GC:1181) |
+| `CLOSE_ON_DRAIN` | 1 | GC:1003 (GS:17 `CFG_CLOSE_ON_DRAIN`) | Exact close-on-drain auto-precharge (AB:80-81, AB:2217) |
+| `BANK_AP_DRAIN_ARMED` | 0 | GC:1004 (GS:18) | No predictor-armed AP under the runtime policy. Equal to the plane's default (SP:60) |
+| `BANK_DRAIN_CLOSE_ARMED` | 0 | GC:1005 (GS:19) | Close-on-drain in mode 0 is not gated by the predictor. Equal to the plane's default (SP:61) |
+| `BANK_ROW_FIRE_STALE` | 0 | GC:1006 (GS:21) | Main-lane row command not held stale the extra cycle. Equal to the plane's default (SP:63) |
+| `PP_OPEN_DRAIN_ARM` | 0 | GC:1007 (GS:22) | The drain-close predictor arms in the timer modes only. Equal to the plane's default (SP:99) |
+| `DIR_ADAPT` | 0 | GC:1008 (GS:29) | No adaptive switch; the `dir_*` thresholds are unread (AB:2475-2481). Equal to the plane's default (SP:188) |
+| `DEMAND_PIPE` | 0 | GC:1009 (GS:34) | FR-FCFS demand vector only; inert. Equal to the plane's default (SP:213) |
+| `BANK_AP_SIBLING_HOLD` | 1 | GC:1010 (GS:20 `CFG_BANK_AP_SIBLING_HOLD`) | The close-page sibling hold is built: a close-page AP is withheld while a same-row entry is live behind the column in its own queue or at the other direction's head (AB:187-194, AB:601, AB:2204-2205, AB:2210, AB:2216). 1 since 2026-12-28, granite's value; the plane's default 0 (SP:62) up to the build of 2026-12-27 |
+| `DUAL_ISSUE` | 1 | GC:1011 (GC:88, GS:14 `CFG_DUAL_ISSUE`) | Row lane built |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` (1) | GC:1012 (GC:79, `common-ip/rtl/includes/mc_common_pkg.sv:137`) | BANK_PICK pick core |
+| `HAS_CMD_HISTORY` | 0 | GC:1013 | No command-history scoreboard |
+| `LANE_AGED` | 0 | GC:1014 (GC:113-117, GS:38 `CFG_LANE_AGED`) | The row lane's tie-break ignores the store's age (section "Order across bank queues") |
+| `PRE_COURTESY_AGED` | 0 | GC:1015 (GC:118, GS:39 `CFG_PRE_COURTESY_AGED`) | An aged candidate does not lift the precharge courtesy |
 
 : Table 9.1: Parameters gabbro_core passes to `u_sched_plane`
 
 The parameters gabbro does not pass take the plane's defaults. The effect
-column describes what that default means for gabbro.
+column describes what that default means for gabbro. Seven parameters that
+were in this table up to 2026-12-27 are now passed from the settings file
+and are in Table 9.1: `BANK_AP_DRAIN_ARMED`, `BANK_DRAIN_CLOSE_ARMED`,
+`BANK_ROW_FIRE_STALE`, `PP_OPEN_DRAIN_ARM`, `DIR_ADAPT`, `DEMAND_PIPE` and
+`BANK_AP_SIBLING_HOLD`. The first six are passed at the plane's default
+value; the sibling hold is passed at 1.
 
 | Parameter | Default | Default at | Effect in gabbro |
 |---|---|---|---|
 | `CMD_HISTORY_EN`, `HIST_T_*` | 0, 0..8 | SP:29-37 | No history checker (SP:1972) |
 | `NUM_BG` | 1 | SP:39 | No bank-group L/S pairs (SP:1008) |
 | `CMD_FIFO_DEPTH` | 16 | SP:45 | Depth of the command FIFO in `mc_cmd_release` |
-| `BANK_AP_DRAIN_ARMED` | 0 | SP:60 | No predictor-armed AP under the runtime policy |
-| `BANK_DRAIN_CLOSE_ARMED` | 0 | SP:61 | Close-on-drain in mode 0 is not gated by the predictor |
-| `BANK_AP_SIBLING_HOLD` | 0 | SP:62 | The close-page sibling hold is not built: a close-page AP is not withheld for a live same-row entry (AB:187-194, AB:2204, AB:2210). granite sets this to 1; gabbro does not build it (`config/product_config.md`, "Parameters / knobs") |
-| `BANK_ROW_FIRE_STALE` | 0 | SP:63 | Main-lane row command not held stale the extra cycle |
 | `PREPICK_AP_LAST`, `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW` | 1, 0, 0 | SP:64-66 | FR-FCFS only; inert |
 | `PRE_EARLY` .. `FR_PRE_HOLD_HIT`, `FR_FAST_CLASSIFY`, `FR_RD_PRIO` .. `FR_DIR_IDLE` | 0 / 512 / 128 / 32 | SP:86-103 | FR-FCFS only; inert. `FR_*` also seed the knob latch, which gabbro does not build |
-| `PP_OPEN_DRAIN_ARM` | 0 | SP:99 | The drain-close predictor arms in the timer modes only |
 | `ROW_HIT_HELD` | 0 | SP:104 | `mc_row_hit_track` not built (it is FR-FCFS only anyway, SP:607) |
 | `RUNTIME_PICK_MODES` | 1 | SP:111 | Passed only to the FR-FCFS core; inert |
 | `RUNTIME_POLICY_KNOBS` | 0 | SP:150 | Policy knobs are the parameters; `knobs_i` unread (SP:1141-1147) |
 | `HAS_STREAK_CAP`, `STREAK_COL_N` | 0, 2048 | SP:165, SP:172 | No row-hit streak cap; records pass straight through (SP:1492-1509) |
 | `HEAD_EXACT` | 0 | SP:183 | Records lag the store by one cycle; the core's `EXACT_REC` = `HEAD_EXACT` or `GATED_ROW` = 0 (SP:1533), so the pop shadow is built |
 | `CAM_LOOKUP` | `'0` | SP:184 | No CAM lookup lanes |
-| `DIR_ADAPT` | 0 | SP:188 | No adaptive switch; the `dir_*` thresholds are unread (AB:2475-2481) |
 | `REC_LOCK` | 0 | SP:196 | No record lock; the override is combinational (`g_ovr_now`, AB:1910-1918) |
 | `GATED_ROW` | 0 | SP:199 | Records' `gated` bit not read |
-| `DEMAND_PIPE` | 0 | SP:213 | FR-FCFS demand vector only; inert |
 | `REF_HAS_POSTPONE`, `REF_HAS_PULLIN`, `REF_HAS_REFPB`, `REF_HAS_DRAIN_BURST` | 1 | SP:216-219 | Inert: they parameterize the plane's own refresh controller, which `HAS_REFRESH_CTRL = 0` does not build (SP:809-815) |
 
 : Table 9.2: Plane parameters gabbro leaves at their defaults
@@ -217,17 +228,20 @@ The plane inputs that `gabbro_core` leaves unconnected take their declared
 defaults: `restart_quiesce_en_i` = 1 (SP:243), so the restart quiesce is
 always enabled when built; `knobs_i` = 0 (SP:239); `fair_en_i` = 0 and
 `fair_cap_i` = 0, both following `REC_LOCK` = 0 (SP:246-247); the push-id,
-push-bank and push-row inputs, the CAM-lookup records, the
-adaptive-direction thresholds, the slot extras and `ins_hold_i`, all 0
-(SP:248-249, SP:412-454); and `rd_sch_old_i` / `wr_sch_old_i`, all ones
-(SP:406-407).
+push-bank and push-row inputs, the CAM-lookup records, the slot extras and
+`ins_hold_i`, all 0 (SP:248-249, SP:412-454); and `rd_sch_old_i` / `wr_sch_old_i`, all ones
+(SP:406-407). The adaptive-direction inputs `dir_adapt_en_i`, `dir_wr_hi_i`,
+`dir_wr_lo_i`, `dir_idle_i` and `dir_starve_i` are connected since
+2026-12-28, to `CFG_DIR_ADAPT` and the four `CFG_DIR_*` thresholds, all 0
+(GC:1022-1027, GS:29-33); the plane does not read them while `DIR_ADAPT`
+is 0.
 
 `FIXED_TIMINGS`, `HEAD2_EN`, `STORE_BACKEND` and `HAS_AGE` are
-`gabbro_core` parameters, not plane parameters. `FIXED_TIMINGS` (GC:153,
+`gabbro_core` parameters, not plane parameters. `FIXED_TIMINGS` (GC:155,
 default 0) selects what the plane's `t_*_i` inputs carry (section "JEDEC
-timing enforcement"). `HEAD2_EN` (GC:96, default 1) is a FIFO-store
+timing enforcement"). `HEAD2_EN` (GC:98, default 1) is a FIFO-store
 parameter: with it at 1 the store presents a real `head2` record, which the
-pop shadow reads. `HAS_AGE` (GC:110, default 1) builds the store's pool
+pop shadow reads. `HAS_AGE` (GC:112, default 1) builds the store's pool
 age, whose flag the pick reads as its tie-break.
 
 ## Child instances
@@ -293,7 +307,7 @@ mechanism is in common MAS chapter 4.
 Instance: `g_bank_pick.u_bank_pick` (SP:1512-1540). Parameters as gabbro
 builds it: `NUM_RANKS` 1, `NUM_BANKS` 8, `ROW_WIDTH` 15, `COL_WIDTH` 10,
 `NUM_ENTRIES` 16, `HAS_ZQ` 1, `AP_DRAIN_ARMED` 0, `DRAIN_CLOSE_ARMED` 0,
-`AP_SIBLING_HOLD` 0, `ROW_FIRE_STALE` 0, `CLOSE_ON_DRAIN` 1,
+`AP_SIBLING_HOLD` 1, `ROW_FIRE_STALE` 0, `CLOSE_ON_DRAIN` 1,
 `MAINT_EXTRA_WIDTH` 1, `LA` 2 (`BANK_LA_EFF`, SP:957), `HAS_STALL_STATS` 0,
 `DIR_OWNS_ROWS` 1, `DIR_HOLD_IDLE` 8, `HAS_RD_PRIO` 1, `DUAL_ISSUE` 1,
 `RESTART_QUIESCE` 1, `RUNTIME_POLICY_KNOBS` 0, `EXACT_REC` 0, `CAM_LOOKUP`
@@ -308,12 +322,12 @@ AB:2180), `g_ovr_now` (AB:1910-1918), `g_rd_prio` (AB:2346),
 `g_no_stall_stats` (AB:2825).
 
 Inputs from CSRs (through the plane): `page_policy_i`, `dual_issue_en_i`
-(already gated by GC:515-518), the page policy's outputs, the timing CSRs
+(already gated by GC:517-520), the page policy's outputs, the timing CSRs
 `t_rfc_i`, `t_ccd_i`, `t_rcd_i`, `t_rp_i`, `t_wr_i`, `t_rtp_i` and
 `t_zqcs_i`, `sched_wr_batch_max_i` as `dir_batch_max_i`, and
 `sched_rd_prio_en_i`, `sched_wr_starve_i` and `sched_wr_burst_i`
 (SP:1543-1643). With `RUNTIME_POLICY_KNOBS = 0` the last three pass
-straight through (SP:1142-1144). `t_rfc_pb_i` is 0 in gabbro (GC:1062):
+straight through (SP:1142-1144). `t_rfc_pb_i` is 0 in gabbro (GC:1077):
 there is no per-bank refresh on DDR3. The `dir_t_rtw_i` and `dir_t_wtr_i`
 ports are wired to `t_rtw_i` and `t_wtr_i` (SP:1567-1568), but only
 `DIR_ADAPT` reads them, so they are inert in gabbro. `rd_ret_busy_i`
@@ -351,7 +365,7 @@ either direction (`common-ip/rtl/fub/mc_row_lane.sv:40-48`). Its runtime
 enable is `w_dual = DUAL_ISSUE && dual_issue_en_i` (AB:1055). The PRE rides
 only in the direction that holds the bus (`ride_wr_i = r_dir`, AB:2117).
 CSR inputs: `SCHED_POLICY.dual_issue` together with the `DFI_PHASE` gate in
-`gabbro_core` (GC:515-518, GT:782-785).
+`gabbro_core` (GC:517-520, GT:784-787).
 
 ### `mc_bank_timers` and `mc_bank_timer`
 
@@ -383,9 +397,9 @@ cycles early (mc_bank_timer.sv:424-427). The core reads the lookahead at
 decode and the live bits at fire (AB:925-972, AB:1998-2006).
 
 The row image these timers keep is also gabbro's quiesce evidence:
-`bank_row_active_o` leaves the plane (SP:1949, GC:1169) and
+`bank_row_active_o` leaves the plane (SP:1949, GC:1184) and
 `gabbro_core` holds the init sequencer's RESET# until no bank is open in
-it (GC:846-847).
+it (GC:848-849).
 
 Instance: `u_bank_timers` (SP:958-1006). Parameters: `NUM_RANKS` 1,
 `NUM_BANKS` 8, `ROW_WIDTH` 15, `BANK_LA` 2, `BANK_LA_AP` 1 (BANK_PICK,
@@ -395,7 +409,7 @@ If any of the eight bank-timing CSRs exceeds 31, the guard holds every bank
 not-ready for twice the largest value after each command
 (mc_bank_timers.sv:263-326). A large CSR is therefore enforced long, never
 short. gabbro's reset values and `T_*` constants are all at most 6 for
-these eight timings (Table 9.6), inside the 5-bit range (GC:118-120).
+these eight timings (Table 9.6), inside the 5-bit range (GC:120-122).
 
 CSR inputs: `t_rcd_i`, `t_rp_i`, `t_ras_i`, `t_rc_i`, `t_wr_i`, `t_rtp_i`,
 `t_rp_ap_rd_i` and `t_rp_ap_wr_i` (SP:969-976). Events come from the core's
@@ -426,7 +440,7 @@ it is in the BANK_PICK branch's unused list (SP:1672). The core enforces
 tCCD with its own forward counter (section "JEDEC timing enforcement"). CSR
 inputs: `t_faw_i`, `t_rrd_i`, `t_wtr_i`, `t_rtw_i` and `t_ccd_i`
 (SP:1021-1025). The four L/S pair inputs are tied to 0 by `gabbro_core`
-(GC:1048-1051).
+(GC:1063-1066).
 
 ### `mc_page_policy`
 
@@ -470,10 +484,10 @@ halves of the block see that stream at different times. With
 timers and the timeout-close request read the live inputs in the fire
 cycle (mc_page_policy.sv:302-303, mc_page_policy.sv:565-571). CSR inputs:
 `policy_mode_i` = `PAGE_POLICY_CFG.policy_mode` and `tr_init_i` =
-`PAGE_TIMEOUT_CFG.tr_init` (GT:711-712). Its `stat_*` outputs read 0 and
-are left open (GC:1027-1034). The plane's external page-policy inputs
+`PAGE_TIMEOUT_CFG.tr_init` (GT:713-714). Its `stat_*` outputs read 0 and
+are left open (GC:1042-1049). The plane's external page-policy inputs
 (`ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, `timeout_pre_bank_i`)
-are for a build without the policy block and are tied 0 (GC:1090-1093).
+are for a build without the policy block and are tied 0 (GC:1105-1108).
 
 ### `mc_cmd_release` and its FIFO
 
@@ -495,7 +509,7 @@ The FIFO is the registered boundary: the push side is combinational from the pic
 
 Read it left to right, then down to the bar. On the left a serial scan visits one timing CSR per cycle and keeps the largest; from it and the CSRs the per-op span registers hold the longest spacing a command of each op starts. When a command pops, its span is selected by its op and loaded into the span wait counter, which counts down and keeps the larger of its value and each new span. `w_arm` is true when that counter is at zero, nothing popped last cycle, the FIFO and the delay line are empty and init is done. It sets `r_fast`; a write push clears it and is never fast itself.
 
-Two blocks are dashed because gabbro builds them and never uses them: the idle-run rule (not selected, because `fast_rearm_span_i` is tied 1) and the hold tail (never loaded, because `hold_i` is tied 0).
+Two blocks are dashed because gabbro builds them and never uses them: the idle-run rule (not selected, because `fast_rearm_span_i` is tied to `CFG_FAST_REARM_SPAN`, which is 1) and the hold tail (never loaded, because `hold_i` is tied 0).
 
 What it does in gabbro: this is the in-order command FIFO between the pick
 and the DFI command path. It holds each command `CMD_DELAY` cycles so a
@@ -511,13 +525,14 @@ mc_cmd_release.sv:302-304, GP:78-83). A serial scan over the timing CSRs
 keeps the largest programmed spacing, and the per-op span registers are
 built from it (mc_cmd_release.sv:128-160). The other rule, the idle run
 (the line empty for `CMD_DELAY` plus the largest spacing), is built but
-never selected in gabbro: `fast_rearm_span_i` is tied 1, so `w_span_sel` is
+never selected in gabbro: `fast_rearm_span_i` is tied to
+`CFG_FAST_REARM_SPAN`, which is 1, so `w_span_sel` is
 1 and the set term of `r_fast` takes `w_arm` only
-(mc_cmd_release.sv:198, mc_cmd_release.sv:302, GC:1015). Its counters
+(mc_cmd_release.sv:198, mc_cmd_release.sv:302, GC:1030). Its counters
 `r_idle` and `r_smax` still run (mc_cmd_release.sv:185-188). A write push
 clears the mode and is never fast itself (mc_cmd_release.sv:182). A ZQCS contributes its own span,
 tZQCS (mc_cmd_release.sv:263, mc_cmd_release.sv:280). `hold_i` is the
-plane's `maint_hold_i`, tied 0 in gabbro (SP:1934, GC:1168), so the hold
+plane's `maint_hold_i`, tied 0 in gabbro (SP:1934, GC:1183), so the hold
 tail `r_hold_tail` never loads (mc_cmd_release.sv:174-181).
 
 Instance: `u_cmd_release` (SP:1910-1942). Parameters: `CMD_W` = 57 at the
@@ -538,10 +553,11 @@ board (Table 9.8) (`rtl/amba/gaxi/gaxi_fifo_sync.sv:27-30`,
 `rtl/amba/gaxi/gaxi_fifo_sync.sv:194-214`). Inside it are two `counter_bin`
 pointers and one `fifo_control`.
 
-CSR inputs: `fast_rd_en_i` and `fast_rearm_span_i` are tied 1
-(GC:1014-1015). The scan and the span rule read the timing CSRs
-(SP:1935-1941). `t_rfc_pb_i` is 0 (GC:1062); `t_zqcs_i` is
-`ZQ_CFG.t_zqcs` (GC:1185, GT:795).
+CSR inputs: `fast_rd_en_i` and `fast_rearm_span_i` are tied to
+`CFG_FAST_RD_RELEASE` and `CFG_FAST_REARM_SPAN`, both 1
+(GC:1029-1030). The scan and the span rule read the timing CSRs
+(SP:1935-1941). `t_rfc_pb_i` is 0 (GC:1077); `t_zqcs_i` is
+`ZQ_CFG.t_zqcs` (GC:1200, GT:797).
 
 ### Children gabbro does not build
 
@@ -553,7 +569,7 @@ CSR inputs: `fast_rd_en_i` and `fast_rearm_span_i` are tied 1
 - `mc_xddr2_init_sequencer` (SP:721), `mc_xddr2_mode_register` (SP:779) and
   `mc_xddr2_refresh_ctrl` (SP:810): the plane's internal children are the
   DDR2 blocks. gabbro builds the DDR3 blocks outside the plane instead
-  (GC:854-970) and uses the plane's external ports.
+  (GC:856-972) and uses the plane's external ports.
 - `mc_sched_blk_mask` (SP:1481): needs `HAS_STREAK_CAP`.
 - `mc_cmd_history_checker` (SP:1973): needs `HAS_CMD_HISTORY` and
   `CMD_HISTORY_EN`.
@@ -565,28 +581,29 @@ Table 9.5 groups the plane's ports by what `gabbro_core` connects them to.
 
 | Group | Plane ports | Connected to (GC line) |
 |---|---|---|
-| Clock, reset | `aclk`, `aresetn` | The core's `aclk` / `aresetn` (GC:1009-1010) |
-| Policy configuration | `page_policy_i`, `page_mode_i`, `page_tr_init_i`, `sched_*_i` | Core inputs, driven by `gabbro_csr` in the top (GC:1011-1018, GC:1134-1145) |
-| Row-lane enable | `dual_issue_en_i` | `w_dual_en` (GC:1012, GC:515-518) |
-| Fast release selects | `fast_rd_en_i`, `fast_rearm_span_i` | Constant 1 (GC:1014-1015) |
-| Memory type | `memtype_i` | Constant `MEMTYPE_DDR3` (GC:394, GC:1016). The plane reads it only to enable REFpb for LPDDR2 (SP:585), so it has no effect here |
-| JEDEC timings | `t_rcd_i` .. `t_ccd_i`, `t_rfc_i` | The `FIXED_TIMINGS` mux outputs (GC:1035-1047, GC:1056); the bank-group pairs `t_ccd_l/s_i`, `t_rrd_l/s_i` are 0 (GC:1048-1051) |
-| Internal-refresh configuration | `t_refi_i`, `refi_reload_i`, `refresh_burst_i`, `ref_postpone_i`, `ref_pullin_i`, `ref_mode_i`, `ref_trefi_pb_i`, `ref_trfc_pb_i` | Wired or tied 0 (GC:1054-1062); unread except `ref_trfc_pb_i`, which is 0 (SP:855-857, SP:1598) |
-| Internal-init configuration | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i`, `mr0_i`..`mr3_i`, `init_restart_i`, `dfi_init_complete_i` | Wired or tied 0 (GC:1064-1075); unread (SP:771-773). The plane's `dfi_init_start_o`, `init_done_o`, `cl_o`, `cwl_o`, `bl_o` are open (GC:1074-1079) |
-| External init | `init_done_i`, `init_cmd_valid_i`, `init_cmd_op_i`, `init_cmd_bank_i`, `init_cmd_row_i` | `u_init` (GC:1080-1084) |
-| External refresh | `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i`, `refresh_bank_i`, `refresh_grant_o` | `u_refresh` (GC:1085-1089) |
-| ZQ | `zq_req_i`, `zq_grant_o`, `t_zqcs_i` | `u_train_plane` and `ZQ_CFG.t_zqcs` (GC:1183-1185) |
-| Generic maintenance | `maint_req_i` .. `maint_hold_i`, `maint_grant_o` | Tied off: request 0, op `OP_NOP`, busy 0, hold 0; grant open (GC:1159-1168) |
-| Head records | `wr_head_i`, `wr_head2_i`, `rd_head_i`, `rd_head2_i` | The FIFO store (GC:1104-1105, GC:1118-1119) |
-| Slot rows and columns | `wr_sch_row_i`, `wr_sch_col_i`, `rd_sch_row_i`, `rd_sch_col_i` | The FIFO store's slot fields (GC:1096-1097, GC:1112-1113) |
-| Per-entry vectors | `*_sch_valid_i`, `*_sch_bank_i`, `*_sch_older_i`, `*_sch_age_exceed_i`, `*_sch_qos_i`, `*_sch_head_rel_i`, `wr_sch_pend_i` | 0 on the FIFO store (GC:790-802); FR-FCFS only, sunk by the plane (SP:1668-1678). `rd_sch_pend_i` is 0 (GC:1100) |
-| Commit / issue | `wr_commit_valid_o`, `wr_commit_slot_o`, `wr_commit_ready_i`, `wr_commit_ready_now_i`, `rd_issue_valid_o`, `rd_issue_slot_o`, `rd_issue_ready_i`, `wr_commit_cand_o`, `rd_issue_cand_o`, `cand_bank_o`, `cand_second_o` | The FIFO store (GC:1106-1109, GC:1126-1132; store side GC:757-767) |
-| Read return busy | `rd_ret_busy_i` | The DFI 3.1 plane's read aligner (GC:1133, GC:1295) |
-| Command stream | `cmd_valid_o`, `cmd_ready_i`, `cmd_op_o`, `cmd_rank_o`, `cmd_bank_o`, `cmd_row_o`, `cmd_col_o`, `cmd_ap_o`, `cmd2_*_o` | Packed into the DFI 3.1 plane's command word (GC:1146-1158, GC:502-509). `cmd_extra_o` and `cmd_bg_o` are open (GC:1154, GC:1182) |
-| Bank image | `bank_row_active_o`, `bank_open_row_o` | The store (hit classification), the quiesce condition, the perf counters (GC:1169-1170, GC:768-769, GC:846, GC:1436) |
-| Events | `cmd_accept_o`, `cmd_accept_op_o`, `pick_evt_o`, `dbg_dir_*_o`, `dbg_accept_to_pre_o` | The ocelus plane and the perf counters (GC:1172-1181). `dbg_ref_pending_o` is 0 with external refresh and open (GC:1179-1180) |
-| Statistics | `stall_*_o`, `stat_*_o`, `busy_o` | Open (GC:1019-1034, GC:1171); the counters are not built |
-| Streak-block export, record lock | `wr_sch_blk_o` .. `sch_blk_chg_wr_bank_o`, `rd_opening_o` | Open (GC:1008, GC:1120-1125) |
+| Clock, reset | `aclk`, `aresetn` | The core's `aclk` / `aresetn` (GC:1018-1019) |
+| Policy configuration | `page_policy_i`, `page_mode_i`, `page_tr_init_i`, `sched_*_i` | Core inputs, driven by `gabbro_csr` in the top (GC:1020-1033, GC:1149-1160) |
+| Row-lane enable | `dual_issue_en_i` | `w_dual_en` (GC:1021, GC:517-520) |
+| Adaptive direction switch | `dir_adapt_en_i`, `dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i` | The settings file's `CFG_DIR_ADAPT` and `CFG_DIR_WR_HI` / `_WR_LO` / `_IDLE` / `_STARVE`, all 0 (GC:1022-1027); unread, `DIR_ADAPT` is 0 |
+| Fast release selects | `fast_rd_en_i`, `fast_rearm_span_i` | `CFG_FAST_RD_RELEASE` and `CFG_FAST_REARM_SPAN`, both 1 (GC:1029-1030) |
+| Memory type | `memtype_i` | Constant `MEMTYPE_DDR3` (GC:396, GC:1031). The plane reads it only to enable REFpb for LPDDR2 (SP:585), so it has no effect here |
+| JEDEC timings | `t_rcd_i` .. `t_ccd_i`, `t_rfc_i` | The `FIXED_TIMINGS` mux outputs (GC:1050-1062, GC:1071); the bank-group pairs `t_ccd_l/s_i`, `t_rrd_l/s_i` are 0 (GC:1063-1066) |
+| Internal-refresh configuration | `t_refi_i`, `refi_reload_i`, `refresh_burst_i`, `ref_postpone_i`, `ref_pullin_i`, `ref_mode_i`, `ref_trefi_pb_i`, `ref_trfc_pb_i` | Wired or tied 0 (GC:1069-1077); unread except `ref_trfc_pb_i`, which is 0 (SP:855-857, SP:1598) |
+| Internal-init configuration | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i`, `mr0_i`..`mr3_i`, `init_restart_i`, `dfi_init_complete_i` | Wired or tied 0 (GC:1079-1090); unread (SP:771-773). The plane's `dfi_init_start_o`, `init_done_o`, `cl_o`, `cwl_o`, `bl_o` are open (GC:1089-1094) |
+| External init | `init_done_i`, `init_cmd_valid_i`, `init_cmd_op_i`, `init_cmd_bank_i`, `init_cmd_row_i` | `u_init` (GC:1095-1099) |
+| External refresh | `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i`, `refresh_bank_i`, `refresh_grant_o` | `u_refresh` (GC:1100-1104) |
+| ZQ | `zq_req_i`, `zq_grant_o`, `t_zqcs_i` | `u_train_plane` and `ZQ_CFG.t_zqcs` (GC:1198-1200) |
+| Generic maintenance | `maint_req_i` .. `maint_hold_i`, `maint_grant_o` | Tied off: request 0, op `OP_NOP`, busy 0, hold 0; grant open (GC:1174-1183) |
+| Head records | `wr_head_i`, `wr_head2_i`, `rd_head_i`, `rd_head2_i` | The FIFO store (GC:1119-1120, GC:1133-1134) |
+| Slot rows and columns | `wr_sch_row_i`, `wr_sch_col_i`, `rd_sch_row_i`, `rd_sch_col_i` | The FIFO store's slot fields (GC:1111-1112, GC:1127-1128) |
+| Per-entry vectors | `*_sch_valid_i`, `*_sch_bank_i`, `*_sch_older_i`, `*_sch_age_exceed_i`, `*_sch_qos_i`, `*_sch_head_rel_i`, `wr_sch_pend_i` | 0 on the FIFO store (GC:792-804); FR-FCFS only, sunk by the plane (SP:1668-1678). `rd_sch_pend_i` is 0 (GC:1115) |
+| Commit / issue | `wr_commit_valid_o`, `wr_commit_slot_o`, `wr_commit_ready_i`, `wr_commit_ready_now_i`, `rd_issue_valid_o`, `rd_issue_slot_o`, `rd_issue_ready_i`, `wr_commit_cand_o`, `rd_issue_cand_o`, `cand_bank_o`, `cand_second_o` | The FIFO store (GC:1121-1124, GC:1141-1147; store side GC:759-769) |
+| Read return busy | `rd_ret_busy_i` | The DFI 3.1 plane's read aligner (GC:1148, GC:1310) |
+| Command stream | `cmd_valid_o`, `cmd_ready_i`, `cmd_op_o`, `cmd_rank_o`, `cmd_bank_o`, `cmd_row_o`, `cmd_col_o`, `cmd_ap_o`, `cmd2_*_o` | Packed into the DFI 3.1 plane's command word (GC:1161-1173, GC:504-511). `cmd_extra_o` and `cmd_bg_o` are open (GC:1169, GC:1197) |
+| Bank image | `bank_row_active_o`, `bank_open_row_o` | The store (hit classification), the quiesce condition, the perf counters (GC:1184-1185, GC:770-771, GC:848, GC:1451) |
+| Events | `cmd_accept_o`, `cmd_accept_op_o`, `pick_evt_o`, `dbg_dir_*_o`, `dbg_accept_to_pre_o` | The ocelus plane and the perf counters (GC:1187-1196). `dbg_ref_pending_o` is 0 with external refresh and open (GC:1194-1195) |
+| Statistics | `stall_*_o`, `stat_*_o`, `busy_o` | Open (GC:1034-1049, GC:1186); the counters are not built |
+| Streak-block export, record lock | `wr_sch_blk_o` .. `sch_blk_chg_wr_bank_o`, `rd_opening_o` | Open (GC:1017, GC:1135-1140) |
 
 : Table 9.5: Plane port groups as gabbro_core connects them
 
@@ -671,7 +688,7 @@ No demand command fires while `init_done_i` is low (AB:1969-1976).
 Within one bank queue, requests issue in arrival order: only the head (and
 `head2`, the next entry, in the pop shadow) is a candidate. Across queues,
 gabbro takes the oldest first as a tie-break. This is the same pool age
-granite builds (memory-controllers MC-058; GC:107-110). `HAS_AGE = 1` (GC:110) builds the
+granite builds (memory-controllers MC-058; GC:109-112). `HAS_AGE = 1` (GC:112) builds the
 store's pool age, and each head record carries `age_exceed`
 ([Chapter 8](../../shared_mas/ch_store_bank_fifo/01_store.md), "The pool age"):
 
@@ -681,7 +698,7 @@ store's pool age, and each head record carries `age_exceed`
   toward 0, so the oldest entries sit at age 0, and over time several can.
 - A head is aged once it has sat at age 0 for `SCHED_POLICY.age_thresh` - 1
   cycles; the field resets to 4 and 0 turns ageing off (RDL:513). The field
-  goes to the store, not to the plane (GC:756).
+  goes to the store, not to the plane (GC:758).
 - Decode registers the flag per pair as `r_aged` (AB:977). Inside the class
   set the arbiter has selected, the pick keeps only the aged members when
   it has any and round-robins among them (`age_refine` before `rr_onehot`,
@@ -689,7 +706,7 @@ store's pool age, and each head record carries `age_exceed`
   none, the round-robin is plain.
 
 The age is the tie-break only. Two parameters, both 0 in gabbro
-(GC:111-116, passed at GC:1005-1006; SP:200-204, SP:1538-1539;
+(GC:113-118, passed at GC:1014-1015; SP:200-204, SP:1538-1539;
 AB:353-369), keep it out of two other places:
 
 - `LANE_AGED = 0`: the row lane's tie-break does not read the aged set
@@ -735,7 +752,7 @@ state (AB:2484-2544) checks these conditions in order:
 The cap is `dir_batch_max_i` in symmetric mode. In read-priority mode there
 is no cap on reads and `wr_burst_i` caps writes (AB:2756-2762). gabbro
 drives `dir_batch_max_i` from the build constant `DIR_BATCH_MAX` = 255
-(GT:100, GT:719, GP:68).
+(GT:102, GT:721, GP:68).
 
 `DIR_HOLD_IDLE = 8` keeps the bus with a direction that has a queued head,
 for up to 8 cycles without a command of its own (AB:1303-1324,
@@ -757,38 +774,46 @@ AB:1356-1366).
 
 ### Auto-precharge rules
 
-AP is decided at the fire stage for a column (AB:2192-2215, AB:2245-2248).
-The sibling term `w_sel_sib` (a same-row entry behind the column in its own
-queue, or a hit at the other direction's candidate, AB:2199) is computed
-but never applied in gabbro: it is read only under `AP_SIBLING_HOLD`, which
-is 0.
+AP is decided at the fire stage for a column (AB:2198-2221, AB:2245-2248).
+The sibling term `w_sel_sib` is true when a same-row entry is behind the
+column in its own queue, or the other direction's candidate hits the same
+row (AB:2204-2205). gabbro builds `AP_SIBLING_HOLD` = 1 since 2026-12-28,
+and with `RUNTIME_POLICY_KNOBS` 0 the effective knob `k_ap_sibling_hold` is
+that parameter (AB:601). So the sibling term withholds a close-page AP in
+both branches below. It does not enter the close-on-drain term.
 
 - **Runtime policy on** (`ap_mode_en_i` = 1, page modes 1, 2 and 3): AP is
-  set when the policy closes the bank (`ap_close_i`, mode 2 only)
-  (AB:2204). The `AP_DRAIN_ARMED` term is 0 in gabbro. So mode 2 sets AP on
-  every column, and modes 1 and 3 never auto-precharge.
+  set when the policy closes the bank (`ap_close_i`, mode 2 only) and the
+  column has no sibling (AB:2210). The `AP_DRAIN_ARMED` term is 0 in
+  gabbro. So mode 2 sets AP on every column that has no same-row sibling,
+  and modes 1 and 3 never auto-precharge.
 - **Runtime policy off** (page modes 0 and 4): AP is set in either of two
-  cases (AB:2210-2215):
+  cases (AB:2216-2221):
   - `page_policy_i` is CLOSE (`REFRESH_TUNING.page_policy_or` = 2): every
-    column.
+    column that has no same-row sibling.
   - Close-on-drain: no same-row entry is behind the column in its own queue.
     In hybrid mode 4 (`ap_conflict_only_i`), a column whose queue is empty
     behind it closes only where `drain_close_ok_i` has armed the bank.
 
   The close-on-drain term does not look at the other direction's head.
 
-Without the sibling hold, a close-page setting (mode 2, or
-`page_policy_or` = 2) closes the row behind a column even when the next
+With the sibling hold, a close-page setting (mode 2, or
+`page_policy_or` = 2) leaves the row open behind a column while the next
 entry of the same queue, or the other direction's head, targets the same
-row; that entry then pays a new ACT. This is the behaviour granite builds
-the hold to avoid; gabbro does not build it
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md`,
-"Parameters / knobs"). The reset page mode is 4, where the hold has no
-effect either way.
+row; the last column of the same-row run carries the AP. Without the hold
+every such column closed its row and the follower paid a new ACT. That was
+gabbro up to the build of 2026-12-27, where `BANK_AP_SIBLING_HOLD` was
+left at the plane's default 0. On the Genesys2 at 100 MHz the cell
+`every` / `close_page` / `row_major_bl8` went from 597.3 to 6,100.1 MB/s
+total, and its mean read latency from 478.0 to 62.3 cycles, between the
+build without the hold (`sku100axi1`, 2026-12-27) and the build with it
+(`sku100align`, 2026-12-28); Chapter 18 has the whole pass. At the reset
+page mode, 4, with no page-policy override, neither close-page term is
+active and the hold changes nothing.
 
-The same expression is computed at the arbiter for the short-hop
-speculation, so a PRE can be speculated behind a column that will not
-auto-precharge (AB:1519-1531).
+The same expression, with the same sibling term, is computed at the
+arbiter for the short-hop speculation, so a PRE can be speculated behind a
+column that will not auto-precharge (AB:1525-1536).
 
 ### What a column fire does to the store
 
@@ -800,9 +825,9 @@ also exports the column the fire stage holds this cycle, as coordinates:
 `wr_commit_cand_o` or `rd_issue_cand_o`, `cand_bank_o` and `cand_second_o`.
 These come from registers, so the store's search never waits on the fire
 (AB:464-477, AB:2259-2262). `gabbro_core` wires all of these to the FIFO
-store (GC:757-767, GC:1106-1109, GC:1126-1132). It also counts the two
+store (GC:759-769, GC:1121-1124, GC:1141-1147). It also counts the two
 pulses for the restart quiesce: `r_rd_infl` and `r_wr_infl`
-(GC:830-842).
+(GC:832-844).
 
 ### Next-op hint and short-hop speculation
 
@@ -829,7 +854,7 @@ in the cycle it is presented, when the FIFO has room (AB:2076). The init
 commands (MRS, ZQCL) then pass the release line and the DFI 3.1 plane like
 any other command. `refresh_grant_o` is gated by `init_done_i`
 (AB:2272-2273), and `u_refresh` is itself enabled by `init_done_o`
-(GC:943), so no refresh is requested or credited during init.
+(GC:945), so no refresh is requested or credited during init.
 
 ### Refresh with the external controller
 
@@ -856,7 +881,7 @@ is `u_refresh`'s decision (the elastic postpone and pull-in credits of
 `REF_CTRL`, Chapter 11); the plane only executes the request it is given.
 
 The demand term `u_refresh` reads is formed in `gabbro_core` from the head
-records (GC:926-931), the same expression as the plane's own `w_demand`
+records (GC:928-933), the same expression as the plane's own `w_demand`
 (SP:648-656).
 
 ### ZQCS grant
@@ -880,13 +905,14 @@ the tRFC window has just ended. This matches the register description
 ("requests the bus, never preempts", RDL:397-399). How long a request can
 wait under continuous open-row traffic is an open question (section "Open
 questions and stale comments"); the training plane reports a late ZQCS as
-`zq_overdue_o` (GC:292, Chapter 12).
+`zq_overdue_o` (GC:294, Chapter 12).
 
 ### Restart quiesce
 
 `CTRL.init_force_restart` re-runs the JESD79-3 sequence from RESET# with
-the controller live (GT:774, GC:813-826). `RESTART_QUIESCE = 1` on both the
-init sequencer (GC:857) and the plane (GC:995) makes that safe. The
+the controller live (GT:776, GC:815-828). `RESTART_QUIESCE`, set from
+`CFG_RESTART_QUIESCE` (1) on both the
+init sequencer (GC:859) and the plane (GC:997), makes that safe. The
 plane's part is in the pick core (AB:117-130):
 
 - When the sequencer drops `init_done_i`, no demand command fires: ACT,
@@ -899,7 +925,7 @@ plane's part is in the pick core (AB:117-130):
   clear their row image with the device.
 - `gabbro_core` holds RESET# until the plane's row image shows no open
   bank, every issued read has returned and every committed write has
-  handed over its data (`w_quiesce_done`, GC:829-847, GC:876).
+  handed over its data (`w_quiesce_done`, GC:831-849, GC:878).
 
 DDR3 init sends no PREA, and RESET# closes every bank behind the timers'
 back; without the close the row image would stay open across the restart.
@@ -910,13 +936,13 @@ sequencer's side of the handshake is Chapter 10.
 
 ## JEDEC timing enforcement
 
-`gabbro_core` drives every plane timing input through a mux (GC:406-426).
-With `FIXED_TIMINGS = 0` (the default, GC:153) the input is the CSR. With
+`gabbro_core` drives every plane timing input through a mux (GC:408-428).
+With `FIXED_TIMINGS = 0` (the default, GC:155) the input is the CSR. With
 `FIXED_TIMINGS = 1` it is the `T_*` constant, and both AP-path tRPs take
-`T_RP` (GC:414-415). The tCCD the plane sees is floored to `BURST_WORDS`,
-which is 1 at the board geometry (GC:430-431). The tRTW the core sees is
+`T_RP` (GC:416-417). The tCCD the plane sees is floored to `BURST_WORDS`,
+which is 1 at the board geometry (GC:432-433). The tRTW the core sees is
 floored at the top to `t_rddata_en + RD_EN_CYC_TOP - t_phy_wrlat`, clamped
-to 0..255 (GT:614-633, GT:743).
+to 0..255 (GT:616-635, GT:745).
 
 | Constraint | Enforced by | Where | CSR (FIXED_TIMINGS = 0), reset | Constant (FIXED_TIMINGS = 1) |
 |---|---|---|---|---|
@@ -930,11 +956,11 @@ to 0..255 (GT:614-633, GT:743).
 | tFAW | `mc_global_timers` four-slot window gates the ACT fire (`tfaw_ok`) | mc_global_timers.sv:7-11, mc_global_timers.sv:281, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tFAW`, 6 (RDL:147) | `T_FAW` = 6 |
 | tRRD | `mc_global_timers` counter gates the ACT fire (`trrd_ok`) | mc_global_timers.sv:27-28, mc_global_timers.sv:284-285, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD`, 2 (RDL:146) | `T_RRD` = 2 |
 | tWTR | `mc_global_timers` counter (`twtr_ok`) plus the core's one-cycle write-fire history gate a read column | mc_global_timers.sv:287, AB:2000 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR`, 4 (RDL:148) | `T_WTR` = 4 |
-| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, 8, floored at the top (RDL:192, GT:630-632) | `T_RTW` = 8 |
-| tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1672 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, 1, floored to `BURST_WORDS` (RDL:149, GC:431) | `T_CCD` = 1, floored |
+| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, 8, floored at the top (RDL:192, GT:632-634) | `T_RTW` = 8 |
+| tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1672 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, 1, floored to `BURST_WORDS` (RDL:149, GC:433) | `T_CCD` = 1, floored |
 | tRFC | The core's 16-bit `r_rfc_cnt`, loaded at the REF grant. While it runs it blocks demand to every bank, and REF and ZQCS are held until it is idle | AB:828-865, AB:1731, AB:1742 | `TIMINGS_RFC_REFI.tRFC`, 27 (RDL:137) | `T_RFC` = 27 |
-| tZQCS | The core's 16-bit `r_zqcs_cnt`, loaded at the ZQCS grant. While it runs it blocks every demand command, REF and a further ZQCS | AB:866-878, AB:794-799, AB:860-865 | `ZQ_CFG.t_zqcs`, 16 (RDL:403) | none (always the CSR, GC:1185) |
-| tREFI | Not in the plane: `mc_xddr3_refresh_ctrl` (Chapter 11) | GC:938 | `TIMINGS_RFC_REFI.tREFI`, 624 (RDL:138) | `T_REFI` = 624 (GC:425) |
+| tZQCS | The core's 16-bit `r_zqcs_cnt`, loaded at the ZQCS grant. While it runs it blocks every demand command, REF and a further ZQCS | AB:866-878, AB:794-799, AB:860-865 | `ZQ_CFG.t_zqcs`, 16 (RDL:403) | none (always the CSR, GC:1200) |
+| tREFI | Not in the plane: `mc_xddr3_refresh_ctrl` (Chapter 11) | GC:940 | `TIMINGS_RFC_REFI.tREFI`, 624 (RDL:138) | `T_REFI` = 624 (GC:427) |
 
 : Table 9.6: Which block enforces each JEDEC constraint in gabbro
 
@@ -944,51 +970,52 @@ stage reads only the live bits (AB:22-26, AB:39-41). The refresh override
 issues REF only when every bank is live ACT-ready, which covers tRP and tRC
 before the REF (AB:1721-1732). The `T_*` defaults are derived for the
 Genesys2 part at the 100 MHz board clock and, by the RTL comment, are not
-board-validated: `FIXED_TIMINGS` stays 0 (GC:140-153). Bank groups do not
-exist on DDR3; the four L/S timing inputs are 0 (GC:1048-1051).
+board-validated: `FIXED_TIMINGS` stays 0 (GC:142-155). Bank groups do not
+exist on DDR3; the four L/S timing inputs are 0 (GC:1063-1066).
 
 ## CSR inputs the plane consumes
 
 Table 9.7 lists every CSR field that reaches `u_sched_plane`, its effect in
-gabbro and its reset value (RDL). Wiring is at GT:710-795 and, where a
+gabbro and its reset value (RDL). Wiring is at GT:712-797 and, where a
 field is gated or tied, in `gabbro_core`. The timing CSRs are in Table 9.6.
 
 | Field | Plane port | Effect in gabbro | Reset |
 |---|---|---|---|
 | `PAGE_POLICY_CFG.policy_mode` | `page_mode_i` | Page-policy mode, Table 9.4 | 4, hybrid (RDL:537) |
 | `PAGE_TIMEOUT_CFG.tr_init` | `page_tr_init_i` | Idle MC cycles before the timeout PRE in modes 3 and 4; 0 disables it | 2 (RDL:546) |
-| `REFRESH_TUNING.page_policy_or` | `page_policy_i` (decoded at GT:604-612) | 1 = OPEN, 2 = CLOSE, otherwise OPEN. Read by the AP rule when the runtime policy is off (AB:2210) | 0 (RDL:325-328) |
-| `SCHED_POLICY.dual_issue` | `dual_issue_en_i` (as `w_dual_en`, GC:515-518) | Row-lane enable | 0 (RDL:508-511): lane off at reset |
-| `DFI_PHASE.row_phase`, `rd_phase`, `wr_phase` | (gate in GC:515-518) | The lane runs only with `row_phase` off both column phases | 0, 0, 0 (RDL:216, RDL:218, RDL:229): lane inert at reset |
+| `REFRESH_TUNING.page_policy_or` | `page_policy_i` (decoded at GT:606-614) | 1 = OPEN, 2 = CLOSE, otherwise OPEN. Read by the AP rule when the runtime policy is off (AB:2210) | 0 (RDL:325-328) |
+| `SCHED_POLICY.dual_issue` | `dual_issue_en_i` (as `w_dual_en`, GC:517-520) | Row-lane enable | 0 (RDL:508-511): lane off at reset |
+| `DFI_PHASE.row_phase`, `rd_phase`, `wr_phase` | (gate in GC:517-520) | The lane runs only with `row_phase` off both column phases | 0, 0, 0 (RDL:216, RDL:218, RDL:229): lane inert at reset |
 | `SCHED_POLICY.dir_mode` | `sched_rd_prio_en_i` | 0 = symmetric direction register, 1 = read priority | 0 (RDL:514) |
 | `SCHED_DIR_RP.wr_starve` | `sched_wr_starve_i` | Read-priority mode: write-starvation bound, cycles (0 = never) | 512 (RDL:617) |
 | `SCHED_DIR_RP.wr_burst` | `sched_wr_burst_i` | Read-priority mode: write hold cap, columns (0 = none) | 128 (RDL:619) |
-| `SCHED_WR_WM.wr_batch_max` | `sched_wr_batch_max_i` | Symmetric-mode batch cap. The field is read-only; the plane gets the build constant `DIR_BATCH_MAX` (GT:719) | 255 (RDL:527) |
+| `SCHED_WR_WM.wr_batch_max` | `sched_wr_batch_max_i` | Symmetric-mode batch cap. The field is read-only; the plane gets the build constant `DIR_BATCH_MAX` (GT:721) | 255 (RDL:527) |
 | `SCHED_WR_WM.wr_high_wm`, `wr_low_wm` | `sched_wr_high_wm_i`, `sched_wr_low_wm_i` | Inert: FR-FCFS only (SP:1669-1670) | 2, 1 (RDL:525-526) |
 | `SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`, `access_pref`, `qos_en` | `sched_order_mode_i` .. `sched_qos_en_i` | Inert: FR-FCFS only (SP:1669-1671) | all 0 (RDL:501-507) |
 | `ZQ_CFG.t_zqcs` | `t_zqcs_i` | tZQCS: the window the core holds after a ZQCS grant; also the release line's ZQCS span | 16 (RDL:403) |
-| `PHY_TIMING.refresh_burst` | `refresh_burst_i` | Unread by the plane (SP:855); `u_refresh` reads it (GC:940) | 1 (RDL:259) |
-| `TIMINGS_RFC_REFI.tREFI`, `refi_reload_i` pin | `t_refi_i`, `refi_reload_i` | Unread by the plane (SP:855); `u_refresh` reads them (GC:938, GC:942) | 624 (RDL:138) |
-| `INIT_TIMING0/1.*`, `MR0..MR3.VAL`, `CTRL.init_force_restart` | `t_*_wait_i`, `mr*_i`, `init_restart_i` | Unread by the plane: `HAS_INIT_SEQUENCER = 0` (SP:771-773). `u_init` reads them (GC:864-875) | Chapter 16 |
+| `PHY_TIMING.refresh_burst` | `refresh_burst_i` | Unread by the plane (SP:855); `u_refresh` reads it (GC:942) | 1 (RDL:259) |
+| `TIMINGS_RFC_REFI.tREFI`, `refi_reload_i` pin | `t_refi_i`, `refi_reload_i` | Unread by the plane (SP:855); `u_refresh` reads them (GC:940, GC:944) | 624 (RDL:138) |
+| `INIT_TIMING0/1.*`, `MR0..MR3.VAL`, `CTRL.init_force_restart` | `t_*_wait_i`, `mr*_i`, `init_restart_i` | Unread by the plane: `HAS_INIT_SEQUENCER = 0` (SP:771-773). `u_init` reads them (GC:866-877) | Chapter 16 |
 
 : Table 9.7: CSR fields that reach the scheduler plane
 
 `SCHED_POLICY.age_thresh` (RDL:513, reset 4) goes to the store, not to the
-plane (GC:756). The store turns it into each record's `age_exceed`, which
+plane (GC:758). The store turns it into each record's `age_exceed`, which
 the core reads as its tie-break inside a class (section "Order across bank
 queues"). `PHY_TIMING.memtype` is a read-only constant 0 in the register
 block (RDL:257) and is not wired to the plane; the plane's `memtype_i` is
-the core's `MEMTYPE_DDR3` constant (GC:394, GC:1016). The periodic-ZQ
+the core's `MEMTYPE_DDR3` constant (GC:396, GC:1031). The periodic-ZQ
 fields `ZQ_CFG.zq_enable`, `placement`, `overdue_max` and
 `ZQ_INTERVAL.zq_interval` go to the training plane, which turns them into
-`zq_req_i` (GT:793-797, Chapter 12).
+`zq_req_i` (GT:795-799, Chapter 12).
 
 The plane's non-CSR control inputs are tied in `gabbro_core`:
-`fast_rd_en_i` and `fast_rearm_span_i` to 1 (GC:1014-1015), the external
-page-policy pass-throughs to 0 (GC:1090-1093), the plane's own refresh
-credit and mode inputs to 0 (GC:1058-1062), the bank-group timings to 0
-(GC:1048-1051), `rd_sch_pend_i` to 0 (GC:1100), and the whole generic
-maintenance port to its idle value (GC:1159-1168).
+`fast_rd_en_i` and `fast_rearm_span_i` to `CFG_FAST_RD_RELEASE` and
+`CFG_FAST_REARM_SPAN`, both 1 (GC:1029-1030), the external
+page-policy pass-throughs to 0 (GC:1105-1108), the plane's own refresh
+credit and mode inputs to 0 (GC:1073-1077), the bank-group timings to 0
+(GC:1063-1066), `rd_sch_pend_i` to 0 (GC:1115), and the whole generic
+maintenance port to its idle value (GC:1174-1183).
 
 ## Measured results
 
@@ -1050,24 +1077,22 @@ from builds without it.
    memory-controllers BUG-016 demand is gated on `init_done_i` on every
    build (AB:1969-1976); the knob now decides only whether open banks are
    closed first. The RTL is followed here.
-4. **The close-page sibling hold is absent** (`BANK_AP_SIBLING_HOLD` left
-   at 0, SP:62; not passed at GC:976-1006). The package says the knobs are
-   "set as granite's except the close-page sibling hold, which gabbro does
-   not build" (`config/product_config.md`) but gives no reason, and
-   `gabbro_pkg` has no constant for it (granite has one in its package). In
-   page mode 2 or with `page_policy_or` = 2, gabbro re-opens a row for a
-   queued same-row follower, at the cost of one extra ACT. The reason for
-   leaving the hold out is not recorded in the RTL or the configuration
-   note.
+4. **Why the sibling hold was left out up to 2026-12-27 is not recorded.**
+   Since 2026-12-28 `BANK_AP_SIBLING_HOLD` is 1 (GS:20, passed at GC:1010),
+   and `perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md`
+   ("Parameters / knobs") says the same: the scheduler settings are in
+   `gabbro_sched_cfg.svh` and equal granite's, the hold included. Why the
+   builds up to 2026-12-27 left the hold out is not recorded in the RTL or
+   in that note.
 5. **`MAINT_EXTRA_WIDTH = 1` with the maintenance port tied off**
-   (GC:1000, GC:1154, GC:1166). The extra bit is carried through the
+   (GC:1002, GC:1169, GC:1181). The extra bit is carried through the
    16-deep command FIFO (SP:1867) and never used: `maint_extra_i` is 0 and
    `cmd_extra_o` is open. Harmless; one FIFO bit per entry.
 6. **Dead wiring into the plane.** The plane's internal-init and
    internal-refresh configuration inputs are connected to live CSR nets
-   (GC:1054-1057, GC:1064-1073) although `HAS_INIT_SEQUENCER = 0` and
+   (GC:1069-1072, GC:1079-1088) although `HAS_INIT_SEQUENCER = 0` and
    `HAS_REFRESH_CTRL = 0` leave them unread (SP:771-773, SP:855-857). The
-   comment at GC:1052-1053 says so for refresh. No functional effect; a
+   comment at GC:1067-1068 says so for refresh. No functional effect; a
    reader tracing `mr0_i` or `t_refi_i` finds two consumers where only one
    is real.
 7. **`rd_ret_busy_i` is synchronized but never used** (SP:1061-1072,
@@ -1076,7 +1101,8 @@ from builds without it.
    feed nothing in gabbro.
 8. **The idle-run rule of the fast read release is built and never
    selected** (mc_cmd_release.sv:144, mc_cmd_release.sv:185-188,
-   mc_cmd_release.sv:198, GC:1015). `fast_rearm_span_i` is tied 1, so
+   mc_cmd_release.sv:198, GC:1030). `fast_rearm_span_i` is tied to
+   `CFG_FAST_REARM_SPAN`, which is 1, so
    `r_fast` is set by the span re-arm only. The 17-bit `r_idle` and
    `r_smax` registers and the compare `r_idle >= r_smax` remain in the
    build and feed nothing. The module's comment block
@@ -1091,7 +1117,7 @@ from builds without it.
    and its output flop have no reader in gabbro, so synthesis is free to
    trim them.
 10. **The hold tail of the release line never loads**
-    (mc_cmd_release.sv:174-181, SP:1934, GC:1168). `hold_i` is 0, so
+    (mc_cmd_release.sv:174-181, SP:1934, GC:1183). `hold_i` is 0, so
     `r_hold_tail` stays 0 and `w_hold_blk` is constant 0. Harmless.
 11. **The page policy's predictor and idle timers see the fired command
     one cycle apart** (mc_page_policy.sv:312-354 against
@@ -1102,7 +1128,7 @@ from builds without it.
     predictor state; the consequence would be a wrong drain-close arm for
     that bank, a performance effect and not a JEDEC one.
 12. **`gabbro_top_geared` cannot override four core parameters**
-    (GT:656-703): `SCHED_CORE`, `FAST_REARM_SPAN`, `LANE_AGED` and
+    (GT:658-705): `SCHED_CORE`, `FAST_REARM_SPAN`, `LANE_AGED` and
     `PRE_COURTESY_AGED` are `gabbro_core` parameters with no counterpart on
     the top. An A/B of the age options through the top needs an edit or a
     core-level testbench.

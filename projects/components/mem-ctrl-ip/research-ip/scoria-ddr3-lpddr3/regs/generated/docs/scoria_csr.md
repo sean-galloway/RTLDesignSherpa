@@ -2135,7 +2135,7 @@ measurement. Applied at the next quiescent point.</p>
 |  17 |bank_ap_sibling_hold|  rw  | 0x1 |  — |
 |  18 | bank_row_fire_stale|  rw  | 0x1 |  — |
 |  19 | bank_dir_owns_rows |  rw  | 0x0 |  — |
-|  20 |    bank_rd_prio    |  rw  | 0x0 |  — |
+|  20 |    bank_rd_prio    |  rw  | 0x1 |  — |
 |23:21|     RSVD_23_21     |   r  | 0x0 |  — |
 |31:24| bank_dir_hold_idle |  rw  | 0x0 |  — |
 
@@ -2304,7 +2304,7 @@ formatter drives no A12). Takes effect immediately.</p>
 |  0  |  bc4_otf |  rw  | 0x0 |  — |
 |  1  | streak_en|  rw  | 0x1 |  — |
 | 7:2 | RSVD_7_2 |   r  | 0x0 |  — |
-| 15:8|streak_cap|  rw  | 0x10|  — |
+| 15:8|streak_cap|  rw  | 0x20|  — |
 |31:16|RSVD_31_16|   r  | 0x0 |  — |
 
 #### bc4_otf field

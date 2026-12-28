@@ -1,8 +1,8 @@
 // scoria_top: the CSR block, the two reset synchronizers and the glue around scoria_core.
 // scoria MAS, chapter "The Tops". This .dot is the source.
-// Classes from the RTL (scoria_top.sv :241-265 reset_sync x2 -> Registered; :399-416 scoria_csr -> Storage;
-//   :270-291 monitor config pack, :419 memtype, :423-430 page policy, :435-446 tRTW floor,
-//   :450-460 phase clamp -> Combinational; :298-397 status back -> Combinational; :465-753 scoria_core -> Registered).
+// Classes from the RTL (scoria_top.sv :243-267 reset_sync x2 -> Registered; :401-418 scoria_csr -> Storage;
+//   :272-293 monitor config pack, :421 memtype, :425-432 page policy, :437-448 tRTW floor,
+//   :452-462 phase clamp -> Combinational; :300-399 status back -> Combinational; :467-755 scoria_core -> Registered).
 digraph scoria_top_csr_glue {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];

@@ -25,7 +25,7 @@
 `mc_dfi_4p0_plane` (`common-ip/rtl/macro/mc_dfi_4p0_plane.sv`) is the
 family's DFI 4.0 plane. It lives in common-ip; andesite is its only user
 today, and it instantiates one andesite block, the command formatter.
-`andesite_core` builds it as `u_dfi_plane` (`andesite_core.sv:991-1059`).
+`andesite_core` builds it as `u_dfi_plane` (`andesite_core.sv:993-1061`).
 
 The plane does three things: it carries the command word, the write data
 and the read data between `aclk` and `dfi_clk`; it turns the command word
@@ -42,12 +42,12 @@ the DFI bus at the latencies the PHY asks for.
 
 | Parameter | Value | Lines |
 |---|---|---|
-| `NUM_RANKS`, `NUM_BANKS`, `NUM_BG`, `ROW_WIDTH`, `COL_WIDTH`, `ADDR_WIDTH` | the core's parameters | `:992-997` |
-| `DFI_RATE`, `DRAM_BEAT_WIDTH`, `DFI_DATA_WIDTH` | the core's parameters; 2, 64, 128 at the defaults | `:998-1000` |
-| `RD_EN_CYC`, `BL_WORDS` | `RD_EN_CYC_CORE`; 4 at the defaults | `:1001-1002` |
-| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH`; 32 | `:1003` |
-| `RD_FIFO_DEPTH` | `RD_RET_DEPTH * BURST_WORDS`; 128 at the defaults | `:1004` |
-| `WD_FIFO_DEPTH` | 32 | `:1005` |
+| `NUM_RANKS`, `NUM_BANKS`, `NUM_BG`, `ROW_WIDTH`, `COL_WIDTH`, `ADDR_WIDTH` | the core's parameters | `:994-999` |
+| `DFI_RATE`, `DRAM_BEAT_WIDTH`, `DFI_DATA_WIDTH` | the core's parameters; 2, 64, 128 at the defaults | `:1000-1002` |
+| `RD_EN_CYC`, `BL_WORDS` | `RD_EN_CYC_CORE`; 4 at the defaults | `:1003-1004` |
+| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH`; 32 | `:1005` |
+| `RD_FIFO_DEPTH` | `RD_RET_DEPTH * BURST_WORDS`; 128 at the defaults | `:1006` |
+| `WD_FIFO_DEPTH` | 32 | `:1007` |
 | `DFI_CDC_EN` | not passed: the module default, 1 (`mc_dfi_4p0_plane.sv:60`) | |
 
 : Table 11.1: `u_dfi_plane` parameters in andesite_core
@@ -122,8 +122,8 @@ drive `act_n` low; this is raised in the last chapter.
 - **`dfi_init_complete_i`.** It crosses to `aclk` through `u_cdc` and the
   result is not used; the init sequencer does not wait for it.
 - **Write DBI.** The serializer is built with DBI support and its DBI
-  input is tied to 0 (`andesite_core.sv:1016`); the read DBI output is
-  open (`:1021`).
+  input is tied to 0 (`andesite_core.sv:1018`); the read DBI output is
+  open (`:1023`).
 - **Phase placement.** `rd_phase_i` and `wr_phase_i` reach the plane and
   are unused there.
 

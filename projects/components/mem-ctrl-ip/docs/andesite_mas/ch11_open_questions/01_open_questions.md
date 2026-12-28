@@ -35,14 +35,14 @@ BANK_PICK, which has one tCCD and one tRRD and no bank group. DDR4 has two
 of each: a longer one inside a bank group and a shorter one across groups.
 What should andesite do?
 
-**What the RTL does today** (`A/rtl/macro/andesite_scheduler_plane.sv:344-359`):
+**What the RTL does today** (`A/rtl/macro/andesite_scheduler_plane.sv:346-361`):
 
 - The pick core's column spacing is the larger of `t_ccd_i` and
-  `t_ccd_l_i` (`:350`). `t_ccd_i` here has already been raised to
+  `t_ccd_l_i` (`:352`). `t_ccd_i` here has already been raised to
   `BURST_WORDS` by `andesite_core` if it was smaller
-  (`A/rtl/top/andesite_core.sv:362-363`).
+  (`A/rtl/top/andesite_core.sv:364-365`).
 - The pick core's ACT spacing is the larger of `t_rrd_i` and `t_rrd_l_i`
-  (`:351`).
+  (`:353`).
 - `t_ccd_s_i` and `t_rrd_s_i` take part in neither compare. The common
   core still builds per-group windows from all four values, and the
   BANK_PICK branch does not read them
@@ -69,7 +69,7 @@ used.
 ## 2. The address map's bank-group field is dropped
 
 `mc_axi4_plane` is built with `HAS_BG` 1 and `BG_WIDTH` 2
-(`andesite_core.sv:477-478`). `mc_addr_mapper` then takes a 2-bit
+(`andesite_core.sv:479-480`). `mc_addr_mapper` then takes a 2-bit
 bank-group field from the address, above the bank field
 (`common-ip/rtl/fub/mc_addr_mapper.sv:22-27`, `:135`, `:171`). Both intakes
 leave the mapper's `bg_o` open (`mc_rec_wr_intake.sv:347`,
@@ -85,13 +85,13 @@ testbench's decode skips the same field
   and the scheduler wait for `init_done`.
 - The MPC opcode of a training command is discarded: the common core's
   `cmd_extra_o` goes to the plane's unused list
-  (`andesite_scheduler_plane.sv:761`, `:809`) and the command word has no
-  field for it (`andesite_core.sv:413`).
+  (`andesite_scheduler_plane.sv:793`, `:841`) and the command word has no
+  field for it (`andesite_core.sv:415`).
 - The formatter has no encoding for `OP_MPC` or `OP_REFPB` and raises
   every chip select for a non-DDR4 memory type
   (`A/rtl/fub/andesite_dfi_cmd_formatter.sv:103-113`).
 - Per-bank refresh is enabled on `MEMTYPE_LPDDR3`, a type this controller
-  does not serve (`andesite_scheduler_plane.sv:287`).
+  does not serve (`andesite_scheduler_plane.sv:289`).
 
 So the ZQ MPC child, the CA and write-DQ training interface and the
 refresh bank rotor are present and unreachable in a working configuration.
@@ -112,7 +112,7 @@ decodes the same way. It needs a check against the standard.
 - `dfi_cke_o` is an `aclk` signal captured by one `dfi_clk` flop
   (`common-ip/rtl/macro/mc_dfi_4p0_plane.sv:373-379`).
 - `dfi_reset_n_o` is an `aclk` flop driven to the pin
-  (`andesite_core.sv:425`).
+  (`andesite_core.sv:427`).
 - `mpr_pattern_i`, `ca_sample_i` and `wdq_sample_i` enter `aclk` logic
   without a synchronizer
   (`A/rtl/macro/andesite_training_plane.sv:244`, `:275-276`).
@@ -123,7 +123,7 @@ decodes the same way. It needs a check against the standard.
 ## 6. Training
 
 - Write leveling is entered by MR1 bit 7 of the image the init sequencer
-  writes, and by nothing else (`andesite_core.sv:785`, `:911`). The plane
+  writes, and by nothing else (`andesite_core.sv:787`, `:913`). The plane
   stays in `ST_WRLVL`, and no other training flow can start, until the
   image is rewritten with the bit clear, which takes a re-run of init.
 - The write-leveling interface does not read the PHY's acknowledge
@@ -136,7 +136,7 @@ decodes the same way. It needs a check against the standard.
   stops.
 - `ST_MPC_EXIT` of `andesite_ca_train_ifc` is never entered.
 - Every result and counter output of the training plane is open at the
-  core (`andesite_core.sv:957-977`).
+  core (`andesite_core.sv:959-979`).
 - The read-leveling MRS writes MR3 on the DRAM and does not update the
   mode register's image of MR3.
 
@@ -147,13 +147,13 @@ decodes the same way. It needs a check against the standard.
 - The fine-granularity refresh factor is taken from the port
   `fgr_factor_i`, not from the MR3 image; the two can disagree.
 - The tINIT3 wait is driven from `t_rp_wait_i`
-  (`andesite_scheduler_plane.sv:376`). `t_rfc_wait_i` is a port of the
+  (`andesite_scheduler_plane.sv:378`). `t_rfc_wait_i` is a port of the
   core that andesite's init does not use.
 - Gear-down and CA parity are tied off
-  (`andesite_scheduler_plane.sv:373-374`, `:390-393`); the parity recovery
+  (`andesite_scheduler_plane.sv:375-376`, `:392-395`); the parity recovery
   machine cannot leave idle.
 - The mode register's write address takes the MR number from a signal
-  declared `BKW` bits wide (`:415`); with fewer than 8 banks the MR number
+  declared `BKW` bits wide (`:417`); with fewer than 8 banks the MR number
   would be truncated.
 
 ## 8. Page policy and the checker
@@ -164,23 +164,45 @@ decodes the same way. It needs a check against the standard.
 - The command-history checker's four bank-group windows are not passed, and
   `andesite_core` passes only three of the other windows (tRFC, tRTW,
   tWTR).
-- The streak cap's enable and cap have no andesite control; they run at
-  the common core's port defaults.
+- The streak cap's enable and cap have no andesite register. The enable
+  runs at the common core's port default (on under the record lock); the
+  cap is `CFG_FAIR_CAP`, 32 columns, from the settings file
+  (`andesite_scheduler_plane.sv:629`).
 
-## 9. Structure
+## 9. Scheduler settings: pumice's values, unmeasured on DDR4
+
+- On 2026-12-28 every value of
+  `A/rtl/includes/andesite_sched_cfg.svh` was set to pumice's, the
+  reference of the research class: `NUM_ENTRIES` 8 to 16, the read-priority
+  register on (starvation bound 512 cycles, hold cap 128 columns), the
+  adaptive read / write switch on (thresholds 0, 4, 32, 128), `DEMAND_PIPE`
+  and `PP_OPEN_DRAIN_ARM` 0 to 1, the fast read release and its span re-arm
+  0 to 1, and `fair_cap_i` driven with 32 (the scheduler plane chapter,
+  Table 9.8).
+- These values were tuned on pumice, a DDR2 controller. There is no DDR4
+  model and no DDR4 board, so none of them has a throughput or latency
+  figure on andesite. The evidence is simulation only, from clean on the
+  final RTL of 2026-12-28: top 6 passed, macro 18 passed, lint 0 errors.
+- One value is declared drift: `CFG_DUAL_ISSUE` is 0 (pumice 1) because
+  `mc_dfi_4p0_plane` has no row lane. Whether the DFI 4.0 plane should gain
+  a row lane is open.
+- None of the settings has an andesite register; all are build constants
+  (there is no CSR block, section 10).
+
+## 10. Structure
 
 - No CSR block and no wrapper above `andesite_core` (the registers
   chapter).
 - The event, debug and busy outputs of the axi4-plane, the store and the
-  scheduler plane are open (`andesite_core.sv:572-576`, `:693-695`,
-  `:900`).
-- The row image given to the store is rank 0 only (`:660-661`).
+  scheduler plane are open (`andesite_core.sv:574-578`, `:695-697`,
+  `:902`).
+- The row image given to the store is rank 0 only (`:662-663`).
 - The DFI command pins are single-phase with `DFI_RATE` 2.
 - Six blocks in `rtl/fub/` are not instantiated (the DFI 4.0 plane
   chapter).
-- `andesite_core.sv:364-378` computes four nets that nothing reads.
+- `andesite_core.sv:366-380` computes four nets that nothing reads.
 
-## 10. Stale comments and paths
+## 11. Stale comments and paths
 
 - `andesite_core.sv:40` cites `docs/uarch/ANDESITE_DFI_PLANE_UARCH.md`;
   no file of that name exists. The header of `mc_dfi_4p0_plane.sv` cites
@@ -196,7 +218,7 @@ decodes the same way. It needs a check against the standard.
   keep the name of the controller the file was ported from.
 - `A/PRD.md` is a stub.
 
-## 11. Verification
+## 12. Verification
 
 - The macro scheduler test runs `REC_STORE` 0; the record configuration is
   exercised only by the six top cells.

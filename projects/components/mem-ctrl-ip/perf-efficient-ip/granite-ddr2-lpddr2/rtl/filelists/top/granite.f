@@ -13,6 +13,8 @@
 #   mc_store_bank_fifo   - per-bank FIFO storage-plane (wraps mc_bank_fifo_store)
 #   (mc_ras_plane        - ABSENT)
 
+# the controller's own includes (<rock>_sched_cfg.svh)
++incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/includes/granite_pkg.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_store_bank_fifo.f

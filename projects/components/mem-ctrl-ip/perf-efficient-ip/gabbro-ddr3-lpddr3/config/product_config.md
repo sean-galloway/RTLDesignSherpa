@@ -29,8 +29,10 @@ present. `mc_ocelus_plane` (port monitors + events) is built behind
 In `rtl/includes/gabbro_pkg.sv`: 100 MHz controller clock / 400 MHz DRAM
 CK (DDR3-800; `GABBRO_ACLK_MHZ`, `GABBRO_DFI_MHZ`), `GABBRO_SEAM_N = 16`
 entries per direction, `GABBRO_DIR_BATCH_MAX = 255`, DRAM BL8, and the
-store, release and scheduler knobs, set as granite's except the close-page
-sibling hold, which gabbro does not build. Timer CSRs are
+store and release knobs. The scheduler settings live in
+`rtl/includes/gabbro_sched_cfg.svh` (`CFG_*`) since 2026-12-28 and equal
+granite's, the close-page sibling hold included; the one declared
+difference is `CFG_RESTART_QUIESCE` 1 (a DDR3 restart drops RESET#). Timer CSRs are
 frequency-bound (see the common HAS frequency warning); their resets are
 the 100 MHz point below.
 

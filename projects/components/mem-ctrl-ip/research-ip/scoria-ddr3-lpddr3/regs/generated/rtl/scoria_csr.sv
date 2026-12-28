@@ -3840,7 +3840,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_KNOBS.bank_rd_prio.value <= 1'h0;
+            field_storage.SCHED_KNOBS.bank_rd_prio.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_KNOBS.bank_rd_prio.load_next) begin
                 field_storage.SCHED_KNOBS.bank_rd_prio.value <= field_combo.SCHED_KNOBS.bank_rd_prio.next;
@@ -4047,7 +4047,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_FAIR_CFG.streak_cap.value <= 8'h10;
+            field_storage.SCHED_FAIR_CFG.streak_cap.value <= 8'h20;
         end else begin
             if(field_combo.SCHED_FAIR_CFG.streak_cap.load_next) begin
                 field_storage.SCHED_FAIR_CFG.streak_cap.value <= field_combo.SCHED_FAIR_CFG.streak_cap.next;

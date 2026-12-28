@@ -94,8 +94,8 @@ axi4-plane is a change of structure, not a fix: `mc_axi4_plane` is one
 module for every controller and hands records to the storage-plane; granite
 and gabbro build it with the read return ring and put `mc_store_bank_fifo`
 behind it, which expands each record into one queue entry per DRAM burst in
-front of the unchanged `mc_bank_fifo_store` (GC:488-508, GC:615-635;
-BC:582-602, BC:707-727). Chapters 4, 7 and 8 describe it. The fixes that
+front of the unchanged `mc_bank_fifo_store` (GC:490-510, GC:617-637;
+BC:584-604, BC:709-729). Chapters 4, 7 and 8 describe it. The fixes that
 concern this class:
 
 - **`CAL_STATUS.cal_busy` on granite** (granite BUG-002). The training
@@ -103,14 +103,14 @@ concern this class:
   and granite's core drives `cal_busy_o` from it. The plane's `cal_busy_o`
   (ZQ busy, or the DQ calibration's quiet window) goes only to the scheduler
   plane's maintenance-busy input
-  (`common-ip/rtl/macro/mc_training_plane.sv:78-79`, `:326-327`; GC:435,
-  GC:952, GC:1010-1011).
+  (`common-ip/rtl/macro/mc_training_plane.sv:78-79`, `:326-327`; GC:437,
+  GC:967, GC:1025-1026).
 - **The tRTW floor on granite.** The floor is a 9-bit sum clamped to 0 to
   255, the form gabbro already had
-  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:496-507`).
+  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:498-509`).
 - **The command-history scoreboard.** The scheduler plane's optional
   scoreboard also takes the row lane's ACT and PRE (SP:1972-1998). Neither
-  member builds the scoreboard (GC:789, BC:1004).
+  member builds the scoreboard (GC:798, BC:1013).
 - **granite's board constraints.** `PERF_QDEPTH_CFG` is in the list of
   configuration registers declared false paths
   (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/fpga/constraints/ddr2_char_top.xdc:354-355`).

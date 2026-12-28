@@ -22,11 +22,11 @@
 
 scoria's refresh controller is `u_refresh`, a `mc_xddr3_refresh_ctrl`, in
 `scoria_core`
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1061-1094`). It
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1063-1096`). It
 counts the refresh interval, keeps the number of refreshes owed, decides
 when to ask for one, and hands the request to the scheduler plane. It
 issues no command itself. The scheduler plane is built without its own
-refresh block (`HAS_REFRESH_CTRL` 0, `scoria_core.sv:1119`) and takes the
+refresh block (`HAS_REFRESH_CTRL` 0, `scoria_core.sv:1121`) and takes the
 request on its external refresh port.
 
 ## Block diagram
@@ -63,7 +63,7 @@ every output is a flop on `aclk`.
 
 | Parameter | Value in scoria | Source |
 |---|---|---|
-| `NUM_BANKS` | the core's `NUM_BANKS`, default 8 | SC:1062 |
+| `NUM_BANKS` | the core's `NUM_BANKS`, default 8 | SC:1064 |
 | `BA_W` | derived, `$clog2(NUM_BANKS)` | RC:65 |
 
 : Table 12.2: Parameters of `u_refresh`
@@ -77,44 +77,44 @@ Three constants inside the module set the limits: the backlog saturates at
 
 | Port | Connection | Source |
 |---|---|---|
-| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:1064-1065 |
-| `t_refi_i` | `TIMINGS_RFC_REFI.tREFI` | SC:1066; ST:599 |
-| `trefi_pb_i` | `REF_TIMING_PB.trefi_pb` | SC:1067; ST:606 |
-| `refresh_burst_i` | `PHY_TIMING.refresh_burst` | SC:1068; ST:602 |
-| `refpb_mode_i` | `w_refpb_en` = (`REF_CTRL.mode` == 2) and memory type LPDDR3 | SC:1069, SC:663 |
-| `refi_reload_i` | the test input `refi_reload_i` of the top | SC:1070; ST:121, ST:600 |
-| `enable_i` | `init_done_o` | SC:1071 |
-| `postpone_limit_i`, `pullin_limit_i` | `REF_CTRL.postpone_limit`, `.pullin_limit` | SC:1072-1073; ST:603-604 |
-| `demand_i` | `w_demand` = any valid slot in the write CAM or the read CAM | SC:1074, SC:1053 |
-| `elastic_en_i`, `pullin_idle_streak_i`, `postpone_demand_streak_i` | `REF_CTRL.elastic_en`, `.pullin_idle_streak`, `.postpone_demand_streak` | SC:1075-1077; ST:608-610 |
-| `tcr_en_i`, `trefi_derate_i` | `REF_CTRL.tcr_en`, `.trefi_derate` | SC:1078-1079; ST:611-612 |
-| `refresh_req_o` | `w_ref_req`, to the scheduler plane's `refresh_req_i` | SC:1080, SC:1241 |
-| `refresh_grant_i` | `w_ref_grant`, from the scheduler plane's `refresh_grant_o` | SC:1081, SC:1245 |
-| `grant_was_pb_i` | `w_grant_was_pb` = the operation the scheduler plane accepted this cycle is `OP_REFPB` | SC:1082, SC:1059, SC:1356 |
-| `pending_refreshes_o` | `w_ref_pending`: the core output `ref_pending_o` and the Ocelus backlog event | SC:1083, SC:661, SC:1614 |
-| `refresh_drain_active_o` | `w_ref_drain`, to `refresh_drain_i` | SC:1084, SC:1242 |
-| `refresh_kind_o` | `w_ref_kind`, to `refresh_kind_i` | SC:1085, SC:1243 |
-| `refresh_bank_o` | `w_ref_bank`, to `refresh_bank_i` | SC:1086, SC:1244 |
-| `obs_refi_cnt_o`, `obs_drain_remaining_o`, `obs_pullin_credit_o` | core outputs; `REF_STATUS` | SC:1087-1088, SC:1091; ST:345-348 |
-| `obs_postpone_events_o`, `obs_pullin_events_o` | core outputs; `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` | SC:1092-1093; ST:343-344 |
-| `obs_grants_total_o` | core output, left open in `scoria_top` | SC:1090; ST:616 |
-| `obs_bank_rotor_o` | open | SC:1089 |
+| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:1066-1067 |
+| `t_refi_i` | `TIMINGS_RFC_REFI.tREFI` | SC:1068; ST:601 |
+| `trefi_pb_i` | `REF_TIMING_PB.trefi_pb` | SC:1069; ST:608 |
+| `refresh_burst_i` | `PHY_TIMING.refresh_burst` | SC:1070; ST:604 |
+| `refpb_mode_i` | `w_refpb_en` = (`REF_CTRL.mode` == 2) and memory type LPDDR3 | SC:1071, SC:665 |
+| `refi_reload_i` | the test input `refi_reload_i` of the top | SC:1072; ST:123, ST:602 |
+| `enable_i` | `init_done_o` | SC:1073 |
+| `postpone_limit_i`, `pullin_limit_i` | `REF_CTRL.postpone_limit`, `.pullin_limit` | SC:1074-1075; ST:605-606 |
+| `demand_i` | `w_demand` = any valid slot in the write CAM or the read CAM | SC:1076, SC:1055 |
+| `elastic_en_i`, `pullin_idle_streak_i`, `postpone_demand_streak_i` | `REF_CTRL.elastic_en`, `.pullin_idle_streak`, `.postpone_demand_streak` | SC:1077-1079; ST:610-612 |
+| `tcr_en_i`, `trefi_derate_i` | `REF_CTRL.tcr_en`, `.trefi_derate` | SC:1080-1081; ST:613-614 |
+| `refresh_req_o` | `w_ref_req`, to the scheduler plane's `refresh_req_i` | SC:1082, SC:1249 |
+| `refresh_grant_i` | `w_ref_grant`, from the scheduler plane's `refresh_grant_o` | SC:1083, SC:1253 |
+| `grant_was_pb_i` | `w_grant_was_pb` = the operation the scheduler plane accepted this cycle is `OP_REFPB` | SC:1084, SC:1061, SC:1364 |
+| `pending_refreshes_o` | `w_ref_pending`: the core output `ref_pending_o` and the Ocelus backlog event | SC:1085, SC:663, SC:1622 |
+| `refresh_drain_active_o` | `w_ref_drain`, to `refresh_drain_i` | SC:1086, SC:1250 |
+| `refresh_kind_o` | `w_ref_kind`, to `refresh_kind_i` | SC:1087, SC:1251 |
+| `refresh_bank_o` | `w_ref_bank`, to `refresh_bank_i` | SC:1088, SC:1252 |
+| `obs_refi_cnt_o`, `obs_drain_remaining_o`, `obs_pullin_credit_o` | core outputs; `REF_STATUS` | SC:1089-1090, SC:1093; ST:347-350 |
+| `obs_postpone_events_o`, `obs_pullin_events_o` | core outputs; `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` | SC:1094-1095; ST:345-346 |
+| `obs_grants_total_o` | core output, left open in `scoria_top` | SC:1092; ST:618 |
+| `obs_bank_rotor_o` | open | SC:1091 |
 
 : Table 12.3: Ports of `u_refresh`
 
 ### The three signals `scoria_core` builds
 
 - **`w_demand`** is the OR of every slot-valid bit of both record CAMs
-  (SC:1053), the same per-slot vectors the scheduler plane reads
-  (SC:838, SC:847).
+  (SC:1055), the same per-slot vectors the scheduler plane reads
+  (SC:840, SC:849).
 - **`w_refpb_en`** selects per-bank refresh. It needs both
-  `REF_CTRL.mode` = 2 and the LPDDR3 memory type (SC:663). On DDR3 the
+  `REF_CTRL.mode` = 2 and the LPDDR3 memory type (SC:665). On DDR3 the
   mode field has no effect: every refresh is an all-bank refresh.
-  `REF_CTRL.perbank_supported` reads 1 only on LPDDR3 (ST:350).
+  `REF_CTRL.perbank_supported` reads 1 only on LPDDR3 (ST:352).
 - **`w_grant_was_pb`** tells the block whether the granted command is a
   per-bank refresh. It is taken from the operation the scheduler plane
-  reports as accepted (`cmd_accept_op_o`, SC:1356) in the cycle of the
-  grant, not from the mode field (SC:1054-1059).
+  reports as accepted (`cmd_accept_op_o`, SC:1364) in the cycle of the
+  grant, not from the mode field (SC:1056-1061).
 
 ## Behaviour
 
@@ -215,7 +215,7 @@ the kind is always 0 and the rotor never moves.
 This section stops at the interface. The pick core's internals are in the
 scheduler plane chapter.
 
-The scheduler plane takes five signals (SC:1241-1245; SP:356-361). With
+The scheduler plane takes five signals (SC:1249-1253; SP:356-361). With
 `HAS_REFRESH_CTRL` 0 it passes them to the pick core unchanged
 (SP:850-853). scoria builds the BANK_PICK pick core, `mc_cmd_arb_bank`
 (`u_bank_pick`, SP:1512-1540). In that core:
@@ -240,40 +240,40 @@ AB:2821).
 ### The plane's own copies of the refresh CSRs
 
 `scoria_core` also drives the scheduler plane's refresh configuration
-ports (SC:1208-1218):
+ports (SC:1216-1226):
 
 | Plane port | Driven with | Used by the plane | Source |
 |---|---|---|---|
-| `t_rfc_i` | `TIMINGS_RFC_REFI.tRFC` | yes: the recovery after REF | SC:1212; SP:1597 |
-| `ref_trfc_pb_i` | `REF_TIMING_PB.trfc_pb` | yes: the recovery after REFpb | SC:1218; SP:1598 |
-| `t_refi_i`, `refi_reload_i`, `refresh_burst_i`, `ref_mode_i` | the same CSR values as `u_refresh` | no: sunk in the `g_no_refresh` branch | SC:1210-1211, SC:1213, SC:1216; SP:855-857 |
-| `ref_postpone_i`, `ref_pullin_i` | 0 | no | SC:1214-1215 |
-| `ref_trefi_pb_i` | 0 | no | SC:1217 |
+| `t_rfc_i` | `TIMINGS_RFC_REFI.tRFC` | yes: the recovery after REF | SC:1220; SP:1597 |
+| `ref_trfc_pb_i` | `REF_TIMING_PB.trfc_pb` | yes: the recovery after REFpb | SC:1226; SP:1598 |
+| `t_refi_i`, `refi_reload_i`, `refresh_burst_i`, `ref_mode_i` | the same CSR values as `u_refresh` | no: sunk in the `g_no_refresh` branch | SC:1218-1219, SC:1221, SC:1224; SP:855-857 |
+| `ref_postpone_i`, `ref_pullin_i` | 0 | no | SC:1222-1223 |
+| `ref_trefi_pb_i` | 0 | no | SC:1225 |
 
 : Table 12.6: Refresh configuration ports of the scheduler plane in scoria
 
 The plane's `dbg_ref_pending_o` is 0 in this mode and is left open
-(SP:854; SC:1362). The backlog that Ocelus sees comes from `u_refresh`
-(SC:1614).
+(SP:854; SC:1370). The backlog that Ocelus sees comes from `u_refresh`
+(SC:1622).
 
 ## Observation
 
 | Register.field | Width | Source in the RTL | Source |
 |---|---|---|---|
-| `REF_STATUS.ref_pending` | 4 | the backlog `r_pending`, registered | RC:394; ST:345 |
-| `REF_STATUS.drain_remaining` | 4 | the drain quota | RC:399; ST:346 |
-| `REF_STATUS.pullin_credit` | 4 | the credit `r_pullin` | RC:402; ST:347 |
-| `REF_STATUS.refi_cnt` | 16 | the interval count | RC:398; ST:348 |
-| `REF_STATS_POSTPONE.VAL` | 32, upper 16 always 0 | ticks that added to the backlog while the sustained-demand postpone was holding the request; saturates at `0xFFFF` | RC:285-290; ST:343 |
-| `REF_STATS_PULLIN.VAL` | 32, upper 16 always 0 | grants taken with no backlog; saturates at `0xFFFF` | RC:293-295; ST:344 |
-| `REF_STATS_REF.VAL` | 32 | refresh commands counted in the scheduler plane's page-policy block, not in `u_refresh` | PP:378, PP:691-692; SP:912; ST:340 |
-| `REF_STATS_REF_BUSY.VAL` | 32 | of those, the ones issued while the store had demand | PP:693-695; SP:915; ST:341 |
-| `REF_CTRL.perbank_supported` | 1 | 1 when the memory type is LPDDR3 | ST:350 |
+| `REF_STATUS.ref_pending` | 4 | the backlog `r_pending`, registered | RC:394; ST:347 |
+| `REF_STATUS.drain_remaining` | 4 | the drain quota | RC:399; ST:348 |
+| `REF_STATUS.pullin_credit` | 4 | the credit `r_pullin` | RC:402; ST:349 |
+| `REF_STATUS.refi_cnt` | 16 | the interval count | RC:398; ST:350 |
+| `REF_STATS_POSTPONE.VAL` | 32, upper 16 always 0 | ticks that added to the backlog while the sustained-demand postpone was holding the request; saturates at `0xFFFF` | RC:285-290; ST:345 |
+| `REF_STATS_PULLIN.VAL` | 32, upper 16 always 0 | grants taken with no backlog; saturates at `0xFFFF` | RC:293-295; ST:346 |
+| `REF_STATS_REF.VAL` | 32 | refresh commands counted in the scheduler plane's page-policy block, not in `u_refresh` | PP:378, PP:691-692; SP:912; ST:342 |
+| `REF_STATS_REF_BUSY.VAL` | 32 | of those, the ones issued while the store had demand | PP:693-695; SP:915; ST:343 |
+| `REF_CTRL.perbank_supported` | 1 | 1 when the memory type is LPDDR3 | ST:352 |
 
 : Table 12.7: Refresh observation registers
 
 `obs_grants_total_o`, the block's own 16-bit grant count (RC:346), is not
-connected to a register (ST:616).
+connected to a register (ST:618).
 
 ## CSR fields that reach it
 
@@ -282,7 +282,7 @@ connected to a register (ST:616).
 | `TIMINGS_RFC_REFI.tREFI` | 624 | refresh interval, `aclk` cycles | RDL:197 |
 | `TIMINGS_RFC_REFI.tRFC` | 27 | recovery after REF; used by the scheduler plane only | RDL:196 |
 | `PHY_TIMING.refresh_burst` | 1 | drain quota per request | RDL:300 |
-| `REF_CTRL.mode` | 0 | 2 = per-bank refresh, LPDDR3 only; any other value = all-bank | RDL:870-873; SC:663 |
+| `REF_CTRL.mode` | 0 | 2 = per-bank refresh, LPDDR3 only; any other value = all-bank | RDL:870-873; SC:665 |
 | `REF_CTRL.postpone_limit` | 0 | backlog allowed under sustained demand; clamped to 6 | RDL:877-880; RC:192-195 |
 | `REF_CTRL.pullin_limit` | 0 | refreshes done ahead when idle; clamped to 8 | RDL:882-885; RC:196 |
 | `REF_CTRL.elastic_en` | 0 | 1 = use the two streak fields below | RDL:892 |
@@ -296,7 +296,7 @@ connected to a register (ST:616).
 : Table 12.8: CSR fields of the refresh control
 
 The register named `REFRESH_TUNING` (`0x048`) holds only the page-policy
-override and reaches nothing in this chapter (RDL:408-422; ST:425).
+override and reaches nothing in this chapter (RDL:408-422; ST:427).
 
 ## Open questions
 
@@ -323,16 +323,16 @@ override and reaches nothing in this chapter (RDL:408-422; ST:425).
    Whether the pick core can grant a second early refresh in that cycle
    was not checked.
 6. **What `w_demand` counts was not traced into the store.** It is the OR
-   of the slot valids `wr_sch_valid_o` and `rd_sch_valid_o` (SC:1053). If a
+   of the slot valids `wr_sch_valid_o` and `rd_sch_valid_o` (SC:1055). If a
    slot is valid before it can issue (for example a write record still
    waiting for its data), demand follows store occupancy rather than
    issuable work. `mc_store_cam` was not read for this chapter.
 7. **Per-bank refresh on LPDDR3 is not confirmed in the integrated core.**
-   The path exists (SC:663, SC:1059; AB:1785-1796). Whether any scoria
+   The path exists (SC:665, SC:1061; AB:1785-1796). Whether any scoria
    test runs `REF_CTRL.mode` 2 with `PHY_TIMING.memtype` 1 was not checked
    for this chapter.
 8. **`REF_CTRL.mode` 2 on DDR3 is ignored without any indication**
-   (SC:663); the field reads back 2.
+   (SC:665); the field reads back 2.
 9. **Stale comments.** The module header describes the request as high
    "while the accumulator is non-zero" (RC:10-13), which is true only for
    the reset settings. The `REF_STATS_POSTPONE` and `REF_STATS_PULLIN`

@@ -25,7 +25,12 @@
 ## Build parameters
 
 andesite has one configuration: `andesite_core` with its parameters. There
-is no package of build variants and no board knob. The parameters and their
+is no package of build variants and no board knob. The scheduler settings
+are build constants in one file,
+`research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_sched_cfg.svh`
+(the scheduler plane chapter, "The scheduler settings file"; the shared
+chapter, section
+[Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what)). The parameters and their
 defaults are Table 4.1 of the core chapter. The top test builds the core
 with `NUM_BANKS` 8, `NUM_BG` 4, row width 14, column width 10, and the
 command-history checker on
@@ -77,7 +82,12 @@ handbook note `vault/handbook/dv/running-regressions.md`.
 | macro | `dv/tests/macro` | 18 passed |
 | fub | `dv/tests/fub` | not run for this book |
 
-: Table 13.2: Simulation results of 2026-12-27
+: Table 13.2: Simulation results of 2026-12-28, on the final RTL of that day
+
+The same counts were recorded on 2026-12-27, before the scheduler settings
+were set to pumice's values. Lint reports 0 errors on the core. These runs
+are the only evidence for the settings: there is no DDR4 model and no DDR4
+board, so the values are unmeasured on andesite.
 
 ## What the top suite covers
 

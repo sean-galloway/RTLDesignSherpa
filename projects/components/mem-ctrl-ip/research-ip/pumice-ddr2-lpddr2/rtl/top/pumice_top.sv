@@ -19,6 +19,8 @@ module pumice_top
     import pumice_pkg::*;
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "pumice_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
@@ -29,7 +31,7 @@ module pumice_top
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL             = 8,
-    parameter int NUM_ENTRIES    = 16,   // per direction; 16 since 2026-11-30 (memory-controllers MC-031; MC-015 sized it, granite's SKU since 11-16)
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,   // per direction; 16 since 2026-11-30 (memory-controllers MC-031; MC-015 sized it, granite's SKU since 11-16)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
     // (mc_axi4_plane, mc_store_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the
@@ -53,11 +55,11 @@ module pumice_top
     parameter bit HEAD_REC_EXACT  = 1'b0,  // unread since MC-043: the record store's head records are always exact
     parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
     parameter int BANK_CAM_DEPTH = 0,
-    parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
-    parameter bit RESTART_QUIESCE = 1'b0, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
-    parameter bit DUAL_ISSUE     = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
-    parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset ON (since 2026-11-07, after the pumice BUG-033 fix)
-    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset ON (since 2026-12-09)
+    parameter bit CLOSE_ON_DRAIN = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge (pumice_core; TASK-044)
+    parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
+    parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset ON (since 2026-11-07, after the pumice BUG-033 fix)
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset ON (since 2026-12-09)
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_core; memory-controllers MC-006): combiners,

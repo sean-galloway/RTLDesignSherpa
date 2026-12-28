@@ -233,4 +233,6 @@ Lost with the single plane: read and write combining (`STORE_MERGE_EN`), snarf a
 
 Component suites on this tree, each from `make clean-all` with `make run-all-func-parallel`, 2026-12-27: `common-ip/dv/tests/fub` 280 passed; `common-ip/dv/tests/macro` 81 passed, 1 skipped, 6 expected failures; granite top 47 passed, 5 skipped, 1 expected failure; gabbro top 39 passed; pumice top 310 passed, 4 skipped.
 
+With the scheduler settings file of 2026-12-28 (no granite value changed), from clean on the final RTL, 2026-12-28: granite top 47 passed, 5 skipped, 1 expected failure, the same counts as on 2026-12-27; `common-ip/dv/tests/macro` 111 passed, 1 skipped, 6 expected failures (81 passed on 2026-12-27; the suite now includes `test_mc_sched_cfg_alignment.py`); gabbro top 39 passed; pumice top 310 passed, 4 skipped. Lint reports 0 errors on `granite_core` and `granite_top_geared`. The granite board build was not rebuilt for the settings file.
+
 Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_granite_board_axi1_old_vs_new_2026-12-27.csv`.

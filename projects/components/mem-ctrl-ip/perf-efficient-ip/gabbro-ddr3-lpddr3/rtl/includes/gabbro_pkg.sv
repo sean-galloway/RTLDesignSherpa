@@ -74,13 +74,13 @@ package gabbro_pkg;
     // mc_scheduler_plane FAST_RD_RELEASE, as granite. (rd_ret_busy_o from
     // mc_dfi_3p1_plane is wired as on granite; BANK_PICK reads it only under
     // REF_WAIT_RD_RETURN, which is off.)
-    parameter bit GABBRO_FAST_RD_RELEASE    = 1'b1;
+    // (the value lives in gabbro_sched_cfg.svh: CFG_FAST_RD_RELEASE)
     // The fast release's span re-arm (memory-controllers BUG-009): the release
     // re-arms once every spacing an earlier delayed command started has expired
     // at the DFI, not after the line idles max(CSR) + CMD_DELAY. ON by default
     // (the Micro Architect, 2026-12-08; basalt TASK-005 found the idle-run
     // rule's lockout here). 0 = the idle-run rule.
-    parameter bit GABBRO_FAST_REARM_SPAN = 1'b1;
+    // (the value lives in gabbro_sched_cfg.svh: CFG_FAST_REARM_SPAN)
     parameter bit GABBRO_RD_RET_BYPASS      = 1'b1;  // mc_rd_return_ring RET_BYPASS
     parameter bit GABBRO_RD_RET_FALLTHRU    = 1'b1;  // mc_rd_return_ring RET_FALLTHRU
     parameter bit GABBRO_STORE_HEAD_BYPASS  = 1'b1;  // mc_bank_fifo_store HEAD_BYPASS
@@ -91,9 +91,9 @@ package gabbro_pkg;
     // mc_rd_return_ring MERGE_MARK_REG (inert with STORE_MERGE_EN = 0)
     parameter bit GABBRO_RD_MERGE_MARK_REG  = 1'b1;
     parameter bit GABBRO_STORE_POP_REG      = 1'b0;  // mc_bank_fifo_store POP_REG
-    parameter bit GABBRO_SCHED_DIR_OWNS_ROWS = 1'b1; // mc_cmd_arb_bank DIR_OWNS_ROWS
-    parameter int GABBRO_SCHED_DIR_HOLD_IDLE = 8;    // mc_cmd_arb_bank DIR_HOLD_IDLE
-    parameter bit GABBRO_SCHED_RD_PRIO      = 1'b1;  // mc_cmd_arb_bank HAS_RD_PRIO (MC-024)
+    // (the value lives in gabbro_sched_cfg.svh: CFG_DIR_OWNS_ROWS)
+    // (the value lives in gabbro_sched_cfg.svh: CFG_DIR_HOLD_IDLE)
+    // (the value lives in gabbro_sched_cfg.svh: CFG_HAS_RD_PRIO)
 
     // ------------------------------------------------------------------
     // Not configurable on gabbro (expressed here so the reasons have a home):

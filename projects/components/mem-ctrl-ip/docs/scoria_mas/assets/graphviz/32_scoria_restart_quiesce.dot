@@ -1,6 +1,6 @@
 // scoria_core restart-quiesce logic (g_rq). scoria MAS, chapter "The Core".
 // This .dot is the source.
-// Classes from the RTL (scoria_core.sv :943-976): r_rd_infl, r_wr_infl, r_cmd_infl -> Registered (counters);
+// Classes from the RTL (scoria_core.sv :945-978): r_rd_infl, r_wr_infl, r_cmd_infl -> Registered (counters);
 //   r_restart_d / r_rq_en -> Registered; w_quiesce_done -> Combinational (AND of four terms).
 digraph scoria_restart_quiesce {
     rankdir=TB;

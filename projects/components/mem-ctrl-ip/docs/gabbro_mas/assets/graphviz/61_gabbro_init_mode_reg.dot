@@ -8,12 +8,12 @@
 // flop each (mc_dfi_cdc.sv:397-405); at DFI_CDC_EN 1 each level crosses as an edge token
 // through a depth-4 (TOK_DEPTH) async FIFO into the same sticky flop (mc_dfi_cdc.sv:250-310).
 // Values checked at HEAD ae51a748f:
-//   RESTART_QUIESCE 1 (gabbro_core.sv:1027), restart_quiesce_en_i unconnected
-//   = 1 (mc_xddr3_init_sequencer.sv port default), MEMTYPE DDR3 (gabbro_core.sv:389),
-//   t_rp_wait / t_rfc_wait tied 0 (gabbro_core.sv:1039-1040), NUM_RANKS 1,
+//   RESTART_QUIESCE 1 (gabbro_core.sv:859), restart_quiesce_en_i unconnected
+//   = 1 (mc_xddr3_init_sequencer.sv port default), MEMTYPE DDR3 (gabbro_core.sv:396),
+//   t_rp_wait / t_rfc_wait tied 0 (gabbro_core.sv:871-872), NUM_RANKS 1,
 //   MAX_MR_IDX 17, INFLW = clog2(max(RD_RET_DEPTH 32, NUM_ENTRIES 16) + 1) + 1 = 7
-//   (gabbro_core.sv:999), QSETTLE 8 (init sequencer), scheduler plane in
-//   external-init mode (HAS_INIT_SEQUENCER 0, gabbro_core.sv:1167).
+//   (gabbro_core.sv:831), QSETTLE 8 (init sequencer), scheduler plane in
+//   external-init mode (HAS_INIT_SEQUENCER 0, gabbro_core.sv:999).
 //   The LPDDR3 states (S_L_*) are unreachable at MEMTYPE DDR3 and not drawn.
 // Classes:
 //   r_state / r_next / r_wait: sequencer with named states -> FSM.

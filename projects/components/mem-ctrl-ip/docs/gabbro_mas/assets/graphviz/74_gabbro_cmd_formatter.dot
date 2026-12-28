@@ -5,7 +5,7 @@
 // depends on DFI_CDC_EN, so the gabbro_core default builds the same thing.
 // Values checked in the working tree: DFI_RATE 4 (PHW 2), NUM_RANKS 1,
 // NUM_BANKS 8, ROW_WIDTH 15 (DFI_ADDR_WIDTH 15), COL_WIDTH 10;
-// memtype_i is the constant MEMTYPE_DDR3 (gabbro_core.sv:389), so the LPDDR3
+// memtype_i is the constant MEMTYPE_DDR3 (gabbro_core.sv:396), so the LPDDR3
 // CA-word encoder (mc_xddr3_dfi_cmd_formatter.sv:262-353) and its branch of
 // the phase pack (:390-397) are never selected: drawn dashed.
 // u_fmt gets the same phase on rd_phase_i and wr_phase_i (the command path's

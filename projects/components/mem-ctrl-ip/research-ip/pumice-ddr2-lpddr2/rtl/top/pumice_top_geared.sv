@@ -61,6 +61,8 @@
 module pumice_top_geared
     import pumice_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "pumice_sched_cfg.svh"
     // ---- host AXI data width (free) ----
     // DV-only command-history scoreboards (off by default). CMD_HISTORY_EN arms
     // both the scheduler-side instance and the DFI-WIRE one; the HIST_T_*_CORE
@@ -73,11 +75,11 @@ module pumice_top_geared
     parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
     parameter int CAM_LOOKUP      = 1,     // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
-    parameter bit CLOSE_ON_DRAIN  = 1'b1, // last same-row column carries auto-precharge (pumice_core; TASK-044)
-    parameter bit RESTART_QUIESCE = 1'b0, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
-    parameter bit DUAL_ISSUE      = 1'b1, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
-    parameter bit FAST_RD_RELEASE = 1'b1, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset OFF for pumice BUG-033
-    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset OFF
+    parameter bit CLOSE_ON_DRAIN  = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge (pumice_core; TASK-044)
+    parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
+    parameter bit DUAL_ISSUE      = CFG_DUAL_ISSUE, // the scheduler's row lane (pumice_core; TASK-047); built by default since 2026-11-27, runtime SCHED_POLICY.dual_issue (resets on since 2026-12-17)
+    parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE, // build the fast release (pumice_core); runtime enable SCHED_POLICY.fast_rd_release, reset ON
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // build the span re-arm (pumice_core; BUG-009); runtime select SCHED_POLICY.fast_rearm_span, reset ON
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)
     parameter bit DFI_CDC_EN     = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing
     // FPGA SKU knobs (pumice_top -> pumice_core; memory-controllers MC-006)
@@ -111,7 +113,7 @@ module pumice_top_geared
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL              = 8,
-    parameter int NUM_ENTRIES     = 16,  // per direction (MC-031)
+    parameter int NUM_ENTRIES     = CFG_NUM_ENTRIES,  // per direction (MC-031)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
     // (mc_axi4_plane, mc_store_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the

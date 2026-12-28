@@ -1,6 +1,6 @@
 // scoria_top_geared: the host-width wrapper. scoria MAS, chapter "The Tops".
 // This .dot is the source.
-// Classes from the RTL (scoria_top_geared.sv :245-252, :275-411, :414-563):
+// Classes from the RTL (scoria_top_geared.sv :247-254, :277-413, :416-565):
 //   s_axi_* (host width), s_cpuif_*, dfi_* -> Interface.
 //   g_direct: assigns only -> Combinational. g_conv.u_wr_conv / u_rd_conv
 //   (axi4_dwidth_converter_wr / _rd): build-dependent -> Optional, Registered.

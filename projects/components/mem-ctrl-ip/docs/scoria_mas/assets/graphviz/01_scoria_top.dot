@@ -1,7 +1,7 @@
 // scoria: the opening figure of the scoria MAS (chapter "Overview").
 // This .dot is the source. Controller: scoria only.
-// Classes from the RTL (scoria_core.sv :704-789, :791-893, :983-1045, :1061-1094, :1105-1368,
-//   :1373-1412, :1441-1519, :1529-1571, :1577-1669; scoria_top.sv :241-265, :399-416):
+// Classes from the RTL (scoria_core.sv :706-791, :793-895, :985-1047, :1063-1096, :1107-1376,
+//   :1381-1420, :1449-1527, :1537-1579, :1585-1677; scoria_top.sv :243-267, :401-418):
 //   s_axi_*, s_cpuif_*, dfi_*: ports -> Interface.
 //   scoria_csr: register block -> Storage (register file).
 //   mc_axi4_plane: outputs leave through skids / FIFOs -> Registered.
@@ -29,7 +29,7 @@ digraph scoria_top {
     axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING 0, NARROW_EN 0, no aggregation CAM\nintakes (page split into records, address map),\nwrite padder, read return FIFO (issue order)", peripheries=2, fillcolor="#D6E4F0", group=C];
 
     init [label="DDR3 init and mode register\nmc_xddr3_init_sequencer - u_init\nmc_xddr3_mode_register - u_mode_reg\nowns RESET# and CKE", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
-    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n8 records per direction (16 on the board),\none per page chunk; write data pool;\nexact head records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n16 records per direction,\none per page chunk; write data pool;\nexact head records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
     maint [label="Refresh control\nmc_xddr3_refresh_ctrl - u_refresh\ntREFI countdown, backlog,\npostpone and pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; init; store; maint; }
     init -> store -> maint [style=invis, weight=10];

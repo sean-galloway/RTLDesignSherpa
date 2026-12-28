@@ -1,7 +1,7 @@
 // This .dot is the source of the figure.
 // Drawn for the Genesys2 BOARD build (DFI_CDC_EN 0, dfi_clk = mc_clk,
 // gabbro_char_macro.sv:681-692): read-return FIFO gaxi_fifo_sync 4 x 259
-// (gabbro_core.sv:134, 1407-1408), the lost-beat pulse a wire
+// (gabbro_core.sv:141, 1252-1253), the lost-beat pulse a wire
 // (mc_dfi_3p1_plane.sv:435-437), Ocelus not built (HAS_MON 0,
 // gabbro_char_macro.sv:89). The gabbro_core default is in the note.
 // rd_ret_busy_o: the scheduler plane passes it through two flops
@@ -11,11 +11,11 @@
 // gabbro only: the DFI read-data path. u_dfi_plane.u_rd (mc_dfi_rd_aligner),
 // the plane's gear mask, the u_cdc read-return FIFO and the lost-beat pulse.
 // Values checked in the working tree: MAX_OUTSTANDING = RD_RET_DEPTH 32
-// (r_outstanding 6 bits), EN_CYC = RD_EN_CYC_CORE 1 (gabbro_core.sv:171),
+// (r_outstanding 6 bits), EN_CYC = RD_EN_CYC_CORE 1 (gabbro_core.sv:178),
 // PIPE = 31 + 1 = 32 (r_age), BL_WORDS = BURST_WORDS 1 (every captured word is
 // a burst's last), DFI word 256 bits, RD_DW 259; read-return FIFO 32 on the
 // crossing build (RD_RET_DEPTH x BURST_WORDS), 4 on the one-clock rig
-// (gabbro_core.sv:1407-1408); HAS_CAL_CAPTURE 0 and HAS_DBI 0 (the MRR window
+// (gabbro_core.sv:1252-1253); HAS_CAL_CAPTURE 0 and HAS_DBI 0 (the MRR window
 // and DBI are not built); g_lost_sync (sync_pulse) only with DFI_CDC_EN 1.
 // Classes:
 //   r_outstanding, r_age, r_credit (+ r_rcnt): flops -> Registered.

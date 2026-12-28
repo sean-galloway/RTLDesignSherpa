@@ -33,7 +33,8 @@ module gabbro_core_tb
     import mc_common_pkg::*;
     import gabbro_pkg::*;
 #(
-    parameter bit FAST_REARM_SPAN = GABBRO_FAST_REARM_SPAN, // the fast release's span re-arm (memory-controllers BUG-009; gabbro's default: on)
+`include "gabbro_sched_cfg.svh"
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // the fast release's span re-arm (memory-controllers BUG-009; gabbro's default: on)
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = GABBRO_NUM_RANKS,

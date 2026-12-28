@@ -10,7 +10,7 @@
 // DUAL_ISSUE 1 and DFI_RATE 4 (g_row2 is built), MEMTYPE DDR3, NUM_RANKS 1,
 // ROW_WIDTH 15, COL_WIDTH 10, 8 banks; command word 57 bits: main
 // {ap, col 10, row 15, bank 3, rank 1, op 5} = 35, lane {row_phase 2, act,
-// pre, bank 3, row 15} = 22 (gabbro_core.sv:395-396, 498). CMD_HISTORY_EN 0:
+// pre, bank 3, row 15} = 22 (gabbro_core.sv:402-403, 505). CMD_HISTORY_EN 0:
 // the history checker is not built. The formatter's odt output is constant 0.
 // Classes:
 //   unpack, gate, phase rotate, merge: assigns / always_comb -> Combinational.

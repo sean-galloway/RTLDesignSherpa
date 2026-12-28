@@ -35,7 +35,7 @@ picks) are the common MAS's
 book says what granite builds of it and points to the section.
 
 > **Read this first.** Every claim is read from the RTL at commit ae51a748f
-> with the fixes and the single axi4-plane of 2026-12-27 applied (cited `file:line`), from a measured result (cited to its tracker item or
+> with the fixes and the single axi4-plane of 2026-12-27 and the scheduler settings file of 2026-12-28 applied (cited `file:line`), from a measured result (cited to its tracker item or
 > results file), or marked as an open question.
 
 ---

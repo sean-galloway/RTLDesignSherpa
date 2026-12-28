@@ -1,5 +1,5 @@
 // scoria_csr: the register groups and where each group goes. scoria MAS, CSR chapter. This .dot is the source.
-// Classes from the RTL (scoria_csr.rdl; scoria_top.sv :399-416, :518-670): register groups -> Storage;
+// Classes from the RTL (scoria_csr.rdl; scoria_top.sv :401-418, :520-672): register groups -> Storage;
 //   consumers are drawn as interfaces of this figure.
 digraph scoria_csr {
     rankdir=TB;

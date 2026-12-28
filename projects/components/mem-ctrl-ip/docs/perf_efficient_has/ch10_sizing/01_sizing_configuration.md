@@ -45,24 +45,34 @@ date not recorded).
 
 | Knob | What it sizes | Range the RTL supports | granite, Nexys A7 | gabbro, Genesys2 |
 |---|---|---|---|---|
-| `NUM_ENTRIES` | Slots per direction (the pool, and the write-data buffer) | above the queue's read-ahead of 2 (AF:330) and at most 256, the width of the slot field in a head record (PK:140) | 16 (GC:41) | 16 (BC:72, `gabbro_pkg.sv:59`) |
+| `NUM_ENTRIES` | Slots per direction (the pool, and the write-data buffer) | above the queue's read-ahead of 2 (AF:330) and at most 256, the width of the slot field in a head record (PK:140) | 16 (GC:43) | 16 (BC:74, `gabbro_pkg.sv:59`) |
 | `NUM_BANKS` | Bank queues per direction | set by the DRAM | 8 | 8 |
-| `BANK_FIFO_DEPTH` | Depth of one bank queue | 0 (= pool depth) or a smaller depth (ST:128) | 0, so 16 (GC:75) | 0, so 16 (BC:95) |
-| `BANK_CAP_MIXED` | Bank queue cap while both directions hold entries | 0 (off) up to the pool depth (ST:134) | 6 (GC:90) | 6 (BC:106) |
-| `HEAD2_EN` | Second issue candidate per queue | 0 or 1 (ST:151) | 1 (GC:76) | 1 (BC:96) |
-| `HAS_AGE` | The pool age column | 0 or 1 (ST:139) | 1 (GC:91) | 1 (BC:110) |
-| `RD_RET_DEPTH` | Read return ring slots (reads in flight) | a power of two (RR:48) | 64 (GCT:612-616; core default 32, GC:42) | 32 (BC:73) |
-| `DUAL_ISSUE` | The row lane | 0 or 1 | 1 (GC:74) | 1 (BC:86) |
+| `BANK_FIFO_DEPTH` | Depth of one bank queue | 0 (= pool depth) or a smaller depth (ST:128) | 0, so 16 (GC:77) | 0, so 16 (BC:97) |
+| `BANK_CAP_MIXED` | Bank queue cap while both directions hold entries | 0 (off) up to the pool depth (ST:134) | 6 (GC:92) | 6 (BC:108) |
+| `HEAD2_EN` | Second issue candidate per queue | 0 or 1 (ST:151) | 1 (GC:78) | 1 (BC:98) |
+| `HAS_AGE` | The pool age column | 0 or 1 (ST:139) | 1 (GC:93) | 1 (BC:112) |
+| `RD_RET_DEPTH` | Read return ring slots (reads in flight) | a power of two (RR:48) | 64 (GCT:612-616; core default 32, GC:44) | 32 (BC:75) |
+| `DUAL_ISSUE` | The row lane | 0 or 1 | 1 (GC:76) | 1 (BC:88) |
 | `DFI_RATE` | Command phases per cycle | must equal the PHY's | 2, or 4 as a rig option (GCT:224-228) | 4 (`gabbro_pkg.sv:35`) |
 | `DRAM_BL` | DRAM burst length, fixed per build | 4 or 8 | 4, or 8 with the 1:4 option (GCT:231-235) | 8 (`gabbro_pkg.sv:41`) |
-| `DFI_CDC_EN` | Clock crossing between controller and PHY clock | 0 or 1 | 0 on the board (core default 1, GC:82) | 0 on the board (BC:98) |
+| `DFI_CDC_EN` | Clock crossing between controller and PHY clock | 0 or 1 | 0 on the board (core default 1, GC:84) | 0 on the board (BC:100) |
 | Row width | Row address bits | set by the DRAM | 13 (GCT:29) | 15 (`gabbro_pkg.sv:33`) |
 | `NARROW_EN` | Narrow-transfer packing in the axi4-plane | 0 or 1; 1 needs the read return ring (`common-ip/rtl/macro/mc_axi4_plane.sv:197-199`) | 0 | 1 (`gabbro_char_top.sv:71`) |
-| `RD_RETURN_RING` | The axi4-plane's read return: the ring, or an issue-order FIFO | fixed at 1 for this class | 1 (GC:501) | 1 (BC:595) |
+| `RD_RETURN_RING` | The axi4-plane's read return: the ring, or an issue-order FIFO | fixed at 1 for this class | 1 (GC:503) | 1 (BC:597) |
 | Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | built or not (`GRANITE_PERF_CNT`, `GABBRO_PERF_CNT`) | not built (rig default 0, `granite_char_harness.sv:71`) | built (`build-gabbro/Makefile:48`) |
 | Monitor plane | `mc_ocelus_plane` | built or not (`HAS_MON`) | not built (rig default 0, `granite_char_harness.sv:75`) | not built (rig default 0) |
 
 : Table 12.1: Build-time sizing: the supported range and each member's board value
+
+`NUM_ENTRIES` and `DUAL_ISSUE` take their defaults from each member's
+scheduler settings file, as does every build option of the pick
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,
+`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`;
+GC:32, BC:60). granite's file is the class reference; gabbro's differs in
+`CFG_RESTART_QUIESCE` only (Chapter 3, "One settings file per member").
+The values per controller are in the shared scheduler chapter,
+`docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
+"Which controller sets what" (Tables SP.2a, SP.2b and SP.2); this chapter does not repeat them.
 
 Three notes on the table.
 
@@ -113,7 +123,7 @@ board constraints treat the paths from those fields as false paths
 - **Combining, snarf and the shared address mapper.** The single axi4-plane
   does not carry them. The core parameters `STORE_MERGE_EN`, `HAS_SNARF`
   and `SHARED_ADDR_MAP` still exist and must be 0: either core stops
-  elaboration when one is set (GC:484-486, BC:578-580).
+  elaboration when one is set (GC:486-488, BC:580-582).
 - **The pick core.** BANK_PICK; with the class's store any other value
   stops elaboration.
 - **The gear ratio and burst length at run time.** They change bus widths

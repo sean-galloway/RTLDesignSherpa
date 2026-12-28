@@ -59,9 +59,9 @@ since 2026-12-27 both are one parameter of the single axi4-plane,
 (`common-ip/rtl/macro/mc_axi4_plane.sv:27-37`, `:604-709`). The parameter
 follows the store. The record store issues reads of one id in AR
 order, so pumice, scoria and andesite build the FIFO
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:834-837`, `:866`;
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:718`;
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:483`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:836-839`, `:868`;
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:720`;
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:485`).
 The perf-efficient class's per-bank FIFO store issues them out of AR order
 across banks, so granite and gabbro build the ring. Until 2026-12-27
 scoria and andesite built the ring too, in the per-burst plane, now

@@ -6,7 +6,7 @@
 // Board vs core default: the plane is the same. The write-leveling synchronizers in the DFI
 // plane (3-flop levels, pulse synchronizer) are built unconditionally (mc_dfi_3p1_plane.sv:
 // 441-505), so on the board they run with both sides on the one clock.
-// Values checked in the working tree: NUM_CS 1 (= NUM_RANKS, gabbro_core.sv:62,
+// Values checked in the working tree: NUM_CS 1 (= NUM_RANKS, gabbro_core.sv:66,
 // gabbro_pkg.sv:31), CSW 1; MEMTYPE DDR3; u_zq.demand_i tied 0
 // (mc_xddr3_training_plane.sv: so ZQ_DEFER is never entered and zq_overdue
 // never sets); u_shell NUM_SLOTS 2 with slot 1 tied to OP_NOP / no request,

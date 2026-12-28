@@ -44,6 +44,8 @@ module gabbro_top_geared
     import mc_common_pkg::*;
     import gabbro_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "gabbro_sched_cfg.svh"
     // ---- host AXI data width (free) ----
     parameter int HOST_AXI_DATA_WIDTH = 128,
     parameter int AXI_USER_WIDTH  = 8,
@@ -60,7 +62,7 @@ module gabbro_top_geared
     parameter int DRAM_BEAT_WIDTH = GABBRO_DRAM_BEAT_WIDTH,
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL         = GABBRO_DRAM_BL,
-    parameter int NUM_ENTRIES     = GABBRO_SEAM_N,
+    parameter int NUM_ENTRIES     = CFG_NUM_ENTRIES,
     parameter int RD_RET_DEPTH    = 32,
     parameter int CMD_DELAY       = 0,
     parameter int AGE_WIDTH       = 16,
@@ -68,7 +70,7 @@ module gabbro_top_geared
     // the pick core's row lane (gabbro_core; granite's MC-014 on DDR3, gabbro
     // TASK-001); 1 = the FPGA SKU, as granite. Runtime: SCHED_POLICY.dual_issue
     // with DFI_PHASE.row_phase off rd_phase / wr_phase.
-    parameter bit DUAL_ISSUE      = 1'b1,
+    parameter bit DUAL_ISSUE      = CFG_DUAL_ISSUE,
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
     parameter bit HEAD2_EN        = 1'b1, // 0 = one head record per bank (FIFO store)
     parameter bit DFI_CDC_EN      = 1'b1, // 0 = aclk and dfi_clk are one clock (the board)
@@ -81,8 +83,8 @@ module gabbro_top_geared
     parameter int BANK_CAP_MIXED   = 6,
     parameter bit HAS_AGE          = 1'b1, // store pool age across the bank queues (granite MC-058, ported 2026-12-26); 0 compiles the ages out
     parameter bit PP_TIMEOUT_CLOSE = 1'b1,
-    parameter int BANK_TW          = 5,
-    parameter bit BANK_EVT_REG     = 1'b1,
+    parameter int BANK_TW          = CFG_BANK_TW,
+    parameter bit BANK_EVT_REG     = CFG_BANK_EVT_REG,
     parameter bit STORE_MERGE_EN   = 1'b0,
     parameter bit NARROW_EN        = 1'b0,
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0

@@ -25,12 +25,16 @@
 
 ## Status first
 
-**diorite is planned. No diorite RTL, test, register description or board
+**diorite is planned. No diorite core, test, register description or board
 rig exists at commit ae51a748f with the fixes of 2026-12-27
 applied.** The member's directory
 (`perf-efficient-ip/diorite-ddr4-lpddr4/`) holds a `README.md` and
 `config/product_config.md`, and the configuration document holds no decided
-values. The member's tracker index calls it scaffold-only
+values. Since 2026-12-28 it also holds one RTL file, the scheduler
+settings file `rtl/includes/diorite_sched_cfg.svh`. No module includes
+it yet. It carries granite's values, every one, so that the core starts
+from the class reference when it is written (Chapter 3, "One settings
+file per member"). The member's tracker index calls it scaffold-only
 (`TRK/perf-efficient-ip/diorite-ddr4-lpddr4/INDEX.md`).
 
 Ruling of the Micro Architect, 2026-12-27: DDR4 is not built in this class
@@ -121,7 +125,7 @@ listed in Table 14.3.
 
 | Technology | Status | Evidence |
 |---|---|---|
-| DDR4 | Planned | no RTL under `perf-efficient-ip/diorite-ddr4-lpddr4/`; no rig under `projects/fpga-systems/` |
+| DDR4 | Planned | no RTL under `perf-efficient-ip/diorite-ddr4-lpddr4/` but the scheduler settings file, which holds granite's values; no rig under `projects/fpga-systems/` |
 | LPDDR4 | Planned | same |
 
 : Table 11.3: diorite status at commit ae51a748f with the fixes of 2026-12-27 applied

@@ -31,7 +31,7 @@ issue order", shape=cylinder, fillcolor="#E8DFF5", group=R];
 mc_store_cam
 mc_rec_wr_cam, mc_rec_rd_cam
 + mc_bank_head_records
-8 records per direction (board: 16)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+16 records per direction", shape=cylinder, fillcolor="#E8DFF5", group=C];
     train [label="Training\nmc_xddr3_training_plane\nZQCS (DDR3 only),\nwrite leveling", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
     sched [label="Scheduler plane\nmc_scheduler_plane: BANK_PICK on exact head records with the record lock, row lane (DDR3 only),\nstreak cap, timers, page policy; mc_xddr3_refresh_ctrl beside it", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=14, height=1.1, group=C];
     { rank=same; init; train; store; }

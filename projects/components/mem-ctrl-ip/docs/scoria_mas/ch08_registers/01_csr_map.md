@@ -24,11 +24,11 @@
 
 scoria's registers are one PeakRDL block, `scoria_csr`, generated from
 `research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl` and instantiated
-as `u_csr` in `scoria_top` (`scoria_top.sv:399-416`). The block is on
+as `u_csr` in `scoria_top` (`scoria_top.sv:401-418`). The block is on
 `aclk`. The register port is `s_cpuif_*`, a 12-bit address and 32-bit data.
 `scoria_core` has no registers of its own: `scoria_top` drives every
 configuration port of the core from this block by field name
-(`scoria_top.sv:518-670`) and returns status into it (`:298-397`).
+(`scoria_top.sv:520-672`) and returns status into it (`:300-399`).
 
 The map has 89 register instances and 227 fields, not counting
 reserved fields. This chapter lists them and says, for every run-time knob,
@@ -149,7 +149,7 @@ reads it, and **not connected** if `scoria_top` neither reads nor drives it.
 
 | Fields | State on scoria | Reason |
 |---|---|---|
-| `CTRL.init_force_restart`, `CTRL.restart_quiesce_en` | live | restart and the quiesce enable (`scoria_core.sv:966-967`) |
+| `CTRL.init_force_restart`, `CTRL.restart_quiesce_en` | live | restart and the quiesce enable (`scoria_core.sv:968-969`) |
 | `CTRL.init_start`, `CTRL.pwr_req_low_power`, `pwr_req_dpd`, `pwr_req_active`, `pwr_req_self_refresh`, `CTRL.soft_reset` | not connected | no reference in `scoria_top.sv` |
 | `STATUS.init_done` | live | from the init sequencer |
 | `STATUS.init_error`, `power_state`, `pasr_active`, `init_step_dbg`, `version_match`; `STATUS_HISTORY` | read 0 | `hwif_in` is defaulted to 0 and these are not assigned |
@@ -171,7 +171,7 @@ reads it, and **not connected** if `scoria_top` neither reads nor drives it.
 | `REFRESH_TUNING`, `REF_CTRL`, `REF_TIMING_PB`, `REF_STATUS`, `REF_STATS_*` | live | the refresh chapter. `REF_CTRL.mode` 2 (per-bank) is honored only for LPDDR3 |
 | `ZQ_CFG`, `ZQ_INTERVAL`, `ZQ_STATUS`, `ZQ_OBS_INTERVAL`, `WRLVL_*` | live | the training chapter lists the fields that have no effect there |
 | `OBS_ROW_HIT[8]`, `PAGE_STATS_*`, `SCHED_STATS_*`, `STALL_*` | live status | from the scheduler plane |
-| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | read 0 | no merge (`scoria_core.sv:604-605`) |
+| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | read 0 | no merge (`scoria_core.sv:606-607`) |
 | `SCHED_BANK_CNT_RD0`-`3`, `SCHED_BANK_CNT_WR0`-`3` | live status | per-bank record counts from the store |
 | `MON_*` | live only when `HAS_MON` = 1 | the Ocelus plane |
 | `ID`, `BUILD` | constants | `ID.module_id` `0xD4`, `ID.n_phases` 4, `ID.memtype` 0, `ID.version` 1 are fixed in the `.rdl` and do not follow the build parameters |
@@ -181,19 +181,37 @@ reads it, and **not connected** if `scoria_top` neither reads nor drives it.
 ## Knob resets
 
 The scheduler knob fields reset to the values the scheduler plane's knob
-latch also resets to, so the first load of the latch changes nothing.
+latch also resets to, so the first load of the latch changes nothing, with
+one exception: the latch resets its read-priority enable to 0 and
+`SCHED_KNOBS.bank_rd_prio` resets to 1, so read priority turns on at the
+first load (the scheduler chapter).
+
+scoria's scheduler settings are in one file,
+`research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_sched_cfg.svh`, included
+at the head of the parameter list of `scoria_core`, `scoria_top` and
+`scoria_top_geared`. It declares the same 29 `CFG_*` names, in the same
+order, as every other controller's file; the reference for the research
+class is pumice's. One scoria value differs from pumice's:
+`CFG_RESTART_QUIESCE` is 1 (pumice 0), because a DDR3 restart drops RESET#
+and the banks must be closed first. The shared scheduler chapter's section
+["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)
+(Tables SP.2a, SP.2b and SP.2) compares the files.
+The resets of `SCHED_KNOBS`, `SCHED_BANK_DIR` and `SCHED_FAIR_CFG` in
+Table 17.3 equal that file's values;
+`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds them equal.
 
 | Field | Reset |
 |---|---|
 | `SCHED_KNOBS.close_on_drain` | 1 |
 | `SCHED_KNOBS.pp_open_drain_arm` | 1 |
 | `SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale` | 1, 1, 1 (0 until 2026-12-28) |
-| `SCHED_KNOBS.bank_dir_owns_rows`, `bank_rd_prio`, `bank_dir_hold_idle` | 0, 0, 0 |
+| `SCHED_KNOBS.bank_dir_owns_rows`, `bank_dir_hold_idle` | 0, 0 |
+| `SCHED_KNOBS.bank_rd_prio` | 1 (0 until 2026-12-28) |
 | `SCHED_KNOBS.fr_ap_next_row_early`, `fr_ap_guard_same_row`, `fr_pre_early`, `fr_ap_on_conflict`, `fr_anre_lane`, `fr_ref_early`, `fr_pre_hold_hit`, `fr_rd_prio` | 1 each (inert) |
 | `SCHED_KNOBS.fr_prepick_ap_last`, `fr_ap_drain_open` | 0, 0 (inert) |
 | `SCHED_FR_DIR` | 512, 128, 32 (inert) |
 | `SCHED_BANK_DIR.wr_starve`, `wr_burst` | 512, 128 |
-| `SCHED_FAIR_CFG.bc4_otf`, `streak_en`, `streak_cap` | 0, 1, 16 |
+| `SCHED_FAIR_CFG.bc4_otf`, `streak_en`, `streak_cap` | 0, 1, 32 (16 until 2026-12-28) |
 | `SCHED_POLICY.dual_issue`, `fast_rd_release` | 0, 1 |
 | `SCHED_WR_WM` (high, low, batch) | 2, 1, 16 |
 | `PAGE_POLICY_CFG.policy_mode` | 3 |
@@ -367,7 +385,7 @@ reset column marks a field driven by hardware. The last column says whether
 | `SCHED_KNOBS` | `bank_ap_sibling_hold` | [17] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `bank_row_fire_stale` | [18] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `bank_dir_owns_rows` | [19] | read / write | `0x0` | yes |
-| `SCHED_KNOBS` | `bank_rd_prio` | [20] | read / write | `0x0` | yes |
+| `SCHED_KNOBS` | `bank_rd_prio` | [20] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `bank_dir_hold_idle` | [31:24] | read / write | `0x0` | yes |
 | `SCHED_FR_DIR` | `wr_starve` | [11:0] | read / write | `0x200` | yes |
 | `SCHED_FR_DIR` | `wr_burst` | [23:16] | read / write | `0x80` | yes |
@@ -376,7 +394,7 @@ reset column marks a field driven by hardware. The last column says whether
 | `SCHED_BANK_DIR` | `wr_burst` | [23:16] | read / write | `0x80` | yes |
 | `SCHED_FAIR_CFG` | `bc4_otf` | [0] | read / write | `0x0` | yes |
 | `SCHED_FAIR_CFG` | `streak_en` | [1] | read / write | `0x1` | yes |
-| `SCHED_FAIR_CFG` | `streak_cap` | [15:8] | read / write | `0x10` | yes |
+| `SCHED_FAIR_CFG` | `streak_cap` | [15:8] | read / write | `0x20` | yes |
 | `SCHED_BANK_CNT_RD0` | `b0` | [7:0] | read only | status | yes |
 | `SCHED_BANK_CNT_RD0` | `b1` | [15:8] | read only | status | yes |
 | `SCHED_BANK_CNT_RD0` | `b2` | [23:16] | read only | status | yes |

@@ -6,10 +6,10 @@
 // (DRAM_BEAT 32 / DEVICE 16), DUAL_ISSUE 1, DFI_CDC_EN 0, PUMICE_PERF_CNT 0 (g_no_perf),
 // HAS_MON 0, RESTART_QUIESCE 0 (g_no_rq), AGG_DEPTH 0 (g_no_agg_cnt). CMD_DW 52.
 // Classes from the RTL (pumice_core.sv):
-//   tCCD floor (:676-677), burst geometry (:683-694), w_dual_en (:701-703),
-//   w_cmd_data (:748-754), bank count widen (:805-809), the data-lane
-//   concatenations (:1472, :1475), demand OR (:1397): assign / always_comb -> Combinational.
-//   g_rq counters (:1059-1083), g_agg_cnt counters (:816-832): flops -> Registered, Optional (not built).
+//   tCCD floor (:678-679), burst geometry (:685-696), w_dual_en (:703-705),
+//   w_cmd_data (:750-756), bank count widen (:807-811), the data-lane
+//   concatenations (:1478, :1481), demand OR (:1403): assign / always_comb -> Combinational.
+//   g_rq counters (:1061-1085), g_agg_cnt counters (:818-834): flops -> Registered, Optional (not built).
 //   mc_perf_counters: counter bank -> Registered, Optional (not built).
 //   mc_ocelus_plane at HAS_MON 0: pruned -> Optional.
 //   planes shown for context only: scheduler = pick, storage-plane (mc_store_cam) = Storage, DFI plane = Registered.

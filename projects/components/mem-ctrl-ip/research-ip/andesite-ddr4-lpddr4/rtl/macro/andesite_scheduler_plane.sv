@@ -38,6 +38,8 @@ module andesite_scheduler_plane
     import andesite_pkg::*;
     import mc_common_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "andesite_sched_cfg.svh"
     parameter int NUM_RANKS   = 1,
     parameter int CMD_HISTORY_EN = 0,
     parameter int HIST_T_RCD  = 0,
@@ -53,7 +55,7 @@ module andesite_scheduler_plane
     parameter int ROW_WIDTH   = 14,
     parameter int COL_WIDTH   = 10,
     parameter int AXI_ID_WIDTH = 8,
-    parameter int NUM_ENTRIES = 8,
+    parameter int NUM_ENTRIES = CFG_NUM_ENTRIES,
     parameter int AGE_WIDTH   = 16,
     parameter int CMD_FIFO_DEPTH = 16,
     parameter int CMD_DELAY      = 6,
@@ -540,19 +542,38 @@ module andesite_scheduler_plane
     mc_scheduler_plane #(
         // REC_STORE: BANK_PICK on the exact head records with the record
         // lock and the streak cap, the store's CAM lookup consumed, and the
-        // head-record store's BANK_PICK knobs on (as pumice_core). Page mode 0
-        // stays open page: the drain close needs the predictor's arm, and
-        // PP_OPEN_DRAIN_ARM is left at 0 here. 0: the FR-FCFS core on the
-        // per-entry vectors.
+        // head-record store's BANK_PICK knobs on (as pumice_core): the
+        // adaptive read / write switch on pumice's thresholds, the
+        // read-priority register, the demand veto one stage later and the
+        // drain-close predictor armed in page mode 0 (research-class
+        // convergence, 2026-12-28), and the fast read release. Not taken
+        // from pumice: the row lane (mc_dfi_4p0_plane has none). 0: the
+        // FR-FCFS core on the per-entry vectors.
         .SCHED_CORE    (REC_STORE ? mc_common_pkg::MC_SCHED_BANK_PICK : mc_common_pkg::MC_SCHED_FRFCFS),
         .HEAD_EXACT    (REC_STORE),
         .HAS_STREAK_CAP(REC_STORE),
         .REC_LOCK      (REC_STORE),
         .CAM_LOOKUP    (REC_STORE ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0),
-        .BANK_AP_DRAIN_ARMED (REC_STORE),
-        .BANK_DRAIN_CLOSE_ARMED(REC_STORE),
-        .BANK_AP_SIBLING_HOLD(REC_STORE),
-        .BANK_ROW_FIRE_STALE (REC_STORE),
+        // the pick settings: andesite_sched_cfg.svh (CFG_*), under REC_STORE
+        .CLOSE_ON_DRAIN      (CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED (REC_STORE && CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED(REC_STORE && CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_AP_SIBLING_HOLD(REC_STORE && CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE (REC_STORE && CFG_BANK_ROW_FIRE_STALE),
+        .HAS_RD_PRIO         (REC_STORE && CFG_HAS_RD_PRIO),
+        .DIR_OWNS_ROWS       (REC_STORE && CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE       (REC_STORE ? CFG_DIR_HOLD_IDLE : 0),
+        .DIR_ADAPT           (REC_STORE && CFG_DIR_ADAPT),
+        .DEMAND_PIPE         (REC_STORE && CFG_DEMAND_PIPE),
+        .PP_OPEN_DRAIN_ARM   (REC_STORE && CFG_PP_OPEN_DRAIN_ARM),
+        .RESTART_QUIESCE     (CFG_RESTART_QUIESCE),
+        .DUAL_ISSUE          (CFG_DUAL_ISSUE),
+        .FAST_RD_RELEASE     (CFG_FAST_RD_RELEASE),
+        .FAST_REARM_SPAN     (CFG_FAST_REARM_SPAN),
+        .LANE_AGED           (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED   (CFG_PRE_COURTESY_AGED),
+        .BANK_TW             (CFG_BANK_TW),
+        .BANK_EVT_REG        (REC_STORE && CFG_BANK_EVT_REG),
         .NUM_RANKS   (NUM_RANKS),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HIST_T_RCD  (HIST_T_RCD),
@@ -588,8 +609,8 @@ module andesite_scheduler_plane
         .MAINT_EXTRA_WIDTH(6)
     ) u_core (
         .rd_opening_o       (rd_opening_o),
-        // the streak cap's enable / cap keep mc_scheduler_plane's defaults
-        // (on / 32 under the record lock): no andesite CSR for them yet
+        // the streak cap's enable keeps mc_scheduler_plane's default (on
+        // under the record lock); the cap is CFG_FAIR_CAP: no andesite CSR yet
         .rd_push_id_i       (rd_push_id_i),
         .wr_push_id_i       (wr_push_id_i),
         .rd_sch_old_i       (rd_sch_old_i),
@@ -602,8 +623,10 @@ module andesite_scheduler_plane
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
-        .dual_issue_en_i    (1'b0),           // no DUAL_ISSUE row lane here (pumice TASK-047)
-        .fast_rd_en_i       (1'b0),           // no FAST_RD_RELEASE build here
+        .dual_issue_en_i    (CFG_DUAL_ISSUE),         // no DUAL_ISSUE row lane here (pumice TASK-047)
+        .fast_rd_en_i       (CFG_FAST_RD_RELEASE),
+        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN),
+        .fair_cap_i         (REC_STORE ? 8'(CFG_FAIR_CAP) : 8'd0),
         .sched_order_mode_i (sched_order_mode_i),
         .sched_row_sel_i    (sched_row_sel_i),
         .sched_col_sel_i    (sched_col_sel_i),
@@ -611,9 +634,18 @@ module andesite_scheduler_plane
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (1'b0),          // no read-priority register here (memory-controllers MC-024)
-        .sched_wr_starve_i  (12'd0),
-        .sched_wr_burst_i   (8'd0),
+        // BANK_PICK read priority and the adaptive switch: the CFG_* values
+        // of andesite_sched_cfg.svh (no andesite CSR for them)
+        .sched_rd_prio_en_i (REC_STORE && CFG_RD_PRIO_EN),
+        .sched_wr_starve_i  (REC_STORE ? 12'(CFG_WR_STARVE) : 12'd0),
+        .sched_wr_burst_i   (REC_STORE ? 8'(CFG_WR_BURST) : 8'd0),
+        .dir_adapt_en_i     (REC_STORE && CFG_DIR_ADAPT),
+        .dir_wr_hi_i        (6'(CFG_DIR_WR_HI)),
+        .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
+        .dir_idle_i         (8'(CFG_DIR_IDLE)),
+        .dir_starve_i       (12'(CFG_DIR_STARVE)),
+        .dir_close_i        (4'd0),
+        .dir_close_excl_i   (1'b0),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         .page_mode_i        (page_mode_i),

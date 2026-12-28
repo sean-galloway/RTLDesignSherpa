@@ -57,16 +57,16 @@ counters (`PUMICE_PERF_CNT` 0) and the Ocelus monitors (`HAS_MON` 0).
 
 pumice is a single-clock AXI4-to-DFI controller. Its host side stores each
 AXI4 burst as **records**: one CAM record per page chunk of an AR or an AW,
-16 records per direction on the board (`NUM_ENTRIES`, `pumice_core.sv:60`,
-passed as `CAM_N` at `pumice_core.sv:601`, `:863`, `:950`). The axi4-plane
-`mc_axi4_plane` (`u_axi_plane`, `pumice_core.sv:852-937`) cuts the bursts
+16 records per direction on the board (`NUM_ENTRIES`, `pumice_core.sv:62`,
+passed as `CAM_N` at `pumice_core.sv:603`, `:865`, `:952`). The axi4-plane
+`mc_axi4_plane` (`u_axi_plane`, `pumice_core.sv:854-939`) cuts the bursts
 into records and pads partial DRAM bursts; the storage-plane `mc_store_cam`
-(`u_store`, `pumice_core.sv:939-1043`) holds the records. The axi4-plane is
+(`u_store`, `pumice_core.sv:941-1045`) holds the records. The axi4-plane is
 the one plane every controller builds; pumice sets `RD_RETURN_RING` 0, so
-its read return is a FIFO in issue order (`pumice_core.sv:866`). Its scheduler is the
+its read return is a FIFO in issue order (`pumice_core.sv:868`). Its scheduler is the
 BANK_PICK core, `mc_cmd_arb_bank`, inside `mc_scheduler_plane`
-(`pumice_core.sv:1127-1379`), reading registered per-bank head records and
-holding a bank on the record it started (`REC_LOCK` 1, `pumice_core.sv:1128-1176`).
+(`pumice_core.sv:1129-1385`), reading registered per-bank head records and
+holding a bank on the record it started (`REC_LOCK` 1, `pumice_core.sv:1130-1182`).
 
 Only pumice builds the record CAM store. granite and gabbro build the
 per-bank FIFO store `mc_store_bank_fifo` behind the same axi4-plane; the other controllers will be taken one at a time.
@@ -132,8 +132,8 @@ status.
 
 The hierarchy on the board is `u_ctrl` (`pumice_top_geared`,
 `ddr2_char_macro.sv:545`) -> `u_core` (`pumice_top`,
-`pumice_top_geared.sv:396-445`) -> `u_core` (`pumice_core`,
-`pumice_top.sv:435`). Instances below are relative to `pumice_core` unless
+`pumice_top_geared.sv:398-447`) -> `u_core` (`pumice_core`,
+`pumice_top.sv:437`). Instances below are relative to `pumice_core` unless
 a path is given.
 
 | Block | Instance | Module | Built on the board | Chapter |
@@ -181,9 +181,9 @@ Instance lines: `mc_axi4_plane.sv:310-414` (aggregation), `:425-492`
 `:610-614`, `:1481-1483`, `:1910-1916`, `:1511-1540`;
 `mc_training_plane.sv:290-296`;
 `mc_init_plane.sv:98-102`, `:137-139`; `mc_dfi_2p1_plane.sv:243-254`,
-`:291-312`, `:344-347`, `:368-376`; `pumice_core.sv:1085-1121`,
-`:1384-1428`, `:1433-1510`, `:1529-1579`, `:1585-1677`; the axi4-plane and
-the store at `pumice_core.sv:852-937` and `:939-1043`.
+`:291-312`, `:344-347`, `:368-376`; `pumice_core.sv:1087-1123`,
+`:1390-1434`, `:1439-1516`, `:1535-1585`, `:1591-1683`; the axi4-plane and
+the store at `pumice_core.sv:854-939` and `:941-1045`.
 
 Where the area goes, from the same comparison (section 5.1, commit
 `b1a0f1b84`): the
@@ -196,7 +196,7 @@ block 668.
 
 1. **AW and W arrive.** The host drives `s_axi_aw*` and `s_axi_w*`. On the
    board the outer top wires them to the core unchanged
-   (`pumice_top_geared.sv:258-276`). The first register is in the write
+   (`pumice_top_geared.sv:260-278`). The first register is in the write
    intake's AXI slave shell (`mc_rec_wr_intake.sv:201`).
 2. **The burst becomes records.** The write intake splits the burst at page
    boundaries and maps each chunk's address to bank, row and column
@@ -205,26 +205,26 @@ block 668.
    through the write padder (`mc_rec_wr_pad`, `mc_axi4_plane.sv:500-522`),
    which adds zero-strobe beats so that every DRAM burst is whole, and go
    into the store's write data pool (16 burst slots, `N_SRAM_SLOTS`,
-   `pumice_core.sv:80`, `:953`). The store never pads.
+   `pumice_core.sv:82`, `:955`). The store never pads.
 3. **The head records expose it.** The write head records present, per bank,
    the next record's summary to the scheduler (`w_wr_head`, `w_wr_head2`,
-   `pumice_core.sv:796-811`).
+   `pumice_core.sv:798-813`).
 4. **The scheduler picks.** `mc_scheduler_plane` issues PRE and ACT as the
    bank needs them, then one WRITE per DRAM burst when the bank and global
    timers allow. Each column fire is reported back as a commit with the slot
-   (`pumice_core.sv:715-720`).
+   (`pumice_core.sv:717-722`).
 5. **The command and its data leave together.** The command word goes to the
-   DFI plane's command FIFO (`pumice_core.sv:748-754`). At the commit the
+   DFI plane's command FIFO (`pumice_core.sv:750-756`). At the commit the
    store presents the burst's beats `{last, strb, data}` to the DFI
-   write-data FIFO (`pumice_core.sv:1472`). The command release line delays
+   write-data FIFO (`pumice_core.sv:1478`). The command release line delays
    the command so the data is in place (`CMD_DELAY_EFF`,
-   `pumice_core.sv:670`).
+   `pumice_core.sv:672`).
 6. **The DFI plane drives the pins.** The command path places the command in
    its phase; the write serializer drives `dfi_wrdata`, the mask and
    `dfi_wrdata_en` (chapter 13).
 7. **B returns.** When the last burst of the last record of an AW has
    committed, the write record CAM reports one write-done for that AW
-   (`w_wdone_*`, `pumice_core.sv:971-973`) and the axi4-plane's write intake
+   (`w_wdone_*`, `pumice_core.sv:973-975`) and the axi4-plane's write intake
    answers B. Chapter 8 gives the release rule and the order.
 
 ## The life of a read
@@ -241,13 +241,13 @@ block 668.
    burst. Each column fire is reported back as an issue with the slot.
 5. **An entry is taken in the read return FIFO at issue.** The FIFO holds
    64 bursts on the board (`RD_RET_DEPTH`, `ddr2_char_top.sv:320-324`; the
-   core default is 32, `pumice_core.sv:81`) and is in DRAM issue order
+   core default is 32, `pumice_core.sv:83`) and is in DRAM issue order
    (`mc_rec_rd_return`, `mc_axi4_plane.sv:673-703`). The store hands the
    entry to the axi4-plane on `w_rda_*` with the burst's window: the beats
-   to skip, the last beat to keep and RLAST (`pumice_core.sv:978-984`).
+   to skip, the last beat to keep and RLAST (`pumice_core.sv:980-986`).
 6. **Data comes back.** The DFI plane's read aligner captures `dfi_rddata`
    and hands `{last, resp, data}` to the axi4-plane
-   (`pumice_core.sv:1475`, `:893-897`), which queues it, drops the beats
+   (`pumice_core.sv:1481`, `:895-899`), which queues it, drops the beats
    outside each burst's window and drives R.
 7. **R leaves in issue order.** Bursts of different ids can interleave on R,
    which AXI4 allows; a host must match R to its request by id.
@@ -256,8 +256,8 @@ block 668.
 
 pumice has two clock ports, `aclk` (host, CSR, axi4-plane, store, scheduler) and
 `dfi_clk` (the PHY side of the DFI plane), each with its own active-low
-reset (`pumice_top_geared.sv:145`). `DFI_CDC_EN` selects whether the DFI
-plane builds a crossing between them (`pumice_core.sv:198`).
+reset (`pumice_top_geared.sv:147`). `DFI_CDC_EN` selects whether the DFI
+plane builds a crossing between them (`pumice_core.sv:200`).
 
 On the board there is one clock:
 
@@ -274,7 +274,7 @@ On the board there is one clock:
   soft-reset counter (`:700-708`) and connected to the controller at
   `:787`.
 - Neither top synchronizes a reset. `pumice_csr` takes `rst = ~aresetn`
-  (`pumice_top.sv:347-364`).
+  (`pumice_top.sv:349-366`).
 - Timing is constrained with 0.200 ns of setup uncertainty on the system
   clock, and the config CSR fields are false paths
   (`build-perf/fpga/constraints/ddr2_char_top.xdc:332`, `:262`, `:307`,
@@ -285,10 +285,10 @@ On the board there is one clock:
 - **The per-entry FR-FCFS arbiter and the older stores.** The parameters
   that selected them remain so instantiations elaborate, and a value that
   asks for a retired path is an elaboration `$error`
-  (`pumice_core.sv:603-622`, chapter 5).
+  (`pumice_core.sv:605-624`, chapter 5).
 - **Write combining, read combining, snarf, narrow transfers.**
   `WR_MERGE_EN`, `RD_MERGE_EN`, `HAS_SNARF`, `NARROW_EN` must be 0
-  (`pumice_core.sv:610-618`).
+  (`pumice_core.sv:612-620`).
 - **The read return ring.** The axi4-plane has it as a parameter
   (`RD_RETURN_RING`); pumice sets 0 because its store issues the reads of
   one id in AR order, so R is a plain FIFO in issue order. granite and

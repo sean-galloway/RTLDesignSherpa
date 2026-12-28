@@ -1,5 +1,5 @@
 // pumice scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as pumice_core builds it.
-// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Instance: research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1127-1379.
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Instance: research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1129-1385.
 // Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro -> pumice_top_geared ->
 // pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_RANKS 1, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.

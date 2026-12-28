@@ -1,5 +1,5 @@
-// scoria: the tphy_wrdata stage in scoria_core (scoria_core.sv:1548-1571):
-// delay line :1553-1562 (no reset), tap mux :1563-1571. This .dot is the source.
+// scoria: the tphy_wrdata stage in scoria_core (scoria_core.sv:1556-1579):
+// delay line :1561-1570 (no reset), tap mux :1571-1579. This .dot is the source.
 digraph scoria_dfi_wrdata_offset {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.4, ranksep=0.9, compound=true, fontname="Helvetica",

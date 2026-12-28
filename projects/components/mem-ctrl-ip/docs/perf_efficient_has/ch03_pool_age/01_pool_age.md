@@ -86,7 +86,7 @@ members, and 0 turns the feature off. head2 is marked aged when the queue's
 wait counter has reached the threshold and head2 itself is at age 0
 (ST:1686, ST:1720). The store
 builds the whole age column only when `HAS_AGE` is 1 (ST:139); both members
-build it (GC:91, BC:110).
+build it (GC:93, BC:112).
 
 ## What the scheduler does with it
 
@@ -98,8 +98,8 @@ and it does not override JEDEC timing or the command-class alternation
 (Chapter 6).
 
 Two places where the age could also apply are built off in both members: the
-row lane (`LANE_AGED`, AB:353-360; GC:96, BC:115) and the precharge
-courtesy (`PRE_COURTESY_AGED`, AB:361-369; GC:101, BC:116).
+row lane (`LANE_AGED`, AB:353-360; GC:98, BC:117) and the precharge
+courtesy (`PRE_COURTESY_AGED`, AB:361-369; GC:103, BC:118).
 
 ## What it cost and what it bought
 

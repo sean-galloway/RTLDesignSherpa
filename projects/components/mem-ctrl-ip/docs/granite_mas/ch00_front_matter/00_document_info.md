@@ -45,7 +45,7 @@ needs those internals, it points at the common MAS section by name.
 | DRAM | DDR2 and LPDDR2, selected by `memtype_i`. LPDDR2 is simulated only; board work waits for an LPDDR board |
 | Board | Nexys A7 (DDR2), 75 MHz and 100 MHz builds |
 | RTL | `perf-efficient-ip/granite-ddr2-lpddr2/` and `common-ip/rtl/` |
-| Documented tree | commit ae51a748f (2026-12-26) with the fixes of 2026-12-27 and the single axi4-plane of 2026-12-27 applied |
+| Documented tree | commit ae51a748f (2026-12-26) with the fixes of 2026-12-27, the single axi4-plane of 2026-12-27 and the scheduler settings file of 2026-12-28 applied |
 | File name | `MAS_ddr2-perf-efficient-granite_v<rev>.pdf` |
 
 : Table 2.1: Document summary
@@ -83,6 +83,25 @@ timers, the row lane) uses one figure kept under
 `docs/shared_mas/assets/graphviz/`. The axi4-plane is described once, in
 its shared chapter; chapter 6 holds only granite's parameter values and
 wiring.
+
+## Scheduler settings file of 2026-12-28
+
+granite's scheduler settings moved into one file,
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,
+included at the head of the parameter lists of `granite_core` and
+`granite_top_geared`. It declares 29 `CFG_*` constants. Six of them were
+`granite_pkg` constants until then (`GRANITE_FAST_RD_RELEASE`,
+`GRANITE_FAST_REARM_SPAN`, `GRANITE_SCHED_DIR_OWNS_ROWS`,
+`GRANITE_SCHED_DIR_HOLD_IDLE`, `GRANITE_SCHED_RD_PRIO`,
+`GRANITE_AP_SIBLING_HOLD`); the rest were literals or plane defaults. No
+granite value changed. The file is the perf-efficient class reference that
+gabbro's and diorite's files are compared against; gabbro took granite's
+value for the close-page sibling hold on the same day. The settings are
+listed in [Chapter 16](../ch09_configuration/01_builds.md) (Table 16.10), and
+the controllers are compared in the shared scheduler chapter, section
+["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md).
+Every line number in this book was re-read against the files after the
+move.
 
 ## Fixes of 2026-12-27
 
@@ -127,20 +146,20 @@ The documented tree also carries the refactor the Micro Architect ruled on
 1. `granite_core` builds `mc_axi4_plane` (`u_axi_plane`) with
    `RD_RETURN_RING` 1 and `AGG_DEPTH` 0. The plane hands records (one per
    page chunk of an AW or AR) to the storage-plane and pads partial write
-   bursts itself (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:488-602`;
+   bursts itself (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:490-604`;
    chapters 6 and 7).
 2. The storage-plane is `mc_store_bank_fifo`
    (`g_fifo_store.u_fifo_store`): two record expanders in front of the
    unchanged store core `mc_bank_fifo_store` (`u_store` inside it). The
    queues still hold one entry per DRAM burst and the age still comes out
-   of the FIFO (`granite_core.sv:615-693`; chapter 8).
+   of the FIFO (`granite_core.sv:617-695`; chapter 8).
 3. The read return ring is kept; it is the `RD_RETURN_RING` 1 branch of the
    axi4-plane.
 4. Snarf, read / write combining and the shared address mapper are not
    carried by the single plane. `granite_core` stops elaboration if
    `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set
-   (`granite_core.sv:484-486`); `STORE_STATS_MERGE` and
-   `STORE_STATS_RD_MERGE` read 0 (`granite_core.sv:694-695`). The research
+   (`granite_core.sv:486-488`); `STORE_STATS_MERGE` and
+   `STORE_STATS_RD_MERGE` read 0 (`granite_core.sv:696-697`). The research
    configuration, which set `STORE_MERGE_EN` 1, no longer builds with
    combining (chapter 16).
 5. The former per-burst plane and `mc_axi4_rec_plane` are archived under
@@ -162,7 +181,8 @@ failures. Chapter 17 holds the area, timing and board status.
 ## Chapter conventions
 
 - The documented tree is commit ae51a748f with the fixes of 2026-12-27
-  applied. A `file:line` citation is a line of that tree. The fixes are
+  and the scheduler settings file of 2026-12-28 applied. A `file:line`
+  citation is a line of that tree. The fixes are
   listed in "Fixes of 2026-12-27" below.
 - Every claim is read from the RTL of the documented tree and cited as
   `file:line`, with paths relative to `projects/components/mem-ctrl-ip/`

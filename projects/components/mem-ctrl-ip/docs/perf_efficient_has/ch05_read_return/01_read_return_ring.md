@@ -31,7 +31,7 @@ order the DRAM can serve fastest. The read return ring (`mc_rd_return_ring`,
 inside the axi4-plane) lets both hold. The ring is a parameter of the one
 axi4-plane, `RD_RETURN_RING`
 (`common-ip/rtl/macro/mc_axi4_plane.sv:28-37`, `:604-669`); this class
-builds it at 1 (GC:501, BC:595), because the per-bank queues issue reads of
+builds it at 1 (GC:503, BC:597), because the per-bank queues issue reads of
 one id out of AR order across banks. The unit the ring works in is one DRAM
 burst of a read:
 

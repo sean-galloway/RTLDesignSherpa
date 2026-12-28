@@ -105,8 +105,8 @@ are in this book's own two chapters.
 Paths are relative to `projects/components/mem-ctrl-ip/`. The andesite
 component directory `research-ip/andesite-ddr4-lpddr4/` is written in full
 the first time a chapter cites a file and by file name after that.
-`andesite_core.sv:466-584` means lines 466 to 584 of that file; a bare
-`:478` after a file citation means line 478 of the same file.
+`andesite_core.sv:468-586` means lines 468 to 586 of that file; a bare
+`:480` after a file citation means line 480 of the same file.
 
 ## References
 

@@ -107,6 +107,7 @@ should gain them is an open question (Chapter 13).
 
 | Suite | Last recorded result | Date | Source |
 |---|---|---|---|
+| With one scheduler settings file per member: pumice top; scoria top; andesite top and macro; common-ip macro | 310 passed, 4 skipped; 13 passed, 11 skipped; 6 passed and 18 passed; 111 passed, 1 skipped, 6 expected failures. Lint 0 errors on every core and top | 2026-12-28 | from clean, on the tree with the settings files (Chapter 3, "One settings file per member") |
 | pumice top, single axi4-plane | 310 passed, 4 skipped | 2026-12-27 | `make clean-all && make run-all-func-parallel` on the documented tree |
 | common-ip fub, single axi4-plane | 280 passed | 2026-12-27 | same |
 | common-ip macro, single axi4-plane | 81 passed, 1 skipped, 6 expected failures | 2026-12-27 | same |
@@ -127,7 +128,11 @@ should gain them is an open question (Chapter 13).
 
 : Table 12.2: Last recorded regression results
 
-The first seven rows are runs on the documented tree (commit ae51a748f
+The first row is the tree of 2026-12-28, on which each member reads its
+scheduler settings from one file and scoria's and andesite's values are
+aligned to pumice's; the common-ip macro suite of that row includes
+`test_mc_sched_cfg_alignment.py`, which holds the rule. The next seven
+rows are runs on the documented tree (commit ae51a748f
 with the fixes, the single axi4-plane and the scoria and andesite move
 of 2026-12-27 applied). The four
 rows marked "fixes only" were run the same day with the fixes and before
@@ -150,14 +155,16 @@ andesite's bank-group handling, which is new, has no model run either
 | Member | Board | Clock | Cells | Mismatched beats | Date |
 |---|---|---|---|---|---|
 | pumice | Nexys A7, DDR2 | 75 MHz | 285 | 0 | 2026-12-18 (and a clean repeat of 289 cells on 2026-12-21) |
-| scoria on the record store | Genesys 2, DDR3 | 100 MHz | 189 | 0 | 2026-12-27 (worst setup slack +0.685 ns; 62 cells rose by 2 percent or more in total bandwidth against the old build, 33 fell, not root-caused; Chapter 9). A first pass that day programmed the old bitstream by mistake and was discarded |
+| scoria on the record store, settings aligned to pumice | Genesys 2, DDR3 | 100 MHz | 189 | 0 | 2026-12-28 (worst setup slack +0.595 ns; 105 cells up by 2 percent or more in total bandwidth against the old build, 0 down; mean total 2,557.0 to 3,569.9 MB/s; Chapter 9) |
+| scoria on the record store, first build | Genesys 2, DDR3 | 100 MHz | 189 | 0 | 2026-12-27 (worst setup slack +0.685 ns; 62 cells rose by 2 percent or more in total bandwidth against the old build, 33 fell; the settings alignment of 2026-12-28 recovered them; Chapter 9). A first pass that day programmed the old bitstream by mistake and was discarded |
 | scoria, before the move | Genesys 2, DDR3 | 100 MHz | 193 records | 0 | 2026-12-06 |
 | andesite | none | | | | |
 
 : Table 12.3: Board status (Chapters 8 and 9)
 
 scoria is the one member with a build and a board run of the single
-axi4-plane tree (2026-12-27). No pumice build or board run has been made
+axi4-plane tree (2026-12-27, and 2026-12-28 with the scheduler settings
+aligned). No pumice build or board run has been made
 with the fixes of 2026-12-27 or with the single axi4-plane; the pumice
 result above is from a tree before them. andesite has no board: there is
 no DDR4 board in the project.

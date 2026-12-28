@@ -1,6 +1,6 @@
 // scoria MAS: the JESD79-3 power-up sequence as u_init (mc_xddr3_init_sequencer)
 // steps it at memtype DDR3, and the runtime restart with RESTART_QUIESCE 1 and
-// CTRL.restart_quiesce_en 1 (scoria_core.sv:983-1020). Event grid (one row per
+// CTRL.restart_quiesce_en 1 (scoria_core.sv:985-1022). Event grid (one row per
 // signal, one column per sequencer state; shaded 1, white 0), not a block diagram,
 // so it carries no key. Every cell read from mc_xddr3_init_sequencer.sv: the state
 // case (:285-389), the always_comb command decode (:395-517) and the output flops

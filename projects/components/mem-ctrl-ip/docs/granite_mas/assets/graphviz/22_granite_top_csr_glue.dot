@@ -1,10 +1,10 @@
 // granite_top_geared: the glue between the CSR block and granite_core.
 // This .dot is the source. Controller: granite only.
 // Build drawn: the Nexys A7 board SKU (granite_char_top), DFI_RATE 2, one clock.
-// Source lines (commit ae51a748f with the fixes of 2026-12-27), granite_top_geared.sv:
-//   w_mon_cfg :374-397; hwif_in assembly :399-457; u_csr :459-476;
-//   w_memtype :482-483; page policy decode :485-492; tRTW floor :493-510;
-//   u_core config connections :566-663.
+// Source lines (the tree of 2026-12-28, with granite_sched_cfg.svh included), granite_top_geared.sv:
+//   w_mon_cfg :376-399; hwif_in assembly :401-459; u_csr :461-478;
+//   w_memtype :484-485; page policy decode :487-494; tRTW floor :496-513;
+//   u_core config connections :570-667.
 // Classes from the RTL:
 //   s_cpuif_*: port -> Interface. granite_csr: field flops -> Registered.
 //   memtype pick, page policy decode, tRTW floor, w_mon_cfg, hwif_in: assign /

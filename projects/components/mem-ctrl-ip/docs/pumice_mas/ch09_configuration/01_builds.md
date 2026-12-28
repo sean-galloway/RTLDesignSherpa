@@ -122,50 +122,71 @@ script refuses the research configuration that once existed beside it
 
 `pumice_core` accepts one structural configuration, the record store with
 the bank-pick scheduler core, and rejects the rest at elaboration
-(`core:603-622`). pumice is the only controller that builds the record
+(`core:605-624`). pumice is the only controller that builds the record
 store; the other controllers are taken one at a time. Table 17.4 lists the guards; Table 17.5 lists
 the knobs the core forces by localparam whatever is passed.
 
 | Condition that stops elaboration | Line |
 |---|---|
-| `SCHED_CORE` is not `MC_SCHED_BANK_PICK` | `core:604-606` |
-| `HEAD_REC_STORE` is 0, or `BANK_CAM_DEPTH` is not 0, or `BANK_CAM_WR_POOL` is not 0, or `HEAD_HIT_FIRST` is 1 | `core:607-609` |
-| `WR_MERGE_EN` or `RD_MERGE_EN` is 1 | `core:610-612` |
-| `HAS_SNARF` is 1 | `core:613-615` |
-| `NARROW_EN` is 1 | `core:616-618` |
-| `RD_PER_ID` is 0, or `RD_RET_BYPASS` is 1, or `RD_RET_FALLTHRU` is 1 | `core:619-621` |
+| `SCHED_CORE` is not `MC_SCHED_BANK_PICK` | `core:606-608` |
+| `HEAD_REC_STORE` is 0, or `BANK_CAM_DEPTH` is not 0, or `BANK_CAM_WR_POOL` is not 0, or `HEAD_HIT_FIRST` is 1 | `core:609-611` |
+| `WR_MERGE_EN` or `RD_MERGE_EN` is 1 | `core:612-614` |
+| `HAS_SNARF` is 1 | `core:615-617` |
+| `NARROW_EN` is 1 | `core:618-620` |
+| `RD_PER_ID` is 0, or `RD_RET_BYPASS` is 1, or `RD_RET_FALLTHRU` is 1 | `core:621-623` |
 
 : Table 17.4: `pumice_core` elaboration guards
 
 | Localparam | Value | Line |
 |---|---|---|
-| `CAM_N` | `NUM_ENTRIES` | `core:601` |
-| `CAM_SRAM_N` | `N_SRAM_SLOTS` | `core:602` |
-| `SCHED_CORE_EFF` | `MC_SCHED_BANK_PICK` | `core:632` |
-| `HR_EXACT` | 1 | `core:633` |
-| `HR_LOOKUP` | `CAM_LOOKUP` | `core:634` |
-| `BP_AP_DRAIN_ARMED` | 1 | `core:635` |
-| `BP_DRAIN_CLOSE_ARMED` | 1 | `core:638` |
-| `BP_AP_SIBLING_HOLD` | 1 | `core:639` |
-| `BP_ROW_FIRE_STALE` | 1 | `core:640` |
-| `BP_RD_PRIO` | 1 | `core:641` |
-| `BP_DIR_ADAPT` | 1 | `core:645` |
-| `CMD_DELAY_EFF` | `CMD_DELAY` when not 0, else 5 + 2 x `BURST_WORDS`; 7 on the board | `core:670` |
+| `CAM_N` | `NUM_ENTRIES` | `core:603` |
+| `CAM_SRAM_N` | `N_SRAM_SLOTS` | `core:604` |
+| `SCHED_CORE_EFF` | `MC_SCHED_BANK_PICK` | `core:634` |
+| `HR_EXACT` | 1 | `core:635` |
+| `HR_LOOKUP` | `CAM_LOOKUP` | `core:636` |
+| `BP_AP_DRAIN_ARMED` | `CFG_BANK_AP_DRAIN_ARMED`, 1 | `core:637` |
+| `BP_DRAIN_CLOSE_ARMED` | `CFG_BANK_DRAIN_CLOSE_ARMED`, 1 | `core:640` |
+| `BP_AP_SIBLING_HOLD` | `CFG_BANK_AP_SIBLING_HOLD`, 1 | `core:641` |
+| `BP_ROW_FIRE_STALE` | `CFG_BANK_ROW_FIRE_STALE`, 1 | `core:642` |
+| `BP_RD_PRIO` | `CFG_HAS_RD_PRIO`, 1 | `core:643` |
+| `BP_DIR_ADAPT` | `CFG_DIR_ADAPT`, 1 | `core:647` |
+| `CMD_DELAY_EFF` | `CMD_DELAY` when not 0, else 5 + 2 x `BURST_WORDS`; 7 on the board | `core:672` |
 
 : Table 17.5: Knobs `pumice_core` fixes by localparam
+
+The six `BP_*` values, and the scheduler defaults of the core and the tops
+(`NUM_ENTRIES`, `DUAL_ISSUE`, `CLOSE_ON_DRAIN`, `FAST_RD_RELEASE`,
+`FAST_REARM_SPAN`, `RESTART_QUIESCE`, `REC_FAIR_AGE`, `PP_OPEN_DRAIN_ARM`,
+`BANK_DIR_OWNS_ROWS`, `BANK_DIR_HOLD_IDLE`, `BANK_WR_STARVE`,
+`BANK_WR_BURST`), are read from the scheduler settings file
+`<pumice>/rtl/includes/pumice_sched_cfg.svh`: 29 `CFG_*` localparams,
+included at the head of the parameter list of `pumice_core`, `pumice_top`
+and `pumice_top_geared` (`core:38`, `ptop:23`, `geared:65`). The core also
+passes `CFG_DEMAND_PIPE`, `CFG_LANE_AGED`, `CFG_PRE_COURTESY_AGED`,
+`CFG_BANK_TW` and `CFG_BANK_EVT_REG` to the scheduler plane
+(`core:1153-1157`), drives `sched_rd_prio_en_i` with
+`BP_RD_PRIO && CFG_RD_PRIO_EN` (`core:1338`), and takes the defaults of its
+`dir_*` and `fair_cap_i` ports from the file (`core:445-449`, `core:487`).
+To change a pumice scheduler setting for a build, edit that file; pumice is
+the research class reference, so a value changed there is the value scoria
+and andesite are compared against
+(`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py`). The file
+changed no value when it was introduced (2026-12-28). The other
+controllers' files and the declared drift:
+[Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what).
 
 ## Build hierarchy and parameter trace
 
 The board build nests as Figure 17.1 shows: `ddr2_char_top` holds
 `ddr2_char_harness` (`char_top:297-399`), which holds `ddr2_char_macro` as
 `u_dut` (`harness:736-782`), which holds `pumice_top_geared` as `u_ctrl`
-(`macro:545-584`), which holds `pumice_top` as `u_core` (`geared:396-445`),
-which holds `pumice_csr` as `u_csr` (`ptop:347`) and `pumice_core` as `u_core`
-(`ptop:435-484`). The core holds the axi4-plane `mc_axi4_plane` (`core:852-869`), the
-storage-plane `mc_store_cam` (`core:939-960`), the init
-plane (`core:1085-1090`), the scheduler plane (`core:1127-1177`), the training
-plane (`core:1384-1392`) and the DFI plane (`core:1433-1464`). The performance
-counters (`core:1529-1538`) and the ocelus plane (`core:1585-1595`) are
+(`macro:545-584`), which holds `pumice_top` as `u_core` (`geared:398-447`),
+which holds `pumice_csr` as `u_csr` (`ptop:349`) and `pumice_core` as `u_core`
+(`ptop:437-486`). The core holds the axi4-plane `mc_axi4_plane` (`core:854-871`), the
+storage-plane `mc_store_cam` (`core:941-962`), the init
+plane (`core:1087-1092`), the scheduler plane (`core:1129-1183`), the training
+plane (`core:1390-1398`) and the DFI plane (`core:1439-1470`). The performance
+counters (`core:1535-1544`) and the ocelus plane (`core:1591-1601`) are
 generate-gated.
 
 Table 17.6 traces each parameter of the default 75 MHz board build from the
@@ -177,7 +198,7 @@ parameter, so the default in `pumice_top_geared` stands.
 | `HOST_AXI_DATA_WIDTH` | 64 | `char_top:239`, passed `macro:564` | Equals the core width, so the width converters are bypassed |
 | `DRAM_BEAT_WIDTH` | 32 | `char_top:240` | |
 | `DRAM_DEVICE_WIDTH` | 16 | `char_top:244` | The MT47H64M16 is an x16 part |
-| `DFI_RATE` | 2 | `char_top:245` | Core data width 64 (`geared:130`) |
+| `DFI_RATE` | 2 | `char_top:245` | Core data width 64 (`geared:132`) |
 | `DRAM_BL` | 4 | `char_top:257-261` | `PUMICE_DRAM_BL` overrides |
 | `ROW_WIDTH` | 13 | `char_top:37`, `:361` | |
 | `COL_WIDTH` | 10 | `macro:107` | |
@@ -187,7 +208,7 @@ parameter, so the default in `pumice_top_geared` stands.
 | `AXI_ADDR_WIDTH` | 32 | `harness:72` | |
 | `NUM_ENTRIES` | 16 | `harness:43` (`WR_CAM_DEPTH`), passed `macro:575` | Records per direction |
 | `N_SRAM_SLOTS` | 16 | `harness:44` | |
-| `RD_RET_DEPTH` | 64 | `char_top:320-324` | `PUMICE_RD_RET_DEPTH` overrides; geared default is 32 (`geared:121`) |
+| `RD_RET_DEPTH` | 64 | `char_top:320-324` | `PUMICE_RD_RET_DEPTH` overrides; geared default is 32 (`geared:123`) |
 | `AGG_DEPTH` | 0 | `harness:139` | `PUMICE_AGG_DEPTH` overrides (`char_top:326-328`) |
 | `RD_ISS_PIPE` | 0 | `harness:140` | `PUMICE_RD_ISS_PIPE` overrides (`char_top:331-333`) |
 | `SCHED_CORE` | 1 (`MC_SCHED_BANK_PICK`) | `char_top:365` | A constant in the board top; any other value stops elaboration |
@@ -201,19 +222,19 @@ parameter, so the default in `pumice_top_geared` stands.
 | `RD_RET_BYPASS`, `RD_RET_FALLTHRU` | 0 | `harness:142-143` | |
 | `HAS_LPDDR2` | 0 | `char_top:348-352` | 1 only under the define `CHAR_LPDDR2` |
 | `CMD_HISTORY_EN` | 0 | `harness:35` | Nonzero (simulation only) builds both command-history checkers (chapter 5) |
-| `DFI_CDC_EN` | 0 | `macro:68` | The harness does not pass it; the DFI clock is the controller clock (`macro:587-588`). Geared default is 1 (`geared:82`) |
+| `DFI_CDC_EN` | 0 | `macro:68` | The harness does not pass it; the DFI clock is the controller clock (`macro:587-588`). Geared default is 1 (`geared:84`) |
 | `CSR_ADDR_W` | 12 | `harness:86`, passed `macro:583` | |
-| `PUMICE_PERF_CNT` | 0 | geared default (`geared:89`) | No board bitstream carries the performance counters |
-| `HAS_MON` | 0 | geared default (`geared:92`) | No ocelus plane |
-| `RESTART_QUIESCE` | 0 | geared default (`geared:77`) | |
-| `FAST_RD_RELEASE` | 1 | geared default (`geared:79`) | |
-| `FAST_REARM_SPAN` | 1 | geared default (`geared:80`) | |
-| `REC_MAX_BURSTS` | 255 | geared default (`geared:119`) | |
-| `CMD_DELAY` | 0 | geared default (`geared:127`) | Core uses 7 (`core:670`) |
-| `REC_FAIR_AGE` | 2048 | core default (`core:69`) | `mc_store_cam` `FAIR_OLD_AGE` (`core:952`) |
-| `DFI_CMD_FIFO_DEPTH` | 32 | core default (`core:208`) | DFI plane command FIFO (`core:1457`) |
-| DFI write-data FIFO depth | 32 | literal (`core:1456`) | |
-| DFI read FIFO depth | 64 | `RD_RET_DEPTH` x `BURST_WORDS` (`core:1452`) | `BURST_WORDS` is 1 on the board (`core:351`) |
+| `PUMICE_PERF_CNT` | 0 | geared default (`geared:91`) | No board bitstream carries the performance counters |
+| `HAS_MON` | 0 | geared default (`geared:94`) | No ocelus plane |
+| `RESTART_QUIESCE` | 0 | geared default (`geared:79`), `CFG_RESTART_QUIESCE` | |
+| `FAST_RD_RELEASE` | 1 | geared default (`geared:81`), `CFG_FAST_RD_RELEASE` | |
+| `FAST_REARM_SPAN` | 1 | geared default (`geared:82`), `CFG_FAST_REARM_SPAN` | |
+| `REC_MAX_BURSTS` | 255 | geared default (`geared:121`) | |
+| `CMD_DELAY` | 0 | geared default (`geared:129`) | Core uses 7 (`core:672`) |
+| `REC_FAIR_AGE` | 2048 | core default (`core:71`), `CFG_REC_FAIR_AGE` | `mc_store_cam` `FAIR_OLD_AGE` (`core:954`) |
+| `DFI_CMD_FIFO_DEPTH` | 32 | core default (`core:210`) | DFI plane command FIFO (`core:1463`) |
+| DFI write-data FIFO depth | 32 | literal (`core:1462`) | |
+| DFI read FIFO depth | 64 | `RD_RET_DEPTH` x `BURST_WORDS` (`core:1458`) | `BURST_WORDS` is 1 on the board (`core:353`) |
 
 : Table 17.6: Parameter trace of the 75 MHz board build
 
@@ -254,7 +275,7 @@ script always defines `USE_ASYNC_RESET` and `DDR2_CHAR_SYNTH` (`tcl:143`,
 | `PUMICE_CAM_LOOKUP` | unset (1) | Head-record lookup code | Live | `tcl:200-205` |
 | `PUMICE_RD_DBG_FIFO` | unset (0) | Harness read debug FIFO depth | Live, harness only | `tcl:251-254` |
 | `CHAR_NUM_GEN` | unset (4) | Engines per direction | Live, harness only | `tcl:298-301` |
-| `PUMICE_HEAD_REC_EXACT` | unset (0) | Exact head records | No effect: the core forces `HR_EXACT` 1 (`core:633`) | `tcl:200-205` |
+| `PUMICE_HEAD_REC_EXACT` | unset (0) | Exact head records | No effect: the core forces `HR_EXACT` 1 (`core:635`) | `tcl:200-205` |
 | `PUMICE_SCHED_CORE` | unset (1) | Nothing: the board top binds `SCHED_CORE` 1 (`char_top:365`) | Refused: the value 0 stops the project script with a Tcl error that names the knob; any other value is ignored | `tcl:209-217` |
 | `PUMICE_RD_PER_ID` | unset (1) | Nothing: the board top does not pass `RD_PER_ID` | Refused: the value 0 stops the project script with a Tcl error; any other value is ignored | `tcl:209-217` |
 | `PUMICE_RESEARCH_CFG` | unset | Nothing: the board top has no research-configuration branch | Refused: the value 1 stops the project script with a Tcl error; any other value is ignored | `tcl:209-217` |
@@ -266,7 +287,7 @@ script always defines `USE_ASYNC_RESET` and `DDR2_CHAR_SYNTH` (`tcl:143`,
 : Table 17.7: Make variables read by the pumice project script
 
 The four refused knobs each ask for a structure `pumice_core` rejects at
-elaboration (`core:603-622`, Table 5.10). The project script stops before
+elaboration (`core:605-624`, Table 5.10). The project script stops before
 synthesis with `<knob>=<value> is not buildable` and the reason
 (`tcl:206-220`), and the board top has no define for any of them
 (`char_top:362-377`, `:385-387`). `PUMICE_HEAD_REC` is no longer read by the
@@ -414,7 +435,7 @@ name (`xdc:317-318`).
 | Address hash | none | `ADDR_MAP.hash_en` | Per cell |
 | Page policy | none | `PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG` | Per preset |
 | JEDEC timings | none | `TIMINGS_*` | Per build clock |
-| Performance counters | `PUMICE_PERF_CNT` builds them; `PERF_INFO.built` reports it (`ptop:245`) | `PERF_CTRL` | Not built |
+| Performance counters | `PUMICE_PERF_CNT` builds them; `PERF_INFO.built` reports it (`ptop:247`) | `PERF_CTRL` | Not built |
 | Bus monitors | `HAS_MON` builds the ocelus plane | `MON_*` | Not built |
 | LPDDR2 calibration | `HAS_LPDDR2` | `CAL_*`, `LP_MR*_OP` | Not built |
 
@@ -434,7 +455,7 @@ name (`xdc:317-318`).
 : Table 17.12: Filelists
 
 `mc_perf_counters.f` is listed unconditionally; the instance is
-generate-gated by `PUMICE_PERF_CNT` (`pumice_core.f:29`; `core:1529-1538`).
+generate-gated by `PUMICE_PERF_CNT` (`pumice_core.f:29`; `core:1535-1544`).
 For synthesis the project script drops the simulator stubs and adds the
 generated `a7ddrphy` netlist (`tcl:96-113`).
 
@@ -451,11 +472,9 @@ generated `a7ddrphy` netlist (`tcl:96-113`).
   points at `rtl/fub/addr_mapper.sv`; no file under `mem-ctrl-ip` or the
   board project references either type, and pumice's `rtl/fub/` holds no
   file.
-- `geared:84-87` and `geared:90` say `PUMICE_RESEARCH_CFG=1` builds the
+- `geared:86-89` and `geared:92` say `PUMICE_RESEARCH_CFG=1` builds the
   research value of each parameter. The project script refuses that knob
   (`tcl:209-217`) and the board top has no branch for it.
-- `geared:79-80` says fast read release and fast re-arm reset off; the
-  comments in `pumice_top.sv` say reset on since 2026-11-07 and 2026-12-09.
 - `harness:45-47` says the merge parameters default on and the board top
   turns them off under `PUMICE_FPGA_SKU`; the defaults at `harness:48-52`
   are 0 and the board top passes none of them. `harness:765-770`
@@ -476,5 +495,5 @@ generated `a7ddrphy` netlist (`tcl:96-113`).
   pumice's `rtl/` has no `OLD` directory.
 - `pumice_csr.f:5-6` gives a raw `peakrdl regblock` command. The repository
   rule is `bin/peakrdl_generate.py` with an explicit output directory.
-- `pumice_core` declares `WR_B_AW_ORDER` (`core:107`) and `HAS_STREAK_CAP` (`core:175`) and
-  reads neither; the streak cap is always built (`core:1172`).
+- `pumice_core` declares `WR_B_AW_ORDER` (`core:109`) and `HAS_STREAK_CAP` (`core:177`) and
+  reads neither; the streak cap is always built (`core:1178`).

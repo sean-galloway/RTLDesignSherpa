@@ -6,7 +6,7 @@
 // NUM_GEN 4, HAS_LPDDR2 0, DFI_CDC_EN 0, DUAL_ISSUE 1, HAS_MON 0, PUMICE_PERF_CNT 0.
 // Source lines: create_project.tcl:139-312; ddr2_char_top.sv:118-153, :239-264, :297-399;
 //   ddr2_char_harness.sv:736-782; ddr2_char_macro.sv:508-532, :545-588;
-//   pumice_top_geared.sv:396-446; pumice_top.sv:435-484; pumice_core.sv:603-645, :852-1595;
+//   pumice_top_geared.sv:398-448; pumice_top.sv:437-486; pumice_core.sv:605-647, :854-1601;
 //   ddr2_char_top.xdc:307-308, :332.
 // Classes from the RTL:
 //   make variables, packages, XDC: build inputs -> note.

@@ -6,9 +6,9 @@
 // are constant 0), the refresh backlog from the scheduler plane's own refresh
 // controller (dbg_ref_pending_o), the init state from mc_init_plane. Three taps
 // come from the axi4-plane mc_axi4_plane (u_axi_plane: dbg_aw_slverr_o,
-// dbg_ret_orphan_o, ev_ring_full_o; pumice_core.sv:898-901) and STORE_FULL from
+// dbg_ret_orphan_o, ev_ring_full_o; pumice_core.sv:900-903) and STORE_FULL from
 // the storage-plane mc_store_cam (u_store: ev_aw_stall_o / ev_ar_stall_o,
-// pumice_core.sv:1040-1041): "a record waits for a CAM slot, a write record
+// pumice_core.sv:1042-1043): "a record waits for a CAM slot, a write record
 // also for a B entry". RING_FULL on pumice (RD_RETURN_RING 0) is "the read
 // return FIFO has no free entry".
 // HAS_MON 1 assumed (0, the default and the board value, prunes every tap).

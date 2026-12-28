@@ -2,9 +2,9 @@
 // This .dot is the source. Controller: pumice only. Style base: 22_granite_top_csr_glue.dot.
 // Build drawn: the Nexys A7 board SKU (ddr2_char_top), DFI_RATE 2, one clock, commit ae51a748f with the fixes of 2026-12-27 applied.
 // Source lines, pumice_top.sv:
-//   GEAR_RATIO :174; w_mon_cfg :203-226; hwif_in assembly :232-345; u_csr :347-364;
-//   w_memtype :372-373; page policy decode :379-388; tRTW floor :417-433;
-//   u_core (pumice_core) :435-689, config connections :489-617.
+//   GEAR_RATIO :176; w_mon_cfg :205-228; hwif_in assembly :234-347; u_csr :349-366;
+//   w_memtype :374-375; page policy decode :381-390; tRTW floor :419-435;
+//   u_core (pumice_core) :437-691, config connections :491-619.
 // Classes from the RTL:
 //   s_cpuif_*: port -> Interface. pumice_csr: field flops -> Registered.
 //   memtype pick, page policy decode, tRTW floor, w_mon_cfg, hwif_in: assign /

@@ -45,7 +45,7 @@ traces each parameter value in the figure to its line.
 
 This chapter states what each gabbro build contains and where every value
 comes from. All files are read at the documented tree, commit ae51a748f with the
-fixes of 2026-12-27 applied
+fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added
 ([Document information](../ch00_front_matter/00_document_info.md)).
 Table 17.1 gives the short names used in this chapter's tables; prose
 citations give full paths. Paths beginning `perf-efficient-ip/` or
@@ -56,6 +56,7 @@ beginning `projects/` are repo-relative. `BOARD` stands for
 | Short name | File |
 |---|---|
 | `pkg` | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv` |
+| `sched_cfg` | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh` |
 | `core` | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv` |
 | `geared` | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv` |
 | `cfg` | `perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md` |
@@ -72,8 +73,10 @@ beginning `projects/` are repo-relative. `BOARD` stands for
 
 ## `gabbro_pkg`
 
-`gabbro_pkg` is the single place the SKU's structural choices live
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:8-13`). It
+`gabbro_pkg` is where the SKU's structural choices live
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:8-13`);
+since 2026-12-28 the scheduler settings are in a file of their own (section
+"The scheduler settings file" below). It
 declares only `parameter` constants; it has no types and no functions.
 `gabbro_core` and `gabbro_top_geared` import it
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:57`;
@@ -88,88 +91,136 @@ package, were taken on the DDR2 SKU and have not been re-measured on DDR3
 
 | Constant | Value | Meaning | Read by |
 |---|---|---|---|
-| `GABBRO_NUM_RANKS` | 1 | Ranks (`pkg:31`) | `core:61`, `geared:54`, board and DV defaults |
-| `GABBRO_NUM_BANKS` | 8 | Banks per rank (`pkg:32`) | `core:65`, `geared:56` |
-| `GABBRO_ROW_WIDTH` | 15 | Row address bits, 32K rows (`pkg:33`) | `core:66`, `geared:57` |
-| `GABBRO_COL_WIDTH` | 10 | Column address bits, 1K columns (`pkg:34`) | `core:67`, `geared:58` |
-| `GABBRO_DFI_RATE` | 4 | DFI phases per controller clock; must equal the PHY's phase count (`pkg:35`) | `core:68`, `geared:59` |
-| `GABBRO_DRAM_BEAT_WIDTH` | 64 | DFI data bits per phase: twice the DQ width on DDR3, because one phase carries two transfers (`pkg:36-39`) | `core:69`, `geared:60` |
-| `GABBRO_DRAM_DEVICE_WIDTH` | 32 | The DQ bus (`pkg:40`) | `core:70`, `geared:61` |
-| `GABBRO_DRAM_BL` | 8 | DRAM burst length, MR0 BL8; one per controller instance (`pkg:41`) | `core:71`, `geared:62` |
-| `GABBRO_ACLK_MHZ` | 100 | Controller clock of the board plan (`pkg:44-52`) | `core:130`, `geared:92`: the default of `MON_ACLK_MHZ` only |
+| `GABBRO_NUM_RANKS` | 1 | Ranks (`pkg:31`) | `core:63`, `geared:56`, board and DV defaults |
+| `GABBRO_NUM_BANKS` | 8 | Banks per rank (`pkg:32`) | `core:67`, `geared:58` |
+| `GABBRO_ROW_WIDTH` | 15 | Row address bits, 32K rows (`pkg:33`) | `core:68`, `geared:59` |
+| `GABBRO_COL_WIDTH` | 10 | Column address bits, 1K columns (`pkg:34`) | `core:69`, `geared:60` |
+| `GABBRO_DFI_RATE` | 4 | DFI phases per controller clock; must equal the PHY's phase count (`pkg:35`) | `core:70`, `geared:61` |
+| `GABBRO_DRAM_BEAT_WIDTH` | 64 | DFI data bits per phase: twice the DQ width on DDR3, because one phase carries two transfers (`pkg:36-39`) | `core:71`, `geared:62` |
+| `GABBRO_DRAM_DEVICE_WIDTH` | 32 | The DQ bus (`pkg:40`) | `core:72`, `geared:63` |
+| `GABBRO_DRAM_BL` | 8 | DRAM burst length, MR0 BL8; one per controller instance (`pkg:41`) | `core:73`, `geared:64` |
+| `GABBRO_ACLK_MHZ` | 100 | Controller clock of the board plan (`pkg:44-52`) | `core:132`, `geared:94`: the default of `MON_ACLK_MHZ` only |
 | `GABBRO_DFI_MHZ` | 400 | DRAM CK of the board plan; 800 MT/s on DQ (`pkg:53`) | no RTL; the `gear_ratio` field description cites it (`rdl:220`) |
-| `GABBRO_SEAM_N` | 16 | Store slots per direction: default of `NUM_ENTRIES` (`pkg:55-59`) | `core:72`, `geared:63` |
+| `GABBRO_SEAM_N` | 16 | Store slots per direction (`pkg:55-59`) | nothing since 2026-12-28: the default of `NUM_ENTRIES` is `CFG_NUM_ENTRIES`, also 16 (`core:74`, `geared:65`, `sched_cfg:13`) |
 | `GABBRO_ENTRY_STORE_DEPTH` | 8 | Recorded depth of the entry store, which is archived (`pkg:60`) | nothing |
-| `GABBRO_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:62-65`) | `core:723`, passed to `mc_store_bank_fifo` and on to the core store; a port-compatibility parameter that `mc_bank_fifo_store` does not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
-| `GABBRO_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits (`pkg:67-68`) | `geared:100`, then the core port `sched_wr_batch_max_i` (`geared:719`) |
-| `GABBRO_FAST_RD_RELEASE` | 1 | Scheduler fast read release (`pkg:74-77`) | `core:990` |
-| `GABBRO_FAST_REARM_SPAN` | 1 | Fast release re-arms when every spacing an earlier delayed command started has expired at the DFI (memory-controllers BUG-009); 0 = the idle-run rule (`pkg:78-83`) | `core:78`, the default of the core parameter `FAST_REARM_SPAN` |
-| `GABBRO_RD_RET_BYPASS` | 1 | Return-ring head bypass (`pkg:84`) | `core:596` |
-| `GABBRO_RD_RET_FALLTHRU` | 1 | Return-ring fall-through (`pkg:85`) | `core:597` |
-| `GABBRO_STORE_HEAD_BYPASS` | 1 | FIFO store head bypass (`pkg:86`) | `core:724` |
-| `GABBRO_DFI_CMD_FALLTHRU` | 1 | DFI command FIFO fall-through; same-clock builds only, inert with the crossing on (`pkg:87-88`) | `core:1275` |
-| `GABBRO_STORE_AR_DIRECT` | 1 | FIFO store: AR enters its bank queue directly (`pkg:89`) | `core:725` |
+| `GABBRO_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:62-65`) | `core:725`, passed to `mc_store_bank_fifo` and on to the core store; a port-compatibility parameter that `mc_bank_fifo_store` does not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
+| `GABBRO_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits (`pkg:67-68`) | `geared:102`, then the core port `sched_wr_batch_max_i` (`geared:721`) |
+| `GABBRO_RD_RET_BYPASS` | 1 | Return-ring head bypass (`pkg:84`) | `core:598` |
+| `GABBRO_RD_RET_FALLTHRU` | 1 | Return-ring fall-through (`pkg:85`) | `core:599` |
+| `GABBRO_STORE_HEAD_BYPASS` | 1 | FIFO store head bypass (`pkg:86`) | `core:726` |
+| `GABBRO_DFI_CMD_FALLTHRU` | 1 | DFI command FIFO fall-through; same-clock builds only, inert with the crossing on (`pkg:87-88`) | `core:1290` |
+| `GABBRO_STORE_AR_DIRECT` | 1 | FIFO store: AR enters its bank queue directly (`pkg:89`) | `core:727` |
 | `GABBRO_RD_AR_STAGE_REG` | 1 | Was the per-burst read intake's address-decode register (`pkg:90`) | nothing: the single axi4-plane has no such parameter and `gabbro_core` no longer passes it |
 | `GABBRO_RD_MERGE_MARK_REG` | 1 | Was the return ring's shadow marking register, for combining (`pkg:91-92`) | nothing: no combining is built and `gabbro_core` no longer passes it |
-| `GABBRO_STORE_POP_REG` | 0 | FIFO store registered pop (`pkg:93`) | `core:726` |
-| `GABBRO_SCHED_DIR_OWNS_ROWS` | 1 | Bank pick: the direction holding the bus may close the other direction's row (`pkg:94`) | `core:992`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1527` |
-| `GABBRO_SCHED_DIR_HOLD_IDLE` | 8 | Bank pick: hold the direction on a queued head for up to 8 idle cycles (`pkg:95`) | `core:993` |
-| `GABBRO_SCHED_RD_PRIO` | 1 | Build the read-priority direction register; selected at run time by `SCHED_POLICY.dir_mode` (memory-controllers MC-024) (`pkg:96`) | `core:994` |
+| `GABBRO_STORE_POP_REG` | 0 | FIFO store registered pop (`pkg:93`) | `core:728` |
 
 : Table 17.2: `gabbro_pkg` constants
+
+Five constants left the package on 2026-12-28: `GABBRO_FAST_RD_RELEASE`,
+`GABBRO_FAST_REARM_SPAN`, `GABBRO_SCHED_DIR_OWNS_ROWS`,
+`GABBRO_SCHED_DIR_HOLD_IDLE` and `GABBRO_SCHED_RD_PRIO`. Their comments
+remain, each with a line naming the settings file (`pkg:74-83`,
+`pkg:94-96`).
 
 Four structural choices are stated in the package as comments because they
 are not package values (`pkg:98-112`):
 
 - **memtype.** DDR3 only. `gabbro_core` has no memtype port and gives every
-  block the constant `MEMTYPE_DDR3` (`core:394`).
+  block the constant `MEMTYPE_DDR3` (`core:396`).
 - **`DUAL_ISSUE`.** A parameter of `gabbro_core` and `gabbro_top_geared`
-  (default 1, `core:86`, `geared:71`), not a package value.
+  (default 1, `core:88`, `geared:73`), not a package value.
 - **RAS plane.** Absent, expressed as omission.
 - **LPDDR2 maintenance and DQ calibration.** Absent; the scheduler's
-  `maint_*` port is tied off (`core:1160-1168`).
+  `maint_*` port is tied off (`core:1175-1183`).
 
-The package has no constant for the close-page sibling hold. granite's
-package has one; gabbro does not build that option
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md:31-33`), and
-`gabbro_core` passes no such parameter to the scheduler plane
-(`core:975-1006`).
+## The scheduler settings file
+
+gabbro's scheduler settings are in
+`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
+(`sched_cfg`). The file declares 29 `CFG_*` localparams, the same names in
+the same order in every controller's file, and is included at the head of
+the parameter lists of `gabbro_core` (`core:59-60`) and `gabbro_top_geared`
+(`geared:47-48`); `gabbro.f` adds the include directory (Table 17.16).
+gabbro's class is perf-efficient and its reference is granite. A value that
+differs from granite's must carry a `DRIFT` comment; the test
+`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds that rule,
+the same-names rule, and that the register resets named in Table 17.20
+equal the file. The comparison across controllers is in the common MAS,
+[Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what) (Tables SP.2a, SP.2b and SP.2), and is not repeated here.
+
+| Setting | Value | Meaning | Read at |
+|---|---|---|---|
+| `CFG_NUM_ENTRIES` | 16 | Seam entries per direction (`sched_cfg:13`) | default of `NUM_ENTRIES`, `core:74`, `geared:65` |
+| `CFG_DUAL_ISSUE` | 1 | Build the row lane (`sched_cfg:14`) | default of `DUAL_ISSUE`, `core:88`, `geared:73` |
+| `CFG_FAST_RD_RELEASE` | 1 | Build the fast read release (`sched_cfg:15`) | `core:992` |
+| `CFG_FAST_REARM_SPAN` | 1 | Fast release re-arms when every spacing an earlier delayed command started has expired at the DFI (memory-controllers BUG-009); 0 = the idle-run rule (`sched_cfg:16`) | default of `FAST_REARM_SPAN`, `core:80` |
+| `CFG_CLOSE_ON_DRAIN` | 1 | The last same-row column carries auto-precharge (`sched_cfg:17`) | `core:1003` |
+| `CFG_BANK_AP_DRAIN_ARMED` | 0 | Bank pick `AP_DRAIN_ARMED` (`sched_cfg:18`) | `core:1004` |
+| `CFG_BANK_DRAIN_CLOSE_ARMED` | 0 | Bank pick `DRAIN_CLOSE_ARMED` (`sched_cfg:19`) | `core:1005` |
+| `CFG_BANK_AP_SIBLING_HOLD` | 1 | Bank pick `AP_SIBLING_HOLD`: hold the close-page AP for a same-row sibling (`sched_cfg:20`). 0 up to the build of 2026-12-27 | `core:1010` |
+| `CFG_BANK_ROW_FIRE_STALE` | 0 | Bank pick `ROW_FIRE_STALE` (`sched_cfg:21`) | `core:1006` |
+| `CFG_PP_OPEN_DRAIN_ARM` | 0 | Page policy: the drain-close predictor arms in page mode 0 (`sched_cfg:22`) | `core:1007` |
+| `CFG_HAS_RD_PRIO` | 1 | Build the read-priority direction register; selected at run time by `SCHED_POLICY.dir_mode` (memory-controllers MC-024) (`sched_cfg:23`) | `core:996` |
+| `CFG_RD_PRIO_EN` | 0 | Read priority out of reset (`sched_cfg:24`) | no RTL: the reset of `SCHED_POLICY.dir_mode` (`rdl:514`) |
+| `CFG_WR_STARVE` | 512 | Read priority: write starvation bound, cycles (`sched_cfg:25`) | no RTL: the reset of `SCHED_DIR_RP.wr_starve` (`rdl:617`) |
+| `CFG_WR_BURST` | 128 | Read priority: write hold cap, columns (`sched_cfg:26`) | no RTL: the reset of `SCHED_DIR_RP.wr_burst` (`rdl:619`) |
+| `CFG_DIR_OWNS_ROWS` | 1 | The direction holding the bus may close the other direction's row (`sched_cfg:27`) | `core:994`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1527` |
+| `CFG_DIR_HOLD_IDLE` | 8 | Hold the direction on a queued head for up to 8 idle cycles (`sched_cfg:28`) | `core:995` |
+| `CFG_DIR_ADAPT` | 0 | Build the adaptive read / write switch (`sched_cfg:29`) | `core:1008`, `core:1023` |
+| `CFG_DIR_WR_HI`, `CFG_DIR_WR_LO`, `CFG_DIR_IDLE`, `CFG_DIR_STARVE` | 0, 0, 0, 0 | Adaptive switch thresholds; unread while `CFG_DIR_ADAPT` is 0 (`sched_cfg:30-33`) | `core:1024-1027` |
+| `CFG_DEMAND_PIPE` | 0 | Plane `DEMAND_PIPE`: the open-row demand vector one register later (`sched_cfg:34`) | `core:1009` |
+| `CFG_RESTART_QUIESCE` | 1 | Close every bank and hold demand across a restart. The one declared drift: granite has 0; a DDR3 restart drops RESET#, so the banks must be closed first (`sched_cfg:35`) | `core:859` (init sequencer), `core:997` (scheduler plane) |
+| `CFG_REC_FAIR_AGE`, `CFG_FAIR_CAP` | 0, 0 | Record lock age and streak cap out of reset (`sched_cfg:36-37`) | nothing in gabbro: the plane's `fair_*` inputs are left at their defaults |
+| `CFG_LANE_AGED`, `CFG_PRE_COURTESY_AGED` | 0, 0 | The row lane reads the aged set; an aged candidate lifts the precharge courtesy (memory-controllers MC-058) (`sched_cfg:38-39`) | defaults of `LANE_AGED`, `PRE_COURTESY_AGED`, `core:117-118` |
+| `CFG_BANK_TW` | 5 | Per-bank timer width, bits (`sched_cfg:40`) | default of `BANK_TW`, `core:122`, `geared:86` |
+| `CFG_BANK_EVT_REG` | 1 | Bank timers load one register after the fire strobe (`sched_cfg:41`) | default of `BANK_EVT_REG`, `core:123`, `geared:87` |
+
+: Table 17.20: `gabbro_sched_cfg.svh` settings
+
+Up to the build of 2026-12-27 gabbro had no setting for the close-page
+sibling hold: `gabbro_core` passed no `BANK_AP_SIBLING_HOLD` and the plane's
+default 0 applied. Since 2026-12-28 the file sets it to 1, granite's value,
+and `gabbro_core` passes it (`core:1010`). Chapter 9 describes what the hold
+does and Chapter 18 has the board pass that measured the change. The
+configuration note records the hold as built
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md:32-35`).
 
 ## Parameters that are not in the package
 
 The pool age and the counters are `gabbro_core` parameters with literal
 defaults, not package constants. Table 17.3 lists every non-derived
-parameter whose default is not a package constant, and whether
+parameter whose default is not a package constant (a `CFG_*` default is a
+settings-file value, Table 17.20), and whether
 `gabbro_top_geared` lets an integrator set it. Chapter 5 has the complete
 parameter table of the core and Chapter 4 that of the top.
 
 | Parameter | Default | In `gabbro_core` | In `gabbro_top_geared` |
 |---|---|---|---|
-| `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH` | 8, 32 | `core:59-60` | `geared:52-53` |
-| `HOST_AXI_DATA_WIDTH`, `AXI_USER_WIDTH` | 128, 8 | not a core parameter (the core's AXI is the DFI word; `UW` 1, `core:185`) | `geared:48-49`; `UW` is passed as `AXI_USER_WIDTH` (`geared:659`) |
-| `RD_RET_DEPTH`, `CMD_DELAY`, `AGE_WIDTH` | 32, 0, 16 | `core:73-75` | `geared:64-66` |
-| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | `core:77` | not exposed: always the core default |
-| `FAST_REARM_SPAN` | `GABBRO_FAST_REARM_SPAN` (1) | `core:78` | not exposed |
-| `DUAL_ISSUE` | 1 | `core:86` | `geared:71` |
-| `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | 1, 0, 1 | `core:90-96` | `geared:67`, `geared:72-73` |
-| `DFI_CDC_EN` | 1 | `core:98` | `geared:74` |
-| `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | 0, 0, 2, 0. `HAS_SNARF` and `SHARED_ADDR_MAP` must stay 0 (`$error` at 1, `core:578-580`); `INTAKE_FIFO_DEPTH` is read by nothing | `core:100-103` | `geared:76-79` |
-| `HAS_PAGE_POLICY`, `BANK_CAP_MIXED` | 1, 6 | `core:105-106` | `geared:80-81` |
-| `HAS_AGE` | 1 | `core:107-110` | `geared:82` |
-| `LANE_AGED`, `PRE_COURTESY_AGED` | 0, 0 | `core:111-116` | not exposed |
-| `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` | 1, 5, 1 | `core:117-121` | `geared:83-85` |
-| `STORE_MERGE_EN`, `NARROW_EN` | 0, 0. `STORE_MERGE_EN` must stay 0 (`$error` at 1, `core:578-580`) | `core:122-123` | `geared:86-87` |
-| `GABBRO_PERF_CNT` | 0 | `core:124-127` | `geared:88-89` |
-| `HAS_MON`, `MON_ACLK_MHZ`, `MON_UNIT_ID`, `MON_AGENT_RD/WR/CORE` | 0, 100, `8'h20`, `16'h0010..12` | `core:128-134` | `geared:90-96` |
-| `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | 4, 16, 4 | `core:135-139` | `geared:97-99` |
-| `DIR_BATCH_MAX` | `GABBRO_DIR_BATCH_MAX` (255) | not a core parameter (a core input port) | `geared:100` |
-| `FIXED_TIMINGS`, `T_*` | 0; Table 17.4 | `core:153-158` | `geared:101-106` |
-| `CSR_ADDR_W` | 12 | not a core parameter | `geared:122` |
+| `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH` | 8, 32 | `core:61-62` | `geared:54-55` |
+| `HOST_AXI_DATA_WIDTH`, `AXI_USER_WIDTH` | 128, 8 | not a core parameter (the core's AXI is the DFI word; `UW` 1, `core:187`) | `geared:50-51`; `UW` is passed as `AXI_USER_WIDTH` (`geared:661`) |
+| `RD_RET_DEPTH`, `CMD_DELAY`, `AGE_WIDTH` | 32, 0, 16 | `core:75-77` | `geared:66-68` |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | `core:79` | not exposed: always the core default |
+| `FAST_REARM_SPAN` | `CFG_FAST_REARM_SPAN` (1) | `core:80` | not exposed |
+| `DUAL_ISSUE` | `CFG_DUAL_ISSUE` (1) | `core:88` | `geared:73` |
+| `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | 1, 0, 1 | `core:92-98` | `geared:69`, `geared:74-75` |
+| `DFI_CDC_EN` | 1 | `core:100` | `geared:76` |
+| `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | 0, 0, 2, 0. `HAS_SNARF` and `SHARED_ADDR_MAP` must stay 0 (`$error` at 1, `core:580-582`); `INTAKE_FIFO_DEPTH` is read by nothing | `core:102-105` | `geared:78-81` |
+| `HAS_PAGE_POLICY`, `BANK_CAP_MIXED` | 1, 6 | `core:107-108` | `geared:82-83` |
+| `HAS_AGE` | 1 | `core:109-112` | `geared:84` |
+| `LANE_AGED`, `PRE_COURTESY_AGED` | `CFG_LANE_AGED`, `CFG_PRE_COURTESY_AGED` (0, 0) | `core:113-118` | not exposed |
+| `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` | 1, `CFG_BANK_TW` (5), `CFG_BANK_EVT_REG` (1) | `core:119-123` | `geared:85-87` |
+| `STORE_MERGE_EN`, `NARROW_EN` | 0, 0. `STORE_MERGE_EN` must stay 0 (`$error` at 1, `core:580-582`) | `core:124-125` | `geared:88-89` |
+| `GABBRO_PERF_CNT` | 0 | `core:126-129` | `geared:90-91` |
+| `HAS_MON`, `MON_ACLK_MHZ`, `MON_UNIT_ID`, `MON_AGENT_RD/WR/CORE` | 0, 100, `8'h20`, `16'h0010..12` | `core:130-136` | `geared:92-98` |
+| `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | 4, 16, 4 | `core:137-141` | `geared:99-101` |
+| `DIR_BATCH_MAX` | `GABBRO_DIR_BATCH_MAX` (255) | not a core parameter (a core input port) | `geared:102` |
+| `FIXED_TIMINGS`, `T_*` | 0; Table 17.4 | `core:155-160` | `geared:103-108` |
+| `CSR_ADDR_W` | 12 | not a core parameter | `geared:124` |
 
 : Table 17.3: Parameters with defaults outside the package
 
 `gabbro_top_geared` passes every parameter it has to the core
-(`geared:656-703`). Four core parameters cannot be reached through the top:
+(`geared:658-705`). Four core parameters cannot be reached through the top:
 `SCHED_CORE`, `FAST_REARM_SPAN`, `LANE_AGED` and `PRE_COURTESY_AGED`. A build
 through `gabbro_top_geared` always takes their core defaults.
 
@@ -177,12 +228,12 @@ through `gabbro_top_geared` always takes their core defaults.
 
 With `FIXED_TIMINGS` 1 the scheduler compares against the `T_*` constants and
 the `TIMINGS_*` registers are ignored; with 0, the default, it uses the CSR
-inputs (`core:406-426`). The `T_*` defaults are derived for the Genesys2 part
+inputs (`core:408-428`). The `T_*` defaults are derived for the Genesys2 part
 (MT41J256M16, DDR3-1600 bin run at DDR3-800) at the 100 MHz board clock, and
 each is also safe on the 80 MHz build; `T_REFI`, a maximum, is the 80 MHz
-count (`core:140-152`). The core's comment states they are not
+count (`core:142-154`). The core's comment states they are not
 board-validated and that `FIXED_TIMINGS` stays 0 until the board point
-derives and measures them (`core:151-152`).
+derives and measures them (`core:153-154`).
 
 | Constant | Value (controller cycles) | Constant | Value |
 |---|---|---|---|
@@ -194,10 +245,10 @@ derives and measures them (`core:151-152`).
 | `T_RTP` | 2 | `T_RFC` | 27 |
 | `T_FAW` | 6 | | |
 
-: Table 17.4: `T_*` defaults (`core:154-158`, `geared:102-106`)
+: Table 17.4: `T_*` defaults (`core:156-160`, `geared:104-108`)
 
 Under `FIXED_TIMINGS` both auto-precharge tRP paths take `T_RP`
-(`core:414-415`).
+(`core:416-417`).
 
 ## What `product_config.md` chose
 
@@ -210,12 +261,12 @@ line (`cfg:7-9`):
   the per-bank FIFO store; the move to the record store (memory-controllers
   MC-046) was not taken (`cfg:15`). Since the Micro Architect's rulings of
   2026-12-27 the plane is the single `mc_axi4_plane` every controller
-  builds, here with `RD_RETURN_RING` 1 (`core:595`); `cfg:15` says the
+  builds, here with `RD_RETURN_RING` 1 (`core:597`); `cfg:15` says the
   same.
 - **Store.** `mc_storage_plane` is absent. `gabbro_core` builds a storage
   backend in its place, chosen by `STORE_BACKEND`: 1, the default, is
   the storage-plane `mc_store_bank_fifo` (record expanders in front of the
-  core `mc_bank_fifo_store`, `core:707`); 0, the entry store, is archived
+  core `mc_bank_fifo_store`, `core:709`); 0, the entry store, is archived
   (2026-12-27) and stops elaboration (`cfg:16` records both, and names
   `mc_store_bank_fifo` for 1).
 - **Scheduler.** BANK_PICK, external init and refresh, `HAS_ZQ` 1. DDR3 init
@@ -226,14 +277,16 @@ line (`cfg:7-9`):
 - **RAS.** Absent today; ECC remains a candidate (`cfg:19`).
 - **DFI.** `mc_dfi_3p1_plane`, full (`cfg:20`).
 - **Ocelus.** Built behind `HAS_MON`, default 0 (`cfg:22-25`).
-- **Knobs.** The store, release and scheduler knobs are set as granite's,
-  except the close-page sibling hold, which gabbro does not build
-  (`cfg:29-33`).
+- **Knobs.** The note keeps the clock plan, the seam depth and the store
+  and release knobs in `gabbro_pkg.sv`, and says the scheduler settings
+  live in `gabbro_sched_cfg.svh` since 2026-12-28 and equal granite's, the
+  close-page sibling hold included (`sched_cfg:20`); the one declared
+  difference is the restart quiesce (`sched_cfg:35`; `cfg:29-37`).
 - **CSR.** `gabbro_csr.rdl` is granite's map narrowed to `gabbro_core`'s
   ports plus the DDR3 registers; resets are the Genesys2 point, each also
-  safe at the 80 MHz build (`cfg:37-46`).
+  safe at the 80 MHz build (`cfg:39-48`).
 - **Board.** Genesys2, 100 MHz controller and 400 MHz CK since 2026-12-03,
-  with the 80 MHz build kept selectable (`cfg:48-52`).
+  with the 80 MHz build kept selectable (`cfg:50-54`).
 
 `product_config.md` does not mention the pool age, `HAS_AGE`, or the
 performance counters.
@@ -245,16 +298,16 @@ single axi4-plane does not carry (`common-ip/rtl/macro/mc_axi4_plane.sv:50`):
 
 | Parameter | Feature it used to build | Now |
 |---|---|---|
-| `STORE_MERGE_EN` | Write combining and read shadowing in the FIFO store | Not built. 1 stops elaboration (`core:578-580`); the merge statistics read 0 (`core:786-787`) |
-| `HAS_SNARF` | The snarf probe in the read intake | Not built. 1 stops elaboration (`core:578-580`) |
-| `SHARED_ADDR_MAP` | One address mapper shared by both intakes | Not built. 1 stops elaboration (`core:578-580`) |
+| `STORE_MERGE_EN` | Write combining and read shadowing in the FIFO store | Not built. 1 stops elaboration (`core:580-582`); the merge statistics read 0 (`core:788-789`) |
+| `HAS_SNARF` | The snarf probe in the read intake | Not built. 1 stops elaboration (`core:580-582`) |
+| `SHARED_ADDR_MAP` | One address mapper shared by both intakes | Not built. 1 stops elaboration (`core:580-582`) |
 
 : Table 17.5: Parameters that stop elaboration when set
 
 All three default to 0 and the board build leaves them at 0, so the Genesys2
 build and both component testbenches elaborate as before.
 `INTAKE_FIFO_DEPTH` is still accepted and
-has no effect (`core:101`; nothing in the core reads it).
+has no effect (`core:103`; nothing in the core reads it).
 
 ## Build hierarchy on the board
 
@@ -500,23 +553,23 @@ logic and the CSR selects it. Field-level detail is in
 | Feature | Build parameter | Runtime CSR |
 |---|---|---|
 | Store depth, backend, head2, caps | `NUM_ENTRIES`, `STORE_BACKEND`, `HEAD2_EN`, `BANK_FIFO_DEPTH`, `BANK_CAP_MIXED` | none |
-| Combining, snarf, shared address mapper | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP`: not built; each must be 0 (`$error` at 1, `core:578-580`) | none; `STORE_STATS_MERGE` and `STORE_STATS_RD_MERGE` read 0 |
+| Combining, snarf, shared address mapper | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP`: not built; each must be 0 (`$error` at 1, `core:580-582`) | none; `STORE_STATS_MERGE` and `STORE_STATS_RD_MERGE` read 0 |
 | Pool age | `HAS_AGE` (1); `LANE_AGED`, `PRE_COURTESY_AGED` (0, core only) | `SCHED_POLICY.age_thresh`, reset 4; 0 disables the promotion (`common-ip/rtl/fub/mc_bank_fifo_store.sv:1519`) |
 | Pick core | `SCHED_CORE` (core only) | `SCHED_POLICY.{order_mode, row_sel, col_sel, access_pref, prio_sub, qos_en}` |
-| Direction register | `GABBRO_SCHED_RD_PRIO`, `DIR_BATCH_MAX` | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP.{wr_starve, wr_burst}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`; `SCHED_WR_WM.wr_batch_max` is read-only at 255 (`rdl:527`) |
-| Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue`, `DFI_PHASE.row_phase`; the core gate also needs the row phase off both column phases and one column per DFI word (`core:515-518`) |
+| Direction register | `CFG_HAS_RD_PRIO`, `DIR_BATCH_MAX` | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP.{wr_starve, wr_burst}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`; `SCHED_WR_WM.wr_batch_max` is read-only at 255 (`rdl:527`) |
+| Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue`, `DFI_PHASE.row_phase`; the core gate also needs the row phase off both column phases and one column per DFI word (`core:517-520`) |
 | Page policy | `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE` | `PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG`, `REFRESH_TUNING` |
 | Address map | none | `ADDR_MAP.{bank_lsb, hash_en, hash_seed}` |
 | JEDEC timings | `FIXED_TIMINGS`, `T_*` | `TIMINGS_*` (ignored at `FIXED_TIMINGS` 1) |
-| Refresh | none (the elastic controller is always built, `core:933`) | `TIMINGS_RFC_REFI`, `REF_CTRL`, `REFRESH_TUNING` |
+| Refresh | none (the elastic controller is always built, `core:935`) | `TIMINGS_RFC_REFI`, `REF_CTRL`, `REFRESH_TUNING` |
 | Init | none | `INIT_TIMING0..2`, `MR0..MR3`, `CTRL.init_force_restart` |
 | DFI gear and burst | `DFI_RATE`, `DRAM_BL` | `DFI_PHASE.{rd_phase, wr_phase, row_phase}`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en, t_phy_wrdata, odt_static}`; `DFI_PHASE.gear_ratio` is read-only at 2 (`rdl:220`) |
 | DFI crossing, FIFO depths | `DFI_CDC_EN`, `DFI_*_FIFO_DEPTH` | none |
-| ZQ calibration | none (`HAS_ZQ` 1 is fixed, `core:996`) | `ZQ_CFG`, `ZQ_INTERVAL` |
+| ZQ calibration | none (`HAS_ZQ` 1 is fixed, `core:998`) | `ZQ_CFG`, `ZQ_INTERVAL` |
 | Write leveling | none | `WRLVL_CFG`, `WRLVL_TIMING0..2` |
 | axi4-plane | `NARROW_EN`, `AXI_SKID_DEPTH`, `RD_RET_DEPTH` (`INTAKE_FIFO_DEPTH` is declared and read by nothing) | none |
-| Fast release, return-ring latency knobs | `GABBRO_FAST_RD_RELEASE`, `FAST_REARM_SPAN`, `GABBRO_RD_*`, `GABBRO_STORE_*`, `GABBRO_DFI_CMD_FALLTHRU` | none (`fast_rd_en_i` and `fast_rearm_span_i` tied 1, `core:1014-1015`) |
-| Performance counters | `GABBRO_PERF_CNT` | `PERF_CTRL.snap`, `PERF_QDEPTH_CFG.{wr_thresh, rd_thresh}`; `PERF_INFO.built` reads the parameter (`geared:543`) |
+| Fast release, return-ring latency knobs | `CFG_FAST_RD_RELEASE`, `FAST_REARM_SPAN`, `GABBRO_RD_*`, `GABBRO_STORE_*`, `GABBRO_DFI_CMD_FALLTHRU` | none (`fast_rd_en_i` and `fast_rearm_span_i` tied to `CFG_FAST_RD_RELEASE` and `CFG_FAST_REARM_SPAN`, both 1, `core:1029-1030`) |
+| Performance counters | `GABBRO_PERF_CNT` | `PERF_CTRL.snap`, `PERF_QDEPTH_CFG.{wr_thresh, rd_thresh}`; `PERF_INFO.built` reads the parameter (`geared:545`) |
 | Ocelus | `HAS_MON`, `MON_*` | `MON_*` registers |
 
 : Table 17.15: Build parameters and runtime CSRs
@@ -532,20 +585,21 @@ order it includes:
 
 | Entry | Pulls in | Line |
 |---|---|---|
-| `includes/gabbro_pkg.f` | `reset_defs.svh`, `mc_common_pkg` (by its own filelist) and `gabbro_pkg.sv`, with the common-ip and AMBA include directories (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f:1-6`) | `:19` |
-| `common-ip/.../macro/mc_axi4_plane.f` | the axi4-plane's closure: `mc_rec_pkg`, the narrow pack, the two aggregation CAMs, the record intakes, the write padder, the read return ring and the return FIFO (`common-ip/rtl/filelists/macro/mc_axi4_plane.f`) | `:20` |
-| `common-ip/.../macro/mc_store_bank_fifo.f` | the storage-plane `mc_store_bank_fifo`, which includes `fub/mc_bank_fifo_store.f` for the core store (`common-ip/rtl/filelists/macro/mc_store_bank_fifo.f`) | `:21` |
-| `common-ip/.../fub/mc_bank_head_records.f` | head-record builder (not instantiated by `gabbro_core`) | `:22` |
-| `common-ip/.../fub/mc_xddr3_init_sequencer.f` | DDR3 init sequencer | `:23` |
-| `common-ip/.../fub/mc_xddr3_mode_register.f` | mode-register shadow | `:24` |
-| `common-ip/.../fub/mc_xddr3_refresh_ctrl.f` | elastic DDR3 refresh | `:25` |
-| `common-ip/.../macro/mc_scheduler_plane.f` | scheduler plane | `:26` |
-| `common-ip/.../macro/mc_xddr3_training_plane.f` | ZQCS scheduling and write leveling | `:27` |
-| `common-ip/.../macro/mc_dfi_3p1_plane.f` | DFI 3.1 plane | `:28` |
-| `common-ip/.../macro/mc_ocelus_plane.f` | Ocelus plane | `:29` |
-| `common-ip/.../fub/mc_perf_counters.f` | performance counters, listed unconditionally although generate-gated | `:30-31` |
-| `common-ip/.../fub/mc_age_perf_counters.f` | pool-age and queue-depth counters, listed unconditionally although generate-gated | `:32` |
-| `gabbro_core.sv` | the core | `:33-34` |
+| `+incdir+` `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes` | the controller's own include directory, so that `gabbro_core` and `gabbro_top_geared` find the scheduler settings file `gabbro_sched_cfg.svh` | `:19-20` |
+| `includes/gabbro_pkg.f` | `reset_defs.svh`, `mc_common_pkg` (by its own filelist) and `gabbro_pkg.sv`, with the common-ip and AMBA include directories (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f:1-6`) | `:21` |
+| `common-ip/.../macro/mc_axi4_plane.f` | the axi4-plane's closure: `mc_rec_pkg`, the narrow pack, the two aggregation CAMs, the record intakes, the write padder, the read return ring and the return FIFO (`common-ip/rtl/filelists/macro/mc_axi4_plane.f`) | `:22` |
+| `common-ip/.../macro/mc_store_bank_fifo.f` | the storage-plane `mc_store_bank_fifo`, which includes `fub/mc_bank_fifo_store.f` for the core store (`common-ip/rtl/filelists/macro/mc_store_bank_fifo.f`) | `:23` |
+| `common-ip/.../fub/mc_bank_head_records.f` | head-record builder (not instantiated by `gabbro_core`) | `:24` |
+| `common-ip/.../fub/mc_xddr3_init_sequencer.f` | DDR3 init sequencer | `:25` |
+| `common-ip/.../fub/mc_xddr3_mode_register.f` | mode-register shadow | `:26` |
+| `common-ip/.../fub/mc_xddr3_refresh_ctrl.f` | elastic DDR3 refresh | `:27` |
+| `common-ip/.../macro/mc_scheduler_plane.f` | scheduler plane | `:28` |
+| `common-ip/.../macro/mc_xddr3_training_plane.f` | ZQCS scheduling and write leveling | `:29` |
+| `common-ip/.../macro/mc_dfi_3p1_plane.f` | DFI 3.1 plane | `:30` |
+| `common-ip/.../macro/mc_ocelus_plane.f` | Ocelus plane | `:31` |
+| `common-ip/.../fub/mc_perf_counters.f` | performance counters, listed unconditionally although generate-gated | `:32-33` |
+| `common-ip/.../fub/mc_age_perf_counters.f` | pool-age and queue-depth counters, listed unconditionally although generate-gated | `:34` |
+| `gabbro_core.sv` | the core | `:35-36` |
 
 : Table 17.16: `gabbro.f` contents
 
@@ -553,7 +607,7 @@ One storage-plane is compiled, `mc_store_bank_fifo`; the archived entry
 store is no longer in the filelist. The axi4-plane's filelist compiles the
 blocks of both read returns and the aggregation CAMs; gabbro elaborates the
 ring branch and no aggregation CAM (`RD_RETURN_RING` 1, `AGG_DEPTH` 0,
-`core:595`, `core:598`). `gabbro.f` does not include the CSR block or the
+`core:597`, `core:600`). `gabbro.f` does not include the CSR block or the
 top.
 
 ### `gabbro_top_geared.f`
@@ -607,7 +661,7 @@ DUT closure from the product's own filelist
 
 | Wrapper | DUT | Parameters it can set | Not settable (DUT default) |
 |---|---|---|---|
-| `gabbro_core_tb` | `gabbro_core` | geometry, `DFI_CDC_EN` (1), `DUAL_ISSUE` (1), `FAST_REARM_SPAN` (`gabbro_core_tb.sv:36-49`, `:308-315`) | `HAS_AGE`, `GABBRO_PERF_CNT` (0: the age-counter ports are declared and tied, thresholds 8) and every store / scheduler knob |
+| `gabbro_core_tb` | `gabbro_core` | geometry, `DFI_CDC_EN` (1), `DUAL_ISSUE` (1), `FAST_REARM_SPAN` (`gabbro_core_tb.sv:36-50`, `:309-316`) | `HAS_AGE`, `GABBRO_PERF_CNT` (0: the age-counter ports are declared and tied, thresholds 8) and every store / scheduler knob |
 | `gabbro_top_geared_tb` | `gabbro_top_geared` | `HOST_AXI_DATA_WIDTH` (128), geometry, `DFI_CDC_EN` (1), `DUAL_ISSUE` (1), `GABBRO_PERF_CNT` (0), `CSR_ADDR_W` (`gabbro_top_geared_tb.sv:25-41`, `:189-206`) | `HAS_AGE` and every store / scheduler knob |
 
 : Table 17.18: Component DV wrappers
@@ -681,16 +735,18 @@ on the board (`readme:107-109`).
    drives `sched_age_thresh_i` 0
    (`perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tbclasses/gabbro_core_tb.py:333-337`).
    It also drives `sched_wr_batch_max_i` 0, where the top drives 255
-   (`geared:719`). Whether the core cells should run the SKU values is open.
+   (`geared:721`). Whether the core cells should run the SKU values is open.
 4. **`DIR_BATCH_MAX` can disagree with the register that reports it.**
    `SCHED_WR_WM.wr_batch_max` is a read-only constant `8'hFF` in the RDL
    (`rdl:527`), while `DIR_BATCH_MAX` is an overridable parameter of the top
-   (`geared:100`, `geared:719`). A build that overrides the parameter still
+   (`geared:102`, `geared:721`). A build that overrides the parameter still
    reads 255. The same holds for `DFI_PHASE.gear_ratio`, a constant 2
-   (`rdl:220`), against `GEAR_RATIO` derived from `DFI_RATE` (`geared:126`);
-   the top's own comment notes it (`geared:637`).
+   (`rdl:220`), against `GEAR_RATIO` derived from `DFI_RATE` (`geared:128`);
+   the top's own comment notes it (`geared:639`).
 5. **Unused package constants.** `GABBRO_ENTRY_STORE_DEPTH` (`pkg:60`) and
    `GABBRO_DFI_MHZ` (`pkg:53`) are read by no RTL.
+   `GABBRO_SEAM_N` (`pkg:59`) is read by no RTL since 2026-12-28, when the
+   default of `NUM_ENTRIES` became `CFG_NUM_ENTRIES`.
    `GABBRO_RD_AR_STAGE_REG` and `GABBRO_RD_MERGE_MARK_REG` (`pkg:90-92`)
    were knobs of the per-burst plane and are passed to nothing now.
    `GABBRO_WR_DATA_BUF_WORDS` is passed to the store but
@@ -699,8 +755,8 @@ on the board (`readme:107-109`).
    "never zero" and "re-derive at gabbro board bring-up" (`pkg:62-64`) reads
    as if the value sized something.
 6. **Four core parameters are unreachable through the top**: `SCHED_CORE`,
-   `FAST_REARM_SPAN`, `LANE_AGED`, `PRE_COURTESY_AGED` (`core:77-78`,
-   `core:115-116`; absent from `geared:46-127`). `gabbro_core_tb` reaches
+   `FAST_REARM_SPAN`, `LANE_AGED`, `PRE_COURTESY_AGED` (`core:79-80`,
+   `core:117-118`; absent from `geared:46-129`). `gabbro_core_tb` reaches
    `FAST_REARM_SPAN`; nothing reaches the other three without instantiating
    the core directly.
 7. **Board README status line is stale.** `readme:25-27` says the 100 MHz
@@ -715,5 +771,5 @@ on the board (`readme:107-109`).
    (`BOARD/rtl/filelists/gabbro_char_harness.f:26-29`).
 9. **`gabbro_top_geared`'s default host width is not the board's.** The
    default is 128, described as "half the Genesys2 DFI word"
-   (`geared:25-26`, `geared:48`); the board sets 256 (`char_top:70`). Not a
+   (`geared:25-26`, `geared:50`); the board sets 256 (`char_top:70`). Not a
    defect, but a build that takes the default gets the width converters.

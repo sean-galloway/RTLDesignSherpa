@@ -4,7 +4,7 @@
 // figure per controller.
 // This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
 // Parameters assumed (mc_bank_timers.sv 179-187; mc_scheduler_plane.sv
-// 957-965; gabbro_core.sv 64, 115-116, 1149-1154; gabbro_pkg.sv 33):
+// 957-965; gabbro_core.sv 68, 122-123, 981-986; gabbro_pkg.sv 33):
 //   ROW_WIDTH 15, TW 5, LA 2, LA_AP 1, SET_LAG 1, ZF_REG 1
 //   -> g_set_lag, g_zf_reg, g_ap_reg.
 // House style: vault/handbook/authoring/block-diagrams.md (started from the

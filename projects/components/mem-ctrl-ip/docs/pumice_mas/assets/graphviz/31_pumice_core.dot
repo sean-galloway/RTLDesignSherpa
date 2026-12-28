@@ -1,7 +1,7 @@
 // pumice_core: plane composition (pumice MAS, chapter "The Core").
 // This .dot is the source. Controller: pumice only. Style base: 31_granite_core.dot
 // (granite_core builds mc_axi4_plane + mc_store_bank_fifo; pumice_core builds the
-// same mc_axi4_plane, with RD_RETURN_RING 0, + mc_store_cam; pumice_core.sv:852-1043).
+// same mc_axi4_plane, with RD_RETURN_RING 0, + mc_store_cam; pumice_core.sv:854-1045).
 // Build drawn: the Nexys A7 board SKU at commit ae51a748f with the fixes of 2026-12-27 applied. NUM_BANKS 8, NUM_ENTRIES 16
 // (CAM_N), N_SRAM_SLOTS 16, RD_RET_DEPTH 64, AGG_DEPTH 0, DUAL_ISSUE 1, DFI_CDC_EN 0,
 // HAS_LPDDR2 0 (training plane instantiated with both clients compiled out),
@@ -17,7 +17,7 @@
 //   mc_store_cam: record registers, record CAMs, write data pool, head-record
 //     flops -> Storage.
 //   mc_scheduler_plane: the many-to-one command pick -> pick (trapezium).
-//   w_cmd_data concatenation (:748-754): assign -> Combinational.
+//   w_cmd_data concatenation (:750-756): assign -> Combinational.
 //   mc_init_plane (mc_xddr2_init_sequencer inside): named states -> FSM.
 //   mc_training_plane: no client built at HAS_LPDDR2 0 -> Optional.
 //   mc_dfi_2p1_plane: FIFOs and pin registers -> Registered.

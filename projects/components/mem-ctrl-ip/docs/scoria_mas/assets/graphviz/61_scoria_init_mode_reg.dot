@@ -1,12 +1,12 @@
 // scoria MAS: u_init (mc_xddr3_init_sequencer) and u_mode_reg (mc_xddr3_mode_register)
 // with the restart quiesce condition, as scoria_core builds them. This .dot is the source.
 // Values read from the working tree of 2026-12-27:
-//   RESTART_QUIESCE = the core's parameter, default 1 (scoria_core.sv:154, :986);
-//   restart_quiesce_en_i = CTRL.restart_quiesce_en, reset 0 (scoria_core.sv:1006; scoria_csr.rdl:89);
-//   memtype from PHY_TIMING.memtype (scoria_top.sv:419); NUM_RANKS 1 default; MAX_MR_IDX 17;
-//   INFLW = clog2(max(RD_RET_DEPTH, NUM_ENTRIES) + 1) + 1, CMDQW 6 (scoria_core.sv:943-946);
+//   RESTART_QUIESCE = the core's parameter, default 1 (scoria_core.sv:156, :988);
+//   restart_quiesce_en_i = CTRL.restart_quiesce_en, reset 0 (scoria_core.sv:1008; scoria_csr.rdl:89);
+//   memtype from PHY_TIMING.memtype (scoria_top.sv:421); NUM_RANKS 1 default; MAX_MR_IDX 17;
+//   INFLW = clog2(max(RD_RET_DEPTH, NUM_ENTRIES) + 1) + 1, CMDQW 6 (scoria_core.sv:945-948);
 //   QSETTLE 8 (mc_xddr3_init_sequencer.sv:268); scheduler plane in external-init mode
-//   (HAS_INIT_SEQUENCER 0, scoria_core.sv:1117).
+//   (HAS_INIT_SEQUENCER 0, scoria_core.sv:1119).
 // Classes:
 //   r_state / r_next / r_wait: sequencer with named states -> FSM.
 //   r_rstn_released, r_cke_on, dfi_init_start_o, init_done_o, r_restart_d: flops -> Registered.

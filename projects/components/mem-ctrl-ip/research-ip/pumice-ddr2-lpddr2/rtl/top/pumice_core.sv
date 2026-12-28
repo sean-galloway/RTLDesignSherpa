@@ -34,6 +34,8 @@ module pumice_core
     import pumice_pkg::*;
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "pumice_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     // Ocelus observability (mc_ocelus_plane): lite monitors on the AXI port,
     // mc_monlite on internal events, one AXI-Lite master writing packets to
@@ -57,7 +59,7 @@ module pumice_core
     // legacy 1:1 behaviour (no column/burst scaling).
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL             = 8,        // burst length, JEDEC device beats (MR0)
-    parameter int NUM_ENTRIES    = 16,   // per direction (MC-031)
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,   // per direction (MC-031)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
     // (mc_rec_wr_cam / mc_rec_rd_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the
@@ -66,7 +68,7 @@ module pumice_core
     // MC-043 fairness age gate: the streak cap triggers only once a waiting
     // other-id record has been in the store REC_FAIR_AGE cycles (a power of
     // 2; sized above the suite's longest normal wait, 2026-12-12)
-    parameter int REC_FAIR_AGE   = 2048,   // suite max normal wait 1,303 cycles (2026-12-12)
+    parameter int REC_FAIR_AGE   = CFG_REC_FAIR_AGE,   // suite max normal wait 1,303 cycles (2026-12-12)
     // MC-044 aggregation CAM (common-ip/docs/mc_agg_cam.md): entries per
     // direction in front of the record intakes, PRD range 2..8 (starting
     // point 4); 0 = not built (the BL4 SKU). Runtime: AGG.enable / age /
@@ -123,8 +125,8 @@ module pumice_core
     // DIR_OWNS_ROWS / DIR_HOLD_IDLE, granite's 1 / 8): the direction holding
     // the bus may close the other direction's row and keeps the bus while it
     // has a queued head for up to N idle cycles. 0 / 0 = off. FR-FCFS ignores both.
-    parameter bit BANK_DIR_OWNS_ROWS = 1'b0,
-    parameter int BANK_DIR_HOLD_IDLE = 0,
+    parameter bit BANK_DIR_OWNS_ROWS = CFG_DIR_OWNS_ROWS,
+    parameter int BANK_DIR_HOLD_IDLE = CFG_DIR_HOLD_IDLE,
     // memory-controllers MC-034: BANK_PICK withholds a close-page auto-precharge
     // while a same-row entry is live behind the column (FR-FCFS's !sibling).
     parameter bit BANK_AP_SIBLING_HOLD = 1'b0,
@@ -138,8 +140,8 @@ module pumice_core
     // Constants here: pumice has no SCHED_POLICY.dir_mode / SCHED_DIR_RP CSRs
     // (granite carries both). 0 = the symmetric register, bit-identical.
     parameter bit BANK_RD_PRIO   = 1'b0,
-    parameter int BANK_WR_STARVE = 512,
-    parameter int BANK_WR_BURST  = 128,
+    parameter int BANK_WR_STARVE = CFG_WR_STARVE,
+    parameter int BANK_WR_BURST  = CFG_WR_BURST,
     // pumice TASK-063 (from scoria TASK-013): the HEAD-RECORD CAM STORE
     // configuration, one switch. 1 builds:
     //   - SCHED_CORE forced to BANK_PICK (the family core);
@@ -206,9 +208,9 @@ module pumice_core
     // two-clock crossing; the write-side stall counter in mc_dfi_cdc is the
     // check that it never fills.
     parameter int DFI_CMD_FIFO_DEPTH = 32,
-    parameter bit FAST_RD_RELEASE = 1'b1, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
-    parameter bit FAST_REARM_SPAN = 1'b1, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset ON = the span rule since 2026-12-09; 0 = the idle-run rule)
-    parameter bit CLOSE_ON_DRAIN = 1'b1, // last same-row column carries auto-precharge.
+    parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset ON = the span rule since 2026-12-09; 0 = the idle-run rule)
+    parameter bit CLOSE_ON_DRAIN = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge.
     // The FR-FCFS-core knobs below (PREPICK_AP_LAST .. ROW_HIT_HELD) are still
     // passed to mc_scheduler_plane but are read only by the FR-FCFS core,
     // retired for pumice at MC-043: inert on this build. Notes kept as history.
@@ -282,7 +284,7 @@ module pumice_core
     // predictor has armed it (short rows followed by another row), as
     // fixed_open does; streams keep their rows. The predictor's history
     // restarts on every page-mode change.
-    parameter bit PP_OPEN_DRAIN_ARM = 1'b1,
+    parameter bit PP_OPEN_DRAIN_ARM = CFG_PP_OPEN_DRAIN_ARM,
     parameter int FR_WR_STARVE = 512,
     parameter int FR_WR_BURST  = 128,
     parameter int FR_DIR_IDLE  = 32,
@@ -300,7 +302,7 @@ module pumice_core
     // DEFAULT since 2026-11-27 (TASK-047 closed: board-clean at 75 MHz,
     // mixed_bl8 +9 / +40 percent, every +19 / +25); the CSR resets OFF, so a
     // build with the lane and the enable clear is cycle-identical to 0.
-    parameter bit DUAL_ISSUE     = 1'b1,
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     // RESTART_QUIESCE (memory-controllers MC-041; scoria TASK-012 parity, the
     // Micro Architect 2026-12-06): a runtime init restart (CTRL.init_force_
     // restart) quiesces first when CTRL.restart_quiesce_en is set -- init_done
@@ -309,7 +311,7 @@ module pumice_core
     // committed writes drain, then the DDR2 / LPDDR2 init chain re-runs
     // (mc_xddr2_init_sequencer RESTART_QUIESCE). 0 (default) = not built,
     // bit-identical: a restart re-runs the init chain at once.
-    parameter bit RESTART_QUIESCE = 1'b0,
+    parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE,
                                          // Off since BUG-027 (the "youngest schedulable"
                                          // predicate chopped page-hit write streams); back
                                          // on with the exact predicate of TASK-044 (a
@@ -439,12 +441,12 @@ module pumice_core
     // priority, as FR-FCFS RD_PRIO; 12 / 4 turned the bus every ~100 cycles on
     // concurrent col_major_interleaved, proxy 0.69x), release 4, 32 idle
     // cycles (FR-FCFS's FR_DIR_IDLE),
-    // 512-cycle starvation bound (FR_WR_STARVE).
-    input  wire logic                  dir_adapt_en_i = 1'b1,
-    input  wire logic [5:0]            dir_wr_hi_i    = 6'd0,
-    input  wire logic [5:0]            dir_wr_lo_i    = 6'd4,
-    input  wire logic [7:0]            dir_idle_i     = 8'd32,
-    input  wire logic [11:0]           dir_starve_i   = 12'd128,
+    // 128-cycle starvation bound (CFG_DIR_STARVE).
+    input  wire logic                  dir_adapt_en_i = CFG_DIR_ADAPT,
+    input  wire logic [5:0]            dir_wr_hi_i    = 6'(CFG_DIR_WR_HI),
+    input  wire logic [5:0]            dir_wr_lo_i    = 6'(CFG_DIR_WR_LO),
+    input  wire logic [7:0]            dir_idle_i     = 8'(CFG_DIR_IDLE),
+    input  wire logic [11:0]           dir_starve_i   = 12'(CFG_DIR_STARVE),
     input  wire logic [3:0]            dir_close_i    = 4'd0,    // the owner closes a row the other side holds at once (FR-FCFS's ownership)
     input  wire logic                  dir_close_excl_i = 1'b0,  // ... only when it has no column request elsewhere (tweak 2)
 
@@ -482,7 +484,7 @@ module pumice_core
     // the MC-037 streak cap's runtime enable and cap (SCHED_FAIR_CFG); on / 32
     // under the record store (ruled Q6 / NQ3)
     input  wire logic                  fair_en_i  = 1'b1,
-    input  wire logic [7:0]            fair_cap_i = 8'd32,
+    input  wire logic [7:0]            fair_cap_i = 8'(CFG_FAIR_CAP),
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     // Active DFI gear = log2(active DFI rate). DFI_RATE is the compile-time MAX
     // that sizes all buses; gear_i selects the active phase count at runtime.
@@ -632,17 +634,17 @@ module pumice_core
     localparam int  SCHED_CORE_EFF = mc_common_pkg::MC_SCHED_BANK_PICK;
     localparam bit  HR_EXACT   = 1'b1;
     localparam logic [MC_LU_N-1:0] HR_LOOKUP = CAM_LOOKUP;
-    localparam bit  BP_AP_DRAIN_ARMED  = 1'b1;
+    localparam bit  BP_AP_DRAIN_ARMED  = CFG_BANK_AP_DRAIN_ARMED;
     // pumice ISSUE-029: page mode 0 keeps pumice's open-page build default --
     // a drained bank closes only where the page policy's predictor arms it
-    localparam bit  BP_DRAIN_CLOSE_ARMED = 1'b1;
-    localparam bit  BP_AP_SIBLING_HOLD = 1'b1;
-    localparam bit  BP_ROW_FIRE_STALE  = 1'b1;
-    localparam bit  BP_RD_PRIO         = 1'b1;
+    localparam bit  BP_DRAIN_CLOSE_ARMED = CFG_BANK_DRAIN_CLOSE_ARMED;
+    localparam bit  BP_AP_SIBLING_HOLD = CFG_BANK_AP_SIBLING_HOLD;
+    localparam bit  BP_ROW_FIRE_STALE  = CFG_BANK_ROW_FIRE_STALE;
+    localparam bit  BP_RD_PRIO         = CFG_HAS_RD_PRIO;
     // ... and the ADAPTIVE read / write switch (mc_cmd_arb_bank DIR_ADAPT;
     // thresholds on the dir_* ports, the SCHED_DIR_ADAPT / SCHED_DIR_STARVE
     // CSRs; pumice TASK-063).
-    localparam bit  BP_DIR_ADAPT       = 1'b1;
+    localparam bit  BP_DIR_ADAPT       = CFG_DIR_ADAPT;
     localparam int  CNTW = $clog2(CAM_N + 1);
     // a record's column step per DRAM burst, in mapper column units: one CAM
     // burst is BURST_WORDS DFI words (the sub-word regime's N_SUBCMD JEDEC
@@ -1148,7 +1150,11 @@ module pumice_core
         .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),   // not taken: the adaptive switch's blocked-owner close replaces it
         .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
         .DIR_ADAPT         (BP_DIR_ADAPT),     // pumice TASK-063
-        .DEMAND_PIPE       (1'b1),             // pumice TASK-063 round 7: the open-row demand veto one stage later (75 MHz)
+        .DEMAND_PIPE       (CFG_DEMAND_PIPE),             // pumice TASK-063 round 7: the open-row demand veto one stage later (75 MHz)
+        .LANE_AGED         (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED (CFG_PRE_COURTESY_AGED),
+        .BANK_TW           (CFG_BANK_TW),
+        .BANK_EVT_REG      (CFG_BANK_EVT_REG),
         .PREPICK_AP_LAST   (PREPICK_AP_LAST),
         .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
         .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
@@ -1329,7 +1335,7 @@ module pumice_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (BP_RD_PRIO),  // a build constant here (memory-controllers MC-034)
+        .sched_rd_prio_en_i (BP_RD_PRIO && CFG_RD_PRIO_EN),  // CFG_RD_PRIO_EN, no CSR (memory-controllers MC-034)
         .sched_wr_starve_i  (12'(BANK_WR_STARVE)),
         .sched_wr_burst_i   (8'(BANK_WR_BURST)),
         .sched_prio_sub_i   (sched_prio_sub_i),

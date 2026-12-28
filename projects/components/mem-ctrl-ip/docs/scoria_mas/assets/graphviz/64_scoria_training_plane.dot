@@ -1,10 +1,10 @@
 // scoria: u_train_plane (mc_xddr3_training_plane) = u_zq (mc_xddr3_zq_ctrl) + u_wrlvl
 // (mc_xddr3_wrlvl_ifc) + u_shell (mc_training_shell), as scoria_core builds it
-// (scoria_core.sv:1373-1412). This .dot is the source.
-// The plane is on aclk only (mc_clk = aclk, scoria_core.sv:1377-1378) and takes no DFI
+// (scoria_core.sv:1381-1420). This .dot is the source.
+// The plane is on aclk only (mc_clk = aclk, scoria_core.sv:1385-1386) and takes no DFI
 // parameter, so every scoria build (DFI_CDC_EN 0 or 1) builds the same plane.
-// Values checked in the working tree: NUM_CS = NUM_RANKS (default 1, scoria_core.sv:111,
-// :1374), CSW 1 (:1375); memtype_i is the runtime PHY_TIMING.memtype (scoria_top.sv:419),
+// Values checked in the working tree: NUM_CS = NUM_RANKS (default 1, scoria_core.sv:113,
+// :1382), CSW 1 (:1375); memtype_i is the runtime PHY_TIMING.memtype (scoria_top.sv:421),
 // and the ZQ run gate needs DDR3 (mc_xddr3_training_plane.sv:98); u_zq.demand_i tied 0
 // (mc_xddr3_training_plane.sv:106: ZQ_DEFER is never entered and zq_overdue never sets);
 // u_shell NUM_SLOTS 2 with slot 1 tied off, trn_cmd_* open, its three CDC cells tied off

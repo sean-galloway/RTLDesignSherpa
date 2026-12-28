@@ -1,6 +1,6 @@
 // scoria: the write-data path: u_cdc write-data and token FIFOs
 // (mc_dfi_cdc.sv:346-379), u_wr (mc_dfi_wr_serializer.sv:75-129), then
-// scoria_core's offset stage (scoria_core.sv:1548-1571) and static ODT
+// scoria_core's offset stage (scoria_core.sv:1556-1579) and static ODT
 // (:1525-1546). DFI_CDC_EN 0, SCORIA_G2 values. This .dot is the source.
 digraph scoria_dfi_wr_path {
     rankdir=TB;

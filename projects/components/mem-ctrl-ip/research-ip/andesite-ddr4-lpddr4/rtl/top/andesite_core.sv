@@ -46,6 +46,8 @@ module andesite_core
     import andesite_pkg::*;
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "andesite_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
@@ -59,11 +61,11 @@ module andesite_core
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL        = 8,
-    parameter int NUM_ENTRIES    = 8,    // records per direction (mc_store_cam)
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,    // records per direction (mc_store_cam)
     // a record's burst-count cap and the record lock's age gate (mc_store_cam
     // REC_MAX_BURSTS / FAIR_OLD_AGE), pumice's values
     parameter int REC_MAX_BURSTS = 255,
-    parameter int REC_FAIR_AGE   = 2048,
+    parameter int REC_FAIR_AGE   = CFG_REC_FAIR_AGE,
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,   // read bursts in flight, issue to R (the return FIFO), power of 2
     parameter int CMD_DELAY      = 0,

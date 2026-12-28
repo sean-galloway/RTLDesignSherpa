@@ -1,7 +1,7 @@
 // granite scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as granite_core builds it.
-// Parameters assumed (granite_core.sv:1054-1092 at HEAD ae51a748f): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 0,
+// Parameters assumed (granite_core.sv:761-806 in the tree of 2026-12-28): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 0,
 // HAS_INIT_SEQUENCER 0, HAS_MODE_REGISTER 0, HAS_REFRESH_CTRL 1 (default; REF_HAS_* all 0),
-// HAS_PAGE_POLICY 1, RESTART_QUIESCE 0 (default), BANK_AP_SIBLING_HOLD 1, HAS_STREAK_CAP 0,
+// HAS_PAGE_POLICY 1, RESTART_QUIESCE 0 (CFG_RESTART_QUIESCE), BANK_AP_SIBLING_HOLD 1, HAS_STREAK_CAP 0,
 // HAS_CMD_HISTORY 0, NUM_BANKS 8, ROW_WIDTH 13 (board; core default 14), NUM_ENTRIES 16, CMD_FIFO_DEPTH 16.
 // Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.

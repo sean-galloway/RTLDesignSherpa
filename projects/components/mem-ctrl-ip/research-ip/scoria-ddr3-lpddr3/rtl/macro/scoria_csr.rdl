@@ -1119,7 +1119,7 @@ addrmap scoria_csr {
         field { sw = rw; hw = r; desc = "BANK_PICK AP_SIBLING_HOLD (MC-034)"; } bank_ap_sibling_hold[17:17] = 1'b1;
         field { sw = rw; hw = r; desc = "BANK_PICK ROW_FIRE_STALE (MC-034)"; } bank_row_fire_stale[18:18] = 1'b1;
         field { sw = rw; hw = r; desc = "BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row"; } bank_dir_owns_rows[19:19] = 1'b0;
-        field { sw = rw; hw = r; desc = "BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR"; } bank_rd_prio[20:20] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR"; } bank_rd_prio[20:20] = 1'b1;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_23_21[23:21] = 3'h0;
         field { sw = rw; hw = r; desc = "BANK_PICK DIR_HOLD_IDLE: hold the direction on a queued head this many idle cycles (0 = off)"; } bank_dir_hold_idle[31:24] = 8'd0;
     } SCHED_KNOBS @ 0x1A0;
@@ -1158,7 +1158,7 @@ addrmap scoria_csr {
         field { sw = rw; hw = r; desc = "0 = streak cap + AXI-id fairness; 1 = BC4 on the fly (reserved: cap off, BL8 always)"; } bc4_otf[0:0] = 1'b0;
         field { sw = rw; hw = r; desc = "streak cap enable (mode 0)"; } streak_en[1:1] = 1'b1;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_2[7:2] = 6'h0;
-        field { sw = rw; hw = r; desc = "row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)"; } streak_cap[15:8] = 8'd16;
+        field { sw = rw; hw = r; desc = "row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)"; } streak_cap[15:8] = 8'd32;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_16[31:16] = 16'h0;
     } SCHED_FAIR_CFG @ 0x1AC;
 

@@ -6,7 +6,7 @@
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
 // granite_core defaults differ only in geometry: ROW_WIDTH 13, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
 // This .dot is the source of the figure (no generator script is kept).
-// Parameters assumed (granite_core.sv 33, 109-110, 1054-1059 at HEAD ae51a748f; mc_scheduler_plane.sv 957-965):
+// Parameters assumed (granite_core.sv 35, 105-106, 762-769 in the tree of 2026-12-28; mc_scheduler_plane.sv 957-965):
 //   NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 13, BANK_LA 2, BANK_LA_AP 1, TW 5,
 //   EVT_REG 1 (so LD = 2, and each timer gets SET_LAG 1, ZF_REG 1);
 //   TW 5 < 8 builds g_ovf_guard.

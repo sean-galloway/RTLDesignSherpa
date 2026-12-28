@@ -2,8 +2,8 @@
 // section "AXI data-width gearing"). This .dot is the source.
 // Controller: gabbro only (DW 256; the other controller's core width differs).
 // Build drawn: the Genesys2 board build, HOST_AXI_DATA_WIDTH 256 = DW (64 x 4):
-// generate g_direct (gabbro_top_geared.sv:350-369), wires. The g_conv branch
-// (:370-480: u_wr_conv, u_rd_conv) is NOT built on the board and is drawn dashed;
+// generate g_direct (gabbro_top_geared.sv:352-371), wires. The g_conv branch
+// (:372-482: u_wr_conv, u_rd_conv) is NOT built on the board and is drawn dashed;
 // the top's own default (host 128) builds it.
 // Classes: host and core-side AXI -> Interface (comb crossing on the board);
 // g_direct -> Combinational (wires); the converters -> Registered, Optional.

@@ -47,7 +47,9 @@ Citations are `file:line`, with paths relative to
 `projects/components/mem-ctrl-ip/`, read in the documented tree: commit
 `ae51a748f` with the fixes of 2026-12-27 applied (chapter 2). The fixes do
 not touch `mc_cmd_arb_bank.sv`: its line numbers are the committed file's
-(`git show ae51a748f:<path>`).
+(`git show ae51a748f:<path>`). The PC, PT and `pumice_top_geared.sv` line
+numbers are those of the tree of 2026-12-28, which adds the scheduler
+settings file (see "Instance parameters").
 
 Short path names used in this chapter:
 
@@ -76,7 +78,7 @@ parameters.
 ## Purpose in pumice
 
 The plane turns the head records of the storage-plane (`mc_store_cam`,
-`u_store` in `pumice_core`, PC:939-1043; "the record store" below) into one DRAM command per
+`u_store` in `pumice_core`, PC:941-1045; "the record store" below) into one DRAM command per
 aclk cycle, plus at most one extra ACT or PRE to another bank beside a
 column (the row lane). It owns all JEDEC command spacing, the open-row image
 of the eight banks, refresh, the page policy, and the fairness cap across
@@ -88,19 +90,19 @@ What crosses between the record store and the scheduler:
 
 | Direction | Signal group | Content | Where |
 |---|---|---|---|
-| in | `wr_head_i`, `rd_head_i` [8] | One `mc_head_rec_t` per bank and direction: `vld`, `slot`, `hit`, `gated`, `gsoon`, `more`, `more2`, `behind_empty`, `behind_same_row`, `age_exceed` | PC:1295-1300, PKG:142-184 |
+| in | `wr_head_i`, `rd_head_i` [8] | One `mc_head_rec_t` per bank and direction: `vld`, `slot`, `hit`, `gated`, `gsoon`, `more`, `more2`, `behind_empty`, `behind_same_row`, `age_exceed` | PC:1301-1306, PKG:142-184 |
 | in | `wr_head2_i`, `rd_head2_i` [8] | Second record per bank. Under exact records the candidate never takes it (the pop shadow that selects it is never set); the only use is `wr_head2_i[b].vld`, counted into the adaptive switch's write depth | AB:648, AB:2766, AB:2408 |
 | in | `wr_lu_i`, `rd_lu_i` [1][8] | Row-hit lane: per bank, the oldest record on the bank's open row (`MC_LU_ROW_HIT` 0, `MC_LU_N` 1) | PKG:225-226, AB:659-669 |
-| in | slot vectors, both directions | Per CAM slot (16): valid, pend (write side only; `rd_sch_pend_i` is tied 0, PC:1270), bank, row [13], col [10], old; `slot_x` flags `MORE`, `MORE2`, `COLOK`, `GSOON`, `OLDEST`. The older, age-exceed and QoS vectors are also connected but nothing on BANK_PICK reads them (SP:1673-1676) | PC:1264-1294, PKG:249-257 |
+| in | slot vectors, both directions | Per CAM slot (16): valid, pend (write side only; `rd_sch_pend_i` is tied 0, PC:1276), bank, row [13], col [10], old; `slot_x` flags `MORE`, `MORE2`, `COLOK`, `GSOON`, `OLDEST`. The older, age-exceed and QoS vectors are also connected but nothing on BANK_PICK reads them (SP:1673-1676) | PC:1270-1300, PKG:249-257 |
 | in | `rd_push_id_i`, `wr_push_id_i` | AXI id of the record pushed this cycle, for the streak cap | SP:1177 |
-| in | `wr_commit_ready_now_i`, `rd_issue_ready_i` | Sink room for a column. The pick core reads the `_now` write flag (AB:1987, SP:1576); `wr_commit_ready_i` (PC:1275) is connected but unread on BANK_PICK (SP:1677) | PC:1276, PC:1315 |
+| in | `wr_commit_ready_now_i`, `rd_issue_ready_i` | Sink room for a column. The pick core reads the `_now` write flag (AB:1987, SP:1576); `wr_commit_ready_i` (PC:1281) is connected but unread on BANK_PICK (SP:1677) | PC:1282, PC:1321 |
 | out | `rd_issue_valid_o`, `rd_issue_slot_o` | A read column fired for this slot (the record's burst is issued) | AB:2255-2262 |
 | out | `wr_commit_valid_o`, `wr_commit_slot_o` | A write column fired for this slot | AB:2255-2262 |
-| out | `cand_bank_o` | Bank of the firing pair | AB:2255-2262, PC:1319-1322 |
+| out | `cand_bank_o` | Bank of the firing pair | AB:2255-2262, PC:1325-1328 |
 | out | `rd_opening_o` | Read slots whose row is being opened (2 cycles from the ACT fire) | AB:2905-2920 |
-| out | `rd_sch_blk_o`, `wr_sch_blk_o` [16], `sch_blk_act_o`, `sch_blk_chg_o` + banks | The streak cap's block mask; the record store leaves blocked slots out of the head records | SP:1411-1453, PC:1308-1313 |
-| in | `ins_hold_i` [8] | Per bank, from the record store's `ins_hold_o`: ORed with the streak cap's blocked banks into the pick core's drain hold, which withholds a close-on-drain auto-precharge | PC:1314, PC:1026, SP:1455 |
-| out | `bank_row_active_o`, `bank_open_row_o` | The open-row image the record store classifies `hit` against | SP:1949-1950, PC:1368-1369 |
+| out | `rd_sch_blk_o`, `wr_sch_blk_o` [16], `sch_blk_act_o`, `sch_blk_chg_o` + banks | The streak cap's block mask; the record store leaves blocked slots out of the head records | SP:1411-1453, PC:1314-1319 |
+| in | `ins_hold_i` [8] | Per bank, from the record store's `ins_hold_o`: ORed with the streak cap's blocked banks into the pick core's drain hold, which withholds a close-on-drain auto-precharge | PC:1320, PC:1028, SP:1455 |
+| out | `bank_row_active_o`, `bank_open_row_o` | The open-row image the record store classifies `hit` against | SP:1949-1950, PC:1374-1375 |
 
 : Table 10.1: What crosses between the record store and the scheduler plane in pumice
 
@@ -112,37 +114,59 @@ record across cycles except the slot number its request was decoded for
 
 ## Instance parameters
 
-`u_sched_plane` is instantiated at PC:1127-1379; the parameter list is
-PC:1128-1176.
+`u_sched_plane` is instantiated at PC:1129-1385; the parameter list is
+PC:1130-1182.
+
+The scheduler settings come from one file,
+`research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh`: 29
+`CFG_*` localparams that `pumice_core`, `pumice_top` and `pumice_top_geared`
+include at the head of their parameter list (PC:38, PT:23,
+`pumice_top_geared.sv:65`). The core's parameter defaults, its `BP_*`
+localparams, the defaults of its `dir_*` and `fair_cap_i` ports and the
+plane instantiation read `CFG_*`; no setting in Table 10.2 that names a
+`CFG_*` is a literal in `pumice_core.sv`. pumice is the reference controller
+of the research class, so its file is the one the scoria and andesite files
+are compared against; `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py`
+holds the same names in every file, the declared drift, and that pumice's
+register resets equal the file: `SCHED_FAIR_CFG.streak_cap`,
+`SCHED_DIR_ADAPT.{en, wr_hi, wr_lo, idle}`, `SCHED_DIR_STARVE.starve` and
+`SCHED_POLICY.{fast_rd_release, fast_rearm_span}`. The files of the
+other controllers and the drift are in the shared chapter,
+[Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what)
+(Tables SP.2a, SP.2b and SP.2). The file changed no pumice value
+(2026-12-28).
 
 | Parameter | Board value | `pumice_core` default | Effect in pumice | Where |
 |---|---|---|---|---|
-| `NUM_RANKS` | 1 | 1 | One rank of timers | PC:1128 |
-| `NUM_BANKS` | 8 | 8 | 8 bank timers, 16 pairs | PC:1129 |
-| `ROW_WIDTH` | 13 | 14 | Row field of the command word and the row image | PC:1130, PC:50 |
-| `COL_WIDTH` | 10 | 10 | Column field | PC:1131 |
-| `AXI_ID_WIDTH` | 8 | 8 | Id width of the streak cap | PC:1132 |
-| `NUM_ENTRIES` | 16 | 16 | Slots per direction | PC:1133, PC:60 |
-| `CMD_DELAY` | 7 | 13 | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS`; `BURST_WORDS` is 1 on the board and 4 at the default geometry | PC:1137, PC:670 |
-| `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` | 0, 0 | same | `g_no_init`, `g_no_mode_reg`: init comes from `u_init_plane` | PC:1140-1141, SP:761, SP:801 |
-| `CLOSE_ON_DRAIN` | 1 | 1 | The last same-row column may carry auto-precharge | PC:1142, PC:211 |
-| `BANK_AP_DRAIN_ARMED`, `BANK_DRAIN_CLOSE_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE` | 1, 1, 1, 1 | same (localparams) | Close-on-drain only where the predictor armed the bank; no AP while a sibling is live; a fired row command masks its stale request | PC:1143-1146, PC:635-640 |
-| `HAS_RD_PRIO` | 1 | same | `g_rd_prio`: reads hold the bus, writes get a starvation escape | PC:1147, PC:641, AB:2346-2375 |
-| `DIR_OWNS_ROWS`, `DIR_HOLD_IDLE` | 0, 0 | same | Not built; the adaptive switch's blocked-owner close replaces them | PC:1148-1149, PC:126-127 |
-| `DIR_ADAPT` | 1 | same | `g_dir_adapt`: the adaptive read / write switch | PC:1150, PC:645, AB:2382-2475 |
-| `DEMAND_PIPE` | 1 | same | No effect on this core (open question 1) | PC:1151, SP:657-673 |
-| `PP_OPEN_DRAIN_ARM` | 1 | 1 | The page-policy predictor also runs in mode 0 | PC:1161, PC:285 |
-| `FAST_RD_RELEASE`, `FAST_REARM_SPAN` | 1, 1 | 1, 1 | Fast read release and its span re-arm are built; both have a run-time CSR | PC:1167-1168, PC:209-210 |
-| `DUAL_ISSUE` | 1 | 1 | `g_lane2`: the row lane; 18 more bits in the command word | PC:1169, PC:303 |
-| `SCHED_CORE` | BANK_PICK | same | `g_bank_pick`; the FR-FCFS branch `g_arbiter` is not built | PC:1170, PC:632, SP:1511, SP:1680 |
-| `HEAD_EXACT` | 1 | same | Exact records: no pop shadow; `u_blk_mask` is a pass-through | PC:1171, PC:633, SP:1482 |
-| `HAS_STREAK_CAP` | 1 | same | `g_streak_cap` | PC:1172 |
-| `REC_LOCK` | 1 | same | The record lock, the registered override, the registered streak fire and mask | PC:1173 |
-| `CAM_LOOKUP` | row-hit lane | same | The lane record may replace a head that is not a row hit | PC:1174, PC:634 |
-| `RESTART_QUIESCE` | 0 | 0 | Not built | PC:1176, PC:312 |
-| `CMD_HISTORY_EN`, `HAS_CMD_HISTORY` | 0, 0 | 0, 0 | `HAS_CMD_HISTORY` is passed as `CMD_HISTORY_EN != 0`: a nonzero `CMD_HISTORY_EN` builds the command-history scoreboard `g_cmd_history`; not built on the board | PC:1135-1136, SP:214, SP:1972 |
-| FR-FCFS-only: `PREPICK_AP_LAST`, `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW`, `PRE_EARLY`, `AP_ON_CONFLICT`, `FR_*`, `ROW_HIT_HELD`, `RUNTIME_PICK_MODES` | passed | passed | Read only by the branch pumice does not build | PC:1152-1160, PC:1162-1166, PC:1175, PC:196 |
-| `AGE_WIDTH` | passed | passed | Read only by the FR-FCFS branch (SP:1697) | PC:1134 |
+| `NUM_RANKS` | 1 | 1 | One rank of timers | PC:1130 |
+| `NUM_BANKS` | 8 | 8 | 8 bank timers, 16 pairs | PC:1131 |
+| `ROW_WIDTH` | 13 | 14 | Row field of the command word and the row image | PC:1132, PC:52 |
+| `COL_WIDTH` | 10 | 10 | Column field | PC:1133 |
+| `AXI_ID_WIDTH` | 8 | 8 | Id width of the streak cap | PC:1134 |
+| `NUM_ENTRIES` | 16 | 16 (`CFG_NUM_ENTRIES`) | Slots per direction | PC:1135, PC:62 |
+| `CMD_DELAY` | 7 | 13 | `CMD_DELAY_EFF` = 5 + 2 x `BURST_WORDS`; `BURST_WORDS` is 1 on the board and 4 at the default geometry | PC:1139, PC:672 |
+| `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` | 0, 0 | same | `g_no_init`, `g_no_mode_reg`: init comes from `u_init_plane` | PC:1142-1143, SP:761, SP:801 |
+| `CLOSE_ON_DRAIN` | 1 | 1 (`CFG_CLOSE_ON_DRAIN`) | The last same-row column may carry auto-precharge | PC:1144, PC:213 |
+| `BANK_AP_DRAIN_ARMED`, `BANK_DRAIN_CLOSE_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE` | 1, 1, 1, 1 | same (the `BP_*` localparams, set from `CFG_BANK_AP_DRAIN_ARMED`, `CFG_BANK_DRAIN_CLOSE_ARMED`, `CFG_BANK_AP_SIBLING_HOLD`, `CFG_BANK_ROW_FIRE_STALE`) | Close-on-drain only where the predictor armed the bank; no AP while a sibling is live; a fired row command masks its stale request | PC:1145-1148, PC:637-642 |
+| `HAS_RD_PRIO` | 1 | same (`BP_RD_PRIO` = `CFG_HAS_RD_PRIO`) | `g_rd_prio`: reads hold the bus, writes get a starvation escape | PC:1149, PC:643, AB:2346-2375 |
+| `DIR_OWNS_ROWS`, `DIR_HOLD_IDLE` | 0, 0 | same (`CFG_DIR_OWNS_ROWS`, `CFG_DIR_HOLD_IDLE`) | Not built; the adaptive switch's blocked-owner close replaces them | PC:1150-1151, PC:128-129 |
+| `DIR_ADAPT` | 1 | same (`BP_DIR_ADAPT` = `CFG_DIR_ADAPT`) | `g_dir_adapt`: the adaptive read / write switch | PC:1152, PC:647, AB:2382-2475 |
+| `DEMAND_PIPE` | 1 | same (`CFG_DEMAND_PIPE`) | No effect on this core (open question 1) | PC:1153, SP:657-673 |
+| `LANE_AGED`, `PRE_COURTESY_AGED` | 1, 1 | same (`CFG_LANE_AGED`, `CFG_PRE_COURTESY_AGED`) | Age tie-break in the row lane; an aged record's PRE does not wait for the other direction. Equal to the plane defaults (SP:202-204) | PC:1154-1155 |
+| `BANK_TW` | 8 | same (`CFG_BANK_TW`) | 8-bit bank countdowns; no out-of-range guard (granite: 5 bits, with the guard). Equal to the plane default (SP:124) | PC:1156, mc_bank_timers.sv:327-335 |
+| `BANK_EVT_REG` | 1 | same (`CFG_BANK_EVT_REG`) | Bank timer set strobes lag one cycle. Equal to the plane default (SP:131) | PC:1157 |
+| `PP_OPEN_DRAIN_ARM` | 1 | 1 (`CFG_PP_OPEN_DRAIN_ARM`) | The page-policy predictor also runs in mode 0 | PC:1167, PC:287 |
+| `FAST_RD_RELEASE`, `FAST_REARM_SPAN` | 1, 1 | 1, 1 (`CFG_FAST_RD_RELEASE`, `CFG_FAST_REARM_SPAN`) | Fast read release and its span re-arm are built; both have a run-time CSR | PC:1173-1174, PC:211-212 |
+| `DUAL_ISSUE` | 1 | 1 (`CFG_DUAL_ISSUE`) | `g_lane2`: the row lane; 18 more bits in the command word | PC:1175, PC:305 |
+| `SCHED_CORE` | BANK_PICK | same | `g_bank_pick`; the FR-FCFS branch `g_arbiter` is not built | PC:1176, PC:634, SP:1511, SP:1680 |
+| `HEAD_EXACT` | 1 | same | Exact records: no pop shadow; `u_blk_mask` is a pass-through | PC:1177, PC:635, SP:1482 |
+| `HAS_STREAK_CAP` | 1 | same | `g_streak_cap` | PC:1178 |
+| `REC_LOCK` | 1 | same | The record lock, the registered override, the registered streak fire and mask | PC:1179 |
+| `CAM_LOOKUP` | row-hit lane | same | The lane record may replace a head that is not a row hit | PC:1180, PC:636 |
+| `RESTART_QUIESCE` | 0 | 0 (`CFG_RESTART_QUIESCE`) | Not built | PC:1182, PC:314 |
+| `CMD_HISTORY_EN`, `HAS_CMD_HISTORY` | 0, 0 | 0, 0 | `HAS_CMD_HISTORY` is passed as `CMD_HISTORY_EN != 0`: a nonzero `CMD_HISTORY_EN` builds the command-history scoreboard `g_cmd_history`; not built on the board | PC:1137-1138, SP:214, SP:1972 |
+| FR-FCFS-only: `PREPICK_AP_LAST`, `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW`, `PRE_EARLY`, `AP_ON_CONFLICT`, `FR_*`, `ROW_HIT_HELD`, `RUNTIME_PICK_MODES` | passed | passed | Read only by the branch pumice does not build | PC:1158-1166, PC:1168-1172, PC:1181, PC:198 |
+| `AGE_WIDTH` | passed | passed | Read only by the FR-FCFS branch (SP:1697) | PC:1136 |
 
 : Table 10.2: Parameters pumice_core passes to the scheduler plane
 
@@ -151,20 +175,22 @@ Parameters pumice does not pass take the plane's defaults:
 | Parameter | Default pumice gets | Effect | Where |
 |---|---|---|---|
 | `CMD_FIFO_DEPTH` | 16 | 16-word command FIFO | SP:45 |
-| `HAS_ZQ` | 0 | No ZQ timer in the plane; `t_zqcs` is tied 0 | SP:57, PC:1363-1366 |
+| `HAS_ZQ` | 0 | No ZQ timer in the plane; `t_zqcs` is tied 0 | SP:57, PC:1369-1372 |
 | `HAS_REFRESH_CTRL` | 1 | `g_refresh` | SP:120, SP:809 |
 | `REF_HAS_POSTPONE`, `_PULLIN`, `_REFPB`, `_DRAIN_BURST` | 1, 1, 1, 1 | Every refresh option is compiled in | SP:216-219 |
 | `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `PP_TELEMETRY` | 1, 1, 1 | `g_page_policy` with the idle timers and the counters | SP:121-123, SP:862 |
-| `BANK_TW` | 8 | 8-bit bank countdowns; no out-of-range guard (granite: 5 bits, with the guard) | SP:124, mc_bank_timers.sv:327-335 |
-| `BANK_EVT_REG` | 1 | Bank timer set strobes lag one cycle | SP:131 |
 | `HAS_STALL_STATS` | 1 | `g_stall_stats`: seven stall counters | SP:132, AB:2808-2824 |
 | `RUNTIME_POLICY_KNOBS` | 0 | `g_knob_params`: the policy knobs are build constants | SP:150, SP:1141 |
 | `STREAK_COL_N` | 2048 | Column backstop of the streak cap | SP:172 |
 | `GATED_ROW` | 0 | Not built | SP:199 |
-| `LANE_AGED`, `PRE_COURTESY_AGED` | 1, 1 | Age tie-break in the row lane; an aged record's PRE does not wait for the other direction | SP:202-204 |
 | `HIST_T_RCD`, `_RP`, `_RAS`, `_WTR`, `_RRD`, `_FAW`, `_RTW`; `HIST_T_RFC` | 0 (seven); 8 | The scoreboard's windows when it is built: a window of 0 turns its check off | SP:30-37 |
 
 : Table 10.3: Scheduler plane parameters pumice leaves at their defaults
+
+`BANK_TW`, `BANK_EVT_REG`, `LANE_AGED` and `PRE_COURTESY_AGED` were in
+Table 10.3 until 2026-12-28. `pumice_core` now passes them from the settings
+file with the values the plane defaults gave (Table 10.2), so the build is
+the same.
 
 ## Child instances
 
@@ -236,9 +262,9 @@ AB:986-987, AB:1277). granite builds the lane with `LANE_AGED` 0.
 Instance: AB:2106-2146, `ACT_SAME_DIR` 0. Candidates
 mc_row_lane.sv:137-153, pick :156-166, register :171-189, fire and hold
 :192-209. The lane is enabled at run time by `SCHED_POLICY.dual_issue`
-(reset 1; RDL:693-741, PT:582), and only while the memory type is DDR2 and
+(reset 1; RDL:693-741, PT:584), and only while the memory type is DDR2 and
 the lane's command phase differs from both the read and the write command
-phase (`w_dual_en`, PC:700-702). Its ACT row is read in the core
+phase (`w_dual_en`, PC:702-704). Its ACT row is read in the core
 from the slot vector by the record's slot (AB:2180-2191). A lane ACT or PRE
 travels in the same command word as the column it rides with.
 
@@ -272,7 +298,7 @@ open row, tRAS and the pre-block timer at 0 and no AP pending
 early (mc_bank_timer.sv:372-427).
 
 pumice against granite, in bits: pumice's countdowns are 8 bits wide
-(`BANK_TW` 8, SP:124), so every 8-bit timing CSR value fits and
+(`BANK_TW` 8, `CFG_BANK_TW`, PC:1156), so every 8-bit timing CSR value fits and
 `g_no_guard` is built (mc_bank_timers.sv:327-335); granite's are 5 bits and
 it builds the guard that holds the bank when a CSR value above 31 is
 programmed (mc_bank_timers.sv:263). Shared load values:
@@ -294,7 +320,7 @@ programmed N is enforced as exactly N cycles; the ok outputs are registered
 `twtr_ok` and `trtw_ok`. The tCCD flag is computed and not read: the
 BANK_PICK branch lists it as unused (SP:1672) and the core enforces tCCD
 with its own counter `r_tccd_fwd` (AB:1958-1963). Instance: SP:1018. The
-L/S pair timings are tied 0 (PC:1207-1223).
+L/S pair timings are tied 0 (PC:1213-1229).
 
 ### `mc_xddr2_refresh_ctrl`
 
@@ -326,7 +352,7 @@ only). In pumice:
   (:241-264).
 - REFpb: a 3-bit bank rotor that advances when a REFPB is granted
   (:284-306). REFpb is selected only when `REF_CTRL.mode` is 2 and the
-  memory type CSR `PHY_TIMING.memtype` is LPDDR2 (SP:585, PT:372-373).
+  memory type CSR `PHY_TIMING.memtype` is LPDDR2 (SP:585, PT:374-375).
   The board is run as DDR2, with `memtype` at its reset value 0, so on the board
   the kind stays REFab and the rotor stays 0. The LPDDR2 path, REFpb
   included, is simulated only; board work on it waits for an LPDDR board.
@@ -335,7 +361,7 @@ At reset both limits are 0 and `refresh_burst` is 1, so the reset behaviour
 is strict: request as soon as one refresh is owed, one REF per request
 (RDL:860-872, RDL:311-315). Demand is "any bank has a valid read or write
 head" (SP:650-652). `grant_was_pb_i` is the op being pushed, not the FIFO
-head (SP:830-838). `refi_reload_i` is tied 0 (PT:557). Outputs are
+head (SP:830-838). `refi_reload_i` is tied 0 (PT:559). Outputs are
 registered (:364-388).
 
 ### `mc_page_policy`
@@ -372,9 +398,9 @@ pumice builds the telemetry (`PP_TELEMETRY` 1; granite builds it 0):
 32-bit counters for column commands, ACTs after a conflict PRE, other ACTs,
 ACT, PRE, REF, REF with demand, and per-bank row hits
 (mc_page_policy.sv:637-698), read as `PAGE_STATS_*`, `SCHED_STATS_*`,
-`REF_STATS_*` and `OBS_ROW_HIT[8]` (PT:241, PT:317-323). The legacy
+`REF_STATS_*` and `OBS_ROW_HIT[8]` (PT:243, PT:319-325). The legacy
 `REFRESH_TUNING.page_policy_or` still reaches the core as `page_policy_i`
-(PT:379-386).
+(PT:381-388).
 
 ### The streak cap (`g_streak_cap`)
 
@@ -398,7 +424,7 @@ indefinitely while records of other ids wait.
 - Trigger (SP:1310-1315): the cap is enabled, no batch is running, a
   waiter exists, and either the record streak has reached
   `SCHED_FAIR_CFG.streak_cap` (reset 32) with a waiter that has been in
-  the store 2048 cycles (`REC_FAIR_AGE`, PC:69, PC:952), or the column
+  the store 2048 cycles (`REC_FAIR_AGE`, PC:71, PC:954), or the column
   counter reached 2048.
 - During a batch only its members are schedulable. The mask
   `r_rd_blk` / `r_wr_blk` goes to the record store, which leaves blocked
@@ -426,10 +452,10 @@ bank group 1, row 13, column 10, AP 1 (35 bits), plus the row lane's ACT,
 PRE, bank 3 and row 13 (18 bits) (SP:1867-1892). At `ROW_WIDTH` 14
 it is 55 bits. The delay exists so that write data can lead its command: 5
 + 2 x `BURST_WORDS` cycles, 7 on the board, 13 at the default geometry
-(PC:670). FIFO mc_cmd_release.sv:72-82, token shift :108-126, valid, pop
+(PC:672). FIFO mc_cmd_release.sv:72-82, token shift :108-126, valid, pop
 and token count :327-333. The FIFO never reorders. `busy_o` is high while
 init is not done, a refresh is requested, the FIFO holds a word or any row
-is open (SP:1952-1953); pumice leaves it unconnected (PC:1361).
+is open (SP:1952-1953); pumice leaves it unconnected (PC:1367).
 
 #### Figure 10.12: Fast read release in pumice on the board build: a push skips the delay once every spacing started by an earlier command has run out
 
@@ -440,22 +466,23 @@ is open (SP:1952-1953); pumice leaves it unconnected (PC:1361).
 The left side works out, per op, the longest spacing a command of that op starts (the span). When a command pops, its span is loaded into a wait counter. Once the wait is 0, the line is empty and nothing is held, the next push that is not a write takes no release delay: its token matures in the push cycle, and the command is at the FIFO output one cycle later. A write push clears the fast state.
 
 Scan and span registers mc_cmd_release.sv:128-201, :236-304; hold tail
-:174-181. In granite both selects are tied 1. In pumice they are CSRs:
+:174-181. In granite both selects are tied to its settings file's
+values, both 1. In pumice they are CSRs:
 `SCHED_POLICY.fast_rd_release` and `fast_rearm_span`, both reset 1
-(RDL:693-741, PT:583-584), so the reset behaviour is the same as granite's
+(RDL:693-741, PT:585-586), so the reset behaviour is the same as granite's
 and the older idle-run rule (dashed in the figure) can be selected at run
 time. tRFCpb comes from `REF_TIMING_PB.trfc_pb` (SP:1942); tZQCS is 0.
-`hold_i` is the training plane's `zq_busy_o` (PC:1352-1360).
+`hold_i` is the training plane's `zq_busy_o` (PC:1358-1366).
 
 ### Children pumice does not build
 
-- ZQ: `HAS_ZQ` 0 (SP:57); the ZQ port is tied off (PC:1363-1366). LPDDR2
+- ZQ: `HAS_ZQ` 0 (SP:57); the ZQ port is tied off (PC:1369-1372). LPDDR2
   ZQ belongs to the training plane.
 - Init sequencer and mode register: owned by `u_init_plane`
-  (PC:1140-1141).
+  (PC:1142-1143).
 - FR-FCFS core, row-hit tracker, vector demand: `SCHED_CORE` is fixed to
-  BANK_PICK (PC:632); a build that asks otherwise is an elaboration error
-  (PC:604).
+  BANK_PICK (PC:634); a build that asks otherwise is an elaboration error
+  (PC:606).
 - Run-time policy knobs (`g_knob_latch`), restart quiesce
   (`RESTART_QUIESCE` 0; the plane rejects it together with the plane's own
   init sequencer or with more than one rank, SP:513-516), `GATED_ROW` (0).
@@ -463,7 +490,7 @@ time. tRFCpb comes from `REF_TIMING_PB.trfc_pb` (SP:1942); tZQCS is 0.
   `REC_LOCK` (SP:518-520); pumice meets it.
 - The command-history scoreboard `g_cmd_history` (`mc_cmd_history_checker`,
   simulation only): `pumice_core` passes `HAS_CMD_HISTORY` as
-  `CMD_HISTORY_EN != 0` (PC:1136), and `CMD_HISTORY_EN` is 0 on the board.
+  `CMD_HISTORY_EN != 0` (PC:1138), and `CMD_HISTORY_EN` is 0 on the board.
   When built it records the plane's command output at its handshake
   (`cmd_valid_o && cmd_ready_i`) and, in the same cycle, the row lane's ACT
   or PRE with the lane's bank (SP:1988-1996), so a PRE issued on the row
@@ -561,7 +588,7 @@ selected first, then a pair inside it (AB:1424-1437, AB:1460 on):
   the oldest live read record (`r_oact`). The rotor moves on a fire (AB:2732).
 
 The age rule in one sentence: the record store decides which record is old
-(`age_exceed`, from `SCHED_POLICY.age_thresh`, PT:502) and which read is
+(`age_exceed`, from `SCHED_POLICY.age_thresh`, PT:504) and which read is
 the oldest in the pool; the scheduler only gives those requests the tie
 inside a class and lifts the PRE courtesy for them. Age never overrides
 the alternation, the hint or the direction.
@@ -684,10 +711,10 @@ candidate hitting the row.
 ## JEDEC timing enforcement
 
 pumice has no fixed-timing build option: every plane timing input is a CSR
-(PC:1207-1223). Two values are floored on the way: tCCD to `BURST_WORDS`
-(1 on the board, 4 at the default geometry; PC:676-677) and tRTW to the
+(PC:1213-1229). Two values are floored on the way: tCCD to `BURST_WORDS`
+(1 on the board, 4 at the default geometry; PC:678-679) and tRTW to the
 read-enable latency plus the burst length in MC cycles minus the write
-latency, clamped to the range 0 to 255 (PT:417-433; chapter 4).
+latency, clamped to the range 0 to 255 (PT:419-435; chapter 4).
 
 | Constraint | Enforced by | Where | CSR field (reset) |
 |---|---|---|---|
@@ -753,42 +780,45 @@ of all and fires only in a cycle with no override and no demand winner
 | `TIMINGS_RC_RCD_RP_RAS` (0x010) | tRC, tRCD, tRP, tRAS | 60, 15, 15, 40 | Bank timers | RDL:176-179 |
 | `TIMINGS_RFC_REFI` (0x014) | tRFC, tREFI | 16, 1950 | `r_rfc_cnt`, refresh interval | RDL:190-191 |
 | `TIMINGS_RRD_FAW_WTR_CCD` (0x018) | tRRD, tFAW, tWTR, tCCD | 6, 35, 4, 4 | Global timers, `r_tccd_fwd` | RDL:199-202 |
-| `TIMINGS_CL_CWL_WR` (0x01C) | tWR | 15 | Bank timers. The register's `tRFCpb` field (reset 70, RDL:213) is not connected (open question 9) | RDL:212 |
-| `TIMINGS_RTP_RTW` (0x054) | tRTP, tRTW | 4, 6 | Bank timers, global timers | RDL:223-224, PT:552 |
+| `TIMINGS_CL_CWL_WR` (0x01C) | tWR | 15 | Bank timers. The register's `tRFCpb` field (reset 70, RDL:213) is not connected (open question 8) | RDL:212 |
+| `TIMINGS_RTP_RTW` (0x054) | tRTP, tRTW | 4, 6 | Bank timers, global timers | RDL:223-224, PT:554 |
 | `TIMINGS_RP_AP` (0x078) | tRP_AP_RD, tRP_AP_WR | 15, 15 | tRP after an AP self-close | RDL:244-245 |
-| `PHY_TIMING` (0x064) | memtype, refresh_burst | 0, 1 | REFpb select, drain quota | RDL:311-315, PT:559 |
-| `SCHED_POLICY` (0x068) | dual_issue, fast_rd_release, fast_rearm_span | 1, 1, 1 | Row lane enable, fast release, its re-arm rule | RDL:693-741, PT:582-584 |
+| `PHY_TIMING` (0x064) | memtype, refresh_burst | 0, 1 | REFpb select, drain quota | RDL:311-315, PT:561 |
+| `SCHED_POLICY` (0x068) | dual_issue, fast_rd_release, fast_rearm_span | 1, 1, 1 | Row lane enable, fast release, its re-arm rule | RDL:693-741, PT:584-586 |
 | `SCHED_POLICY` (0x068) | order_mode, prio_sub, row_sel, col_sel, access_pref, qos_en | 0 | Nothing on this core (open question 5) | RDL:693-741 |
 | `SCHED_WR_WM` (0x06C) | wr_high_wm, wr_low_wm, wr_batch_max | 2, 1, 16 | Nothing on this core (open questions 5, 6) | RDL:775-793 |
-| `PAGE_POLICY_CFG` (0x070) | policy_mode | 3 | Page policy mode | RDL:806, PT:491 |
-| `PAGE_TIMEOUT_CFG` (0x074) | tr_init | 0 | Idle timeout reload (0 = off) | RDL:824, PT:492 |
-| `REFRESH_TUNING` (0x048) | page_policy_or | 0 | Legacy `page_policy_i` | RDL:428, PT:379-386 |
-| `REF_CTRL` (0x140) | mode, postpone_limit, pullin_limit | 0, 0, 0 | Refresh kind, postpone, pull-in | RDL:860-872, PT:560-564 |
-| `REF_TIMING_PB` (0x144) | trefi_pb, trfc_pb | 0, 0 | REFpb interval; tRFC after a REFPB and its release-line span | RDL:887-888, PT:564 |
-| `SCHED_DIR_ADAPT` (0x1D0) | en, close_excl, close, wr_hi, wr_lo, idle | 1, 0, 0, 0, 4, 32 | Adaptive direction switch | RDL:1074-1082, PT:531-537 |
+| `PAGE_POLICY_CFG` (0x070) | policy_mode | 3 | Page policy mode | RDL:806, PT:493 |
+| `PAGE_TIMEOUT_CFG` (0x074) | tr_init | 0 | Idle timeout reload (0 = off) | RDL:824, PT:494 |
+| `REFRESH_TUNING` (0x048) | page_policy_or | 0 | Legacy `page_policy_i` | RDL:428, PT:381-388 |
+| `REF_CTRL` (0x140) | mode, postpone_limit, pullin_limit | 0, 0, 0 | Refresh kind, postpone, pull-in | RDL:860-872, PT:562-566 |
+| `REF_TIMING_PB` (0x144) | trefi_pb, trfc_pb | 0, 0 | REFpb interval; tRFC after a REFPB and its release-line span | RDL:887-888, PT:566 |
+| `SCHED_DIR_ADAPT` (0x1D0) | en, close_excl, close, wr_hi, wr_lo, idle | 1, 0, 0, 0, 4, 32 | Adaptive direction switch | RDL:1074-1082, PT:533-539 |
 | `SCHED_DIR_STARVE` (0x1D4) | starve | 128 | Other-side wait limit | RDL:1089 |
-| `SCHED_FAIR_CFG` (0x1AC) | streak_en, streak_cap | 1, 32 | Streak cap | RDL:1108-1110, PT:529-530 |
+| `SCHED_FAIR_CFG` (0x1AC) | streak_en, streak_cap | 1, 32 | Streak cap | RDL:1108-1110, PT:531-532 |
 | `CTRL` (0x000) | restart_quiesce_en | 0 | Nothing: `RESTART_QUIESCE` 0 | RDL:81 |
 
 : Table 10.8: CSR fields that reach the scheduler plane in pumice, with reset values
 
 `SCHED_POLICY.age_thresh` (reset 0) does not enter the scheduler plane; it
-goes to the record store, which sets `age_exceed` (PT:502). Three knobs
+goes to the record store, which sets `age_exceed` (PT:504). Three knobs
 that look like CSRs are constants in pumice: read priority enable 1, write
-starvation 512 cycles, write burst 128 columns (PC:1332-1334).
+starvation 512 cycles, write burst 128 columns (PC:1338-1340). The three
+values are `CFG_RD_PRIO_EN` (ANDed with `BP_RD_PRIO`), `CFG_WR_STARVE` and
+`CFG_WR_BURST` of the settings file, the last two through the
+`BANK_WR_STARVE` and `BANK_WR_BURST` parameters (PC:143-144).
 
 Status the plane returns to CSRs: `STALL_BP`, `STALL_REFRESH`,
 `STALL_TURNAROUND`, `STALL_TCCD`, `STALL_ACTLIMIT`, `STALL_BANKTIMER`,
-`STALL_NOREQ` at 0x160 to 0x178 (PT:234-240, RDL:966-996; one counter per
+`STALL_NOREQ` at 0x160 to 0x178 (PT:236-242, RDL:966-996; one counter per
 idle fire cycle, attributed in the priority order refresh, no request,
 back-pressure, turnaround, tCCD, ACT limit, ZQ, bank timer, AB:2808-2824),
 and the page-policy counters listed under `mc_page_policy`. The pick event
-`pick_evt_o` goes to the perf counters (SP:1955-1968, PC:1547; chapter 14).
+`pick_evt_o` goes to the perf counters (SP:1955-1968, PC:1553; chapter 14).
 
 ## Open questions and stale comments
 
-1. `DEMAND_PIPE (1'b1)` is passed with a comment that it is a 75 MHz
-   timing stage (PC:1151). On BANK_PICK it is read only inside
+1. `DEMAND_PIPE (CFG_DEMAND_PIPE)`, 1, is passed with a comment that it is a 75 MHz
+   timing stage (PC:1153). On BANK_PICK it is read only inside
    `g_demand_vec` (SP:657-673), which pumice does not build. The parameter
    has no effect.
 2. The BANK_PICK branch's unused list names `w_pp_drain_ok` and the
@@ -806,15 +836,12 @@ and the page-policy counters listed under `mc_page_policy`. The pick event
    wr_low_wm) are writable and inert. Their names suggest they steer the
    scheduler.
 6. `SCHED_WR_WM.wr_batch_max` (reset 16) reaches `dir_batch_max_i`
-   (SP:1628) but is not read in pumice: read priority is a constant 1
-   (PC:1332), so the write batch limit is the constant 128 (AB:2760-2762).
-7. `pumice_top_geared.sv:79-80` comments say `fast_rd_release` and
-   `fast_rearm_span` reset off; the RDL resets are 1 (RDL:730, RDL:735) and
-   PT:59-60 say on. Stale comment.
-8. `wr_commit_cand_o`, `rd_issue_cand_o` and `cand_second_o` are left
-   open (PC:1319-1322); `cand_second_o` is constant 0 under exact records.
-9. `TIMINGS_CL_CWL_WR.tRFCpb` (reset 70, RDL:213) is writable and connected
+   (SP:1628) but is not read in pumice: read priority is the constant
+   `BP_RD_PRIO && CFG_RD_PRIO_EN`, 1 (PC:1338), so the write batch limit is the constant 128 (AB:2760-2762).
+7. `wr_commit_cand_o`, `rd_issue_cand_o` and `cand_second_o` are left
+   open (PC:1325-1328); `cand_second_o` is constant 0 under exact records.
+8. `TIMINGS_CL_CWL_WR.tRFCpb` (reset 70, RDL:213) is writable and connected
    to nothing in the pumice RTL. The tRFC after a REFPB comes from
-   `REF_TIMING_PB.trfc_pb` (reset 0, PT:564), and at 0 the core falls back
+   `REF_TIMING_PB.trfc_pb` (reset 0, PT:566), and at 0 the core falls back
    to tRFC (AB:829-830). A host that programs the first field changes
    nothing.

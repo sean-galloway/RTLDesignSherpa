@@ -7,10 +7,10 @@
 // Numbers: projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/reports/
 //   utilization_hier.txt:71-115 (report_utilization -hierarchical, routed; a local build
 //   artifact, not committed). LUT / FF per instance.
-// Instance names: gabbro_top_geared.sv u_csr, u_core; gabbro_core.sv:607 u_axi_plane,
-//   :740 u_fifo_store, :1028 u_init, :1105 u_refresh, :1177 u_sched_plane,
-//   :1364 u_train_plane, :1451 u_dfi_plane. Write data: store to DFI plane (:807, :1457);
-//   read data: DFI plane to AXI plane (:702, :1460). Init, refresh and ZQ requests enter the
+// Instance names: gabbro_top_geared.sv u_csr, u_core; gabbro_core.sv:604 u_axi_plane,
+//   :729 u_fifo_store, :860 u_init, :937 u_refresh, :1016 u_sched_plane,
+//   :1209 u_train_plane, :1296 u_dfi_plane. Write data: store to DFI plane (:780, :1302);
+//   read data: DFI plane to AXI plane (:682, :1305). Init, refresh and ZQ requests enter the
 //   scheduler plane and reach the bank pick (mc_scheduler_plane.sv:1540, :1588-1600).
 // Classes from the RTL:
 //   host AXI4, register port: Interface. gabbro_csr (field flops), mc_axi4_plane (outputs

@@ -1,7 +1,7 @@
 // mc_axi4_plane as pumice builds it: the instance in its controller context. pumice MAS, ch04.
 // This .dot is the source. The plane's internals are in the shared chapter
 // (shared_mas/ch_axi4_plane/01_axi4_plane.md, figure axi4_plane_overview.dot).
-// Classes from the RTL (pumice_core.sv :852-937, :939-960, :1433-1473):
+// Classes from the RTL (pumice_core.sv :854-939, :941-962, :1439-1479):
 //   host AXI4, CSR inputs -> Interface. u_axi_plane, u_store: their outputs leave through skids / FIFOs
 //   -> Registered (the plane) and Storage (the store holds the records). u_sched_plane, u_dfi_plane -> Registered.
 //   u_ocelus_plane event inputs -> Interface (sideband).

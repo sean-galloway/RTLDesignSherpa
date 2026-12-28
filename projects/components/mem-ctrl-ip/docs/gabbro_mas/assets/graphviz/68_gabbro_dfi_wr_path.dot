@@ -2,14 +2,14 @@
 // Drawn for the Genesys2 BOARD build (DFI_CDC_EN 0, dfi_clk = mc_clk,
 // gabbro_char_macro.sv:681-692): gaxi_fifo_sync FIFOs (write data 16, token
 // 16, mc_dfi_cdc.sv:346-380), static ODT through the one flop r_odt_on
-// (gabbro_core.sv:1525-1532). The gabbro_core default is in the note.
+// (gabbro_core.sv:1370-1377). The gabbro_core default is in the note.
 // gabbro only: the DFI write-data path. u_dfi_plane.u_cdc write-data and
 // staged-token FIFOs, u_dfi_plane.u_wr (mc_dfi_wr_serializer), the plane's gear
 // mask, then gabbro_core's two dfi_clk stages: the tphy_wrdata offset and the
-// static ODT (gabbro_core.sv:1500-1548).
+// static ODT (gabbro_core.sv:1345-1393).
 // Values checked in the working tree: DFI word 256 bits, mask 32 bits,
 // WD_DW 289; write-data FIFO 16 in both builds (need 9: CMD_DELAY_EFF 7 + 1 +
-// BURST_WORDS 1, gabbro_core.sv:1409-1411); token FIFO 2 x 16 = 32 on the
+// BURST_WORDS 1, gabbro_core.sv:1254-1256); token FIFO 2 x 16 = 32 on the
 // crossing build, 16 on the one-clock build (mc_dfi_cdc.sv); MAX_WRLAT 31
 // (r_age 32 bits), OWEDW 3; BURST_WORDS 1 (one DFI word per burst, so every
 // word carries last); gear_i 2 on the board = all 4 phases active;

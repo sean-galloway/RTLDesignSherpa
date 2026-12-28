@@ -22,7 +22,7 @@
 
 # Area, Timing and Board Results
 
-Every number in this chapter is from one build and one board pass of the single axi4-plane tree (working tree of 2026-12-27, not yet committed): the Genesys2 `build-scoria` bitstream at 100 MHz, then the eight granite profiles at transaction scale 4000 (`sku100axi1`). No number from an earlier scoria build is carried forward as current; the last pass of the old stack (`sku100hr`, 2026-12-06: the per-burst plane and the BANK_PICK pick core on the head-record CAM store, one CAM entry per DRAM burst, 16 entries per direction) appears only as the "old" column.
+The chapter is a dated record of three builds of the single axi4-plane tree on the Genesys2 at 100 MHz, each run through the eight granite profiles at transaction scale 4000: the first build (2026-12-27, `sku100axi1`), the build with three knob resets at pumice's values (2026-12-28, `sku100conv`), and the build with every scheduler setting at pumice's value (2026-12-28, `sku100align`), which is the current one. Each section says which build its numbers are from; the current reset values are those of the last section. No number from an earlier scoria build is carried forward as current; the last pass of the old stack (`sku100hr`, 2026-12-06: the per-burst plane and the BANK_PICK pick core on the head-record CAM store, one CAM entry per DRAM burst, 16 entries per direction) appears only as the "old" column.
 
 ## Block diagram
 
@@ -86,7 +86,7 @@ The falls are in two groups, and neither was root-caused:
 
 Read latency is counted from the AR handshake, and the record intake accepts an AR earlier than the per-burst plane did (the granite book's area and timing chapter measures this with unchanged cycle counts). That accounts for a latency rise with unchanged bandwidth. It does not account for the column-major cells, where the bandwidth fell as well. The scheduler settings scoria ran at reset on this build differed from pumice's build values in three `SCHED_KNOBS` fields; the next section measures them.
 
-The row-hit streak cap (`SCHED_FAIR_CFG`, reset on, cap 16) was checked in simulation on this tree with the board's `multigen` traffic shape: about 955 columns per 1,000 cycles, no fairness batch ended on the 1,023-cycle escape, and no record passed the 2,048-cycle age gate. Two top-suite cells (`multigen_row_major`, `multigen_incremental`) hold that.
+The row-hit streak cap (`SCHED_FAIR_CFG`, reset on, cap 16 on this build; 32 since 2026-12-28) was checked in simulation on this tree with the board's `multigen` traffic shape: about 955 columns per 1,000 cycles, no fairness batch ended on the 1,023-cycle escape, and no record passed the 2,048-cycle age gate. Two top-suite cells (`multigen_row_major`, `multigen_incremental`) hold that.
 
 Per-cell table: `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_axi1_old_vs_new_2026-12-27.csv`.
 
@@ -133,13 +133,71 @@ Four cells remain below the old stack, all multi-generator column-major:
 
 : Table 19.7: The four cells still below the old stack, and the effect of read priority on them
 
-`SCHED_KNOBS.bank_rd_prio` (pumice builds read priority at 1) lifts those four above the old stack in bandwidth but not in latency, and it lowers three `windows` mixed cells: `open_page/mixed_bl8` 4,305.3 to 3,622.6 MB/s, `close_page/mixed_bl8` 4,305.3 to 3,623.1, `defaults/mixed_bl8` 3,755.8 to 3,554.7. Its reset value stays 0, to rule. The read latency of the four cells (about 513 cycles against 127 to 180) is not root-caused.
+`SCHED_KNOBS.bank_rd_prio` (pumice builds read priority at 1) lifts those four above the old stack in bandwidth but not in latency, and it lowers three `windows` mixed cells: `open_page/mixed_bl8` 4,305.3 to 3,622.6 MB/s, `close_page/mixed_bl8` 4,305.3 to 3,623.1, `defaults/mixed_bl8` 3,755.8 to 3,554.7. Its reset value stayed 0 on this build; later on 2026-12-28 it became 1 with the rest of pumice's settings (the next section). The read latency of the four cells (about 513 cycles against 127 to 180) is not root-caused.
 
 Per-cell tables: `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_knobs_ab_2026-12-28.csv` (the register A/B) and `char_scoria_board_converged_old_vs_new_2026-12-28.csv` (the rebuilt bitstream).
+
+## Board results at pumice's full settings (2026-12-28)
+
+Later on 2026-12-28 the remaining scheduler settings were set to pumice's through the settings file `scoria_sched_cfg.svh` (the scheduler chapter): `SCHED_KNOBS.bank_rd_prio` reset 0 to 1, `SCHED_FAIR_CFG.streak_cap` reset 16 to 32, `FAST_REARM_SPAN` 0 to 1, and the `NUM_ENTRIES` default 8 to 16 (the board build already passed 16). The one value that still differs from pumice's is `RESTART_QUIESCE` 1. The bitstream was rebuilt (sha256 `153a3ac3908f8fa0...`) and the eight profiles run again at reset values (`sku100align`): 189 cells clean, 0 mismatched.
+
+| Measure | Three-knob build (`sku100conv`) | Aligned build (`sku100align`) |
+|---|---|---|
+| Routed worst setup slack | +0.678 ns | +0.595 ns |
+| Routed worst hold slack | +0.036 ns | +0.055 ns |
+| Routed total negative slack | 0 | 0 |
+
+: Table 19.8: Routed timing of the two 2026-12-28 scoria builds, 100 MHz
+
+| Block | Instance | LUT, 2026-12-27 | LUT, aligned | FF, 2026-12-27 | FF, aligned | RAMB36, aligned |
+|---|---|---|---|---|---|---|
+| Whole design | `scoria_char_top` | 66,672 | 67,161 | not recorded | 51,008 | 8 |
+| Controller | `u_ctrl` (`scoria_top_geared`) | 28,491 | 28,974 | 12,518 | 12,624 | 8 |
+| Core | `u_core` (`scoria_core`) | 28,018 | 28,193 | 11,507 | 11,613 | 8 |
+| axi4-plane | `u_axi_plane` (`mc_axi4_plane`) | 1,910 | 1,886 | 1,842 | 1,842 | 4 |
+| Storage-plane | `u_store` (`mc_store_cam`) | 18,924 | 18,942 | 5,270 | 5,270 | 4 |
+| Scheduler plane | `u_sched_plane` (`mc_scheduler_plane`) | 5,570 | 5,744 | 2,831 | 2,937 | 0 |
+
+: Table 19.9: Routed area by block, the 2026-12-27 build (Table 19.2) against the aligned build of 2026-12-28
+
+| Profile | Cells | Total MB/s, old stack | three-knob build | aligned | Read latency mean, old stack | three-knob build | aligned |
+|---|---|---|---|---|---|---|---|
+| `every` | 68 | 3,674.7 | 5,335.2 | 5,335.4 | 131.7 | 200.4 | 200.4 |
+| `windows` | 9 | 3,136.4 | 5,206.1 | 5,046.0 | 65.1 | 152.5 | 163.3 |
+| `concurrent` | 8 | 2,203.7 | 2,583.1 | 2,635.1 | 134.1 | 290.4 | 391.8 |
+| `multigen` | 8 | 2,135.8 | 2,534.3 | 2,623.5 | 110.5 | 308.0 | 323.7 |
+| `half_burst` | 12 | 1,294.5 | 1,844.2 | 1,844.1 | 119.7 | 71.3 | 72.0 |
+| `half_burst8` | 12 | 2,206.8 | 2,773.7 | 2,773.5 | 54.9 | 37.5 | 37.4 |
+| `half_gap` | 24 | 744.2 | 978.6 | 975.2 | 145.3 | 113.0 | 112.7 |
+| `half_threads` | 48 | 2,303.7 | 3,033.4 | 3,033.4 | 60.8 | 35.4 | 35.4 |
+| All | 189 | 2,557.0 | 3,571.9 | 3,569.9 | 105.8 | 134.9 | 140.4 |
+
+: Table 19.10: scoria board pass at reset values, old stack (`sku100hr`, 2026-12-06), the three-knob build (`sku100conv`) and the aligned build (`sku100align`), both 2026-12-28; total is write plus read, latency in cycles; 189 cells clean, 0 mismatched in each
+
+The mean of the worst read latency over all 189 cells is 156.5 cycles on the old stack, 171.7 on the three-knob build and 192.0 on the aligned build.
+
+Against the old stack, 105 cells are up by 2 percent or more in total bandwidth and none is down. Against the three-knob build, 4 cells are up and 3 are down; both groups are the effect of read priority, as the register A/B of Table 19.5 showed.
+
+| Cell | Total MB/s, old stack | three-knob build | aligned | Read latency mean, aligned |
+|---|---|---|---|---|
+| `multigen/defaults/col_major_bl8` | 1,614.8 | 1,391.9 | 1,741.1 | 475.3 |
+| `multigen/open_page/col_major_bl8` | 1,731.4 | 1,391.9 | 1,741.2 | 475.3 |
+| `concurrent/defaults/col_major_bl8` | 1,554.6 | 1,423.7 | 1,680.4 | 589.0 |
+| `concurrent/open_page/col_major_bl8` | 1,662.9 | 1,423.7 | 1,680.4 | 589.0 |
+| `windows/open_page/mixed_bl8` | 2,192.1 | 4,305.4 | 3,624.5 | 242.8 |
+| `windows/close_page/mixed_bl8` | 600.5 | 4,182.6 | 3,623.4 | 243.2 |
+| `windows/defaults/mixed_bl8` | 2,051.4 | 3,756.6 | 3,553.0 | 97.3 |
+
+: Table 19.11: The 4 cells that rose and the 3 that fell between the three-knob build and the aligned build
+
+The four multi-generator column-major cells of Table 19.7 are now above the old stack in bandwidth. Their read latency stays high, 475.3 and 589.0 cycles against 126.7 to 180.3 on the old stack, and is not root-caused. The three `windows` mixed cells are the cost of read priority at reset; all three remain above the old stack (their read latency on the three-knob build was 194.0, 194.0 and 92.1 cycles in the order of Table 19.11).
+
+Per-cell table: `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_aligned_old_vs_new_2026-12-28.csv`.
 
 ## Not measured
 
 - No ASAP7 area for this tree.
+- The read latency of the four multi-generator column-major cells is not root-caused.
 - No Ramulator2 model run for scoria on records.
 - 80 MHz was not built.
 - Formal: nothing run on this tree.

@@ -56,6 +56,8 @@ module gabbro_core
     import mc_common_pkg::*;
     import gabbro_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "gabbro_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = GABBRO_NUM_RANKS,
@@ -69,13 +71,13 @@ module gabbro_core
     parameter int DRAM_BEAT_WIDTH   = GABBRO_DRAM_BEAT_WIDTH,
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL           = GABBRO_DRAM_BL,
-    parameter int NUM_ENTRIES    = GABBRO_SEAM_N,
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
     // Scheduler pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, as granite.
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
-    parameter bit FAST_REARM_SPAN = GABBRO_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; gabbro's default 1 = the span rule, 0 = the idle-run rule)
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; gabbro's default 1 = the span rule, 0 = the idle-run rule)
     // DUAL_ISSUE (gabbro TASK-001; granite's MC-014 lane on DDR3): the pick
     // core's row lane -- a demand ACT / PRE to another bank in the same DFI
     // word as a column, on DFI_PHASE.row_phase. Runtime enable
@@ -83,7 +85,7 @@ module gabbro_core
     // column phases and one column command per DFI word (granite's gate; no
     // memtype term, gabbro is DDR3 only). 0 = single issue, bit-identical
     // to the pre-lane core. 1 = the FPGA SKU, as granite.
-    parameter bit DUAL_ISSUE     = 1'b1,
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     // Storage backend, as granite: 1 = mc_store_bank_fifo (BANK_PICK only),
     // 0 = archived 2026-12-27 (was mc_xddr2_entry_store + mc_bank_head_records);
     // an elaboration error.
@@ -112,13 +114,13 @@ module gabbro_core
     // aged set (it shares the main row select's rotor), and the aged flag is
     // the oldest-first tie-break, not a starvation signal that lifts the PRE
     // courtesy. Inert at HAS_AGE 0.
-    parameter bit LANE_AGED         = 1'b0,
-    parameter bit PRE_COURTESY_AGED = 1'b0,
+    parameter bit LANE_AGED         = CFG_LANE_AGED,
+    parameter bit PRE_COURTESY_AGED = CFG_PRE_COURTESY_AGED,
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1,
     // per-bank timer width: 5 covers the DDR3 T_* below (tRC 6, tWR 5 at 100 MHz); a CSR
     // value above 31 arms mc_bank_timers' out-of-range guard (never enforced short, ISSUE-010)
-    parameter int BANK_TW           = 5,
-    parameter bit BANK_EVT_REG      = 1'b1,
+    parameter int BANK_TW           = CFG_BANK_TW,
+    parameter bit BANK_EVT_REG      = CFG_BANK_EVT_REG,
     parameter bit STORE_MERGE_EN    = 1'b0, // the FPGA SKU value (granite)
     parameter bit NARROW_EN         = 1'b0, // the FPGA SKU value (granite)
     // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
@@ -854,7 +856,7 @@ module gabbro_core
     mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
         .ROW_WIDTH(ROW_WIDTH),
-        .RESTART_QUIESCE(1'b1)        // a runtime restart quiesces first (above)
+        .RESTART_QUIESCE(CFG_RESTART_QUIESCE) // a runtime restart quiesces first (above)
     ) u_init (
         .mc_clk             (aclk),
         .mc_rst_n           (aresetn),
@@ -987,18 +989,25 @@ module gabbro_core
         .NUM_ENTRIES   (NUM_ENTRIES),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_DELAY     (CMD_DELAY_EFF),
-        .FAST_RD_RELEASE(GABBRO_FAST_RD_RELEASE),
+        .FAST_RD_RELEASE(CFG_FAST_RD_RELEASE),
         .FAST_REARM_SPAN(FAST_REARM_SPAN),
-        .DIR_OWNS_ROWS (GABBRO_SCHED_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE (GABBRO_SCHED_DIR_HOLD_IDLE),
-        .HAS_RD_PRIO   (GABBRO_SCHED_RD_PRIO),
-        .RESTART_QUIESCE(1'b1),       // no demand while init_done is low; close every open bank
+        .DIR_OWNS_ROWS (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE (CFG_DIR_HOLD_IDLE),
+        .HAS_RD_PRIO   (CFG_HAS_RD_PRIO),
+        .RESTART_QUIESCE(CFG_RESTART_QUIESCE),       // no demand while init_done is low; close every open bank
         .HAS_ZQ        (1'b1),        // ZQCS from mc_xddr3_training_plane
         .HAS_INIT_SEQUENCER(1'b0),    // u_init / u_mode_reg above
         .HAS_MODE_REGISTER (1'b0),
         .HAS_REFRESH_CTRL  (1'b0),    // u_refresh above
         .MAINT_EXTRA_WIDTH(1),
-        .CLOSE_ON_DRAIN(1'b1),
+        .CLOSE_ON_DRAIN(CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED(CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED(CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_ROW_FIRE_STALE(CFG_BANK_ROW_FIRE_STALE),
+        .PP_OPEN_DRAIN_ARM(CFG_PP_OPEN_DRAIN_ARM),
+        .DIR_ADAPT     (CFG_DIR_ADAPT),
+        .DEMAND_PIPE   (CFG_DEMAND_PIPE),
+        .BANK_AP_SIBLING_HOLD(CFG_BANK_AP_SIBLING_HOLD),
         .DUAL_ISSUE    (DUAL_ISSUE),  // the row lane (mc_dfi_3p1_plane's second formatter)
         .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0),
@@ -1010,9 +1019,15 @@ module gabbro_core
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (granite MC-014)
-        // FAST_RD_RELEASE always on when built (GABBRO_FAST_RD_RELEASE)
-        .fast_rd_en_i       (1'b1),
-        .fast_rearm_span_i  (1'b1),           // selected whenever FAST_REARM_SPAN builds it
+        // the adaptive switch's thresholds (unread while CFG_DIR_ADAPT is 0)
+        .dir_adapt_en_i     (CFG_DIR_ADAPT),
+        .dir_wr_hi_i        (6'(CFG_DIR_WR_HI)),
+        .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
+        .dir_idle_i         (8'(CFG_DIR_IDLE)),
+        .dir_starve_i       (12'(CFG_DIR_STARVE)),
+        // FAST_RD_RELEASE always on when built (CFG_FAST_RD_RELEASE)
+        .fast_rd_en_i       (CFG_FAST_RD_RELEASE),
+        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN), // selected whenever FAST_REARM_SPAN builds it
         .memtype_i          (MEMTYPE),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

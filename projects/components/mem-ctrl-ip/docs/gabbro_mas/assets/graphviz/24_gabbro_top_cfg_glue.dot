@@ -4,7 +4,7 @@
 // Controller: gabbro only (granite's top has the same clamped floor and no phase clamp).
 // Build drawn: the Genesys2 board build. DFI_RATE 4 (PHMAX 3: the clamp passes every
 // value), RD_EN_CYC_TOP 1, PAGE_POLICY_BUILD_DEFAULT open page. Same in every build but
-// for those values (gabbro_top_geared.sv:604-651).
+// for those values (gabbro_top_geared.sv:606-653).
 // Classes: hwif_out fields (flops in u_csr) -> Interface (flopped); the three decodes are
 // always_comb -> Combinational; the core's config ports -> Interface (boundary bar).
 digraph gabbro_top_cfg_glue {

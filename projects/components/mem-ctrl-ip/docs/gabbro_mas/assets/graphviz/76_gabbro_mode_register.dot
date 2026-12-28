@@ -3,10 +3,10 @@
 // Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro, DFI_CDC_EN 0,
 // one controller clock). The block is on aclk only; the core default builds the same thing. This .dot is the source.
 // Values checked at HEAD ae51a748f: NUM_RANKS 1, MAX_MR_IDX 17, RKW 1; memtype DDR3
-// (gabbro_core.sv:389, 1067); mr_rank_i tied 0; the only writer is u_init's mr_seq_*
-// (gabbro_core.sv:1068-1071), indices 2, 3, 1, 0; the hot-update channel mr_req_* is
+// (gabbro_core.sv:396, 899); mr_rank_i tied 0; the only writer is u_init's mr_seq_*
+// (gabbro_core.sv:900-903), indices 2, 3, 1, 0; the hot-update channel mr_req_* is
 // driven to constant 0 inside the module and left open, mr_grant_i tied 0
-// (gabbro_core.sv:1072-1076); al_o, drv_strength_o, odt_o left open (1080-1082).
+// (gabbro_core.sv:904-908); al_o, drv_strength_o, odt_o left open (912-914).
 // Classes:
 //   r_mr_shadow: 1 x 17 x 16-bit register file -> Storage.
 //   w_cl, w_cwl, w_bl, w_wr, w_wrlvl_en (and w_al, w_drv, w_odt): always_comb / assign -> Combinational.

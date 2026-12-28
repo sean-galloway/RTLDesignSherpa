@@ -25,7 +25,7 @@ digraph andesite_top {
     axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING 0, NARROW_EN 0, AGG_DEPTH 0, HAS_BG 1\nintakes (page split into records, address map),\nwrite padder, read return FIFO (issue order)", peripheries=2, fillcolor="#D6E4F0", group=C];
 
     init [label="Init sequencer and mode register\nandesite_init_sequencer - u_init\nandesite_mode_register - u_mode_reg\n(inside the scheduler plane)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
-    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n8 records per direction (default),\none per page chunk; write data pool;\nexact head records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n16 records per direction (default),\none per page chunk; write data pool;\nexact head records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
     maint [label="Refresh control and ZQ control\nandesite_refresh_ctrl - u_refresh\nandesite_zq_ctrl - u_zq\n(inside the scheduler plane)", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; init; store; maint; }
     init -> store -> maint [style=invis, weight=10];

@@ -86,7 +86,30 @@ register), `NUM_ENTRIES` 8 against 16, `REC_FAIR_AGE`.
 Data: `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_knobs_ab_2026-12-28.csv`,
 `char_scoria_board_converged_old_vs_new_2026-12-28.csv`.
 
+## 2026-12-28, later: scoria at pumice's full settings
+
+The Micro Architect ruled that scoria and andesite take pumice's settings and
+gabbro granite's. scoria additionally got `bank_rd_prio` reset 1, streak cap
+reset 32, `FAST_REARM_SPAN` 1 and 16 records by default; every controller's
+scheduler settings now live in `<controller>_sched_cfg.svh`
+(`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds them
+comparable).
+
+Board `sku100align` (sha `153a3ac3908f8fa0`, WNS +0.595, WHS +0.055), 189
+cells clean: mean total 3,569.9 MB/s, read latency mean 140.4, worst-latency
+mean 192.0. Against the 2026-12-06 pass: 105 cells up 2 percent or more, 0
+down, so no cell is below the old stack in bandwidth. Against the three-knob
+build: 4 up (the multi-generator `col_major_bl8` cells, 1,391.9 to 1,741.2
+and 1,423.7 to 1,680.4), 3 down (`windows/*/mixed_bl8`, 4,305.4 to 3,624.5,
+4,182.6 to 3,623.4, 3,756.6 to 3,553.0): read priority, as the register A/B
+showed. `FAST_REARM_SPAN` and the streak cap at 32 moved nothing measurable.
+
+Data: `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_aligned_old_vs_new_2026-12-28.csv`.
+
+Still open: the read latency of the four multi-generator `col_major_bl8`
+cells (475.3 and 589.0 cycles against 126.7 to 180.3 on the old stack), and
+the three mixed cells read priority lowers.
+
 ## Next
 
-Root-cause the read latency of the four remaining cells in the scoria rig
-simulation; rule on `bank_rd_prio`; price `FAST_REARM_SPAN` on the board.
+Root-cause the read latency of the four cells in the scoria rig simulation.

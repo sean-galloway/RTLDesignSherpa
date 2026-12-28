@@ -6,7 +6,7 @@
 // This .dot is the source of the figure (no generator script is kept).
 // Parameters assumed (mc_scheduler_plane.sv:216-219 defaults, pumice_core passes none): NUM_BANKS 8,
 // HAS_POSTPONE 1, HAS_PULLIN 1, HAS_REFPB 1, HAS_DRAIN_BURST 1 -> g_refpb_on, g_post_on, g_pull_on,
-// g_grant_early_on, g_drain_on, g_rotor_on, g_idle_on. refi_reload_i is tied 0 in pumice_top (:557).
+// g_grant_early_on, g_drain_on, g_rotor_on, g_idle_on. refi_reload_i is tied 0 in pumice_top (:559).
 // REFpb is selected only when REF_CTRL.mode == 2 AND PHY_TIMING.memtype == LPDDR2 (mc_scheduler_plane.sv:585);
 // on the DDR2 board the rotor holds 0 and the kind stays REFab.
 // Classes (common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv):

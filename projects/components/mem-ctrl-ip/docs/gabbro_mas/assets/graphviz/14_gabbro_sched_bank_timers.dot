@@ -3,7 +3,7 @@
 // For gabbro only: ROW_WIDTH 15 (the other controller's differs), so one
 // figure per controller.
 // This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
-// Parameters assumed (gabbro_core.sv 64, 115-116, 1149-1154; gabbro_pkg.sv 33; mc_scheduler_plane.sv 957-965):
+// Parameters assumed (gabbro_core.sv 68, 122-123, 981-986; gabbro_pkg.sv 33; mc_scheduler_plane.sv 957-965):
 //   NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 15, BANK_LA 2, BANK_LA_AP 1, TW 5,
 //   EVT_REG 1 (so LD = 2, and each timer gets SET_LAG 1, ZF_REG 1);
 //   TW 5 < 8 builds g_ovf_guard.

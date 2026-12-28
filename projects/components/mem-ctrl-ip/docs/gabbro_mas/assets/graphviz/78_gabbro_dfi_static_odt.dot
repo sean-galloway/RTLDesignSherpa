@@ -1,11 +1,11 @@
 // gabbro only. This .dot is the source of the figure.
 // The static ODT stage in gabbro_core, behind u_dfi_plane
-// (gabbro_core.sv:1507-1533); Genesys2 BOARD build (DFI_CDC_EN 0,
-// dfi_clk = mc_clk): the g_odt_reg branch, one flop r_odt_on (:1525-1532).
+// (gabbro_core.sv:1352-1378); Genesys2 BOARD build (DFI_CDC_EN 0,
+// dfi_clk = mc_clk): the g_odt_reg branch, one flop r_odt_on (:1370-1377).
 // The gabbro_core default (DFI_CDC_EN 1) builds g_odt_sync instead, a
-// 3-flop cdc_synchronizer u_odt_sync (:1518-1524): in the note.
+// 3-flop cdc_synchronizer u_odt_sync (:1363-1369): in the note.
 // Values checked in the working tree: w_odt_on_src = odt_static_i &
-// init_done_o (:1517); dfi_odt_o = w_plane_dfi_odt | {4{w_odt_on}} (:1533,
+// init_done_o (:1362); dfi_odt_o = w_plane_dfi_odt | {4{w_odt_on}} (:1378,
 // DFI_CS_BUS_W 4 = 1 rank x 4 phases); the plane's ODT is the formatters'
 // constant 0 (mc_xddr3_dfi_cmd_formatter.sv:136).
 // Classes: AND, OR: assigns -> Combinational. r_odt_on: flop -> Registered.

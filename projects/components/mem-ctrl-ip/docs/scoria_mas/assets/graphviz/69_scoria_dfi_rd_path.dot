@@ -1,7 +1,7 @@
 // scoria: u_dfi_plane.u_rd (mc_dfi_rd_aligner.sv:109-183, 251-264, 358) and
 // the read-return FIFO (mc_dfi_cdc.sv:381-395). DFI_CDC_EN 0, SCORIA_G2
 // values: BL_WORDS 1, EN_CYC 1, MAX_OUTSTANDING 32 (RD_RET_DEPTH), read FIFO 4
-// (scoria_core.sv:1422-1423, 1456-1458). This .dot is the source.
+// (scoria_core.sv:1430-1431, 1464-1466). This .dot is the source.
 digraph scoria_dfi_rd_path {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.3, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",

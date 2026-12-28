@@ -151,20 +151,68 @@ Everything else is one shared copy in `common-ip/rtl/`.
 
 | Part | Block | granite instance | gabbro instance |
 |---|---|---|---|
-| axi4-plane | `mc_axi4_plane` | GC:488-508 | BC:582-602 |
-| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:615-635 | BC:707-727 |
-| Scheduler plane | `mc_scheduler_plane` | GC:797 | BC:1007 |
-| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` | GC:1078 | BC:1281 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1142, GC:1189 | BC:1414, BC:1461 |
-| Monitor plane | `mc_ocelus_plane` | GC:1219 | BC:1491 |
+| axi4-plane | `mc_axi4_plane` | GC:490-510 | BC:584-604 |
+| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:617-637 | BC:709-729 |
+| Scheduler plane | `mc_scheduler_plane` | GC:806 | BC:1016 |
+| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` | GC:1093 | BC:1296 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1157, GC:1204 | BC:1429, BC:1476 |
+| Monitor plane | `mc_ocelus_plane` | GC:1234 | BC:1506 |
 
 : Table 3.3: The shared blocks and where each member builds them
 
 Built with the per-bank FIFO store (`STORE_BACKEND` 1, the default of both
-cores: GC:63, BC:90), both cores refuse to elaborate with any pick core other
-than BANK_PICK (`g_bad_core`, GC:612-614, BC:703-706). Both cores build the
-axi4-plane with the read return ring (`RD_RETURN_RING` 1, GC:501, BC:595)
-and without the aggregation CAM (`AGG_DEPTH` 0, GC:504, BC:598).
+cores: GC:65, BC:92), both cores refuse to elaborate with any pick core other
+than BANK_PICK (`g_bad_core`, GC:614-616, BC:705-708). Both cores build the
+axi4-plane with the read return ring (`RD_RETURN_RING` 1, GC:503, BC:597)
+and without the aggregation CAM (`AGG_DEPTH` 0, GC:506, BC:600).
+
+## One settings file per member
+
+Since 2026-12-28 every member has one scheduler settings file, and the
+class has one rule for it.
+
+- **One file per controller.**
+  `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,
+  `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
+  and `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/includes/diorite_sched_cfg.svh`
+  each declare the same 29 `CFG_*` constants in the same order. The file
+  is included at the head of the parameter list of the member's core and
+  of its geared top (GC:32, BC:60). Parameter defaults and the
+  `mc_scheduler_plane` instantiation read `CFG_*`; the packages
+  `granite_pkg` and `gabbro_pkg` no longer hold the fast release, direction,
+  read-priority and sibling-hold values.
+- **granite is the class reference.** It has the most history of the
+  class. gabbro carries granite's values, and so does diorite's file.
+- **Drift only with a stated reason, in the file.** A value that differs
+  from granite's carries a `DRIFT` comment that names granite's value and
+  the reason. If a member must differ for a time, the difference is one
+  line in one file and is brought back the same way.
+- **A test holds it.**
+  `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` checks that
+  every file declares the same names, that every value differing from
+  the reference carries its reason, and that the register resets equal
+  the file (`SCHED_POLICY.dir_mode` and `SCHED_DIR_RP` on granite and
+  gabbro).
+
+The drift that remains in the class is one value:
+
+| Member | Setting | Member's value | granite's value | Reason stated in the file |
+|---|---|---|---|---|
+| gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:35`) |
+| diorite | none | | | No RTL yet; the file carries granite's values (`diorite_sched_cfg.svh:12`) |
+
+: Table 3.5: The scheduler settings that differ from the class reference, 2026-12-28
+
+One value was aligned on 2026-12-28. gabbro did not build the close-page
+sibling hold (`CFG_BANK_AP_SIBLING_HOLD`) and granite did; gabbro now
+builds it. On the gabbro board the mean total over 189 cells went from
+2,611.0 to 3,501.4 MB/s and the mean read latency from 122.3 to 71.9
+cycles, with 65 cells up by 2 percent or more and none down (Chapter 10).
+No granite value changed.
+
+The values themselves, per controller, are in the shared scheduler
+chapter, `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
+"Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
 
 ## Member status in one table
 
@@ -172,12 +220,12 @@ and without the aggregation CAM (`AGG_DEPTH` 0, GC:504, BC:598).
 |---|---|---|---|
 | DDR2 | granite | Board-proven, Nexys A7, 75 MHz and 100 MHz, 2026-12-26 | Chapter 9 |
 | LPDDR2 | granite | Simulated only | Chapter 9 |
-| DDR3 | gabbro | Board-proven, Genesys2, 100 MHz, 2026-12-26 | Chapter 10 |
+| DDR3 | gabbro | Board-proven, Genesys2, 100 MHz, 2026-12-28, with the single axi4-plane and the scheduler settings aligned to granite | Chapter 10 |
 | LPDDR3 | gabbro | Not built | Chapter 10 |
 | DDR4 | diorite | Planned | Chapter 11 |
 | LPDDR4 | diorite | Planned | Chapter 11 |
 
-: Table 3.4: Status of the class by technology at commit ae51a748f with the fixes of 2026-12-27 applied
+: Table 3.4: Status of the class by technology at commit ae51a748f with the fixes of 2026-12-27 and the scheduler settings files of 2026-12-28 applied
 
 Two rulings of the Micro Architect (2026-12-27) fix the order of the
 remaining work. DDR4 is not built in this class or in any other; each

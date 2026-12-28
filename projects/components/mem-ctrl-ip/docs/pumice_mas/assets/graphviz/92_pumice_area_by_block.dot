@@ -6,8 +6,8 @@
 // Numbers: report_utilization -hierarchical on the routed checkpoint, as recorded in
 //   ddr2-characterization/char_results/compare_three_way_2026-12-22.md section 5.1
 //   (the checkpoint is not committed). LUT only: per-block FF were not recorded.
-// Instance names: pumice_top_geared.sv:445, pumice_top.sv:347 and :484,
-//   pumice_core.sv:860 / :1006 / :1093 / :1380, mc_axi4_rec_plane.sv:447-957.
+// Instance names: pumice_top_geared.sv:447, pumice_top.sv:349 and :486,
+//   pumice_core.sv:862 / :1008 / :1095 / :1386, mc_axi4_rec_plane.sv:447-957.
 // Classes from the RTL:
 //   host AXI4 and register port: Interface. pumice_csr (field flops), scheduler plane,
 //   init plane, DFI plane, the intakes and read return (outputs leave through FIFOs),

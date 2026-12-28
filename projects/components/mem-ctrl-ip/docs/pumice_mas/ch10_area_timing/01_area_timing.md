@@ -321,8 +321,8 @@ made with the fixes of 2026-12-27.
   ISSUE-026 calls clock-crossing FIFOs, and the memories it quotes are a
   128 x 131 read return memory and a 32 x 144 write CAM memory. With the host
   width equal to the DFI word, `pumice_top_geared` builds no converter
-  (`pumice_top_geared.sv:258`), and its defaults are a 128-bit host and
-  `DFI_CDC_EN = 1` (`pumice_top_geared.sv:82`, `:101`). The command line of
+  (`pumice_top_geared.sv:260`), and its defaults are a 128-bit host and
+  `DFI_CDC_EN = 1` (`pumice_top_geared.sv:84`, `:103`). The command line of
   the run is not recorded (`asap7_area.py` takes the parameters as `-G`
   arguments), so which parameters were in fact applied is not known.
 - `<rig>/build-perf/fpga/reports/` holds the 2026-12-09 report set and no

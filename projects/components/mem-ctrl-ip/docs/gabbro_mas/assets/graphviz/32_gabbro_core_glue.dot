@@ -7,9 +7,9 @@
 // GABBRO_PERF_CNT 1, HAS_MON 0, RESTART_QUIESCE 1. CMD_DW 57.
 // Classes from the RTL (gabbro_core.sv):
 //   w_t_* mux, tCCD floor, burst geometry, w_dual_en, w_cmd_data, event taps: assign / always_comb -> Combinational.
-//   r_rd_infl / r_wr_infl (:999-1017): up/down counters -> Registered.
-//   static ODT stage (:1518-1533): one dfi_clk register, ORed into dfi_odt_o -> Registered.
-//   write-data offset stage r_wrdata_dly / r_wrmask_dly[3] (:1543-1562): delay line + tap mux -> Registered.
+//   r_rd_infl / r_wr_infl (:831-849): up/down counters -> Registered.
+//   static ODT stage (:1363-1378): one dfi_clk register, ORed into dfi_odt_o -> Registered.
+//   write-data offset stage r_wrdata_dly / r_wrmask_dly[3] (:1388-1407): delay line + tap mux -> Registered.
 //   mc_perf_counters, mc_age_perf_counters: counter banks -> Registered.
 //   mc_ocelus_plane at HAS_MON 0: pruned -> Optional.
 //   planes shown for context only: scheduler = pick, store = Storage, DFI plane = Registered, init = FSM.

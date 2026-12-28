@@ -24,15 +24,15 @@ scoria runs the DDR3 power-up sequence in two common blocks that sit in
 `scoria_core`, outside the scheduler plane:
 
 - `u_init`, a `mc_xddr3_init_sequencer`
-  (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:983-1020`). It owns
+  (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:985-1022`). It owns
   the RESET# and CKE pins, times the JEDEC waits and issues the mode-register
   sets and the ZQCL.
-- `u_mode_reg`, a `mc_xddr3_mode_register` (`scoria_core.sv:1022-1045`). It
+- `u_mode_reg`, a `mc_xddr3_mode_register` (`scoria_core.sv:1024-1047`). It
   keeps a copy (a shadow) of each mode register the sequencer writes and
   decodes CL, CWL, BL, write recovery and the write-leveling enable from it.
 
 The scheduler plane is built without its own init blocks
-(`HAS_INIT_SEQUENCER` 0, `HAS_MODE_REGISTER` 0, `scoria_core.sv:1117-1118`).
+(`HAS_INIT_SEQUENCER` 0, `HAS_MODE_REGISTER` 0, `scoria_core.sv:1119-1120`).
 
 ## Block diagram
 
@@ -73,11 +73,11 @@ tree of 2026-12-27.
 
 | Instance | Module | Parameter | Value in scoria | Source |
 |---|---|---|---|---|
-| `u_init` | `mc_xddr3_init_sequencer` | `NUM_BANKS` | the core's `NUM_BANKS`, default 8 | SC:984 |
-| | | `ROW_WIDTH` | the core's `ROW_WIDTH`, default 14 | SC:985 |
-| | | `RESTART_QUIESCE` | the core's `RESTART_QUIESCE`, default 1 | SC:154, SC:986 |
+| `u_init` | `mc_xddr3_init_sequencer` | `NUM_BANKS` | the core's `NUM_BANKS`, default 8 | SC:986 |
+| | | `ROW_WIDTH` | the core's `ROW_WIDTH`, default 14 | SC:987 |
+| | | `RESTART_QUIESCE` | the core's `RESTART_QUIESCE`, default 1 | SC:156, SC:988 |
 | | | `BKW` | derived, `$clog2(NUM_BANKS)` | IS:105 |
-| `u_mode_reg` | `mc_xddr3_mode_register` | `NUM_RANKS` | the core's `NUM_RANKS`, default 1 | SC:1023 |
+| `u_mode_reg` | `mc_xddr3_mode_register` | `NUM_RANKS` | the core's `NUM_RANKS`, default 1 | SC:1025 |
 | | | `MAX_MR_IDX` | 17, the module default | MR:38 |
 
 : Table 11.2: Instances and parameters of the init blocks
@@ -92,48 +92,48 @@ which resets to 0 (RDL:78-89). See "Runtime restart" below.
 
 | Port | Connection | Source |
 |---|---|---|
-| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:988-989 |
-| `memtype_i` | the core's `memtype_i`; from `PHY_TIMING.memtype`, 0 = DDR3, 1 = LPDDR3 | SC:990; ST:419; RDL:298 |
-| `dram_reset_n_o` | the core output `dfi_reset_n_o` | SC:991 |
-| `cke_o` | `w_cke`, replicated onto every rank and phase of `dfi_cke_o` | SC:992, SC:652 |
-| `t_init_wait_i`, `t_dll_wait_i` | `INIT_TIMING0` | SC:993-994; ST:620-621 |
-| `t_xpr_wait_i`, `t_zqinit_wait_i` | `INIT_TIMING2` | SC:995-996; ST:625-626 |
-| `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | `INIT_TIMING1` | SC:997-999; ST:622-624 |
-| `mr0_i` .. `mr3_i` | `MR0.VAL` .. `MR3.VAL` | SC:1000-1003; ST:627-630 |
-| `init_restart_i` | `CTRL.init_force_restart` | SC:1004; ST:631 |
-| `quiesce_done_i` | `w_quiesce_done`, computed in the core | SC:1005, SC:970-971 |
-| `restart_quiesce_en_i` | `CTRL.restart_quiesce_en` | SC:1006; ST:562 |
-| `dfi_init_start_o` | `w_init_start`, to the DFI plane's `init_start_i` | SC:1007, SC:1478 |
-| `dfi_init_complete_i` | `w_init_complete`, from the DFI plane's `init_complete_o` | SC:1008, SC:1479 |
-| `mr_seq_we_o`, `mr_seq_index_o`, `mr_seq_data_o` | the write port of `u_mode_reg` | SC:1009-1011, SC:1028-1030 |
-| `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | the scheduler plane's external-init port | SC:1012-1015, SC:1237-1240 |
-| `zqcl_req_o` | open | SC:1016 |
-| `zqcl_grant_i` | 0 | SC:1017 |
-| `init_busy_o` | open | SC:1018 |
-| `init_done_o` | the core output `init_done_o` | SC:1019 |
+| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:990-991 |
+| `memtype_i` | the core's `memtype_i`; from `PHY_TIMING.memtype`, 0 = DDR3, 1 = LPDDR3 | SC:992; ST:421; RDL:298 |
+| `dram_reset_n_o` | the core output `dfi_reset_n_o` | SC:993 |
+| `cke_o` | `w_cke`, replicated onto every rank and phase of `dfi_cke_o` | SC:994, SC:654 |
+| `t_init_wait_i`, `t_dll_wait_i` | `INIT_TIMING0` | SC:995-996; ST:622-623 |
+| `t_xpr_wait_i`, `t_zqinit_wait_i` | `INIT_TIMING2` | SC:997-998; ST:627-628 |
+| `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | `INIT_TIMING1` | SC:999-1001; ST:624-626 |
+| `mr0_i` .. `mr3_i` | `MR0.VAL` .. `MR3.VAL` | SC:1002-1005; ST:629-632 |
+| `init_restart_i` | `CTRL.init_force_restart` | SC:1006; ST:633 |
+| `quiesce_done_i` | `w_quiesce_done`, computed in the core | SC:1007, SC:972-973 |
+| `restart_quiesce_en_i` | `CTRL.restart_quiesce_en` | SC:1008; ST:564 |
+| `dfi_init_start_o` | `w_init_start`, to the DFI plane's `init_start_i` | SC:1009, SC:1486 |
+| `dfi_init_complete_i` | `w_init_complete`, from the DFI plane's `init_complete_o` | SC:1010, SC:1487 |
+| `mr_seq_we_o`, `mr_seq_index_o`, `mr_seq_data_o` | the write port of `u_mode_reg` | SC:1011-1013, SC:1030-1032 |
+| `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | the scheduler plane's external-init port | SC:1014-1017, SC:1245-1248 |
+| `zqcl_req_o` | open | SC:1018 |
+| `zqcl_grant_i` | 0 | SC:1019 |
+| `init_busy_o` | open | SC:1020 |
+| `init_done_o` | the core output `init_done_o` | SC:1021 |
 
 : Table 11.3: Ports of `u_init`
 
-`init_done_o` is used in six places: it enables `u_refresh` (SC:1071), it
-is the scheduler plane's `init_done_i` (SC:1236), it enables the training
-plane (SC:1379), it gates the static ODT (SC:1530), it is an Ocelus event
-(SC:1618), and `scoria_top` copies it to `STATUS.init_done` and to its own
-port (ST:301, ST:637).
+`init_done_o` is used in six places: it enables `u_refresh` (SC:1073), it
+is the scheduler plane's `init_done_i` (SC:1244), it enables the training
+plane (SC:1387), it gates the static ODT (SC:1538), it is an Ocelus event
+(SC:1626), and `scoria_top` copies it to `STATUS.init_done` and to its own
+port (ST:303, ST:639).
 
 ### `u_mode_reg`
 
 | Port | Connection | Source |
 |---|---|---|
-| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:1025-1026 |
-| `memtype_i` | the core's `memtype_i` | SC:1027 |
-| `mr_we_i`, `mr_index_i`, `mr_data_i` | `u_init`'s `mr_seq_*` | SC:1028-1030 |
-| `mr_rank_i` | 0 | SC:1031 |
-| `mr_req_o`, `mr_req_index_o`, `mr_req_data_o`, `mr_req_rank_o` | open | SC:1032, SC:1034-1036 |
-| `mr_grant_i` | 0 | SC:1033 |
-| `cl_o`, `cwl_o`, `bl_o` | core outputs; `scoria_top` copies them to `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | SC:1037-1039; ST:303-305 |
-| `wr_o` | core output `mr_wr_o`; to `WRLVL_STATUS1.mr_wr` | SC:1043; ST:319 |
-| `wrlvl_en_o` | `w_wrlvl_en`: to the training plane and, as `wrlvl_en_o`, to `WRLVL_STATUS1.wrlvl_en` | SC:1044, SC:651, SC:1392; ST:320 |
-| `al_o`, `drv_strength_o`, `odt_o` | open | SC:1040-1042 |
+| `mc_clk`, `mc_rst_n` | `aclk`, `aresetn` | SC:1027-1028 |
+| `memtype_i` | the core's `memtype_i` | SC:1029 |
+| `mr_we_i`, `mr_index_i`, `mr_data_i` | `u_init`'s `mr_seq_*` | SC:1030-1032 |
+| `mr_rank_i` | 0 | SC:1033 |
+| `mr_req_o`, `mr_req_index_o`, `mr_req_data_o`, `mr_req_rank_o` | open | SC:1034, SC:1036-1038 |
+| `mr_grant_i` | 0 | SC:1035 |
+| `cl_o`, `cwl_o`, `bl_o` | core outputs; `scoria_top` copies them to `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | SC:1039-1041; ST:305-307 |
+| `wr_o` | core output `mr_wr_o`; to `WRLVL_STATUS1.mr_wr` | SC:1045; ST:321 |
+| `wrlvl_en_o` | `w_wrlvl_en`: to the training plane and, as `wrlvl_en_o`, to `WRLVL_STATUS1.wrlvl_en` | SC:1046, SC:653, SC:1400; ST:322 |
+| `al_o`, `drv_strength_o`, `odt_o` | open | SC:1042-1044 |
 
 : Table 11.4: Ports of `u_mode_reg`
 
@@ -180,7 +180,7 @@ the value on the row field (IS:428-432): `init_cmd_bank_o` is the index and
 `init_cmd_row_o` is the 16-bit CSR value cut to `ROW_WIDTH` bits.
 
 The DDR3 sequence sends no precharge-all and no init refresh. The two CSR
-waits `t_rp_wait` and `t_rfc_wait` reach the sequencer (SC:998-999) and are
+waits `t_rp_wait` and `t_rfc_wait` reach the sequencer (SC:1000-1001) and are
 assigned to `W_RP` and `W_RFC` (IS:224, IS:227), but no state loads either
 one.
 
@@ -204,13 +204,13 @@ When the memory type is LPDDR3 both outputs read 1 at all times
 
 `scoria_core` puts RESET# on the DFI command interface as `dfi_reset_n_o`
 and CKE on `dfi_cke_o`. Both are `aclk` levels and are not retimed onto
-`dfi_clk` (SC:81-83, SC:652, SC:991).
+`dfi_clk` (SC:81-83, SC:654, SC:993).
 
 ### The DFI init handshake
 
 `dfi_init_start_o` is a flop that is 1 whenever the state is not `S_RESET`
-(IS:529). It goes to the DFI plane (SC:1478), which returns
-`init_complete_o` (SC:1479). Inside the DFI plane, `mc_dfi_cdc` holds each
+(IS:529). It goes to the DFI plane (SC:1486), which returns
+`init_complete_o` (SC:1487). Inside the DFI plane, `mc_dfi_cdc` holds each
 direction in a set-only flop: with `DFI_CDC_EN` 0 the flops are at
 CDC:397-405; with `DFI_CDC_EN` 1 each level crosses as an edge token into
 the same kind of set-only flop (CDC:250-279, CDC:281-310). Once
@@ -221,7 +221,7 @@ the same kind of set-only flop (CDC:250-279, CDC:281-310). Once
 The sequencer has no grant input. Its command is a combinational decode of
 the state (IS:395-517), valid for the one cycle of the command state. In
 `scoria_core` the four command signals go to the scheduler plane's
-external-init port (SC:1237-1240). With `HAS_INIT_SEQUENCER` 0 the plane
+external-init port (SC:1245-1248). With `HAS_INIT_SEQUENCER` 0 the plane
 passes them straight to the pick core (SP:761-767).
 
 scoria builds the BANK_PICK pick core, `mc_cmd_arb_bank`. While
@@ -231,11 +231,11 @@ treated as safe unless it is a PRE (AB:2055), and it fires when the pick
 core's command output is ready (AB:2082). Demand commands cannot fire while
 `init_done_i` is low (AB:1982). From there the command takes the same path
 as any other: the scheduler plane's command stream to `u_dfi_plane`
-(SC:1329-1336, SC:1469-1471).
+(SC:1337-1344, SC:1477-1479).
 
 ### The LPDDR3 sequence
 
-`PHY_TIMING.memtype` 1 selects LPDDR3 (ST:419). The sequencer then takes
+`PHY_TIMING.memtype` 1 selects LPDDR3 (ST:421). The sequencer then takes
 a different chain after `S_DFI_INIT` (IS:311, IS:377-381):
 
 | State | Command | Wait loaded | Shadow write | Source |
@@ -311,7 +311,7 @@ the field decode, the output flops.
 `r_mr_shadow` is `NUM_RANKS` x 17 registers of 16 bits, reset to 0
 (MR:74-82). A write lands when `mr_we_i` is high and the index is below 17
 (MR:84-86). In scoria the only writer is `u_init`, the rank is tied to 0
-(SC:1031), and there is no CSR write path into the shadow. The shadow
+(SC:1033), and there is no CSR write path into the shadow. The shadow
 therefore holds what the last init sequence wrote, not what the `MRn` CSRs
 hold now. MR0 is stored without the DLL-reset bit (IS:473).
 
@@ -322,26 +322,26 @@ flop one cycle behind the shadow (MR:254-274).
 
 | Output | DDR3 decode | LPDDR3 decode | Reset | Used by | Source |
 |---|---|---|---|---|---|
-| `cl_o` | `MR0[6:4]` + 4, + 8 when `MR0[2]` | read latency from the `MR2[3:0]` table | 0 | `TIMINGS_CL_CWL_WR.CL` | MR:161-195; ST:303 |
-| `cwl_o` | `MR2[5:3]` + 5 | write latency from the same table | 0 | `TIMINGS_CL_CWL_WR.CWL` | MR:200-206; ST:304 |
-| `bl_o` | 4 when `MR0[1:0]` = 10, else 8 | 4 when `MR1[2:0]` = 010, else 8 | 4 | `TIMINGS_CL_CWL_WR.bl_dec` | MR:137-154; ST:305 |
-| `wr_o` | table on `MR0[11:9]`: 16, 5, 6, 7, 8, 10, 12, 14 | 0 | 0 | `WRLVL_STATUS1.mr_wr` | MR:223-238; ST:319 |
-| `wrlvl_en_o` | `MR1[7]` | 0 | 0 | the training plane; `WRLVL_STATUS1.wrlvl_en` | MR:243; SC:1392; ST:320 |
-| `al_o`, `drv_strength_o`, `odt_o` | from `MR1` | 0 | 0 | open | MR:209-219, MR:248-249; SC:1040-1042 |
+| `cl_o` | `MR0[6:4]` + 4, + 8 when `MR0[2]` | read latency from the `MR2[3:0]` table | 0 | `TIMINGS_CL_CWL_WR.CL` | MR:161-195; ST:305 |
+| `cwl_o` | `MR2[5:3]` + 5 | write latency from the same table | 0 | `TIMINGS_CL_CWL_WR.CWL` | MR:200-206; ST:306 |
+| `bl_o` | 4 when `MR0[1:0]` = 10, else 8 | 4 when `MR1[2:0]` = 010, else 8 | 4 | `TIMINGS_CL_CWL_WR.bl_dec` | MR:137-154; ST:307 |
+| `wr_o` | table on `MR0[11:9]`: 16, 5, 6, 7, 8, 10, 12, 14 | 0 | 0 | `WRLVL_STATUS1.mr_wr` | MR:223-238; ST:321 |
+| `wrlvl_en_o` | `MR1[7]` | 0 | 0 | the training plane; `WRLVL_STATUS1.wrlvl_en` | MR:243; SC:1400; ST:322 |
+| `al_o`, `drv_strength_o`, `odt_o` | from `MR1` | 0 | 0 | open | MR:209-219, MR:248-249; SC:1042-1044 |
 
 : Table 11.9: Decoded outputs of `u_mode_reg`
 
 Only `wrlvl_en_o` drives logic. The other decoded fields are read-only
 status: in scoria the burst framing comes from `DFI_PHASE.bl` and
-`DFI_PHASE.gear_ratio` (SC:386-389, SC:547-556; ST:669-670), and the
-latencies come from `PHY_TIMING` (ST:665-666), not from the decoded mode
+`DFI_PHASE.gear_ratio` (SC:388-391, SC:549-558; ST:671-672), and the
+latencies come from `PHY_TIMING` (ST:667-668), not from the decoded mode
 registers. Software must keep the two in step.
 
 ### The hot-update channel
 
 The module has a request channel for a mode-register write during traffic
 (`mr_req_*`). Its flops only ever load 0 (MR:279-291), scoria leaves the
-outputs open and ties the grant to 0 (SC:1032-1036).
+outputs open and ties the grant to 0 (SC:1034-1038).
 
 ## Runtime restart
 
@@ -376,52 +376,52 @@ bank closed (SC:86-91; RDL:86-87).
    `S_D3_RSTN` (IS:318-328). The rest is the power-up sequence.
 
 The scheduler plane receives the enable as `r_rq_en`, which `scoria_core`
-samples on the same restart edge (SC:966-967, SC:1166), so a CSR write
+samples on the same restart edge (SC:968-969, SC:1174), so a CSR write
 during a restart cannot make the sequencer and the pick core disagree.
 
 ### The quiesce condition in `scoria_core`
 
-`w_quiesce_done` is built in the core's `g_rq` block (SC:948-971). The
+`w_quiesce_done` is built in the core's `g_rq` block (SC:950-973). The
 core chapter describes the block; the terms are:
 
 | Term | Meaning | Source |
 |---|---|---|
-| `!(|w_bank_row_active[0])` | no bank of rank 0 is open in the scheduler plane's image | SC:970 |
-| `r_rd_infl == 0` | every read the pick issued has returned its last word to the axi4-plane | SC:960-961 |
-| `r_wr_infl == 0` | every write the pick committed has handed its last data word to the DFI plane | SC:962-963 |
-| `r_cmd_infl == 0` | every command the pick accepted has been handed to the DFI plane | SC:964-965 |
+| `!(|w_bank_row_active[0])` | no bank of rank 0 is open in the scheduler plane's image | SC:972 |
+| `r_rd_infl == 0` | every read the pick issued has returned its last word to the axi4-plane | SC:962-963 |
+| `r_wr_infl == 0` | every write the pick committed has handed its last data word to the DFI plane | SC:964-965 |
+| `r_cmd_infl == 0` | every command the pick accepted has been handed to the DFI plane | SC:966-967 |
 
 : Table 11.10: Terms of the quiesce condition
 
 The fourth term covers the scheduler plane's command release line: a
 quiesce PRE clears the bank image when it is picked but reaches the DFI
-plane `CMD_DELAY` cycles later (SC:933-940). The condition ends at the
+plane `CMD_DELAY` cycles later (SC:935-942). The condition ends at the
 input of the DFI plane. The time a command takes from there to the pins is
 covered only by the `t_init_wait` that `S_DFI_INIT` runs before RESET#
-falls (SC:939-940).
+falls (SC:941-942).
 
 With `RESTART_QUIESCE` 0 the block is not built and `w_quiesce_done` is
-tied to 1 (SC:972-976).
+tied to 1 (SC:974-978).
 
 ## CSR fields that reach these blocks
 
 | Register.field | Reset | Reaches | Source |
 |---|---|---|---|
-| `CTRL.init_force_restart` | 0 | `u_init.init_restart_i`; the core's restart edge detect | RDL:48-51; ST:631; SC:966-967, SC:1004 |
-| `CTRL.restart_quiesce_en` | 0 | `u_init.restart_quiesce_en_i`; sampled into `r_rq_en` for the scheduler plane | RDL:78-89; ST:562; SC:967, SC:1006 |
-| `INIT_TIMING0`, `INIT_TIMING1`, `INIT_TIMING2` | Table 11.7 | `u_init` waits | ST:620-626 |
-| `MR0.VAL` .. `MR3.VAL` | Table 11.8 | `u_init` MRS values | ST:627-630 |
-| `PHY_TIMING.memtype` | 0 (DDR3) | `memtype_i` of both blocks | RDL:298; ST:419 |
-| `STATUS.init_done` (read-only) | - | from `init_done_o` | RDL:107-110; ST:301 |
-| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` (read-only) | - | from `u_mode_reg` | ST:303-305 |
-| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` (read-only) | - | from `u_mode_reg` | ST:319-320 |
+| `CTRL.init_force_restart` | 0 | `u_init.init_restart_i`; the core's restart edge detect | RDL:48-51; ST:633; SC:968-969, SC:1006 |
+| `CTRL.restart_quiesce_en` | 0 | `u_init.restart_quiesce_en_i`; sampled into `r_rq_en` for the scheduler plane | RDL:78-89; ST:564; SC:969, SC:1008 |
+| `INIT_TIMING0`, `INIT_TIMING1`, `INIT_TIMING2` | Table 11.7 | `u_init` waits | ST:622-628 |
+| `MR0.VAL` .. `MR3.VAL` | Table 11.8 | `u_init` MRS values | ST:629-632 |
+| `PHY_TIMING.memtype` | 0 (DDR3) | `memtype_i` of both blocks | RDL:298; ST:421 |
+| `STATUS.init_done` (read-only) | - | from `init_done_o` | RDL:107-110; ST:303 |
+| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` (read-only) | - | from `u_mode_reg` | ST:305-307 |
+| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` (read-only) | - | from `u_mode_reg` | ST:321-322 |
 
 : Table 11.11: CSR fields of the init blocks
 
 The scheduler plane also receives the init waits, the four mode-register
-values and `init_restart_i` on its own ports (SC:1219-1229). Its
+values and `init_restart_i` on its own ports (SC:1227-1237). Its
 `g_no_init` branch takes only the pass-through port (SP:761-770); the core
-comment calls those inputs unused in external-init mode (SC:1219).
+comment calls those inputs unused in external-init mode (SC:1227).
 
 ## Open questions
 
@@ -450,7 +450,7 @@ comment calls those inputs unused in external-init mode (SC:1219).
 6. **One CSR sets three windows.** `t_init_wait` cannot set the PHY-ready
    wait, the RESET#-low window and the CKE-low window apart, and on a
    quiescing restart it is also the only cover for the DFI plane's command
-   latency (SC:939-940). No RTL check enforces a floor.
+   latency (SC:941-942). No RTL check enforces a floor.
 7. **LPDDR3 in the integrated core is not confirmed.** The LPDDR3 chain
    exists (Table 11.6) and `PHY_TIMING.memtype` selects it. Its ZQ wait is
    `t_dll_wait`, not `t_zqinit_wait` (IS:378). The module comment says the
@@ -466,14 +466,14 @@ comment calls those inputs unused in external-init mode (SC:1219).
    `STATUS.init_error`, `STATUS.init_step_dbg` and `INIT_TUNING` are in the
    map (RDL:43-46, RDL:112-115, RDL:137-140, RDL:481-489) and `scoria_top`
    connects none of them; `init_busy_o` is open and the Ocelus init-state
-   input is tied to 0 (SC:1018, SC:1619). Software cannot see which init
+   input is tied to 0 (SC:1020, SC:1627). Software cannot see which init
    step is running.
 10. **The decoded mode-register fields do not drive the datapath.** A
     mismatch between `MR0`/`MR2` and `DFI_PHASE.bl` / `PHY_TIMING` is not
     detected by the RTL.
 11. **Stale comments in the common modules.** The sequencer header says
     scoria builds `RESTART_QUIESCE` 0 and leaves `cke_o` open
-    (IS:8, IS:11); scoria now passes 1 and connects it (SC:986, SC:992).
+    (IS:8, IS:11); scoria now passes 1 and connects it (SC:988, SC:994).
     The header's quiesce description names only the bank and read terms
     (IS:23-24). Other comments still describe DDR2 values (IS:132-143,
     IS:183-195, IS:216-221, IS:530). The mode-register header names the

@@ -1,9 +1,9 @@
 // scoria_core: every instance and the nets between them. scoria MAS, chapter "The Core".
 // This .dot is the source.
-// Classes from the RTL (scoria_core.sv): u_axi_plane :704-789 -> Registered; u_store :791-893 -> Storage;
-//   g_rq counters :948-976 -> Registered; u_init :983-1020 -> FSM; u_mode_reg :1022-1045 -> Storage (register file);
-//   u_refresh :1061-1094 -> Registered; u_sched_plane :1105-1368 -> pick; u_train_plane :1373-1412 -> FSM;
-//   u_dfi_plane :1441-1519 -> Registered; static ODT :1529-1546 and tphy_wrdata delay line :1552-1571 -> Registered.
+// Classes from the RTL (scoria_core.sv): u_axi_plane :706-791 -> Registered; u_store :793-895 -> Storage;
+//   g_rq counters :950-978 -> Registered; u_init :985-1022 -> FSM; u_mode_reg :1024-1047 -> Storage (register file);
+//   u_refresh :1063-1096 -> Registered; u_sched_plane :1107-1376 -> pick; u_train_plane :1381-1420 -> FSM;
+//   u_dfi_plane :1449-1527 -> Registered; static ODT :1537-1554 and tphy_wrdata delay line :1560-1579 -> Registered.
 digraph scoria_core {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];

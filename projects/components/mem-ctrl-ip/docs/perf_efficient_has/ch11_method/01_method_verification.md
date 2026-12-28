@@ -87,6 +87,9 @@ By that rule granite's 100 MHz build (+0.006 ns) is a measurement point and
 | Model | Ramulator2 model of granite used for MC-059 (2026-12-27) | no gabbro configuration: the overlay models DDR2 devices only | none |
 | Simulation, 2026-12-26 | top suite 49 passed, 5 skipped, 1 expected failure | top suite 39 passed; Genesys2 harness 8 passed; gate 24 passed | none |
 | Shared macro suite, 2026-12-26 | 70 passed, 6 expected failures | same suite | - |
+| Simulation, 2026-12-28, with the scheduler settings files | top suite 47 passed, 5 skipped, 1 expected failure; lint 0 errors | top suite 39 passed; lint 0 errors | none; its settings file is checked by the alignment test |
+| Shared macro suite, 2026-12-28 | 111 passed, 1 skipped, 6 expected failures, `test_mc_sched_cfg_alignment.py` among them | same suite | same suite |
+| Board, 2026-12-28 | none with the single axi4-plane | Genesys2, 100 MHz, 189 cells, 0 mismatched, `sku100align` (Chapter 10) | none |
 | Board | Nexys A7, 75 and 100 MHz, 285 cells each, 0 mismatched, 2026-12-26 | Genesys2, 100 MHz, 189 cells, 0 mismatched, 2026-12-26 | none |
 | Formal | end-of-updates pass not run since the pool age; no property covers the pool age | same; the restart property fails at its base case (ISSUE-015, open) | none |
 
@@ -103,8 +106,15 @@ With the single axi4-plane as well (Chapter 8), on 2026-12-27 from
 `make clean-all && make run-all-func-parallel`: granite's top suite 47
 passed, 5 skipped, 1 expected failure; gabbro's top suite 39 passed; the
 shared block-level suite 280 passed; the shared macro suite 81 passed, 1
-skipped, 6 expected failures. No build, board run or formal run with the
-fixes or with the single axi4-plane is on record in this book.
+skipped, 6 expected failures.
+
+With one scheduler settings file per member (Chapter 3), on 2026-12-28
+from clean: the rows of that date in Table 13.2. gabbro was then built
+and run on the board with the single axi4-plane and its settings aligned
+to granite's (Chapter 10, Tables 10.4 and 10.5). No granite build or
+board run with the fixes or with the single axi4-plane is on record in
+this book; no granite value changed on 2026-12-28. No formal run has been
+made on this tree for either member.
 
 ## What is not proven
 

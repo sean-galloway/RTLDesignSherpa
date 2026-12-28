@@ -24,7 +24,7 @@
 
 scoria builds the family's one axi4-plane, `mc_axi4_plane`, as
 `u_axi_plane` in `scoria_core`
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:704-789`). The
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706-791`). The
 module itself, its record interface and every block inside it are described
 once, for all controllers, in the shared chapter that follows this one,
 "`mc_axi4_plane`: The One axi4-plane". This chapter says only what scoria
@@ -38,24 +38,24 @@ passes to it and what scoria leaves unconnected.
 
 Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave
 port. The plane's record interface goes to the storage-plane,
-`mc_store_cam` (`u_store`, `:791-893`). The store presents head records to
+`mc_store_cam` (`u_store`, `:793-895`). The store presents head records to
 the scheduler plane; the scheduler plane drives the DFI plane; the DFI plane
 returns the read beats, in issue order, to the plane's return FIFO
-(`rd_dfi_ret_*`, `:744-748`).
+(`rd_dfi_ret_*`, `:746-750`).
 
 ## Parameters scoria passes
 
-The parameter list is at `:705-719`.
+The parameter list is at `:707-721`.
 
 | Parameter | Value | Why |
 |---|---|---|
 | `AXI_DATA_WIDTH` | `DW` = `DRAM_BEAT_WIDTH * DFI_RATE` | one AXI beat is one DFI word |
 | DRAM geometry | the core's `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH` | the address map |
-| `NUM_ENTRIES` | the core's `NUM_ENTRIES` (`CAM_N`), default 8, 16 on the board (`:715`) | the store's records per direction |
-| `REC_MAX_BURSTS` | the core's `REC_MAX_BURSTS`, 255 (`:716`) | the longest record, in DRAM bursts |
-| `RD_RET_DEPTH` | the core's `RD_RET_DEPTH`, 32 (`:717`) | return FIFO entries, one per DRAM burst |
-| `RD_RETURN_RING` | 0 (`:718`) | scoria builds the issue-order return FIFO. See the shared section "The read return with `RD_RETURN_RING = 0`" |
-| `NARROW_EN` | 0 (`:719`) | no narrow-transfer support; 1 stops elaboration (`:498-500`) |
+| `NUM_ENTRIES` | the core's `NUM_ENTRIES` (`CAM_N`), default 16 from `CFG_NUM_ENTRIES` in `scoria_sched_cfg.svh` (8 until 2026-12-28; the board point passes 16) (`:717`) | the store's records per direction |
+| `REC_MAX_BURSTS` | the core's `REC_MAX_BURSTS`, 255 (`:718`) | the longest record, in DRAM bursts |
+| `RD_RET_DEPTH` | the core's `RD_RET_DEPTH`, 32 (`:719`) | return FIFO entries, one per DRAM burst |
+| `RD_RETURN_RING` | 0 (`:720`) | scoria builds the issue-order return FIFO. See the shared section "The read return with `RD_RETURN_RING = 0`" |
+| `NARROW_EN` | 0 (`:721`) | no narrow-transfer support; 1 stops elaboration (`:500-502`) |
 | `AGG_DEPTH` | not named: the module default, 0 (`common-ip/rtl/macro/mc_axi4_plane.sv:79`) | no aggregation CAM |
 | `BG_WIDTH`, `HAS_BG` | not named: the module defaults, 1 and 0 (`mc_axi4_plane.sv:70-71`) | DDR3 has no bank groups |
 
@@ -65,17 +65,17 @@ The parameter list is at `:705-719`.
 
 | Port | Connection | Line |
 |---|---|---|
-| `bank_lsb_i`, hash enable, hash seed | the `ADDR_MAP` CSR fields | `:741-743` |
-| `rd_dfi_ret_*` | the DFI plane's read return | `:744-748` |
-| `ev_ring_full_o` | `w_ev_ring_full`, to the stall counters and the Ocelus plane. With the return FIFO this means "no free return FIFO entry" (`mc_axi4_plane.sv:711`) | `:749` |
-| `dbg_aw_slverr_o` | `w_ev_aw_ragged`: an AW was answered SLVERR | `:750` |
-| `dbg_ar_slverr_o` | open | `:751` |
-| `dbg_ret_orphan_o` | to the Ocelus plane | `:752` |
-| aggregation inputs | 0; aggregation outputs open | `:754-759` |
-| record interface | to `u_store`, see "The Core" | `:760-781` |
-| `rd_alloc_ticket_o`, `rd_iss_*` | open and 0: ring only | `:782-785` |
-| `agg_wr_live_i`, `agg_rd_live_i` | the store's live counts | `:786-787` |
-| `busy_o` | open | `:788` |
+| `bank_lsb_i`, hash enable, hash seed | the `ADDR_MAP` CSR fields | `:743-745` |
+| `rd_dfi_ret_*` | the DFI plane's read return | `:746-750` |
+| `ev_ring_full_o` | `w_ev_ring_full`, to the stall counters and the Ocelus plane. With the return FIFO this means "no free return FIFO entry" (`mc_axi4_plane.sv:711`) | `:751` |
+| `dbg_aw_slverr_o` | `w_ev_aw_ragged`: an AW was answered SLVERR | `:752` |
+| `dbg_ar_slverr_o` | open | `:753` |
+| `dbg_ret_orphan_o` | to the Ocelus plane | `:754` |
+| aggregation inputs | 0; aggregation outputs open | `:756-761` |
+| record interface | to `u_store`, see "The Core" | `:762-783` |
+| `rd_alloc_ticket_o`, `rd_iss_*` | open and 0: ring only | `:784-787` |
+| `agg_wr_live_i`, `agg_rd_live_i` | the store's live counts | `:788-789` |
+| `busy_o` | open | `:790` |
 
 : Table 6.2: mc_axi4_plane connections in scoria_core
 

@@ -40,8 +40,8 @@ ruling of the same day that the other IP would be taken one at a time.
 Chapters 9 and 10 say what the move means for each. This chapter
 describes the class idea with pumice's citations; scoria and andesite
 instantiate the same two modules
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:704`, `:791`;
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:466`, `:592`).
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706`, `:793`;
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`, `:594`).
 
 Two names are used with care below. The **record** is the unit the
 axi4-plane cuts a host burst into. Since 2026-12-27 every controller's
@@ -127,7 +127,7 @@ would be longer; it only sizes counters, because the intake cuts a longer
 transfer into more records and any legal AXI burst still works
 (`common-ip/rtl/macro/mc_store_cam.sv:58-65`;
 `common-ip/rtl/fub/mc_rec_page_split.sv:41-45`). pumice sets 255
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:65`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:67`).
 
 An AXI burst is at most 256 beats and may not cross 4 KB. On a 2 KB DDR2
 page that is at most three records per AR or AW on the row-major map
@@ -171,7 +171,7 @@ The store is `mc_store_cam`, one of the two storage-planes the family
 builds (`common-ip/rtl/macro/mc_store_cam.sv:8-13`). The intakes above it
 are in the axi4-plane, `mc_axi4_plane`, which pumice builds with the
 issue-order return FIFO (`RD_RETURN_RING` 0) and without the narrow pack
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:852-869`, `:939-960`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-871`, `:941-962`).
 Until 2026-12-27 the two halves were one module, `mc_axi4_rec_plane`; it is
 archived, and the store half was cut out of it unchanged
 (`mc_store_cam.sv:11-13`).
@@ -191,7 +191,7 @@ each bank, the oldest schedulable record (the head) and the one behind it
 An earlier pumice build did split each direction's CAM into one CAM per
 bank (`BANK_CAM_DEPTH`). The record store does not build that form, and
 pumice refuses the parameter
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:607-609`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:609-611`).
 
 ### Age
 
@@ -307,7 +307,7 @@ backlog threshold, idle evict;
 `research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1378-1390`). The
 depth is a build parameter with a stated range of 2 to 8 entries per
 direction, 0 meaning not built
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:70-74`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:72-76`).
 
 The aggregation CAM is in the tree and simulated. It is not part of the
 board results in this book: the core default is `AGG_DEPTH` 0, and
@@ -319,8 +319,8 @@ memory-controllers MC-044; Chapter 13 lists its state.
 Four features of the per-burst path were not carried into the record
 store or the single axi4-plane (`mc_axi4_plane.sv:50`), and pumice refuses
 to elaborate with any of them on
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:603-622`), as does
-scoria (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:485-504`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:605-624`), as does
+scoria (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:487-506`).
 scoria built narrow transfers, combining and snarf before 2026-12-27 and
 lost them with the move (Chapter 9). The
 pumice board build offers none of them: its top binds the pick core to

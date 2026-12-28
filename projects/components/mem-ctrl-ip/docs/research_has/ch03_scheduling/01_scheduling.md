@@ -78,7 +78,7 @@ On the record store the head records carry no lag. Each CAM reports what
 its next clock edge will do (one insert, one step or pop), and the records
 register the state after that edge (`mc_bank_head_records.sv:48-70`). The
 RTL calls this `HEAD_EXACT`; the record store always builds it
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:633`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:635`).
 
 The other form registers the records from the CAM flops alone, one cycle
 behind, and the pick core covers the lag with a pop shadow
@@ -95,7 +95,7 @@ built it two ways:
 - `mc_cmd_arb_frfcfs`, the per-entry core. It classifies and ranks every
   store entry each cycle. It was pumice's core until the record store and
   is retired for pumice
-  (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:95-99`, `:604-606`).
+  (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:97-101`, `:606-608`).
   No member of the class builds it since 2026-12-27; scoria's core
   refuses it, and andesite's wrapper keeps it only behind `REC_STORE` 0,
   which the core does not set (Chapters 9 and 10).
@@ -134,14 +134,17 @@ DFI plane.
 The plane is `mc_scheduler_plane`, shared by the family. pumice sets it to
 BANK_PICK on exact records with the record lock, the streak cap and the
 row lane
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1127-1176`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1129-1182`).
 scoria sets it the same way
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1105-1158`).
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1107-1165`).
 andesite sets it through its wrapper, without the row lane, and with one
 tCCD and one tRRD for every command pair because BANK_PICK has no view
 of DDR4 bank groups
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:347-351`,
-`:547-555`, `:605`; memory-controllers ISSUE-030, Chapter 10).
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:349-353`,
+`:552-576`, `:626`; memory-controllers ISSUE-030, Chapter 10).
+Each member takes these settings from its own scheduler settings file,
+with pumice's as the class reference (Chapter 3, "One settings file per
+member").
 
 ### Maintenance never preempts
 
@@ -317,13 +320,14 @@ other requests wait. The streak cap does
 Under the record lock a second trigger, a column backstop
 (`STREAK_COL_N`), bounds the wait whatever the record length. On the
 record store the cap is always built, on by default at 32
-(`SCHED_FAIR_CFG`, `pumice_csr.rdl:1094-1112`; `pumice_core.sv:1172`). The
+(`SCHED_FAIR_CFG`, `pumice_csr.rdl:1094-1112`; `pumice_core.sv:1178`). The
 batch also ends the record lock.
 
-scoria builds the same cap and resets it on at 16
+scoria builds the same cap and resets it on at 32 since 2026-12-28; it
+was 16 before
 (`research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1159-1161`). In
 simulation on the record-store tree of 2026-12-27, with the scoria
-board's multi-generator traffic and the cap on at 16, the core issues
+board's multi-generator traffic and the cap on at 16, the core issued
 about 955 columns per 1,000 cycles and no fairness batch ends on the
 1,023-cycle escape; two scoria top-suite cells hold that (Chapter 9;
 scoria MAS, chapter "Area, Timing and Board Results").

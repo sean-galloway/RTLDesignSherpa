@@ -37,7 +37,7 @@ The two pick cores are named in the common package (PK:136-137). The research
 class builds the per-entry core over its CAM store. The perf-efficient class
 builds **BANK_PICK** (`mc_cmd_arb_bank`): a pick over per-bank head records.
 With the per-bank FIFO store both members refuse any other core
-(GC:612-614, BC:703-706).
+(GC:614-616, BC:705-708).
 
 ## Block diagram
 
@@ -105,6 +105,15 @@ it holds an idle direction and whether reads take priority are set by build
 parameters and register fields, with the recommended values as the defaults;
 each member's scheduler chapter lists which is which.
 
+Since 2026-12-28 the build values of these settings are in one file per
+member: `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`
+and `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`.
+granite's file is the class reference, and gabbro's differs from it in
+one value, the restart quiesce (Chapter 3, "One settings file per
+member"). The values per controller are in the shared scheduler chapter,
+`docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
+"Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
+
 ## The row lane
 
 One command per cycle is the DRAM command bus's limit only at 1:1. With a
@@ -112,11 +121,11 @@ geared PHY the controller has several command phases per cycle, and a
 column on one phase leaves room for a row command to a different bank on
 another. The class uses that: beside the main pick, a small second pick
 (`mc_row_lane`) chooses one extra ACT or PRE for a bank the main command does
-not touch. Both members build it (`DUAL_ISSUE`, GC:74, BC:86). A register
-field, `SCHED_POLICY.dual_issue`, enables it at run time (GC:422-425,
-BC:515-518). The field resets to 1 on granite and to 0 on gabbro, where the
+not touch. Both members build it (`DUAL_ISSUE`, GC:76, BC:88). A register
+field, `SCHED_POLICY.dual_issue`, enables it at run time (GC:424-427,
+BC:517-520). The field resets to 1 on granite and to 0 on gabbro, where the
 host program sets it. On granite the lane runs only when the memory type is
-DDR2 (GC:423). The row lane never issues a column.
+DDR2 (GC:425). The row lane never issues a column.
 
 ## Page policy
 
@@ -128,6 +137,15 @@ whether closing early was right, and idle timers. A register field selects
 one of five settings (the build default, static open, static close, fixed
 open, hybrid); it resets to hybrid in both members. The modes and their
 fields are in each member's MAS.
+
+One rule of the close-page setting is a build option of the pick: the
+close-page sibling hold (`BANK_AP_SIBLING_HOLD`). When the entry behind
+the head in the same queue is to the same row, the pick holds the
+auto-precharge so that the sibling issues on the open row. Both members
+build it (GC:794, BC:1010): granite as before, gabbro since 2026-12-28,
+when its settings were aligned to granite's. On the gabbro board that one
+change took the mean total over 189 cells from 2,611.0 to 3,501.4 MB/s
+(Chapter 10).
 
 ## Refresh and maintenance
 

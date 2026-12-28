@@ -103,6 +103,8 @@ module scoria_core
     import scoria_pkg::*;
     import mc_common_pkg::*;   // Vivado: pkg export of the family symbols is not honored; import explicitly
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "scoria_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
@@ -118,9 +120,9 @@ module scoria_core
     // DFI phase packs DRAM_BEAT_WIDTH/DRAM_DEVICE_WIDTH device beats.
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL        = 8,        // burst length, JEDEC device beats (MR0)
-    parameter int NUM_ENTRIES    = 8,        // CAM records per direction
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,        // CAM records per direction
     parameter int REC_MAX_BURSTS = 255,      // longest record, in DRAM bursts (sizes counters)
-    parameter int REC_FAIR_AGE   = 2048,     // streak-cap age gate, cycles (power of 2; 1 = no gate; 0 = cap never triggers)
+    parameter int REC_FAIR_AGE   = CFG_REC_FAIR_AGE,     // streak-cap age gate, cycles (power of 2; 1 = no gate; 0 = cap never triggers)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,       // read bursts in flight (return FIFO), power of 2
     parameter int CMD_DELAY      = 0,        // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS
@@ -137,8 +139,8 @@ module scoria_core
     // since scoria TASK-012 (the SCHED_KNOBS_* CSRs; see the ports and the
     // knob table in the TASK-012 record).
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
-    parameter bit DUAL_ISSUE     = 1'b1,
-    parameter bit FAST_RD_RELEASE = 1'b1,
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
+    parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE,
     parameter bit RUNTIME_PICK_MODES = 1'b1,  // research: SCHED_POLICY pick knobs live
     parameter bit ROW_HIT_HELD      = 1'b1,   // FR-FCFS only: inert
     parameter bit HEAD_HIT_FIRST       = 1'b0,   // must be 0
@@ -151,7 +153,7 @@ module scoria_core
     // Runtime init restart quiesces (CTRL.restart_quiesce_en, reset 0):
     // builds the pick core's close-every-bank path, the init sequencer's
     // S_QUIESCE wait and the in-flight counters below. 0 = not built.
-    parameter bit RESTART_QUIESCE      = 1'b1,
+    parameter bit RESTART_QUIESCE      = CFG_RESTART_QUIESCE,
 
     // ---- AXI plane / store features (retired selectors, see above) ----
     parameter bit HAS_SNARF      = 1'b0,      // must be 0
@@ -514,12 +516,12 @@ module scoria_core
     localparam int  SCHED_CORE_EFF = mc_common_pkg::MC_SCHED_BANK_PICK;
     localparam bit  HR_EXACT   = 1'b1;
     localparam logic [MC_LU_N-1:0] HR_LOOKUP = MC_LU_N'(1) << MC_LU_ROW_HIT;
-    localparam bit  BP_DRAIN_CLOSE_ARMED = 1'b1;
-    localparam bit  BP_DIR_ADAPT       = 1'b1;
-    localparam logic [5:0]  BP_DIR_WR_HI  = 6'd0;
-    localparam logic [5:0]  BP_DIR_WR_LO  = 6'd4;
-    localparam logic [7:0]  BP_DIR_IDLE   = 8'd32;
-    localparam logic [11:0] BP_DIR_STARVE = 12'd128;
+    localparam bit  BP_DRAIN_CLOSE_ARMED = CFG_BANK_DRAIN_CLOSE_ARMED;
+    localparam bit  BP_DIR_ADAPT       = CFG_DIR_ADAPT;
+    localparam logic [5:0]  BP_DIR_WR_HI  = 6'(CFG_DIR_WR_HI);
+    localparam logic [5:0]  BP_DIR_WR_LO  = 6'(CFG_DIR_WR_LO);
+    localparam logic [7:0]  BP_DIR_IDLE   = 8'(CFG_DIR_IDLE);
+    localparam logic [11:0] BP_DIR_STARVE = 12'(CFG_DIR_STARVE);
     // a record's column step per DRAM burst, in mapper column units: one CAM
     // burst is BURST_WORDS DFI words
     localparam int  REC_COL_STRIDE = (BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH;
@@ -1118,18 +1120,18 @@ module scoria_core
         .HAS_MODE_REGISTER (1'b0),
         .HAS_REFRESH_CTRL  (1'b0),        // u_refresh above
         // The knob latch's reset values: scoria_csr's resets (SCHED_KNOBS /
-        // SCHED_FR_DIR / SCHED_BANK_DIR), i.e. scoria's build values before
-        // TASK-012. The CSRs take over at the first quiescent point.
-        .CLOSE_ON_DRAIN    (1'b1),
-        .BANK_AP_DRAIN_ARMED(1'b1),
-        .BANK_AP_SIBLING_HOLD(1'b1),
-        .BANK_ROW_FIRE_STALE(1'b1),
+        // SCHED_FR_DIR / SCHED_BANK_DIR), which equal scoria_sched_cfg.svh
+        // (CFG_*). The CSRs take over at the first quiescent point.
+        .CLOSE_ON_DRAIN    (CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED(CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_AP_SIBLING_HOLD(CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE(CFG_BANK_ROW_FIRE_STALE),
         .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
-        .HAS_RD_PRIO       (1'b1),        // built; SCHED_KNOBS.bank_rd_prio (reset 0) selects it
-        .DIR_OWNS_ROWS     (1'b0),
-        .DIR_HOLD_IDLE     (0),
+        .HAS_RD_PRIO       (CFG_HAS_RD_PRIO),        // built; SCHED_KNOBS.bank_rd_prio (reset CFG_RD_PRIO_EN) selects it
+        .DIR_OWNS_ROWS     (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE     (CFG_DIR_HOLD_IDLE),
         .DIR_ADAPT         (BP_DIR_ADAPT),
-        .DEMAND_PIPE       (1'b1),        // as pumice: the open-row demand veto one stage later
+        .DEMAND_PIPE       (CFG_DEMAND_PIPE),        // as pumice: the open-row demand veto one stage later
         .PREPICK_AP_LAST   (1'b0),
         .AP_NEXT_ROW_EARLY (1'b1),
         .AP_GUARD_SAME_ROW (1'b1),
@@ -1140,7 +1142,7 @@ module scoria_core
         .FR_ANRE_LANE      (1'b1),
         .FR_PRE_HOLD_HIT   (1'b1),
         .FR_FAST_CLASSIFY  (1'b1),        // TASK-010: the 100 MHz classify (cycle-identical)
-        .PP_OPEN_DRAIN_ARM (1'b1),
+        .PP_OPEN_DRAIN_ARM (CFG_PP_OPEN_DRAIN_ARM),
         .FR_AP_DRAIN_OPEN  (1'b0),
         .FR_WR_STARVE      (512),
         .FR_WR_BURST       (128),
@@ -1150,6 +1152,11 @@ module scoria_core
         .RESTART_QUIESCE   (RESTART_QUIESCE),
         .ROW_HIT_HELD      (ROW_HIT_HELD),   // FR-FCFS only: inert on BANK_PICK
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN   (CFG_FAST_REARM_SPAN),
+        .LANE_AGED         (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED (CFG_PRE_COURTESY_AGED),
+        .BANK_TW           (CFG_BANK_TW),
+        .BANK_EVT_REG      (CFG_BANK_EVT_REG),
         .DUAL_ISSUE        (DUAL_ISSUE),
         .SCHED_CORE        (SCHED_CORE_EFF),
         .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),   // FR-FCFS only: inert on BANK_PICK
@@ -1161,6 +1168,7 @@ module scoria_core
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),
+        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN),   // no scoria register for it
         .fast_rd_en_i       (fast_rd_en_i),
         .knobs_i            (w_knobs),
         .restart_quiesce_en_i(r_rq_en),

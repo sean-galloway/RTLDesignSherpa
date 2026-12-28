@@ -6,13 +6,13 @@
 // mc_dfi_cdc builds its g_sync branch (mc_dfi_cdc.sv:312-408): four
 // gaxi_fifo_sync clocked on ctl_clk, no pointer synchronizers, no init token
 // FIFOs. The gabbro_core / gabbro_top_geared default (DFI_CDC_EN 1,
-// gabbro_core.sv:93: the g_async branch, six gaxi_fifo_async) is in the note.
+// gabbro_core.sv:100: the g_async branch, six gaxi_fifo_async) is in the note.
 // Values checked in the working tree:
-//   command FIFO CMD_DEPTH 4 x 57 bits (gabbro_core.sv:130, 1412-1413);
-//   write-data FIFO WD_DEPTH 16 x 289 bits (gabbro_core.sv:132, 1409-1411);
+//   command FIFO CMD_DEPTH 4 x 57 bits (gabbro_core.sv:137, 1257-1258);
+//   write-data FIFO WD_DEPTH 16 x 289 bits (gabbro_core.sv:139, 1254-1256);
 //   staged-token FIFO WD_DEPTH 16 x 1 bit, pushed in the cycle the last word
 //     is accepted (mc_dfi_cdc.sv:346-380; no r_wtok_push flop in this branch);
-//   read FIFO RD_DEPTH 4 x 259 bits (gabbro_core.sv:134, 1407-1408);
+//   read FIFO RD_DEPTH 4 x 259 bits (gabbro_core.sv:141, 1252-1253);
 //   gaxi_fifo_sync REGISTERED 0 (its default): mux read, rd_data not flopped;
 //   CMD_FALLTHRU 1 (gabbro_pkg.sv:88): mc_dfi_cdc.sv:339-344;
 //   init levels: two sticky flops, mc_dfi_cdc.sv:397-405. On the board the

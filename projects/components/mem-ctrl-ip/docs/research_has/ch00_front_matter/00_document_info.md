@@ -114,8 +114,8 @@ records to the storage-plane and pads partial write bursts itself
 `mc_axi4_rec_plane` was cut in two: its intakes and read return are in the
 axi4-plane, built with the issue-order FIFO, and its store is the
 storage-plane `mc_store_cam`
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:852-869`,
-`:939-960`; `common-ip/rtl/macro/mc_store_cam.sv:8-13`). The pumice top
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-871`,
+`:941-962`; `common-ip/rtl/macro/mc_store_cam.sv:8-13`). The pumice top
 suite passed on this tree on 2026-12-27 (Chapter 12); no pumice build,
 board run or formal run has been made with it.
 
@@ -123,9 +123,9 @@ board run or formal run has been made with it.
 were moved to `mc_axi4_plane` with the issue-order FIFO and to
 `mc_store_cam`, with the BANK_PICK core, exact head records and the
 record lock, wired as pumice wires them (memory-controllers MC-060;
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:704`, `:791`,
-`:1105`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:466`,
-`:592`, `:708`). Neither builds the pooled per-burst CAM store, the
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706`, `:793`,
+`:1107`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`,
+`:594`, `:710`). Neither builds the pooled per-burst CAM store, the
 per-burst plane, the per-entry FR-FCFS core, combining or snarf any
 more, and scoria lost narrow transfers. scoria has a board pass of this
 tree (Genesys 2, 100 MHz, 189 cells, 0 mismatched; Chapter 9); andesite
@@ -142,12 +142,12 @@ drawn from. NA7 stands for `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2`.
   drives `cal_busy_o` from it. The plane's `cal_busy_o` (ZQ busy, or the DQ
   calibration's quiet window) goes only to the scheduler plane's
   maintenance-busy input (`common-ip/rtl/macro/mc_training_plane.sv:78-79`,
-  `:326-327`; `pumice_core.sv:762-764`, `:1359`, `:1419-1420`). The DQ
+  `:326-327`; `pumice_core.sv:764-766`, `:1365`, `:1425-1426`). The DQ
   calibration test reads the register field while a calibration runs
   (`research-ip/pumice-ddr2-lpddr2/dv/tbclasses/lpddr2_cal_checks.py:279-280`).
 - **The command-history scoreboard.** pumice's core builds the scheduler
   plane's scoreboard whenever the DV parameter `CMD_HISTORY_EN` is not 0
-  (`pumice_core.sv:321`, `:1135-1136`; default 0, so no board build has it).
+  (`pumice_core.sv:323`, `:1137-1138`; default 0, so no board build has it).
   The scoreboard also takes the row lane's ACT and PRE, so a PRE issued on
   the lane counts as the close of its bank
   (`common-ip/rtl/macro/mc_scheduler_plane.sv:1972-1998`).
@@ -162,14 +162,14 @@ drawn from. NA7 stands for `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2`.
 - **The aging flag of a record.** In both record CAMs the flag
   `age_exceed` holds from the cycle the record's age passes the threshold
   until the record leaves. The age is a difference of `AGE_WIDTH`-bit
-  counters (16 bits on pumice, `pumice_core.sv:318`) and wraps every 65,536
+  counters (16 bits on pumice, `pumice_core.sv:320`) and wraps every 65,536
   cycles; the flag does not follow the wrap
   (`common-ip/rtl/fub/mc_rec_wr_cam.sv:731-734`,
   `common-ip/rtl/fub/mc_rec_rd_cam.sv:592-595`; test
   `test_mc_rec_rd_cam_age_wrap`).
 - **The tRTW floor.** pumice's top raises the programmed tRTW to the read
   window less the write latency, computed as a 9-bit sum and clamped to 0
-  to 255 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:418-433`;
+  to 255 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:420-435`;
   test `test_pumice_top_rtw_floor`).
 - **The false-path list of the pumice board constraints.** It names
   `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` and `AGG`, and no

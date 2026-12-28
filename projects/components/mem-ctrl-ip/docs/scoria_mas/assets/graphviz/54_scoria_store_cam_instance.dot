@@ -1,6 +1,6 @@
 // mc_store_cam as scoria builds it: the instance between its three neighbours. scoria MAS.
 // This .dot is the source. Internals: shared_mas/ch_store_cam/01_store_cam.md.
-// Classes from the RTL (scoria_core.sv :791-893): u_store -> Storage; the neighbours are drawn as interfaces
+// Classes from the RTL (scoria_core.sv :793-895): u_store -> Storage; the neighbours are drawn as interfaces
 //   of this figure (dashed where the crossing is combinational).
 digraph scoria_store_cam_instance {
     rankdir=TB;
@@ -11,7 +11,7 @@ digraph scoria_store_cam_instance {
            labelloc=t, labeljust=c, fontsize=12];
     axi   [label="axi4-plane: mc_axi4_plane - u_axi_plane\nRD_RETURN_RING 0 (issue-order return FIFO), NARROW_EN 0\nrecords and padded W beats out (comb); B and return entries in",
            style="rounded,filled,dashed", fillcolor="#E2EFDA", width=9];
-    store [label="\nStorage-plane: mc_store_cam - u_store\nrecord registers, write record CAM, read record CAM,\nwrite and read head records\n8 records per direction, 8 write-data slots (core defaults; 16 on the board)\nFAIR_OLD_AGE 2048, row-hit lookup lane, BANK_CNT 1, ISS_FROM_BANK 1\n(internals: the shared chapter on mc_store_cam)",
+    store [label="\nStorage-plane: mc_store_cam - u_store\nrecord registers, write record CAM, read record CAM,\nwrite and read head records\n16 records per direction, 16 write-data slots (core defaults)\nFAIR_OLD_AGE 2048, row-hit lookup lane, BANK_CNT 1, ISS_FROM_BANK 1\n(internals: the shared chapter on mc_store_cam)",
            shape=cylinder, fillcolor="#E8DFF5", width=9];
     sched [label="Scheduler plane: mc_scheduler_plane - u_sched_plane\nBANK_PICK with the record lock\nhead records in (flops); commit and issue out (comb)",
            style="rounded,filled", fillcolor="#E2EFDA", group=S];

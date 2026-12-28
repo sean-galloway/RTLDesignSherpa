@@ -5,7 +5,7 @@
 // Source lines (HEAD ae51a748f): build-gabbro/Makefile:22-24, :42-49;
 //   fpga/tcl/create_project.tcl:12-13, :43-55, :67-81; gabbro_char_top.sv:58-73, :112-153, :476-491;
 //   gabbro_char_harness.sv:76-100, :521-540, :594; gabbro_char_macro.sv:75-95, :623, :668-692;
-//   gabbro_top_geared.sv:585-602, :656-703; fpga/constraints/timing.xdc:19-53.
+//   gabbro_top_geared.sv:587-604, :658-705; fpga/constraints/timing.xdc:19-53.
 // Classes from the RTL:
 //   make variables, constraints: build inputs -> note.
 //   create_project.tcl: turns the environment into two generics, no state -> logic (comb).

@@ -1,7 +1,7 @@
 // scoria MAS: u_mode_reg (mc_xddr3_mode_register), the mode-register shadow and its
-// field decode, as scoria_core builds it (scoria_core.sv:1022-1045). This .dot is the source.
+// field decode, as scoria_core builds it (scoria_core.sv:1024-1047). This .dot is the source.
 // Values: NUM_RANKS from the core (default 1), MAX_MR_IDX 17 (module default); mr_rank_i tied 0;
-// the only writer is u_init's mr_seq_* (scoria_core.sv:1028-1031); mr_req_* open, mr_grant_i 0 (:1032-1036);
+// the only writer is u_init's mr_seq_* (scoria_core.sv:1030-1033); mr_req_* open, mr_grant_i 0 (:1032-1036);
 // al_o, drv_strength_o, odt_o open (:1040-1042). memtype is a CSR (PHY_TIMING.memtype).
 // Classes:
 //   r_mr_shadow: 1 x 17 x 16-bit register file -> Storage.

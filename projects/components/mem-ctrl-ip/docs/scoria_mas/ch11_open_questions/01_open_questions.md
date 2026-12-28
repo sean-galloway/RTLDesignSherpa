@@ -26,7 +26,8 @@ This chapter collects what the book could not settle from the RTL, what the
 RTL does that looks unintended, and what is stale beside the code. Each item
 names the chapter that holds the detail. Nothing here was simulated unless
 the item says so; every item is from reading the working tree of
-2026-12-27. Paths are relative to `projects/components/mem-ctrl-ip/`.
+2026-12-27, with the scheduler settings and the citations rechecked
+against the tree of 2026-12-28. Paths are relative to `projects/components/mem-ctrl-ip/`.
 
 ## What this build does not do
 
@@ -38,7 +39,7 @@ the item says so; every item is from reading the working tree of
 | R in global AR order | not kept; R interleaves across ids, AR order within an id | "Overview" |
 | Performance-counter block | not built | "The Ocelus plane as scoria connects it" |
 | Burst chop (BC4) | not built; `SCHED_FAIR_CFG.bc4_otf` only turns the streak cap off | "The scheduler plane as scoria builds it" |
-| Board results | measured 2026-12-27; 33 of 189 cells fell 2 percent or more against the 2026-12-06 pass (column-major under `defaults` / `open_page`, single-burst cells under `close_page`), not root-caused | "Area, Timing and Board Results" |
+| Board results | measured 2026-12-27 and 2026-12-28. On the first build 33 of 189 cells fell 2 percent or more against the 2026-12-06 pass. With every scheduler setting at pumice's value (2026-12-28) 105 cells are up and none is down. Still open: the read latency of four multi-generator column-major cells (475.3 and 589.0 cycles against 126.7 to 180.3), not root-caused; and read priority at reset lowers three `windows` mixed cells against the build without it | "Area, Timing and Board Results" |
 
 : Table 20.1: What the single-plane build does not do
 
@@ -56,8 +57,8 @@ the item says so; every item is from reading the working tree of
 ## Settings that are wired and have no effect
 
 5. `FR_FAST_CLASSIFY` = 1 and `DEMAND_PIPE` = 1 are passed to the scheduler
-   plane (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1142`,
-   `:1132`) and change nothing on BANK_PICK.
+   plane (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1144`,
+   `:1134`) and change nothing on BANK_PICK.
 6. `SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`,
    `access_pref`, `qos_en` and `SCHED_WR_WM.wr_high_wm`, `wr_low_wm` are
    wired through `scoria_top` and the core and are unread on BANK_PICK.
@@ -123,7 +124,7 @@ Each of these is described, with its citations, in the chapter named.
     `dfi_clk` without a synchronizer; `dfi_cke_o` and `dfi_reset_n_o` are
     `aclk` levels on the DFI bus. With `DFI_CDC_EN` 0, the board's setting,
     the two clocks are one. ("The DFI 3.1 plane")
-24. **`w_sub_phase_stride`** truncates to 0 (`scoria_core.sv:555`);
+24. **`w_sub_phase_stride`** truncates to 0 (`scoria_core.sv:557`);
     harmless while `N_SUBCMD` is 1. ("The DFI 3.1 plane")
 25. **Rank 0 only.** The row image to the store, `w_quiesce_done` and the
     data-phase chip selects use rank 0 or constants. ("The Core")
@@ -137,10 +138,21 @@ Each of these is described, with its citations, in the chapter named.
 
 28. `scoria_top` does not expose `REC_MAX_BURSTS` or `REC_FAIR_AGE`.
 29. The adaptive read / write switch has no CSR field; its thresholds are
-    constants in the core.
+    constants in the core, set in `scoria_sched_cfg.svh`. The fast re-arm
+    span select (`fast_rearm_span_i`) is tied to a constant in the same way.
 30. `ID.n_phases` and `ID.memtype` are constants in the `.rdl`.
 31. The init step cannot be observed: `init_busy_o` is open, the Ocelus
     init-state input is 0 and `STATUS.init_step_dbg` reads 0.
+
+## Found on 2026-12-28
+
+33. **Read priority after reset.** `SCHED_KNOBS.bank_rd_prio` resets to 1,
+    but the knob latch resets its read-priority enable `r_rp_en` to 0
+    whatever the build, so read priority is off until the latch first
+    takes the CSR values, after 512 quiet cycles. Read from the code, not
+    simulated. ("The scheduler plane as scoria builds it")
+34. `CFG_DEMAND_PIPE` is 1 in the settings file, as on pumice, and is one
+    of the two settings of item 5 that change nothing on BANK_PICK.
 
 ## Event names that changed meaning
 
@@ -153,7 +165,7 @@ Each of these is described, with its citations, in the chapter named.
 These describe the controller before the single-plane build, or another
 controller. None changes behaviour.
 
-- `scoria_top_geared.sv:25-29`, `:95`, `:241`; the header of
+- `scoria_top_geared.sv:25-29`, `:97`, `:243`; the header of
   `rtl/filelists/top/scoria_top_geared.f` names another controller's top.
 - `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/rtl/scoria_char_macro.sv:12-15`,
   `:23-24`, and that area's `README.md`.

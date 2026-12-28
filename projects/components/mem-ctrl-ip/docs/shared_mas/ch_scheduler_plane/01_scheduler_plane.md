@@ -88,12 +88,33 @@ The pick core never sees the storage-plane's entries. It sees, per bank and per 
 
 ## Which controller sets what
 
-Values are the ones each core resolves to at its defaults. granite: `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:759-797`; gabbro: `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:975-1007`; pumice: `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1127-1177`; scoria: `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1105-1159`; andesite: `research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:540-589`, instantiated with `REC_STORE` 1 at `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:723`. "def" means the parameter is not passed and the plane's default applies.
+Values are the ones each core resolves to at its defaults. The policy settings are not written in the cores: each controller has one settings file, `<controller>_sched_cfg.svh` in its `rtl/includes/`, included at the head of its core's parameter list (andesite also includes it in `andesite_scheduler_plane`). Every file declares the same `CFG_*` names in the same order, so `diff pumice_sched_cfg.svh scoria_sched_cfg.svh` shows the drift between two controllers and nothing else.
+
+| Class | Reference file | Files compared against it |
+|---|---|---|
+| Research | `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh` | `scoria_sched_cfg.svh`, `andesite_sched_cfg.svh` |
+| Perf-efficient | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh` | `gabbro_sched_cfg.svh`, `diorite_sched_cfg.svh` (diorite has no RTL; the file is granite's) |
+
+: Table SP.2a: The scheduler settings files
+
+A value that differs from its class reference must carry a `DRIFT` comment that quotes the reference value and gives the reason; a value that is a register reset must equal the reset in the generated register map. `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds both rules. Drift declared on 2026-12-28, after scoria and andesite were set to pumice's values and gabbro to granite's:
+
+| Controller | Setting | Value (reference) | Reason given |
+|---|---|---|---|
+| scoria | `CFG_RESTART_QUIESCE` | 1 (0) | a DDR3 restart drops RESET#: the banks must be closed first |
+| andesite | `CFG_DUAL_ISSUE` | 0 (1) | `mc_dfi_4p0_plane` has no row lane |
+| gabbro | `CFG_RESTART_QUIESCE` | 1 (0) | a DDR3 restart drops RESET#: the banks must be closed first |
+
+: Table SP.2b: Declared drift from the class reference
+
+The alignment was measured on the Genesys2 at 100 MHz, 189 cells clean on each build. scoria: mean total 2,557.0 MB/s on the 2026-12-06 stack, 3,569.9 aligned, read latency mean 105.8 to 140.4 cycles, 105 cells up by 2 percent or more and none down. gabbro, sibling hold on: 2,611.0 to 3,501.4 MB/s, read latency mean 122.3 to 71.9 cycles, 65 cells up and none down (`every/close_page/row_major_bl8` 597.3 to 6,100.1 MB/s). andesite has no board and no model; its values are pumice's, unmeasured. The controller books carry the per-profile tables.
+
+Table SP.2 below gives the resolved plane parameters, including the ones that are structure and not policy (the store kind, the init and refresh blocks). "def" marks a value equal to the plane's default. The plane is instantiated in `granite_core.sv`, `gabbro_core.sv`, `pumice_core.sv`, `scoria_core.sv` (each `u_sched_plane`) and in `andesite_scheduler_plane.sv` (`u_core`, with `REC_STORE` 1 from `andesite_core.sv`).
 
 | Parameter | Plane default | granite | gabbro | pumice | scoria | andesite |
 |---|---|---|---|---|---|---|
 | `SCHED_CORE` | BANK_PICK | BANK_PICK | BANK_PICK | BANK_PICK | BANK_PICK | BANK_PICK |
-| `NUM_ENTRIES` | 8 | 16 | 16 | 16 | 8 | 8 |
+| `NUM_ENTRIES` | 8 | 16 | 16 | 16 | 16 | 16 |
 | `NUM_BG` | 1 | def | def | def | def | 4 |
 | `HEAD_EXACT` | 0 | def | def | 1 | 1 | 1 |
 | `REC_LOCK` | 0 | def | def | 1 | 1 | 1 |
@@ -105,18 +126,18 @@ Values are the ones each core resolves to at its defaults. granite: `perf-effici
 | `PRE_COURTESY_AGED` | 1 | 0 | 0 | def | def | def |
 | `DIR_OWNS_ROWS` | 0 | 1 | 1 | 0 | 0 | def |
 | `DIR_HOLD_IDLE` | 0 | 8 | 8 | 0 | 0 | def |
-| `HAS_RD_PRIO` | 0 | 1 | 1 | 1 | 1 | def |
-| `DIR_ADAPT` | 0 | def | def | 1 | 1 | def |
+| `HAS_RD_PRIO` | 0 | 1 | 1 | 1 | 1 | 1 |
+| `DIR_ADAPT` | 0 | def | def | 1 | 1 | 1 |
 | `CLOSE_ON_DRAIN` | 1 | 1 | 1 | 1 | 1 | def |
 | `BANK_AP_DRAIN_ARMED` | 0 | def | def | 1 | 1 | 1 |
 | `BANK_DRAIN_CLOSE_ARMED` | 0 | def | def | 1 | 1 | 1 |
-| `BANK_AP_SIBLING_HOLD` | 0 | 1 | def | 1 | 1 | 1 |
+| `BANK_AP_SIBLING_HOLD` | 0 | 1 | 1 | 1 | 1 | 1 |
 | `BANK_ROW_FIRE_STALE` | 0 | def | def | 1 | 1 | 1 |
-| `PP_OPEN_DRAIN_ARM` | 0 | def | def | 1 | 1 | def |
+| `PP_OPEN_DRAIN_ARM` | 0 | def | def | 1 | 1 | 1 |
 | `RUNTIME_POLICY_KNOBS` | 0 | def | def | def | 1 | def |
 | `RESTART_QUIESCE` | 0 | def | 1 | 0 | 1 | def |
-| `FAST_RD_RELEASE` | 0 | 1 | 1 | 1 | 1 | def |
-| `FAST_REARM_SPAN` | 0 | 1 | 1 | 1 | def | def |
+| `FAST_RD_RELEASE` | 0 | 1 | 1 | 1 | 1 | 1 |
+| `FAST_REARM_SPAN` | 0 | 1 | 1 | 1 | 1 | 1 |
 | `CMD_DELAY` | 6 | 5 + 2 x burst words when the core's `CMD_DELAY` is 0 | same rule | same rule | same rule | from the core |
 | `BANK_TW` | 8 | 5 | 5 | def | def | def |
 | `BANK_EVT_REG` | 1 with BANK_PICK | 1 | 1 | def | def | def |

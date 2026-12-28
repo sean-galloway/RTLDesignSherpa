@@ -56,7 +56,7 @@ which is a level: the init sequencer restarts on its rising edge (Table 15.3).
 ## About this chapter
 
 Every statement is read from the RTL at commit ae51a748f with the fixes of
-2026-12-27 applied (the documented tree, [Document information](../ch00_front_matter/00_document_info.md)).
+2026-12-27 and the scheduler settings file of 2026-12-28 applied (the documented tree, [Document information](../ch00_front_matter/00_document_info.md)).
 Where the RDL text and the RTL wiring disagree, this section follows the RTL
 and says so in the field's row.
 
@@ -98,12 +98,12 @@ repository root. Line numbers are those of the documented tree.
 ### The register interface
 
 The block is the PeakRDL-generated module `granite_csr`, instantiated as
-`u_csr` in `granite_top_geared` (`granite_top_geared.sv:459`). It presents
+`u_csr` in `granite_top_geared` (`granite_top_geared.sv:461`). It presents
 the PeakRDL passthrough ("cpuif") interface, not a bus protocol: request,
 write flag, byte address, write data, write bit-enables, two stall outputs,
-and read and write acknowledges (`granite_top_geared.sv:118-129`,
-`granite_top_geared.sv:462-473`). The address is `CSR_ADDR_W` = 12 bits,
-a 4 KB window (`granite_top_geared.sv:105`, `granite_csr.rdl:37`). Every
+and read and write acknowledges (`granite_top_geared.sv:120-131`,
+`granite_top_geared.sv:464-475`). The address is `CSR_ADDR_W` = 12 bits,
+a 4 KB window (`granite_top_geared.sv:107`, `granite_csr.rdl:37`). Every
 register is 32 bits wide and 32-bit aligned (`granite_csr.rdl:49-51`).
 
 The block never signals an error. `s_cpuif_wr_err` is a constant 0
@@ -135,7 +135,7 @@ taken from the generated map (`granite_csr.md:15-106`).
 
 ### Clock
 
-`u_csr` runs on `aclk` (`granite_top_geared.sv:460`), the controller clock:
+`u_csr` runs on `aclk` (`granite_top_geared.sv:462`), the controller clock:
 the same clock as the axi4-plane, the store, the scheduler, the init plane
 and the training plane. On a build with `DFI_CDC_EN = 1` the DFI plane's PHY
 side runs on `dfi_clk`; every CSR output still enters the core in `aclk`.
@@ -144,7 +144,7 @@ On the rig `dfi_clk` is tied to the controller clock
 
 ### Reset
 
-`u_csr` takes `rst = ~aresetn` (`granite_top_geared.sv:461`). The generated
+`u_csr` takes `rst = ~aresetn` (`granite_top_geared.sv:463`). The generated
 storage resets synchronously on `rst` (`always_ff @(posedge clk)` with
 `if (rst)`, `granite_csr.sv:1124-1126`). Every `rw` field returns to the
 reset value in its table below. Read-only fields with `hw = w` have no
@@ -302,7 +302,7 @@ ranges, access codes and reset values are those of the generated map
 "Core port" is the `granite_core` port the field connects to in
 `granite_top_geared.sv`, with the line. "unwired" means no logic in
 `granite_top_geared.sv` reads the field (`hwif_out`) or drives it
-(`hwif_in`, which defaults every field to 0, `granite_top_geared.sv:400`).
+(`hwif_in`, which defaults every field to 0, `granite_top_geared.sv:402`).
 "inert" means the field reaches a core port but nothing behind that port
 uses it in granite's build.
 
@@ -311,7 +311,7 @@ uses it in granite's build.
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
 | CTRL.init_start | 0 | rw | 0 | RDL: write 1 to start init (`granite_csr.rdl:61-64`) | unwired. Init runs from reset without it: the sequencer leaves `S_RESET` unconditionally (`mc_xddr2_init_sequencer.sv:266`) |
-| CTRL.init_force_restart | 1 | rw | 0 | Re-run the init sequence. A level, not a pulse: the sequencer restarts on its rising edge (`mc_xddr2_init_sequencer.sv:233-238`), so software writes 1, then 0 before the next restart | `init_restart_i` (`granite_top_geared.sv:624`) to the init plane (`granite_core.sv:741`) |
+| CTRL.init_force_restart | 1 | rw | 0 | Re-run the init sequence. A level, not a pulse: the sequencer restarts on its rising edge (`mc_xddr2_init_sequencer.sv:233-238`), so software writes 1, then 0 before the next restart | `init_restart_i` (`granite_top_geared.sv:626`) to the init plane (`granite_core.sv:743`) |
 | CTRL.pwr_req_low_power | 4 | rw | 0 | RDL: power-down request (`granite_csr.rdl:76-79`) | unwired |
 | CTRL.pwr_req_dpd | 5 | rw | 0 | RDL: deep power-down request, LPDDR2 (`granite_csr.rdl:81-84`) | unwired |
 | CTRL.pwr_req_active | 6 | rw | 0 | RDL: return to active (`granite_csr.rdl:86-89`) | unwired |
@@ -322,11 +322,11 @@ uses it in granite's build.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| STATUS.init_done | 0 | ro | live | 1 once the init sequence has completed | `init_done_o` (`granite_top_geared.sv:402`, `granite_top_geared.sv:636`) |
-| STATUS.init_error | 1 | ro | live | RDL: init error | unwired, reads 0 (`granite_top_geared.sv:400`) |
+| STATUS.init_done | 0 | ro | live | 1 once the init sequence has completed | `init_done_o` (`granite_top_geared.sv:404`, `granite_top_geared.sv:638`) |
+| STATUS.init_error | 1 | ro | live | RDL: init error | unwired, reads 0 (`granite_top_geared.sv:402`) |
 | STATUS.power_state | 7:4 | ro | live | RDL: power-state FSM state | unwired, reads 0; granite has no power-state FSM |
 | STATUS.pasr_active | 8 | ro | live | RDL: LPDDR2 PASR mask non-zero | unwired, reads 0 |
-| STATUS.init_step_dbg | 23:16 | ro | live | RDL: current init step | unwired, reads 0. The init state does exist as `w_ev_init_state` (`granite_core.sv:750`) but goes only to ocelus |
+| STATUS.init_step_dbg | 23:16 | ro | live | RDL: current init step | unwired, reads 0. The init state does exist as `w_ev_init_state` (`granite_core.sv:752`) but goes only to ocelus |
 | STATUS.version_match | 31 | ro | live | RDL: build matches expected version | unwired, reads 0 |
 
 : Table 15.4: STATUS (0x004)
@@ -345,16 +345,16 @@ uses it in granite's build.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| ADDR_MAP.bank_lsb | 4:0 | rw | 10 | Position of the bank field in the device-word address; the column fills below and above it. 10 = `COL_WIDTH`, row-major. Must be at least log2(`DRAM_BL`) so a burst stays in one bank; the RTL clamps (`granite_csr.rdl:429-458`) | `bank_lsb_i` (`granite_top_geared.sv:588`) to the axi4-plane (`granite_core.sv:511`), which hands it to the address mapper of both record intakes (`common-ip/rtl/macro/mc_axi4_plane.sv:444`, `:555`) |
-| ADDR_MAP.hash_en | 8 | rw | 0 | 1 = bank = bank XOR fold(row) XOR hash_seed | `hash_en_i` (`granite_top_geared.sv:589`, `granite_core.sv:512`) |
-| ADDR_MAP.hash_seed | 23:16 | rw | 0x00 | Hash seed; the low bank-width bits are used (`granite_csr.rdl:469-472`) | `hash_seed_i` (`granite_top_geared.sv:590`, `granite_core.sv:513`) |
+| ADDR_MAP.bank_lsb | 4:0 | rw | 10 | Position of the bank field in the device-word address; the column fills below and above it. 10 = `COL_WIDTH`, row-major. Must be at least log2(`DRAM_BL`) so a burst stays in one bank; the RTL clamps (`granite_csr.rdl:429-458`) | `bank_lsb_i` (`granite_top_geared.sv:590`) to the axi4-plane (`granite_core.sv:513`), which hands it to the address mapper of both record intakes (`common-ip/rtl/macro/mc_axi4_plane.sv:444`, `:555`) |
+| ADDR_MAP.hash_en | 8 | rw | 0 | 1 = bank = bank XOR fold(row) XOR hash_seed | `hash_en_i` (`granite_top_geared.sv:591`, `granite_core.sv:514`) |
+| ADDR_MAP.hash_seed | 23:16 | rw | 0x00 | Hash seed; the low bank-width bits are used (`granite_csr.rdl:469-472`) | `hash_seed_i` (`granite_top_geared.sv:592`, `granite_core.sv:515`) |
 
 : Table 15.6: ADDR_MAP (0x04C)
 
 ### Scheduler policy
 
 granite builds the per-bank pick core (`SCHED_CORE = MC_SCHED_BANK_PICK`,
-`granite_core.sv:50`). That core reads only some of the scheduler inputs:
+`granite_core.sv:52`). That core reads only some of the scheduler inputs:
 `mc_scheduler_plane` marks `sched_order_mode_i`, `sched_row_sel_i`,
 `sched_col_sel_i`, `sched_access_pref_i`, `sched_wr_high_wm_i`,
 `sched_wr_low_wm_i`, `sched_prio_sub_i` and `sched_qos_en_i` unused on the
@@ -364,22 +364,22 @@ are therefore inert even though they are wired to core ports.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| SCHED_POLICY.order_mode | 1:0 | rw | 0 | RDL: 0 build default, 1 in-order, 2 FR-FCFS, 3 age threshold | `sched_order_mode_i` (`granite_top_geared.sv:572`). Inert on the bank-pick core |
-| SCHED_POLICY.prio_sub | 3:2 | rw | 0 | RDL: priority sub-policy | `sched_prio_sub_i` (`granite_top_geared.sv:585`). Inert |
-| SCHED_POLICY.row_sel | 5:4 | rw | 0 | RDL: row-arbiter select | `sched_row_sel_i` (`granite_top_geared.sv:573`). Inert |
-| SCHED_POLICY.col_sel | 7:6 | rw | 0 | RDL: column-arbiter select | `sched_col_sel_i` (`granite_top_geared.sv:574`). Inert |
-| SCHED_POLICY.access_pref | 9:8 | rw | 0 | RDL: column / row / precharge class preference | `sched_access_pref_i` (`granite_top_geared.sv:575`). Inert |
-| SCHED_POLICY.qos_en | 11 | rw | 0 | RDL: factor AxQOS into the pick | `sched_qos_en_i` (`granite_top_geared.sv:586`). Inert |
-| SCHED_POLICY.dual_issue | 12 | rw | 1 | Row lane: a ready ACT or PRE to another bank rides the same DFI word as a column, on `DFI_PHASE.row_phase`. Effective only when all of these hold: the build has `DUAL_ISSUE = 1`, `PHY_TIMING.memtype` = DDR2, `row_phase` differs from both `rd_phase` and `wr_phase`, and one column command per DFI word (`granite_core.sv:423-425`). At reset `row_phase` equals the column phases, so the lane is off until software moves it | `dual_issue_en_i` (`granite_top_geared.sv:628`), gated into `w_dual_en` (`granite_core.sv:423`) and sent to the scheduler (`granite_core.sv:802`) |
-| SCHED_POLICY.age_thresh | 23:16 | rw | 4 | Aged-head threshold of the store's pool age, in cycles: a bank-queue head that has sat at age 0 (the pool's oldest, over all 16 queues) for `age_thresh` - 1 cycles is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them. 0 = off. Reset 4 (memory-controllers MC-058, the Micro Architect 2026-12-25; the measurement behind the value is in that tracker item and in the store chapter). The RDL description (`granite_csr.rdl:678`) matches the RTL. The store builds the age with `HAS_AGE = 1` (`granite_top_geared.sv:56`) and gates the aged flag on a non-zero field (`mc_bank_fifo_store.sv:1519`) | `sched_age_thresh_i` (`granite_top_geared.sv:587`) to the store (`granite_core.sv:664`) |
-| SCHED_POLICY.dir_mode | 24 | rw | 0 | Direction register mode. 0 = symmetric: both directions capped at the build batch cap, the bus turns when a direction drains or hits the cap. 1 = read priority: reads uncapped, writes capped at `SCHED_DIR_RP.wr_burst`, and the bus turns to writes after `SCHED_DIR_RP.wr_starve` cycles with no write column (`granite_csr.rdl:681-684`). The read-priority logic is built (`GRANITE_SCHED_RD_PRIO = 1`, `granite_pkg.sv:125`; `granite_core.sv:778`) | `sched_rd_prio_en_i` (`granite_top_geared.sv:582`) |
+| SCHED_POLICY.order_mode | 1:0 | rw | 0 | RDL: 0 build default, 1 in-order, 2 FR-FCFS, 3 age threshold | `sched_order_mode_i` (`granite_top_geared.sv:574`). Inert on the bank-pick core |
+| SCHED_POLICY.prio_sub | 3:2 | rw | 0 | RDL: priority sub-policy | `sched_prio_sub_i` (`granite_top_geared.sv:587`). Inert |
+| SCHED_POLICY.row_sel | 5:4 | rw | 0 | RDL: row-arbiter select | `sched_row_sel_i` (`granite_top_geared.sv:575`). Inert |
+| SCHED_POLICY.col_sel | 7:6 | rw | 0 | RDL: column-arbiter select | `sched_col_sel_i` (`granite_top_geared.sv:576`). Inert |
+| SCHED_POLICY.access_pref | 9:8 | rw | 0 | RDL: column / row / precharge class preference | `sched_access_pref_i` (`granite_top_geared.sv:577`). Inert |
+| SCHED_POLICY.qos_en | 11 | rw | 0 | RDL: factor AxQOS into the pick | `sched_qos_en_i` (`granite_top_geared.sv:588`). Inert |
+| SCHED_POLICY.dual_issue | 12 | rw | 1 | Row lane: a ready ACT or PRE to another bank rides the same DFI word as a column, on `DFI_PHASE.row_phase`. Effective only when all of these hold: the build has `DUAL_ISSUE = 1`, `PHY_TIMING.memtype` = DDR2, `row_phase` differs from both `rd_phase` and `wr_phase`, and one column command per DFI word (`granite_core.sv:425-427`). At reset `row_phase` equals the column phases, so the lane is off until software moves it | `dual_issue_en_i` (`granite_top_geared.sv:630`), gated into `w_dual_en` (`granite_core.sv:425`) and sent to the scheduler (`granite_core.sv:811`) |
+| SCHED_POLICY.age_thresh | 23:16 | rw | 4 | Aged-head threshold of the store's pool age, in cycles: a bank-queue head that has sat at age 0 (the pool's oldest, over all 16 queues) for `age_thresh` - 1 cycles is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them. 0 = off. Reset 4 (memory-controllers MC-058, the Micro Architect 2026-12-25; the measurement behind the value is in that tracker item and in the store chapter). The RDL description (`granite_csr.rdl:678`) matches the RTL. The store builds the age with `HAS_AGE = 1` (`granite_top_geared.sv:58`) and gates the aged flag on a non-zero field (`mc_bank_fifo_store.sv:1519`) | `sched_age_thresh_i` (`granite_top_geared.sv:589`) to the store (`granite_core.sv:666`) |
+| SCHED_POLICY.dir_mode | 24 | rw | 0 | Direction register mode. 0 = symmetric: both directions capped at the build batch cap, the bus turns when a direction drains or hits the cap. 1 = read priority: reads uncapped, writes capped at `SCHED_DIR_RP.wr_burst`, and the bus turns to writes after `SCHED_DIR_RP.wr_starve` cycles with no write column (`granite_csr.rdl:681-684`). The read-priority logic is built (`CFG_HAS_RD_PRIO = 1` in `granite_sched_cfg.svh`; `granite_core.sv:780`). The reset 0 equals the file's `CFG_RD_PRIO_EN`, and the `SCHED_DIR_RP` resets 512 and 128 equal `CFG_WR_STARVE` and `CFG_WR_BURST`; `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds both | `sched_rd_prio_en_i` (`granite_top_geared.sv:584`) |
 
 : Table 15.7: SCHED_POLICY (0x068)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| SCHED_DIR_RP.wr_starve | 11:0 | rw | 512 | Read-priority write-starvation bound, cycles. The bus turns to writes when a write head has waited this long with no write column. 0 = never. Read only when `dir_mode = 1` | `sched_wr_starve_i` (`granite_top_geared.sv:583`) |
-| SCHED_DIR_RP.wr_burst | 23:16 | rw | 128 | Read-priority write hold cap, columns. 0 = no cap | `sched_wr_burst_i` (`granite_top_geared.sv:584`) |
+| SCHED_DIR_RP.wr_starve | 11:0 | rw | 512 | Read-priority write-starvation bound, cycles. The bus turns to writes when a write head has waited this long with no write column. 0 = never. Read only when `dir_mode = 1` | `sched_wr_starve_i` (`granite_top_geared.sv:585`) |
+| SCHED_DIR_RP.wr_burst | 23:16 | rw | 128 | Read-priority write hold cap, columns. 0 = no cap | `sched_wr_burst_i` (`granite_top_geared.sv:586`) |
 
 : Table 15.8: SCHED_DIR_RP (0x194)
 
@@ -387,16 +387,16 @@ The RDL tells software to change `dir_mode` and `SCHED_DIR_RP` only while
 the controller is idle (`granite_csr.rdl:683`, `granite_csr.rdl:810`).
 granite does not enforce that. Its scheduler plane is built without
 `RUNTIME_POLICY_KNOBS` (default 0, `mc_scheduler_plane.sv:150`; not
-overridden in `granite_core.sv:759-796`), so the three values pass straight
+overridden in `granite_core.sv:761-805`), so the three values pass straight
 through (`mc_scheduler_plane.sv:1143-1145`) rather than being latched at a
 quiet point. The idle rule is a software obligation and also the condition
 of the false-path rule.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| SCHED_WR_WM.wr_high_wm | 7:0 | rw | 0x02 | Write-drain start watermark. Inert in granite (`granite_csr.rdl:692-702`) | `sched_wr_high_wm_i` (`granite_top_geared.sv:576`), unused on the bank-pick core |
-| SCHED_WR_WM.wr_low_wm | 15:8 | rw | 0x01 | Write-drain stop watermark. Inert | `sched_wr_low_wm_i` (`granite_top_geared.sv:581`), unused |
-| SCHED_WR_WM.wr_batch_max | 23:16 | ro const | 0xFF | Reports the direction batch cap, `GRANITE_DIR_BATCH_MAX` = 255 (`granite_pkg.sv:60`). The core's cap does NOT come from this field: `sched_wr_batch_max_i` is tied to the build parameter `DIR_BATCH_MAX` (`granite_top_geared.sv:580`, `granite_top_geared.sv:78`). A build that overrides `DIR_BATCH_MAX` (the board top can, `granite_char_top.sv:543-545`) runs a different cap while this field still reads 0xFF | none (constant); the cap reaches the pick core at `mc_scheduler_plane.sv:1628` |
+| SCHED_WR_WM.wr_high_wm | 7:0 | rw | 0x02 | Write-drain start watermark. Inert in granite (`granite_csr.rdl:692-702`) | `sched_wr_high_wm_i` (`granite_top_geared.sv:578`), unused on the bank-pick core |
+| SCHED_WR_WM.wr_low_wm | 15:8 | rw | 0x01 | Write-drain stop watermark. Inert | `sched_wr_low_wm_i` (`granite_top_geared.sv:583`), unused |
+| SCHED_WR_WM.wr_batch_max | 23:16 | ro const | 0xFF | Reports the direction batch cap, `GRANITE_DIR_BATCH_MAX` = 255 (`granite_pkg.sv:60`). The core's cap does NOT come from this field: `sched_wr_batch_max_i` is tied to the build parameter `DIR_BATCH_MAX` (`granite_top_geared.sv:582`, `granite_top_geared.sv:80`). A build that overrides `DIR_BATCH_MAX` (the board top can, `granite_char_top.sv:543-545`) runs a different cap while this field still reads 0xFF | none (constant); the cap reaches the pick core at `mc_scheduler_plane.sv:1628` |
 
 : Table 15.9: SCHED_WR_WM (0x06C)
 
@@ -414,19 +414,19 @@ live and is open page.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| REFRESH_TUNING.page_policy_or | 3:2 | rw | 0 | Static page policy. 1 = open, 2 = close; 0 and 3 select the build default, which is open (`granite_top_geared.sv:485-491`). Close makes the pick core set auto-precharge on the column, except where the same-row sibling hold applies (`mc_cmd_arb_bank.sv:1525-1526`, `mc_cmd_arb_bank.sv:2210`). Read only while the engine is in a mode other than 1, 2 or 3 | decoded to `w_page_policy`, then `page_policy_i` (`granite_top_geared.sv:569`) to the scheduler plane (`granite_core.sv:801`) |
+| REFRESH_TUNING.page_policy_or | 3:2 | rw | 0 | Static page policy. 1 = open, 2 = close; 0 and 3 select the build default, which is open (`granite_top_geared.sv:487-493`). Close makes the pick core set auto-precharge on the column, except where the same-row sibling hold applies (`mc_cmd_arb_bank.sv:1525-1526`, `mc_cmd_arb_bank.sv:2210`). Read only while the engine is in a mode other than 1, 2 or 3 | decoded to `w_page_policy`, then `page_policy_i` (`granite_top_geared.sv:571`) to the scheduler plane (`granite_core.sv:810`) |
 
 : Table 15.10: REFRESH_TUNING (0x048)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| PAGE_POLICY_CFG.policy_mode | 2:0 | rw | 4 | 0 build default, 1 static open, 2 static close, 3 fixed open (idle-timeout background precharge), 4 hybrid (RTL name `MODE_DRAIN_TIMEOUT`, `mc_page_policy.sv:236`): auto-precharge on the column when a different row is queued behind it, otherwise the idle timeout. 5 to 7 are retired and behave as 0 (`mc_page_policy.sv:237-268`). Reset value and mode list at `granite_csr.rdl:758`; mode decode at `mc_page_policy.sv:272-297` | `page_mode_i` (`granite_top_geared.sv:570`, `granite_core.sv:806`) to `mc_page_policy.policy_mode_i` (`mc_scheduler_plane.sv:878`) |
+| PAGE_POLICY_CFG.policy_mode | 2:0 | rw | 4 | 0 build default, 1 static open, 2 static close, 3 fixed open (idle-timeout background precharge), 4 hybrid (RTL name `MODE_DRAIN_TIMEOUT`, `mc_page_policy.sv:236`): auto-precharge on the column when a different row is queued behind it, otherwise the idle timeout. 5 to 7 are retired and behave as 0 (`mc_page_policy.sv:237-268`). Reset value and mode list at `granite_csr.rdl:758`; mode decode at `mc_page_policy.sv:272-297` | `page_mode_i` (`granite_top_geared.sv:572`, `granite_core.sv:821`) to `mc_page_policy.policy_mode_i` (`mc_scheduler_plane.sv:878`) |
 
 : Table 15.11: PAGE_POLICY_CFG (0x070)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| PAGE_TIMEOUT_CFG.tr_init | 7:0 | rw | 2 | Idle cycles a row is held open before the background precharge, for fixed open (mode 3) and for the rows hybrid (mode 4) does not auto-precharge. 0 disables the timeout entirely; it is not a "build default" code (`granite_csr.rdl:777`) | `page_tr_init_i` (`granite_top_geared.sv:571`, `granite_core.sv:807`) to `mc_page_policy.tr_init_i` (`mc_scheduler_plane.sv:880`) |
+| PAGE_TIMEOUT_CFG.tr_init | 7:0 | rw | 2 | Idle cycles a row is held open before the background precharge, for fixed open (mode 3) and for the rows hybrid (mode 4) does not auto-precharge. 0 disables the timeout entirely; it is not a "build default" code (`granite_csr.rdl:777`) | `page_tr_init_i` (`granite_top_geared.sv:573`, `granite_core.sv:822`) to `mc_page_policy.tr_init_i` (`mc_scheduler_plane.sv:880`) |
 
 : Table 15.12: PAGE_TIMEOUT_CFG (0x074)
 
@@ -435,7 +435,7 @@ live and is open page.
 All JEDEC windows are counts of controller (`aclk`) cycles of command
 spacing, enforced as exactly N (`granite_csr.rdl:166-175`). The per-bank
 windows (tRC, tRCD, tRP, tRAS, tWR, tRTP, tRP_AP_RD, tRP_AP_WR) run in 5-bit
-per-bank timers (`BANK_TW = 5`, `granite_top_geared.sv:58`). A value above
+per-bank timers (`BANK_TW = CFG_BANK_TW = 5`, `granite_top_geared.sv:60`). A value above
 31 is still enforced in full but arms the bank timers' out-of-range guard,
 which costs a large amount of throughput; every reset value is 31 or less
 (`granite_csr.rdl:176-193`). Under `FIXED_TIMINGS = 1` every field in this
@@ -444,64 +444,64 @@ builds").
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_RC_RCD_RP_RAS.tRC | 7:0 | rw | 31 | ACT to ACT, same bank | `t_rc_i` (`granite_top_geared.sv:596`) |
-| TIMINGS_RC_RCD_RP_RAS.tRCD | 15:8 | rw | 15 | ACT to column | `t_rcd_i` (`granite_top_geared.sv:591`) |
-| TIMINGS_RC_RCD_RP_RAS.tRP | 23:16 | rw | 15 | PRE to ACT | `t_rp_i` (`granite_top_geared.sv:592`) |
-| TIMINGS_RC_RCD_RP_RAS.tRAS | 31:24 | rw | 31 | ACT to PRE | `t_ras_i` (`granite_top_geared.sv:595`) |
+| TIMINGS_RC_RCD_RP_RAS.tRC | 7:0 | rw | 31 | ACT to ACT, same bank | `t_rc_i` (`granite_top_geared.sv:598`) |
+| TIMINGS_RC_RCD_RP_RAS.tRCD | 15:8 | rw | 15 | ACT to column | `t_rcd_i` (`granite_top_geared.sv:593`) |
+| TIMINGS_RC_RCD_RP_RAS.tRP | 23:16 | rw | 15 | PRE to ACT | `t_rp_i` (`granite_top_geared.sv:594`) |
+| TIMINGS_RC_RCD_RP_RAS.tRAS | 31:24 | rw | 31 | ACT to PRE | `t_ras_i` (`granite_top_geared.sv:597`) |
 
 : Table 15.13: TIMINGS_RC_RCD_RP_RAS (0x010)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_RFC_REFI.tRFC | 15:0 | rw | 16 | Mission-mode REF to ACT/REF recovery; the full 16 bits are used. Init-time refreshes use `INIT_TIMING1.t_rfc_wait` instead (`granite_csr.rdl:206-209`) | `t_rfc_i` (`granite_top_geared.sv:606`) |
-| TIMINGS_RFC_REFI.tREFI | 31:16 | rw | 1950 | Average refresh interval | `t_refi_i` (`granite_top_geared.sv:604`) to the refresh controller (`granite_core.sv:841`) |
+| TIMINGS_RFC_REFI.tRFC | 15:0 | rw | 16 | Mission-mode REF to ACT/REF recovery; the full 16 bits are used. Init-time refreshes use `INIT_TIMING1.t_rfc_wait` instead (`granite_csr.rdl:206-209`) | `t_rfc_i` (`granite_top_geared.sv:608`) |
+| TIMINGS_RFC_REFI.tREFI | 31:16 | rw | 1950 | Average refresh interval | `t_refi_i` (`granite_top_geared.sv:606`) to the refresh controller (`granite_core.sv:856`) |
 
 : Table 15.14: TIMINGS_RFC_REFI (0x014)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_RRD_FAW_WTR_CCD.tRRD | 7:0 | rw | 6 | ACT to ACT, different banks | `t_rrd_i` (`granite_top_geared.sv:600`) |
-| TIMINGS_RRD_FAW_WTR_CCD.tFAW | 15:8 | rw | 35 | Four-activate window | `t_faw_i` (`granite_top_geared.sv:599`) |
-| TIMINGS_RRD_FAW_WTR_CCD.tWTR | 23:16 | rw | 4 | Write to read turnaround | `t_wtr_i` (`granite_top_geared.sv:601`) |
-| TIMINGS_RRD_FAW_WTR_CCD.tCCD | 31:24 | rw | 4 | Column to column. Floored in the core: a value below `BURST_WORDS` is raised to `BURST_WORDS` (`granite_core.sv:341-342`), so the enforced value is max(tCCD, BURST_WORDS), not exactly N | `t_ccd_i` (`granite_top_geared.sv:603`), floored to `w_t_ccd_eff` (`granite_core.sv:836`) |
+| TIMINGS_RRD_FAW_WTR_CCD.tRRD | 7:0 | rw | 6 | ACT to ACT, different banks | `t_rrd_i` (`granite_top_geared.sv:602`) |
+| TIMINGS_RRD_FAW_WTR_CCD.tFAW | 15:8 | rw | 35 | Four-activate window | `t_faw_i` (`granite_top_geared.sv:601`) |
+| TIMINGS_RRD_FAW_WTR_CCD.tWTR | 23:16 | rw | 4 | Write to read turnaround | `t_wtr_i` (`granite_top_geared.sv:603`) |
+| TIMINGS_RRD_FAW_WTR_CCD.tCCD | 31:24 | rw | 4 | Column to column. Floored in the core: a value below `BURST_WORDS` is raised to `BURST_WORDS` (`granite_core.sv:343-344`), so the enforced value is max(tCCD, BURST_WORDS), not exactly N | `t_ccd_i` (`granite_top_geared.sv:605`), floored to `w_t_ccd_eff` (`granite_core.sv:851`) |
 
 : Table 15.15: TIMINGS_RRD_FAW_WTR_CCD (0x018)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_CL_CWL_WR.CL | 7:0 | rw | 6 | RDL: CAS latency | unwired. The read path's latency is `PHY_TIMING.t_rddata_en`; the DRAM's CL is whatever `MR0` encodes. The core's decoded `cl_o` is left open (`granite_top_geared.sv:633`) |
-| TIMINGS_CL_CWL_WR.CWL | 15:8 | rw | 4 | RDL: CAS write latency | unwired. The write path uses `PHY_TIMING.t_phy_wrlat`; `cwl_o` is open (`granite_top_geared.sv:634`) |
-| TIMINGS_CL_CWL_WR.tWR | 23:16 | rw | 15 | Write recovery from end of burst | `t_wr_i` (`granite_top_geared.sv:597`) |
-| TIMINGS_CL_CWL_WR.tRFCpb | 31:24 | rw | 70 | RDL: LPDDR2 per-bank tRFC | unwired. The core's per-bank refresh ports are tied to 0 (`granite_top_geared.sv:610-611`) and granite builds no per-bank refresh (`REF_HAS_REFPB = 0`, `granite_core.sv:792`) |
+| TIMINGS_CL_CWL_WR.CL | 7:0 | rw | 6 | RDL: CAS latency | unwired. The read path's latency is `PHY_TIMING.t_rddata_en`; the DRAM's CL is whatever `MR0` encodes. The core's decoded `cl_o` is left open (`granite_top_geared.sv:635`) |
+| TIMINGS_CL_CWL_WR.CWL | 15:8 | rw | 4 | RDL: CAS write latency | unwired. The write path uses `PHY_TIMING.t_phy_wrlat`; `cwl_o` is open (`granite_top_geared.sv:636`) |
+| TIMINGS_CL_CWL_WR.tWR | 23:16 | rw | 15 | Write recovery from end of burst | `t_wr_i` (`granite_top_geared.sv:599`) |
+| TIMINGS_CL_CWL_WR.tRFCpb | 31:24 | rw | 70 | RDL: LPDDR2 per-bank tRFC | unwired. The core's per-bank refresh ports are tied to 0 (`granite_top_geared.sv:612-613`) and granite builds no per-bank refresh (`REF_HAS_REFPB = 0`, `granite_core.sv:801`) |
 
 : Table 15.16: TIMINGS_CL_CWL_WR (0x01C)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_RP_AP.tRP_AP_RD | 7:0 | rw | 15 | Cycles from an RDA's self-close fire to the next ACT to that bank (`granite_csr.rdl:249-266`) | `t_rp_ap_rd_i` (`granite_top_geared.sv:593`) |
-| TIMINGS_RP_AP.tRP_AP_WR | 15:8 | rw | 15 | Same for a WRA | `t_rp_ap_wr_i` (`granite_top_geared.sv:594`) |
+| TIMINGS_RP_AP.tRP_AP_RD | 7:0 | rw | 15 | Cycles from an RDA's self-close fire to the next ACT to that bank (`granite_csr.rdl:249-266`) | `t_rp_ap_rd_i` (`granite_top_geared.sv:595`) |
+| TIMINGS_RP_AP.tRP_AP_WR | 15:8 | rw | 15 | Same for a WRA | `t_rp_ap_wr_i` (`granite_top_geared.sv:596`) |
 
 : Table 15.17: TIMINGS_RP_AP (0x050)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| TIMINGS_RTP_RTW.tRTP | 7:0 | rw | 4 | Read to precharge | `t_rtp_i` (`granite_top_geared.sv:598`) |
-| TIMINGS_RTP_RTW.tRTW | 15:8 | rw | 6 | Read to write turnaround. Floored in the top: the core receives max(tRTW, floor), where the floor is `t_rddata_en` + ceil(`DRAM_BL` / `DFI_RATE`) - `t_phy_wrlat` clamped to 0 through 255 (`granite_top_geared.sv:495-511`), so a value below the floor is not enforced as written | `t_rtw_i` = `w_t_rtw_eff` (`granite_top_geared.sv:602`) |
+| TIMINGS_RTP_RTW.tRTP | 7:0 | rw | 4 | Read to precharge | `t_rtp_i` (`granite_top_geared.sv:600`) |
+| TIMINGS_RTP_RTW.tRTW | 15:8 | rw | 6 | Read to write turnaround. Floored in the top: the core receives max(tRTW, floor), where the floor is `t_rddata_en` + ceil(`DRAM_BL` / `DFI_RATE`) - `t_phy_wrlat` clamped to 0 through 255 (`granite_top_geared.sv:497-513`), so a value below the floor is not enforced as written | `t_rtw_i` = `w_t_rtw_eff` (`granite_top_geared.sv:604`) |
 
 : Table 15.18: TIMINGS_RTP_RTW (0x054)
 
 ### Refresh
 
 granite builds REFab only. The postpone, pull-in, mode and per-bank inputs of
-the refresh controller are tied off in the core (`granite_core.sv:845-847`,
-`granite_core.sv:790-792`) and in the top (`granite_top_geared.sv:608-611`).
+the refresh controller are tied off in the core (`granite_core.sv:860-862`,
+`granite_core.sv:799-801`) and in the top (`granite_top_geared.sv:610-613`).
 The live refresh controls are `TIMINGS_RFC_REFI` (Table 15.14) and the field
-below. The test input `refi_reload_i` (`granite_top_geared.sv:138`,
-`granite_top_geared.sv:605`) is a port, not a register.
+below. The test input `refi_reload_i` (`granite_top_geared.sv:140`,
+`granite_top_geared.sv:607`) is a port, not a register.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| PHY_TIMING.refresh_burst | 23:20 | rw | 1 | REF commands issued per refresh request, 1 to 8 | `refresh_burst_i` (`granite_top_geared.sv:607`) to the refresh controller (`mc_scheduler_plane.sv:821`) |
+| PHY_TIMING.refresh_burst | 23:20 | rw | 1 | REF commands issued per refresh request, 1 to 8 | `refresh_burst_i` (`granite_top_geared.sv:609`) to the refresh controller (`mc_scheduler_plane.sv:821`) |
 
 : Table 15.19: Refresh control (PHY_TIMING.refresh_burst; the rest of PHY_TIMING is in Table 15.23)
 
@@ -509,18 +509,18 @@ below. The test input `refi_reload_i` (`granite_top_geared.sv:138`,
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| INIT_TIMING0.t_init_wait | 15:0 | rw | 512 | CKE / tINIT settle wait | `t_init_wait_i` (`granite_top_geared.sv:612`) to the init plane (`granite_core.sv:729`) |
-| INIT_TIMING0.t_dll_wait | 31:16 | rw | 256 | DLL lock wait (tDLLK) | `t_dll_wait_i` (`granite_top_geared.sv:613`, `granite_core.sv:730`) |
-| INIT_TIMING1.t_mrd_wait | 7:0 | rw | 8 | Wait after each mode-register command (tMRD) | `t_mrd_wait_i` (`granite_top_geared.sv:614`, `granite_core.sv:731`) |
-| INIT_TIMING1.t_rp_wait | 15:8 | rw | 8 | Wait after the init precharge | `t_rp_wait_i` (`granite_top_geared.sv:615`, `granite_core.sv:732`) |
-| INIT_TIMING1.t_rfc_wait | 23:16 | rw | 16 | Wait after each init refresh | `t_rfc_wait_i` (`granite_top_geared.sv:616`, `granite_core.sv:733`) |
+| INIT_TIMING0.t_init_wait | 15:0 | rw | 512 | CKE / tINIT settle wait | `t_init_wait_i` (`granite_top_geared.sv:614`) to the init plane (`granite_core.sv:731`) |
+| INIT_TIMING0.t_dll_wait | 31:16 | rw | 256 | DLL lock wait (tDLLK) | `t_dll_wait_i` (`granite_top_geared.sv:615`, `granite_core.sv:732`) |
+| INIT_TIMING1.t_mrd_wait | 7:0 | rw | 8 | Wait after each mode-register command (tMRD) | `t_mrd_wait_i` (`granite_top_geared.sv:616`, `granite_core.sv:733`) |
+| INIT_TIMING1.t_rp_wait | 15:8 | rw | 8 | Wait after the init precharge | `t_rp_wait_i` (`granite_top_geared.sv:617`, `granite_core.sv:734`) |
+| INIT_TIMING1.t_rfc_wait | 23:16 | rw | 16 | Wait after each init refresh | `t_rfc_wait_i` (`granite_top_geared.sv:618`, `granite_core.sv:735`) |
 
 : Table 15.20: INIT_TIMING0 (0x058) and INIT_TIMING1 (0x05C)
 
 The same init and mode-register values also reach the scheduler plane
-(`granite_core.sv:850-859`), which is built without its own init
+(`granite_core.sv:865-874`), which is built without its own init
 sequencer or mode register (`HAS_INIT_SEQUENCER = 0`,
-`HAS_MODE_REGISTER = 0`, `granite_core.sv:782-783`). The init plane is the
+`HAS_MODE_REGISTER = 0`, `granite_core.sv:784-785`). The init plane is the
 only consumer.
 
 ### Mode registers
@@ -532,13 +532,13 @@ The init plane loads these values in its MRS chain (DDR2) or MRW chain
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| MR0.VAL | 15:0 | rw | 0x0433 | DDR2 MR0: BL8, CL3, tWR3. The init sequence ORs in the DLL-reset bit for the first MR0 load (`granite_csr.rdl:349-356`) | `mr0_i` (`granite_top_geared.sv:617`, `granite_core.sv:734`) |
-| MR1.VAL | 15:0 | rw | 0x0000 | DDR2 EMR1 | `mr1_i` (`granite_top_geared.sv:618`) |
-| MR2.VAL | 15:0 | rw | 0x0000 | DDR2 EMR2 | `mr2_i` (`granite_top_geared.sv:619`) |
-| MR3.VAL | 15:0 | rw | 0x0000 | DDR2 EMR3 | `mr3_i` (`granite_top_geared.sv:620`) |
-| LP_MR1_OP.VAL | 7:0 | rw | 0x23 | LPDDR2 MR1 OP: nWR3, WC0, BT0, BL8 | `lp_mr1_op_i` (`granite_top_geared.sv:621`, `granite_core.sv:738`) |
-| LP_MR2_OP.VAL | 7:0 | rw | 0x01 | LPDDR2 MR2 OP: RL3, WL1 | `lp_mr2_op_i` (`granite_top_geared.sv:622`) |
-| LP_MR3_OP.VAL | 7:0 | rw | 0x02 | LPDDR2 MR3 OP: 40 ohm drive strength | `lp_mr3_op_i` (`granite_top_geared.sv:623`) |
+| MR0.VAL | 15:0 | rw | 0x0433 | DDR2 MR0: BL8, CL3, tWR3. The init sequence ORs in the DLL-reset bit for the first MR0 load (`granite_csr.rdl:349-356`) | `mr0_i` (`granite_top_geared.sv:619`, `granite_core.sv:736`) |
+| MR1.VAL | 15:0 | rw | 0x0000 | DDR2 EMR1 | `mr1_i` (`granite_top_geared.sv:620`) |
+| MR2.VAL | 15:0 | rw | 0x0000 | DDR2 EMR2 | `mr2_i` (`granite_top_geared.sv:621`) |
+| MR3.VAL | 15:0 | rw | 0x0000 | DDR2 EMR3 | `mr3_i` (`granite_top_geared.sv:622`) |
+| LP_MR1_OP.VAL | 7:0 | rw | 0x23 | LPDDR2 MR1 OP: nWR3, WC0, BT0, BL8 | `lp_mr1_op_i` (`granite_top_geared.sv:623`, `granite_core.sv:740`) |
+| LP_MR2_OP.VAL | 7:0 | rw | 0x01 | LPDDR2 MR2 OP: RL3, WL1 | `lp_mr2_op_i` (`granite_top_geared.sv:624`) |
+| LP_MR3_OP.VAL | 7:0 | rw | 0x02 | LPDDR2 MR3 OP: 40 ohm drive strength | `lp_mr3_op_i` (`granite_top_geared.sv:625`) |
 
 : Table 15.21: MR0-MR3 (0x020-0x02C) and LP_MR1_OP-LP_MR3_OP (0x180-0x188)
 
@@ -546,62 +546,62 @@ The init plane loads these values in its MRS chain (DDR2) or MRW chain
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| DFI_PHASE.rd_phase | 2:0 | rw | 0 | DFI sub-phase that carries a READ command. Only the low `PHW` = log2(`DFI_RATE`) bits are used (`granite_top_geared.sv:106`) | `rd_phase_i` (`granite_top_geared.sv:625`) to the DFI plane (`granite_core.sv:1097`) |
-| DFI_PHASE.wr_phase | 6:4 | rw | 0 | DFI sub-phase that carries a WRITE command; low `PHW` bits used | `wr_phase_i` (`granite_top_geared.sv:626`, `granite_core.sv:1098`) |
-| DFI_PHASE.gear_ratio | 8:7 | ro | live | The build's gear, log2(`DFI_RATE`): 1 for `DFI_RATE` 2, 2 for `DFI_RATE` 4 | driven from the parameter `GEAR_RATIO` (`granite_top_geared.sv:403`, `granite_top_geared.sv:113`); the same constant drives `gear_i` (`granite_top_geared.sv:631`) |
-| DFI_PHASE.bl | 12:9 | rw | 8 | JEDEC burst length, 4, 8 or 16. The core derives from it the sub-word count per DFI word, the column stride and the phase stride (`granite_core.sv:349-358`). It must match the burst length `MR0` programs into the DRAM | `bl_i` (`granite_top_geared.sv:632`) |
-| DFI_PHASE.row_phase | 15:13 | rw | 0 | DFI sub-phase of every non-column command (ACT, PRE, REF, MRS); low `PHW` bits used. Must differ from `rd_phase` and `wr_phase` for the row lane to turn on (`granite_core.sv:424`) | `row_phase_i` (`granite_top_geared.sv:627`, `granite_core.sv:1099`) |
+| DFI_PHASE.rd_phase | 2:0 | rw | 0 | DFI sub-phase that carries a READ command. Only the low `PHW` = log2(`DFI_RATE`) bits are used (`granite_top_geared.sv:108`) | `rd_phase_i` (`granite_top_geared.sv:627`) to the DFI plane (`granite_core.sv:1112`) |
+| DFI_PHASE.wr_phase | 6:4 | rw | 0 | DFI sub-phase that carries a WRITE command; low `PHW` bits used | `wr_phase_i` (`granite_top_geared.sv:628`, `granite_core.sv:1113`) |
+| DFI_PHASE.gear_ratio | 8:7 | ro | live | The build's gear, log2(`DFI_RATE`): 1 for `DFI_RATE` 2, 2 for `DFI_RATE` 4 | driven from the parameter `GEAR_RATIO` (`granite_top_geared.sv:405`, `granite_top_geared.sv:115`); the same constant drives `gear_i` (`granite_top_geared.sv:633`) |
+| DFI_PHASE.bl | 12:9 | rw | 8 | JEDEC burst length, 4, 8 or 16. The core derives from it the sub-word count per DFI word, the column stride and the phase stride (`granite_core.sv:351-360`). It must match the burst length `MR0` programs into the DRAM | `bl_i` (`granite_top_geared.sv:634`) |
+| DFI_PHASE.row_phase | 15:13 | rw | 0 | DFI sub-phase of every non-column command (ACT, PRE, REF, MRS); low `PHW` bits used. Must differ from `rd_phase` and `wr_phase` for the row lane to turn on (`granite_core.sv:426`) | `row_phase_i` (`granite_top_geared.sv:629`, `granite_core.sv:1114`) |
 
 : Table 15.22: DFI_PHASE (0x060)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| PHY_TIMING.t_phy_wrlat | 7:0 | rw | 1 | WRITE command to `dfi_wrdata_en`. Also subtracted in the tRTW floor (`granite_top_geared.sv:502-507`) | `t_phy_wrlat_i` (`granite_top_geared.sv:629`, `granite_core.sv:1100`) |
-| PHY_TIMING.t_rddata_en | 15:8 | rw | 6 | READ command to `dfi_rddata_en`. Also added in the tRTW floor (`granite_top_geared.sv:501`) | `t_rddata_en_i` (`granite_top_geared.sv:630`, `granite_core.sv:1101`) |
-| PHY_TIMING.memtype | 16 | rw | 0 | 0 = DDR2, 1 = LPDDR2. Selects the init sequence, the training plane's behaviour, the DFI formatter and the row-lane gate | decoded to `w_memtype` (`granite_top_geared.sv:482-483`), then `memtype_i` (`granite_top_geared.sv:568`) to the init plane, scheduler, training plane and DFI plane (`granite_core.sv:728`, `granite_core.sv:805`, `granite_core.sv:987`, `granite_core.sv:1096`) and the row-lane gate (`granite_core.sv:423`) |
-| PHY_TIMING.refresh_burst | 23:20 | rw | 1 | See Table 15.19 | `refresh_burst_i` (`granite_top_geared.sv:607`) |
+| PHY_TIMING.t_phy_wrlat | 7:0 | rw | 1 | WRITE command to `dfi_wrdata_en`. Also subtracted in the tRTW floor (`granite_top_geared.sv:504-509`) | `t_phy_wrlat_i` (`granite_top_geared.sv:631`, `granite_core.sv:1115`) |
+| PHY_TIMING.t_rddata_en | 15:8 | rw | 6 | READ command to `dfi_rddata_en`. Also added in the tRTW floor (`granite_top_geared.sv:503`) | `t_rddata_en_i` (`granite_top_geared.sv:632`, `granite_core.sv:1116`) |
+| PHY_TIMING.memtype | 16 | rw | 0 | 0 = DDR2, 1 = LPDDR2. Selects the init sequence, the training plane's behaviour, the DFI formatter and the row-lane gate | decoded to `w_memtype` (`granite_top_geared.sv:484-485`), then `memtype_i` (`granite_top_geared.sv:570`) to the init plane, scheduler, training plane and DFI plane (`granite_core.sv:730`, `granite_core.sv:820`, `granite_core.sv:1002`, `granite_core.sv:1111`) and the row-lane gate (`granite_core.sv:425`) |
+| PHY_TIMING.refresh_burst | 23:20 | rw | 1 | See Table 15.19 | `refresh_burst_i` (`granite_top_geared.sv:609`) |
 
 : Table 15.23: PHY_TIMING (0x064)
 
 ### Training, calibration and ZQ
 
 All of these registers configure or report the LPDDR2 training plane
-(`u_train_plane`, `granite_core.sv:975-983`). Its ZQ engine and its
+(`u_train_plane`, `granite_core.sv:990-998`). Its ZQ engine and its
 DQ-calibration engine are built only when `HAS_LPDDR2 = 1`
-(`granite_core.sv:981-982`). The Nexys A7 board build sets `HAS_LPDDR2` to
+(`granite_core.sv:996-997`). The Nexys A7 board build sets `HAS_LPDDR2` to
 0 (`granite_char_top.sv:536`), so on the board every field in this group is
 inert and every status field reads 0. The LPDDR2 path is exercised in
 simulation only; board work on it waits for an LPDDR board.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| CAL_CTRL.zq_en | 0 | rw | 0 | Enable periodic ZQCS / ZQCL | `zq_en_i` (`granite_top_geared.sv:637`) |
-| CAL_CTRL.zq_defer_en | 1 | rw | 0 | Hold ZQ off while demand is queued | `zq_defer_en_i` (`granite_top_geared.sv:638`) |
-| CAL_CTRL.cal_start | 4 | rw pulse | 0 | Write 1 to start one DQ-calibration sequence; ignored while one runs; reads 0 (`granite_csr.rdl:513`) | `cal_start_i` (`granite_top_geared.sv:646`) |
-| CAL_CTRL.cal_abort | 5 | rw pulse | 0 | Write 1 to abort the running DQ-calibration sequence; reads 0 | `cal_abort_i` (`granite_top_geared.sv:647`) |
-| CAL_CTRL.zq_overdue_max | 28:16 | rw | 0 | Most ZQ deferral cycles before overdue; 0 = no cap | `zq_overdue_max_i` (`granite_top_geared.sv:642`) |
-| CAL_ZQ_INTERVAL.VAL | 31:0 | rw | 0 | ZQCS interval in cycles; 0 = disabled | `zq_interval_i` (`granite_top_geared.sv:639`) |
-| CAL_ZQ_TIMING.t_zqcs | 15:0 | rw | 0 | Bus-quiet hold after a ZQCS grant | `t_zqcs_i` (`granite_top_geared.sv:640`) |
-| CAL_ZQ_TIMING.t_zqcl | 31:16 | rw | 0 | Bus-quiet hold after a ZQCL grant | `t_zqcl_i` (`granite_top_geared.sv:641`) |
-| CAL_TRAIN_TIMING.t_mrr | 15:0 | rw | 2 | MRR to MRR spacing | `t_mrr_i` (`granite_top_geared.sv:648`) |
-| CAL_TRAIN_TIMING.t_readout | 31:16 | rw | 0 | MRR issue to data timeout | `t_readout_i` (`granite_top_geared.sv:649`) |
+| CAL_CTRL.zq_en | 0 | rw | 0 | Enable periodic ZQCS / ZQCL | `zq_en_i` (`granite_top_geared.sv:639`) |
+| CAL_CTRL.zq_defer_en | 1 | rw | 0 | Hold ZQ off while demand is queued | `zq_defer_en_i` (`granite_top_geared.sv:640`) |
+| CAL_CTRL.cal_start | 4 | rw pulse | 0 | Write 1 to start one DQ-calibration sequence; ignored while one runs; reads 0 (`granite_csr.rdl:513`) | `cal_start_i` (`granite_top_geared.sv:648`) |
+| CAL_CTRL.cal_abort | 5 | rw pulse | 0 | Write 1 to abort the running DQ-calibration sequence; reads 0 | `cal_abort_i` (`granite_top_geared.sv:649`) |
+| CAL_CTRL.zq_overdue_max | 28:16 | rw | 0 | Most ZQ deferral cycles before overdue; 0 = no cap | `zq_overdue_max_i` (`granite_top_geared.sv:644`) |
+| CAL_ZQ_INTERVAL.VAL | 31:0 | rw | 0 | ZQCS interval in cycles; 0 = disabled | `zq_interval_i` (`granite_top_geared.sv:641`) |
+| CAL_ZQ_TIMING.t_zqcs | 15:0 | rw | 0 | Bus-quiet hold after a ZQCS grant | `t_zqcs_i` (`granite_top_geared.sv:642`) |
+| CAL_ZQ_TIMING.t_zqcl | 31:16 | rw | 0 | Bus-quiet hold after a ZQCL grant | `t_zqcl_i` (`granite_top_geared.sv:643`) |
+| CAL_TRAIN_TIMING.t_mrr | 15:0 | rw | 2 | MRR to MRR spacing | `t_mrr_i` (`granite_top_geared.sv:650`) |
+| CAL_TRAIN_TIMING.t_readout | 31:16 | rw | 0 | MRR issue to data timeout | `t_readout_i` (`granite_top_geared.sv:651`) |
 
 : Table 15.24: CAL_CTRL (0x0A0), CAL_ZQ_INTERVAL (0x0A4), CAL_ZQ_TIMING (0x0A8), CAL_TRAIN_TIMING (0x0AC)
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| CAL_MRR32_DATA[n].VAL, n = 0..3 | 31:0 | ro | live | Slice n (bits 32n+31:32n) of the first captured DFI read word for MRR MR32 | `mrr32_data_o` (`granite_top_geared.sv:650`), sliced at `granite_top_geared.sv:452-455` |
-| CAL_MRR40_DATA[n].VAL, n = 0..3 | 31:0 | ro | live | Same for MRR MR40 | `mrr40_data_o` (`granite_top_geared.sv:651`), sliced at `granite_top_geared.sv:452-455` |
-| CAL_STATUS.zq_busy | 0 | ro | live | ZQ calibration in progress | `zq_busy_o` (`granite_top_geared.sv:404`, `granite_top_geared.sv:655`) |
-| CAL_STATUS.cal_busy | 1 | ro | live | DQ calibration in progress: the training plane's `dq_cal_busy_o` (`mc_training_plane.sv:327`). A ZQ calibration does not raise it; that is `zq_busy` | `cal_busy_o` (`granite_top_geared.sv:405`, `granite_top_geared.sv:652`), driven in the core at `granite_core.sv:435` |
-| CAL_STATUS.cal_done | 2 | ro | live | DQ calibration done; sticky inside the plane | `cal_done_o` (`granite_top_geared.sv:406`, `granite_top_geared.sv:653`) |
-| CAL_STATUS.cal_err | 3 | ro | live | DQ calibration error; sticky inside the plane | `cal_err_o` (`granite_top_geared.sv:407`, `granite_top_geared.sv:654`) |
-| CAL_STATUS.zq_overdue | 4 | ro | live | ZQ interval expired with no grant | `zq_overdue_o` (`granite_top_geared.sv:408`, `granite_top_geared.sv:656`) |
-| CAL_STATUS.zqcs_total | 31:16 | ro | live | ZQCS / ZQCL commands issued since reset | `zqcs_total_o` (`granite_top_geared.sv:409`, `granite_top_geared.sv:657`) |
+| CAL_MRR32_DATA[n].VAL, n = 0..3 | 31:0 | ro | live | Slice n (bits 32n+31:32n) of the first captured DFI read word for MRR MR32 | `mrr32_data_o` (`granite_top_geared.sv:652`), sliced at `granite_top_geared.sv:454-457` |
+| CAL_MRR40_DATA[n].VAL, n = 0..3 | 31:0 | ro | live | Same for MRR MR40 | `mrr40_data_o` (`granite_top_geared.sv:653`), sliced at `granite_top_geared.sv:454-457` |
+| CAL_STATUS.zq_busy | 0 | ro | live | ZQ calibration in progress | `zq_busy_o` (`granite_top_geared.sv:406`, `granite_top_geared.sv:657`) |
+| CAL_STATUS.cal_busy | 1 | ro | live | DQ calibration in progress: the training plane's `dq_cal_busy_o` (`mc_training_plane.sv:327`). A ZQ calibration does not raise it; that is `zq_busy` | `cal_busy_o` (`granite_top_geared.sv:407`, `granite_top_geared.sv:654`), driven in the core at `granite_core.sv:437` |
+| CAL_STATUS.cal_done | 2 | ro | live | DQ calibration done; sticky inside the plane | `cal_done_o` (`granite_top_geared.sv:408`, `granite_top_geared.sv:655`) |
+| CAL_STATUS.cal_err | 3 | ro | live | DQ calibration error; sticky inside the plane | `cal_err_o` (`granite_top_geared.sv:409`, `granite_top_geared.sv:656`) |
+| CAL_STATUS.zq_overdue | 4 | ro | live | ZQ interval expired with no grant | `zq_overdue_o` (`granite_top_geared.sv:410`, `granite_top_geared.sv:658`) |
+| CAL_STATUS.zqcs_total | 31:16 | ro | live | ZQCS / ZQCL commands issued since reset | `zqcs_total_o` (`granite_top_geared.sv:411`, `granite_top_geared.sv:659`) |
 
 : Table 15.25: CAL_MRR32_DATA (0x0B0-0x0BC), CAL_MRR40_DATA (0x0E0-0x0EC), CAL_STATUS (0x0F0)
 
-The slice loop runs `DFI_DATA_WIDTH / 32` times (`granite_top_geared.sv:452`).
+The slice loop runs `DFI_DATA_WIDTH / 32` times (`granite_top_geared.sv:454`).
 At the top's default width of 128 bits all four slices are driven. At 64
 bits, the Nexys A7 board's DFI width at `DFI_RATE` 2, slices 2 and 3 read 0. The RDL says the sticky `cal_done` and `cal_err` are
 "cleared by soft reset" (`granite_csr.rdl:569`), but granite has no soft
@@ -611,61 +611,61 @@ reset (Table 15.3); only `aresetn` clears them.
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| STORE_STATS_MERGE.VAL | 31:0 | ro | 0 | Always reads 0. The field was the count of writes merged into a live, uncommitted write entry; the single axi4-plane builds no combining, and the core ties the source to 0 | `stat_wr_merge_o` (`granite_top_geared.sv:410`, `granite_top_geared.sv:663`), assigned 0 at `granite_core.sv:694` |
-| STORE_STATS_RD_MERGE.VAL | 31:0 | ro | 0 | Always reads 0. The field was the count of reads combined into a live, unissued read entry; no combining is built | `stat_rd_merge_o` (`granite_top_geared.sv:411`, `granite_top_geared.sv:664`), assigned 0 at `granite_core.sv:695` |
+| STORE_STATS_MERGE.VAL | 31:0 | ro | 0 | Always reads 0. The field was the count of writes merged into a live, uncommitted write entry; the single axi4-plane builds no combining, and the core ties the source to 0 | `stat_wr_merge_o` (`granite_top_geared.sv:412`, `granite_top_geared.sv:665`), assigned 0 at `granite_core.sv:696` |
+| STORE_STATS_RD_MERGE.VAL | 31:0 | ro | 0 | Always reads 0. The field was the count of reads combined into a live, unissued read entry; no combining is built | `stat_rd_merge_o` (`granite_top_geared.sv:413`, `granite_top_geared.sv:666`), assigned 0 at `granite_core.sv:697` |
 
 : Table 15.26: STORE_STATS_MERGE (0x18C) and STORE_STATS_RD_MERGE (0x190)
 
 ### Ocelus monitor (MON_*)
 
 The `MON_*` configuration fields are collected into the `mc_mon_cfg_t`
-struct `w_mon_cfg` (`granite_top_geared.sv:376-397`) and sent to
-`mon_cfg_i` (`granite_top_geared.sv:665`), which feeds `mc_ocelus_plane`
-(`granite_core.sv:1209`, `granite_core.sv:1262-1281`). The status fields come
-back in `w_mon_stat` (`granite_top_geared.sv:445-451`, `granite_top_geared.sv:666`).
+struct `w_mon_cfg` (`granite_top_geared.sv:378-399`) and sent to
+`mon_cfg_i` (`granite_top_geared.sv:667`), which feeds `mc_ocelus_plane`
+(`granite_core.sv:1224`, `granite_core.sv:1277-1296`). The status fields come
+back in `w_mon_stat` (`granite_top_geared.sv:447-453`, `granite_top_geared.sv:668`).
 Both windows reset to 0, so software must program them before it enables a
 source (`granite_csr.rdl:945-946`).
 
 | Field | Bits | Access | Reset | Meaning | Core port (`w_mon_cfg` member) |
 |---|---|---|---|---|---|
-| MON_CTRL.RD_EN | 0 | rw | 0 | Read-port monitor enable; 0 also clears its table | `rd_enable` (`granite_top_geared.sv:377`) |
-| MON_CTRL.WR_EN | 1 | rw | 0 | Write-port monitor enable; 0 also clears its table | `wr_enable` (`granite_top_geared.sv:378`) |
-| MON_CTRL.CORE_EN | 2 | rw | 0 | Internal-event monitor (`mc_monlite`) enable | `core_enable` (`granite_top_geared.sv:379`) |
-| MON_CTRL.ERROR_EN | 3 | rw | 1 | Port monitors emit error packets | `error_enable` (`granite_top_geared.sv:380`) |
-| MON_CTRL.COMPL_EN | 4 | rw | 0 | Port monitors emit a completion packet per transaction | `compl_enable` (`granite_top_geared.sv:381`) |
-| MON_CTRL.TIMEOUT_EN | 5 | rw | 1 | Port monitors emit timeout packets | `timeout_enable` (`granite_top_geared.sv:382`) |
-| MON_CTRL.THRESH_EN | 6 | rw | 0 | Port monitors emit threshold packets | `threshold_enable` (`granite_top_geared.sv:383`) |
-| MON_CTRL.FREQ_SEL | 11:8 | rw | 0 | Microsecond-tick table index | `freq_sel` (`granite_top_geared.sv:385`) |
-| MON_CTRL.TIMEOUT_US | 31:16 | rw | 1000 | No-progress timeout, microseconds; 0 = never | `timeout_us` (`granite_top_geared.sv:384`) |
-| MON_LATENCY_THRESH.VAL | 31:0 | rw | 4096 | Completion latency, cycles, above which a threshold packet is raised | `latency_threshold` (`granite_top_geared.sv:387`) |
-| MON_ROUTE.PKT_MASK | 15:0 | rw | 0x0000 | Bit per packet type: 1 drops that type at the port monitors | `axi_pkt_mask` (`granite_top_geared.sv:388`) |
-| MON_ROUTE.ERR_SELECT | 31:16 | rw | 0x0009 | Bit per packet type: 1 sends it to the error window. Reset selects Error (0) and Timeout (3) | `err_select` (`granite_top_geared.sv:390`) |
-| MON_CORE_EV.EV_EN | 15:0 | rw | 0x007F | `mc_monlite` event enables, bit = event code; reset = every error event, no debug event | `core_ev_en` (`granite_top_geared.sv:389`) |
-| MON_CORE_EV.ACTIVE_THRESH | 31:16 | rw | 8 | Outstanding transactions above which a threshold packet is raised | `active_threshold` (`granite_top_geared.sv:386`) |
-| MON_BASE_ADDR.VAL | 31:0 | rw | 0 | First byte of the trace window | `base_addr` (`granite_top_geared.sv:391`) |
-| MON_LIMIT_ADDR.VAL | 31:0 | rw | 0 | Last byte of the trace window; the writer wraps to the base | `limit_addr` (`granite_top_geared.sv:392`) |
-| MON_ERR_BASE_ADDR.VAL | 31:0 | rw | 0 | First byte of the error window (3-beat records) | `err_base_addr` (`granite_top_geared.sv:394`) |
-| MON_ERR_LIMIT_ADDR.VAL | 31:0 | rw | 0 | Last byte of the error window | `err_limit_addr` (`granite_top_geared.sv:395`) |
-| MON_WATERMARK.FLUSH | 15:0 | rw | 8 | Trace beats buffered before a write-out | `flush_watermark` (`granite_top_geared.sv:393`) |
-| MON_WATERMARK.ERR_FLUSH | 31:16 | rw | 3 | Error beats buffered before a write-out; 3 = every record | `err_flush_watermark` (`granite_top_geared.sv:396`) |
+| MON_CTRL.RD_EN | 0 | rw | 0 | Read-port monitor enable; 0 also clears its table | `rd_enable` (`granite_top_geared.sv:379`) |
+| MON_CTRL.WR_EN | 1 | rw | 0 | Write-port monitor enable; 0 also clears its table | `wr_enable` (`granite_top_geared.sv:380`) |
+| MON_CTRL.CORE_EN | 2 | rw | 0 | Internal-event monitor (`mc_monlite`) enable | `core_enable` (`granite_top_geared.sv:381`) |
+| MON_CTRL.ERROR_EN | 3 | rw | 1 | Port monitors emit error packets | `error_enable` (`granite_top_geared.sv:382`) |
+| MON_CTRL.COMPL_EN | 4 | rw | 0 | Port monitors emit a completion packet per transaction | `compl_enable` (`granite_top_geared.sv:383`) |
+| MON_CTRL.TIMEOUT_EN | 5 | rw | 1 | Port monitors emit timeout packets | `timeout_enable` (`granite_top_geared.sv:384`) |
+| MON_CTRL.THRESH_EN | 6 | rw | 0 | Port monitors emit threshold packets | `threshold_enable` (`granite_top_geared.sv:385`) |
+| MON_CTRL.FREQ_SEL | 11:8 | rw | 0 | Microsecond-tick table index | `freq_sel` (`granite_top_geared.sv:387`) |
+| MON_CTRL.TIMEOUT_US | 31:16 | rw | 1000 | No-progress timeout, microseconds; 0 = never | `timeout_us` (`granite_top_geared.sv:386`) |
+| MON_LATENCY_THRESH.VAL | 31:0 | rw | 4096 | Completion latency, cycles, above which a threshold packet is raised | `latency_threshold` (`granite_top_geared.sv:389`) |
+| MON_ROUTE.PKT_MASK | 15:0 | rw | 0x0000 | Bit per packet type: 1 drops that type at the port monitors | `axi_pkt_mask` (`granite_top_geared.sv:390`) |
+| MON_ROUTE.ERR_SELECT | 31:16 | rw | 0x0009 | Bit per packet type: 1 sends it to the error window. Reset selects Error (0) and Timeout (3) | `err_select` (`granite_top_geared.sv:392`) |
+| MON_CORE_EV.EV_EN | 15:0 | rw | 0x007F | `mc_monlite` event enables, bit = event code; reset = every error event, no debug event | `core_ev_en` (`granite_top_geared.sv:391`) |
+| MON_CORE_EV.ACTIVE_THRESH | 31:16 | rw | 8 | Outstanding transactions above which a threshold packet is raised | `active_threshold` (`granite_top_geared.sv:388`) |
+| MON_BASE_ADDR.VAL | 31:0 | rw | 0 | First byte of the trace window | `base_addr` (`granite_top_geared.sv:393`) |
+| MON_LIMIT_ADDR.VAL | 31:0 | rw | 0 | Last byte of the trace window; the writer wraps to the base | `limit_addr` (`granite_top_geared.sv:394`) |
+| MON_ERR_BASE_ADDR.VAL | 31:0 | rw | 0 | First byte of the error window (3-beat records) | `err_base_addr` (`granite_top_geared.sv:396`) |
+| MON_ERR_LIMIT_ADDR.VAL | 31:0 | rw | 0 | Last byte of the error window | `err_limit_addr` (`granite_top_geared.sv:397`) |
+| MON_WATERMARK.FLUSH | 15:0 | rw | 8 | Trace beats buffered before a write-out | `flush_watermark` (`granite_top_geared.sv:395`) |
+| MON_WATERMARK.ERR_FLUSH | 31:16 | rw | 3 | Error beats buffered before a write-out; 3 = every record | `err_flush_watermark` (`granite_top_geared.sv:398`) |
 
 : Table 15.27: MON_CTRL to MON_WATERMARK (0x200-0x220)
 
 | Field | Bits | Access | Reset | Meaning | Core port (`w_mon_stat` member) |
 |---|---|---|---|---|---|
-| MON_ERR_STATUS.REC_COUNT | 15:0 | ro | live | Error records landed in the error window (wraps) | `err_rec_count` (`granite_top_geared.sv:445`) |
-| MON_ERR_STATUS.DROPPED | 31:16 | ro | live | Events lost at the sources to a busy monitor bus (saturating) | `dropped_count` (`granite_top_geared.sv:446`) |
-| MON_RD_STATS.ERRORS | 15:0 | ro | live | Read monitor error and timeout packets | `rd_error_count` (`granite_top_geared.sv:447`) |
-| MON_RD_STATS.COMPLETIONS | 31:16 | ro | live | Read monitor completion packets | `rd_compl_count` (`granite_top_geared.sv:448`) |
-| MON_WR_STATS.ERRORS | 15:0 | ro | live | Write monitor error and timeout packets | `wr_error_count` (`granite_top_geared.sv:449`) |
-| MON_WR_STATS.COMPLETIONS | 31:16 | ro | live | Write monitor completion packets | `wr_compl_count` (`granite_top_geared.sv:450`) |
-| MON_CORE_STATS.ERRORS | 15:0 | ro | live | `mc_monlite` error packets | `core_error_count` (`granite_top_geared.sv:451`) |
+| MON_ERR_STATUS.REC_COUNT | 15:0 | ro | live | Error records landed in the error window (wraps) | `err_rec_count` (`granite_top_geared.sv:447`) |
+| MON_ERR_STATUS.DROPPED | 31:16 | ro | live | Events lost at the sources to a busy monitor bus (saturating) | `dropped_count` (`granite_top_geared.sv:448`) |
+| MON_RD_STATS.ERRORS | 15:0 | ro | live | Read monitor error and timeout packets | `rd_error_count` (`granite_top_geared.sv:449`) |
+| MON_RD_STATS.COMPLETIONS | 31:16 | ro | live | Read monitor completion packets | `rd_compl_count` (`granite_top_geared.sv:450`) |
+| MON_WR_STATS.ERRORS | 15:0 | ro | live | Write monitor error and timeout packets | `wr_error_count` (`granite_top_geared.sv:451`) |
+| MON_WR_STATS.COMPLETIONS | 31:16 | ro | live | Write monitor completion packets | `wr_compl_count` (`granite_top_geared.sv:452`) |
+| MON_CORE_STATS.ERRORS | 15:0 | ro | live | `mc_monlite` error packets | `core_error_count` (`granite_top_geared.sv:453`) |
 
 : Table 15.28: MON_ERR_STATUS to MON_CORE_STATS (0x224-0x230)
 
 ### Performance counters (PERF_*)
 
-The counters are `mc_perf_counters` (`u_perf`, `granite_core.sv:1142-1149`).
+The counters are `mc_perf_counters` (`u_perf`, `granite_core.sv:1157-1164`).
 Software writes `PERF_CTRL.snap`. In one cycle that copies every live counter
 into its read-only shadow and restarts the live counters from 0, so a
 `_LO` / `_HI` pair cannot tear. Every counter saturates. Snap once to open a
@@ -674,44 +674,44 @@ window (discard what it returns) and again to close it
 
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
-| PERF_CTRL.snap | 0 | wo pulse | 0 | Snapshot and clear | `perf_snap_i` (`granite_top_geared.sv:658`) to `u_perf.snap_i` (`granite_core.sv:1152`) |
-| PERF_INFO.built | 0 | ro | live | 1 when the counters are built | the parameter `GRANITE_PERF_CNT` (`granite_top_geared.sv:413`) |
-| PERF_CYCLES_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Cycles in the window, 48 bits | `perf_stat_o.cycles` (`granite_top_geared.sv:414-415`) |
-| PERF_CMD_RD.VAL | 31:0 | ro | live | Read columns, RD + RDA | `cmd_rd` (`granite_top_geared.sv:416`) |
-| PERF_CMD_RDA.VAL | 31:0 | ro | live | RDA only (also in PERF_CMD_RD) | `cmd_rda` (`granite_top_geared.sv:417`) |
-| PERF_CMD_WR.VAL | 31:0 | ro | live | Write columns, WR + WRA | `cmd_wr` (`granite_top_geared.sv:418`) |
-| PERF_CMD_WRA.VAL | 31:0 | ro | live | WRA only (also in PERF_CMD_WR) | `cmd_wra` (`granite_top_geared.sv:419`) |
-| PERF_CMD_ACT.VAL | 31:0 | ro | live | ACTs, both command lanes | `cmd_act` (`granite_top_geared.sv:420`) |
-| PERF_CMD_PRE.VAL | 31:0 | ro | live | PRE + PREA + every auto-precharge, both lanes | `cmd_pre` (`granite_top_geared.sv:421`) |
-| PERF_ROW_HIT.VAL | 31:0 | ro | live | Read columns whose first command at the pick was the column | `row_hit` (`granite_top_geared.sv:422`) |
-| PERF_ROW_EMPTY.VAL | 31:0 | ro | live | Read columns whose first command was an ACT | `row_empty` (`granite_top_geared.sv:423`) |
-| PERF_ROW_CONFLICT.VAL | 31:0 | ro | live | Read columns whose first command was a PRE of another row | `row_conflict` (`granite_top_geared.sv:424`) |
-| PERF_AR_STALL.VAL | 31:0 | ro | live | Cycles with ARVALID high and ARREADY low at the core | `ar_stall` (`granite_top_geared.sv:425`) |
-| PERF_RDQ_OCC_SUM_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Sum over cycles of read bursts outstanding (AR to RLAST), 48 bits | `rdq_occ_sum` (`granite_top_geared.sv:426-427`) |
-| PERF_RDQ_OCC_MAX.VAL | 15:0 | ro | live | Most read bursts outstanding in any cycle | `rdq_occ_max` (`granite_top_geared.sv:428`) |
-| PERF_RD_LAT_SUM_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Sum over cycles of read bursts with an AR handshake and no R beat yet, 48 bits; divided by PERF_RD_LAT_CNT gives mean AR-to-first-R cycles | `rd_lat_sum` (`granite_top_geared.sv:429-430`) |
-| PERF_RD_LAT_CNT.VAL | 31:0 | ro | live | AR handshakes | `rd_lat_cnt` (`granite_top_geared.sv:431`) |
-| PERF_AGE_RET.VAL | 31:0 | ro | live | Retirements: bank-queue pops, one per column command | `perf_age_stat_o.ret` (`granite_top_geared.sv:432`) |
-| PERF_AGE_RET_OOO.VAL | 31:0 | ro | live | Retirements of a queue head that was not at age 0 while another head was at age 0 (out of age order); also counted in PERF_AGE_RET | `ret_ooo` (`granite_top_geared.sv:433`) |
-| PERF_AGE_RET_TIE.VAL | 31:0 | ro | live | Retirements of a head at age 0 while two or more heads were at age 0; also counted in PERF_AGE_RET | `ret_tie` (`granite_top_geared.sv:434`) |
-| PERF_AGE_CYC_ANY0.VAL | 31:0 | ro | live | Cycles with one or more queue heads at age 0 | `cyc_any0` (`granite_top_geared.sv:435`) |
-| PERF_AGE_CYC_MULTI0.VAL | 31:0 | ro | live | Cycles with two or more queue heads at age 0; also counted in PERF_AGE_CYC_ANY0 | `cyc_multi0` (`granite_top_geared.sv:436`) |
-| PERF_AGE_HEADS0_MAX.VAL | 7:0 | ro | live | Most queue heads at age 0 in any cycle (0 to 16) | `heads0_max` (`granite_top_geared.sv:437`) |
-| PERF_AGE_RET_NONE0.VAL | 31:0 | ro | live | Retirements while no queue head was at age 0: the registered retirement strobe had not stepped the ages yet (back-to-back columns); also counted in PERF_AGE_RET | `ret_none0` (`granite_top_geared.sv:438`) |
-| PERF_AGE_RET_H2_0.VAL | 31:0 | ro | live | Retirements of a queue whose second record (head2) was at age 0 as well; also counted in PERF_AGE_RET | `ret_h2_0` (`granite_top_geared.sv:439`) |
-| PERF_AGE_CYC_H2_0.VAL | 31:0 | ro | live | Cycles with one or more second records (head2) at age 0: two entries of one bank queue at age 0 | `cyc_h2_0` (`granite_top_geared.sv:440`) |
-| PERF_QDEPTH_CFG.wr_thresh | 7:0 | rw | 8 | Write bank-queue depth under test; read only by the counters, it changes nothing in the store | `perf_qd_wr_thresh_i` (`granite_top_geared.sv:659`) |
-| PERF_QDEPTH_CFG.rd_thresh | 15:8 | rw | 8 | Read bank-queue depth under test; read only by the counters | `perf_qd_rd_thresh_i` (`granite_top_geared.sv:660`) |
-| PERF_QDEPTH_WR_MAX.VAL | 7:0 | ro | live | Entries in the deepest write bank queue in the window | `wq_depth_max` (`granite_top_geared.sv:441`) |
-| PERF_QDEPTH_RD_MAX.VAL | 7:0 | ro | live | Entries in the deepest read bank queue in the window | `rq_depth_max` (`granite_top_geared.sv:442`) |
-| PERF_QDEPTH_WR_OVER.VAL | 31:0 | ro | live | Write pushes into a queue already holding wr_thresh entries or more | `wq_over` (`granite_top_geared.sv:443`) |
-| PERF_QDEPTH_RD_OVER.VAL | 31:0 | ro | live | Read pushes into a queue already holding rd_thresh entries or more | `rq_over` (`granite_top_geared.sv:444`) |
+| PERF_CTRL.snap | 0 | wo pulse | 0 | Snapshot and clear | `perf_snap_i` (`granite_top_geared.sv:660`) to `u_perf.snap_i` (`granite_core.sv:1167`) |
+| PERF_INFO.built | 0 | ro | live | 1 when the counters are built | the parameter `GRANITE_PERF_CNT` (`granite_top_geared.sv:415`) |
+| PERF_CYCLES_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Cycles in the window, 48 bits | `perf_stat_o.cycles` (`granite_top_geared.sv:416-417`) |
+| PERF_CMD_RD.VAL | 31:0 | ro | live | Read columns, RD + RDA | `cmd_rd` (`granite_top_geared.sv:418`) |
+| PERF_CMD_RDA.VAL | 31:0 | ro | live | RDA only (also in PERF_CMD_RD) | `cmd_rda` (`granite_top_geared.sv:419`) |
+| PERF_CMD_WR.VAL | 31:0 | ro | live | Write columns, WR + WRA | `cmd_wr` (`granite_top_geared.sv:420`) |
+| PERF_CMD_WRA.VAL | 31:0 | ro | live | WRA only (also in PERF_CMD_WR) | `cmd_wra` (`granite_top_geared.sv:421`) |
+| PERF_CMD_ACT.VAL | 31:0 | ro | live | ACTs, both command lanes | `cmd_act` (`granite_top_geared.sv:422`) |
+| PERF_CMD_PRE.VAL | 31:0 | ro | live | PRE + PREA + every auto-precharge, both lanes | `cmd_pre` (`granite_top_geared.sv:423`) |
+| PERF_ROW_HIT.VAL | 31:0 | ro | live | Read columns whose first command at the pick was the column | `row_hit` (`granite_top_geared.sv:424`) |
+| PERF_ROW_EMPTY.VAL | 31:0 | ro | live | Read columns whose first command was an ACT | `row_empty` (`granite_top_geared.sv:425`) |
+| PERF_ROW_CONFLICT.VAL | 31:0 | ro | live | Read columns whose first command was a PRE of another row | `row_conflict` (`granite_top_geared.sv:426`) |
+| PERF_AR_STALL.VAL | 31:0 | ro | live | Cycles with ARVALID high and ARREADY low at the core | `ar_stall` (`granite_top_geared.sv:427`) |
+| PERF_RDQ_OCC_SUM_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Sum over cycles of read bursts outstanding (AR to RLAST), 48 bits | `rdq_occ_sum` (`granite_top_geared.sv:428-429`) |
+| PERF_RDQ_OCC_MAX.VAL | 15:0 | ro | live | Most read bursts outstanding in any cycle | `rdq_occ_max` (`granite_top_geared.sv:430`) |
+| PERF_RD_LAT_SUM_LO / _HI.VAL | 31:0 / 15:0 | ro | live | Sum over cycles of read bursts with an AR handshake and no R beat yet, 48 bits; divided by PERF_RD_LAT_CNT gives mean AR-to-first-R cycles | `rd_lat_sum` (`granite_top_geared.sv:431-432`) |
+| PERF_RD_LAT_CNT.VAL | 31:0 | ro | live | AR handshakes | `rd_lat_cnt` (`granite_top_geared.sv:433`) |
+| PERF_AGE_RET.VAL | 31:0 | ro | live | Retirements: bank-queue pops, one per column command | `perf_age_stat_o.ret` (`granite_top_geared.sv:434`) |
+| PERF_AGE_RET_OOO.VAL | 31:0 | ro | live | Retirements of a queue head that was not at age 0 while another head was at age 0 (out of age order); also counted in PERF_AGE_RET | `ret_ooo` (`granite_top_geared.sv:435`) |
+| PERF_AGE_RET_TIE.VAL | 31:0 | ro | live | Retirements of a head at age 0 while two or more heads were at age 0; also counted in PERF_AGE_RET | `ret_tie` (`granite_top_geared.sv:436`) |
+| PERF_AGE_CYC_ANY0.VAL | 31:0 | ro | live | Cycles with one or more queue heads at age 0 | `cyc_any0` (`granite_top_geared.sv:437`) |
+| PERF_AGE_CYC_MULTI0.VAL | 31:0 | ro | live | Cycles with two or more queue heads at age 0; also counted in PERF_AGE_CYC_ANY0 | `cyc_multi0` (`granite_top_geared.sv:438`) |
+| PERF_AGE_HEADS0_MAX.VAL | 7:0 | ro | live | Most queue heads at age 0 in any cycle (0 to 16) | `heads0_max` (`granite_top_geared.sv:439`) |
+| PERF_AGE_RET_NONE0.VAL | 31:0 | ro | live | Retirements while no queue head was at age 0: the registered retirement strobe had not stepped the ages yet (back-to-back columns); also counted in PERF_AGE_RET | `ret_none0` (`granite_top_geared.sv:440`) |
+| PERF_AGE_RET_H2_0.VAL | 31:0 | ro | live | Retirements of a queue whose second record (head2) was at age 0 as well; also counted in PERF_AGE_RET | `ret_h2_0` (`granite_top_geared.sv:441`) |
+| PERF_AGE_CYC_H2_0.VAL | 31:0 | ro | live | Cycles with one or more second records (head2) at age 0: two entries of one bank queue at age 0 | `cyc_h2_0` (`granite_top_geared.sv:442`) |
+| PERF_QDEPTH_CFG.wr_thresh | 7:0 | rw | 8 | Write bank-queue depth under test; read only by the counters, it changes nothing in the store | `perf_qd_wr_thresh_i` (`granite_top_geared.sv:661`) |
+| PERF_QDEPTH_CFG.rd_thresh | 15:8 | rw | 8 | Read bank-queue depth under test; read only by the counters | `perf_qd_rd_thresh_i` (`granite_top_geared.sv:662`) |
+| PERF_QDEPTH_WR_MAX.VAL | 7:0 | ro | live | Entries in the deepest write bank queue in the window | `wq_depth_max` (`granite_top_geared.sv:443`) |
+| PERF_QDEPTH_RD_MAX.VAL | 7:0 | ro | live | Entries in the deepest read bank queue in the window | `rq_depth_max` (`granite_top_geared.sv:444`) |
+| PERF_QDEPTH_WR_OVER.VAL | 31:0 | ro | live | Write pushes into a queue already holding wr_thresh entries or more | `wq_over` (`granite_top_geared.sv:445`) |
+| PERF_QDEPTH_RD_OVER.VAL | 31:0 | ro | live | Read pushes into a queue already holding rd_thresh entries or more | `rq_over` (`granite_top_geared.sv:446`) |
 
 : Table 15.29: PERF_CTRL to PERF_QDEPTH_RD_OVER (0x300-0x384)
 
 The nine PERF_AGE_* registers and the five PERF_QDEPTH_* registers belong to
 the pool-age and queue-depth counters, `mc_age_perf_counters` (`u_age_perf`,
-`granite_core.sv:1189-1197`; memory-controllers MC-058). They use the same
+`granite_core.sv:1204-1212`; memory-controllers MC-058). They use the same
 build parameter and the same snap as the block above. gabbro carries the same
 fourteen registers at the same offsets, 0x350 to 0x384; the RDL comment that
 calls them granite-only is stale (`granite_csr.rdl:1163-1169`, open question
@@ -751,15 +751,15 @@ configuration programs, which is the same for every cell.
 
 | Build setting | Registers affected | Behaviour | Source |
 |---|---|---|---|
-| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tREFI, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers stay readable and writable but have no effect. Both tRP_AP_* fields take `T_RP`. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply | `granite_core.sv:325-342`. The board top sets it only under the `GRANITE_FIXED_TIMINGS` define (`granite_char_top.sv:537-539`) |
-| `HAS_MON = 0` (the top's default, `granite_top_geared.sv:65`) | MON_CTRL to MON_WATERMARK; MON_ERR_STATUS to MON_CORE_STATS | Configuration fields hold what is written and drive nothing; every status field reads 0; the packet writer is idle and `mon_irq_o` is 0 | `mc_ocelus_plane.sv:526-541` |
-| `GRANITE_PERF_CNT = 0` (the top's default, `granite_top_geared.sv:63`) | PERF_CTRL, PERF_CYCLES_* to PERF_RD_LAT_CNT, PERF_AGE_*, PERF_QDEPTH_* | Not built: `perf_stat_o` and `perf_age_stat_o` are 0, the snap is unread, PERF_QDEPTH_CFG holds what is written and drives nothing, and PERF_INFO.built reads 0 | `granite_core.sv:1198-1202`, `granite_top_geared.sv:413` |
-| Every build (`STORE_MERGE_EN` must be 0: 1 stops elaboration, `granite_core.sv:484-486`) | STORE_STATS_MERGE, STORE_STATS_RD_MERGE | No combining is built in any granite build; the core assigns both sources 0, so both registers read 0 | `granite_csr.rdl:919`, `granite_core.sv:694-695` |
-| `HAS_LPDDR2 = 0` (the Nexys A7 board top, `granite_char_top.sv:536`) | CAL_CTRL, CAL_ZQ_INTERVAL, CAL_ZQ_TIMING, CAL_TRAIN_TIMING, CAL_MRR32_DATA, CAL_MRR40_DATA, CAL_STATUS | Neither the ZQ engine nor the DQ-calibration engine is built; the ZQ status outputs are 0 (`mc_training_plane.sv:149-153`) and the DQ-cal status and captured data are 0 (`mc_training_plane.sv:190-202`) | `granite_core.sv:981-982` |
+| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tREFI, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers stay readable and writable but have no effect. Both tRP_AP_* fields take `T_RP`. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply | `granite_core.sv:327-344`. The board top sets it only under the `GRANITE_FIXED_TIMINGS` define (`granite_char_top.sv:537-539`) |
+| `HAS_MON = 0` (the top's default, `granite_top_geared.sv:67`) | MON_CTRL to MON_WATERMARK; MON_ERR_STATUS to MON_CORE_STATS | Configuration fields hold what is written and drive nothing; every status field reads 0; the packet writer is idle and `mon_irq_o` is 0 | `mc_ocelus_plane.sv:526-541` |
+| `GRANITE_PERF_CNT = 0` (the top's default, `granite_top_geared.sv:65`) | PERF_CTRL, PERF_CYCLES_* to PERF_RD_LAT_CNT, PERF_AGE_*, PERF_QDEPTH_* | Not built: `perf_stat_o` and `perf_age_stat_o` are 0, the snap is unread, PERF_QDEPTH_CFG holds what is written and drives nothing, and PERF_INFO.built reads 0 | `granite_core.sv:1213-1217`, `granite_top_geared.sv:415` |
+| Every build (`STORE_MERGE_EN` must be 0: 1 stops elaboration, `granite_core.sv:486-488`) | STORE_STATS_MERGE, STORE_STATS_RD_MERGE | No combining is built in any granite build; the core assigns both sources 0, so both registers read 0 | `granite_csr.rdl:919`, `granite_core.sv:696-697` |
+| `HAS_LPDDR2 = 0` (the Nexys A7 board top, `granite_char_top.sv:536`) | CAL_CTRL, CAL_ZQ_INTERVAL, CAL_ZQ_TIMING, CAL_TRAIN_TIMING, CAL_MRR32_DATA, CAL_MRR40_DATA, CAL_STATUS | Neither the ZQ engine nor the DQ-calibration engine is built; the ZQ status outputs are 0 (`mc_training_plane.sv:149-153`) and the DQ-cal status and captured data are 0 (`mc_training_plane.sv:190-202`) | `granite_core.sv:996-997` |
 | `HAS_PAGE_POLICY = 0` | PAGE_POLICY_CFG, PAGE_TIMEOUT_CFG | No runtime page-policy engine; both inputs unused | `mc_scheduler_plane.sv:932` |
-| `PP_TIMEOUT_CLOSE = 0` | PAGE_TIMEOUT_CFG.tr_init | The idle-timeout timers are compiled out | `granite_top_geared.sv:57`, `mc_scheduler_plane.sv:867` |
-| `HAS_AGE = 0` (the default is 1) | SCHED_POLICY.age_thresh | Inert: the store's aged flag is gated on `HAS_AGE` | `granite_top_geared.sv:56`, `mc_bank_fifo_store.sv:1519` |
-| `DUAL_ISSUE = 0` | SCHED_POLICY.dual_issue, DFI_PHASE.row_phase as a lane control | The row lane is not built; `row_phase` still places non-column commands | `granite_core.sv:412-425` |
+| `PP_TIMEOUT_CLOSE = 0` | PAGE_TIMEOUT_CFG.tr_init | The idle-timeout timers are compiled out | `granite_top_geared.sv:59`, `mc_scheduler_plane.sv:867` |
+| `HAS_AGE = 0` (the default is 1) | SCHED_POLICY.age_thresh | Inert: the store's aged flag is gated on `HAS_AGE` | `granite_top_geared.sv:58`, `mc_bank_fifo_store.sv:1519` |
+| `DUAL_ISSUE = 0` | SCHED_POLICY.dual_issue, DFI_PHASE.row_phase as a lane control | The row lane is not built; `row_phase` still places non-column commands | `granite_core.sv:414-427` |
 | any build (bank-pick core) | SCHED_POLICY.order_mode, prio_sub, row_sel, col_sel, access_pref, qos_en; SCHED_WR_WM.wr_high_wm, wr_low_wm | Always inert in granite | `mc_scheduler_plane.sv:1668-1671` |
 
 : Table 15.31: Registers ignored in some builds
@@ -795,9 +795,9 @@ Ocelus chapter, "Builds and tests that turn the plane on").
 3. `STATUS.power_state` and `STATUS.init_step_dbg` are declared in the RDL
    (`granite_csr.rdl:130`, `granite_csr.rdl:145`) and never driven: the top
    defaults every read-only field to 0 and drives only `init_done` in
-   `STATUS` (`granite_top_geared.sv:400-402`). The same holds for
+   `STATUS` (`granite_top_geared.sv:402-404`). The same holds for
    `init_error`, `pasr_active` and `version_match` (Table 15.4). The init
-   state exists in the core (`granite_core.sv:750`) but is not brought out
+   state exists in the core (`granite_core.sv:752`) but is not brought out
    to the top. Consequence: software that reads these fields always sees 0,
    including `init_error`, so an init failure cannot be read from `STATUS`.
 4. `CTRL.init_start`, the four `CTRL.pwr_req_*` bits and `CTRL.soft_reset`
@@ -806,7 +806,7 @@ Ocelus chapter, "Builds and tests that turn the plane on").
    the generated field is plain storage. Consequence: a write of 1 to
    `soft_reset` is stored, reads back 1 and resets nothing.
 5. The Ocelus plane's `MON_ACLK_MHZ` defaults to 100 in the top
-   (`granite_top_geared.sv:66`) while granite's package constant for the
+   (`granite_top_geared.sv:68`) while granite's package constant for the
    clock is 75 (`granite_pkg.sv:147`). The `MON_CTRL.TIMEOUT_US` field is
    in microseconds only when the parameter matches the real clock. The
    board rig passes the real value (`granite_char_harness.sv:720`); a build

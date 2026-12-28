@@ -44,22 +44,22 @@ granite's top reshaped for the DDR3 core, and it holds four things
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:7-23`):
 
 - one reset synchronizer per clock domain
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:320-344`);
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:322-346`);
 - an optional pair of AXI4 data-width converters between a host AXI4 slave
   of free width (`HOST_AXI_DATA_WIDTH`) and the core, which runs at its
   natural width `DW = DRAM_BEAT_WIDTH * DFI_RATE`
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:109,349-481`);
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:111,351-483`);
 - the PeakRDL-generated register block `gabbro_csr`, with the glue that
   turns its fields into the core's configuration ports and returns the
   core's status into its read-only fields
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:486-651`);
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:488-653`);
 - the controller core `gabbro_core`
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:656-910`),
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:658-912`),
   described in [Chapter 5](../ch03_core/01_gabbro_core.md).
 
-In the rest of this chapter a bare line number such as `:320` is a line of
+In the rest of this chapter a bare line number such as `:322` is a line of
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv` in the
-documented tree (commit ae51a748f with the fixes of 2026-12-27 applied). "Board" is the Genesys2 build, whose
+documented tree (commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added). "Board" is the Genesys2 build, whose
 instance of this top is `u_ctrl` in
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:668-793`
 (repo-relative); the build is traced in
@@ -67,27 +67,27 @@ Chapter 17.
 
 The CSR block and both converters run on `aclk`; the converters and the
 core take the synchronized reset `w_aresetn`, and the CSR block takes its
-inverse (`:378-379`, `:437-438`, `:586-587`, `:705-706`). `dfi_clk` passes
-straight to the core with the synchronized `w_dfi_rstn` (`:707-708`). The
+inverse (`:380-381`, `:439-440`, `:588-589`, `:707-708`). `dfi_clk` passes
+straight to the core with the synchronized `w_dfi_rstn` (`:709-710`). The
 top has no memory-type input: gabbro is DDR3 only, and `PHY_TIMING.memtype`
 is a read-only constant in the register block (`:33-34`;
 `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:257`).
 
 The top drives the whole DDR3 DFI 3.1 pin bus, including `dfi_reset_n_o`,
 `dfi_cke_o`, the data-phase chip selects and the write-leveling handshake
-(`:193-218`). It drives no `dfi_dram_clk_disable`, `dfi_ctrlupd` or
+(`:195-220`). It drives no `dfi_dram_clk_disable`, `dfi_ctrlupd` or
 `dfi_phyupd` signal; no such port exists on the top or the core.
 
 ## Hierarchy
 
 | Instance | Module | Built when | Role |
 |---|---|---|---|
-| `u_reset_sync_aclk` | `reset_sync` | always (`:320-331`) | Synchronizes `aresetn` to `aclk`; output `w_aresetn` |
-| `u_reset_sync_dfi_clk` | `reset_sync` | always (`:333-344`) | Synchronizes `dfi_rstn` to `dfi_clk`; output `w_dfi_rstn` |
-| `g_conv.u_wr_conv` | `axi4_dwidth_converter_wr` | `HOST_AXI_DATA_WIDTH != DW` (`:371-428`) | AW / W / B width conversion |
-| `g_conv.u_rd_conv` | `axi4_dwidth_converter_rd` | `HOST_AXI_DATA_WIDTH != DW` (`:430-479`) | AR / R width conversion |
-| `u_csr` | `gabbro_csr` | always (`:585-602`) | PeakRDL register block |
-| `u_core` | `gabbro_core` | always (`:656-910`) | The controller core |
+| `u_reset_sync_aclk` | `reset_sync` | always (`:322-333`) | Synchronizes `aresetn` to `aclk`; output `w_aresetn` |
+| `u_reset_sync_dfi_clk` | `reset_sync` | always (`:335-346`) | Synchronizes `dfi_rstn` to `dfi_clk`; output `w_dfi_rstn` |
+| `g_conv.u_wr_conv` | `axi4_dwidth_converter_wr` | `HOST_AXI_DATA_WIDTH != DW` (`:373-430`) | AW / W / B width conversion |
+| `g_conv.u_rd_conv` | `axi4_dwidth_converter_rd` | `HOST_AXI_DATA_WIDTH != DW` (`:432-481`) | AR / R width conversion |
+| `u_csr` | `gabbro_csr` | always (`:587-604`) | PeakRDL register block |
+| `u_core` | `gabbro_core` | always (`:658-912`) | The controller core |
 
 : Table 4.1: Instances in `gabbro_top_geared`
 
@@ -111,53 +111,53 @@ column is what `gabbro_char_macro` passes to `u_ctrl`
 
 | Parameter | Top default | Board build | Where it goes |
 |---|---|---|---|
-| `HOST_AXI_DATA_WIDTH` | 128 | 256 | converter slave width, or direct (`:48`, `:350`) |
-| `AXI_USER_WIDTH` | 8 | 8 | core `UW` (`:49`, `:659`) |
-| `AXI_ID_WIDTH` | 8 | 8 | core (`:52`) |
-| `AXI_ADDR_WIDTH` | 32 | 32 | core (`:53`) |
-| `NUM_RANKS` | `GABBRO_NUM_RANKS` (1) | 1 | core (`:54`) |
-| `NUM_CS` | `NUM_RANKS` | default (1) | core; width of the leveling handshake (`:55`, `:214-216`) |
-| `NUM_BANKS` | `GABBRO_NUM_BANKS` (8) | 8 | core (`:56`) |
-| `ROW_WIDTH` | `GABBRO_ROW_WIDTH` (15) | 15 | core (`:57`) |
-| `COL_WIDTH` | `GABBRO_COL_WIDTH` (10) | 10 | core (`:58`) |
-| `DFI_RATE` | `GABBRO_DFI_RATE` (4) | 4 | core; `PHW`, `GEAR_RATIO`, the phase clamp (`:59`, `:123-126`, `:641`) |
-| `DRAM_BEAT_WIDTH` | `GABBRO_DRAM_BEAT_WIDTH` (64) | 64 | core; `DW`; the tRTW floor geometry (`:60`, `:109`, `:243-246`) |
-| `DRAM_DEVICE_WIDTH` | `GABBRO_DRAM_DEVICE_WIDTH` (32) | 32 | core; the tRTW floor geometry (`:61`) |
-| `DRAM_BL` | `GABBRO_DRAM_BL` (8) | 8 | core; the tRTW floor geometry (`:62`, `:245`) |
-| `NUM_ENTRIES` | `GABBRO_SEAM_N` (16) | default | core (`:63`) |
-| `RD_RET_DEPTH` | 32 | default | core (`:64`) |
-| `CMD_DELAY` | 0 | default | core (`:65`) |
-| `AGE_WIDTH` | 16 | default | core (`:66`) |
-| `STORE_BACKEND` | 1 | default | core (`:67`) |
-| `DUAL_ISSUE` | 1 | 1 | core (`:68-71`) |
-| `BANK_FIFO_DEPTH` | 0 | default | core (`:72`) |
-| `HEAD2_EN` | 1 | default | core (`:73`) |
-| `DFI_CDC_EN` | 1 | 0 | core (`:74`) |
-| `HAS_SNARF` | 0 | default | core (`:76`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
-| `INTAKE_FIFO_DEPTH` | 0 | default | core (`:77`); the core no longer reads it |
-| `AXI_SKID_DEPTH` | 2 | default | core (`:78`) |
-| `SHARED_ADDR_MAP` | 0 | default | core (`:79`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
-| `HAS_PAGE_POLICY` | 1 | default | core (`:80`) |
-| `BANK_CAP_MIXED` | 6 | default | core (`:81`) |
-| `HAS_AGE` | 1 | default | core (`:82`); the store's pool age |
-| `PP_TIMEOUT_CLOSE` | 1 | default | core (`:83`) |
-| `BANK_TW` | 5 | default | core (`:84`) |
-| `BANK_EVT_REG` | 1 | default | core (`:85`) |
-| `STORE_MERGE_EN` | 0 | default | core (`:86`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
-| `NARROW_EN` | 0 | 1 | core (`:87`) |
-| `GABBRO_PERF_CNT` | 0 | 1 in the board Makefile, 0 in the macro's own default | core; also `PERF_INFO.built` (`:89`, `:543`) |
-| `HAS_MON` | 0 | 0 | core (`:91`) |
-| `MON_ACLK_MHZ` | `GABBRO_ACLK_MHZ` (100) | default | core (`:92`) |
-| `MON_UNIT_ID` | `8'h20` | default | core (`:93`) |
-| `MON_AGENT_RD` / `_WR` / `_CORE` | `16'h0010` / `16'h0011` / `16'h0012` | default | core (`:94-96`) |
-| `DFI_CMD_FIFO_DEPTH` | 4 | default | core (`:97`) |
-| `DFI_WD_FIFO_DEPTH` | 16 | default | core (`:98`) |
-| `DFI_RD_FIFO_DEPTH` | 4 | default | core (`:99`) |
-| `DIR_BATCH_MAX` | `GABBRO_DIR_BATCH_MAX` (255) | default | core port `sched_wr_batch_max_i` (`:100`, `:719`) |
-| `FIXED_TIMINGS` | 0 | 0 | core (`:101`) |
-| `T_RCD` .. `T_RFC` (13) | 3, 3, 5, 6, 5, 2, 6, 2, 4, 8, 1, 624, 27 | default | core (`:102-106`) |
-| `CSR_ADDR_W` | 12 | 12 (`APB_ADDR_WIDTH`) | `s_cpuif_addr` width (`:122`, `:136`) |
-| `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | default (2) | core `gear_i` (`:126`, `:790`) |
+| `HOST_AXI_DATA_WIDTH` | 128 | 256 | converter slave width, or direct (`:50`, `:352`) |
+| `AXI_USER_WIDTH` | 8 | 8 | core `UW` (`:51`, `:661`) |
+| `AXI_ID_WIDTH` | 8 | 8 | core (`:54`) |
+| `AXI_ADDR_WIDTH` | 32 | 32 | core (`:55`) |
+| `NUM_RANKS` | `GABBRO_NUM_RANKS` (1) | 1 | core (`:56`) |
+| `NUM_CS` | `NUM_RANKS` | default (1) | core; width of the leveling handshake (`:57`, `:216-218`) |
+| `NUM_BANKS` | `GABBRO_NUM_BANKS` (8) | 8 | core (`:58`) |
+| `ROW_WIDTH` | `GABBRO_ROW_WIDTH` (15) | 15 | core (`:59`) |
+| `COL_WIDTH` | `GABBRO_COL_WIDTH` (10) | 10 | core (`:60`) |
+| `DFI_RATE` | `GABBRO_DFI_RATE` (4) | 4 | core; `PHW`, `GEAR_RATIO`, the phase clamp (`:61`, `:125-128`, `:643`) |
+| `DRAM_BEAT_WIDTH` | `GABBRO_DRAM_BEAT_WIDTH` (64) | 64 | core; `DW`; the tRTW floor geometry (`:62`, `:111`, `:245-248`) |
+| `DRAM_DEVICE_WIDTH` | `GABBRO_DRAM_DEVICE_WIDTH` (32) | 32 | core; the tRTW floor geometry (`:63`) |
+| `DRAM_BL` | `GABBRO_DRAM_BL` (8) | 8 | core; the tRTW floor geometry (`:64`, `:247`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | default | core (`:65`) |
+| `RD_RET_DEPTH` | 32 | default | core (`:66`) |
+| `CMD_DELAY` | 0 | default | core (`:67`) |
+| `AGE_WIDTH` | 16 | default | core (`:68`) |
+| `STORE_BACKEND` | 1 | default | core (`:69`) |
+| `DUAL_ISSUE` | `CFG_DUAL_ISSUE` (1) | 1 | core (`:70-73`) |
+| `BANK_FIFO_DEPTH` | 0 | default | core (`:74`) |
+| `HEAD2_EN` | 1 | default | core (`:75`) |
+| `DFI_CDC_EN` | 1 | 0 | core (`:76`) |
+| `HAS_SNARF` | 0 | default | core (`:78`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:580-582`) |
+| `INTAKE_FIFO_DEPTH` | 0 | default | core (`:79`); the core no longer reads it |
+| `AXI_SKID_DEPTH` | 2 | default | core (`:80`) |
+| `SHARED_ADDR_MAP` | 0 | default | core (`:81`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:580-582`) |
+| `HAS_PAGE_POLICY` | 1 | default | core (`:82`) |
+| `BANK_CAP_MIXED` | 6 | default | core (`:83`) |
+| `HAS_AGE` | 1 | default | core (`:84`); the store's pool age |
+| `PP_TIMEOUT_CLOSE` | 1 | default | core (`:85`) |
+| `BANK_TW` | `CFG_BANK_TW` (5) | default | core (`:86`) |
+| `BANK_EVT_REG` | `CFG_BANK_EVT_REG` (1) | default | core (`:87`) |
+| `STORE_MERGE_EN` | 0 | default | core (`:88`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:580-582`) |
+| `NARROW_EN` | 0 | 1 | core (`:89`) |
+| `GABBRO_PERF_CNT` | 0 | 1 in the board Makefile, 0 in the macro's own default | core; also `PERF_INFO.built` (`:91`, `:545`) |
+| `HAS_MON` | 0 | 0 | core (`:93`) |
+| `MON_ACLK_MHZ` | `GABBRO_ACLK_MHZ` (100) | default | core (`:94`) |
+| `MON_UNIT_ID` | `8'h20` | default | core (`:95`) |
+| `MON_AGENT_RD` / `_WR` / `_CORE` | `16'h0010` / `16'h0011` / `16'h0012` | default | core (`:96-98`) |
+| `DFI_CMD_FIFO_DEPTH` | 4 | default | core (`:99`) |
+| `DFI_WD_FIFO_DEPTH` | 16 | default | core (`:100`) |
+| `DFI_RD_FIFO_DEPTH` | 4 | default | core (`:101`) |
+| `DIR_BATCH_MAX` | `GABBRO_DIR_BATCH_MAX` (255) | default | core port `sched_wr_batch_max_i` (`:102`, `:721`) |
+| `FIXED_TIMINGS` | 0 | 0 | core (`:103`) |
+| `T_RCD` .. `T_RFC` (13) | 3, 3, 5, 6, 5, 2, 6, 2, 4, 8, 1, 624, 27 | default | core (`:104-108`) |
+| `CSR_ADDR_W` | 12 | 12 (`APB_ADDR_WIDTH`) | `s_cpuif_addr` width (`:124`, `:138`) |
+| `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | default (2) | core `gear_i` (`:128`, `:792`) |
 
 : Table 4.2: `gabbro_top_geared` parameters, defaults and board values
 
@@ -172,12 +172,14 @@ and
 
 Five core parameters have no counterpart on the top and therefore always
 take the core default in any build through this top: `SCHED_CORE`
-(BANK_PICK), `FAST_REARM_SPAN` (`GABBRO_FAST_REARM_SPAN`, 1), `STORE_QUEUES`
+(BANK_PICK), `FAST_REARM_SPAN` (`CFG_FAST_REARM_SPAN`, 1), `STORE_QUEUES`
 (0), `LANE_AGED` (0) and `PRE_COURTESY_AGED` (0)
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:77-78,93,115-116`;
-`:656-703`).
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:79-80,95,117-118`;
+`:658-705`).
 
-The derived widths are at `:109-126`. With the top defaults (which are the
+The scheduler settings named `CFG_*` are in gabbro's one settings file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`, included at the head of the parameter lists of `gabbro_core` and `gabbro_top_geared` (`:47-48` here). It holds 29 values under the same names as every other controller's file; one differs from granite's, `CFG_RESTART_QUIESCE` (1, granite 0), and `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28. Chapter 17 lists the file; the comparison across controllers is in the common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what). The top uses four of the values, as the defaults of `NUM_ENTRIES`, `DUAL_ISSUE`, `BANK_TW` and `BANK_EVT_REG`; the rest are read in the core.
+
+The derived widths are at `:111-128`. With the top defaults (which are the
 Genesys2 geometry) they evaluate as follows.
 
 | Name | Expression | Value |
@@ -192,9 +194,9 @@ Genesys2 geometry) they evaluate as follows.
 | `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 4 |
 | `PHW` | `$clog2(DFI_RATE)`, 1 at `DFI_RATE` 1 | 2 |
 | `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | 2 |
-| `BL_SHIFT_TOP` | `$clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)` = `$clog2(2)` (`:243-244`) | 1 |
-| `BL_PHASES_TOP` | `DRAM_BL >> BL_SHIFT_TOP` = 8 >> 1 (`:245`) | 4 |
-| `RD_EN_CYC_TOP` | `(BL_PHASES_TOP + DFI_RATE - 1) / DFI_RATE` = 7 / 4 (`:246`) | 1 |
+| `BL_SHIFT_TOP` | `$clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)` = `$clog2(2)` (`:245-246`) | 1 |
+| `BL_PHASES_TOP` | `DRAM_BL >> BL_SHIFT_TOP` = 8 >> 1 (`:247`) | 4 |
+| `RD_EN_CYC_TOP` | `(BL_PHASES_TOP + DFI_RATE - 1) / DFI_RATE` = 7 / 4 (`:248`) | 1 |
 
 : Table 4.3: Derived widths and localparams of the top
 
@@ -204,20 +206,20 @@ Genesys2 geometry) they evaluate as follows.
 
 | Port | Dir | Width | Description |
 |---|---|---|---|
-| `aclk` | in | 1 | Controller clock: CSR block, converters, every core plane but the DFI pin side (`:128`) |
-| `aresetn` | in | 1 | Active-low reset for `aclk`; asynchronous assert, synchronized inside the top (`:129`, `:320-331`) |
-| `dfi_clk` | in | 1 | DFI clock, to the core; the board ties it to `aclk` (`:130`) |
-| `dfi_rstn` | in | 1 | Active-low reset for `dfi_clk`; synchronized inside the top (`:131`, `:333-344`) |
-| `init_done_o` | out | 1 | DDR3 init sequence complete; also `STATUS.init_done` (`:147`, `:511`) |
-| `refi_reload_i` | in | 1 | Test input: reload the tREFI countdown (memory-controllers MC-025). Tie 0 in a product (`:149-150`, `:747`) |
-| `mon_irq_o` | out | 1 | One pulse per Ocelus error record landed (`:153`) |
+| `aclk` | in | 1 | Controller clock: CSR block, converters, every core plane but the DFI pin side (`:130`) |
+| `aresetn` | in | 1 | Active-low reset for `aclk`; asynchronous assert, synchronized inside the top (`:131`, `:322-333`) |
+| `dfi_clk` | in | 1 | DFI clock, to the core; the board ties it to `aclk` (`:132`) |
+| `dfi_rstn` | in | 1 | Active-low reset for `dfi_clk`; synchronized inside the top (`:133`, `:335-346`) |
+| `init_done_o` | out | 1 | DDR3 init sequence complete; also `STATUS.init_done` (`:149`, `:513`) |
+| `refi_reload_i` | in | 1 | Test input: reload the tREFI countdown (memory-controllers MC-025). Tie 0 in a product (`:151-152`, `:749`) |
+| `mon_irq_o` | out | 1 | One pulse per Ocelus error record landed (`:155`) |
 
 : Table 4.4: Clock, reset and status ports
 
 ### Register interface (PeakRDL cpuif)
 
 The CSR port is the PeakRDL "passthrough" CPU interface, not APB or
-AXI4-Lite (`:133-145`). A bus shim outside the top converts to it; on the
+AXI4-Lite (`:135-147`). A bus shim outside the top converts to it; on the
 board that is `apb4_to_peakrdl`
 (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:623-647`,
 repo-relative).
@@ -242,7 +244,7 @@ repo-relative).
 ### Ocelus packet writer (AXI4-Lite master)
 
 The `m_axil_mon_*` master writes Ocelus packets to memory when `HAS_MON` is
-1; at `HAS_MON` 0 it idles (`:152-164`). It has no AR or R channel. The
+1; at `HAS_MON` 0 it idles (`:154-166`). It has no AR or R channel. The
 board build has `HAS_MON` 0 and ties the port to an accept-and-OKAY stub
 (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:649-661,707-718`).
 
@@ -261,7 +263,7 @@ board build has `HAS_MON` 0 and ties the port to an accept-and-OKAY stub
 
 ### Host AXI4 slave
 
-A full AXI4 slave at `HOST_AXI_DATA_WIDTH` (`:166-191`).
+A full AXI4 slave at `HOST_AXI_DATA_WIDTH` (`:168-193`).
 `IW = AXI_ID_WIDTH`, `AW = AXI_ADDR_WIDTH`, `UW = AXI_USER_WIDTH`,
 `HDW = HOST_AXI_DATA_WIDTH`, `HSW = HDW/8`.
 
@@ -277,7 +279,7 @@ A full AXI4 slave at `HOST_AXI_DATA_WIDTH` (`:166-191`).
 
 ### DFI 3.1 pin bus
 
-The DFI bus passes straight from the core (`:193-218`, `:885-909`). The
+The DFI bus passes straight from the core (`:195-220`, `:887-911`). The
 "Genesys2" column is the width at the top defaults.
 
 | Port | Dir | Width | Genesys2 | Board connection |
@@ -286,8 +288,8 @@ The DFI bus passes straight from the core (`:193-218`, `:885-909`). The
 | `dfi_bank_o` | out | `$clog2(NUM_BANKS) * DFI_RATE` | 12 | PHY |
 | `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o` | out | `DFI_RATE` each | 4 | PHY |
 | `dfi_cs_n_o`, `dfi_odt_o` | out | `NUM_RANKS * DFI_RATE` each | 4 | PHY |
-| `dfi_cke_o` | out | `NUM_RANKS * DFI_RATE` | 4 | PHY; the init sequencer's CKE, an `aclk`-domain level (`:201`) |
-| `dfi_reset_n_o` | out | 1 | 1 | PHY; DDR3 RESET#, an `aclk`-domain level (`:202`) |
+| `dfi_cke_o` | out | `NUM_RANKS * DFI_RATE` | 4 | PHY; the init sequencer's CKE, an `aclk`-domain level (`:203`) |
+| `dfi_reset_n_o` | out | 1 | 1 | PHY; DDR3 RESET#, an `aclk`-domain level (`:204`) |
 | `dfi_wrdata_o` | out | `DW` | 256 | PHY |
 | `dfi_wrdata_en_o` | out | `DFI_RATE` | 4 | PHY |
 | `dfi_wrdata_mask_o` | out | `DW/8` | 32 | PHY |
@@ -301,7 +303,7 @@ The DFI bus passes straight from the core (`:193-218`, `:885-909`). The
 | `dfi_phylvl_ack_cs_n_i` | in | `NUM_CS` | 1 | tied high (idle) |
 | `dfi_phy_wrlvl_cs_n_o` | out | `NUM_CS` | 1 | open |
 | `dfi_wrlvl_strobe_o` | out | 1 | 1 | open |
-| `dfi_prime_dq_i` | in | 1 | 1 | tied 0; `dfi_clk` domain (`:218`) |
+| `dfi_prime_dq_i` | in | 1 | 1 | tied 0; `dfi_clk` domain (`:220`) |
 
 : Table 4.8: DFI 3.1 pin-bus ports
 
@@ -325,7 +327,7 @@ Chapter 12.
 Two columns, one per reset input. Each input asserts its synchronizer's three flops asynchronously, so an assert passes at once; the release walks through the three flops and so leaves synchronous to that column's clock. The bar lists what each synchronized reset drives inside the top. On the board build `aclk` and `dfi_clk` are the same clock, so the two outputs release together; on a split-clock build each releases in its own domain.
 
 `aresetn` and `dfi_rstn` are treated as asynchronous-assert inputs of
-unknown deassert quality (`:312-319`). Each goes through one `reset_sync`
+unknown deassert quality (`:314-321`). Each goes through one `reset_sync`
 with the same settings:
 
 | Parameter | Value | `reset_sync` default | Meaning |
@@ -337,7 +339,7 @@ with the same settings:
 | `ASYNC_ASSERT` | 1 | 1 | Asynchronous assert, synchronous deassert |
 | `REPLICATED_OUT` | 1 | 0 | The output register may be replicated, because it resets a whole domain |
 
-: Table 4.9: `reset_sync` settings (`:320-344`; defaults at `rtl/cdc/reset_sync.sv:242-250`, repo-relative)
+: Table 4.9: `reset_sync` settings (`:322-346`; defaults at `rtl/cdc/reset_sync.sv:242-250`, repo-relative)
 
 `gabbro_core` uses `aresetn` and `dfi_rstn` as given and leaves the
 synchronization to the top
@@ -361,15 +363,15 @@ The two centre columns are what the board builds: the host write channels and th
 Four localparams compute the larger and smaller of the host width and `DW`
 and their ratio; `W_OK` requires the smaller to be at least 8 bits, the
 larger to be a multiple of it, and the ratio to be a power of two
-(`:226-230`). When `W_OK` is false a generate branch raises an
-elaboration-time `$error` (`:231-236`).
+(`:228-232`). When `W_OK` is false a generate branch raises an
+elaboration-time `$error` (`:233-238`).
 
 ### When the converters are built
 
 | Condition | Generate block | What is built |
 |---|---|---|
-| `HOST_AXI_DATA_WIDTH == DW` | `g_direct` | No converter. Every host AXI signal is assigned to the matching core-side `c_*` net (`:350-369`) |
-| `HOST_AXI_DATA_WIDTH != DW` | `g_conv` | `u_wr_conv` (`axi4_dwidth_converter_wr`) on AW / W / B and `u_rd_conv` (`axi4_dwidth_converter_rd`) on AR / R (`:370-480`) |
+| `HOST_AXI_DATA_WIDTH == DW` | `g_direct` | No converter. Every host AXI signal is assigned to the matching core-side `c_*` net (`:352-371`) |
+| `HOST_AXI_DATA_WIDTH != DW` | `g_conv` | `u_wr_conv` (`axi4_dwidth_converter_wr`) on AW / W / B and `u_rd_conv` (`axi4_dwidth_converter_rd`) on AR / R (`:372-482`) |
 
 : Table 4.10: Converter generate selection
 
@@ -380,7 +382,7 @@ The Genesys2 board build takes `g_direct`: its host port is 256 bits and
 The converters are therefore not in the board netlist. The top's own
 default is different: `HOST_AXI_DATA_WIDTH` 128 against `DW` 256 takes
 `g_conv`, so a build that leaves every parameter at its default does build
-both converters (`:25-26`, `:48`).
+both converters (`:25-26`, `:50`).
 
 ### Converter parameters
 
@@ -400,7 +402,7 @@ other parameter at the converter's own default.
 
 : Table 4.11: AXI data-width converter parameters
 
-Sources: `:371-377`, `:430-436`; converter defaults at
+Sources: `:373-379`, `:432-438`; converter defaults at
 `projects/components/utility-ip/converters/rtl/axi4_dwidth_converter_wr.sv:43-52`
 and
 `projects/components/utility-ip/converters/rtl/axi4_dwidth_converter_rd.sv:58-75`
@@ -417,7 +419,7 @@ component, not in the common MAS.
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/top/gabbro_csr.f:1-4`).
 It is clocked by `aclk`, reset by `~w_aresetn`, and exchanges `hwif_in` /
 `hwif_out` structs of type `gabbro_csr_pkg::gabbro_csr__in_t` / `__out_t`
-with the glue (`:279-280`, `:585-602`). The full register map is
+with the glue (`:281-282`, `:587-604`). The full register map is
 Chapter 16.
 
 Every hardware-readable field of the block is consumed by the top and every
@@ -428,59 +430,59 @@ none unreferenced.
 ### CSR fields to the core
 
 All configuration is read from `hwif_out` by field name and wired
-combinationally to a core input (`:709-822`), directly except where the
+combinationally to a core input (`:711-824`), directly except where the
 "Through" column names glue described below.
 
 | Group | CSR field | Core input | Through |
 |---|---|---|---|
-| Page policy | `REFRESH_TUNING.page_policy_or` | `page_policy_i` | the page-policy decode (`:605-612`, `:710`) |
-| | `PAGE_POLICY_CFG.policy_mode` | `page_mode_i` | direct (`:711`) |
-| | `PAGE_TIMEOUT_CFG.tr_init` | `page_tr_init_i` | direct (`:712`) |
-| Scheduler | `SCHED_POLICY.order_mode` | `sched_order_mode_i` | direct (`:713`) |
-| | `SCHED_POLICY.row_sel` | `sched_row_sel_i` | direct (`:714`) |
-| | `SCHED_POLICY.col_sel` | `sched_col_sel_i` | direct (`:715`) |
-| | `SCHED_POLICY.access_pref` | `sched_access_pref_i` | direct (`:716`) |
-| | `SCHED_POLICY.dir_mode` | `sched_rd_prio_en_i` | direct (`:721`) |
-| | `SCHED_POLICY.prio_sub` | `sched_prio_sub_i` | direct (`:724`) |
-| | `SCHED_POLICY.qos_en` | `sched_qos_en_i` | direct (`:725`) |
-| | `SCHED_POLICY.age_thresh` | `sched_age_thresh_i` | direct (`:726`); the store's pool-age threshold, reset 4 |
-| | `SCHED_POLICY.dual_issue` | `dual_issue_en_i` | direct (`:785`) |
-| | `SCHED_WR_WM.wr_high_wm`, `.wr_low_wm` | `sched_wr_high_wm_i`, `sched_wr_low_wm_i` | direct (`:717`, `:720`) |
-| | none: constant `8'(DIR_BATCH_MAX)` | `sched_wr_batch_max_i` | constant (`:719`) |
-| | `SCHED_DIR_RP.wr_starve`, `.wr_burst` | `sched_wr_starve_i`, `sched_wr_burst_i` | direct (`:722-723`) |
-| Address map | `ADDR_MAP.bank_lsb`, `.hash_en`, `.hash_seed` | `bank_lsb_i`, `hash_en_i`, `hash_seed_i` | direct (`:728-730`) |
-| JEDEC timings | `TIMINGS_RC_RCD_RP_RAS.tRCD`, `.tRP`, `.tRAS`, `.tRC` | `t_rcd_i`, `t_rp_i`, `t_ras_i`, `t_rc_i` | direct (`:732-735`) |
-| | `TIMINGS_CL_CWL_WR.tWR` | `t_wr_i` | direct (`:736`) |
-| | `TIMINGS_RTP_RTW.tRTP` | `t_rtp_i` | direct (`:737`) |
-| | `TIMINGS_RP_AP.tRP_AP_RD`, `.tRP_AP_WR` | `t_rp_ap_rd_i`, `t_rp_ap_wr_i` | direct (`:738-739`) |
-| | `TIMINGS_RRD_FAW_WTR_CCD.tFAW`, `.tRRD`, `.tWTR`, `.tCCD` | `t_faw_i`, `t_rrd_i`, `t_wtr_i`, `t_ccd_i` | direct (`:740-742`, `:744`) |
-| | `TIMINGS_RTP_RTW.tRTW` | `t_rtw_i` | the tRTW floor (`:622-633`, `:743`) |
-| Refresh | `TIMINGS_RFC_REFI.tREFI`, `.tRFC` | `t_refi_i`, `t_rfc_i` | direct (`:746`, `:748`) |
-| | `PHY_TIMING.refresh_burst` | `refresh_burst_i` | direct (`:749`) |
-| | `REF_CTRL.postpone_limit`, `.pullin_limit` | `ref_postpone_i`, `ref_pullin_i` | direct (`:750-751`) |
-| | `REF_CTRL.elastic_en`, `.pullin_idle_streak`, `.postpone_demand_streak` | `ref_elastic_en_i`, `ref_pullin_idle_streak_i`, `ref_postpone_demand_streak_i` | direct (`:752-754`) |
-| | `REF_CTRL.tcr_en`, `.trefi_derate` | `ref_tcr_en_i`, `ref_trefi_derate_i` | direct (`:755-756`) |
-| | none: the top port `refi_reload_i` | `refi_reload_i` | port to port (`:747`) |
-| Init | `INIT_TIMING0.t_init_wait`, `.t_dll_wait` | `t_init_wait_i`, `t_dll_wait_i` | direct (`:765-766`) |
-| | `INIT_TIMING1.t_mrd_wait` | `t_mrd_wait_i` | direct (`:767`) |
-| | `INIT_TIMING2.t_xpr_wait`, `.t_zqinit_wait` | `t_xpr_wait_i`, `t_zqinit_wait_i` | direct (`:768-769`) |
-| | `MR0.VAL` .. `MR3.VAL` | `mr0_i` .. `mr3_i` | direct (`:770-773`) |
-| | `CTRL.init_force_restart` | `init_restart_i` | direct (`:774`); a single-pulse field |
-| DFI framing | `DFI_PHASE.rd_phase`, `.wr_phase`, `.row_phase` | `rd_phase_i`, `wr_phase_i`, `row_phase_i` | the phase clamp (`:641-651`, `:782-784`) |
-| | `DFI_PHASE.bl` | `bl_i` | direct (`:791`) |
-| | `PHY_TIMING.t_phy_wrlat`, `.t_rddata_en` | `t_phy_wrlat_i`, `t_rddata_en_i` | direct (`:786-787`); both also feed the tRTW floor |
-| | `PHY_TIMING.t_phy_wrdata` | `t_phy_wrdata_i` | direct (`:788`) |
-| | `PHY_TIMING.odt_static` | `odt_static_i` | direct (`:789`) |
-| | none: constant `2'(GEAR_RATIO)` | `gear_i` | constant (`:790`) |
-| ZQ calibration | `ZQ_CFG.zq_enable`, `.t_zqcs`, `.placement`, `.overdue_max` | `zq_en_i`, `t_zqcs_i`, `zq_placement_i`, `zq_overdue_max_i` | direct (`:793`, `:795-797`) |
-| | `ZQ_INTERVAL.zq_interval` | `zq_interval_i` | direct (`:794`) |
-| Write leveling | `WRLVL_CFG.wrlvl_strobe`, `.wrlvl_cs_sel` | `wrlvl_strobe_i`, `wrlvl_cs_sel_i` | direct (`:803-804`); `wrlvl_strobe` is a single-pulse field |
-| | `WRLVL_TIMING0.t_wldqsen`, `.t_wlmrd` | `t_wldqsen_i`, `t_wlmrd_i` | direct (`:805-806`) |
-| | `WRLVL_TIMING1.t_wlmrd_max`, `.t_wlo` | `t_wlmrd_max_i`, `t_wlo_i` | direct (`:807-808`) |
-| | `WRLVL_TIMING2.t_wloe` | `t_wloe_i` | direct (`:809`) |
-| Performance counters | `PERF_CTRL.snap` | `perf_snap_i` | direct (`:818`); a single-pulse field |
-| | `PERF_QDEPTH_CFG.wr_thresh`, `.rd_thresh` | `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` | direct (`:819-820`) |
-| Ocelus | `MON_CTRL`, `MON_CORE_EV`, `MON_LATENCY_THRESH`, `MON_ROUTE`, `MON_BASE_ADDR`, `MON_LIMIT_ADDR`, `MON_WATERMARK`, `MON_ERR_BASE_ADDR`, `MON_ERR_LIMIT_ADDR` | `mon_cfg_i` | packed into the struct `w_mon_cfg` (`:486-507`, `:826`) |
+| Page policy | `REFRESH_TUNING.page_policy_or` | `page_policy_i` | the page-policy decode (`:607-614`, `:712`) |
+| | `PAGE_POLICY_CFG.policy_mode` | `page_mode_i` | direct (`:713`) |
+| | `PAGE_TIMEOUT_CFG.tr_init` | `page_tr_init_i` | direct (`:714`) |
+| Scheduler | `SCHED_POLICY.order_mode` | `sched_order_mode_i` | direct (`:715`) |
+| | `SCHED_POLICY.row_sel` | `sched_row_sel_i` | direct (`:716`) |
+| | `SCHED_POLICY.col_sel` | `sched_col_sel_i` | direct (`:717`) |
+| | `SCHED_POLICY.access_pref` | `sched_access_pref_i` | direct (`:718`) |
+| | `SCHED_POLICY.dir_mode` | `sched_rd_prio_en_i` | direct (`:723`) |
+| | `SCHED_POLICY.prio_sub` | `sched_prio_sub_i` | direct (`:726`) |
+| | `SCHED_POLICY.qos_en` | `sched_qos_en_i` | direct (`:727`) |
+| | `SCHED_POLICY.age_thresh` | `sched_age_thresh_i` | direct (`:728`); the store's pool-age threshold, reset 4 |
+| | `SCHED_POLICY.dual_issue` | `dual_issue_en_i` | direct (`:787`) |
+| | `SCHED_WR_WM.wr_high_wm`, `.wr_low_wm` | `sched_wr_high_wm_i`, `sched_wr_low_wm_i` | direct (`:719`, `:722`) |
+| | none: constant `8'(DIR_BATCH_MAX)` | `sched_wr_batch_max_i` | constant (`:721`) |
+| | `SCHED_DIR_RP.wr_starve`, `.wr_burst` | `sched_wr_starve_i`, `sched_wr_burst_i` | direct (`:724-725`) |
+| Address map | `ADDR_MAP.bank_lsb`, `.hash_en`, `.hash_seed` | `bank_lsb_i`, `hash_en_i`, `hash_seed_i` | direct (`:730-732`) |
+| JEDEC timings | `TIMINGS_RC_RCD_RP_RAS.tRCD`, `.tRP`, `.tRAS`, `.tRC` | `t_rcd_i`, `t_rp_i`, `t_ras_i`, `t_rc_i` | direct (`:734-737`) |
+| | `TIMINGS_CL_CWL_WR.tWR` | `t_wr_i` | direct (`:738`) |
+| | `TIMINGS_RTP_RTW.tRTP` | `t_rtp_i` | direct (`:739`) |
+| | `TIMINGS_RP_AP.tRP_AP_RD`, `.tRP_AP_WR` | `t_rp_ap_rd_i`, `t_rp_ap_wr_i` | direct (`:740-741`) |
+| | `TIMINGS_RRD_FAW_WTR_CCD.tFAW`, `.tRRD`, `.tWTR`, `.tCCD` | `t_faw_i`, `t_rrd_i`, `t_wtr_i`, `t_ccd_i` | direct (`:742-744`, `:746`) |
+| | `TIMINGS_RTP_RTW.tRTW` | `t_rtw_i` | the tRTW floor (`:624-635`, `:745`) |
+| Refresh | `TIMINGS_RFC_REFI.tREFI`, `.tRFC` | `t_refi_i`, `t_rfc_i` | direct (`:748`, `:750`) |
+| | `PHY_TIMING.refresh_burst` | `refresh_burst_i` | direct (`:751`) |
+| | `REF_CTRL.postpone_limit`, `.pullin_limit` | `ref_postpone_i`, `ref_pullin_i` | direct (`:752-753`) |
+| | `REF_CTRL.elastic_en`, `.pullin_idle_streak`, `.postpone_demand_streak` | `ref_elastic_en_i`, `ref_pullin_idle_streak_i`, `ref_postpone_demand_streak_i` | direct (`:754-756`) |
+| | `REF_CTRL.tcr_en`, `.trefi_derate` | `ref_tcr_en_i`, `ref_trefi_derate_i` | direct (`:757-758`) |
+| | none: the top port `refi_reload_i` | `refi_reload_i` | port to port (`:749`) |
+| Init | `INIT_TIMING0.t_init_wait`, `.t_dll_wait` | `t_init_wait_i`, `t_dll_wait_i` | direct (`:767-768`) |
+| | `INIT_TIMING1.t_mrd_wait` | `t_mrd_wait_i` | direct (`:769`) |
+| | `INIT_TIMING2.t_xpr_wait`, `.t_zqinit_wait` | `t_xpr_wait_i`, `t_zqinit_wait_i` | direct (`:770-771`) |
+| | `MR0.VAL` .. `MR3.VAL` | `mr0_i` .. `mr3_i` | direct (`:772-775`) |
+| | `CTRL.init_force_restart` | `init_restart_i` | direct (`:776`); a single-pulse field |
+| DFI framing | `DFI_PHASE.rd_phase`, `.wr_phase`, `.row_phase` | `rd_phase_i`, `wr_phase_i`, `row_phase_i` | the phase clamp (`:643-653`, `:784-786`) |
+| | `DFI_PHASE.bl` | `bl_i` | direct (`:793`) |
+| | `PHY_TIMING.t_phy_wrlat`, `.t_rddata_en` | `t_phy_wrlat_i`, `t_rddata_en_i` | direct (`:788-789`); both also feed the tRTW floor |
+| | `PHY_TIMING.t_phy_wrdata` | `t_phy_wrdata_i` | direct (`:790`) |
+| | `PHY_TIMING.odt_static` | `odt_static_i` | direct (`:791`) |
+| | none: constant `2'(GEAR_RATIO)` | `gear_i` | constant (`:792`) |
+| ZQ calibration | `ZQ_CFG.zq_enable`, `.t_zqcs`, `.placement`, `.overdue_max` | `zq_en_i`, `t_zqcs_i`, `zq_placement_i`, `zq_overdue_max_i` | direct (`:795`, `:797-799`) |
+| | `ZQ_INTERVAL.zq_interval` | `zq_interval_i` | direct (`:796`) |
+| Write leveling | `WRLVL_CFG.wrlvl_strobe`, `.wrlvl_cs_sel` | `wrlvl_strobe_i`, `wrlvl_cs_sel_i` | direct (`:805-806`); `wrlvl_strobe` is a single-pulse field |
+| | `WRLVL_TIMING0.t_wldqsen`, `.t_wlmrd` | `t_wldqsen_i`, `t_wlmrd_i` | direct (`:807-808`) |
+| | `WRLVL_TIMING1.t_wlmrd_max`, `.t_wlo` | `t_wlmrd_max_i`, `t_wlo_i` | direct (`:809-810`) |
+| | `WRLVL_TIMING2.t_wloe` | `t_wloe_i` | direct (`:811`) |
+| Performance counters | `PERF_CTRL.snap` | `perf_snap_i` | direct (`:820`); a single-pulse field |
+| | `PERF_QDEPTH_CFG.wr_thresh`, `.rd_thresh` | `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` | direct (`:821-822`) |
+| Ocelus | `MON_CTRL`, `MON_CORE_EV`, `MON_LATENCY_THRESH`, `MON_ROUTE`, `MON_BASE_ADDR`, `MON_LIMIT_ADDR`, `MON_WATERMARK`, `MON_ERR_BASE_ADDR`, `MON_ERR_LIMIT_ADDR` | `mon_cfg_i` | packed into the struct `w_mon_cfg` (`:488-509`, `:828`) |
 
 : Table 4.12: CSR field to core port wiring
 
@@ -501,62 +503,62 @@ This figure covers this section and the next two, "The tRTW floor" and "The phas
 
 `REFRESH_TUNING.page_policy_or` 1 selects `PAGE_POLICY_OPEN`, 2 selects
 `PAGE_POLICY_CLOSE`, and any other value selects the build default
-`PAGE_POLICY_BUILD_DEFAULT`, which is `PAGE_POLICY_OPEN` (`:605-612`).
+`PAGE_POLICY_BUILD_DEFAULT`, which is `PAGE_POLICY_OPEN` (`:607-614`).
 
 ### The tRTW floor
 
 The top raises the programmed tRTW to a floor so that a read's data has
-left the DQ bus before a write's data starts (`:614-633`):
+left the DQ bus before a write's data starts (`:616-635`):
 
 - `RD_EN_CYC_TOP` is one read's DQ occupancy in DFI cycles, 1 on the
   Genesys2 geometry (Table 4.3). It uses the same derivation as the core's
   `RD_EN_CYC_CORE`, counting DFI phases per burst, not device beats
-  (`:238-246`);
+  (`:240-248`);
 - `w_t_rtw_floor_raw = t_rddata_en + RD_EN_CYC_TOP`, computed in 9 bits
-  (`:623`);
+  (`:625`);
 - the floor is `w_t_rtw_floor_raw - t_phy_wrlat`, clamped to 0 when
   `t_phy_wrlat` is at or above the raw value and to 255 when the difference
-  exceeds 255 (`:624-629`);
-- `t_rtw_i = max(TIMINGS_RTP_RTW.tRTW, floor)` (`:630-632`).
+  exceeds 255 (`:626-631`);
+- `t_rtw_i = max(TIMINGS_RTP_RTW.tRTW, floor)` (`:632-634`).
 
 With the register reset values `t_rddata_en` 6 and `t_phy_wrlat` 1
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:255-256`) the
 floor is 6 + 1 - 1 = 6 controller cycles. The floor applies only to the CSR
 path: under `FIXED_TIMINGS` 1 the core ignores `t_rtw_i` and uses `T_RTW`
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:423`).
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:425`).
 
 ### The phase clamp
 
 `DFI_PHASE.rd_phase`, `wr_phase` and `row_phase` are 2-bit fields
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:216,218,229`).
 The top widens each to 3 bits, clamps it to `PHMAX = DFI_RATE - 1`, and
-truncates to the core's `PHW` bits (`:641-651`). A build at a `DFI_RATE`
+truncates to the core's `PHW` bits (`:643-653`). A build at a `DFI_RATE`
 below 4 therefore takes an out-of-range value as its last phase and never
-wraps it to a lower phase (`:635-640`). At `DFI_RATE` 4 the clamp passes
+wraps it to a lower phase (`:637-642`). At `DFI_RATE` 4 the clamp passes
 every value through unchanged.
 
 ### Core status to the CSR
 
 `hwif_in` is cleared to zero and then the live fields are assigned
-(`:509-583`).
+(`:511-585`).
 
 | CSR field(s) | Source |
 |---|---|
-| `STATUS.init_done` | `init_done_o` (`:511`) |
-| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | the mode-register shadow's decode `cl_o`, `cwl_o`, `bl_o`, the first two zero-extended to 8 bits (`:513-515`, `:775-777`) |
-| `ZQ_STATUS.zqcs_total`, `.zq_busy`, `.zq_overdue` | `zq_total_o`, `zq_busy_o`, `zq_overdue_o` (`:517-519`) |
-| `ZQ_OBS_INTERVAL.zq_interval_cnt` | `zq_interval_cnt_o` (`:520`) |
-| `WRLVL_STATUS0.wrlvl_attempts`, `.wrlvl_flips` | `wrlvl_attempts_o`, `wrlvl_flips_o` (`:522-523`) |
-| `WRLVL_STATUS1.wrlvl_result`, `.wrlvl_result_valid`, `.wrlvl_timeout`, `.wrlvl_ever_done`, `.wrlvl_state` | the write-leveling status outputs of the same names (`:524-528`) |
-| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` | the mode-register shadow's `mr_wr_o` (write recovery) and `wrlvl_en_o` (MR1 bit 7) (`:529-530`, `:778-779`) |
-| `REF_STATUS.ref_pending`, `.drain_remaining`, `.pullin_credit`, `.refi_cnt` | `ref_pending_o`, `obs_ref_drain_remaining_o`, `obs_ref_pullin_credit_o`, `obs_ref_refi_cnt_o` (`:532-535`) |
-| `REF_STATS_REF`, `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` | `obs_ref_grants_total_o`, `obs_ref_postpone_events_o`, `obs_ref_pullin_events_o` (`:536-538`) |
-| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; always 0, the core ties both (`:540-541`; `gabbro_core.sv:786-787`) |
-| `PERF_INFO.built` | constant `GABBRO_PERF_CNT` (`:543`) |
-| `PERF_CYCLES_LO/HI`, `PERF_CMD_{RD, RDA, WR, WRA, ACT, PRE}`, `PERF_ROW_{HIT, EMPTY, CONFLICT}`, `PERF_AR_STALL`, `PERF_RDQ_OCC_SUM_LO/HI`, `PERF_RDQ_OCC_MAX`, `PERF_RD_LAT_SUM_LO/HI`, `PERF_RD_LAT_CNT` | `perf_stat_o`; the three 48-bit counters are split 32 / 16 (`:544-561`); all 0 at `GABBRO_PERF_CNT` 0 |
-| `PERF_AGE_RET`, `PERF_AGE_RET_OOO`, `PERF_AGE_RET_TIE`, `PERF_AGE_CYC_ANY0`, `PERF_AGE_CYC_MULTI0`, `PERF_AGE_HEADS0_MAX`, `PERF_AGE_RET_NONE0`, `PERF_AGE_RET_H2_0`, `PERF_AGE_CYC_H2_0` | `perf_age_stat_o`, the pool-age counters (`:562-570`); all 0 at `GABBRO_PERF_CNT` 0 |
-| `PERF_QDEPTH_WR_MAX`, `PERF_QDEPTH_RD_MAX`, `PERF_QDEPTH_WR_OVER`, `PERF_QDEPTH_RD_OVER` | `perf_age_stat_o` fields `wq_depth_max`, `rq_depth_max`, `wq_over`, `rq_over`, the bank-queue-depth counters (`:571-574`); all 0 at `GABBRO_PERF_CNT` 0 |
-| `MON_ERR_STATUS.REC_COUNT`, `.DROPPED`; `MON_RD_STATS.ERRORS`, `.COMPLETIONS`; `MON_WR_STATS.ERRORS`, `.COMPLETIONS`; `MON_CORE_STATS.ERRORS` | `mon_stat_o` (`:576-582`) |
+| `STATUS.init_done` | `init_done_o` (`:513`) |
+| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | the mode-register shadow's decode `cl_o`, `cwl_o`, `bl_o`, the first two zero-extended to 8 bits (`:515-517`, `:777-779`) |
+| `ZQ_STATUS.zqcs_total`, `.zq_busy`, `.zq_overdue` | `zq_total_o`, `zq_busy_o`, `zq_overdue_o` (`:519-521`) |
+| `ZQ_OBS_INTERVAL.zq_interval_cnt` | `zq_interval_cnt_o` (`:522`) |
+| `WRLVL_STATUS0.wrlvl_attempts`, `.wrlvl_flips` | `wrlvl_attempts_o`, `wrlvl_flips_o` (`:524-525`) |
+| `WRLVL_STATUS1.wrlvl_result`, `.wrlvl_result_valid`, `.wrlvl_timeout`, `.wrlvl_ever_done`, `.wrlvl_state` | the write-leveling status outputs of the same names (`:526-530`) |
+| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` | the mode-register shadow's `mr_wr_o` (write recovery) and `wrlvl_en_o` (MR1 bit 7) (`:531-532`, `:780-781`) |
+| `REF_STATUS.ref_pending`, `.drain_remaining`, `.pullin_credit`, `.refi_cnt` | `ref_pending_o`, `obs_ref_drain_remaining_o`, `obs_ref_pullin_credit_o`, `obs_ref_refi_cnt_o` (`:534-537`) |
+| `REF_STATS_REF`, `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` | `obs_ref_grants_total_o`, `obs_ref_postpone_events_o`, `obs_ref_pullin_events_o` (`:538-540`) |
+| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; always 0, the core ties both (`:542-543`; `gabbro_core.sv:788-789`) |
+| `PERF_INFO.built` | constant `GABBRO_PERF_CNT` (`:545`) |
+| `PERF_CYCLES_LO/HI`, `PERF_CMD_{RD, RDA, WR, WRA, ACT, PRE}`, `PERF_ROW_{HIT, EMPTY, CONFLICT}`, `PERF_AR_STALL`, `PERF_RDQ_OCC_SUM_LO/HI`, `PERF_RDQ_OCC_MAX`, `PERF_RD_LAT_SUM_LO/HI`, `PERF_RD_LAT_CNT` | `perf_stat_o`; the three 48-bit counters are split 32 / 16 (`:546-563`); all 0 at `GABBRO_PERF_CNT` 0 |
+| `PERF_AGE_RET`, `PERF_AGE_RET_OOO`, `PERF_AGE_RET_TIE`, `PERF_AGE_CYC_ANY0`, `PERF_AGE_CYC_MULTI0`, `PERF_AGE_HEADS0_MAX`, `PERF_AGE_RET_NONE0`, `PERF_AGE_RET_H2_0`, `PERF_AGE_CYC_H2_0` | `perf_age_stat_o`, the pool-age counters (`:564-572`); all 0 at `GABBRO_PERF_CNT` 0 |
+| `PERF_QDEPTH_WR_MAX`, `PERF_QDEPTH_RD_MAX`, `PERF_QDEPTH_WR_OVER`, `PERF_QDEPTH_RD_OVER` | `perf_age_stat_o` fields `wq_depth_max`, `rq_depth_max`, `wq_over`, `rq_over`, the bank-queue-depth counters (`:573-576`); all 0 at `GABBRO_PERF_CNT` 0 |
+| `MON_ERR_STATUS.REC_COUNT`, `.DROPPED`; `MON_RD_STATS.ERRORS`, `.COMPLETIONS`; `MON_WR_STATS.ERRORS`, `.COMPLETIONS`; `MON_CORE_STATS.ERRORS` | `mon_stat_o` (`:578-584`) |
 
 : Table 4.13: Core status into the CSR block
 
@@ -568,7 +570,7 @@ See the open questions.
 
 ## The `gabbro_core` instance
 
-`u_core` is the only core instance (`:656-910`). Table 4.14 lists every
+`u_core` is the only core instance (`:658-912`). Table 4.14 lists every
 parameter it receives.
 
 | Core parameter | Value passed | Genesys2 board value |
@@ -593,14 +595,14 @@ parameter it receives.
 | `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | same name | 4, 16, 4 |
 | `FIXED_TIMINGS`, `T_RCD` .. `T_RFC` | same name | 0, Table 4.2 defaults |
 
-: Table 4.14: Parameters passed to `gabbro_core` (`:656-703`)
+: Table 4.14: Parameters passed to `gabbro_core` (`:658-705`)
 
 The core's `DW` (`DRAM_BEAT_WIDTH * DFI_RATE`,
-`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:180-181`)
+`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:182-183`)
 equals the top's `DW` by construction. The core-side AXI4 nets `c_*`
-connect to the core's `s_axi_*` slave (`:840-884`), the DFI pins pass
-straight through (`:885-909`), and the Ocelus master and `mon_irq_o`
-connect port to port (`:826-839`).
+connect to the core's `s_axi_*` slave (`:842-886`), the DFI pins pass
+straight through (`:887-911`), and the Ocelus master and `mon_irq_o`
+connect port to port (`:828-841`).
 
 ## Open questions and stale comments
 
@@ -609,32 +611,32 @@ connect port to port (`:826-839`).
   `SCHED_WR_WM.wr_batch_max` a constant 255
   (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:220,527`),
   while the values the core actually receives are the top parameters
-  `GEAR_RATIO` and `DIR_BATCH_MAX` (`:719`, `:790`). The top's comment says
-  `SCHED_WR_WM.wr_batch_max` "reads the package value" (`:29-30`, `:718`).
+  `GEAR_RATIO` and `DIR_BATCH_MAX` (`:721`, `:792`). The top's comment says
+  `SCHED_WR_WM.wr_batch_max` "reads the package value" (`:29-30`, `:720`).
   A build that overrides `DFI_RATE` or `DIR_BATCH_MAX` would read back a
   value that differs from what the core runs with. granite's top drives
   its `gear_ratio` field from the parameter; gabbro's does not. No build in
   the repo overrides either parameter.
 - **`dfi_reset_n_o` and `dfi_cke_o` are `aclk`-domain levels on the DFI
-  bus** (`:201-202`;
+  bus** (`:203-204`;
   `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:42-46`).
-  The top's default is a split-clock build (`DFI_CDC_EN` 1, `:74`), and in
+  The top's default is a split-clock build (`DFI_CDC_EN` 1, `:76`), and in
   that build neither signal is synchronized to `dfi_clk`. The core's header
   leaves this to the integrator ("quasi-static levels"). The board has one
   clock, so the case is not exercised.
 - **The top default builds the width converters, the board does not.**
-  `HOST_AXI_DATA_WIDTH` defaults to 128 against `DW` 256 (`:48`), so the
+  `HOST_AXI_DATA_WIDTH` defaults to 128 against `DW` 256 (`:50`), so the
   default configuration differs structurally from the only board build
   (256, direct). Whether 128 is a deliberate default is not stated beyond
   "half the Genesys2 DFI word" (`:26`).
 - **Stale section comment.** The comment "store combining telemetry"
-  (`:817`) heads the performance-counter ports (`:818-822`); the store
-  combining outputs are the two lines after them (`:823-824`).
+  (`:819`) heads the performance-counter ports (`:820-824`); the store
+  combining outputs are the two lines after them (`:825-826`).
 - **No top parameter for `LANE_AGED`, `PRE_COURTESY_AGED`,
   `FAST_REARM_SPAN` or `SCHED_CORE`.** They can be changed only by editing
   the core's defaults or instantiating `gabbro_core` directly. For the two
   pool-age knobs this matches the ported intent (both 0), but the top's
-  `HAS_AGE` comment (`:82`) does not mention that the two companion knobs
+  `HAS_AGE` comment (`:84`) does not mention that the two companion knobs
   are not reachable.
 - **Reset values of the PHY alignment fields are placeholders.** The top
   wires `DFI_PHASE.rd_phase` / `wr_phase` and `PHY_TIMING.t_phy_wrlat` /

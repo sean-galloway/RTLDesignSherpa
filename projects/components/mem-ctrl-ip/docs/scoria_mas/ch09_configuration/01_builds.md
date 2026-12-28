@@ -54,6 +54,33 @@ The register block is generated from `scoria_csr.rdl` through
 `bin/peakrdl_generate.py`; after any change to the `.rdl`, every generated
 file is deleted and regenerated.
 
+## The scheduler settings file
+
+scoria's scheduler settings are in one file,
+`research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_sched_cfg.svh`. It is
+not in a filelist: `scoria_core`, `scoria_top` and `scoria_top_geared`
+include it at the head of their parameter lists, and `scoria_pkg.f` puts
+its directory on the include path. It declares the same 29 `CFG_*` names,
+in the same order, as every other controller's file, so
+`diff pumice_sched_cfg.svh scoria_sched_cfg.svh` shows scoria's drift from
+the research reference and nothing else. On 2026-12-28 that drift is one
+line: `CFG_RESTART_QUIESCE` 1 (pumice 0), because a DDR3 restart drops
+RESET# and the banks must be closed first. The values are listed in the
+scheduler chapter and the CSR map; the shared scheduler chapter's section
+["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)
+(Tables SP.2a, SP.2b and SP.2) compares the controllers.
+`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds three
+rules: the same names in every file, a `DRIFT` comment on every value that
+differs from the reference, and the resets of `SCHED_KNOBS`,
+`SCHED_BANK_DIR` and `SCHED_FAIR_CFG` equal to the file.
+
+Values set to pumice's on 2026-12-28: `NUM_ENTRIES` default 8 to 16 in the
+core and both tops; `FAST_REARM_SPAN` 0 to 1; the resets of
+`SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold` and
+`bank_row_fire_stale` 0 to 1 (commit `af9e16a18`); the reset of
+`SCHED_KNOBS.bank_rd_prio` 0 to 1; the reset of `SCHED_FAIR_CFG.streak_cap`
+16 to 32.
+
 ## The board point
 
 `scoria_pkg` holds the Genesys2 values (`scoria_pkg.sv:40-50`).
@@ -84,7 +111,7 @@ The rig is `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/`.
 |---|---|---|
 | Board top | `build-scoria/rtl/scoria_char_top.sv` | `CLK_HZ` 100_000_000 (`:50`), the geometry (`:54-61`), the clock generator (`:101-103`) |
 | Harness | `rtl/scoria_char_harness.sv` | traffic engines and the host path; `NARROW_EN` 0 (`:79`), `CLK_HZ` (`:82`) |
-| Controller macro | `rtl/scoria_char_macro.sv` | `scoria_top_geared u_ctrl` (`:357-377`): `HOST_AXI_DATA_WIDTH` 256 so no width converter is built, `DFI_CDC_EN` 0 (`:370`), `HAS_MON` 0, `NUM_ENTRIES` = `SCORIA_G2_NUM_ENTRIES` (`:372`), `DUAL_ISSUE` 1, `NARROW_EN` 0 (default at `:81`) |
+| Controller macro | `rtl/scoria_char_macro.sv` | `scoria_top_geared u_ctrl` (`:357-377`): `HOST_AXI_DATA_WIDTH` 256 so no width converter is built, `DFI_CDC_EN` 0 (`:370`), `HAS_MON` 0, `NUM_ENTRIES` = `SCORIA_G2_NUM_ENTRIES` (`:372`; 16, now also the default), `DUAL_ISSUE` 1, `NARROW_EN` 0 (default at `:81`) |
 | PHY adapter | `dfi_flat_to_k7ddrphy.sv` | the flat DFI bus to the generated PHY's per-phase ports |
 | PHY | generated per clock by `bin/gen_k7ddrphy.py` into `build-scoria/rtl/generated/k7ddrphy_<MHz>mhz/` | a build refuses a PHY generated for another clock |
 | Build | `build-scoria/Makefile` | `TOP` `scoria_char_top` (`:25`), `FILELIST` `rtl/filelists/scoria_char_board.f` (`:26`), `SYS_CLK_HZ ?= 100000000`; targets `sim`, `lint`, `phy`, `bitstream`, `program` |
@@ -116,7 +143,12 @@ The method is in `vault/handbook/dv/running-regressions.md`.
 ## What the suites cover
 
 Results below are the runs of 2026-12-27 from clean, at the functional
-level.
+level. On the RTL of 2026-12-28, with the settings file and pumice's
+values, `dv/tests/top` was run again from clean: 13 passed, 11 skipped.
+The common-ip macro suite, which holds `test_mc_sched_cfg_alignment.py`,
+gave 111 passed, 1 skipped, 6 expected failures. Lint of the core and the
+tops reported 0 errors. The other rows of Table 18.4 were not re-run on
+2026-12-28 as far as this edition records.
 
 | Suite | Result | What it runs |
 |---|---|---|

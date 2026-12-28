@@ -16,6 +16,8 @@
 #   (mc_store_cam            - ABSENT: the CAM storage-plane is pumice's)
 #   (mc_ras_plane            - ABSENT)
 
+# the controller's own includes (<rock>_sched_cfg.svh)
++incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_store_bank_fifo.f

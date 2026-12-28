@@ -76,9 +76,9 @@ data path: the register block, the init sequencer, training, and the
 optional observability.
 
 The figure is drawn from pumice (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv`:
-`mc_axi4_plane` at `:852`, `mc_store_cam` at `:939`, `mc_init_plane` at
-`:1085`, `mc_scheduler_plane` at `:1127`, `mc_training_plane` at `:1384`,
-`mc_dfi_2p1_plane` at `:1433`). The blocks named "generation" change with
+`mc_axi4_plane` at `:854`, `mc_store_cam` at `:941`, `mc_init_plane` at
+`:1087`, `mc_scheduler_plane` at `:1129`, `mc_training_plane` at `:1390`,
+`mc_dfi_2p1_plane` at `:1439`). The blocks named "generation" change with
 the DRAM technology; the rest do not.
 
 ## The defining ideas
@@ -123,14 +123,16 @@ storage and scheduling structure and differ in what surrounds it.
 | Store | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) |
 | Head records | Exact | Exact | Exact |
 | Pick core | BANK_PICK with the record lock | BANK_PICK with the record lock | BANK_PICK with the record lock; one tCCD and one tRRD for every pair (bank groups: ISSUE-030, open) |
-| Row lane | Built, DDR2 only | Built, DDR3 only | Not enabled |
+| Row lane | Built, DDR2 only | Built, DDR3 only | Not enabled: the DFI 4.0 plane has none |
+| Records per direction | 16 | 16 | 16 |
+| Scheduler settings | `pumice_sched_cfg.svh`, the class reference | pumice's values, except the restart quiesce | pumice's values, except the row lane; unmeasured |
 | Read return | FIFO, issue order | FIFO, issue order | FIFO, issue order |
 | Narrow transfers | Not built | Not built (lost with the ring on 2026-12-27) | Not built |
 | Register block | Built | Built | Not built (configuration on ports) |
-| DDR status | Board-proven (Nexys A7, 75 MHz), on a tree before the single axi4-plane | Board-proven on the documented tree (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-27); 33 cells slower than the old build, not root-caused | Simulated (top 6 passed, macro 18 passed, 2026-12-27); no board |
+| DDR status | Board-proven (Nexys A7, 75 MHz), on a tree before the single axi4-plane | Board-proven (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-28, scheduler settings aligned to pumice); no cell below the old build in bandwidth; the read latency of four cells is not root-caused | Simulated (top 6 passed, macro 18 passed, 2026-12-28); no board |
 | LPDDR status | Simulated, no board | RTL only at the top level; unit tests only | RTL incomplete: no command reaches the pins |
 
-: Table 3.2: Where each member stands at commit ae51a748f with the fixes, the single axi4-plane and the scoria and andesite move of 2026-12-27 applied (evidence in Chapters 8, 9 and 10)
+: Table 3.2: Where each member stands at commit ae51a748f with the fixes, the single axi4-plane and the scoria and andesite move of 2026-12-27 and the scheduler settings files of 2026-12-28 applied (evidence in Chapters 8, 9 and 10)
 
 The record store is the class architecture by ruling. It stays in
 common-ip "for pumice and all future research controllers"
@@ -152,6 +154,51 @@ now and what waits:
   perf-efficient class has no DDR4 member built.
 - **LPDDR2 is simulated only**, on both DDR2 controllers. LPDDR work on
   any technology starts only once there is a board for it.
+
+## One settings file per member
+
+Since 2026-12-28 every member has one scheduler settings file, and the
+class has one rule for it.
+
+- **One file per controller.**
+  `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh`,
+  `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_sched_cfg.svh` and
+  `research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_sched_cfg.svh`
+  each declare the same 29 `CFG_*` constants in the same order. The file
+  is included at the head of the parameter list of the member's core and
+  of each top wrapper (on andesite, of `andesite_core` and
+  `andesite_scheduler_plane`). Parameter defaults and the
+  `mc_scheduler_plane` instantiation read `CFG_*`.
+- **pumice is the class reference.** It has the most history of the
+  three members. scoria and andesite carry
+  pumice's values.
+- **Drift only with a stated reason, in the file.** A value that differs
+  from pumice's carries a `DRIFT` comment that names pumice's value and
+  the reason. If a member must differ for a time, the difference is one
+  line in one file and is brought back the same way.
+- **A test holds it.**
+  `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` checks that
+  every file declares the same names, that every value differing from
+  the reference carries its reason, and that the register resets equal
+  the file (scoria's `SCHED_KNOBS`, `SCHED_BANK_DIR` and
+  `SCHED_FAIR_CFG`; pumice's `SCHED_FAIR_CFG.streak_cap`,
+  `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` and the two fast-release fields
+  of `SCHED_POLICY`).
+
+The drift that remains in the research class is two values:
+
+| Member | Setting | Member's value | pumice's value | Reason stated in the file |
+|---|---|---|---|---|
+| scoria | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`scoria_sched_cfg.svh:35`) |
+| andesite | `CFG_DUAL_ISSUE` | 0 | 1 | `mc_dfi_4p0_plane` has no row lane (`andesite_sched_cfg.svh:14`) |
+
+: Table 3.3: The scheduler settings that differ from the class reference, 2026-12-28
+
+The values themselves, per controller, are in the shared scheduler
+chapter, `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`,
+section "Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
+What the alignment changed on scoria, with the board pass, is in
+Chapter 9; what it changed on andesite, unmeasured, is in Chapter 10.
 
 ## How to read the rest
 

@@ -1,8 +1,8 @@
 // scoria MAS: u_refresh (mc_xddr3_refresh_ctrl), the elastic refresh controller, as
-// scoria_core builds it outside the scheduler plane (HAS_REFRESH_CTRL 0, scoria_core.sv:1119;
-// instance :1061-1094). This .dot is the source.
+// scoria_core builds it outside the scheduler plane (HAS_REFRESH_CTRL 0, scoria_core.sv:1121;
+// instance :1063-1096). This .dot is the source.
 // Values read from the working tree of 2026-12-27: NUM_BANKS from the core (default 8);
-// refpb_mode_i = (REF_CTRL.mode == 2) && memtype LPDDR3 (scoria_core.sv:663); trefi_pb_i from
+// refpb_mode_i = (REF_CTRL.mode == 2) && memtype LPDDR3 (scoria_core.sv:665); trefi_pb_i from
 // REF_TIMING_PB (:1067); enable_i = init_done_o (:1071); demand_i = any valid slot in either
 // record CAM (:1053); grant_was_pb_i = the accepted op is OP_REFPB (:1059);
 // MAX_PENDING 8, POSTPONE_MAX 6, pull-in credit cap 8 (mc_xddr3_refresh_ctrl.sv:136, :192, :196).

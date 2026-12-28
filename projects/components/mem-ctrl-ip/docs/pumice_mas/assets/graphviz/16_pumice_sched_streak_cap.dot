@@ -5,7 +5,7 @@
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
 // pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
 // This .dot is the source of the figure (no generator script is kept).
-// Parameters assumed (pumice_core.sv:1172-1173, mc_scheduler_plane.sv:172): HAS_STREAK_CAP 1, REC_LOCK 1,
+// Parameters assumed (pumice_core.sv:1178-1179, mc_scheduler_plane.sv:172): HAS_STREAK_CAP 1, REC_LOCK 1,
 // HEAD_EXACT 1 (so u_blk_mask is APPLY 0, a pass-through: the record store applies the mask),
 // NUM_ENTRIES 16, IW 8, STREAK_COL_N 2048, escape 1023 cycles; the record store's FAIR_OLD_AGE 2048 (REC_FAIR_AGE).
 // CSR: SCHED_FAIR_CFG.streak_en (reset 1), streak_cap (reset 32).

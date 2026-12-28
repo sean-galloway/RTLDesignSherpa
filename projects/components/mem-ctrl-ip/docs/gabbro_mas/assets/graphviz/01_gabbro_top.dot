@@ -4,7 +4,7 @@
 //   HOST_AXI_DATA_WIDTH 256 = DW (64 x 4): width converters not built (g_direct)
 //   DFI_CDC_EN 0 (aclk and dfi_clk are one clock), NARROW_EN 1, DUAL_ISSUE 1,
 //   HAS_MON 0 (gabbro_char_macro.sv:89), GABBRO_PERF_CNT 1 (build-gabbro/Makefile),
-//   DFI FIFO depths cmd 4 / write data 16 / read 4 (gabbro_core.sv:130-134).
+//   DFI FIFO depths cmd 4 / write data 16 / read 4 (gabbro_core.sv:137-141).
 // Classes, from the RTL:
 //   mc_axi4_plane, mc_dfi_3p1_plane, gabbro_csr, reset_sync, mc_xddr3_refresh_ctrl,
 //   perf counters: outputs leave through skids / FIFOs / flops -> Registered.

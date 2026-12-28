@@ -1,6 +1,6 @@
-// scoria: the static ODT stage in scoria_core (scoria_core.sv:1525-1546):
-// gate :1530, g_odt_sync :1531-1537 (DFI_CDC_EN 1), g_odt_reg :1538-1545
-// (DFI_CDC_EN 0, drawn), OR :1546. This .dot is the source of the figure.
+// scoria: the static ODT stage in scoria_core (scoria_core.sv:1533-1554):
+// gate :1538, g_odt_sync :1539-1545 (DFI_CDC_EN 1), g_odt_reg :1546-1553
+// (DFI_CDC_EN 0, drawn), OR :1554. This .dot is the source of the figure.
 digraph scoria_dfi_static_odt {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.3, ranksep=0.9, compound=true, fontname="Helvetica",

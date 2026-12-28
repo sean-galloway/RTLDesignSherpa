@@ -7,7 +7,7 @@
 // granite_core defaults differ only in geometry: ROW_WIDTH 13, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
 // This .dot is the source of the figure (no generator script is kept).
 // Parameters assumed (mc_bank_timers.sv 179-187; mc_scheduler_plane.sv
-// 957-965; granite_core.sv 33, 109-110, 1054-1059 at HEAD ae51a748f):
+// 957-965; granite_core.sv 35, 105-106, 762-769 in the tree of 2026-12-28):
 //   ROW_WIDTH 13, TW 5, LA 2, LA_AP 1, SET_LAG 1, ZF_REG 1
 //   -> g_set_lag, g_zf_reg, g_ap_reg.
 // House style: vault/handbook/authoring/block-diagrams.md (started from the

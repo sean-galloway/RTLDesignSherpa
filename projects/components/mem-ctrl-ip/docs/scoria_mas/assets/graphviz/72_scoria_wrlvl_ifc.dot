@@ -2,8 +2,8 @@
 // sequencer. Enable-plus-strobe: the delay-tap search is host software's.
 // The block is on aclk only. This .dot is the source.
 // Values checked in the working tree: NUM_CS = NUM_RANKS (default 1), CSW 1
-// (scoria_core.sv:1374-1375); wrlvl_en_i = u_mode_reg wrlvl_en_o = shadow MR1[7] gated by
-// memtype = DDR3 (mc_xddr3_mode_register.sv:243, :272; scoria_core.sv:1044, :1392);
+// (scoria_core.sv:1382-1383); wrlvl_en_i = u_mode_reg wrlvl_en_o = shadow MR1[7] gated by
+// memtype = DDR3 (mc_xddr3_mode_register.sv:243, :272; scoria_core.sv:1046, :1400);
 // t_wloe_i is not read (mc_xddr3_wrlvl_ifc.sv:82); dfi_phylvl_ack_cs_n_i is a port that
 // no logic reads (mc_xddr3_wrlvl_ifc.sv:86).
 // Classes:

@@ -4,7 +4,7 @@
 // Drawn for the Genesys2 BOARD build (gabbro_char_macro.sv:668-692:
 // DFI_CDC_EN 0, dfi_clk = mc_clk, dfi_rstn = mc_rst_n): the g_sync branch of
 // mc_dfi_cdc (mc_dfi_cdc.sv:312-408), four gaxi_fifo_sync, command 4, write
-// data 16, staged token 16, read 4 (gabbro_core.sv:130-134, 1407-1413), the
+// data 16, staged token 16, read 4 (gabbro_core.sv:137-141, 1252-1258), the
 // command fall-through (GABBRO_DFI_CMD_FALLTHRU 1, gabbro_pkg.sv:88;
 // mc_dfi_cdc.sv:339-344), two sticky init flops and no init token FIFOs
 // (mc_dfi_cdc.sv:397-405). The gabbro_core default (DFI_CDC_EN 1) is in the note.
@@ -13,9 +13,9 @@
 // the read-data path (u_rd), the write-leveling crossing.
 // Other values checked in the working tree: DFI_RATE 4 (gabbro_pkg.sv:35),
 // DRAM_BEAT_WIDTH 64, DFI word 256 bits; BL_PUMICE 4, BURST_WORDS 1,
-// N_SUBCMD 1, RD_EN_CYC 1 (gabbro_core.sv:156-173); DUAL_ISSUE 1
-// (gabbro_core.sv:84); command word 57 bits = 35 main + 22 row lane
-// (gabbro_core.sv:395-396). HAS_CAL_CAPTURE 0, HAS_DBI 0, CMD_HISTORY_EN 0:
+// N_SUBCMD 1, RD_EN_CYC 1 (gabbro_core.sv:163-180); DUAL_ISSUE 1
+// (gabbro_core.sv:88); command word 57 bits = 35 main + 22 row lane
+// (gabbro_core.sv:402-403). HAS_CAL_CAPTURE 0, HAS_DBI 0, CMD_HISTORY_EN 0:
 // not built, not drawn. The leveling crossing has no DFI_CDC_EN branch, so
 // the board builds it; gabbro_char_macro.sv:784-792 leaves its PHY pins open.
 // Classes:

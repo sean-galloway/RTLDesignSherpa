@@ -25,7 +25,7 @@ are still open.
 | `mc_store_bank_fifo` | **The per-bank FIFO storage-plane** (`STORE_BACKEND = 1`, the only backend built): two record expanders (one queue entry per DRAM burst) in front of `mc_bank_fifo_store`. One queue per bank per direction (`STORE_QUEUES = 0`; N > 0 builds the budget form, `NUM_QUEUES` tag-bound queues). `NUM_ENTRIES = GRANITE_SEAM_N = 16` slots per direction (8 until 2026-11-16, memory-controllers MC-015 / MC-017), bank queues pool-deep (`BANK_FIFO_DEPTH = 0`), `BANK_CAP_MIXED = 6`, the pool age built (`HAS_AGE = 1`, memory-controllers MC-058), `HEAD2_EN = 1`, `HEAD_BYPASS = 1`, `AR_DIRECT = 1`, `POP_REG = 0`, no combining (`MERGE_EN` tied 0). Each bank exposes its head and head2 records, with a stored same-row-behind bit; only those two issue (the Micro Architect's "option A", 2026-12-18: never a record store or CAM for granite). |
 | `mc_xddr2_entry_store` + `mc_bank_head_records` | **Archived** (2026-12-27). It was the `STORE_BACKEND = 0` A/B build, the in-order N-deep entry store with the N x N age matrix; `STORE_BACKEND = 0` is now an elaboration error, and 2 / 3 (the archived `mc_dir_fifo_store` / `mc_tagq_fifo_store`) build backend 1. |
 | `mc_init_plane` | JEDEC init sequencing, mode-register shadow + CL/CWL/BL decode, DFI PHY init handshake, `init_state_o` telemetry. Common to both xDDR2 rocks; identical instantiation in pumice. |
-| `mc_scheduler_plane` | BANK_PICK core (`SCHED_CORE = MC_SCHED_BANK_PICK`; the FIFO store refuses any other) with direction ownership (`DIR_OWNS_ROWS = 1`, `DIR_HOLD_IDLE = 8`), the read-priority direction register (`HAS_RD_PRIO = 1`), the close-page sibling hold (`BANK_AP_SIBLING_HOLD = GRANITE_AP_SIBLING_HOLD = 1`, since 2026-12-19), close-on-drain, the fast read release with the span re-arm, and the row lane (`DUAL_ISSUE = 1`); no record lock, streak cap or adaptive read / write switch since the revert. External-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`): init commands arrive from `mc_init_plane` through the external-init port. Common v2 children: `mc_xddr2_refresh_ctrl` (reduced option set), `mc_page_policy`. Command history checker omitted in this SKU. |
+| `mc_scheduler_plane` | BANK_PICK core (`SCHED_CORE = MC_SCHED_BANK_PICK`; the FIFO store refuses any other) with direction ownership (`DIR_OWNS_ROWS = 1`, `DIR_HOLD_IDLE = 8`), the read-priority direction register (`HAS_RD_PRIO = 1`), the close-page sibling hold (`BANK_AP_SIBLING_HOLD = CFG_BANK_AP_SIBLING_HOLD = 1`, since 2026-12-19), close-on-drain, the fast read release with the span re-arm, and the row lane (`DUAL_ISSUE = 1`); no record lock, streak cap or adaptive read / write switch since the revert. External-init mode (`HAS_INIT_SEQUENCER=0`, `HAS_MODE_REGISTER=0`): init commands arrive from `mc_init_plane` through the external-init port. Common v2 children: `mc_xddr2_refresh_ctrl` (reduced option set), `mc_page_policy`. Command history checker omitted in this SKU. |
 | `mc_training_plane` | Shell composing the common LPDDR2 clients: `mc_lpddr2_zq_ctrl`, `mc_lpddr2_dq_cal`. DDR2 has no ZQ/DQ-cal maintenance requirement. |
 | `mc_store_cam` | **Absent** — the CAM storage-plane is pumice's, scoria's and andesite's; granite's storage-plane is `mc_store_bank_fifo` above. From 2026-12-15 to 2026-12-18 granite ran on the record store (memory-controllers MC-045); the Micro Architect reverted that on 2026-12-18 and the record store stays on pumice. The former `mc_storage_plane` is archived; no controller builds it. |
 | `mc_ras_plane` | **Absent** — true bypass: no transform pair instantiated, no scrub; only the reserved CSR decode. Omission, not a parameter. |
@@ -70,12 +70,11 @@ Committed in `granite_pkg.sv`: the depths `GRANITE_SEAM_N` (16),
 `GRANITE_ENTRY_STORE_DEPTH` (8), `GRANITE_WR_DATA_BUF_WORDS` (16) and
 `GRANITE_DIR_BATCH_MAX` (255); the store, release and AXI knobs
 (`GRANITE_STORE_HEAD_BYPASS`, `GRANITE_STORE_AR_DIRECT`,
-`GRANITE_STORE_POP_REG`, `GRANITE_FAST_RD_RELEASE`,
-`GRANITE_FAST_REARM_SPAN`, `GRANITE_RD_RET_BYPASS`,
+`GRANITE_STORE_POP_REG`, `GRANITE_RD_RET_BYPASS`,
 `GRANITE_RD_RET_FALLTHRU`, `GRANITE_DFI_CMD_FALLTHRU`,
 `GRANITE_RD_AR_STAGE_REG`, `GRANITE_RD_MERGE_MARK_REG`; the last two and `GRANITE_ENTRY_STORE_DEPTH` were knobs of the archived per-burst plane and entry store, and `granite_core` no longer reads them); the scheduler
-knobs (`GRANITE_SCHED_DIR_OWNS_ROWS`, `GRANITE_SCHED_DIR_HOLD_IDLE`,
-`GRANITE_SCHED_RD_PRIO`, `GRANITE_AP_SIBLING_HOLD`); and the clock plan
+settings, which moved on 2026-12-28 to `rtl/includes/granite_sched_cfg.svh`
+(`CFG_*`, the perf-efficient class reference); and the clock plan
 `GRANITE_ACLK_MHZ` (75) / `GRANITE_DFI_MHZ` (300), recorded values that the
 RTL does not read. `GRANITE_WR_DATA_BUF_WORDS` reaches the FIFO store's
 port-compatibility parameter only; the store does not use it.

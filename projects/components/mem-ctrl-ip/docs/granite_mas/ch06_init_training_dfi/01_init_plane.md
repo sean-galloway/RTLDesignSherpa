@@ -59,7 +59,8 @@ so synthesis removes it.
 
 Citations are `file:line`, with paths relative to
 `projects/components/mem-ctrl-ip/`. Every file is read at commit ae51a748f
-with the fixes of 2026-12-27 applied, and every line number is a line of that
+with the fixes of 2026-12-27 and the scheduler settings file of 2026-12-28
+applied, and every line number is a line of that
 tree. Paths that start `projects/`
 are repository-root paths.
 
@@ -84,24 +85,24 @@ mode-register sets, refreshes), not just shadow writes (IS:23-30).
 
 granite builds the scheduler plane in external-init mode: the scheduler's own
 init sequencer and mode register are not built (`HAS_INIT_SEQUENCER` 0 and
-`HAS_MODE_REGISTER` 0, GC:782-783). The init plane is therefore the only
+`HAS_MODE_REGISTER` 0, GC:784-785). The init plane is therefore the only
 source of init commands and of `init_done`. `init_done_o` from the plane is
-the core's `init_done_o` (GC:749), and the scheduler, the training plane and the
-Ocelus plane all take it from there (GC:867, GC:986, GC:1250).
+the core's `init_done_o` (GC:751), and the scheduler, the training plane and the
+Ocelus plane all take it from there (GC:882, GC:1001, GC:1265).
 
 The plane runs entirely in the controller clock: `mc_clk` is the core's `aclk`
-(GC:726-727).
+(GC:728-729).
 
 ## Instance and parameters
 
-The instance is `granite_core.u_init_plane` (GC:721-754). The module file is
+The instance is `granite_core.u_init_plane` (GC:723-756). The module file is
 IP.
 
 | Parameter | Value in granite | Source |
 |---|---|---|
-| `NUM_RANKS` | `NUM_RANKS` (1 by default) | GC:722, GC:33 |
-| `NUM_BANKS` | `NUM_BANKS` (8) | GC:723, GC:34 |
-| `ROW_WIDTH` | `ROW_WIDTH` (14 core default; 13 on the Nexys A7 board) | GC:724, GC:35; `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:29` |
+| `NUM_RANKS` | `NUM_RANKS` (1 by default) | GC:724, GC:35 |
+| `NUM_BANKS` | `NUM_BANKS` (8) | GC:725, GC:36 |
+| `ROW_WIDTH` | `ROW_WIDTH` (14 core default; 13 on the Nexys A7 board) | GC:726, GC:37; `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:29` |
 | `RESTART_QUIESCE` | not passed, default 0 | IP:41 |
 | `BKW` | derived, `$clog2(NUM_BANKS)` = 3 | IP:42 |
 
@@ -110,15 +111,15 @@ IP.
 `RESTART_QUIESCE` 0 means a restart goes straight back to the start of the
 sequence; it does not first wait for the banks to close (IS:63-72, IS:257-263).
 The two quiesce ports, `quiesce_done_i` and `restart_quiesce_en_i`, are not
-connected by granite and take their default of 1 (IP:72-73; GC:725-754).
+connected by granite and take their default of 1 (IP:72-73; GC:727-756).
 
 ## Hierarchy
 
 | Instance path | Module | File | Built in granite |
 |---|---|---|---|
-| `u_init_plane` | `mc_init_plane` | IP | Yes, always (GC:721) |
+| `u_init_plane` | `mc_init_plane` | IP | Yes, always (GC:723) |
 | `u_init_plane.u_init` | `mc_xddr2_init_sequencer` | IS | Yes, always (IP:98-135) |
-| `u_init_plane.u_mode_reg` | `mc_xddr2_mode_register` | MR | Yes, but its outputs are unconnected at the top, so synthesis prunes it (IP:137-158; GT:633-635) |
+| `u_init_plane.u_mode_reg` | `mc_xddr2_mode_register` | MR | Yes, but its outputs are unconnected at the top, so synthesis prunes it (IP:137-158; GT:635-637) |
 
 : Table 10.2: Every instance in granite's init plane
 
@@ -204,7 +205,7 @@ This is the FSM that walks the DDR2 or LPDDR2 sequence. Each command state
 lasts one cycle and drives a one-cycle `init_cmd_valid_o` pulse. The FSM then
 waits in `S_WAIT` for the CSR-programmed delay (IS:242-245, IS:274-296). The memory type is
 read live from `memtype_i`, so one build carries both chains; granite's top
-decodes it from `PHY_TIMING.memtype` (GT:482-483). The sequencer gets
+decodes it from `PHY_TIMING.memtype` (GT:484-485). The sequencer gets
 `ROW_WIDTH`, `NUM_BANKS` and `RESTART_QUIESCE` from the plane (IP:98-102).
 Its ZQCL request port is tied off: the ZQCL request output is open and the
 grant is tied 0 (IP:130-131).
@@ -232,10 +233,10 @@ registered, and `bl_o` resets to 4 (MR:166-182). Its hot-update request
 channel `mr_req_o` is tied to 0 inside the module (MR:187-199) and left open
 by the plane (IP:147-151). `mr_rank_i` is tied to 0 (IP:146).
 
-In granite the `cl_o`, `cwl_o` and `bl_o` outputs leave the core (GC:751-753)
-and are left unconnected by `granite_top_geared` (GT:633-635). Nothing in
+In granite the `cl_o`, `cwl_o` and `bl_o` outputs leave the core (GC:753-755)
+and are left unconnected by `granite_top_geared` (GT:635-637). Nothing in
 granite reads the decode. The burst length the DFI plane uses comes from the
-CSR `DFI_PHASE.bl` (GT:632) instead.
+CSR `DFI_PHASE.bl` (GT:634) instead.
 
 ## The DDR2 sequence as granite runs it
 
@@ -323,10 +324,10 @@ decoded outputs go nowhere (Section 10.5.2).
 ## The DFI init handshake
 
 `dfi_init_start_o` of the sequencer (IP:121) leaves the plane as
-`w_init_start` (GC:742) and enters the DFI plane as `init_start_i`
-(GC:1091). The DFI plane's CDC turns it into `dfi_init_start_o` on the PHY
+`w_init_start` (GC:744) and enters the DFI plane as `init_start_i`
+(GC:1106). The DFI plane's CDC turns it into `dfi_init_start_o` on the PHY
 side, and returns `dfi_init_complete_i` as `init_complete_o` to the init
-plane (GC:1092, GC:743).
+plane (GC:1107, GC:745).
 
 Both directions are sticky in granite's CDC. In the same-clock form
 (`DFI_CDC_EN` 0) the start and complete levels are set once and never cleared
@@ -338,7 +339,7 @@ starts the `t_init_wait` count at once (IS:258-260, IS:266-271).
 ## `init_restart`: re-running the sequence
 
 `CTRL.init_force_restart` drives the core's `init_restart_i` directly
-(GT:624). The sequencer reacts to a rising edge only (IS:233-239), and the RDL
+(GT:626). The sequencer reacts to a rising edge only (IS:233-239), and the RDL
 field is a read-write level that holds whatever was written (RDL:66-69). Software
 must therefore write 1 and then 0 for each restart; a second write of 1 with
 no 0 in between does nothing. The shared host does this pair
@@ -359,12 +360,12 @@ the DFI command FIFO when the restart lands still goes out.
 ## `init_done` and the command-bus hand-off
 
 granite's scheduler plane is built with `HAS_INIT_SEQUENCER` 0 and
-`HAS_MODE_REGISTER` 0 (GC:782-783). In that mode the scheduler plane's own
+`HAS_MODE_REGISTER` 0 (GC:784-785). In that mode the scheduler plane's own
 `dfi_init_start_o` is 0 (SP:761-762), granite leaves it open, ties its
-`dfi_init_complete_i` to 0 and leaves its `init_done_o` open (GC:860-862).
+`dfi_init_complete_i` to 0 and leaves its `init_done_o` open (GC:875-877).
 The init plane's commands enter through the scheduler's external port
 `init_cmd_valid_i`, `init_cmd_op_i`, `init_cmd_bank_i`, `init_cmd_row_i`
-(GC:868-871), and its `init_done` enters as `init_done_i` (GC:867).
+(GC:883-886), and its `init_done` enters as `init_done_i` (GC:882).
 
 Inside the pick core the init command is an override. While `init_done_i` is
 low, an `init_cmd_valid_i` pulse becomes the override command (AB:1764-1769),
@@ -383,49 +384,49 @@ it is issued only if `cmd_ready_i` is high in that cycle. See open item 1.
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clock, reset | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn` | core | GC:726-727 |
-| Memory type | `memtype_i` | top, from `PHY_TIMING.memtype` | GC:728, GT:482-483 |
-| Waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | top CSRs | GC:729-733, GT:612-616 |
-| MR values | `mr0_i` to `mr3_i`, `lp_mr1_op_i` to `lp_mr3_op_i` | top CSRs | GC:734-740, GT:617-623 |
-| Restart | `init_restart_i` | top, `CTRL.init_force_restart` | GC:741, GT:624 |
-| PHY init | `dfi_init_start_o` -> `w_init_start`; `dfi_init_complete_i` <- `w_init_complete` | DFI plane | GC:742-743, GC:1091-1092 |
-| Init commands | `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | scheduler plane external init port | GC:744-747, GC:868-871 |
-| Status | `init_busy_o` (open), `init_done_o`, `init_state_o` -> `w_ev_init_state` | core output; Ocelus plane | GC:748-750, GC:1251 |
-| MR decode | `cl_o`, `cwl_o`, `bl_o` | core outputs, open at the top | GC:751-753, GT:633-635 |
+| Clock, reset | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn` | core | GC:728-729 |
+| Memory type | `memtype_i` | top, from `PHY_TIMING.memtype` | GC:730, GT:484-485 |
+| Waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | top CSRs | GC:731-735, GT:614-618 |
+| MR values | `mr0_i` to `mr3_i`, `lp_mr1_op_i` to `lp_mr3_op_i` | top CSRs | GC:736-742, GT:619-625 |
+| Restart | `init_restart_i` | top, `CTRL.init_force_restart` | GC:743, GT:626 |
+| PHY init | `dfi_init_start_o` -> `w_init_start`; `dfi_init_complete_i` <- `w_init_complete` | DFI plane | GC:744-745, GC:1106-1107 |
+| Init commands | `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | scheduler plane external init port | GC:746-749, GC:883-886 |
+| Status | `init_busy_o` (open), `init_done_o`, `init_state_o` -> `w_ev_init_state` | core output; Ocelus plane | GC:750-752, GC:1266 |
+| MR decode | `cl_o`, `cwl_o`, `bl_o` | core outputs, open at the top | GC:753-755, GT:635-637 |
 
 : Table 10.5: Init plane interfaces
 
 `init_state_o` is the raw FSM enum (IS:196-219). It reaches the Ocelus plane
 as the `INIT_STATE` and `INIT_DONE` debug events when `HAS_MON` is 1
-(GC:1250-1251; chapter 14). It reaches no CSR: `STATUS.init_step_dbg` is not
+(GC:1265-1266; chapter 14). It reaches no CSR: `STATUS.init_step_dbg` is not
 driven (Section 10.13).
 
 ## CSR fields that drive the plane
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `CTRL` | 0x000 | `init_force_restart` | 1 | 0 | `init_restart_i` (edge) | RDL:66-69, GT:624 |
-| `STATUS` | 0x004 | `init_done` | 0 | hw | from `init_done_o` | RDL:112-115, GT:402 |
-| `MR0` | 0x020 | `VAL` | 15:0 | `0x0433` | `mr0_i` | RDL:356, GT:617 |
-| `MR1` | 0x024 | `VAL` | 15:0 | 0 | `mr1_i` | RDL:365, GT:618 |
-| `MR2` | 0x028 | `VAL` | 15:0 | 0 | `mr2_i` | RDL:374, GT:619 |
-| `MR3` | 0x02C | `VAL` | 15:0 | 0 | `mr3_i` | RDL:383, GT:620 |
-| `INIT_TIMING0` | 0x058 | `t_init_wait` | 15:0 | 512 | `t_init_wait_i` | RDL:484, GT:612 |
-| `INIT_TIMING0` | 0x058 | `t_dll_wait` | 31:16 | 256 | `t_dll_wait_i` | RDL:485, GT:613 |
-| `INIT_TIMING1` | 0x05C | `t_mrd_wait` | 7:0 | 8 | `t_mrd_wait_i` | RDL:494, GT:614 |
-| `INIT_TIMING1` | 0x05C | `t_rp_wait` | 15:8 | 8 | `t_rp_wait_i` | RDL:495, GT:615 |
-| `INIT_TIMING1` | 0x05C | `t_rfc_wait` | 23:16 | 16 | `t_rfc_wait_i` | RDL:496, GT:616 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:334, GT:482-483 |
-| `LP_MR1_OP` | 0x180 | `VAL` | 7:0 | `0x23` | `lp_mr1_op_i` | RDL:895, GT:621 |
-| `LP_MR2_OP` | 0x184 | `VAL` | 7:0 | `0x01` | `lp_mr2_op_i` | RDL:903, GT:622 |
-| `LP_MR3_OP` | 0x188 | `VAL` | 7:0 | `0x02` | `lp_mr3_op_i` | RDL:911, GT:623 |
+| `CTRL` | 0x000 | `init_force_restart` | 1 | 0 | `init_restart_i` (edge) | RDL:66-69, GT:626 |
+| `STATUS` | 0x004 | `init_done` | 0 | hw | from `init_done_o` | RDL:112-115, GT:404 |
+| `MR0` | 0x020 | `VAL` | 15:0 | `0x0433` | `mr0_i` | RDL:356, GT:619 |
+| `MR1` | 0x024 | `VAL` | 15:0 | 0 | `mr1_i` | RDL:365, GT:620 |
+| `MR2` | 0x028 | `VAL` | 15:0 | 0 | `mr2_i` | RDL:374, GT:621 |
+| `MR3` | 0x02C | `VAL` | 15:0 | 0 | `mr3_i` | RDL:383, GT:622 |
+| `INIT_TIMING0` | 0x058 | `t_init_wait` | 15:0 | 512 | `t_init_wait_i` | RDL:484, GT:614 |
+| `INIT_TIMING0` | 0x058 | `t_dll_wait` | 31:16 | 256 | `t_dll_wait_i` | RDL:485, GT:615 |
+| `INIT_TIMING1` | 0x05C | `t_mrd_wait` | 7:0 | 8 | `t_mrd_wait_i` | RDL:494, GT:616 |
+| `INIT_TIMING1` | 0x05C | `t_rp_wait` | 15:8 | 8 | `t_rp_wait_i` | RDL:495, GT:617 |
+| `INIT_TIMING1` | 0x05C | `t_rfc_wait` | 23:16 | 16 | `t_rfc_wait_i` | RDL:496, GT:618 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:334, GT:484-485 |
+| `LP_MR1_OP` | 0x180 | `VAL` | 7:0 | `0x23` | `lp_mr1_op_i` | RDL:895, GT:623 |
+| `LP_MR2_OP` | 0x184 | `VAL` | 7:0 | `0x01` | `lp_mr2_op_i` | RDL:903, GT:624 |
+| `LP_MR3_OP` | 0x188 | `VAL` | 7:0 | `0x02` | `lp_mr3_op_i` | RDL:911, GT:625 |
 
 : Table 10.6: CSR fields of the init plane
 
 Four init-related RDL fields are not wired in `granite_top_geared`:
 `CTRL.init_start` (RDL:64), `CTRL.soft_reset` (RDL:104), `STATUS.init_error`
 (RDL:120) and `STATUS.init_step_dbg` (RDL:145). The top assigns `hwif_in` to
-all zeros and sets only `STATUS.init_done` of the `STATUS` fields (GT:400-402),
+all zeros and sets only `STATUS.init_done` of the `STATUS` fields (GT:402-404),
 so `init_error` and `init_step_dbg` read 0. A write to `init_start` or
 `soft_reset` does nothing. Init always starts at reset.
 
@@ -467,12 +468,12 @@ Open items:
    dropped silently and the DRAM is left with a partial init.
 2. `CTRL.init_start`, `CTRL.soft_reset`, `STATUS.init_error` and
    `STATUS.init_step_dbg` exist in the RDL (RDL:64, RDL:104, RDL:120,
-   RDL:145) and are not wired in `granite_top_geared` (GT:400-402).
+   RDL:145) and are not wired in `granite_top_geared` (GT:402-404).
    Consequence: software that writes `init_start` or `soft_reset`, or polls
    `init_error` or `init_step_dbg`, gets no effect and a constant 0.
 3. Nothing reads the mode-register shadow. `u_mode_reg` is built
-   (IP:137-158), its `cl_o`, `cwl_o` and `bl_o` leave the core (GC:751-753)
-   and are open at the top (GT:633-635), and its other outputs are open
+   (IP:137-158), its `cl_o`, `cwl_o` and `bl_o` leave the core (GC:753-755)
+   and are open at the top (GT:635-637), and its other outputs are open
    inside the plane. Consequence: none in the netlist, since synthesis
    removes it; the three core ports carry no information.
 4. The LPDDR2 MRW row is `(MA << 8) | OP`, 14 bits, truncated to

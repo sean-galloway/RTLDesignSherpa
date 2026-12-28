@@ -1,8 +1,8 @@
 // gabbro: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), FIRE stage.
-// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, LA 2, HAS_ZQ 1, AP_SIBLING_HOLD 0, CLOSE_ON_DRAIN 1,
+// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, LA 2, HAS_ZQ 1, AP_SIBLING_HOLD 1, CLOSE_ON_DRAIN 1,
 // DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8, HAS_RD_PRIO 1, DUAL_ISSUE 1, RESTART_QUIESCE 1, EXACT_REC 0, CAM_LOOKUP 0,
 // DIR_ADAPT 0, REC_LOCK 0, GATED_ROW 0, LANE_AGED 0, PRE_COURTESY_AGED 0, HAS_STALL_STATS 0
-// (gabbro_core.sv:1145-1176 through mc_scheduler_plane.sv:1512-1539); maint_* inputs tied 0.
+// (gabbro_core.sv:977-1015 through mc_scheduler_plane.sv:1512-1539); maint_* inputs tied 0.
 // This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
 // Classes (from the RTL, common-ip/rtl/fub/mc_cmd_arb_bank.sv):
 //   winner, records, slot tables, timers, maintenance sources, page policy,
@@ -41,7 +41,7 @@ digraph gabbro_sched_arb_fire {
 
     fire [label="Fire select: needs the command FIFO ready\noverride valid: fire it when safe;  else the demand winner when its gate is open;  else the page policy's timeout PRE",
           shape=polygon, sides=4, distortion=0.03, width=10.5, height=0.7, fillcolor="#FFF2CC"];
-    ap   [label="Auto-precharge rule (comb)\npolicy on (page modes 1 to 3): AP if the policy closes\nthe bank (mode 2)\npolicy off (modes 0, 4): AP if page_policy is CLOSE,\nOR close-on-drain: no same-row entry behind\n(mode 4: an empty queue behind closes only\nwhere the predictor armed the bank)\nno sibling hold (AP_SIBLING_HOLD 0)", shape=box];
+    ap   [label="Auto-precharge rule (comb)\npolicy on (page modes 1 to 3): AP if the policy closes\nthe bank (mode 2)\npolicy off (modes 0, 4): AP if page_policy is CLOSE,\nOR close-on-drain: no same-row entry behind\n(mode 4: an empty queue behind closes only\nwhere the predictor armed the bank)\nsibling hold (AP_SIBLING_HOLD 1): a close-page AP\nwaits while a same-row entry is behind the column\nor at the other direction\'s head", shape=box];
 
     mux  [label="Command mux (comb)\noverride {op, bank, row, col} | timeout PRE {bank} |\nwinner: ACT, PRE, RD / RDA, WR / WRA; bank = pair / 2", shape=box];
     lane [label="Row lane\nmc_row_lane - g_lane2.u_row_lane\nfires its held ACT / PRE beside a\nmain-lane column, to another bank", shape=box, peripheries=2, fillcolor="#D6E4F0"];

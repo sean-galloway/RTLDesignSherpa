@@ -33,7 +33,7 @@ issue order", shape=cylinder, fillcolor="#E8DFF5", group=R];
 mc_store_cam
 mc_rec_wr_cam, mc_rec_rd_cam
 + mc_bank_head_records
-8 records per direction", shape=cylinder, fillcolor="#E8DFF5", group=C];
+16 records per direction", shape=cylinder, fillcolor="#E8DFF5", group=C];
     train [label="Training\nandesite_training_plane\nwrite leveling, MPR read leveling,\nLPDDR4 CA / WDQ training", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
     sched [label="Scheduler plane\nandesite_scheduler_plane (REC_STORE 1) -> mc_scheduler_plane: BANK_PICK on exact head records with the record lock, streak cap;\none tCCD and one tRRD for every pair (no bank-group view); no row lane; andesite refresh (FGR), ZQ, page policy inside", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=17, height=1.1, group=C];
     { rank=same; init; train; store; }

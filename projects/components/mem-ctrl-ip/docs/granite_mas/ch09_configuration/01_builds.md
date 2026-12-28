@@ -30,10 +30,12 @@ from. Environment variables given to `make` become Verilog defines in
 `create_project.tcl`; the board top `granite_char_top` turns each define into
 a parameter override on the harness; the parameters then pass down through
 the harness and the macro to `granite_top_geared` and `granite_core`.
-`granite_pkg` supplies the constants that no build knob reaches. The
+`granite_pkg` and the scheduler settings file `granite_sched_cfg.svh` supply
+the constants that no build knob reaches; the settings file also holds the
+defaults of `NUM_ENTRIES`, `DUAL_ISSUE`, `BANK_TW` and `BANK_EVT_REG`. The
 sections below follow the figure from the package upward to the board knobs.
 
-### Figure 16.1: granite build chain on the Nexys A7: environment variables, Verilog defines, the board top, the harness, the macro, the controller top and the core, with granite_pkg
+### Figure 16.1: granite build chain on the Nexys A7: environment variables, Verilog defines, the board top, the harness, the macro, the controller top and the core, with granite_pkg and granite_sched_cfg.svh
 
 ![granite build chain](../assets/graphviz/90_granite_build_chain.png)
 
@@ -43,7 +45,7 @@ sections below follow the figure from the package upward to the board knobs.
 
 This chapter states what each granite build contains and where every value
 comes from. All files are read at commit ae51a748f with the fixes of
-2026-12-27 applied (the documented tree,
+2026-12-27 and the scheduler settings file of 2026-12-28 applied (the documented tree,
 [Document information](../ch00_front_matter/00_document_info.md)). Table 16.1 gives the
 short names used in this chapter's tables; prose citations give full paths.
 Paths beginning `perf-efficient-ip/` are relative to
@@ -53,6 +55,7 @@ repo-relative.
 | Short name | File |
 |---|---|
 | `pkg` | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv` |
+| `sched_cfg` | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh` |
 | `core` | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` |
 | `geared` | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv` |
 | `cfg` | `perf-efficient-ip/granite-ddr2-lpddr2/config/product_config.md` |
@@ -65,8 +68,11 @@ repo-relative.
 
 ## `granite_pkg`
 
-`granite_pkg` is the single place the SKU's structural choices live
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:7-12`).
+`granite_pkg` holds the SKU's structural choices; its header calls it the
+single place they live
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:7-12`),
+which was true until 2026-12-28, when the scheduler settings moved to
+`granite_sched_cfg.svh` (next section).
 It declares only `parameter` constants; it has no types and no functions.
 `granite_core` and `granite_top_geared` import it
 (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:29`;
@@ -78,35 +84,91 @@ No other controller reads it: the gabbro package carries its own literals,
 
 | Constant | Value | Meaning | Read by |
 |---|---|---|---|
-| `GRANITE_SEAM_N` | 16 | Store slots per direction: default of `NUM_ENTRIES` (8 until 2026-11-16, memory-controllers MC-015 / MC-017) (`pkg:27-33`) | `core:41`, `geared:45` |
+| `GRANITE_SEAM_N` | 16 | Store slots per direction (8 until 2026-11-16, memory-controllers MC-015 / MC-017) (`pkg:27-33`). It was the default of `NUM_ENTRIES` until 2026-12-28 | nothing: `NUM_ENTRIES` now defaults to `CFG_NUM_ENTRIES`, also 16 (`core:43`, `geared:47`) |
 | `GRANITE_ENTRY_STORE_DEPTH` | 8 | Recorded depth of the entry store, which is archived (`pkg:34`) | nothing |
-| `GRANITE_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:36-41`) | `core:631`; a port-compatibility parameter the stores do not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
-| `GRANITE_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits; the field maximum (`pkg:43-60`) | `geared:78`, then the core port `sched_wr_batch_max_i` |
-| `GRANITE_FAST_RD_RELEASE` | 1 | Scheduler fast read release: skip the `CMD_DELAY` write-data lead while no write is in the line (`pkg:62-69`) | `core:774` |
-| `GRANITE_FAST_REARM_SPAN` | 1 | Fast release re-arms when every spacing an earlier delayed command started has expired (memory-controllers BUG-009) (`pkg:70-74`) | `core:51` |
-| `GRANITE_RD_RET_BYPASS` | 1 | Return-ring head bypass: next in-order beat skips the RAM round trip (`pkg:76-79`) | `core:502`, the axi4-plane's `RD_RET_BYPASS` |
-| `GRANITE_RD_RET_FALLTHRU` | 1 | Return-ring fall-through: a bypass beat that finds the output skid empty goes out in its own cycle (`pkg:81-87`) | `core:503`, the axi4-plane's `RD_RET_FALLTHRU` |
-| `GRANITE_STORE_HEAD_BYPASS` | 1 | FIFO store: a read entering an empty bank queue is that bank's head a cycle sooner (`pkg:83-88`) | `core:632` |
-| `GRANITE_DFI_CMD_FALLTHRU` | 1 | DFI command FIFO fall-through when empty, same-clock form (`pkg:89-92`) | `core:1072` |
-| `GRANITE_STORE_AR_DIRECT` | 1 | FIFO store: an AR that finds the AR hold empty enters its bank queue in the push cycle (`pkg:93-95`) | `core:633` |
+| `GRANITE_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:36-41`) | `core:633`; a port-compatibility parameter the stores do not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
+| `GRANITE_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits; the field maximum (`pkg:43-60`) | `geared:80`, then the core port `sched_wr_batch_max_i` |
+| `GRANITE_RD_RET_BYPASS` | 1 | Return-ring head bypass: next in-order beat skips the RAM round trip (`pkg:76-79`) | `core:504`, the axi4-plane's `RD_RET_BYPASS` |
+| `GRANITE_RD_RET_FALLTHRU` | 1 | Return-ring fall-through: a bypass beat that finds the output skid empty goes out in its own cycle (`pkg:81-87`) | `core:505`, the axi4-plane's `RD_RET_FALLTHRU` |
+| `GRANITE_STORE_HEAD_BYPASS` | 1 | FIFO store: a read entering an empty bank queue is that bank's head a cycle sooner (`pkg:83-88`) | `core:634` |
+| `GRANITE_DFI_CMD_FALLTHRU` | 1 | DFI command FIFO fall-through when empty, same-clock form (`pkg:89-92`) | `core:1087` |
+| `GRANITE_STORE_AR_DIRECT` | 1 | FIFO store: an AR that finds the AR hold empty enters its bank queue in the push cycle (`pkg:93-95`) | `core:635` |
 | `GRANITE_RD_AR_STAGE_REG` | 1 | Was the former plane's read-intake address-decode register (`pkg:96-101`) | nothing: the single axi4-plane has no such parameter and `granite_core` no longer reads the constant |
 | `GRANITE_RD_MERGE_MARK_REG` | 1 | Was the return ring's shadow-marking register for read combining (`pkg:102-105`) | nothing: the axi4-plane builds the ring with `MERGE_MARK_REG` 0 (`common-ip/rtl/macro/mc_axi4_plane.sv:620`) and `granite_core` no longer reads the constant |
-| `GRANITE_STORE_POP_REG` | 0 | FIFO store registered pop, timing only; off (`pkg:106-109`; memory-controllers MC-058 re-measured 1 on an earlier form of the pool age: the same simulated results in all 285 cells, and 100 MHz timing failed at WNS -1.570 ns) | `core:634` |
-| `GRANITE_SCHED_DIR_OWNS_ROWS` | 1 | Bank pick: the direction holding the bus may close the other direction's row (`pkg:110-118`) | `core:776`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1527` |
-| `GRANITE_SCHED_DIR_HOLD_IDLE` | 8 | Bank pick: keep the bus on a queued head for up to 8 idle cycles (`pkg:110-119`) | `core:777`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1528` |
-| `GRANITE_SCHED_RD_PRIO` | 1 | Build the read-priority direction register; selected at run time by `SCHED_POLICY.dir_mode` (memory-controllers MC-024) (`pkg:120-125`) | `core:778` |
-| `GRANITE_AP_SIBLING_HOLD` | 1 | Close-page auto-precharge withheld while head2 is the same row, or the other direction's head hits it (`pkg:126-133`) | `core:786` |
+| `GRANITE_STORE_POP_REG` | 0 | FIFO store registered pop, timing only; off (`pkg:106-109`; memory-controllers MC-058 re-measured 1 on an earlier form of the pool age: the same simulated results in all 285 cells, and 100 MHz timing failed at WNS -1.570 ns) | `core:636` |
 | `GRANITE_ACLK_MHZ` | 75 | Recorded system clock plan (`pkg:141-147`) | nothing |
 | `GRANITE_DFI_MHZ` | 300 | Recorded DRAM data rate, MT/s (`pkg:148`) | nothing |
 
 : Table 16.2: `granite_pkg` constants
 
-The package comment at `pkg:115-117` says nothing reads the two
-`GRANITE_SCHED_DIR_*` constants. The RTL contradicts it: `granite_core`
-passes both to the scheduler plane, which passes them to `mc_cmd_arb_bank`
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:776-777`;
-`common-ip/rtl/macro/mc_scheduler_plane.sv:1512-1528`). The RTL is
-authoritative: both are live.
+## `granite_sched_cfg.svh`
+
+The scheduler settings are not in the package and are not literals in the
+core. They are the 29 `CFG_*` constants of granite's scheduler settings file,
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`
+(`sched_cfg:13-41`), which is included at the head of the parameter lists of
+`granite_core` (`core:31-32`) and `granite_top_geared` (`geared:30-31`);
+`granite.f` adds its directory to the include path (Table 16.9). Every
+controller has one such file with the same names in the same order, so a
+`diff` of two files shows the drift between two controllers. granite's file is
+the perf-efficient class reference: gabbro's and diorite's files are compared
+against it, a value that differs must carry a `DRIFT` comment, and a setting
+that is a register reset must equal the reset in the register map.
+`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds those rules.
+The shared scheduler chapter, section
+["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md)
+(Tables SP.2a, SP.2b and SP.2), compares the controllers.
+
+The move was made on 2026-12-28 and changed no granite value. Until then
+`GRANITE_FAST_RD_RELEASE`, `GRANITE_FAST_REARM_SPAN`,
+`GRANITE_SCHED_DIR_OWNS_ROWS`, `GRANITE_SCHED_DIR_HOLD_IDLE`,
+`GRANITE_SCHED_RD_PRIO` and `GRANITE_AP_SIBLING_HOLD` were `granite_pkg`
+constants, `NUM_ENTRIES` defaulted to `GRANITE_SEAM_N`, and `CLOSE_ON_DRAIN`,
+`DUAL_ISSUE`, `LANE_AGED`, `PRE_COURTESY_AGED`, `BANK_TW` and `BANK_EVT_REG`
+were literals in `granite_core` and `granite_top_geared`. The package keeps
+the comment blocks that record why each value was chosen, each ending in a
+pointer to the settings file.
+
+| Setting | Value | Meaning | Read by |
+|---|---|---|---|
+| `CFG_NUM_ENTRIES` | 16 | Store slots per direction: default of `NUM_ENTRIES` | `core:43`, `geared:47` |
+| `CFG_DUAL_ISSUE` | 1 | Build the row lane: default of `DUAL_ISSUE` | `core:76`, `geared:79` |
+| `CFG_FAST_RD_RELEASE` | 1 | Scheduler fast read release: skip the `CMD_DELAY` write-data lead while no write is in the line (history in the comment at `pkg:62-70`) | `core:776` |
+| `CFG_FAST_REARM_SPAN` | 1 | Fast release re-arms when every spacing an earlier delayed command started has expired (memory-controllers BUG-009; `pkg:71-75`): default of `FAST_REARM_SPAN` | `core:53` |
+| `CFG_CLOSE_ON_DRAIN` | 1 | The last same-row column carries auto-precharge | `core:787` |
+| `CFG_BANK_AP_DRAIN_ARMED` | 0 | `mc_cmd_arb_bank` `AP_DRAIN_ARMED` (memory-controllers MC-034) | `core:788` |
+| `CFG_BANK_DRAIN_CLOSE_ARMED` | 0 | `mc_cmd_arb_bank` `DRAIN_CLOSE_ARMED` | `core:789` |
+| `CFG_BANK_AP_SIBLING_HOLD` | 1 | Close-page auto-precharge withheld while head2 is the same row, or the other direction's head hits it (`pkg:126-134`) | `core:794` |
+| `CFG_BANK_ROW_FIRE_STALE` | 0 | `mc_cmd_arb_bank` `ROW_FIRE_STALE` (memory-controllers MC-034) | `core:790` |
+| `CFG_PP_OPEN_DRAIN_ARM` | 0 | Page policy: the drain-close predictor does not arm in page mode 0 | `core:791` |
+| `CFG_HAS_RD_PRIO` | 1 | Build the read-priority direction register; selected at run time by `SCHED_POLICY.dir_mode` (memory-controllers MC-024; `pkg:120-125`) | `core:780` |
+| `CFG_RD_PRIO_EN` | 0 | Read priority out of reset: the reset of `SCHED_POLICY.dir_mode` | no RTL; `perf-efficient-ip/granite-ddr2-lpddr2/regs/granite_csr.rdl:684` |
+| `CFG_WR_STARVE` | 512 | Read priority, write starvation bound in cycles: the reset of `SCHED_DIR_RP.wr_starve` | no RTL; `granite_csr.rdl:815` |
+| `CFG_WR_BURST` | 128 | Read priority, write hold cap in columns: the reset of `SCHED_DIR_RP.wr_burst` | no RTL; `granite_csr.rdl:822` |
+| `CFG_DIR_OWNS_ROWS` | 1 | Bank pick: the direction holding the bus may close the other direction's row (`pkg:110-119`) | `core:778`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1527` |
+| `CFG_DIR_HOLD_IDLE` | 8 | Bank pick: keep the bus on a queued head for up to 8 idle cycles (`pkg:110-119`) | `core:779`, then `common-ip/rtl/macro/mc_scheduler_plane.sv:1528` |
+| `CFG_DIR_ADAPT` | 0 | Build the adaptive read / write switch: not built | `core:792`, `core:813` |
+| `CFG_DIR_WR_HI` | 0 | Adaptive switch, write-queue high threshold; unread at `CFG_DIR_ADAPT` 0 | `core:814` |
+| `CFG_DIR_WR_LO` | 0 | Adaptive switch, write-queue release threshold; unread | `core:815` |
+| `CFG_DIR_IDLE` | 0 | Adaptive switch, idle cycles before the other side takes the bus; unread | `core:816` |
+| `CFG_DIR_STARVE` | 0 | Adaptive switch, starvation bound in cycles; unread | `core:817` |
+| `CFG_DEMAND_PIPE` | 0 | `mc_scheduler_plane` `DEMAND_PIPE`: the open-row demand vector one register later | `core:793` |
+| `CFG_RESTART_QUIESCE` | 0 | Close every bank and hold demand across a restart: off | `core:795` |
+| `CFG_REC_FAIR_AGE` | 0 | Record lock: age at which the streak cap acts | nothing: granite builds no record lock |
+| `CFG_FAIR_CAP` | 0 | Streak cap out of reset, columns | nothing: granite builds no streak cap |
+| `CFG_LANE_AGED` | 0 | The row lane reads the store's aged set (memory-controllers MC-058): default of `LANE_AGED` | `core:98` |
+| `CFG_PRE_COURTESY_AGED` | 0 | The aged flag lifts the precharge courtesy (MC-058): default of `PRE_COURTESY_AGED` | `core:103` |
+| `CFG_BANK_TW` | 5 | Per-bank timer width in bits: default of `BANK_TW` | `core:105`, `geared:60` |
+| `CFG_BANK_EVT_REG` | 1 | Bank timers load one register after the fire strobe: default of `BANK_EVT_REG` | `core:106`, `geared:61` |
+
+: Table 16.10: `granite_sched_cfg.svh` settings
+
+The package comment at `pkg:115-117` records that the direction-ownership
+pair moved to the settings file on 2026-12-28. `granite_core` passes
+`CFG_DIR_OWNS_ROWS` and `CFG_DIR_HOLD_IDLE` to the scheduler plane, which
+passes them to `mc_cmd_arb_bank`
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:778-779`;
+`common-ip/rtl/macro/mc_scheduler_plane.sv:1512-1528`): both are live.
 
 ## What `product_config.md` chose
 
@@ -125,7 +187,7 @@ choices, as of its 2026-12-20 status line (`cfg:10-18`):
   reverted (`cfg:14-17`, `cfg:30`); of the three controllers in these books
   only pumice builds it. The file is behind the RTL on one point: the RTL
   default is `HAS_AGE` 1 since memory-controllers MC-058
-  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:56`),
+  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:58`),
   with the age read from the queue (`gaxi_age_fifo_sync`).
 - **Scheduler.** BANK_PICK with direction ownership, read-priority register,
   close-page sibling hold, close-on-drain, fast read release with span
@@ -161,13 +223,13 @@ The RTL defaults are the FPGA SKU (the Micro Architect, 2026-11-08: "the
 FPGA SKU is the configuration"). The two parameters that differed between
 the SKU and the research configuration are `STORE_MERGE_EN` and `NARROW_EN`,
 both 0 by default
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:105-106`;
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:60-61`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:107-108`;
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:62-63`).
 
 **The research configuration no longer builds.** Since the single
 axi4-plane of 2026-12-27, `granite_core` stops elaboration when
 `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is 1
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:484-486`):
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:486-488`):
 the single `mc_axi4_plane` builds no read / write combining, no snarf and
 no shared address mapper. `GRANITE_RESEARCH_CFG` still makes `char_top`
 pass `STORE_MERGE_EN` = 1, so a board build with that define stops at
@@ -175,10 +237,10 @@ elaboration. The same holds for the per-knob defines
 `GRANITE_STORE_MERGE_EN`, `GRANITE_HAS_SNARF` and `GRANITE_SHARED_ADDR_MAP`
 when they are set to 1 (Table 16.5). `NARROW_EN` = 1 on its own still
 builds: the narrow pack is inside the axi4-plane and needs the read return
-ring, which granite has (`granite_core.sv:501`, `:505`;
+ring, which granite has (`granite_core.sv:503`, `:507`;
 `common-ip/rtl/macro/mc_axi4_plane.sv:197-199`). No granite build has read /
 write combining; `STORE_STATS_MERGE` and `STORE_STATS_RD_MERGE` read 0 in
-every build (`granite_core.sv:694-695`).
+every build (`granite_core.sv:696-697`).
 
 | Define | Set by | Effect |
 |---|---|---|
@@ -338,7 +400,7 @@ Every timer CSR is a count of `aclk` cycles, so a clock change invalidates
 the whole timing CSR set; the host programs it from the build clock
 (`perf-efficient-ip/granite-ddr2-lpddr2/config/product_config.md:90-93`).
 The `T_*` defaults are the 75 MHz values
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:136-140`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:138-142`).
 
 ## Runtime CSRs against build parameters
 
@@ -351,18 +413,18 @@ logic and the CSR selects it. Field-level detail is in
 |---|---|---|
 | Store depth, backend, queues, head2, caps, age | `NUM_ENTRIES`, `STORE_BACKEND`, `STORE_QUEUES`, `HEAD2_EN`, `BANK_FIFO_DEPTH`, `BANK_CAP_MIXED`, `HAS_AGE` (`STORE_MERGE_EN` must be 0) | `SCHED_POLICY.age_thresh` (reset 4; acts with `HAS_AGE` 1, the default) |
 | Pick core | `SCHED_CORE` | `SCHED_POLICY.{order_mode, row_sel, col_sel, access_pref, prio_sub, qos_en}`: inert at granite's `SCHED_CORE`, the bank pick |
-| Direction register | `GRANITE_SCHED_RD_PRIO` (builds read priority), `DIR_BATCH_MAX` (batch cap) | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP.{wr_starve, wr_burst}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`; `SCHED_WR_WM.wr_batch_max` is read-only at 255 |
-| Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue`, `DFI_PHASE.row_phase` (core gate, `core:422-425`) |
+| Direction register | `CFG_HAS_RD_PRIO` in the settings file (builds read priority), `DIR_BATCH_MAX` (batch cap) | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP.{wr_starve, wr_burst}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`; `SCHED_WR_WM.wr_batch_max` is read-only at 255 |
+| Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue`, `DFI_PHASE.row_phase` (core gate, `core:424-427`) |
 | Page policy | `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE` | `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init`, `REFRESH_TUNING.page_policy_or` (read while `policy_mode` is not 1, 2 or 3) |
 | Address map | none (`SHARED_ADDR_MAP` must be 0) | `ADDR_MAP.{bank_lsb, hash_en, hash_seed}` |
 | JEDEC timings | `FIXED_TIMINGS`, `T_*` (constants at 1) | `TIMINGS_*` (ignored at `FIXED_TIMINGS` 1) |
-| Refresh | `REF_HAS_*` all 0 (`core:790-793`) | `TIMINGS_RFC_REFI`, `PHY_TIMING.refresh_burst` |
+| Refresh | `REF_HAS_*` all 0 (`core:799-802`) | `TIMINGS_RFC_REFI`, `PHY_TIMING.refresh_burst` |
 | Init | none | `INIT_TIMING0/1`, `MR0`..`MR3`, `LP_MR1_OP`..`LP_MR3_OP`, `CTRL.init_force_restart` |
 | DFI gear and burst | `DFI_RATE`, `DRAM_BL` | `DFI_PHASE.{rd_phase, wr_phase, row_phase, bl}`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en, memtype}`; `DFI_PHASE.gear_ratio` is read-only at `$clog2(DFI_RATE)` |
 | DFI crossing, FIFO depths | `DFI_CDC_EN`, `DFI_*_FIFO_DEPTH` | none |
 | LPDDR2 training | `HAS_LPDDR2` (0 on the board; 1 in simulation only) | `CAL_CTRL`, `CAL_ZQ_INTERVAL`, `CAL_ZQ_TIMING`, `CAL_TRAIN_TIMING` |
 | axi4-plane | `NARROW_EN`, `AXI_SKID_DEPTH`, `RD_RET_DEPTH` (`HAS_SNARF` must be 0; `INTAKE_FIFO_DEPTH` is not connected) | none |
-| Fast release, return-ring latency knobs | `GRANITE_FAST_RD_RELEASE`, `GRANITE_RD_*`, `GRANITE_STORE_*`, `GRANITE_DFI_CMD_FALLTHRU` | none (`fast_rd_en_i` tied 1, `core:803`) |
+| Fast release, return-ring latency knobs | `CFG_FAST_RD_RELEASE` and `CFG_FAST_REARM_SPAN` in the settings file, `GRANITE_RD_*`, `GRANITE_STORE_*`, `GRANITE_DFI_CMD_FALLTHRU` | none (`fast_rd_en_i` tied to `CFG_FAST_RD_RELEASE`, which is 1, `core:818`) |
 | Performance counters | `GRANITE_PERF_CNT` | `PERF_CTRL.snap`; `PERF_INFO.built` reads the parameter |
 | Ocelus | `HAS_MON`, `MON_*` | `MON_*` registers |
 
@@ -384,24 +446,25 @@ In order it includes:
 
 | Entry | Pulls in | Line |
 |---|---|---|
-| `includes/granite_pkg.f` | `reset_defs.svh`, `mc_common_pkg` (by its own filelist) and `granite_pkg.sv`, with the common-ip and AMBA include directories (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/includes/granite_pkg.f:1-6`) | `:16` |
-| `common-ip/.../macro/mc_axi4_plane.f` | the axi4-plane closure (`mc_axi4_plane` and what it instantiates) | `:17` |
-| `common-ip/.../macro/mc_store_bank_fifo.f` | the storage-plane: `mc_rec_pkg`, the store core by its own filelist `fub/mc_bank_fifo_store.f`, and `mc_store_bank_fifo.sv` | `:18` |
-| `common-ip/.../fub/mc_bank_head_records.f` | head-record builder (no longer instantiated by `granite_core`) | `:19` |
-| `common-ip/.../macro/mc_init_plane.f` | init plane | `:20` |
-| `common-ip/.../macro/mc_scheduler_plane.f` | scheduler plane | `:21` |
-| `common-ip/.../macro/mc_training_plane.f` | training plane | `:22` |
-| `common-ip/.../macro/mc_dfi_2p1_plane.f` | DFI 2.1 plane | `:23` |
-| `common-ip/.../macro/mc_ocelus_plane.f` | Ocelus plane | `:24` |
-| `common-ip/.../fub/mc_perf_counters.f` | performance counters, listed unconditionally although generate-gated | `:25-26` |
-| `common-ip/.../fub/mc_age_perf_counters.f` | pool-age and queue-depth counters (MC-058), listed unconditionally although generate-gated | `:27` |
-| `granite_core.sv` | the core | `:28-29` |
+| `+incdir+` of `rtl/includes` | the controller's own include directory, so `granite_sched_cfg.svh` resolves | `:16-17` |
+| `includes/granite_pkg.f` | `reset_defs.svh`, `mc_common_pkg` (by its own filelist) and `granite_pkg.sv`, with the common-ip and AMBA include directories (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/includes/granite_pkg.f:1-6`) | `:18` |
+| `common-ip/.../macro/mc_axi4_plane.f` | the axi4-plane closure (`mc_axi4_plane` and what it instantiates) | `:19` |
+| `common-ip/.../macro/mc_store_bank_fifo.f` | the storage-plane: `mc_rec_pkg`, the store core by its own filelist `fub/mc_bank_fifo_store.f`, and `mc_store_bank_fifo.sv` | `:20` |
+| `common-ip/.../fub/mc_bank_head_records.f` | head-record builder (no longer instantiated by `granite_core`) | `:21` |
+| `common-ip/.../macro/mc_init_plane.f` | init plane | `:22` |
+| `common-ip/.../macro/mc_scheduler_plane.f` | scheduler plane | `:23` |
+| `common-ip/.../macro/mc_training_plane.f` | training plane | `:24` |
+| `common-ip/.../macro/mc_dfi_2p1_plane.f` | DFI 2.1 plane | `:25` |
+| `common-ip/.../macro/mc_ocelus_plane.f` | Ocelus plane | `:26` |
+| `common-ip/.../fub/mc_perf_counters.f` | performance counters, listed unconditionally although generate-gated | `:27-28` |
+| `common-ip/.../fub/mc_age_perf_counters.f` | pool-age and queue-depth counters (MC-058), listed unconditionally although generate-gated | `:29` |
+| `granite_core.sv` | the core | `:30-31` |
 
 : Table 16.9: `granite.f` contents
 
 One storage-plane, `mc_store_bank_fifo` with the store core
 `mc_bank_fifo_store` inside it, is compiled into every build
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:611-615`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:613-617`).
 `granite.f` does not include the CSR block or the top. The
 header comment of `granite.f` lists `mc_store_bank_fifo`
 (`granite.f:6-14`).
@@ -441,27 +504,24 @@ adds the generated `a7ddrphy` netlist for the selected phase count
 
 ## Open questions and stale comments
 
-1. Stale comment. `granite_pkg.sv:115-117` says nothing reads
-   `GRANITE_SCHED_DIR_OWNS_ROWS` and `GRANITE_SCHED_DIR_HOLD_IDLE`. Both are
-   live (`granite_core.sv:776-777`); see the text under Table 16.2.
-2. `create_project.tcl:285` sets the Vivado top to `ddr2_char_top`, which is
+1. `create_project.tcl:285` sets the Vivado top to `ddr2_char_top`, which is
    not a module of the granite build. The build still produces
    `granite_char_top`, but the script names a module it does not compile.
-3. `GRANITE_DFI4_100` without `GRANITE_SYS_100` builds a 100 MHz `aclk` with
+2. `GRANITE_DFI4_100` without `GRANITE_SYS_100` builds a 100 MHz `aclk` with
    `FPGA_CLK_HZ` at 75 MHz (`char_top:107-115`, `char_top:632-638`).
    Consequence: the UART bit period is computed for the wrong clock
    (`harness:239`), so the host link runs at 4/3 of the intended baud rate,
    and `MON_ACLK_MHZ` is 75 on a 100 MHz clock.
-4. `PUMICE_SYS_75=0` makes the tcl print "66.67 MHz" (`tcl:206-208`), but
+3. `PUMICE_SYS_75=0` makes the tcl print "66.67 MHz" (`tcl:206-208`), but
    `granite_char_top` does not test `PUMICE_SYS_75` and builds its default 75
    MHz plan. The banner is wrong for granite in that case.
-5. `GRANITE_RD_RET_DEPTH` and `GRANITE_RD_DBG_FIFO` have no environment path:
+4. `GRANITE_RD_RET_DEPTH` and `GRANITE_RD_DBG_FIFO` have no environment path:
    the tcl exports the `PUMICE_`-named defines, which granite's board top
    does not read (`tcl:257-260`, `tcl:279-282`, `char_top:615-624`).
-6. `product_config.md` records `HAS_AGE` 1 (`cfg:25`), as the RTL default
-   (`granite_top_geared.sv:56`); its board area and timing were taken
+5. `product_config.md` records `HAS_AGE` 1 (`cfg:25`), as the RTL default
+   (`granite_top_geared.sv:58`); its board area and timing were taken
    before the pool age (`cfg:111-118`).
-7. `GRANITE_ENTRY_STORE_DEPTH`, `GRANITE_ACLK_MHZ` and `GRANITE_DFI_MHZ` are
-   read by nothing (Table 16.2). `GRANITE_ACLK_MHZ` is 75 while the top's
-   `MON_ACLK_MHZ` default is 100 (`granite_top_geared.sv:66`); the board rig
+6. `GRANITE_SEAM_N` (since 2026-12-28), `GRANITE_ENTRY_STORE_DEPTH`,
+   `GRANITE_ACLK_MHZ` and `GRANITE_DFI_MHZ` are read by nothing (Table 16.2). `GRANITE_ACLK_MHZ` is 75 while the top's
+   `MON_ACLK_MHZ` default is 100 (`granite_top_geared.sv:68`); the board rig
    passes the real clock, a build that takes the default does not.

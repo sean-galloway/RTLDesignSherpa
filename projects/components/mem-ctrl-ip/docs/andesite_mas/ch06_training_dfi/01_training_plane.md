@@ -26,7 +26,7 @@
 (`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_training_plane.sv`)
 holds the three training interfaces of andesite and the logic that lets one
 run at a time. `andesite_core` builds it as `u_train_plane`
-(`andesite_core.sv:906-978`). The plane does not move any delay itself: it
+(`andesite_core.sv:908-980`). The plane does not move any delay itself: it
 runs the DFI leveling handshakes and the DRAM commands that put the device
 into and out of a training mode. The delay search belongs to the PHY and to
 whatever drives the plane's start inputs.
@@ -54,7 +54,7 @@ and a write-DQ request are pending, the CA flow runs and both flops clear
 (`:147-150`, `:265-266`).
 
 `wrlvl_en_i` is not a pulse. It is bit 7 of the MR1 image held by the mode
-register (`andesite_core.sv:785`, `:911`). The plane stays in `ST_WRLVL`
+register (`andesite_core.sv:787`, `:913`). The plane stays in `ST_WRLVL`
 for as long as that image bit is 1, and the image changes only when the
 init sequencer writes MR1.
 
@@ -177,7 +177,7 @@ Three inputs are **not** synchronized: `mpr_pattern_i`, `ca_sample_i` and
 
 `andesite_core` wires every control and wait input of the plane to a port
 of its own and leaves every result and counter output of the plane open
-(`andesite_core.sv:957-977`): the write-leveling result, attempts, flips,
+(`andesite_core.sv:959-979`): the write-leveling result, attempts, flips,
 timeout and state; the read-leveling result, status and counts; the CA
 result, status and counts. Nothing outside the plane can read whether a
 training pass finished.

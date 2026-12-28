@@ -62,7 +62,7 @@ record. They are listed for correction at their source.
 |---|---|---|---|
 | 1 | Common HAS, plane stack (`docs/family_has/ch02_architecture/01_plane_stack.md:87`) | the FIFO store's queues are `mc_bank_queue` | With the pool age built they are `gaxi_age_fifo_sync` (ST:54-56, ST:1327-1377) |
 | 2 | `mc_bank_fifo_store.sv` header, lines 57-72 | an earlier form of the age, in which the size of the age threshold is not read | The body implements the pool age of Chapter 5 (ST:1268-1316) and compares the wait counter with the threshold (ST:1536-1537) |
-| 3 | `granite_core.sv`, the comment at GC:460 | "AXI4 plane <-> entry store inter-plane nets" | The core instantiates `mc_store_bank_fifo` (GC:615), with `mc_bank_fifo_store` inside it; the entry store is archived |
+| 3 | `granite_core.sv`, the comment at GC:462 | "AXI4 plane <-> entry store inter-plane nets" | The core instantiates `mc_store_bank_fifo` (GC:617), with `mc_bank_fifo_store` inside it; the entry store is archived |
 | 4 | gabbro `README.md:35` | "Scaffold (2026-10-11), not built" | gabbro is built and board-proven (Chapter 10) |
 | 5 | gabbro register description (`gabbro_csr.rdl`) | quotes granite measurements in field descriptions, and says of the row lane enable "Reset 0, as granite" (`:510`) | The measurements are not gabbro's; granite's field resets to 1 (`granite_csr.rdl:672`) |
 | 6 | diorite `README.md` | configuration intent "Full storage plane; RAS plane" | The class holds requests in per-bank FIFO queues (Chapter 4); the README predates that rule |
@@ -80,11 +80,12 @@ comment records it.
 |---|---|---|
 | The class holds requests in per-bank FIFO queues; no CAM store | granite 2026-12-18; gabbro 2026-12-20 | commit 959490acf; `TRK/memory-controllers/task/dropped/MC-046.md` |
 | Only pumice builds the CAM store; the other controllers are taken one at a time | 2026-12-27 | this book; not found in the tracker |
-| One axi4-plane for every controller; two storage-planes, `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane; a partial burst is padded in the axi4-plane | 2026-12-27 | `common-ip/rtl/macro/mc_axi4_plane.sv:8-12`, `:22-25`; SB:8-15; GC:461-466 |
+| One axi4-plane for every controller; two storage-planes, `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane; a partial burst is padded in the axi4-plane | 2026-12-27 | `common-ip/rtl/macro/mc_axi4_plane.sv:8-12`, `:22-25`; SB:8-15; GC:463-468 |
 | DDR4 is not built in either class; each controller is worked one at a time | 2026-12-27 | this book; not found in the tracker |
 | LPDDR is worked only once there is a board for it | 2026-11-02, restated 2026-12-27 | `TRK/memory-controllers/INDEX.md:36` |
 | The age comes out of the FIFO | 2026-12-25 | ST:1269-1270; `TRK/memory-controllers/task/active/MC-058.md` |
 | granite and gabbro keep the read return ring | 2026-12-27 | `TRK/memory-controllers/task/dropped/MC-059.md` |
+| One scheduler settings file per controller; granite is the reference of this class; a value may differ from the reference only with its reason stated in the file | 2026-12-28 | the headers of `granite_sched_cfg.svh`, `gabbro_sched_cfg.svh` and `diorite_sched_cfg.svh`; held by `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` |
 | Every controller schedules FR-FCFS | date not recorded | `docs/family_has/ch02_architecture/01_plane_stack.md:124` |
 | Settings are runtime register fields wherever that is safe; modes reset to the recommended value | date not recorded | `common-ip/docs/02_family_doctrine.md`, doctrine 1 |
 | Sizing is stated as a range; the value belongs to the build | date not recorded | not found outside this book |

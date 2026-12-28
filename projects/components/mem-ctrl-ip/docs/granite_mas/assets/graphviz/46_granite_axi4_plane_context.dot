@@ -1,7 +1,7 @@
 // mc_axi4_plane as granite builds it: the instance in its controller context. granite MAS, ch04.
 // This .dot is the source. The plane's internals are in the shared chapter
 // (shared_mas/ch_axi4_plane/01_axi4_plane.md, figure axi4_plane_overview.dot).
-// Classes from the RTL (granite_core.sv :486-600, :613-691, :1051-1087):
+// Classes from the RTL (granite_core.sv :490-604, :617-695, :1068-1104):
 //   host AXI4, CSR inputs -> Interface. u_axi_plane, g_fifo_store.u_fifo_store: their outputs leave through skids / FIFOs
 //   -> Registered (the plane) and Storage (the store holds the records). u_sched_plane, u_dfi_plane -> Registered.
 //   u_ocelus_plane event inputs -> Interface (sideband).

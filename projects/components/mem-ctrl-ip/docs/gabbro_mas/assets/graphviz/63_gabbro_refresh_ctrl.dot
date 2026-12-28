@@ -1,17 +1,17 @@
 // gabbro only (granite's refresh is the scheduler plane's internal DDR2 block):
 // u_refresh (mc_xddr3_refresh_ctrl), the elastic all-bank refresh controller,
 // as gabbro_core builds it outside the scheduler plane (HAS_REFRESH_CTRL 0,
-// gabbro_core.sv:1169).
+// gabbro_core.sv:1001).
 // Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro: DFI_CDC_EN 0,
 // aclk = dfi_clk = the one controller clock, gabbro_char_macro.sv:666-693). This .dot is the source.
 // The block has no clock crossing and no DFI-side parameter: board and core default are identical.
 // Values checked at HEAD ae51a748f: NUM_BANKS 8; refpb_mode_i 0 and
-// trefi_pb_i 0 (gabbro_core.sv:1109-1111: DDR3 is all-bank, so the REFpb bank
+// trefi_pb_i 0 (gabbro_core.sv:941-943: DDR3 is all-bank, so the REFpb bank
 // rotor never advances and is not drawn; refresh_kind_o is constant 0);
-// enable_i = init_done_o (gabbro_core.sv:1113); demand_i = any queued head in
-// either direction (gabbro_core.sv:1096-1101); MAX_PENDING 8, POSTPONE_MAX 6,
+// enable_i = init_done_o (gabbro_core.sv:945); demand_i = any queued head in
+// either direction (gabbro_core.sv:928-933); MAX_PENDING 8, POSTPONE_MAX 6,
 // pull-in credit cap 8 (mc_xddr3_refresh_ctrl.sv); t_refi through the
-// FIXED_TIMINGS mux (gabbro_core.sv:420, FIXED_TIMINGS 0 = the CSR).
+// FIXED_TIMINGS mux (gabbro_core.sv:427, FIXED_TIMINGS 0 = the CSR).
 // Classes:
 //   interval value (shift, -1), request decision w_req: assigns -> Combinational.
 //   r_refi_cnt, r_pending + r_pullin, r_idle_cnt + r_demand_streak (one box),

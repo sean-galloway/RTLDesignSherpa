@@ -2,8 +2,8 @@
 // sequencer. Enable-plus-strobe: the delay-tap search is host software's.
 // Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro, DFI_CDC_EN 0,
 // one controller clock). The block is on aclk only; the core default builds the same thing. This .dot is the source.
-// Values checked in the working tree: NUM_CS 1, CSW 1 (gabbro_core.sv:1362-1363);
-// wrlvl_en_i = u_mode_reg wrlvl_en_o = shadow MR1[7] (gabbro_core.sv:1084, 1380);
+// Values checked in the working tree: NUM_CS 1, CSW 1 (gabbro_core.sv:1207-1208);
+// wrlvl_en_i = u_mode_reg wrlvl_en_o = shadow MR1[7] (gabbro_core.sv:916, 1225);
 // t_wloe_i is not read (mc_xddr3_wrlvl_ifc.sv header, prime bit only);
 // dfi_phylvl_ack_cs_n_i is a port that no logic reads (mc_xddr3_wrlvl_ifc.sv:86).
 // The Genesys2 rig ties the PHY-side leveling pins off (gabbro_char_macro.sv:788-792).

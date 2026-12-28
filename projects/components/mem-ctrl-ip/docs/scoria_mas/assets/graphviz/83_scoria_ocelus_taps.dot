@@ -1,5 +1,5 @@
 // mc_ocelus_plane as scoria_core connects it. scoria MAS, observability chapter. This .dot is the source.
-// Classes from the RTL (scoria_core.sv :1577-1669): u_ocelus_plane -> Optional (HAS_MON), Registered;
+// Classes from the RTL (scoria_core.sv :1585-1677): u_ocelus_plane -> Optional (HAS_MON), Registered;
 //   the event sources are drawn as interfaces of this figure.
 digraph scoria_ocelus_taps {
     rankdir=TB;

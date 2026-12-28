@@ -59,11 +59,11 @@ green, through the read return FIFO.
 
 pumice has no RTL blocks of its own below the top: it is a composition of
 common-ip planes, plus its register description
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:852`, `:939`,
-`:1085`, `:1127`, `:1384`, `:1433`: the axi4-plane `mc_axi4_plane` with
-`RD_RETURN_RING` 0 at `:866`, the record store `mc_store_cam`, the init
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854`, `:941`,
+`:1087`, `:1129`, `:1390`, `:1439`: the axi4-plane `mc_axi4_plane` with
+`RD_RETURN_RING` 0 at `:868`, the record store `mc_store_cam`, the init
 plane, the scheduler plane, the training plane and the DFI plane). The core refuses to elaborate in any other
-storage or scheduling configuration (`pumice_core.sv:603-622`).
+storage or scheduling configuration (`pumice_core.sv:605-624`).
 
 ## What DDR2 asks of the controller
 
@@ -76,8 +76,8 @@ storage or scheduling configuration (`pumice_core.sv:603-622`).
 | ODT | The command formatter drives ODT 0 | `common-ip/rtl/fub/mc_xddr2_cmd_formatter.sv:140`. Whether the board terminates by another path was not established (Chapter 13) |
 | Timings | The DDR2 set: activate to column, precharge, refresh, the read / write turnarounds | Every one is a CSR in controller clock cycles (`TIMINGS_*`, `research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:161-248`) |
 | Refresh | Auto-refresh at the refresh interval, all banks idle | `mc_xddr2_refresh_ctrl` in the scheduler plane: an 8-deep backlog, postpone and pull-in within the JEDEC window (`common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv:8-40`) |
-| Burst length | 4 or 8, set in MR0 | `DRAM_BL`, a build parameter, default 8 (`pumice_core.sv:59`); the board builds 4 |
-| Gear ratio and PHY | DFI 2.1 | `DFI_RATE` default 2 (`pumice_core.sv:52`); `mc_dfi_2p1_plane` |
+| Burst length | 4 or 8, set in MR0 | `DRAM_BL`, a build parameter, default 8 (`pumice_core.sv:61`); the board builds 4 |
+| Gear ratio and PHY | DFI 2.1 | `DFI_RATE` default 2 (`pumice_core.sv:54`); `mc_dfi_2p1_plane` |
 
 : Table 8.2: What DDR2 asks and how pumice answers
 
@@ -89,7 +89,7 @@ records (head and head2 per pair).
 
 **The row lane.** At a 1:2 gear a command word has two phases. The row
 lane is enabled for DDR2 only
-(`pumice_core.sv:701-703`). It is built by default since 2026-11-27
+(`pumice_core.sv:703-705`). It is built by default since 2026-11-27
 (pumice TASK-047) and its runtime enable resets on
 (`pumice_csr.rdl:725`).
 
@@ -97,16 +97,16 @@ lane is enabled for DDR2 only
 
 LPDDR2 is selected at run time by the memory-type input; the same
 bitstream serves both when LPDDR2 support is built (`HAS_LPDDR2`, default
-1, `pumice_core.sv:104`).
+1, `pumice_core.sv:106`).
 
 | Topic | LPDDR2 | How pumice answers |
 |---|---|---|
 | Command bus | A 10-bit double-data-rate CA bus in place of the DDR2 command pins | The DFI 2.1 command formatter encodes the CA word |
 | Init sequence | Mode register writes: reset (MR63), ZQ init (MR10), then MR1, MR2, MR3 | The same sequencer, LPDDR2 branch (`mc_xddr2_init_sequencer.sv:35-45`); values in `LP_MR*_OP` |
-| ZQ calibration | Mode register write to MR10 | `mc_lpddr2_zq_ctrl`, a client of `mc_training_plane` (`pumice_core.sv:1384-1391`) |
+| ZQ calibration | Mode register write to MR10 | `mc_lpddr2_zq_ctrl`, a client of `mc_training_plane` (`pumice_core.sv:1390-1397`) |
 | DQ calibration | Mode register reads of MR32 and MR40 | `mc_lpddr2_dq_cal`, the plane's second client |
 | Refresh | Per-bank refresh | `mc_xddr2_refresh_ctrl`, per-bank mode (`REF_CTRL`, `REF_TIMING_PB`) |
-| Row lane | Not enabled | The enable is DDR2 only (`pumice_core.sv:701-703`) |
+| Row lane | Not enabled | The enable is DDR2 only (`pumice_core.sv:703-705`) |
 
 : Table 8.3: What LPDDR2 adds
 
@@ -114,6 +114,15 @@ The training plane follows the maintenance rule of Chapter 5: its clients
 raise requests and the pick grants them.
 
 ## The board build
+
+The scheduler settings among the core defaults come from one file,
+`research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh`,
+included by `pumice_core` (`pumice_core.sv:38`) and both tops. It is the
+reference of the research class (Chapter 3, "One settings file per
+member"); no pumice value changed when the file was introduced on
+2026-12-28. The values are in the shared scheduler chapter,
+`docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
+"Which controller sets what".
 
 The measured build is the Nexys A7 characterization design. Its settings,
 where they differ from the core defaults:
@@ -129,7 +138,7 @@ where they differ from the core defaults:
 | `HAS_LPDDR2` | 1 | 0 | `ddr2_char_top.sv:348-352` |
 | `DFI_CDC_EN` | 1 | 0 | `NA7/ddr2_char_framework/rtl/ddr2_char_macro.sv:68` |
 | `DUAL_ISSUE` | 1 | 1 | `ddr2_char_macro.sv:77` |
-| `PUMICE_PERF_CNT`, `HAS_MON` | 0, 0 | 0, 0 | `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top_geared.sv:89`, `:92` |
+| `PUMICE_PERF_CNT`, `HAS_MON` | 0, 0 | 0, 0 | `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top_geared.sv:91`, `:94` |
 
 : Table 8.4: The pumice board build against the core defaults
 

@@ -7,7 +7,7 @@
 // Module: granite_pkg
 // Purpose: granite (DDR2/LPDDR2 product, v2) SKU parameters. A product is
 //          a configuration of the common-ip stack (common_has ch5.2) - this
-//          package is the single place the SKU's structural choices live;
+//          package holds the SKU's structural choices (scheduler settings: granite_sched_cfg.svh);
 //          config/product_config.md records the reasoning and the values
 //          that are not yet decided.
 //
@@ -66,12 +66,12 @@ package granite_pkg;
     // spacing. On the char proxy the unloaded page-hit read was 26 cycles
     // AR->R of which 7 were that lead (2026-10-31, granite TASK-003).
     // ------------------------------------------------------------------
-    parameter bit GRANITE_FAST_RD_RELEASE = 1'b1;
+    // (the value lives in granite_sched_cfg.svh: CFG_FAST_RD_RELEASE)
     // The fast release's span re-arm (memory-controllers BUG-009): the release
     // re-arms once every spacing an earlier delayed command started has expired
     // at the DFI, not after the line idles max(CSR) + CMD_DELAY. ON by default
     // (the Micro Architect, 2026-12-09). 0 = the idle-run rule.
-    parameter bit GRANITE_FAST_REARM_SPAN = 1'b1;
+    // (the value lives in granite_sched_cfg.svh: CFG_FAST_REARM_SPAN)
 
     // Read-return head bypass (mc_rd_return_ring RET_BYPASS): the next beat
     // in AR order goes from the DFI return straight into the ring's output
@@ -112,17 +112,17 @@ package granite_pkg;
     // direction's row, and keeps the bus while it has a queued head for up to
     // DIR_HOLD_IDLE idle cycles, instead of turning the bus round every row
     // in a mixed load (granite TASK-003, 2026-11-01).
-    // UNUSED since MC-045: nothing reads these two (granite_core no longer
-    // passes them to the scheduler plane). Kept so the package is unchanged;
-    // removal is a candidate for a package clean-up, not done here.
-    parameter bit GRANITE_SCHED_DIR_OWNS_ROWS = 1'b1;
-    parameter int GRANITE_SCHED_DIR_HOLD_IDLE = 8;
+    // Both moved to granite_sched_cfg.svh on 2026-12-28; granite_core passes
+    // them to the scheduler plane from there (CFG_DIR_OWNS_ROWS,
+    // CFG_DIR_HOLD_IDLE).
+    // (the value lives in granite_sched_cfg.svh: CFG_DIR_OWNS_ROWS)
+    // (the value lives in granite_sched_cfg.svh: CFG_DIR_HOLD_IDLE)
     // Read-priority direction register (mc_cmd_arb_bank HAS_RD_PRIO,
     // memory-controllers MC-024): built in, selected at run time by
     // SCHED_POLICY.dir_mode (reset 0, the symmetric register -- the Micro Architect's
     // 2026-11-24 rule that power-up is the most generic setting), tuned by
     // SCHED_DIR_RP (wr_starve 512 / wr_burst 128 at reset).
-    parameter bit GRANITE_SCHED_RD_PRIO = 1'b1;
+    // (the value lives in granite_sched_cfg.svh: CFG_HAS_RD_PRIO)
     // Close-page sibling hold (memory-controllers MC-034's AP_SIBLING_HOLD on the
     // pick core; the Micro Architect's head-pair queues, 2026-12-18): a close-page
     // auto-precharge is withheld while the bank queue's second entry (head2) is
@@ -130,7 +130,7 @@ package granite_pkg;
     // bit), or the other direction's head hits that row. Without it every burst
     // under close page carried AP and the next burst to the row paid ACT + tRCD
     // (board sku75gfifo: close_page 0.340x pumice, bank_interleave 0.774x).
-    parameter bit GRANITE_AP_SIBLING_HOLD = 1'b1;
+    // (the value lives in granite_sched_cfg.svh: CFG_BANK_AP_SIBLING_HOLD)
 
     // ------------------------------------------------------------------
     // RAS plane: ABSENT in this SKU (true bypass, reserved CSR decode

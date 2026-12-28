@@ -28,6 +28,8 @@ module granite_core
     import mc_common_pkg::*;
     import granite_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "granite_sched_cfg.svh"
     parameter int AXI_ID_WIDTH   = 8,
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
@@ -38,7 +40,7 @@ module granite_core
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL             = 8,
-    parameter int NUM_ENTRIES    = GRANITE_SEAM_N,
+    parameter int NUM_ENTRIES    = CFG_NUM_ENTRIES,
     parameter int RD_RET_DEPTH   = 32,
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
@@ -48,7 +50,7 @@ module granite_core
     // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
     // since 2026-12-27 it is the only core mc_store_bank_fifo builds on (MC-062).
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
-    parameter bit FAST_REARM_SPAN = GRANITE_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; granite's default 1 = the span rule, 0 = the idle-run rule)
+    parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; granite's default 1 = the span rule, 0 = the idle-run rule)
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):
     //   1 = mc_store_bank_fifo: per-bank FIFOs of slots, records read off the
     //       FIFO fronts; linear in NUM_ENTRIES, and the same-row-behind flag
@@ -71,7 +73,7 @@ module granite_core
     // row_phase off both column phases and one column command per DFI word
     // (the same gate as pumice_core). 0 = single issue, bit-identical.
     // 1 since 2026-11-16 (the FPGA SKU: measured on the board, MC-014 / MC-017).
-    parameter bit DUAL_ISSUE     = 1'b1,
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     parameter int BANK_FIFO_DEPTH = 0,   // FIFO store queue depth per (direction, bank); 0 = NUM_ENTRIES (pool-only admission, the measured default)
     parameter bit HEAD2_EN        = 1'b1,// FIFO store: 0 = one head record per bank (no pop-shadow record; measured trade, mc_bank_fifo_store)
     // LPDDR2 training plane (ZQ calibration, DQ calibration) built in. 1 =
@@ -93,15 +95,15 @@ module granite_core
     // set. 0 for granite: the lane shares the main row select's rotor, so on
     // the aged set both pick the same ACT and the lane never fires. Inert at
     // HAS_AGE 0.
-    parameter bit LANE_AGED         = 1'b0,
+    parameter bit LANE_AGED         = CFG_LANE_AGED,
     // PRE_COURTESY_AGED (MC-058): the aged flag lifts the PRE courtesy. 0 for
     // granite: the aged flag is the oldest-first tie-break, not a starvation
     // signal; the direction register's batch cap bounds the wait. Inert at
     // HAS_AGE 0.
-    parameter bit PRE_COURTESY_AGED = 1'b0,
+    parameter bit PRE_COURTESY_AGED = CFG_PRE_COURTESY_AGED,
     parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
-    parameter int BANK_TW           = 5,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
-    parameter bit BANK_EVT_REG      = 1'b1, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
+    parameter int BANK_TW           = CFG_BANK_TW,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
+    parameter bit BANK_EVT_REG      = CFG_BANK_EVT_REG, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // MUST be 0 since 2026-12-27 (elaboration error otherwise): the single mc_axi4_plane builds no combining. History: // FIFO-store combining (TASK-006, default ON since 2026-10-29): a write into a live uncommitted same-{bank,row,col} write entry, a read as a shadow of a live unissued same-key read ticket; 0 = every access its own entry
     parameter bit NARROW_EN         = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // mc_axi4_plane narrow-transfer pack behind the host edge; 0 on the FPGA SKU (GRANITE_FPGA_SKU), where the board never issues a narrow burst
     // Performance counters (mc_perf_counters; Micro Architect 2026-12-09):
@@ -771,19 +773,26 @@ module granite_core
         .NUM_ENTRIES   (NUM_ENTRIES),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_DELAY     (CMD_DELAY_EFF),
-        .FAST_RD_RELEASE(GRANITE_FAST_RD_RELEASE),
+        .FAST_RD_RELEASE(CFG_FAST_RD_RELEASE),
         .FAST_REARM_SPAN(FAST_REARM_SPAN),
-        .DIR_OWNS_ROWS (GRANITE_SCHED_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE (GRANITE_SCHED_DIR_HOLD_IDLE),
-        .HAS_RD_PRIO   (GRANITE_SCHED_RD_PRIO),
+        .DIR_OWNS_ROWS (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE (CFG_DIR_HOLD_IDLE),
+        .HAS_RD_PRIO   (CFG_HAS_RD_PRIO),
         .HAS_ZQ        (1'b0),
         // Init is owned by u_init_plane; the scheduler plane takes its
         // external-init mode (the same mode scoria's wrapper uses).
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .MAINT_EXTRA_WIDTH(1),
-        .CLOSE_ON_DRAIN(1'b1),
-        .BANK_AP_SIBLING_HOLD(GRANITE_AP_SIBLING_HOLD),   // head2 same row: hold the close-page AP
+        .CLOSE_ON_DRAIN(CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED(CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED(CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_ROW_FIRE_STALE(CFG_BANK_ROW_FIRE_STALE),
+        .PP_OPEN_DRAIN_ARM(CFG_PP_OPEN_DRAIN_ARM),
+        .DIR_ADAPT     (CFG_DIR_ADAPT),
+        .DEMAND_PIPE   (CFG_DEMAND_PIPE),
+        .BANK_AP_SIBLING_HOLD(CFG_BANK_AP_SIBLING_HOLD),   // head2 same row: hold the close-page AP
+        .RESTART_QUIESCE(CFG_RESTART_QUIESCE),
         .DUAL_ISSUE    (DUAL_ISSUE),
         .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0),
@@ -800,8 +809,14 @@ module granite_core
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),      // the pick core's row lane (MC-014)
-        .fast_rd_en_i       (1'b1),           // FAST_RD_RELEASE always on when built (GRANITE_FAST_RD_RELEASE)
-        .fast_rearm_span_i  (1'b1),           // selected whenever FAST_REARM_SPAN builds it
+        // the adaptive switch's thresholds (unread while CFG_DIR_ADAPT is 0)
+        .dir_adapt_en_i     (CFG_DIR_ADAPT),
+        .dir_wr_hi_i        (6'(CFG_DIR_WR_HI)),
+        .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
+        .dir_idle_i         (8'(CFG_DIR_IDLE)),
+        .dir_starve_i       (12'(CFG_DIR_STARVE)),
+        .fast_rd_en_i       (CFG_FAST_RD_RELEASE), // always on when built; granite has no runtime enable
+        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN), // selected whenever FAST_REARM_SPAN builds it
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

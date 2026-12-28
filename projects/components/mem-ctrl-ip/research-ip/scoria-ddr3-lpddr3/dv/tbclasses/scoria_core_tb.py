@@ -110,12 +110,12 @@ KNOB_RESETS = {
     'bank_row_fire_stale_i': 1,
     'bank_dir_owns_rows_i': 0,
     'bank_dir_hold_idle_i': 0,
-    'bank_rd_prio_i': 0,
+    'bank_rd_prio_i': 1,
     'bank_wr_starve_i': 512,
     'bank_wr_burst_i': 128,
     'fair_bc4_otf_i': 0,
     'fair_en_i': 1,
-    'fair_cap_i': 16,
+    'fair_cap_i': 32,
     'restart_quiesce_en_i': 0,
 }
 

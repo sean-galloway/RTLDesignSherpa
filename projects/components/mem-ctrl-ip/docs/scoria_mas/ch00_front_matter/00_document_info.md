@@ -46,7 +46,7 @@ Every statement is one of three things:
 | Controller RTL | `projects/components/mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3/rtl/` (`top/`, `macro/`, `includes/`, `filelists/`) |
 | Shared plane RTL | `projects/components/mem-ctrl-ip/common-ip/rtl/` (`macro/` planes, `fub/` blocks, `includes/mc_common_pkg.sv`) |
 | Board rig | `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/` |
-| Documented tree | the working tree of 2026-12-27 (HEAD `a3a84b739` plus the uncommitted move of scoria onto the one axi4-plane and the record CAM store) |
+| Documented tree | the working tree of 2026-12-28 (HEAD `af9e16a18` plus the uncommitted scheduler settings file `scoria_sched_cfg.svh` and the values it aligns to pumice's) |
 | File name | `MAS_ddr3-research-scoria_v0.1.pdf` (and `.docx`), in `projects/components/mem-ctrl-ip/docs/` |
 
 : Table 2.1: Document summary
@@ -62,7 +62,7 @@ performance-counter block: there is no `mc_perf_counters` instance in
 `scoria_core`, so this book has no performance-counter chapter.
 
 The board, routed-timing and area numbers of the single-plane build
-(Genesys2, 100 MHz, 2026-12-27) are in the area and timing chapter and
+(Genesys2, 100 MHz, 2026-12-27 and 2026-12-28) are in the area and timing chapter and
 nowhere else in the book; older numbers appear there only as the "old"
 column.
 
@@ -129,8 +129,8 @@ the same pick core.
 Paths are relative to `projects/components/mem-ctrl-ip/`. The scoria
 component directory `research-ip/scoria-ddr3-lpddr3/` is written in full the
 first time a chapter cites a file and by file name after that.
-`scoria_core.sv:704-789` means lines 704 to 789 of that file; a bare `:718`
-after a file citation means line 718 of the same file.
+`scoria_core.sv:706-791` means lines 706 to 791 of that file; a bare `:720`
+after a file citation means line 720 of the same file.
 
 ## References
 

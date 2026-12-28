@@ -30,7 +30,7 @@ andesite has no CSR block.
 - The header of `andesite_core` says the CSR block is a follow-up
   (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:37-38`), and
   the port list is headed "config (ports; CSR rebuild is a follow-up)"
-  (`:109`).
+  (`:111`).
 - Every value that a register would hold is an input port of
   `andesite_core`, and every status value is an output port. The port
   groups are Table 4.3 of the core chapter.

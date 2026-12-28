@@ -23,7 +23,7 @@
 
 # `mc_axi4_plane` as gabbro builds it
 
-gabbro builds the family's one axi4-plane, `mc_axi4_plane`, as `u_axi_plane` in `gabbro_core` (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:582-696`). The module itself, its record interface and every block inside it are described once, for all controllers, in the shared chapter [`mc_axi4_plane`: The One axi4-plane](../../shared_mas/ch_axi4_plane/01_axi4_plane.md). This chapter covers only what is particular to gabbro: where the instance sits, the parameter values it is given, the CSR inputs it reads, and where its observability outputs go.
+gabbro builds the family's one axi4-plane, `mc_axi4_plane`, as `u_axi_plane` in `gabbro_core` (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:584-698`). The module itself, its record interface and every block inside it are described once, for all controllers, in the shared chapter [`mc_axi4_plane`: The One axi4-plane](../../shared_mas/ch_axi4_plane/01_axi4_plane.md). This chapter covers only what is particular to gabbro: where the instance sits, the parameter values it is given, the CSR inputs it reads, and where its observability outputs go.
 
 ### Figure 6.1: mc_axi4_plane in gabbro_core: the axi4-plane, the storage-plane behind it, and the DFI read return
 
@@ -31,7 +31,7 @@ gabbro builds the family's one axi4-plane, `mc_axi4_plane`, as `u_axi_plane` in 
 
 **Source:** [46_gabbro_axi4_plane_context.dot](../assets/graphviz/46_gabbro_axi4_plane_context.dot)
 
-Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave port. The plane's record interface goes to the storage-plane, `mc_store_bank_fifo` (`g_fifo_store.u_fifo_store`, `gabbro_core.sv:707-785`). The store presents head records to the scheduler plane, the scheduler plane drives the DFI plane (`mc_dfi_3p1_plane`, `gabbro_core.sv:1255-1281`), and the DFI plane's read data comes back to the plane on `rd_dfi_ret_*` (`gabbro_core.sv:680-684`, `:1290`). gabbro builds the ring form of the read return: the store takes a ring ticket for each read burst when it admits the burst (`rd_alloc_*`) and reports the ticket again when the burst's read command issues (`rd_iss_*`).
+Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave port. The plane's record interface goes to the storage-plane, `mc_store_bank_fifo` (`g_fifo_store.u_fifo_store`, `gabbro_core.sv:709-787`). The store presents head records to the scheduler plane, the scheduler plane drives the DFI plane (`mc_dfi_3p1_plane`, `gabbro_core.sv:1270-1296`), and the DFI plane's read data comes back to the plane on `rd_dfi_ret_*` (`gabbro_core.sv:682-686`, `:1305`). gabbro builds the ring form of the read return: the store takes a ring ticket for each read burst when it admits the burst (`rd_alloc_*`) and reports the ticket again when the burst's read command issues (`rd_iss_*`).
 
 ## Parameters gabbro passes
 
@@ -42,24 +42,24 @@ Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave port. 
 | `AXI_USER_WIDTH` | `UW` = 1 | |
 | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH` | the core's parameters; defaults 1, 8, 15, 10 (`gabbro_pkg.sv:31-34`) | The DRAM geometry for the address map |
 | `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 2 at the defaults | Address bits below one device word |
-| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:161-165`) | AXI beats in one DRAM burst |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`gabbro_pkg.sv:59`) | The store's pool size per direction; sizes the write padder's window queue |
-| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:73`) | Ring tickets |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:163-167`) | AXI beats in one DRAM burst |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`CFG_NUM_ENTRIES`, `gabbro_sched_cfg.svh:13`) | The store's pool size per direction; sizes the write padder's window queue |
+| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | Ring tickets |
 | `RD_RETURN_RING` | 1 | `mc_store_bank_fifo` can issue reads of one id out of AR order across banks, so the read return is the AR-order ring |
 | `RD_RET_BYPASS` | `GABBRO_RD_RET_BYPASS` = 1 | A returning beat that is next in AR order skips the ring's RAM |
 | `RD_RET_FALLTHRU` | `GABBRO_RD_RET_FALLTHRU` = 1 | That beat may be offered to R in its own cycle |
 | `AGG_DEPTH` | 0 | No aggregation CAM: it needs the FIFO form of the read return |
-| `NARROW_EN` | the core's `NARROW_EN`, default 0 (`gabbro_core.sv:123`) | Builds `mc_axi4_narrow_pack` when the host sends narrow bursts |
-| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:102`) | R and W skid depth in the intakes |
+| `NARROW_EN` | the core's `NARROW_EN`, default 0 (`gabbro_core.sv:125`) | Builds `mc_axi4_narrow_pack` when the host sends narrow bursts |
+| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:104`) | R and W skid depth in the intakes |
 | `REC_MAX_BURSTS`, `BG_WIDTH`, `HAS_BG`, `NARROW_DEPTH`, `NARROW_AWQ_DEPTH` | not passed: 255, 1, 0, `RD_RET_DEPTH + 8`, 8 | Module defaults |
 
-: Table 6.1: `u_axi_plane` parameters in gabbro_core (`gabbro_core.sv:583-601`)
+: Table 6.1: `u_axi_plane` parameters in gabbro_core (`gabbro_core.sv:585-603`)
 
 The two ring switches are package constants (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:84-85`). gabbro keeps the read return ring; the reason is in the shared chapter, section "Why the ring is needed on a per-bank FIFO store".
 
 At the gabbro defaults one AXI beat is one whole DRAM burst (`AXI_BEATS_PER_BURST = 1`): a 256-bit beat carries the 8 device words of a BL8 burst on a 32-bit device at a 1:4 DFI rate. Every record then has `skip = 0` and `keep = 0`, the write padder never inserts a beat, and the read window never drops one. The padder and the window queue are still built.
 
-The plane builds no read or write combining, no snarf and no shared address mapper, so gabbro_core stops elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (`gabbro_core.sv:578-580`), and its two merge statistics outputs are tied to 0 (`:786-787`).
+The plane builds no read or write combining, no snarf and no shared address mapper, so gabbro_core stops elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (`gabbro_core.sv:580-582`), and its two merge statistics outputs are tied to 0 (`:788-789`).
 
 On the Genesys2 board build, `gabbro_char_top` sets `NARROW_EN = 1`, so the board builds `mc_axi4_narrow_pack` (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/rtl/gabbro_char_top.sv:71`, `:487`).
 
@@ -74,23 +74,23 @@ On the Genesys2 board build, `gabbro_char_top` sets `NARROW_EN = 1`, so the boar
 
 : Table 6.2: CSR inputs of `u_axi_plane` in gabbro
 
-`ADDR_MAP` is at offset 0x04C (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:341`, `:343`, `:345`, `:348`). The top level wires the three fields to gabbro_core (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:728-730`), and gabbro_core passes them to the plane (`gabbro_core.sv:605-607`). The register text asks software to keep `log2(DRAM_BL) <= bank_lsb <= COL_WIDTH`; the RTL clamps only the upper bound (`gabbro_csr.rdl:335-338`). The aggregation inputs and the two live-record inputs are tied to 0 or left at their defaults, because `AGG_DEPTH` is 0.
+`ADDR_MAP` is at offset 0x04C (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:341`, `:343`, `:345`, `:348`). The top level wires the three fields to gabbro_core (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv:730-732`), and gabbro_core passes them to the plane (`gabbro_core.sv:607-609`). The register text asks software to keep `log2(DRAM_BL) <= bank_lsb <= COL_WIDTH`; the RTL clamps only the upper bound (`gabbro_csr.rdl:335-338`). The aggregation inputs and the two live-record inputs are tied to 0 or left at their defaults, because `AGG_DEPTH` is 0.
 
 ## Observability outputs
 
 | Plane output | Wired to | Meaning |
 |---|---|---|
-| `ev_ring_full_o` | `w_ev_ring_full`, to `u_ocelus_plane.ev_ring_full_i` (`gabbro_core.sv:685`, `:1533`) | No read return entry is free |
-| `dbg_aw_slverr_o` | `w_ev_aw_ragged`, to `u_ocelus_plane.ev_aw_ragged_i` (`gabbro_core.sv:686`, `:1519`) | An AW was answered SLVERR (FIXED or WRAP). The net and the ocelus port keep the older name "ragged" |
-| `dbg_ar_slverr_o` | not connected (`gabbro_core.sv:687`) | An AR was answered SLVERR |
-| `dbg_ret_orphan_o` | `w_ev_ret_orphan`, to `u_ocelus_plane.ev_ret_orphan_i` (`gabbro_core.sv:688`, `:1521`) | A DFI read beat arrived with no burst owed |
+| `ev_ring_full_o` | `w_ev_ring_full`, to `u_ocelus_plane.ev_ring_full_i` (`gabbro_core.sv:687`, `:1548`) | No read return entry is free |
+| `dbg_aw_slverr_o` | `w_ev_aw_ragged`, to `u_ocelus_plane.ev_aw_ragged_i` (`gabbro_core.sv:688`, `:1534`) | An AW was answered SLVERR (FIXED or WRAP). The net and the ocelus port keep the older name "ragged" |
+| `dbg_ar_slverr_o` | not connected (`gabbro_core.sv:689`) | An AR was answered SLVERR |
+| `dbg_ret_orphan_o` | `w_ev_ret_orphan`, to `u_ocelus_plane.ev_ret_orphan_i` (`gabbro_core.sv:690`, `:1536`) | A DFI read beat arrived with no burst owed |
 | `busy_o` | not connected | |
 | `agg_wr_merge_o`, `agg_rd_merge_o` | not connected | Always 0 at `AGG_DEPTH = 0` |
 
 
 : Table 6.3: Observability outputs of `u_axi_plane` in gabbro
 
-The store, not the plane, reports that it is full: `mc_store_bank_fifo` drives `w_ev_aw_stall` and `w_ev_ar_stall` to the ocelus inputs `ev_store_wr_full_i` and `ev_store_rd_full_i` (`gabbro_core.sv:752-753`, `:1531-1532`).
+The store, not the plane, reports that it is full: `mc_store_bank_fifo` drives `w_ev_aw_stall` and `w_ev_ar_stall` to the ocelus inputs `ev_store_wr_full_i` and `ev_store_rd_full_i` (`gabbro_core.sv:754-755`, `:1546-1547`).
 
 ## Verification
 

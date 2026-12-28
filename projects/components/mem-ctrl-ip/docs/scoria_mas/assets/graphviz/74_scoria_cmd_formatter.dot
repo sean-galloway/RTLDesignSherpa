@@ -2,7 +2,7 @@
 // g_row2.u_fmt_row2). Truth table mc_xddr3_dfi_cmd_formatter.sv:128-253, CA
 // word :262-353, phase select :371-378, phase pack :380-409 (LPDDR3 branch
 // :390-397), output flops :414-434. memtype is a runtime CSR in scoria
-// (scoria_top.sv:419). This .dot is the source of the figure.
+// (scoria_top.sv:421). This .dot is the source of the figure.
 digraph scoria_cmd_formatter {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",

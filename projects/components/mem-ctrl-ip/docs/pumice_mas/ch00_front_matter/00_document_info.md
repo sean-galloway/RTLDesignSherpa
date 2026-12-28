@@ -94,9 +94,9 @@ fixes, and the chapters that describe each as built:
 The tree also carries the single axi4-plane of 2026-12-27 (the Micro
 Architect: one axi4-plane for every controller). `pumice_core` builds
 `mc_axi4_plane` as `u_axi_plane` with `RD_RETURN_RING` 0, the issue-order
-read return FIFO (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:852-937`,
-`:866`), and the storage-plane `mc_store_cam` as `u_store`
-(`:939-1043`). The plane holds the record intakes, the write padder, the
+read return FIFO (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-939`,
+`:868`), and the storage-plane `mc_store_cam` as `u_store`
+(`:941-1045`). The plane holds the record intakes, the write padder, the
 read return and the optional aggregation CAM; the store holds the two
 record CAMs and the head-record stages. Between them runs the record
 interface of `mc_rec_pkg`. The former `mc_axi4_rec_plane`, which held both
@@ -168,8 +168,11 @@ changing: edits replace text in place and do not add rows.
 
 ## How to read a citation
 
-`pumice_core.sv:852-937` means lines 852 to 937 of that file in the
-documented tree (commit `ae51a748f` with the fixes of 2026-12-27 applied). A
+`pumice_core.sv:854-939` means lines 854 to 939 of that file in the
+documented tree (commit `ae51a748f` with the fixes of 2026-12-27 applied;
+for `pumice_core.sv`, `pumice_top.sv` and `pumice_top_geared.sv`, the tree
+of 2026-12-28, which adds the scheduler settings file
+`pumice_sched_cfg.svh` and moves their line numbers). A
 file is named by its base name when the name is unique:
 
 - `pumice_core.sv`, `pumice_top.sv`, `pumice_top_geared.sv`:

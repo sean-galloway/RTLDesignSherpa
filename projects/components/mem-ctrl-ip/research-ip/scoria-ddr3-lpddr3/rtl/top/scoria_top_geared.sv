@@ -65,6 +65,8 @@ module scoria_top_geared
     import scoria_pkg::*;
     import mc_common_pkg::*;
 #(
+    // the scheduler settings (CFG_*): one file per controller, see its header
+`include "scoria_sched_cfg.svh"
     // ---- host AXI data width (free) ----
     // DV-only command-history scoreboards (off by default). CMD_HISTORY_EN arms
     // both the scheduler-side instance and the DFI-WIRE one; the HIST_T_*_CORE
@@ -90,14 +92,14 @@ module scoria_top_geared
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
     parameter int DRAM_BL              = 8,
-    parameter int NUM_ENTRIES     = 8,
+    parameter int NUM_ENTRIES     = CFG_NUM_ENTRIES,
     parameter int N_SRAM_SLOTS    = NUM_ENTRIES,
     parameter int RD_RET_DEPTH    = 32,   // reads in flight (return ring)
     parameter int CMD_DELAY      = 0,    // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS (WR data must lead)
     // ---- build knobs (scoria_core's defaults) ----
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,   // scoria TASK-013
-    parameter bit DUAL_ISSUE     = 1'b1,
-    parameter bit FAST_RD_RELEASE = 1'b1,
+    parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
+    parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE,
     parameter bit RUNTIME_PICK_MODES = 1'b1,
     // ---- structural build knobs kept as parameters (scoria TASK-012) ----
     // The behavioural pick knobs are CSRs now (SCHED_KNOBS / SCHED_FR_DIR /
@@ -110,7 +112,7 @@ module scoria_top_geared
     parameter int BANK_CAM_DEPTH = 0,
     parameter int BANK_CAM_WR_POOL = 0,
     parameter bit HAS_STREAK_CAP = 1'b1,
-    parameter bit RESTART_QUIESCE = 1'b1,
+    parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE,
     parameter bit WR_B_AW_ORDER  = 1'b1,
     parameter int DFI_CMD_FIFO_DEPTH = 32,
     parameter int DFI_WD_FIFO_DEPTH  = 32,

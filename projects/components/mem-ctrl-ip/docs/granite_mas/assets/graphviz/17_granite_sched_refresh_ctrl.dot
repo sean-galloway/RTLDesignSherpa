@@ -1,10 +1,10 @@
 // granite: the scheduler plane's own refresh controller
 // (mc_xddr2_refresh_ctrl - u_sched_plane.g_refresh.u_refresh).
 // granite ONLY: gabbro builds the plane with HAS_REFRESH_CTRL 0 and has its
-// own elastic controller outside the plane (gabbro_core.sv 1169).
+// own elastic controller outside the plane (gabbro_core.sv 935).
 // Build drawn: the granite board SKU (Nexys A7, granite_char_top); identical at the granite_core defaults.
 // This .dot is the source of the figure.
-// Parameters assumed (granite_core.sv 1085-1088 at HEAD ae51a748f; mc_scheduler_plane.sv
+// Parameters assumed (granite_core.sv 799-802 in the tree of 2026-12-28; mc_scheduler_plane.sv
 // 809-815): NUM_BANKS 8, HAS_POSTPONE 0, HAS_PULLIN 0, HAS_REFPB 0,
 // HAS_DRAIN_BURST 0 -> g_refpb_off, g_post_off, g_pull_off,
 // g_grant_early_off, g_drain_off, g_rotor_off, g_idle_off.

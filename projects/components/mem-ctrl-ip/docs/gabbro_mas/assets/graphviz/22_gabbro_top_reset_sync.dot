@@ -2,7 +2,7 @@
 // section "Reset synchronization"). This .dot is the source.
 // Controller: gabbro only (granite_top_geared has no reset synchronizer).
 // Build drawn: the Genesys2 board build; the two instances are the same in every build
-// (gabbro_top_geared.sv:320-344). N 3, ASYNC_ASSERT 1, REPLICATED_OUT 1.
+// (gabbro_top_geared.sv:322-346). N 3, ASYNC_ASSERT 1, REPLICATED_OUT 1.
 // On the board aclk and dfi_clk are one clock, so the two outputs release together.
 // Classes: reset and clock inputs -> Interface; reset_sync (flop chain, output a flop) ->
 // Registered; the consumers at the bar -> Interface (boundary bar).

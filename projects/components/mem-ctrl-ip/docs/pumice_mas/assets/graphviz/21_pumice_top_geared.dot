@@ -9,11 +9,11 @@
 // Top default differs: HOST_AXI_DATA_WIDTH 128 = DW (64 x 2), also g_direct.
 // Classes from the RTL (pumice_top_geared.sv):
 //   s_axi_*, s_cpuif_*, clocks, pins, m_axil_mon_*: ports -> Interface
-//     (host AXI is comb into pumice_top: g_direct is wires :258-276; the first
+//     (host AXI is comb into pumice_top: g_direct is wires :260-278; the first
 //     flop is in the axi4-plane's AXI slave shells).
-//   axi4_dwidth_converter_wr / _rd (:279-392): AW/W/B and AR/R skids inside -> Registered, Optional.
-//   width check (:227-234): elaboration-time assertion -> note.
-//   pumice_top (:396-536): CSR field flops + pumice_core -> Registered.
+//   axi4_dwidth_converter_wr / _rd (:281-394): AW/W/B and AR/R skids inside -> Registered, Optional.
+//   width check (:229-236): elaboration-time assertion -> note.
+//   pumice_top (:398-538): CSR field flops + pumice_core -> Registered.
 digraph pumice_top_geared {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.25, ranksep=1.2, compound=true, newrank=true, fontname="Helvetica",
