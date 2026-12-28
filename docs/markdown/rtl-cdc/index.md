@@ -28,6 +28,10 @@ This is the catalogue for `rtl/cdc/` — every module in the area, what it does,
 
 **14 modules** live in `rtl/cdc/`, and every one of them exists to get data across a clock boundary. The count comes from `ls rtl/cdc/*.sv` — regenerate it rather than hand-editing when the directory changes.
 
+## ASAP7 area
+
+- **[ASAP7 area by module](asap7_area.md)** - every module at default parameters: SRAM macro area, flip-flops, combinational cells and area excluding SRAMs
+
 ## Module Categories
 
 | Category | Count |

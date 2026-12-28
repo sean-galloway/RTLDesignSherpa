@@ -34,6 +34,10 @@ This directory contains documentation for the AMBA (Advanced Microcontroller Bus
 
 ---
 
+## ASAP7 area
+
+- **[ASAP7 area by module](asap7_area.md)** - every module at default parameters: SRAM macro area, flip-flops, combinational cells and area excluding SRAMs
+
 ## AMBA 4 Protocol Implementations
 
 AMBA 4 modules provide the foundation for high-performance SoC interconnect, widely deployed in production systems. These modules are mature, fully verified, and optimized for synthesis.

@@ -23,6 +23,8 @@ summary: No reset ports on SRAMs; ram_style attributes; [DEPTH] syntax.
   The one legitimate vendor `ifdef` is around a vendor *primitive*
   (`rtc_clk_mux`'s BUFGCTRL/ALTCLKCTRL), and it is just as dead until a flow
   defines the macro -- say so beside it.
+- Sizing a memory (port organization, area, timing, collision rules) and how
+  it is priced in ASAP7: [[sram-size-estimation]].
 - Array syntax `[DEPTH]`, never `[0:DEPTH-1]`.
 - FIFO depths: power of 2 ([[cdc]] for why async cares even more).
 - A datapath buffer sized too shallow for concurrent read+write at wide data

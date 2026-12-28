@@ -42,6 +42,10 @@ below, plus the `bin/` code-generation automation. Come back here when you
 need the exact file list. That's the one thing this page does better than any
 other.
 
+## ASAP7 area
+
+- **[ASAP7 area by module](asap7_area.md)** - every module at default parameters: SRAM macro area, flip-flops, combinational cells and area excluding SRAMs
+
 ## Module categories
 
 ### Basic arithmetic

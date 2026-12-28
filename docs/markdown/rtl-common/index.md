@@ -30,6 +30,10 @@ This directory documents the common RTL module library — the fundamental build
 - **[Overview](overview.md)** - Complete overview of the rtl-common library architecture and design philosophy
 - **[Quick Start Guide](quickstart.md)** - Browse, integrate, common use cases, pitfalls, and commands
 
+## ASAP7 area
+
+- **[ASAP7 area by module](asap7_area.md)** - every module at default parameters: SRAM macro area, flip-flops, combinational cells and area excluding SRAMs
+
 ## Module Categories
 
 ### Arithmetic and Math Operations

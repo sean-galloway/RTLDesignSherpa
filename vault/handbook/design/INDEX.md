@@ -32,7 +32,7 @@ summary: RTL rules with the failures that taught them.
   (in-path `*_mon` wrappers own ready by design; the rule is not about them)
 - [[streaming-no-fsm]] - the pipeline pattern for datapaths
 - [[block-boundary-dead-cycles]] - a framed datapath is pipelined only at `beats`/block; measure the SLOPE over two block counts, then account every excess cycle to a named mechanism (RS decoder, 2026-09-30)
-- [[sram-and-memories]] - no-reset SRAMs, ram_style, array syntax
+- [[sram-and-memories]] - no-reset SRAMs, ram_style, array syntax; sizing and ASAP7 pricing in [[sram-size-estimation]]
 - [[library-arithmetic-consumers]] - check rows against the rtl/math block's own reference model; never split a fused op without a bit-equivalence run (math BUG-009)
 - [[sizing-invariants]] - shared-resource math; one source of truth
 - [[priority-logic-depth]] - serialized scans vs parallel selects
