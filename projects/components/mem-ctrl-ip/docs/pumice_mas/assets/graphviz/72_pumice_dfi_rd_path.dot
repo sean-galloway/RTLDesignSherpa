@@ -1,0 +1,64 @@
+// pumice only. The DFI read-data path: u_dfi_plane.u_rd (mc_dfi_rd_aligner)
+// with the FIFO it pushes (u_cdc.u_rd_fifo), as the Nexys A7 BOARD build has it:
+//   DFI_DATA_WIDTH 64, DFI_RATE 2, BL_WORDS 1, EN_CYC 1, MAX_OUTSTANDING 64
+//   (RD_RET_DEPTH 64), HAS_CAL_CAPTURE 0 (g_no_cal_capture), HAS_DBI 0;
+//   PIPE = 31 + EN_CYC = 32; RD FIFO 64 x {last, resp 2, data 64}
+//   (RD_RET_DEPTH x BURST_WORDS); g_lost_same (no synchronizer).
+// pumice_core default: BL_WORDS 4, 128-bit word, MAX_OUTSTANDING 32,
+// HAS_CAL_CAPTURE 1 (the dashed block), 128-deep async FIFO, u_lost_sync.
+// Classes from the RTL:
+//   r_outstanding, r_age, r_credit, r_rcnt: flops -> Registered.
+//   window tap (w_en), capture gate (w_word_valid / rd_valid_o) -> Combinational.
+//   g_cal_capture (r_cal_armed, r_cal_data, r_mrr_age): flops -> Registered, Optional.
+//   gaxi_fifo_sync u_rd_fifo -> Storage.
+digraph pumice_dfi_rd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>DFI read-data path (u_dfi_plane.u_rd, on dfi_clk; pumice board build): enable window down the left, returned words back up the right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_fire [group=q, label="rd_fire (flopped) from the command path;\nop_ready back: fewer than 64 reads in flight", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_lat  [label="PHY_TIMING.t_rddata_en\n(CSR, static, 0..31)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_busy [label="rd_ret_busy (scheduler)\nrd_beat_lost (Ocelus)\n(comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    p_rd   [group=r, label="Read words out (aclk = dfi_clk)\nto the read return ring\n{last, resp, data}", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; p_lat; p_fire; p_busy; p_rd; }
+    p_lat -> p_fire -> p_busy -> p_rd [style=invis];
+
+    age  [group=q, label="Admit delay line r_age\n32-bit shift register,\none bit per cycle since an admit", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    outs [label="Reads in flight r_outstanding\n+1 per admit, -1 per last word\nword count r_rcnt (BL_WORDS 1:\nevery word is the last)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fifo [group=r, label="Read-data FIFO\ngaxi_fifo_sync - u_cdc.u_rd_fifo\n64 x {last, resp 2, data 64}", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; age; outs; fifo; }
+    age -> outs -> fifo [style=invis];
+
+    win  [group=q, label="Enable window tap\nenable = admitted t_rddata_en\ncycles ago (EN_CYC 1 wide)", shape=box];
+    cred [label="Window credit r_credit\n+1 per enable cycle (this cycle\nincluded), -1 per captured word", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    gate [group=r, label="Capture gate\nword valid = any dfi_rddata_valid AND credit;\npushed while a read is in flight\ndata = dfi_rddata (no register), resp OKAY", shape=box];
+    { rank=same; win; cred; gate; }
+    win -> cred -> gate [style=invis];
+
+    cal [label="Calibration capture g_cal_capture\nMRR's own window, first valid word held\nHAS_LPDDR2 = 1 only: not in the board build", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="DFI read pins:   dfi_rddata_en 2 (comb from the delay line; gear mask all ones)   |   dfi_rddata 64, dfi_rddata_valid 2 (from the PHY, no back-pressure)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+
+    // ---- request side (left, down) -------------------------------------------
+    p_fire -> age  [dir=both, penwidth=1.8, xlabel="   admit a read;   \n   op_ready back   "];
+    age    -> win  [penwidth=1.8, xlabel="   admit history   "];
+    p_lat  -> win  [style=dashed, color="#777777", xlabel="   which tap   "];
+    win    -> bar  [penwidth=1.8, xlabel="   dfi_rddata_en   \n   (both phases)   "];
+    p_fire -> outs [style=dashed, color="#777777", xlabel="   admit   \n "];
+    win    -> cred [style=dashed, color="#777777", xlabel=" \n   enable   "];
+
+    // ---- return side (right, up) ------------------------------------------------
+    gate -> bar  [dir=back, color="#1A7A1A", xlabel="   Read from DDR   \n   {rddata, valid}   "];
+    fifo -> gate [dir=back, color="#1A7A1A", xlabel="   valid word   \n   {last, resp, data};   \n   FIFO full = beat lost   "];
+    p_rd -> fifo [dir=back, color="#1A7A1A", xlabel="   read words   "];
+    cred -> gate [dir=both, style=dashed, color="#777777", xlabel=" \n   credit;   \n   spent back   "];
+    outs -> gate [dir=both, style=dashed, color="#777777", xlabel="   a read is   \n   in flight;   \n   last word   \n   back   "];
+    p_busy -> outs [dir=back, style=dashed, color="#777777", xlabel="   busy =   \n   any in flight   "];
+
+    cred -> cal [style=invis];
+    cal  -> bar [dir=back, style=dashed, color="#777777", xlabel="   MRR word   \n   (when built)   "];
+}

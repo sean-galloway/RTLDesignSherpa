@@ -238,6 +238,7 @@ class AndesiteCoreTB:
         d.t_dll_wait_i.value = 4
         d.t_mrd_wait_i.value = 2
         d.t_rp_wait_i.value = 2
+        d.t_rfc_wait_i.value = 2
         d.t_cke_wait_i.value = 4
         d.t_mod_wait_i.value = 4
         d.t_zqinit_wait_i.value = 4

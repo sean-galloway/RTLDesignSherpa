@@ -1,0 +1,34 @@
+// mc_rec_wr_pad inside mc_axi4_plane (u_wr_pad): the write padder (Micro Architect ruling 2026-12-27: a partial
+// DRAM burst is padded in the axi4-plane, whatever storage-plane follows). ONE figure for every book that
+// includes the shared axi4-plane chapter. This .dot is the source.
+// Classes from the RTL (mc_rec_wr_pad.sv):
+//   record tap, host beats in -> Interface (comb: the tap is the aw_rec handshake, the beats are u_wr_intake's wd_*).
+//   u_win_q (gaxi_fifo_sync) -> Storage.
+//   r_beat, r_burst -> Registered.
+//   pad decision (w_first / w_lastb / w_pad) and the beat select -> Combinational.
+digraph axi4_plane_wr_pad {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.2, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rec_wr_pad (u_wr_pad): the host's W beats become whole DRAM bursts;<BR/>zero-strobe beats before skip in a record's first burst and after keep in its last, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    tap [label="Record tap (comb)\nrec_push_i = aw_rec_valid_o and aw_rec_ready_i\n{left, skip, keep} of that record", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=Q];
+    win [label="Host beats in (comb)\nwd_valid_i / wd_ready_o {data, strb}\nfrom u_wr_intake, unpadded, AW order", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    { rank=same; tap; win; }
+    tap -> win [style=invis];
+    q [label="Window queue\ngaxi_fifo_sync - u_win_q\n{left, skip, keep} per record, AW order,\ndepth Q_DEPTH = 2 x NUM_ENTRIES\nrounded up to a power of 2", shape=cylinder, fillcolor="#E8DFF5", group=Q];
+    cnt [label="Position counters\nr_beat: beat in the burst\nr_burst: burst in the record", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; q; cnt; }
+    dec [label="Pad decision (comb)\npad = (first burst and r_beat < skip)\nor (last burst and r_beat > keep);\nlast burst: r_burst == left - 1", group=Q];
+    sel [label="Beat select (comb)\npad: data 0, strobe 0, host held off\nelse: the host beat as it is", group=D];
+    { rank=same; dec; sel; }
+    bar [label="To the storage-plane (comb): wd_valid_o / wd_ready_i {data, strb}, wd_last_o on the last beat of every DRAM burst; rec_room_o back to the record handshake; busy_o",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.5, fontsize=12];
+    tap -> q [dir=both, xlabel="  push one window per record  \n  back: rec_room_o = not full  "];
+    q -> dec [xlabel="  head window  \n  {left, skip, keep}  "];
+    cnt -> dec [style=dashed, color="#777777", xlabel="  r_beat,  \n  r_burst  \n \n "];
+    dec -> sel [style=dashed, color="#777777", xlabel="pad\n \n "];
+    win -> sel [minlen=2, xlabel="  host beat  \n  {data, strb}  "];
+    sel -> bar [penwidth=1.8, xlabel="  one beat per cycle, BEATS per burst;  \n  window popped at the record's last beat  "];
+}

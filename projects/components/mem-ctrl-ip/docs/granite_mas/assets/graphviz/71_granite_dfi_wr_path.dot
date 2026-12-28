@@ -1,0 +1,50 @@
+// granite only. The DFI write-data path: u_dfi_plane.u_wr (mc_dfi_wr_serializer)
+// with the FIFO it pops (u_cdc.u_wd_fifo) and the plane's gear mask, as the
+// BOARD SKU builds it: DFI_DATA_WIDTH 64, DFI_RATE 2, HAS_DBI 0,
+// MAX_WRLAT 31 (r_age 32 bits), OWEDW 3; WD FIFO 16 x {last, strb 8, data 64};
+// BURST_WORDS 1 (every word is a burst's last). granite_core default: 128-bit
+// word, 4 words per burst, 32-deep async FIFO; same serializer structure.
+// Classes from the RTL:
+//   gaxi_fifo_sync u_wd_fifo -> Storage (drawn: the serializer pops it).
+//   r_age (fire delay line), r_owed (count): flops -> Registered.
+//   w_mature tap, w_drive, mask, the plane's w_phase_active AND -> Combinational.
+digraph granite_dfi_wr_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>DFI write-data path (u_dfi_plane.u_wr, on dfi_clk; board SKU): each WR's burst is driven t_phy_wrlat cycles after its command, no state machine</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd   [group=d, label="Write words in (aclk = dfi_clk)\nfrom the store's write-data drain\n{last, strb, data}", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_fire [group=f, label="wr_fire (flopped)\nfrom the command path:\na WR / WRA was accepted", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_lat  [label="PHY_TIMING.t_phy_wrlat\n(CSR, static, 0..31)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; p_wd; p_fire; p_lat; }
+    p_wd -> p_fire -> p_lat [style=invis];
+
+    fifo [group=d, label="Write-data FIFO\ngaxi_fifo_sync - u_cdc.u_wd_fifo\n16 x {last, strb 8, data 64}\nfilled ahead of the WR", shape=cylinder, fillcolor="#E8DFF5"];
+    age  [group=f, label="Fire delay line r_age\n32-bit shift register,\none bit per cycle since a fire", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fifo; age; }
+
+    tap  [group=f, label="Maturity tap\nmature = fired t_phy_wrlat cycles ago\n(0 = the fire cycle itself)", shape=box];
+    owed [label="Owed bursts r_owed (3 bits)\n+1 per mature fire,\n-1 per driven last word", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; tap; owed; }
+    tap -> owed [style=invis];
+
+    drv  [group=d, label="Drive\ndrive = a burst is owed AND the FIFO has a word\npops the FIFO, enable on both phases, mask = NOT strb\ndfi_wrdata = the FIFO head (no register)", shape=box];
+
+    gear [group=d, label="Gear mask (mc_dfi_2p1_plane)\nenable AND active phases\n(all ones at gear = log2(DFI_RATE))", shape=box];
+
+    bar [label="DFI write pins (comb from the FIFO head and the owed count):   dfi_wrdata 64, dfi_wrdata_en 2, dfi_wrdata_mask 8",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+
+    p_wd   -> fifo [xlabel="write words\n(one token per\nburst beside it)"];
+    fifo   -> drv  [xlabel="head word\n{last, strb, data}"];
+    p_fire -> age  [style=dashed, color="#777777", xlabel="shift in"];
+    age    -> tap  [style=dashed, color="#777777", xlabel="fire history"];
+    p_lat  -> tap  [style=dashed, color="#777777", xlabel="which tap"];
+    tap    -> owed [style=dashed, color="#777777", xlabel="mature"];
+    owed   -> drv  [dir=both, style=dashed, color="#777777", xlabel="owed != 0 down;\nlast word driven back"];
+    drv    -> gear [penwidth=1.8, xlabel="Write to DDR\n{data, enable, mask}"];
+    gear   -> bar  [penwidth=1.8, xlabel="Write to DDR"];
+}

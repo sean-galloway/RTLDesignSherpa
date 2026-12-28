@@ -23,6 +23,20 @@
 
 # The Top, `gabbro_top_geared`
 
+## Block diagram
+
+### Figure 4.1: gabbro_top_geared on the Genesys2 board build: host AXI, the bypassed width converters, the reset synchronizers, the CSR block and its config and status glue, the core, and the DFI 3.1 pins
+
+![gabbro_top_geared on the Genesys2 board build: host AXI, the bypassed width converters, the reset synchronizers, the CSR block and its config and status glue, the core, and the DFI 3.1 pins](../assets/graphviz/21_gabbro_top_geared.png)
+
+**Source:** [21_gabbro_top_geared.dot](../assets/graphviz/21_gabbro_top_geared.dot)
+
+The figure draws the board build (host width 256 = core width, `aclk` = `dfi_clk`, `HAS_MON` 0, `GABBRO_PERF_CNT` 1) and reads in five columns. From the left: the Ocelus packet writer port, the register port, the host write channels, the host read channels, and the clocks and resets. Everything meets at the core, `u_core`, and the core's DFI 3.1 pins leave through the bar at the bottom.
+
+The register column is the only one with logic of the top's own. A register access reaches `u_csr`; the stored field values (`hwif_out`) pass through one combinational decode (the page-policy override, the tRTW floor, the phase clamp, the monitor configuration bundle) and enter the core as configuration ports. Status climbs back up the left: the core's status outputs are assembled into `hwif_in` and read back through `u_csr`. The CSR block is the only registered boundary in this column; the decode and the status assembly are wires.
+
+The two width converters are dashed because the board does not build them: host width equals core width, the generate takes `g_direct`, and the host AXI channels are wired straight into the core, so the host port is combinational into the core and is first registered at the axi4-plane's skids. On the right, two `reset_sync` instances (three flops each) release `aresetn` and `dfi_rstn` synchronously; the synchronized resets go to the core, the CSR block and the converters.
+
 ## Purpose
 
 `gabbro_top_geared` is the integration top of the gabbro controller. It is
@@ -45,12 +59,11 @@ granite's top reshaped for the DDR3 core, and it holds four things
 
 In the rest of this chapter a bare line number such as `:320` is a line of
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_top_geared.sv` in the
-documented tree (commit 2d1b29b3e with the uncommitted port of the pool age
-to gabbro applied, 2026-12-26). "Board" is the Genesys2 build, whose
+documented tree (commit ae51a748f with the fixes of 2026-12-27 applied). "Board" is the Genesys2 build, whose
 instance of this top is `u_ctrl` in
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:668-793`
 (repo-relative); the build is traced in
-Chapter 16.
+Chapter 17.
 
 The CSR block and both converters run on `aclk`; the converters and the
 core take the synchronized reset `w_aresetn`, and the CSR block takes its
@@ -120,17 +133,17 @@ column is what `gabbro_char_macro` passes to `u_ctrl`
 | `BANK_FIFO_DEPTH` | 0 | default | core (`:72`) |
 | `HEAD2_EN` | 1 | default | core (`:73`) |
 | `DFI_CDC_EN` | 1 | 0 | core (`:74`) |
-| `HAS_SNARF` | 0 | default | core (`:76`) |
-| `INTAKE_FIFO_DEPTH` | 0 | default | core (`:77`) |
+| `HAS_SNARF` | 0 | default | core (`:76`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
+| `INTAKE_FIFO_DEPTH` | 0 | default | core (`:77`); the core no longer reads it |
 | `AXI_SKID_DEPTH` | 2 | default | core (`:78`) |
-| `SHARED_ADDR_MAP` | 0 | default | core (`:79`) |
+| `SHARED_ADDR_MAP` | 0 | default | core (`:79`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
 | `HAS_PAGE_POLICY` | 1 | default | core (`:80`) |
 | `BANK_CAP_MIXED` | 6 | default | core (`:81`) |
-| `HAS_AGE` | 1 | default | core (`:82`); the store's pool age, ported from granite 2026-12-26 |
+| `HAS_AGE` | 1 | default | core (`:82`); the store's pool age |
 | `PP_TIMEOUT_CLOSE` | 1 | default | core (`:83`) |
 | `BANK_TW` | 5 | default | core (`:84`) |
 | `BANK_EVT_REG` | 1 | default | core (`:85`) |
-| `STORE_MERGE_EN` | 0 | default | core (`:86`) |
+| `STORE_MERGE_EN` | 0 | default | core (`:86`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:578-580`) |
 | `NARROW_EN` | 0 | 1 | core (`:87`) |
 | `GABBRO_PERF_CNT` | 0 | 1 in the board Makefile, 0 in the macro's own default | core; also `PERF_INFO.built` (`:89`, `:543`) |
 | `HAS_MON` | 0 | 0 | core (`:91`) |
@@ -157,11 +170,11 @@ and
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/Makefile:48`
 (repo-relative).
 
-Four core parameters have no counterpart on the top and therefore always
+Five core parameters have no counterpart on the top and therefore always
 take the core default in any build through this top: `SCHED_CORE`
-(BANK_PICK), `FAST_REARM_SPAN` (`GABBRO_FAST_REARM_SPAN`, 1), `LANE_AGED`
-(0) and `PRE_COURTESY_AGED` (0)
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:75-76,110-111`;
+(BANK_PICK), `FAST_REARM_SPAN` (`GABBRO_FAST_REARM_SPAN`, 1), `STORE_QUEUES`
+(0), `LANE_AGED` (0) and `PRE_COURTESY_AGED` (0)
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:77-78,93,115-116`;
 `:656-703`).
 
 The derived widths are at `:109-126`. With the top defaults (which are the
@@ -299,9 +312,17 @@ handshake has no PHY partner; leveling there is the PHY's own, driven
 through the harness registers
 (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:783-792`).
 The write-leveling block itself is in
-Chapter 11.
+Chapter 12.
 
 ## Reset synchronization
+
+### Figure 4.2: gabbro_top_geared reset synchronizers on the Genesys2 board build: one reset_sync per clock
+
+![gabbro_top_geared reset synchronizers on the Genesys2 board build: one reset_sync per clock](../assets/graphviz/22_gabbro_top_reset_sync.png)
+
+**Source:** [22_gabbro_top_reset_sync.dot](../assets/graphviz/22_gabbro_top_reset_sync.dot)
+
+Two columns, one per reset input. Each input asserts its synchronizer's three flops asynchronously, so an assert passes at once; the release walks through the three flops and so leaves synchronous to that column's clock. The bar lists what each synchronized reset drives inside the top. On the board build `aclk` and `dfi_clk` are the same clock, so the two outputs release together; on a split-clock build each releases in its own domain.
 
 `aresetn` and `dfi_rstn` are treated as asynchronous-assert inputs of
 unknown deassert quality (`:312-319`). Each goes through one `reset_sync`
@@ -320,12 +341,20 @@ with the same settings:
 
 `gabbro_core` uses `aresetn` and `dfi_rstn` as given and leaves the
 synchronization to the top
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:45-46`).
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:47-48`).
 granite's top has no such pair; this is a gabbro addition. On the board
 both synchronizers are clocked by the same net and fed the same reset
 (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:689-692`).
 
 ## AXI data-width gearing
+
+### Figure 4.3: gabbro_top_geared AXI width gearing on the Genesys2 board build: the direct wires are built, the converters are not
+
+![gabbro_top_geared AXI width gearing on the Genesys2 board build: the direct wires are built, the converters are not](../assets/graphviz/23_gabbro_top_width_gearing.png)
+
+**Source:** [23_gabbro_top_width_gearing.dot](../assets/graphviz/23_gabbro_top_width_gearing.dot)
+
+The two centre columns are what the board builds: the host write channels and the host read channels are assigned net for net to the core-side `c_*` channels (generate `g_direct`), so nothing here is registered and the host port is combinational into the core, first registered at the axi4-plane's intake skids. The two dashed blocks at the sides are the converters of the other generate branch, `g_conv`, built only when the host width differs from 256; the top's own default (host width 128) builds them, and then they stand in the place of the direct wires. The note gives the width rule.
 
 ### The width rule
 
@@ -346,7 +375,7 @@ elaboration-time `$error` (`:231-236`).
 
 The Genesys2 board build takes `g_direct`: its host port is 256 bits and
 `DW = 64 * 4 = 256`
-(`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:68,669`;
+(`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:69,669`;
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_harness.sv:80-85`).
 The converters are therefore not in the board netlist. The top's own
 default is different: `HOST_AXI_DATA_WIDTH` 128 against `DW` 256 takes
@@ -389,7 +418,7 @@ component, not in the common MAS.
 It is clocked by `aclk`, reset by `~w_aresetn`, and exchanges `hwif_in` /
 `hwif_out` structs of type `gabbro_csr_pkg::gabbro_csr__in_t` / `__out_t`
 with the glue (`:279-280`, `:585-602`). The full register map is
-Chapter 15.
+Chapter 16.
 
 Every hardware-readable field of the block is consumed by the top and every
 hardware-writable field is driven by it: a scan of the generated package's
@@ -462,6 +491,14 @@ the field value is a one-cycle pulse after a write of 1.
 
 ### Page policy decode
 
+### Figure 4.4: gabbro_top_geared configuration decode on the Genesys2 board build: page-policy override, tRTW floor, DFI phase clamp
+
+![gabbro_top_geared configuration decode on the Genesys2 board build: page-policy override, tRTW floor, DFI phase clamp](../assets/graphviz/24_gabbro_top_cfg_glue.png)
+
+**Source:** [24_gabbro_top_cfg_glue.dot](../assets/graphviz/24_gabbro_top_cfg_glue.dot)
+
+This figure covers this section and the next two, "The tRTW floor" and "The phase clamp": the three pieces of logic the top places between the CSR block's stored fields and the core's configuration ports. One column each, all combinational; the fields at the top are flops inside `u_csr` and the ports at the bar are levels the core's own registers read. Every other configuration field passes from `hwif_out` to the core unchanged (Table 4.12) and is not drawn.
+
 `REFRESH_TUNING.page_policy_or` 1 selects `PAGE_POLICY_OPEN`, 2 selects
 `PAGE_POLICY_CLOSE`, and any other value selects the build default
 `PAGE_POLICY_BUILD_DEFAULT`, which is `PAGE_POLICY_OPEN` (`:605-612`).
@@ -486,7 +523,7 @@ With the register reset values `t_rddata_en` 6 and `t_phy_wrlat` 1
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:255-256`) the
 floor is 6 + 1 - 1 = 6 controller cycles. The floor applies only to the CSR
 path: under `FIXED_TIMINGS` 1 the core ignores `t_rtw_i` and uses `T_RTW`
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:418`).
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:423`).
 
 ### The phase clamp
 
@@ -514,7 +551,7 @@ every value through unchanged.
 | `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` | the mode-register shadow's `mr_wr_o` (write recovery) and `wrlvl_en_o` (MR1 bit 7) (`:529-530`, `:778-779`) |
 | `REF_STATUS.ref_pending`, `.drain_remaining`, `.pullin_credit`, `.refi_cnt` | `ref_pending_o`, `obs_ref_drain_remaining_o`, `obs_ref_pullin_credit_o`, `obs_ref_refi_cnt_o` (`:532-535`) |
 | `REF_STATS_REF`, `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` | `obs_ref_grants_total_o`, `obs_ref_postpone_events_o`, `obs_ref_pullin_events_o` (`:536-538`) |
-| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; 0 at `STORE_MERGE_EN` 0 (`:540-541`) |
+| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; always 0, the core ties both (`:540-541`; `gabbro_core.sv:786-787`) |
 | `PERF_INFO.built` | constant `GABBRO_PERF_CNT` (`:543`) |
 | `PERF_CYCLES_LO/HI`, `PERF_CMD_{RD, RDA, WR, WRA, ACT, PRE}`, `PERF_ROW_{HIT, EMPTY, CONFLICT}`, `PERF_AR_STALL`, `PERF_RDQ_OCC_SUM_LO/HI`, `PERF_RDQ_OCC_MAX`, `PERF_RD_LAT_SUM_LO/HI`, `PERF_RD_LAT_CNT` | `perf_stat_o`; the three 48-bit counters are split 32 / 16 (`:544-561`); all 0 at `GABBRO_PERF_CNT` 0 |
 | `PERF_AGE_RET`, `PERF_AGE_RET_OOO`, `PERF_AGE_RET_TIE`, `PERF_AGE_CYC_ANY0`, `PERF_AGE_CYC_MULTI0`, `PERF_AGE_HEADS0_MAX`, `PERF_AGE_RET_NONE0`, `PERF_AGE_RET_H2_0`, `PERF_AGE_CYC_H2_0` | `perf_age_stat_o`, the pool-age counters (`:562-570`); all 0 at `GABBRO_PERF_CNT` 0 |
@@ -559,7 +596,7 @@ parameter it receives.
 : Table 4.14: Parameters passed to `gabbro_core` (`:656-703`)
 
 The core's `DW` (`DRAM_BEAT_WIDTH * DFI_RATE`,
-`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:175-176`)
+`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:180-181`)
 equals the top's `DW` by construction. The core-side AXI4 nets `c_*`
 connect to the core's `s_axi_*` slave (`:840-884`), the DFI pins pass
 straight through (`:885-909`), and the Ocelus master and `mon_irq_o`
@@ -580,7 +617,7 @@ connect port to port (`:826-839`).
   the repo overrides either parameter.
 - **`dfi_reset_n_o` and `dfi_cke_o` are `aclk`-domain levels on the DFI
   bus** (`:201-202`;
-  `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:40-44`).
+  `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:42-46`).
   The top's default is a split-clock build (`DFI_CDC_EN` 1, `:74`), and in
   that build neither signal is synchronized to `dfi_clk`. The core's header
   leaves this to the integrator ("quasi-static levels"). The board has one

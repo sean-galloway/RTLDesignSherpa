@@ -1,0 +1,32 @@
+// render: no-key
+// Research class HAS, chapter "The settled planes and interfaces": context figure,
+// the controller top and what it connects to (pumice_top at git ae51a748f is the
+// model: host AXI4 slave, PeakRDL cpuif register port, DFI pin bus, the Ocelus
+// AXI-Lite master, two clocks). System / context vocabulary: white neighbours
+// around one blue unit, edges labeled by protocol.
+digraph interfaces {
+    graph [splines=ortho, nodesep=1.3, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>A research-class controller and its neighbours: four interfaces, two clocks</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    sw   [label="Software / host program\nregister master", shape=box, group=L];
+    host [label="Host SoC\nAXI4 master", shape=box, group=C];
+    mem  [label="Monitor memory\nAXI-Lite slave\n(only with HAS_MON)", shape=box, style="filled,dashed", group=R];
+    { rank=same; sw; host; mem; }
+    sw -> host -> mem [style=invis];
+
+    unit [label="Research-class controller top\n<member>_top / <member>_top_geared\nCSR block + core (axi4-plane, store, scheduler,\ninit, training, DFI plane, observability)\ncontroller logic on aclk; DFI side on dfi_clk", shape=box, peripheries=2, fillcolor="#D6E4F0", width=6.5, height=1.5, group=C];
+    clk  [label="Clocks and resets\naclk / aresetn: host AXI, store, scheduler\ndfi_clk / dfi_rstn: DFI command path, PHY side\nDFI_CDC_EN 0: the two are one clock", shape=note, group=R];
+    { rank=same; unit; clk; }
+
+    phy  [label="DFI PHY (per generation: DFI 2.1 / 3.1 / 4.0) and the DRAM behind it", shape=box, width=10, height=0.5, penwidth=2.2, group=C];
+
+    sw -> unit   [dir=both, xlabel="register port (PeakRDL cpuif):\nsettings down, status and\ncounters back"];
+    host -> unit [dir=both, minlen=2, xlabel="AXI4: AW, W, AR down;\nB, R back"];
+    unit -> mem  [dir=back, constraint=false, style=invis];
+    mem -> unit  [dir=back, style=dashed, color="#777777", xlabel="AXI-Lite writes:\nmonitor packets\n(error + trace windows)"];
+    unit -> phy  [dir=both, minlen=2, xlabel="DFI: DDR command, write to DDR down;\nread from DDR up; init start / complete;\ntraining and update handshakes"];
+    mem -> clk [style=invis];
+}

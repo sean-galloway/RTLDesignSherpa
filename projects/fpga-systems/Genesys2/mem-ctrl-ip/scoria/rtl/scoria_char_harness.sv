@@ -71,11 +71,12 @@ module scoria_char_harness
     // serialized by axi4_dwidth_converter_rd (one burst per ID in flight).
     // One beat = one DFI word = one BL8 burst on the 32-bit DQ.
     parameter int AXI_DATA_WIDTH = 256,
-    // mc_axi4_narrow_pack at the controller's host edge. On: at 256 bits the
-    // half-burst char families move 16-byte halves of the 32-byte burst as
-    // single narrow (AxSIZE 4) beats. Full-width traffic passes through it
-    // combinationally.
-    parameter bit NARROW_EN      = 1'b1,
+    // mc_axi4_narrow_pack at the controller's host edge. MUST be 0 since
+    // MC-060: scoria_core is on the single axi4-plane with the issue-order
+    // return FIFO, which builds no narrow pack (1 is its elaboration error).
+    // The half-burst char families (16-byte halves of the 32-byte burst as
+    // narrow AxSIZE 4 beats) therefore cannot run on this harness.
+    parameter bit NARROW_EN      = 1'b0,
     parameter bit DUAL_ISSUE     = 1'b1,   // the row lane (scoria TASK-001 / scoria TASK-010), the FPGA SKU
     parameter int AXI_ID_WIDTH   = 8,
     parameter int CLK_HZ         = 100_000_000,

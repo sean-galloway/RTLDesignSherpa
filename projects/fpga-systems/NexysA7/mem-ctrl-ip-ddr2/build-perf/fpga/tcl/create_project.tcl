@@ -192,33 +192,31 @@ if {$_sys100} {
 } else {
     set _freq_note "66.67 MHz (PUMICE_SYS_75=0 -- NOT the board design point)"
 }
-# PUMICE_SCHED_CORE=0|1: pumice pick core for A/B timing builds. Unset, the
-# top binds SCHED_CORE 1 = BANK_PICK on the head-record CAM store (lagged
-# records; ddr2_char_top.sv; Micro Architect 2026-12-08); 0 = the per-entry
-# FR-FCFS arbiter on the pooled CAM store (pumice's default 2026-10-22 .. 12-08).
-if {[info exists ::env(PUMICE_SCHED_CORE)] && $::env(PUMICE_SCHED_CORE) ne ""} {
-    lappend current_defines "PUMICE_SCHED_CORE=$::env(PUMICE_SCHED_CORE)"
-    set _freq_note "$_freq_note, SCHED_CORE=$::env(PUMICE_SCHED_CORE)"
-} else {
-    set _freq_note "$_freq_note, SCHED_CORE=1 (BANK_PICK on the head-record CAM store, lagged: the top's default)"
-}
-# PUMICE_HEAD_REC=1: the head-record CAM store configuration (pumice TASK-063;
-# pumice_core HEAD_REC_STORE: BANK_PICK forced, per-bank records, the CAM
-# lookups, the SCHED_BANK_CNT_* CSRs). Since 2026-12-08 the store is the
-# default (it follows SCHED_CORE, lagged records), so this only forces it.
-# PUMICE_CAM_LOOKUP=<mask> overrides the lookup mask (0 = the store without
-# lookups); PUMICE_BANK_CAM_DEPTH=<n> puts it on the per-bank CAM store
-# (memory-controllers MC-034); PUMICE_HEAD_REC_EXACT=1 builds the exact records
-# (the fire -> pop -> record cone; misses 75 MHz).
-if {[info exists ::env(PUMICE_HEAD_REC)] && $::env(PUMICE_HEAD_REC) ne "" && $::env(PUMICE_HEAD_REC) ne "0"} {
-    lappend current_defines "PUMICE_HEAD_REC"
-    set _freq_note "$_freq_note, HEAD-RECORD CAM STORE (BANK_PICK)"
-}
-foreach knob {PUMICE_CAM_LOOKUP PUMICE_BANK_CAM_DEPTH PUMICE_HEAD_REC_EXACT PUMICE_RD_PER_ID} {
+# The pick core is BANK_PICK on the head-record CAM store (lagged records;
+# ddr2_char_top.sv binds SCHED_CORE 1). PUMICE_CAM_LOOKUP=<mask> overrides the
+# lookup mask (0 = the store without lookups); PUMICE_HEAD_REC_EXACT=1 builds
+# the exact records (the fire -> pop -> record cone; misses 75 MHz).
+set _freq_note "$_freq_note, SCHED_CORE=1 (BANK_PICK on the head-record CAM store, lagged)"
+foreach knob {PUMICE_CAM_LOOKUP PUMICE_HEAD_REC_EXACT} {
     if {[info exists ::env($knob)] && $::env($knob) ne ""} {
         lappend current_defines "$knob=$::env($knob)"
         set _freq_note "$_freq_note, $knob=$::env($knob)"
     }
+}
+# Knobs pumice_core no longer builds on the record store (MC-043): it rejects
+# each of these at elaboration, so the project refuses them here by name
+# instead of failing in synthesis.
+foreach {knob bad why} {
+    PUMICE_SCHED_CORE     0 "the per-entry FR-FCFS arbiter is retired for pumice (SCHED_CORE must be BANK_PICK)"
+    PUMICE_RD_PER_ID      0 "the record store's read return is the issue-order FIFO (RD_PER_ID must be 1)"
+    PUMICE_RESEARCH_CFG   1 "the combiners, snarf and narrow pack are not built on the record store"
+} {
+    if {[info exists ::env($knob)] && $::env($knob) eq $bad} {
+        error "$knob=$bad is not buildable: $why"
+    }
+}
+if {[info exists ::env(PUMICE_BANK_CAM_DEPTH)] && $::env(PUMICE_BANK_CAM_DEPTH) ne "" && $::env(PUMICE_BANK_CAM_DEPTH) ne "0"} {
+    error "PUMICE_BANK_CAM_DEPTH=$::env(PUMICE_BANK_CAM_DEPTH) is not buildable: the per-bank CAM store is not built on the record store (BANK_CAM_DEPTH must be 0)"
 }
 # PUMICE_DUAL_ISSUE: pumice's scheduler row lane (TASK-047). BUILT BY DEFAULT
 # since 2026-11-27 (the FPGA SKU; the host sets SCHED_POLICY.dual_issue and
@@ -230,17 +228,9 @@ if {[info exists ::env(PUMICE_DUAL_ISSUE)] && $::env(PUMICE_DUAL_ISSUE) ne ""} {
         set _freq_note "$_freq_note, DUAL_ISSUE row lane BUILT OUT (control build)"
     }
 }
-# PUMICE_FPGA_SKU=1: build the board without the write/read combiners, the
-# snarf forward and the narrow pack (memory-controllers MC-006, ISSUE-001
-# rows 3, 9, 12). Unset, the research configuration builds.
-# THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08). The RTL defaults are
-# the SKU; PUMICE_RESEARCH_CFG=1 builds the research configuration (combiners,
-# snarf, narrow pack, runtime pick modes on). PUMICE_FPGA_SKU is accepted for
-# old scripts and does nothing.
-if {[info exists ::env(PUMICE_RESEARCH_CFG)] && $::env(PUMICE_RESEARCH_CFG) ne "" && $::env(PUMICE_RESEARCH_CFG) ne "0"} {
-    lappend current_defines "PUMICE_RESEARCH_CFG"
-    puts "verilog_define: PUMICE_RESEARCH_CFG (research configuration; the default is the FPGA SKU)"
-}
+# THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08): the RTL
+# defaults are the SKU (combiners, snarf, narrow pack, runtime pick modes
+# off). PUMICE_FPGA_SKU is accepted for old scripts and does nothing.
 if {[info exists ::env(PUMICE_FPGA_SKU)] && $::env(PUMICE_FPGA_SKU) ne ""} {
     puts "PUMICE_FPGA_SKU is the default since 2026-11-08; the env knob does nothing"
 }

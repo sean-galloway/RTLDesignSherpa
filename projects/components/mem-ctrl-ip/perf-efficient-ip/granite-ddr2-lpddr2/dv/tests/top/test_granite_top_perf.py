@@ -175,13 +175,13 @@ async def cocotb_test_granite_top_perf(dut):
                        "bank": dut.dfi_bank_o, "address": dut.dfi_address_o},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
     probe.watch_pick(dut.u_core.u_sched_plane,
-                      {"valid": dut.u_core.g_fifo_store.u_fifo_store.w_ar_fire,
-                       "bank": dut.u_core.g_fifo_store.u_fifo_store.w_ars_bank,
-                       "row": dut.u_core.g_fifo_store.u_fifo_store.w_ars_row})
+                      {"valid": dut.u_core.g_fifo_store.u_fifo_store.u_store.w_ar_fire,
+                       "bank": dut.u_core.g_fifo_store.u_fifo_store.u_store.w_ars_bank,
+                       "row": dut.u_core.g_fifo_store.u_fifo_store.u_store.w_ars_row})
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(dut.u_core.g_perf.u_perf)
     probe.start()
-    age = AgePerfProbe(dut.aclk, dut.u_core.g_fifo_store.u_fifo_store, dut.u_core.perf_snap_i,
+    age = AgePerfProbe(dut.aclk, dut.u_core.g_fifo_store.u_fifo_store.u_store, dut.u_core.perf_snap_i,
                        dut.u_core.perf_qd_wr_thresh_i, dut.u_core.perf_qd_rd_thresh_i)
 
     async def age_window(what, got):

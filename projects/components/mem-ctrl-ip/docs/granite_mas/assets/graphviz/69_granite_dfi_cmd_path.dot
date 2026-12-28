@@ -1,0 +1,51 @@
+// granite only. u_dfi_plane.u_cmd (mc_dfi_cmd_path) as the BOARD SKU builds it:
+//   DFI_RATE 2, N_SUBCMD 1 (only g_sub[0].u_fmt), DUAL_ISSUE 1 (g_row2.u_fmt_row2),
+//   CMD_HISTORY_EN 0 (no checker), HAS_MRR as the module default. On dfi_clk.
+// The granite_core defaults give the same structure (N_SUBCMD 1, DUAL_ISSUE 1).
+// Classes from the RTL:
+//   unpack, w_gate, w_base_phase (one box), the merge: no state -> Combinational.
+//   mc_xddr2_cmd_formatter x2: every output is a flop -> Registered.
+//   wr_fire_o / rd_fire_o / mrr_fire_o: flops -> Registered.
+digraph granite_dfi_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, compound=true, fontname="Helvetica",
+           label=<<B>DFI command path (u_dfi_plane.u_cmd, on dfi_clk; board SKU, DFI 1:2, row lane built): one command word in, one two-phase DFI command out, no timing of its own</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    gates [label="Structural holds\nrd_op_ready (read aligner has a slot)\nwr_op_ready (a burst token is staged)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    word  [label="Command word from u_cdc (valid / ready)\nmain: {mrr, ap, col, row, bank, rank, op}\nrow lane: {act, pre, bank, row}", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    phase [label="Phase CSRs (static)\nDFI_PHASE.rd_phase, wr_phase,\nrow_phase; memtype", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; gates; word; phase; }
+    gates -> word -> phase [style=invis];
+
+    gate [label="Unpack, accept gate and base phase\na RD waits for rd_op_ready, a WR for wr_op_ready; nothing else ever waits\nbase phase: RD / RDA rd_phase, WR / WRA wr_phase, all others row_phase", shape=box];
+
+    fire [label="Fire strobes\nwr_fire, rd_fire, mrr_fire\none cycle after the accept", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fire; fmt; fmt2; }
+    fire -> fmt [style=invis];
+
+    fmt  [label="Main formatter\nmc_xddr2_cmd_formatter - g_sub[0].u_fmt\nthe main op on its base phase,\nNOP on the other", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fmt2 [label="Row-lane formatter\nmc_xddr2_cmd_formatter - g_row2.u_fmt_row2\nACT or PRE on row_phase,\nDDR2 only (masked on LPDDR2)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fmt -> fmt2 [style=invis];
+
+    merge [label="Phase merge\ncs_n / ras_n / cas_n / we_n: AND of the two formatters\naddress / bank / odt: OR of the two formatters", shape=box, width=13];
+
+    bar [label="Command path outputs:   wr_fire to u_wr, rd_fire / mrr_fire to u_rd (flopped)   |   DFI command pins (flopped in the formatters, then one AND / OR level)   |   cmd_ready, wr_accept back to u_cdc (comb)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+
+    gates -> gate [style=dashed, color="#777777", xlabel="slot free,\ndata staged"];
+    word  -> gate [penwidth=1.8, xlabel="command word"];
+    phase -> gate [style=dashed, color="#777777", xlabel="rd_phase,\nwr_phase,\nrow_phase"];
+
+    gate -> fire [xlabel="accepted\nWR / RD / MRR"];
+    gate -> fmt  [penwidth=1.8, xlabel="main op + its phase\n{op, rank, bank,\nrow, col, mrr}"];
+    gate -> fmt2 [penwidth=1.8, xlabel="row lane\n{ACT / PRE,\nbank, row}"];
+    phase -> fmt2 [style=dashed, color="#777777", xlabel="row_phase"];
+
+    fmt   -> merge [penwidth=1.8, xlabel="main command\non its phase"];
+    fmt2  -> merge [penwidth=1.8, xlabel="ACT / PRE on\nrow_phase"];
+    merge -> bar   [penwidth=1.8, xlabel="DDR Command\n(one word, 2 phases)"];
+    fire  -> bar   [style=dashed, color="#777777", xlabel="fire strobes"];
+}

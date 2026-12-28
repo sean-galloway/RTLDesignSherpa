@@ -225,6 +225,8 @@ async def _sample(dut):
     else:
         blk = getattr(dut, "g_fifo_store", None)
         if blk is None:
+            blk = getattr(dut, "g_tagq_store", None)
+        if blk is None:
             blk = dut.g_dir_store
         snap["crdy"] = int(blk.u_store.wr_commit_ready_o.value)
     await RisingEdge(dut.aclk)
@@ -723,7 +725,7 @@ FRFCFS_XFAIL = {
 }
 CORES = {"bank_pick": "1", "bank_pick_dh": "1", "bank_pick_mc034": "1", "frfcfs": "0",
          "frfcfs_bug007": "0"}     # mc_common_pkg MC_SCHED_*
-STORES = {"entry": "0", "fifo": "1", "fifo_pr": "1", "dir": "2"}                 # granite_core STORE_BACKEND
+STORES = {"entry": "0", "fifo": "1", "fifo_pr": "1", "tagq1": "1", "tagq": "1", "tagq3": "1"}   # tb_top STORE_BACKEND; tagq* = mc_bank_fifo_store NUM_QUEUES 1 / 2 / 3
 # the per-core / per-store parameter on top: bank_pick_dh = DIR_OWNS_ROWS +
 # DIR_HOLD_IDLE 8 (the bus direction owns the banks), bank_pick_mc034 = the
 # memory-controllers MC-034 knobs together (hit-first records, the armed and
@@ -737,12 +739,13 @@ CORE_EXTRA = {"bank_pick_dh": {"PICK_DIR_OWNS_ROWS": "1", "PICK_DIR_HOLD_IDLE": 
               "bank_pick_mc034": {"PICK_HIT_FIRST": "1", "PICK_AP_DRAIN_ARMED": "1",
                                   "PICK_AP_SIBLING_HOLD": "1", "PICK_ROW_FIRE_STALE": "1"},
               "frfcfs_bug007": {"FR_BUG007": "1"}}
-STORE_EXTRA = {"fifo_pr": {"STORE_POP_REG": "1"}}
+STORE_EXTRA = {"fifo_pr": {"STORE_POP_REG": "1"}, "tagq1": {"STORE_QUEUES": "1"},
+               "tagq": {"STORE_QUEUES": "2"}, "tagq3": {"STORE_QUEUES": "3"}}
 # the interleaved cell builds the pick as granite does (LA 2): at LA 0 no
 # speculation path is reachable, and the cross-bank hop's livelock passed
 TEST_EXTRA = {"cocotb_test_interleaved_banks_live": {"PICK_LA": "2"}}
 # the FIFO store presents head records only, so it pairs with the per-bank core
-STORES_FOR_CORE = {"bank_pick": ("entry", "fifo", "fifo_pr", "dir"), "bank_pick_dh": ("fifo", "fifo_pr"),
+STORES_FOR_CORE = {"bank_pick": ("entry", "fifo", "fifo_pr", "tagq1", "tagq", "tagq3"), "bank_pick_dh": ("fifo", "fifo_pr"),
                    "bank_pick_mc034": ("entry", "fifo"), "frfcfs": ("entry",),
                    "frfcfs_bug007": ("entry",)}
 
@@ -758,6 +761,12 @@ def _cells():
                         strict=True,
                         reason=f"FRFCFS research core, by design: {FRFCFS_XFAIL[tc]} "
                                "(Phase 0 report section 3); the per-bank core replaces it"))
+                if store == "tagq1" and tc == "cocotb_test_hold_on_gate_block":
+                    # the cell queues writes for two banks at once; with one
+                    # queue per direction the second bank's push waits (ready
+                    # low) until the queue empties, by design
+                    marks.append(pytest.mark.skip(
+                        reason="NUM_QUEUES 1 admits one bank at a time: the two-bank setup cannot be queued"))
                 out.append(pytest.param(core, store, tc,
                                         id=f"{core}-{store}-{tc.removeprefix('cocotb_test_')}",
                                         marks=marks))

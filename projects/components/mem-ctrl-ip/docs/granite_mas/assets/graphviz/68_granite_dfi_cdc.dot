@@ -1,0 +1,59 @@
+// granite only. u_dfi_plane.u_cdc (mc_dfi_cdc) as the BOARD SKU builds it:
+//   DFI_CDC_EN 0 -> the g_sync branch (ctl_clk and dfi_clk are one net),
+//   CMD_FALLTHRU 1, CMD_DEPTH 4, WD_DEPTH 16 (token FIFO 16), RD_DEPTH 4,
+//   WD_DW 73 = {last, strb 8, data 64}, RD_DW 67 = {last, resp 2, data 64}.
+// granite_core default DFI_CDC_EN 1 builds g_async instead: gaxi_fifo_async
+// (Gray pointers, N_FLOP_CROSS 2) at 32 / 32 / 128, a 64-deep token FIFO whose
+// push is delayed one ctl cycle (r_wtok_push), init levels as 1-bit tokens
+// (u_istart_tok, u_icmp_tok, depth 4), and no fall-through.
+// Classes from the RTL:
+//   gaxi_fifo_sync u_cmd_fifo / u_wd_fifo / u_wtok_fifo / u_rd_fifo -> Storage.
+//   fall-through select (w_cft, pcmd_data mux) -> Combinational.
+//   write accept coupling (wd_ready = both have room; token push on last) -> Combinational.
+//   pinit_start_o, init_complete_o sticky flops -> Registered.
+digraph granite_dfi_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, compound=true, fontname="Helvetica",
+           label=<<B>DFI plane FIFOs (u_dfi_plane.u_cdc) as the board SKU builds them: same-clock form (DFI_CDC_EN = 0), synchronous FIFOs, command fall-through</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_init [group=i, label="init_start_i in,\ninit_complete_o back\n(init plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_wd   [group=w, label="Write data in\nwd_valid / ready,\n{last, strb, data}", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_cmd  [group=c, label="Command in\ncmd_valid / ready,\ncommand word", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_rd   [group=r, label="Read data out\nrd_valid / ready,\n{last, resp, data}", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; p_init; p_wd; p_cmd; p_rd; }
+    p_init -> p_wd -> p_cmd -> p_rd [style=invis];
+
+    acc [group=w, label="Write accept coupling\nwd_ready = data FIFO has room\nAND token FIFO has room;\nthe last word also pushes a token", shape=box];
+
+    f_init [group=i, label="Sticky init levels\npinit_start_o: set by init_start\ninit_complete_o: set by the PHY\nnever cleared", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    f_wd   [group=w, label="u_wd_fifo\ngaxi_fifo_sync\n16 x 73 bits", shape=cylinder, fillcolor="#E8DFF5"];
+    f_tok  [label="u_wtok_fifo\ngaxi_fifo_sync\n16 x 1 bit", shape=cylinder, fillcolor="#E8DFF5"];
+    f_cmd  [group=c, label="u_cmd_fifo\ngaxi_fifo_sync\n4 command words", shape=cylinder, fillcolor="#E8DFF5"];
+    f_rd   [group=r, label="u_rd_fifo\ngaxi_fifo_sync\n4 x 67 bits", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; f_init; f_wd; f_tok; f_cmd; f_rd; }
+    f_init -> f_wd -> f_tok -> f_cmd -> f_rd [style=invis];
+
+    ft [group=c, label="Fall-through select (CMD_FALLTHRU)\nFIFO not empty: its head\nFIFO empty: the offered command, same cycle;\ntaken there it is never written", shape=box];
+
+    bar [label="PHY side of u_cdc (same clock):   pinit_start_o, pinit_complete_i   |   write words to u_wr   |   staged token to u_cmd   |   command word to u_cmd (comb when the FIFO is empty)   |   read words from u_rd",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+
+    p_init -> f_init [dir=both, style=dashed, color="#777777", xlabel="start down,\ncomplete back"];
+    f_init -> bar    [dir=both, style=dashed, color="#777777", xlabel="to / from\nthe PHY pins"];
+
+    p_wd -> acc   [xlabel="write word"];
+    acc  -> f_wd  [xlabel="word"];
+    acc  -> f_tok [style=dashed, color="#777777", xlabel="token on\nthe last word"];
+    f_wd -> bar   [xlabel="FIFO head;\npopped by u_wr"];
+    f_tok -> bar  [style=dashed, color="#777777", xlabel="burst staged;\npopped per\naccepted WR"];
+
+    p_cmd -> f_cmd [penwidth=1.8, xlabel="written unless\ntaken by the\nfall-through"];
+    f_cmd -> ft    [penwidth=1.8, xlabel="head"];
+    ft    -> bar   [penwidth=1.8, xlabel="command word\n+ valid"];
+
+    f_rd -> bar  [dir=back, color="#1A7A1A", xlabel="words pushed by u_rd\n(no back-pressure on\nthe PHY: full = lost)"];
+    p_rd -> f_rd [dir=back, color="#1A7A1A", xlabel="read words"];
+}

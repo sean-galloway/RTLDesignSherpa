@@ -1,0 +1,72 @@
+// Fast read release inside mc_cmd_release (g_cmd_delay.g_fast, g_span), as granite builds it.
+// Controller: granite only (CMD_DELAY and the hold source differ on the other controller).
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// granite_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed: CMD_DELAY 7 (board: DFI_RATE 2, DRAM_BL 4, beat 32 over device 16: BURST_WORDS 1), FAST_RD_RELEASE 1, FAST_REARM_SPAN 1;
+// fast_rd_en_i = 1 and fast_rearm_span_i = 1 (tied in granite_core), so w_span_sel = 1:
+// r_fast is set by the span re-arm (w_arm), and the idle-run rule (r_idle >= r_smax)
+// is built but never selected -- drawn dashed.
+// Classes (common-ip/rtl/fub/mc_cmd_release.sv):
+//   CSRs, push, pop, line state, hold, the bar                    -> Interface
+//   span of the popping command, w_arm, w_fast_now                -> Combinational
+//   r_scan_idx / r_scan_max / r_gm, r_sp_*, r_pop_d / r_pop_span,
+//   r_wait / r_wait_z, r_hold_tail, r_fast, r_idle / r_smax       -> Registered
+digraph granite_sched_cmd_release_fast {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.6, ranksep=0.8, fontname="Helvetica",
+           label=<<B>Fast read release in granite, board SKU (on aclk, CMD_DELAY 7; core default 13): a push skips the delay once every spacing started by an earlier command has run out</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr  [group=A, label="Timing CSRs (flopped)\ntRFC, tRCD, tRP, tRAS, tRC, tWR, tRTP, tFAW,\ntRRD, tWTR, tRTW, tCCD, tRP after RDA / WRA\ntRFCpb = 0, tZQCS = 0 (tied),\nL/S pairs = 0", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    pop  [group=B, label="Pop (comb, from the release gate)\nw_cmd_pop, with the head's op\nand its lane ACT / PRE flags", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    line [group=C, label="Line state (flopped)\nFIFO head valid,\nr_tok_shift (tokens in the delay line)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    hold [group=D, label="hold_i = zq_busy_o\n(training plane, LPDDR2 ZQ)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    push [group=E, label="Push (comb, the pick's fire)\nw_cmd_push, push op", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; csr; pop; line; hold; push; }
+    csr -> pop -> line -> hold -> push [style=invis];
+
+    scan  [group=A, label="Serial max scan (registered)\nr_scan_idx [3:0] visits one of 16 timing\nvalues per cycle; r_gm = the largest,\nrefreshed every 16 cycles", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    opsp  [group=B, label="Span of the command popping (comb)\nselect the span register by head op;\nmax with the ACT / PRE span when\nthe word carries a lane command", shape=box];
+    htail [group=D, label="Hold tail r_hold_tail\nloads CMD_DELAY (7) while hold_i,\nthen counts down", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; scan; opsp; htail; }
+
+    spans [group=A, label="Per-op span registers, 17 bits each\nr_sp_act, r_sp_rd, r_sp_rda, r_sp_wr, r_sp_wra,\nr_sp_pre, r_sp_ref, r_sp_zq: the longest spacing\na command of that op starts\nr_sp_oth (any other op): the largest of all\nand r_gm, + CMD_DELAY + 1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    popr  [group=B, label="r_pop_d, r_pop_span [16:0]\nthe pop and its span,\none cycle late", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    idle  [group=C, label="Idle-run rule (built, not selected:\nfast_rearm_span_i = 1)\nr_idle >= r_smax = r_gm + CMD_DELAY", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; spans; popr; idle; }
+
+    wait  [group=C, label="Span wait r_wait [16:0], r_wait_z\nnext = max(r_wait - 1, r_pop_span) after a pop,\nelse r_wait - 1; r_wait_z = next is 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    arm   [group=D, label="Re-arm w_arm (comb)\nr_wait_z AND no pop last cycle AND FIFO empty\nAND no token in the delay line AND no hold\nAND init_done (fast_rd_en, span select tied 1)", shape=box];
+
+    rfast [group=E, label="r_fast (registered)\nset by w_arm; cleared by a write push", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    now   [group=E, label="w_fast_now (comb)\n(r_fast OR w_arm) AND NOT a write push this cycle", shape=box];
+
+    bar [label="To the release line: w_fast_now. A fast push puts no token in the delay line; its token matures in the push cycle (push_fast_o)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+
+    csr   -> scan  [xlabel="16 timing\nvalues"];
+    scan  -> spans [xlabel="r_gm"];
+    csr   -> spans [xlabel="per-op maxima\n(comb)", constraint=false];
+    spans -> opsp  [style=dashed, color="#777777", constraint=false, xlabel="span per op"];
+    pop   -> opsp  [xlabel="head op,\nact2, pre2"];
+    opsp  -> popr  [xlabel="w_pop_span"];
+    popr  -> wait  [xlabel="load on the\ncycle after a pop"];
+    wait  -> arm   [xlabel="r_wait_z: every\nspacing has run out"];
+    popr  -> arm   [style=dashed, color="#777777", xlabel="r_pop_d"];
+    line  -> arm   [xlabel="line empty"];
+    line  -> idle  [style=dashed, color="#777777", xlabel="line empty"];
+    hold  -> htail [xlabel="hold"];
+    htail -> arm   [style=dashed, color="#777777", xlabel="hold or its tail:\nno re-arm"];
+    arm   -> rfast [xlabel="set"];
+    push  -> rfast [style=dashed, color="#777777", xlabel="write push:\nclear"];
+    rfast -> now   [xlabel="r_fast"];
+    arm   -> now   [xlabel="w_arm\n(same cycle)"];
+    push  -> now   [style=dashed, color="#777777", xlabel="write push:\nnever fast"];
+    now   -> bar   [penwidth=1.8, xlabel="w_fast_now"];
+}

@@ -1,0 +1,64 @@
+// pumice_core: plane composition (pumice MAS, chapter "The Core").
+// This .dot is the source. Controller: pumice only. Style base: 31_granite_core.dot
+// (granite_core builds mc_axi4_plane + mc_store_bank_fifo; pumice_core builds the
+// same mc_axi4_plane, with RD_RETURN_RING 0, + mc_store_cam; pumice_core.sv:852-1043).
+// Build drawn: the Nexys A7 board SKU at commit ae51a748f with the fixes of 2026-12-27 applied. NUM_BANKS 8, NUM_ENTRIES 16
+// (CAM_N), N_SRAM_SLOTS 16, RD_RET_DEPTH 64, AGG_DEPTH 0, DUAL_ISSUE 1, DFI_CDC_EN 0,
+// HAS_LPDDR2 0 (training plane instantiated with both clients compiled out),
+// RESTART_QUIESCE 0, PUMICE_PERF_CNT 0 and HAS_MON 0 (perf counters and Ocelus
+// are in 32_pumice_core_glue). CMD_DW = 5 + 1 + 3 + 13 + 10 + 1 + 1 + (2 + 3 + 13) = 52.
+// DFI FIFO depths: cmd 32 (DFI_CMD_FIFO_DEPTH), write data 32 (constant),
+// read 64 (RD_RET_DEPTH x BURST_WORDS 1).
+// Core defaults that differ: ROW_WIDTH 14 (CMD_DW 54), RD_RET_DEPTH 32 with
+// BURST_WORDS 4 (read FIFO 128), HAS_LPDDR2 1, DFI_CDC_EN 1.
+// Classes from the RTL (pumice_core.sv and the planes):
+//   mc_axi4_plane: intakes whose outputs leave through AXI slave skids and
+//     FIFOs, the write padder, the return FIFO -> Registered.
+//   mc_store_cam: record registers, record CAMs, write data pool, head-record
+//     flops -> Storage.
+//   mc_scheduler_plane: the many-to-one command pick -> pick (trapezium).
+//   w_cmd_data concatenation (:748-754): assign -> Combinational.
+//   mc_init_plane (mc_xddr2_init_sequencer inside): named states -> FSM.
+//   mc_training_plane: no client built at HAS_LPDDR2 0 -> Optional.
+//   mc_dfi_2p1_plane: FIFOs and pin registers -> Registered.
+digraph pumice_core {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice_core on the Nexys A7 board SKU: the planes and what crosses between them (one clock, aclk; DFI_CDC_EN 0)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    init [label="Init plane\nmc_init_plane - u_init_plane\nDDR2 power-up sequence, MR shadow;\nw_init_cmd_* {op, bank, row}", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\n(HAS_LPDDR2 0), requests idle", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    host [label="Core-side host AXI4\ns_axi_* at DW = 64\n(flopped at the axi4-plane's AXI slave skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    axi [label="axi4-plane\nmc_axi4_plane - u_axi_plane (RD_RETURN_RING 0)\nwrite and read intakes (page split into records, address map),\nwrite padder (whole DRAM bursts out),\nread return FIFO 64 bursts (issue order)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\nrecord CAMs: 16 records per direction, write data pool 16 slots,\nexact head records (head, head2, row-hit lane) for 8 banks", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK with the record lock, streak cap,\nbank and global timers, page policy,\nrefresh timer (inside the plane)", shape=polygon, sides=4, distortion=0.05, fillcolor="#FFF2CC", width=24, height=1.3, group=C];
+    pack [label="Command word pack (comb)\nw_cmd_data = {row lane, mrr, ap, col, row, bank, rank, op}", shape=box, group=C];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncmd FIFO 32, write-data FIFO 32, read FIFO 64,\nserializer, read aligner (synchronous FIFOs)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar  [label="DFI 2.1 pin bus to the PHY (dfi_* of pumice_core, flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+    { rank=same; train; init; store; }
+    init -> train -> store [style=invis, weight=10];
+    host -> axi  [dir=both, minlen=2, xlabel="AW, W, AR down\nB, R back"];
+    axi -> store [dir=both, minlen=2, xlabel="record interface\ndown: write records w_aw_rec, read records w_ar_rec (valid / ready),\nW beats in whole DRAM bursts w_swd_* {data, strb, last}\nback: write done w_wdone_* {id} (one per AW),\nreturn entry at issue w_rda_* {id, skip, keep, last},\nlive record counts w_wr_live / w_rd_live"];
+    store -> sched [dir=both, minlen=2, xlabel="down: head records, 8 banks each: w_wr_head, w_wr_head2,\nw_rd_head, w_rd_head2, lookup lanes w_wr_lu / w_rd_lu\n(mc_head_rec_t, flopped in the store); per-slot lock facts\nw_*_slot_x, push ids, per-entry vectors w_*_sch_*, w_ins_hold\nback: fire wr_commit / rd_issue {slot}, winner bank w_cand_bank,\nbank image, streak block w_*_sch_blk, w_rd_opening"];
+    sched -> pack [penwidth=1.8, xlabel="one command per cycle\n{op, rank, bank, row, col, ap, mrr}\n+ row lane {act, pre, bank, row}"];
+    pack -> dfi   [penwidth=1.8, xlabel="w_cmd_data (52 bits)\nvalid / ready\n(flopped at the DFI cmd FIFO)"];
+    dfi -> bar    [dir=both, minlen=2, xlabel="down: command, write data, enables,\ndfi_init_start\nup: dfi_rddata, rddata_valid,\ndfi_init_complete"];
+    wdl [label="write data lane\nw_cm_* {data, strb, last}\nvalid / ready, at commit", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    { rank=same; pack; wdl; }
+    pack -> wdl [style=invis];
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="(flopped at the DFI\nwrite-data FIFO)"];
+    rdret [label="read return lane\nw_ret_* {data, resp, last}\nvalid / ready", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    { rank=same; sched; rdret; }
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="read return\n(issue order,\ninto the return FIFO)"];
+    rdret -> dfi [dir=back, color="#1A7A1A"];
+    init -> sched [xlabel="INIT:\nPREA,\nMRS,\nREF"];
+    train -> sched [style=dashed, color="#777777", xlabel="maintenance request\n(ZQ, MRR): idle"];
+    inl [label="init handshake lane\nw_init_start down,\nw_init_complete back", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=L];
+    { rank=same; inl; pack; }
+    inl -> pack [style=invis];
+    init -> inl [dir=none, style=dashed, color="#777777"];
+    inl -> dfi [dir=both, style=dashed, color="#777777", xlabel="PHY init\nstart / complete"];
+}

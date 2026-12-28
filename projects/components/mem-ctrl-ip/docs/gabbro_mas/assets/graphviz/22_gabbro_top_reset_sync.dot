@@ -1,0 +1,28 @@
+// gabbro_top_geared: the boundary reset synchronizers (gabbro MAS, chapter "The Top",
+// section "Reset synchronization"). This .dot is the source.
+// Controller: gabbro only (granite_top_geared has no reset synchronizer).
+// Build drawn: the Genesys2 board build; the two instances are the same in every build
+// (gabbro_top_geared.sv:320-344). N 3, ASYNC_ASSERT 1, REPLICATED_OUT 1.
+// On the board aclk and dfi_clk are one clock, so the two outputs release together.
+// Classes: reset and clock inputs -> Interface; reset_sync (flop chain, output a flop) ->
+// Registered; the consumers at the bar -> Interface (boundary bar).
+digraph gabbro_top_reset_sync {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", penwidth=1.2, margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.4, ranksep=0.8, fontname="Helvetica",
+           label=<<B>gabbro_top_geared reset synchronizers on the Genesys2 board build: one reset_sync per clock (aclk = dfi_clk on the board)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    ain [label="aresetn\n(asynchronous assert,\nunknown release timing)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    din [label="dfi_rstn\n(asynchronous assert,\nunknown release timing)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; ain; din; }
+    as [label="Reset synchronizer, aclk domain\nreset_sync - u_reset_sync_aclk\n3 flops on aclk: cleared asynchronously,\nreleased after 3 aclk edges;\noutput flop may be replicated", peripheries=2, fillcolor="#D6E4F0", group=A];
+    ds [label="Reset synchronizer, dfi_clk domain\nreset_sync - u_reset_sync_dfi_clk\n3 flops on dfi_clk: cleared asynchronously,\nreleased after 3 dfi_clk edges;\noutput flop may be replicated", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; as; ds; }
+    bar [label="Resets used inside gabbro_top_geared (flopped):  w_aresetn to u_core.aresetn, the two width converters and, inverted, u_csr.rst;   w_dfi_rstn to u_core.dfi_rstn",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11];
+    ain -> as [xlabel="assert passes  \nat once  "];
+    din -> ds [xlabel="assert passes  \nat once  "];
+    as -> bar [penwidth=1.8, xlabel="w_aresetn  \n(release synchronous  \nto aclk)  "];
+    ds -> bar [penwidth=1.8, xlabel="w_dfi_rstn  \n(release synchronous  \nto dfi_clk)  "];
+}

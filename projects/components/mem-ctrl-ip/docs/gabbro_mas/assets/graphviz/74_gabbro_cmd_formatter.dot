@@ -1,0 +1,54 @@
+// gabbro only. This .dot is the source of the figure.
+// mc_xddr3_dfi_cmd_formatter, the two instances in u_dfi_plane.u_cmd
+// (g_sub[0].u_fmt and g_row2.u_fmt_row2, mc_dfi_3p1_cmd_path.sv:281-339,
+// 387-420), as the Genesys2 BOARD build has them. Nothing in the formatter
+// depends on DFI_CDC_EN, so the gabbro_core default builds the same thing.
+// Values checked in the working tree: DFI_RATE 4 (PHW 2), NUM_RANKS 1,
+// NUM_BANKS 8, ROW_WIDTH 15 (DFI_ADDR_WIDTH 15), COL_WIDTH 10;
+// memtype_i is the constant MEMTYPE_DDR3 (gabbro_core.sv:389), so the LPDDR3
+// CA-word encoder (mc_xddr3_dfi_cmd_formatter.sv:262-353) and its branch of
+// the phase pack (:390-397) are never selected: drawn dashed.
+// u_fmt gets the same phase on rd_phase_i and wr_phase_i (the command path's
+// sub_phase); u_fmt_row2 gets 0 on both. cmd_len_i is unused (:436).
+// Classes from the RTL:
+//   rank mask, DDR3 truth table (w_p0_*), phase select (w_cmd_phase),
+//   phase pack (w_dfi_*): always_comb -> Combinational.
+//   LPDDR3 CA word: always_comb, never selected -> Optional Combinational.
+//   dfi_*_o, cmd_ready_o: flops (:414-434) -> Registered.
+digraph gabbro_cmd_formatter {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>gabbro DDR3 command formatter (mc_xddr3_dfi_cmd_formatter, on dfi_clk; DFI 1:4), Genesys2 board build: one operation in, one registered four-phase DFI command out</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    mt  [label="memtype_i\nconstant DDR3\nin gabbro_core", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    op  [label="Operation in (comb from the command path)\ncmd_valid, op, rank, bank, row, col", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    ph  [label="Phases in (comb)\nrd_phase_i, wr_phase_i\nu_fmt: the column's phase on both\nu_fmt_row2: 0 on both", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; mt; op; ph; }
+    mt -> op -> ph [style=invis];
+
+    lp   [label="LPDDR3 CA word (20 bits)\nnever selected in gabbro:\nmemtype is DDR3", shape=box, style="filled,dashed"];
+    ddr3 [label="DDR3 truth table (one phase)\ncs_n low for the addressed rank; ras_n / cas_n / we_n per op\nACT: bank + row;  RD / WR: bank + col, A10 = 1 for RDA / WRA\nPRE: bank;  PREA: A10 = 1;  REF;  MRS: bank = MR index, address = row field\nZQCL: A10 = 1;  ZQCS: A10 = 0;  ODT always 0;  not valid: deselected", shape=box];
+    psel [label="Phase select\nRD / RDA: rd_phase_i\nWR / WRA: wr_phase_i\nany other op: phase 0", shape=box];
+    { rank=same; lp; ddr3; psel; }
+    lp -> ddr3 -> psel [style=invis];
+
+    pack [label="Phase pack\nthe decoded command on the selected phase,\ndeselected NOP on the other three", shape=box];
+
+    oreg [label="Output registers\ndfi_address, dfi_bank, dfi_cs_n, dfi_ras_n,\ndfi_cas_n, dfi_we_n, dfi_odt; cmd_ready = constant 1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Formatter outputs (flopped):   dfi_address 4 x 15, dfi_bank 4 x 3, cs_n / ras_n / cas_n / we_n 4 x 1, dfi_odt (always 0)   to the command path's rotate and merge",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.5, fontsize=12];
+
+    op -> ddr3 [penwidth=1.8, xlabel="operation"];
+    op -> lp   [style=dashed, xlabel="operation"];
+    op -> psel [xlabel="op"];
+    mt -> lp   [style=invis];
+    ph -> psel [style=dashed, color="#777777", xlabel="read phase,\nwrite phase"];
+    ddr3 -> pack [penwidth=1.8, xlabel="one-phase\ncommand"];
+    psel -> pack [xlabel="target\nphase"];
+    pack -> oreg [penwidth=1.8, xlabel="four-phase word"];
+    oreg -> bar  [penwidth=1.8, xlabel="DDR Command\n(one cycle after\nthe operation)"];
+}

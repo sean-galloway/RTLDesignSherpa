@@ -1,0 +1,60 @@
+// pumice: the row-hit streak cap with batch fairness by AXI id (MC-037), mc_scheduler_plane g_streak_cap
+// (u_sched_plane.g_streak_cap, with g_ff_reg, g_blk_reg, g_brk_reg and u_blk_mask).
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro ->
+// pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed (pumice_core.sv:1172-1173, mc_scheduler_plane.sv:172): HAS_STREAK_CAP 1, REC_LOCK 1,
+// HEAD_EXACT 1 (so u_blk_mask is APPLY 0, a pass-through: the record store applies the mask),
+// NUM_ENTRIES 16, IW 8, STREAK_COL_N 2048, escape 1023 cycles; the record store's FAIR_OLD_AGE 2048 (REC_FAIR_AGE).
+// CSR: SCHED_FAIR_CFG.streak_en (reset 1), streak_cap (reset 32).
+// Classes (common-ip/rtl/macro/mc_scheduler_plane.sv:1152-1491):
+//   slot vectors, push ids, fire, CSR, the bar                -> Interface
+//   waiting set, trigger, done                                -> Combinational
+//   r_rd_id / r_wr_id, r_ff_*, the streak state, r_bat_*, r_rd_blk / r_wr_blk,
+//   r_blk_live_bank, r_brk                                    -> Registered
+digraph pumice_sched_streak_cap {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, fontname="Helvetica",
+           label=<<B>pumice (board build) streak cap in the scheduler plane (on aclk): after 32 same-row records, the waiting records of other ids become a batch and everything else is blocked</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    push [group=A, label="Push ids (comb, record store)\nrd_push_id_i, wr_push_id_i [8]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    fire [group=B, label="Column fire (comb, pick core)\nrd_issue / wr_commit valid AND ready,\nslot; the slot's MORE flag", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    vec  [group=C, label="Record store slot vectors (flopped)\nvalid [16], pend [16], bank, row [13] by slot,\nold [16] (in the store 2048 cycles),\nslot_x COLOK (read may issue a column)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [group=D, label="CSR (flopped)\nSCHED_FAIR_CFG.streak_en,\nstreak_cap [7:0] (reset 1, 32)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; push; fire; vec; csr; }
+    push -> fire -> vec -> csr [style=invis];
+
+    ids  [group=A, label="Id beside each slot\nr_rd_id, r_wr_id [16] x 8 bits:\nloaded the cycle the slot turns valid,\nfrom the push of the cycle before", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ff   [group=B, label="Registered fire (g_ff_reg)\nr_ff_vld, r_ff_rd, r_ff_slot [3:0],\nr_ff_last (the record's last column)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    st   [group=B, label="Streak state\nr_lbank, r_lrow, r_sid: the streaming bank, row, id\nr_streak [7:0]: records finished on that row in a row\nr_cstreak [11:0]: columns on that row, saturates at 2048\nr_act: a batch is running;  r_esc [9:0]: its length", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    oth  [group=C, label="Waiting set (comb), per slot\nvalid AND id differs from r_sid AND not on\nthe streaming (bank, row); a read also needs COLOK", shape=box];
+    trig [group=C, label="Trigger (comb)\nenabled AND no batch AND a waiter exists AND\n(r_streak >= streak_cap AND an old waiter\nOR r_cstreak reached 2048)", shape=box];
+    done [group=B, label="Done (comb)\ncap disabled, OR r_esc = 1023, OR no batch member\nis left valid (a member firing its last column\nthis cycle counts as gone)", shape=box];
+    bat  [group=C, label="Batch and block mask\nr_bat_rd, r_bat_wr [16]: the waiting set at the trigger,\nthinned as members leave\nr_rd_blk, r_wr_blk [16]: every slot outside the batch;\ncleared by done", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    brk  [group=D, label="Side registers\nr_brk = trigger OR done, one cycle late\nr_blk_live_bank [8]: banks holding\na blocked live record", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; ids; ff; }
+    { rank=same; st; oth; }
+    { rank=same; done; trig; }
+    { rank=same; bat; brk; }
+    bar  [group=C, label="Out of the streak cap (flopped; the trigger strobe is comb from flops): block mask [16] per direction, batch active, block change + its banks to the record store;\nlock break and drain hold [8] (blocked banks OR ins_hold_i) to the pick core. The head records pass through u_blk_mask unchanged (HEAD_EXACT)",
+          shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.6, fontsize=12];
+
+    push -> ids  [xlabel="push id"];
+    fire -> ff   [penwidth=1.8, xlabel="fire, direction,\nslot, last"];
+    vec  -> oth  [xlabel="valid, bank,\nrow, COLOK"];
+    ids  -> oth  [style=dashed, color="#777777", constraint=false, xlabel="slot ids"];
+    ff   -> st   [penwidth=1.8, xlabel="fire one\ncycle late"];
+    st   -> oth  [xlabel="streaming\nbank, row, id"];
+    oth  -> trig [penwidth=1.8, xlabel="waiting set"];
+    st   -> done [xlabel="r_act, r_esc"];
+    csr  -> trig [style=dashed, color="#777777", xlabel="enable,\ncap"];
+    trig -> bat  [penwidth=1.8, xlabel="trigger: load the batch,\nblock the rest"];
+    done -> bat  [xlabel="done:\nclear the mask"];
+    trig -> brk  [style=dashed, color="#777777", xlabel="trigger,\ndone"];
+    bat  -> bar  [penwidth=1.8, xlabel="rd / wr block mask,\nbatch active"];
+    brk  -> bar  [xlabel="lock break,\ndrain hold"];
+}

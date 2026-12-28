@@ -1,0 +1,63 @@
+// Per-bank FIFO store core (mc_bank_fifo_store, u_store inside
+// mc_store_bank_fifo): the write path from the burst push's admission
+// to the write-data stream and the B release. ONE figure for granite and
+// gabbro: NUM_ENTRIES 16, MERGE_EN 0, BANK_CAP_MIXED 6 on both (the Micro
+// Architect, 2026-12-27, shared plane = shared figure). The words per slot
+// (AXI_BEATS_PER_BURST) and the data width follow the build and are in the
+// chapter's per-controller table. This .dot is the source.
+// Classes:
+//   AW hold r_awh_*, drain fetch (r_cm_fbeat, r_rd_q, r_if_*, r_credits): flops -> Registered.
+//   slot table, fill-order FIFO r_fo, r_mem / r_strb, u_wr_drain_q, skid r_sk_*,
+//   B release queue r_bq_*, bank write queues: entries -> Storage.
+//   The merge search (MERGE_EN 0) folds away and is not drawn.
+digraph store_wr_data_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.6, ranksep=0.75, newrank=true, fontname="Helvetica",
+           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, write path (16 slots, combining tied off): admission, write beats, commit and drain, B release, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    wd   [label="W beats from the axi4-plane (comb)\nwd_data, wd_strb, wd_last\nwhole DRAM bursts, padded by its write padder", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    aw   [label="Burst push from the write record expander\none per DRAM burst: bank, row, col, id, last\n(flopped: r_w_* in mc_store_bank_fifo)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    cmt  [label="Write commit from the scheduler (comb)\nwr_commit_valid, wr_commit_slot", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=C];
+    bout [label="B to the axi4-plane (B queue flops)\nwr_done_valid, wr_done_id", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    { rank=same; wd; aw; bout; cmt; }
+    wd -> aw [style=invis]; aw -> bout [style=invis]; bout -> cmt [style=invis];
+
+    awh  [label="AW hold r_awh_* (one entry)\nadmits when: a write slot is free, the bank queue has room,\nthe mixed cap allows, the B release queue is not full\naw_push_ready = empty or leaving this cycle", peripheries=2, fillcolor="#D6E4F0", group=A];
+
+    fo   [label="Fill-order FIFO r_fo\n16 slot numbers, in AW order\nhead = the slot the next W beat fills\nwd_ready = not empty", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    slot [label="Write slot table, 16 slots\ntags, no reset: bank, row, col, id, last, B position\nreset flops: valid, fdone (last beat landed), beat count\nfreed at the slot's last fetch", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    wq   [label="Bank write queues (8)\ngaxi_age_fifo_sync\npush at admission; the commit pops the\nqueue whose head is the committed slot\n(the pool-age figure)", shape=cylinder, fillcolor="#E8DFF5", group=Q];
+    { rank=same; fo; slot; wq; }
+    fo -> slot [style=invis]; slot -> wq [style=invis];
+
+    mem  [label="Write-beat RAM r_mem, strobes r_strb\none word per (slot, beat), block RAM\nwrite at {fill slot, beat count}", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    dq   [label="Drain queue: gaxi_fifo_sync - u_wr_drain_q\n16 slot numbers, in commit order\ncommit ready = FIFO ready AND\nregistered room flag r_dq_room", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    bq   [label="B release queue r_bq_*, 64 entries\nid (from the AW hold) and a done bit\none entry per AW, taken at the\nadmission of its last DRAM burst\npops from the head only: B in AW order", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; mem; bq; dq; }
+    mem -> bq [style=invis]; bq -> dq [style=invis];
+
+    fetch [label="Drain fetch (r_cm_fbeat, r_rd_q, r_if_*, credits r_credits)\nreads r_mem at {drain-queue head slot, fetch beat}, one beat ahead of the output\nfetches while the skid has room; frees the slot and pops the drain queue at the last fetch", peripheries=2, fillcolor="#D6E4F0", group=D];
+    skid  [label="2-deep skid r_sk_*\ndata, strobes, burst-last, AW-last, B position", shape=cylinder, fillcolor="#E8DFF5", group=D];
+
+    bar  [label="Store edge: write-data stream to the DFI plane, wr_cm_rd_valid / data / strb / last (out of the skid flops), one beat per cycle across slot boundaries",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=20, height=0.5, fontsize=11];
+
+    aw   -> awh  [penwidth=1.8, xlabel="burst descriptor"];
+    awh  -> slot [penwidth=1.8, xlabel="admit: tags into the\nlowest free slot"];
+    awh  -> fo   [headlabel="admitted\nslot", labeldistance=5, labelangle=-25];
+    awh  -> wq   [xlabel="queue entry\n{age, same-row bit, slot}"];
+    awh  -> bq   [headlabel="id, when\nAW-last", labeldistance=7, labelangle=-45];
+    wd   -> mem  [penwidth=1.8, xlabel="W beat:\ndata, strobes"];
+    fo   -> mem  [xlabel="fill slot"];
+    cmt  -> dq   [xlabel="committed slot"];
+    mem  -> fetch [penwidth=1.8, xlabel="beat"];
+    dq   -> fetch [xlabel="head slot"];
+    slot -> fetch [style=dashed, color="#777777", xlabel="last, B position"];
+    fetch -> skid [penwidth=1.8, xlabel="beat + tags"];
+    skid -> bar  [penwidth=1.8, xlabel="Write to DDR (data)"];
+    skid -> bq   [style=dashed, color="#777777", constraint=false, xlabel="AW-last beat\ndrained: mark done"];
+    bq   -> bout [color="#1A7A1A", constraint=false, xlabel="B id, head done"];
+}

@@ -313,6 +313,44 @@ async def cocotb_test_pumice_top_bank_cnt(dut):
                   "on" if store else "off")
 
 
+def _fld(reg, name, val):
+    hi, lo = (int(x) for x in reg[name]["offset"].split(":"))
+    assert 0 <= val < (1 << (hi - lo + 1)), f"{name} = {val} does not fit [{hi}:{lo}]"
+    return val << lo
+
+
+@cocotb.test(timeout_time=30, timeout_unit="ms")
+async def cocotb_test_pumice_top_rtw_floor(dut):
+    """The tRTW floor (t_rddata_en + read-enable cycles - t_phy_wrlat) clamps
+    at 0 and at 255: a write latency above the read window must leave the
+    programmed tRTW in force, not wrap the floor to a value near 255."""
+    await _setup(dut)
+    rmap = _regmap()
+    phy, rtw = rmap["PHY_TIMING"], rmap["TIMINGS_RTP_RTW"]
+    rd_en_cyc = (BL + DFI_RATE - 1) // DFI_RATE
+    cells = [  # (t_rddata_en, t_phy_wrlat, tRTW)
+        (6, 1, 6), (6, 1, 20), (2, 20, 6), (0, 255, 9), (255, 0, 6), (2, 2 + rd_en_cyc, 5)]
+    for rden, wrlat, trtw in cells:
+        await _csr_wr(dut, int(phy["address"], 16),
+                      _fld(phy, "t_rddata_en", rden) | _fld(phy, "t_phy_wrlat", wrlat))
+        old = await _csr_rd(dut, int(rtw["address"], 16))
+        hi, lo = (int(x) for x in rtw["tRTW"]["offset"].split(":"))
+        mask = ((1 << (hi - lo + 1)) - 1) << lo
+        await _csr_wr(dut, int(rtw["address"], 16), (old & ~mask) | _fld(rtw, "tRTW", trtw))
+        for _ in range(4):
+            await RisingEdge(dut.aclk)
+        floor = min(255, max(0, rden + rd_en_cyc - wrlat))
+        want = max(trtw, floor)
+        got = int(dut.u_top.w_t_rtw_eff.value)
+        assert got == want, (f"t_rddata_en {rden}, t_phy_wrlat {wrlat}, tRTW {trtw}: "
+                             f"effective tRTW {got}, expected {want} (floor {floor})")
+    dut._log.info(f"PASS: tRTW floor clamps over {len(cells)} cells")
+
+
+def test_pumice_top_rtw_floor(request):
+    _run_csr(request, "cocotb_test_pumice_top_rtw_floor", {}, "")
+
+
 # memory-controllers MC-043: the store-off cell (HEAD_REC_STORE 0) retired with
 # the per-entry store; pumice_core refuses it at elaboration
 @pytest.mark.parametrize("store", [1])

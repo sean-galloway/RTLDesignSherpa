@@ -1,0 +1,19 @@
+// andesite_wrlvl_ifc. andesite MAS. This .dot is the source.
+// Classes (andesite_wrlvl_ifc.sv): r_state (:69-186) -> FSM; counters inside; output flops (:203-232) -> Registered.
+digraph andesite_wrlvl_ifc {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.2, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_wrlvl_ifc: the write-leveling handshake state machine, its window counters and the DFI pins it drives (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    in   [label="Inputs\nwrlvl_en_i (MR1[7] image), strobe_i (host pulse), cs_sel_i,\nt_wldqsen_i, t_wlmrd_i, t_wlmrd_max_i, t_wlo_i;\nsynchronized PHY ack and prime DQ", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    fsm  [label="Leveling state machine - r_state\nWL_OFF, WL_DQSEN (tWLDQSEN), WL_MRD (tWLMRD),\nWL_READY (waits for strobe_i), WL_WAIT_WLO (tWLO, then\nsamples the prime DQ), WL_TIMEOUT (until the enable drops)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    cnt  [label="Counters and result\nr_cnt, r_since_mrd,\nr_attempts, r_flips, r_result", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; fsm; cnt; }
+    outf [label="Output flops\nrequest and mode select per chip select (low while enabled),\nstrobe (one cycle in WL_READY), result, counters, state", peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar  [label="To the pin synchronizers: request, write-leveling mode select, strobe. Result and counters are open in andesite_core", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=12, group=C];
+    in -> fsm [xlabel="enable, strobe,   \nwaits, ack   "];
+    fsm -> cnt [dir=both, style=dashed, color="#777777", constraint=false, xlabel="load\nexpired"];
+    fsm -> outf [penwidth=1.8, xlabel="state   "];
+    outf -> bar [penwidth=1.8, xlabel="request, mode, strobe   "];
+}

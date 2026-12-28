@@ -1,0 +1,34 @@
+// Perf-efficient class HAS, chapter "DDR3 and LPDDR3: gabbro". From
+// gabbro_core.sv: u_init :1028, u_mode_reg :1064, u_refresh :1105 (outside
+// the scheduler plane), u_sched_plane :1177, u_train_plane :1364,
+// u_dfi_plane :1451, static ODT :1517-1533.
+digraph ddr3 {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro (DDR3): the technology blocks placed around the class core</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    init [label="Init sequencer + mode registers\nmc_xddr3_init_sequencer,\nmc_xddr3_mode_register\nreset, CKE, MR2 / MR3 / MR1 / MR0, ZQCL", shape=box, style="filled,diagonals", fillcolor="#FCE4D6", group=L];
+    core [label="Class core\naxi4-plane, per-bank FIFO storage-plane\n(flopped head records)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    ref  [label="Refresh controller\nmc_xddr3_refresh_ctrl\noutside the scheduler plane;\npostpone / pull-in optional", shape=box, style="filled,diagonals", fillcolor="#FCE4D6", group=R1];
+    trn  [label="Training plane\nmc_xddr3_training_plane\nperiodic ZQCS,\nwrite-leveling interface", shape=box, style="filled,diagonals", fillcolor="#FCE4D6", group=R2];
+    { rank=same; init; core; ref; trn; }
+
+    sch  [label="Scheduler plane\nBANK_PICK, no refresh controller inside;\nquiesces for a re-init", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=17, height=1.1, group=C];
+
+    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane\n1:4 gear, burst 8,\nwrite-data offset stage", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    odt  [label="Static ODT stage\nODT held from a CSR field\nonce init is done", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    { rank=same; dfi; odt; }
+
+    bar [label="DFI 3.1 pin bus to the PHY (flopped); the write-leveling pins are not connected on the board rig", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    core -> sch [penwidth=1.8, xlabel="head records"];
+    init -> sch [xlabel="INIT commands,\ninit done"];
+    ref -> sch [xlabel="REF request"];
+    trn -> sch [xlabel="ZQCS / leveling\nrequests"];
+    sch -> dfi [penwidth=1.8, xlabel="one command per cycle\n+ row lane"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 3.1"];
+    odt -> bar [xlabel="ODT"];
+}

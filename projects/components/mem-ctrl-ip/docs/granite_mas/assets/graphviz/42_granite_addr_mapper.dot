@@ -1,0 +1,28 @@
+// mc_addr_mapper as granite builds it (two instances: u_wr_intake.g_map.u_addr_mapper, u_rd_intake.g_map.u_addr_mapper).
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controller: granite only. Per-controller because BYTE_OFFSET_WIDTH = clog2(DRAM_DEVICE_WIDTH / 8) = 1 and
+// ROW_WIDTH = 13 here, so the bit positions differ from the other controller. COL_WIDTH 10, 8 banks, 1 rank.
+// row = w_word >> 13 = addr[26:14] for every bank_lsb.
+// Classes from the RTL (mc_addr_mapper.sv): the whole module is assign / always_comb -> Combinational;
+// addr_i -> Interface (comb crossing); CSR fields -> Interface (register outputs).
+digraph granite_addr_mapper {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_addr_mapper on the granite board SKU (Nexys A7, granite_char_top; g_map.u_addr_mapper in each intake):<BR/>combinational, byte offset 1 bit, row 13 bits<BR/>(granite_core defaults, not the board: byte offset 3 bits, row 14 bits = addr[29:16])</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    ain [label="addr_i (32 bits)\nfrom the intake, bits [2:0] already zeroed", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    cfg [label="ADDR_MAP CSR fields\nbank_lsb_i, hash_en_i, hash_seed_i\n(quasi-static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; ain; cfg; }
+    word [label="Drop the byte offset (comb)\nw_word = addr[31:1]\n(one word = one 16-bit device beat)", shape=box, group=A];
+    split [label="Field split at bank_lsb (comb)\nlow to high: col_lo [bank_lsb] | bank [3] |\ncol_hi [10 - bank_lsb] | row [13] | rank\none-hot select over 11 positions (clamped)", shape=box, group=A];
+    hash [label="Bank hash (comb)\nbank[i] ^ row[i] ^ row[mid] ^ seed[i]\nwhen hash_en_i, else bank as split", shape=box, group=A];
+        bar [label="mc_addr_mapper outputs (comb): rank_o (0: one rank), bank_o [3], row_o [13] = addr[26:14], col_o [10]", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+    ain -> word [xlabel="addr"];
+    word -> split [xlabel="w_word (31 bits)"];
+    cfg -> split [style=dashed, color="#777777", xlabel="bank_lsb_i\n(0..10)"];
+    split -> hash [xlabel="bank, row"];
+    cfg -> hash [style=dashed, color="#777777", constraint=false, xlabel="hash_en_i,\nhash_seed_i"];
+    hash -> bar [xlabel="bank (hashed or plain);\nrow, col, rank pass from the split"];
+}

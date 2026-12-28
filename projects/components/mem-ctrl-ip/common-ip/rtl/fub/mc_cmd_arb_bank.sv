@@ -720,6 +720,12 @@ module mc_cmd_arb_bank
             end
         wire _unused_slot_x = &{1'b0, rd_slot_x_i, wr_slot_x_i};
     end else if (GATED_ROW) begin : g_gated_row
+        // the speculation reads the candidate record as the entry after the
+        // winner; on a lagged store that record is still the entry just fired
+        // and the column fired twice (MC-051 tag-bound store, 2026-12-24)
+        if (!EXACT_REC) begin : g_bad_gated_row
+            $error("mc_cmd_arb_bank: GATED_ROW needs EXACT_REC (a post-edge record store)");
+        end
         assign w_cmore  = '0;
         assign w_cmore2 = '0;
         always_comb

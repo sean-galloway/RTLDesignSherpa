@@ -1,0 +1,69 @@
+// pumice: mc_perf_counters (g_perf.u_perf), part 1 of 2: the command counters,
+// the cycle counter and the AXI read-port counters, with the snap and the
+// shadows. (Part 2, 84_pumice_perf_row_outcome.dot, is the row-outcome pipeline.)
+// pumice ONLY: R_PER_ID 1 (g_mid_per_id: one mid-burst bit per AXI id, 256 bits
+// at AXI_ID_WIDTH 8, indexed by rid_i). Assumes PUMICE_PERF_CNT 1, NUM_BANKS 8
+// (increment width INCW 4), CNT_W 32, WIDE_W 48, OCC_W 16, DUAL_ISSUE 1 at the
+// core (the row lane's ACT / PRE reach cmd2_act_i / cmd2_pre_i).
+// Classes:
+//   command accept, AXI read port, snap_i, perf_stat_o (bar) -> Interface.
+//   command decode, handshake decode: always_comb / assign -> Combinational.
+//   live counters, occupancy states, r_mid, r_cycles, shadows: flops -> Registered.
+//   No FSM, no storage array, no pick.
+// Layout copied from shared_mas/assets/graphviz/perf_counters_cmd_axi.dot.
+digraph pumice_perf_cmd_axi {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice mc_perf_counters, part 1: command, cycle and read-port counters; one snap pulse loads the shadows and restarts the live counters (clock aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs ------------------------------------------------------------
+    in_cmd [label="DFI command accept (comb)\ncmd_fire_i, cmd_op_i, cmd_ap_i,\nrow lane: cmd2_act_i, cmd2_pre_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    in_snap [label="snap_i (flopped): PERF_CTRL.snap, a one-cycle pulse\nrestart = live counter takes 0 + this cycle's increment\nload = shadow takes the live value", width=4.6, shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    in_axi [label="Core AXI read port (comb)\narvalid_i / arready_i,\nrvalid_i / rready_i, rid_i, rlast_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; in_cmd; in_axi; }
+    in_cmd -> in_axi [style=invis];
+
+    // ---- left column: commands ----------------------------------------------
+    dec [label="Command decode\nRD = RD or RDA; WR = WR or WRA\nRDA / WRA = the op, or the AP bit\nACT = main ACT + row-lane ACT (0 to 2)\nPRE = PRE, PREA, RDA, WRA + row-lane PRE (0 to 2)", shape=box, group=L];
+    live_cmd [label="Live command counters\nr_rd, r_rda, r_wr, r_wra, r_act, r_pre\n32-bit, saturating at all ones\nnext = (snap ? 0 : self) + this cycle's increment", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+
+    // ---- center column: cycles ----------------------------------------------
+    cyc [label="Live cycle counter\nr_cycles, 48-bit, saturating\n+1 every cycle", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    // ---- right column: AXI read ----------------------------------------------
+    hs [label="Handshake decode\nAR handshake; AR stall = arvalid AND NOT arready\nR beat; first R beat = R beat AND NOT r_mid[rid];\nlast R beat = R beat AND rlast", shape=box, group=R];
+    occ [label="Occupancy states (not touched by a snap)\nr_rd_out: +1 AR handshake, -1 last R beat\nr_nofirst: +1 AR handshake, -1 first R beat\n(16-bit each); r_mid: 256 mid-burst bits, one per\nAXI id: an R beat writes NOT rlast to its id's bit", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    live_axi [label="Live read-port counters\nr_ar_stall, r_lat_cnt: 32-bit, +1 per event\nr_occ_sum += r_rd_out; r_lat_sum += r_nofirst (48-bit)\nr_occ_max = max(r_rd_out) (16-bit)\nall saturating; a snap restarts them", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+
+    { rank=same; dec; hs; }
+    { rank=same; in_snap; occ; }
+    { rank=same; live_cmd; cyc; live_axi; }
+    live_cmd -> cyc [style=invis];
+    cyc -> live_axi [style=invis];
+
+    shadow [label="Shadow registers: load only in the snap cycle, hold otherwise\ncmd_rd_o, cmd_rda_o, cmd_wr_o, cmd_wra_o, cmd_act_o, cmd_pre_o, cycles_o,\nar_stall_o, rd_lat_cnt_o, rdq_occ_sum_o, rd_lat_sum_o, rdq_occ_max_o", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C, width=15.5];
+
+    bar [label="perf_stat_o to the PERF_* registers: 12 of the 15 mc_perf_stat_t fields (flopped; the 3 row-outcome fields are part 2)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12, group=C];
+
+    // ---- flows ---------------------------------------------------------------
+    in_cmd -> dec [penwidth=1.8, xlabel="   accepted command   \n   + row lane   "];
+    dec -> live_cmd [penwidth=1.8, xlabel="   6 increments   \n   (0, 1 or 2 each)   "];
+    in_axi -> hs [penwidth=1.8, xlabel="   AR and R   \n   handshakes   "];
+    hs -> occ [xlabel="   AR handshake,   \n   first and last   \n   R beat   "];
+    occ -> live_axi [penwidth=1.8, xlabel="   r_rd_out,   \n   r_nofirst   "];
+    hs -> live_axi [xlabel="   AR stall,   \n   AR handshake   "];
+    live_cmd -> shadow [penwidth=1.8, xlabel="   6 live counts   "];
+    cyc -> shadow [xlabel="   r_cycles   "];
+    live_axi -> shadow [penwidth=1.8, xlabel="   5 live counts   "];
+    shadow -> bar [penwidth=1.8, xlabel="   12 shadows   "];
+
+    // ---- snap sideband --------------------------------------------------------
+    in_snap -> cyc [style=dashed, color="#777777", xlabel="   restart   "];
+    in_snap -> live_cmd [style=dashed, color="#777777", xlabel="   restart   "];
+    in_snap -> live_axi [style=dashed, color="#777777", xlabel="   restart   "];
+    in_snap -> shadow [style=dashed, color="#777777", xlabel="   load   "];
+}

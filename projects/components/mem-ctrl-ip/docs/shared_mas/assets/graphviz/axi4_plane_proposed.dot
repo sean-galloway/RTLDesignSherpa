@@ -1,0 +1,44 @@
+// PROPOSED (2026-12-27): the single axi4-plane for every memory controller.
+// Built from pumice's record intakes and return (mc_rec_wr_intake,
+// mc_rec_rd_intake, mc_rec_page_split, mc_rec_rd_return) plus the ring and
+// the narrow pack of today's mc_axi4_plane. Classes from that RTL.
+digraph axi4_plane_proposed {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, compound=true, fontname="Helvetica"];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    w   [label="AXI W",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    aw  [label="AXI AW", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    ar  [label="AXI AR", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    b   [label="AXI B",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    r   [label="AXI R",  shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; w; aw; ar; b; r; }
+    w -> aw -> ar -> b -> r [style=invis];
+
+    narrow [label="Narrow pack\n(NARROW_EN)\noptional", shape=box, style="filled,dashed", fillcolor="white"];
+
+    wr_intake [label="Write intake\nskids, address map,\npage split, error B", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rd_intake [label="Read intake\nskids, address map,\npage split, error R", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ret       [label="Read return\nRD_RETURN_RING = 1: ring, AR order\nRD_RETURN_RING = 0: FIFO, issue order", shape=cylinder, fillcolor="#E8DFF5"];
+
+    bar [label="axi4-plane boundary: the record interface, the same for every storage-plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2,
+         width=16.5, height=0.5, fontsize=12];
+
+    w  -> wr_intake [xlabel="W beats\n{wdata, wstrb}"];
+    aw -> narrow    [xlabel="AW"];
+    ar -> narrow    [xlabel="AR"];
+    narrow -> wr_intake [xlabel="AW at\nfull width"];
+    narrow -> rd_intake [xlabel="AR at\nfull width"];
+
+    wr_intake -> bar [xlabel="write record\n{bank, row, col, id,\nleft, skip, keep, last}"];
+    wr_intake -> bar [xlabel="write data\n{data, strb}", color="#1F4E9E"];
+    rd_intake -> bar [xlabel="read record\n{bank, row, col, id,\nleft, skip, keep, rlast}"];
+
+    b -> wr_intake [dir=back, style=dashed, color="#777777", xlabel="B\n{bid, bresp}"];
+    wr_intake -> bar [dir=back, style=dashed, color="#777777", xlabel="write done\n{id}, one per AW"];
+
+    r -> ret   [dir=back, color="#1A7A1A", xlabel="R\n{rid, rdata,\nrlast, rresp}"];
+    ret -> bar [dir=back, color="#1A7A1A", xlabel="read issue {id, window,\nticket if ring}\nDFI read data"];
+}

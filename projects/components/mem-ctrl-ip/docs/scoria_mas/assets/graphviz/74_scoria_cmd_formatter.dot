@@ -1,0 +1,43 @@
+// scoria: mc_xddr3_dfi_cmd_formatter as u_cmd builds it (g_sub[0].u_fmt and
+// g_row2.u_fmt_row2). Truth table mc_xddr3_dfi_cmd_formatter.sv:128-253, CA
+// word :262-353, phase select :371-378, phase pack :380-409 (LPDDR3 branch
+// :390-397), output flops :414-434. memtype is a runtime CSR in scoria
+// (scoria_top.sv:419). This .dot is the source of the figure.
+digraph scoria_cmd_formatter {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>scoria command formatter (mc_xddr3_dfi_cmd_formatter, on dfi_clk; drawn for 4 phases): one operation in, one registered DFI command word out; DDR3 or LPDDR3 by memtype</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    mt  [label="memtype_i\nCSR PHY_TIMING.memtype\n(quasi-static, aclk)\n0 = DDR3, 1 = LPDDR3", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    op  [label="Operation in (comb from the command path)\ncmd_valid, op, rank, bank, row, col", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    ph  [label="Phases in (comb)\nrd_phase_i, wr_phase_i\nu_fmt: the column's phase on both\nu_fmt_row2: 0 on both", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; mt; op; ph; }
+    mt -> op -> ph [style=invis];
+
+    lp   [label="LPDDR3 CA word (20 bits)\nCA0..9 rising, CA0..9 falling\nACT, RD / WR, PRE, PREA, REF,\nREFpb, MRW; others NOP", shape=box];
+    ddr3 [label="DDR3 truth table (one phase)\ncs_n low for the addressed rank; ras_n / cas_n / we_n per op\nACT: bank + row;  RD / WR: bank + col, A10 = 1 for RDA / WRA\nPRE: bank;  PREA: A10 = 1;  REF;  MRS: bank = MR index, address = row field\nZQCL: A10 = 1;  ZQCS: A10 = 0;  ODT always 0;  not valid: deselected\nall outputs idle unless memtype = DDR3", shape=box];
+    psel [label="Phase select\nRD / RDA: rd_phase_i\nWR / WRA: wr_phase_i\nany other op: phase 0", shape=box];
+    { rank=same; lp; ddr3; psel; }
+    lp -> ddr3 -> psel [style=invis];
+
+    pack [label="Phase pack\nDDR3: the decoded command on the selected phase,\ndeselected NOP on the other three\nLPDDR3: the CA word on address[19:0], CS on phase 0", shape=box];
+
+    oreg [label="Output registers\ndfi_address, dfi_bank, dfi_cs_n, dfi_ras_n,\ndfi_cas_n, dfi_we_n, dfi_odt; cmd_ready = constant 1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Formatter outputs (flopped):   dfi_address 4 x 15, dfi_bank 4 x 3, cs_n / ras_n / cas_n / we_n 4 x 1, dfi_odt (always 0)   to the command path's rotate and merge",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.5, fontsize=12];
+
+    op -> ddr3 [penwidth=1.8, xlabel="operation"];
+    op -> lp   [xlabel="operation"];
+    lp -> pack [xlabel="CA word"];
+    op -> psel [xlabel="op"];
+    mt -> lp   [style=dashed, color="#777777", xlabel="memtype"];
+    ph -> psel [style=dashed, color="#777777", xlabel="read phase,\nwrite phase"];
+    ddr3 -> pack [penwidth=1.8, xlabel="one-phase\ncommand"];
+    psel -> pack [xlabel="target\nphase"];
+    pack -> oreg [penwidth=1.8, xlabel="four-phase word"];
+    oreg -> bar  [penwidth=1.8, xlabel="DDR Command\n(one cycle after\nthe operation)"];
+}

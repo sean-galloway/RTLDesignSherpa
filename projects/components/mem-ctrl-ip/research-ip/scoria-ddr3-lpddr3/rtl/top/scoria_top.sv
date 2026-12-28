@@ -67,8 +67,8 @@ module scoria_top
     parameter int DFI_CMD_FIFO_DEPTH = 32,
     parameter int DFI_WD_FIFO_DEPTH  = 32,
     parameter int DFI_RD_FIFO_DEPTH  = 4,
-    parameter bit HAS_SNARF      = 1'b1,
-    parameter bit NARROW_EN      = 1'b1,
+    parameter bit HAS_SNARF      = 1'b0,     // must be 0 (scoria_core: not built on the single axi4-plane, MC-060)
+    parameter bit NARROW_EN      = 1'b0,     // must be 0 (scoria_core: no narrow pack with the return FIFO, MC-060)
     parameter bit WR_MERGE_EN    = 1'b0,
     parameter bit RD_MERGE_EN    = 1'b0,
     parameter bit DFI_CDC_EN     = 1'b1,

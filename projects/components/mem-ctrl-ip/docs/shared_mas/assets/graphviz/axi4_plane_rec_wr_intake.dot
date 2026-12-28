@@ -1,0 +1,54 @@
+// mc_rec_wr_intake inside mc_axi4_plane (u_wr_intake). ONE figure for every book that includes the shared
+// axi4-plane chapter. Derived from pumice_mas/assets/graphviz/43_pumice_rec_wr_intake.dot; the store-side labels
+// changed with the 2026-12-27 refactor (records to any storage-plane, W beats to the write padder).
+// This .dot is the source. Depths: SKID_DEPTH_AW 2, SKID_DEPTH_B 2, WINFO_DEPTH 4 are the intake's defaults
+// (the plane passes none of them); SKID_DEPTH_W is the plane's parameter.
+// Classes from the RTL (mc_rec_wr_intake.sv, axi4_slave_wr.sv):
+//   gaxi_skid_buffer x3, gaxi_fifo_sync u_winfo_fifo -> Storage.
+//   chunk select, mc_rec_page_split + mc_addr_mapper, B source mux -> Combinational
+//     (the B mux is not a pick: the error B waits for r_out == 0, so no done can be valid with it).
+//   r_rm_* remainder latch, r_wcnt, r_out / r_err_pushed / r_err_wdone -> Registered.
+digraph axi4_plane_rec_wr_intake {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.05, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rec_wr_intake (u_wr_intake): a whole AW becomes one record per page chunk, W beats pass through unpadded, one B per AW, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    aw [label="h_axi_aw*\nwhole host AW from the host edge\n(comb when no optional block is built)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    w  [label="h_axi_w*\nhost W beats, full width (comb)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    bo [label="h_axi_b* towards the host\n(flopped: B skid)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    { rank=same; aw; w; bo; }
+    aw -> w -> bo [style=invis];
+    awsk -> wsk -> bsk [style=invis];
+    awsk [label="AW skid\nu_slave_wr (axi4_slave_wr)\ngaxi_skid_buffer - i_aw_channel, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    wsk [label="W skid\nu_slave_wr\ngaxi_skid_buffer - i_w_channel,\ndepth SKID_DEPTH_W", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    bsk [label="B skid\nu_slave_wr\ngaxi_skid_buffer - i_b_channel, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; awsk; wsk; bsk; }
+    rm [label="Remainder latch\nr_rm_valid, r_rm_addr, r_rm_rem,\nr_rm_id, r_rm_qos: the rest of\nan AW after its first record", peripheries=2, fillcolor="#D6E4F0", group=L];
+    sel [label="Current chunk select (comb)\nskid head (an AW's first record)\nor the remainder latch", group=A];
+    winfo [label="W-info FIFO\ngaxi_fifo_sync - u_winfo_fifo\n{err, len} per AW, depth 4", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    bsrc [label="B source (comb)\nthe store's done, or SLVERR\nfor a FIXED / WRAP AW", group=B];
+    { rank=same; sel; winfo; bsrc; }
+    sel -> winfo [style=invis];
+    split [label="Page split and address map (comb)\nmc_rec_page_split - u_split,\nmc_addr_mapper - g_map.u_addr_mapper", group=A];
+    wg [label="W gate and beat count\nr_wcnt: a good AW's len + 1 beats pass,\nan error AW's are dropped", peripheries=2, fillcolor="#D6E4F0", group=W];
+    err [label="Error and order state\nr_out (AWs owed a B),\nr_err_pushed, r_err_wdone", peripheries=2, fillcolor="#D6E4F0", group=B];
+    { rank=same; rm; split; wg; err; }
+    rm -> split -> wg [style=invis];
+    bar [label="To the plane (comb): rec_valid / ready + rec_o leave as aw_rec_* (held while the padder's window queue is full); wd_* to u_wr_pad; done_* is the store's wr_done_*", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    aw -> awsk [xlabel="   AW {id, addr, len,   \n   burst, qos}   "];
+    awsk -> sel [xlabel="   fub AW (popped when its   \n   first record is pushed)   "];
+    sel -> rm [dir=both, xlabel="   next address,   \n   beats left   \n "];
+    sel -> split [xlabel="   beat-aligned address,   \n   beats left   "];
+    split -> bar [penwidth=1.8, xlabel="   record {bank, row, col, id, qos,   \n   left, skip, keep, first, last}   "];
+    sel -> winfo [style=dashed, color="#777777", constraint=false, minlen=2, xlabel=" \n   push at an AW's   \n   first record   "];
+    w -> wsk [xlabel="   W {data, strb}   "];
+    wsk -> wg [minlen=2, xlabel="   fub W   "];
+    winfo -> wg [style=dashed, color="#777777", xlabel="   head {err, len}   "];
+    wg -> bar [xlabel="   wd_valid / ready   \n   {data, strb}, unpadded   "];
+    bo -> bsk [dir=back, color="#1A7A1A", xlabel="   B {id, resp}   "];
+    bsk -> bsrc [dir=back, color="#1A7A1A", xlabel="   fub B   "];
+    bsrc -> err [dir=back, style=dashed, color="#777777", xlabel="  error B when  \n  W is drained,  \n  r_out == 0  "];
+    bsrc -> bar [dir=back, color="#1A7A1A", minlen=2, xlabel="   done_valid / ready {id}   \n   (OKAY)   "];
+}

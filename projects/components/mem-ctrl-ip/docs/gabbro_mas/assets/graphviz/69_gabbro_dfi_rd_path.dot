@@ -1,0 +1,70 @@
+// This .dot is the source of the figure.
+// Drawn for the Genesys2 BOARD build (DFI_CDC_EN 0, dfi_clk = mc_clk,
+// gabbro_char_macro.sv:681-692): read-return FIFO gaxi_fifo_sync 4 x 259
+// (gabbro_core.sv:134, 1407-1408), the lost-beat pulse a wire
+// (mc_dfi_3p1_plane.sv:435-437), Ocelus not built (HAS_MON 0,
+// gabbro_char_macro.sv:89). The gabbro_core default is in the note.
+// rd_ret_busy_o: the scheduler plane passes it through two flops
+// (mc_scheduler_plane.sv:1061-1070); mc_cmd_arb_bank reads it only under
+// REF_WAIT_RD_RETURN, which gabbro leaves at its default 0
+// (mc_cmd_arb_bank.sv:213, 1735; gabbro_pkg.sv:74-76).
+// gabbro only: the DFI read-data path. u_dfi_plane.u_rd (mc_dfi_rd_aligner),
+// the plane's gear mask, the u_cdc read-return FIFO and the lost-beat pulse.
+// Values checked in the working tree: MAX_OUTSTANDING = RD_RET_DEPTH 32
+// (r_outstanding 6 bits), EN_CYC = RD_EN_CYC_CORE 1 (gabbro_core.sv:171),
+// PIPE = 31 + 1 = 32 (r_age), BL_WORDS = BURST_WORDS 1 (every captured word is
+// a burst's last), DFI word 256 bits, RD_DW 259; read-return FIFO 32 on the
+// crossing build (RD_RET_DEPTH x BURST_WORDS), 4 on the one-clock rig
+// (gabbro_core.sv:1407-1408); HAS_CAL_CAPTURE 0 and HAS_DBI 0 (the MRR window
+// and DBI are not built); g_lost_sync (sync_pulse) only with DFI_CDC_EN 1.
+// Classes:
+//   r_outstanding, r_age, r_credit (+ r_rcnt): flops -> Registered.
+//   enable window, capture decision, gear mask: assigns -> Combinational
+//     (the data passes straight from the pins into the FIFO).
+//   u_rd_fifo: gaxi_fifo_async / gaxi_fifo_sync -> Storage.
+digraph gabbro_dfi_rd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro DFI read-data path u_rd (mc_dfi_rd_aligner), Genesys2 board build (DFI_CDC_EN 0, one clock mc_clk): the enable goes down the left, the data comes back up the right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_fire [label="Read fire (flopped)\nfrom u_cmd: a RD / RDA was\nissued in the last cycle", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    p_stat [label="Status out\nrd_ret_busy to the scheduler plane (unread there),\nrd_beat_lost to Ocelus (not built on the board)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    p_rd   [label="Read data out (mc_clk, FIFO mux read)\nto the axi4-plane's return ring\n{last, resp OKAY, data 256}", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; p_fire; p_stat; p_rd; }
+    p_fire -> p_stat -> p_rd [style=invis];
+
+    outs  [label="Outstanding reads (u_rd)\nr_outstanding (0..32): +1 per admitted fire,\n-1 when a read's last word is captured\nadmit = fire AND count below 32", shape=box, peripheries=2, fillcolor="#D6E4F0", group=E];
+    lost  [label="gabbro_core default (DFI_CDC_EN 1):\l  read-return FIFO gaxi_fifo_async, 32 x 259\l    (push on dfi_clk, pop on aclk)\l  lost-beat pulse through sync_pulse\l    g_lost_sync.u_lost_sync\l", shape=note];
+    rdf   [label="Read-return FIFO\nmc_dfi_cdc - u_cdc.u_rd_fifo\ngaxi_fifo_sync, 4 x 259 bits\nagainst up to 32 reads outstanding", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    { rank=same; outs; rdf; }
+
+    age   [label="Enable delay line (u_rd)\nr_age: 32-bit shift register of admitted fires\nwindow = tap t_rddata_en, 1 cycle wide", shape=box, peripheries=2, fillcolor="#D6E4F0", group=E];
+    cred  [label="Capture credit (u_rd)\nr_credit: +1 per enabled cycle,\n-1 per captured word", shape=box, peripheries=2, fillcolor="#D6E4F0", group=S];
+    cap   [label="Capture (u_rd, no flop)\nword valid = any dfi_rddata_valid AND a credit\nAND a read outstanding; data passes straight through\nlast on every word (1 DFI word per read)\nlost beat = valid AND the FIFO is full", shape=box, group=D];
+    { rank=same; age; cred; cap; }
+    age -> cred [style=invis];
+
+    en    [label="Enable drive (no flop)\nall 4 phases in the window,\nANDed with the gear mask (plane)", shape=box, group=E];
+
+    { rank=same; en; lost; }
+    en -> lost [style=invis];
+
+    bar [label="DDR PHY read pins (dfi_clk = mc_clk): dfi_rddata_en 4 out; dfi_rddata 256 and dfi_rddata_valid 4 in (no backpressure); dfi_rddata_cs_n tied 0",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=18.5, height=0.5, fontsize=12];
+
+    p_fire -> outs [xlabel="read fire"];
+    outs   -> age  [xlabel="admitted\nfire"];
+    age    -> en   [xlabel="window"];
+    en     -> bar  [penwidth=1.8, xlabel="read-data enable (comb)"];
+    age    -> cred [style=invis];
+    en     -> cred [style=dashed, color="#777777", constraint=false, xlabel="enabled\ncycle"];
+    cred   -> cap  [style=dashed, color="#777777", xlabel="credit"];
+    p_stat -> cap  [dir=back, style=dashed, color="#777777", constraint=false, xlabel="lost beat\n(a wire on\nthis build)"];
+    p_stat -> outs [dir=back, style=dashed, color="#777777", constraint=false, xlabel="busy = count != 0\n(comb from the count)"];
+    cap    -> bar  [dir=back, penwidth=1.8, color="#1A7A1A", xlabel="Read from DDR:\ndata + valid"];
+    rdf    -> cap  [dir=back, penwidth=1.8, color="#1A7A1A", xlabel="DFI word + last\n(comb from the pins)"];
+    p_rd   -> rdf  [dir=back, penwidth=1.8, color="#1A7A1A", xlabel="read data\n+ resp + last"];
+}

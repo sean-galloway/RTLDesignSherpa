@@ -411,13 +411,58 @@ async def cocotb_test_rec_ring_full(dut):
     dut._log.info(f"PASS ring_full: {st}")
 
 
+@cocotb.test(timeout_time=10, timeout_unit="ms")
+async def cocotb_test_rec_age_wrap(dut):
+    """The aging flag of a waiting record stays set past the age counter's
+    wrap. AGE_WIDTH is 6 here (wrap every 64 cycles) and age_thresh 1 (16
+    cycles): one record is inserted and never issued, and sch_age_exceed for
+    its slot must rise once and then hold for four wrap periods."""
+    cocotb.start_soon(Clock(dut.aclk, 10, unit="ns").start())
+    dut.aresetn.value = 0
+    for s in ("issue_valid", "issue_slot", "dfi_ret_valid", "dfi_ret_data", "dfi_ret_resp",
+              "dfi_ret_last", "r_ready", "ins_valid", "ins_bank", "ins_row", "ins_col",
+              "ins_id", "ins_qos", "ins_left", "ins_skip", "ins_keep", "ins_rlast"):
+        getattr(dut, s).value = 0
+    dut.age_thresh.value = 1
+    for _ in range(6):
+        await RisingEdge(dut.aclk)
+    dut.aresetn.value = 1
+    await RisingEdge(dut.aclk)
+    dut.ins_valid.value = 1
+    dut.ins_left.value = 1
+    dut.ins_rlast.value = 1
+    slot = None
+    for _ in range(20):
+        await RisingEdge(dut.aclk)
+        if int(dut.ev_ins.value):
+            slot = int(dut.ev_ins_slot.value)
+            break
+    dut.ins_valid.value = 0
+    assert slot is not None, "the record was never inserted"
+    wrap = 1 << len(dut.u_cam.r_age_ctr)
+    assert wrap == 64, f"the cell expects AGE_WIDTH 6, got a wrap of {wrap}"
+    rose_at, dropped_at = None, None
+    for cyc in range(4 * wrap):
+        await RisingEdge(dut.aclk)
+        ex = (int(dut.sch_age_exceed.value) >> slot) & 1
+        if ex and rose_at is None:
+            rose_at = cyc
+        if rose_at is not None and not ex and dropped_at is None:
+            dropped_at = cyc
+    assert rose_at is not None and rose_at <= 24, f"age_exceed rose at {rose_at}, expected by 24"
+    assert dropped_at is None, (
+        f"age_exceed rose at cycle {rose_at} and dropped at cycle {dropped_at}: "
+        f"a waiting record lost its aging flag when the {wrap}-cycle age counter wrapped")
+    dut._log.info(f"PASS age_wrap: slot {slot}, age_exceed from cycle {rose_at}, held {4 * wrap} cycles")
+
+
 # ---------------------------------------------------------------------------
 # pytest wrappers
 # ---------------------------------------------------------------------------
 _RPROFS = ["backtoback", "constrained", "bursty", "stress", "slow"]
 
 
-def _run(request, cell, bpb, extra=None, test_level="gate", iss_reg=0, tot_split=0):
+def _run(request, cell, bpb, extra=None, test_level="gate", iss_reg=0, tot_split=0, age_width=16):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_rec_rd_tb_top"
     verilog_sources, includes = get_sources_from_filelist(
@@ -432,7 +477,8 @@ def _run(request, cell, bpb, extra=None, test_level="gate", iss_reg=0, tot_split
               "COL_WIDTH": c["REC_CW"], "AXI_ID_WIDTH": c["REC_IW"],
               "AXI_DATA_WIDTH": c["REC_DW"], "AXI_BEATS_PER_BURST": c["REC_BPB"],
               "COL_STRIDE": c["REC_STRIDE"], "RD_RET_DEPTH": c["REC_DEPTH"],
-              "ISS_REG": str(iss_reg), "TOT_SPLIT": str(tot_split)}
+              "ISS_REG": str(iss_reg), "TOT_SPLIT": str(tot_split),
+              "AGE_WIDTH": str(age_width)}
     # REG_LEVEL (the Makefile) selects the grid; TEST_LEVEL (per cell) the depth.
     extra_env = {"DUT": dut_name, "COCOTB_LOG_LEVEL": "INFO",
                  "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
@@ -464,6 +510,11 @@ def test_mc_rec_rd_cam_random(request, bpb, rprof, test_level):
 @pytest.mark.parametrize("bpb", [4])
 def test_mc_rec_rd_cam_ring_full(request, bpb):
     _run(request, "ring_full", bpb)
+
+
+@pytest.mark.parametrize("iss_reg", [0, 1])
+def test_mc_rec_rd_cam_age_wrap(request, iss_reg):
+    _run(request, "age_wrap", 4, iss_reg=iss_reg, age_width=6)
 
 
 # memory-controllers MC-048: ISS_REG (the issue applied a cycle late, every

@@ -75,7 +75,8 @@ module mc_training_plane
     input  logic                      cal_valid_i,
 
     // ----- telemetry / status -----------------------------------------------
-    output logic                      cal_busy_o,
+    output logic                      cal_busy_o,     // maintenance owns the bus: ZQ, or the DQ cal and its MRR flight
+    output logic                      dq_cal_busy_o,  // the DQ calibration is running (CAL_STATUS.cal_busy)
     output logic                      cal_done_o,     // sticky
     output logic                      cal_err_o,      // sticky
     output logic [CAL_DATA_WIDTH-1:0] mrr32_data_o,
@@ -97,7 +98,6 @@ module mc_training_plane
     logic [2:0]  w_lp_bank;
     logic [17:0] w_lp_row;
     logic        w_lp_busy, w_lp_quiet, w_lp_done, w_lp_err;
-    wire         _unused_lp_busy = &{1'b0, w_lp_busy};   // cal_quiet_o is the ownership term
     logic        w_lp_expect;
     logic [CAL_DATA_WIDTH-1:0] w_lp_mrr32_data, w_lp_mrr40_data;
     logic        w_lp_mrr32_valid, w_lp_mrr40_valid;
@@ -324,6 +324,7 @@ module mc_training_plane
     // Outputs
     //=========================================================================
     assign cal_busy_o    = zq_busy_o || w_lp_quiet;
+    assign dq_cal_busy_o = w_lp_busy;
     assign cal_done_o    = w_lp_done;
     assign cal_err_o     = w_lp_err;
     assign mrr32_data_o  = w_lp_mrr32_data;

@@ -1,0 +1,58 @@
+// scoria: the opening figure of the scoria MAS (chapter "Overview").
+// This .dot is the source. Controller: scoria only.
+// Classes from the RTL (scoria_core.sv :704-789, :791-893, :983-1045, :1061-1094, :1105-1368,
+//   :1373-1412, :1441-1519, :1529-1571, :1577-1669; scoria_top.sv :241-265, :399-416):
+//   s_axi_*, s_cpuif_*, dfi_*: ports -> Interface.
+//   scoria_csr: register block -> Storage (register file).
+//   mc_axi4_plane: outputs leave through skids / FIFOs -> Registered.
+//   mc_store_cam: record CAMs, write data pool -> Storage.
+//   mc_scheduler_plane (mc_cmd_arb_bank inside): one command per cycle -> pick.
+//   mc_xddr3_init_sequencer: named states -> FSM (drawn with the mode register it loads).
+//   mc_xddr3_refresh_ctrl: counters, registered request -> Registered.
+//   mc_xddr3_training_plane: ZQ interval counter + write-leveling FSM -> FSM.
+//   mc_dfi_3p1_plane and the two DFI-side stages: FIFOs / pin registers -> Registered.
+//   mc_ocelus_plane: HAS_MON = 0 by default -> Optional.
+digraph scoria_top {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>scoria: the CSR block and scoria_core, the four planes on the request path with DDR3 init, refresh and training (aclk; the DFI pins on dfi_clk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    host [label="Host AXI4 slave\ns_axi_* (AW, W, AR in; B, R out)\ndata width = one DFI word\n(flopped at the axi4-plane's skids)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    mon  [label="Ocelus plane (HAS_MON = 1 only)\nmc_ocelus_plane - u_ocelus_plane\nport monitors on s_axi_*, core events,\npackets out on m_axil_mon_*", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; csr; host; mon; }
+    csr -> host -> mon [style=invis, weight=10];
+
+    csr  [label="CSR block (in scoria_top)\nscoria_csr - u_csr, behind s_cpuif_*\ntimings, mode registers, policy knobs out;\ncounters and status back;\nsideband to every plane, not drawn as edges", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING 0, NARROW_EN 0, no aggregation CAM\nintakes (page split into records, address map),\nwrite padder, read return FIFO (issue order)", peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    init [label="DDR3 init and mode register\nmc_xddr3_init_sequencer - u_init\nmc_xddr3_mode_register - u_mode_reg\nowns RESET# and CKE", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n8 records per direction (16 on the board),\none per page chunk; write data pool;\nexact head records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    maint [label="Refresh control\nmc_xddr3_refresh_ctrl - u_refresh\ntREFI countdown, backlog,\npostpone and pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; init; store; maint; }
+    init -> store -> maint [style=invis, weight=10];
+
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK on exact head records, record lock, streak cap,\nadaptive read / write switch, row lane (DUAL_ISSUE),\ntimers, page policy, knob latch, command release", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=8.5, height=1.5, group=C];
+
+    train [label="DDR3 training plane\nmc_xddr3_training_plane - u_train_plane\nZQCS interval, write leveling", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    dfi  [label="DFI 3.1 plane and the DFI-side stages\nmc_dfi_3p1_plane - u_dfi_plane\ncommand path and formatter, write serializer,\nread aligner, optional clock crossing;\nstatic ODT and tphy_wrdata stages in scoria_core", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; dfi; train; }
+    dfi -> train [style=invis, weight=10];
+
+    bar [label="DFI 3.1 pins to the PHY (dfi_clk)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
+
+    host -> axi  [dir=both, penwidth=1.8, xlabel="AW, W, AR down   \nB, R up   "];
+    host -> mon  [style=dashed, color="#777777", constraint=false, xlabel="AXI taps\n \n "];
+    axi  -> store [dir=both, penwidth=1.8, xlabel="records, padded W beats down   \nB release, return entries up   "];
+    init -> sched [xlabel="INIT: MRS x4, ZQCL   \n(until init_done)   "];
+    store -> sched [dir=both, penwidth=1.8, xlabel="      WR, RD head records down\n      commit, issue up\n "];
+    maint -> sched [xlabel="   REF request\n   (grant back)"];
+    sched -> dfi [penwidth=1.8, xlabel="   DDR command\n   + row lane"];
+    train -> sched [constraint=false, xlabel="   ZQCS request\n   (grant back)"];
+    store -> dfi [xlabel="write data      \n(at commit)      \n \n \n \n "];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="command, write data down   \nread data up   "];
+    train -> dfi [constraint=false, style=dashed, color="#777777", xlabel="write-leveling\nhandshake"];
+    dfi -> axi [color="#1A7A1A", constraint=false, xlabel="   read beats\n   (issue order)"];
+}

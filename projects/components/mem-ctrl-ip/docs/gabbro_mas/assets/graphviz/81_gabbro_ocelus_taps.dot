@@ -1,0 +1,69 @@
+// gabbro: where the Ocelus plane's 18 internal-event inputs come from in
+// gabbro_core, and which mc_monlite event code each one raises.
+// gabbro ONLY (the plane itself is shared: shared_mas ocelus_plane_packet_path.dot).
+// gabbro drives 16 of the 18 inputs and ties 2 to 0: ev_cal_err_i (no LPDDR2
+// DQ calibration on DDR3) and ev_init_state_i (the DDR3 init sequencer
+// exports no state). Its refresh backlog comes from u_refresh
+// (mc_xddr3_refresh_ctrl), not from the scheduler plane (dbg_ref_pending_o
+// is left open). HAS_MON 1 assumed (0, the default, prunes every tap).
+// Classes: the source planes are outside the drawn unit -> Interface (comb:
+// each tap is a net the plane already has). The event table is an HTML-table
+// node (a layout, not a block): one row per event code, read from mc_monlite
+// and mc_common_pkg mc_event_e. The bar is the monitor's packet output.
+// This .dot is the source. The two controllers' figures share one layout so
+// they stay comparable; edit both together.
+digraph gabbro_ocelus_taps {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.5, ranksep=1.25, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro: internal-event taps into the Ocelus plane (built only with HAS_MON 1; the Genesys2 board build has HAS_MON 0), by source block, and the event code each raises</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    trn [label="DDR3 training plane (comb)\nmc_xddr3_training_plane -\nu_train_plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    ref [label="DDR3 refresh controller (comb)\nmc_xddr3_refresh_ctrl -\nu_refresh", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    axi [label="axi4-plane and the storage-plane (comb)\nmc_axi4_plane - u_axi_plane\nmc_store_bank_fifo - u_fifo_store", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    dfi [label="DFI plane (comb, in aclk)\nmc_dfi_3p1_plane -\nu_dfi_plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    init [label="DDR3 init sequencer (comb)\nmc_xddr3_init_sequencer -\nu_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    sch [label="Scheduler plane (comb)\nmc_scheduler_plane -\nu_sched_plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    tie [label="Tied to 0 in gabbro_core\n(not built)\nev_cal_err_i, ev_init_state_i", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", color="#777777"];
+    { rank=same; trn; ref; axi; dfi; init; sch; tie; }
+    trn -> ref [style=invis];
+    ref -> axi [style=invis];
+    axi -> dfi [style=invis];
+    dfi -> init [style=invis];
+    init -> sch [style=invis];
+    sch -> tie [style=invis];
+
+    tbl [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+<TR><TD COLSPAN="6" WIDTH="1440"><B>u_ocelus_plane: every event input is registered once (r_ev_*), then mc_monlite u_core_mon raises one event code per row</B></TD></TR>
+<TR><TD><B>code</B></TD><TD><B>event</B></TD><TD><B>packet</B></TD><TD><B>fires on</B></TD><TD><B>plane input</B></TD><TD><B>driven in gabbro_core by</B></TD></TR>
+<TR><TD BGCOLOR="#EEEEEE">0x00</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">CAL_ERR</TD><TD BGCOLOR="#EEEEEE">Error</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">never in gabbro</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">ev_cal_err_i</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">tied to 0: no LPDDR2 DQ calibration on DDR3</TD></TR>
+<TR><TD>0x01</TD><TD ALIGN="LEFT">ZQ_OVERDUE</TD><TD>Error</TD><TD ALIGN="LEFT">rising edge</TD><TD ALIGN="LEFT">ev_zq_overdue_i</TD><TD ALIGN="LEFT">u_train_plane.zq_overdue_o</TD></TR>
+<TR><TD>0x02</TD><TD ALIGN="LEFT">REF_BACKLOG</TD><TD>Error</TD><TD ALIGN="LEFT">backlog reaches 8 (REF_BACKLOG_MAX)</TD><TD ALIGN="LEFT">ev_ref_pending_i [3:0]</TD><TD ALIGN="LEFT">u_refresh.pending_refreshes_o</TD></TR>
+<TR><TD>0x03</TD><TD ALIGN="LEFT">AW_RAGGED</TD><TD>Error</TD><TD ALIGN="LEFT">each cycle high</TD><TD ALIGN="LEFT">ev_aw_ragged_i</TD><TD ALIGN="LEFT">u_axi_plane.dbg_aw_slverr_o:<BR ALIGN="LEFT"/>an AW answered SLVERR (FIXED / WRAP)</TD></TR>
+<TR><TD>0x04</TD><TD ALIGN="LEFT">RD_BEAT_LOST</TD><TD>Error</TD><TD ALIGN="LEFT">each cycle high</TD><TD ALIGN="LEFT">ev_rd_beat_lost_i</TD><TD ALIGN="LEFT">u_dfi_plane.rd_beat_lost_o</TD></TR>
+<TR><TD>0x05</TD><TD ALIGN="LEFT">RET_ORPHAN</TD><TD>Error</TD><TD ALIGN="LEFT">each cycle high</TD><TD ALIGN="LEFT">ev_ret_orphan_i</TD><TD ALIGN="LEFT">u_axi_plane.dbg_ret_orphan_o</TD></TR>
+<TR><TD>0x06</TD><TD ALIGN="LEFT">DROPPED</TD><TD>Error</TD><TD ALIGN="LEFT">events were lost and nothing else is pending</TD><TD ALIGN="LEFT">(none)</TD><TD ALIGN="LEFT">raised inside mc_monlite, with the count</TD></TR>
+<TR><TD>0x08</TD><TD ALIGN="LEFT">INIT_DONE</TD><TD>Debug</TD><TD ALIGN="LEFT">rising edge</TD><TD ALIGN="LEFT">ev_init_done_i</TD><TD ALIGN="LEFT">u_init.init_done_o (payload reads 0)</TD></TR>
+<TR><TD BGCOLOR="#EEEEEE">0x09</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">INIT_STATE</TD><TD BGCOLOR="#EEEEEE">Debug</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">never in gabbro</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">ev_init_state_i [4:0]</TD><TD BGCOLOR="#EEEEEE" ALIGN="LEFT">tied to 0: the DDR3 init sequencer exports no state</TD></TR>
+<TR><TD>0x0A</TD><TD ALIGN="LEFT">DIR_FLIP</TD><TD>Debug</TD><TD ALIGN="LEFT">each cycle high</TD><TD ALIGN="LEFT">ev_dir_flip_i, ev_dir_i,<BR ALIGN="LEFT"/>ev_dir_cause_i [1:0], ev_dir_batch_i [7:0]</TD><TD ALIGN="LEFT">u_sched_plane.dbg_dir_flip_o, dbg_dir_o,<BR ALIGN="LEFT"/>dbg_dir_cause_o, dbg_dir_batch_o</TD></TR>
+<TR><TD>0x0B</TD><TD ALIGN="LEFT">REFRESH</TD><TD>Debug</TD><TD ALIGN="LEFT">an accepted REF / REFpb</TD><TD ALIGN="LEFT">ev_cmd_accept_i,<BR ALIGN="LEFT"/>ev_cmd_accept_op_i</TD><TD ALIGN="LEFT">u_sched_plane.cmd_accept_o,<BR ALIGN="LEFT"/>cmd_accept_op_o</TD></TR>
+<TR><TD>0x0C</TD><TD ALIGN="LEFT">ZQ</TD><TD>Debug</TD><TD ALIGN="LEFT">an accepted ZQCS / ZQCL</TD><TD ALIGN="LEFT">(the same two inputs)</TD><TD ALIGN="LEFT">(the same two outputs)</TD></TR>
+<TR><TD>0x0D</TD><TD ALIGN="LEFT">PAGE_TO_PRE</TD><TD>Debug</TD><TD ALIGN="LEFT">each cycle high</TD><TD ALIGN="LEFT">ev_accept_to_pre_i</TD><TD ALIGN="LEFT">u_sched_plane.dbg_accept_to_pre_o</TD></TR>
+<TR><TD>0x0E</TD><TD ALIGN="LEFT">STORE_FULL</TD><TD>Debug</TD><TD ALIGN="LEFT">rising edge of either</TD><TD ALIGN="LEFT">ev_store_wr_full_i,<BR ALIGN="LEFT"/>ev_store_rd_full_i</TD><TD ALIGN="LEFT">u_fifo_store.ev_aw_stall_o, ev_ar_stall_o:<BR ALIGN="LEFT"/>a DRAM burst held in a record expander</TD></TR>
+<TR><TD>0x0F</TD><TD ALIGN="LEFT">RING_FULL</TD><TD>Debug</TD><TD ALIGN="LEFT">rising edge</TD><TD ALIGN="LEFT">ev_ring_full_i</TD><TD ALIGN="LEFT">u_axi_plane.ev_ring_full_o<BR ALIGN="LEFT"/>(NOT rd_alloc_ready_o: no free ring entry or window slot)</TD></TR>
+</TABLE>>];
+
+    bar [label="u_core_mon packet output to the arbiter: one CORE-protocol packet per event, agent 0x0012, if MON_CTRL.CORE_EN and MON_CORE_EV.EV_EN[code] are set (flopped: 4-deep output queue)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    trn -> tbl [xlabel="ZQ_OVERDUE"];
+    ref -> tbl [xlabel="REF_BACKLOG"];
+    init -> tbl [xlabel="INIT_DONE"];
+    sch -> tbl [xlabel="DIR_FLIP, REFRESH,\nZQ, PAGE_TO_PRE"];
+    tie -> tbl [style=dashed, color="#777777", xlabel="CAL_ERR,\nINIT_STATE:\nnever fire"];
+    axi -> tbl [xlabel="AW_RAGGED,\nRET_ORPHAN,\nSTORE_FULL,\nRING_FULL"];
+    dfi -> tbl [xlabel="RD_BEAT_LOST"];
+    tbl -> bar [penwidth=1.8, xlabel="CORE packets"];
+}

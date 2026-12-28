@@ -1,0 +1,58 @@
+// Research class HAS, chapter "Arbitration and scheduling": the BANK_PICK pick
+// core, mc_cmd_arb_bank (git ae51a748f) as the record store drives it
+// (EXACT_REC 1, REC_LOCK 1, DUAL_ISSUE 1, HAS_RD_PRIO 1, DIR_ADAPT 1), with the
+// row lane mc_row_lane.
+// Classes from the RTL:
+//   head records, timers, command out -> Interface (plane-internal edges).
+//   DECODE: output is the request register r_req / r_op -> Registered.
+//   ARBITER: rotor + age overlay + direction register, many-to-one -> pick.
+//   winner register r_win -> Registered.
+//   FIRE: live gate, combinational into the command and D inputs -> Combinational.
+//   mc_row_lane: candidates / pick / register / fire; the pick is many-to-one -> pick,
+//     its register -> Registered.
+//   direction register (read priority, adaptive switch) -> Registered.
+digraph bank_pick {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>BANK_PICK: decode, arbitrate, fire, with the row lane beside the main lane (mc_cmd_arb_bank; pair = bank x direction; on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    mnt [label="Init, refresh, ZQ requests\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    rec [label="Head records\nhead, head2, row-hit lane\nper bank and direction (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tim [label="Bank and global timers\nlookahead + live safe bits\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; mnt; rec; tim; }
+    mnt -> rec -> tim [style=invis];
+
+    dir [label="Direction register\nread priority, write cap,\nadaptive switch (dry, stalled,\nstarved, write pressure)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
+    dec [label="DECODE, per pair\nrow hit: COL; open row, miss: PRE; closed: ACT\ngated by the timer lookahead\n(request register)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; dir; dec; }
+    dir -> dec [style=invis];
+
+    arb [label="ARBITER\nrotor + age overlay, record lock,\nrow / column alternation", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=13.0, height=0.9, group=C];
+    lpk [label="Row lane pick (mc_row_lane)\nACT before PRE, age, rotor", shape=invtrapezium, fillcolor="#FFF2CC", width=4.6, height=0.8, group=R];
+    { rank=same; arb; lpk; }
+    arb -> lpk [style=invis];
+
+    win [label="Winner register\n{valid, pair, op class}\nholds on a timer", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    lrg [label="Lane register\n{valid, pair, ACT / PRE}\nholds on a timer", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; win; lrg; }
+
+    fire [label="FIRE (the JEDEC authority)\nlive safe bits, live row image, tCCD, direction turnarounds, refresh blocks;\nthe lane fires only beside a main-lane column, never to the winner's bank", shape=box, width=11, group=C];
+
+    bar [label="Command word to the release line: main lane {op, bank, row, col, ap} + row lane {ACT / PRE, bank, row}; commit / issue back to the store", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12, group=C];
+
+    rec -> dec [xlabel="WR / RD\nhead records"];
+    dec -> arb [xlabel="COL / ACT / PRE\nrequests per pair"];
+    tim -> lpk [style=invis];
+    dec -> lpk [xlabel="row requests with\nno column on their bank"];
+    mnt -> arb [xlabel="INIT / REF / ZQ\n(own the slot when granted)"];
+    dir -> arb [style=dashed, color="#777777", xlabel="column direction\n(RD or WR)"];
+    arb -> win [penwidth=1.8, xlabel="winner pair\n+ op class"];
+    lpk -> lrg [penwidth=1.8, xlabel="lane row\ncommand"];
+    win -> fire [xlabel="main lane\ncandidate"];
+    lrg -> fire [xlabel="lane\ncandidate"];
+    fire -> bar [penwidth=1.8, xlabel="DDR command\n(+ row lane command)"];
+    tim -> dec [style=dashed, color="#777777", xlabel="lookahead safe bits\n(live bits re-read at FIRE)"];
+}

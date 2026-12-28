@@ -1,0 +1,59 @@
+// pumice record stores inside mc_axi4_rec_plane (u_rec_plane): the two record
+// CAMs and the two head-record stages, as the Nexys A7 board build elaborates
+// them (ddr2_char_top -> pumice_top_geared -> pumice_top -> pumice_core).
+// Values assumed: NUM_ENTRIES 16, N_SRAM_SLOTS 16, NUM_BANKS 8, one AXI beat per
+// DRAM burst, CAM_LOOKUP = ROW_HIT, ISS_FROM_BANK 1, HR_ISS_OH 1, RD_ISS_PIPE 0,
+// AGG_DEPTH 0. This .dot is the source.
+// Classes:
+//   record in / W beats / scheduler signals / exits: ports of the drawn unit -> Interface.
+//   u_wr_cam, u_rd_cam: entries live there (record flops, the write-beat RAM) -> Storage.
+//   u_wr_heads, u_rd_heads: every output is a flop (head_o, head2_o, lu_o, cnt_o) -> Registered.
+digraph pumice_rec_stores {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.55, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>pumice record stores (16 records per direction, 8 banks): what is pushed, the records, the head records, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    bout  [label="B to the write intake\n(comb)\ncommit_done_valid,\ncommit_done_id\none per AW, AW order", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=B];
+    wd    [label="W beats from the\nwrite intake\nwd_data, wd_strb\n(flopped: W skid)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    awrec [label="Write record from the plane's\nrecord register (flopped: r_aw_rec)\nmc_rec_wr_t: bank, row, col, id, qos,\nleft, skip, keep, first, last", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    fire  [label="Scheduler fire (comb)\nwrite commit: valid, slot\nread issue: valid, slot\none DRAM burst each", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=C];
+    arrec [label="Read record from the plane's\nrecord register (flopped: r_ar_rec)\nmc_rec_rd_t: bank, row, col, id, qos,\nleft, skip, keep, rlast", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; bout; wd; awrec; fire; arrec; }
+    bout -> wd [style=invis]; wd -> awrec [style=invis]; awrec -> fire [style=invis]; fire -> arrec [style=invis];
+
+    wrcam [label="\nWrite record CAM\nmc_rec_wr_cam - u_wr_cam\n16 records: bank, row, next column,\nbursts left, stream position,\nage stamp, age matrix r_older\nwrite beats: 16 burst slots, block RAM\nB release queue: 32 entries", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    img   [label="From the scheduler plane\n(flops)\nrow image: bank_row_active,\nbank_open_row\nstreak block: blk, blk_act,\nblk_chg\nwinner bank: iss_bank", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    rdcam [label="\nRead record CAM\nmc_rec_rd_cam - u_rd_cam\n16 records: bank, row, next column,\nbursts left, id, beat window,\nage stamp, age matrix r_older\nsame-id gate: r_ahead, r_sm,\nr_sid, r_gsoon", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; wrcam; img; rdcam; }
+    wrcam -> img [style=invis]; img -> rdcam [style=invis];
+
+    wport [label="Out of the write CAM\nwrite data wr_cm_rd_*\n(skid flops)\nslot vectors wr_sch_*,\nwr_slot_x (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    wrh   [label="Write head records\nmc_bank_head_records - u_wr_heads\nper bank: oldest schedulable record,\nthe one behind it, the row-hit\nlane record, a count\nregistered: head_o, head2_o,\nlu_o, cnt_o", peripheries=2, fillcolor="#D6E4F0", group=A];
+    rdh   [label="Read head records\nmc_bank_head_records - u_rd_heads\nper bank: oldest live record,\nthe one behind it, the row-hit\nlane record, a count\nregistered: head_o, head2_o,\nlu_o, cnt_o", peripheries=2, fillcolor="#D6E4F0", group=R];
+    rport [label="Out of the read CAM\nslot vectors rd_sch_*,\nrd_slot_x (flops)\nburst entry iss_id, skip,\nkeep, last (comb)", style="rounded,filled", fillcolor="#E2EFDA", group=X];
+    { rank=same; wport; wrh; rdh; rport; }
+    wport -> wrh [style=invis]; wrh -> rdh [style=invis]; rdh -> rport [style=invis];
+
+    bar   [label="Plane edge: head records, slot vectors, counts to the scheduler plane (flopped) | write data to the DFI plane (flopped) | one entry per read burst to the return FIFO (comb)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=11];
+
+    awrec -> wrcam [penwidth=1.8, xlabel="                                              insert: one record\n                                              per page chunk of an AW"];
+    wd    -> wrcam [taillabel="   W beats,   \n   AW order   ", labeldistance=5, labelangle=55];
+    arrec -> rdcam [penwidth=1.8, xlabel="   insert: one record   \n   per page chunk of an AR   "];
+    fire  -> wrcam [taillabel="   WR commit   \n   (one burst)   ", labeldistance=6, labelangle=-50];
+    fire  -> rdcam [taillabel="   RD issue   \n   (one burst)   ", labeldistance=6, labelangle=50];
+    wrcam -> bout  [color="#1A7A1A", constraint=false, xlabel="   B id   \n "];
+    wrcam -> wrh   [penwidth=1.8, xlabel="   per-slot vectors   \n   events: alloc, ins,   \n   rsync, free   "];
+    rdcam -> rdh   [penwidth=1.8, dir=both, xlabel="   down: per-slot vectors, gate facts,   \n   events ins, step, pop   \n   back: issuing-entry one-hot   "];
+    img   -> wrh   [style=dashed, color="#777777", xlabel="  row image,  \n  block,  \n  winner bank  \n \n "];
+    img   -> rdh   [style=dashed, color="#777777", xlabel=" \n \n \n \n   row image, block,   \n   winner bank   "];
+    wrcam -> wport [xlabel="   write data,   \n   slot vectors   "];
+    rdcam -> rport [headlabel="   slot vectors,   \n   burst entry   ", labeldistance=6, labelangle=-40];
+    wport -> bar   [xlabel="   Write to DDR (data)   \n   WR slot payload   "];
+    wrh   -> bar   [penwidth=1.8, xlabel="   wr_head, wr_head2,   \n   wr_lu, wr_bank_cnt   "];
+    rdh   -> bar   [penwidth=1.8, xlabel="   rd_head, rd_head2,   \n   rd_lu, rd_bank_cnt   "];
+    rport -> bar   [xlabel="   RD slot payload   \n   return entry   "];
+}

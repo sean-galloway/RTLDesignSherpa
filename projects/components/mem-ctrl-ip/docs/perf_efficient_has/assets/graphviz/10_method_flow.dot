@@ -1,0 +1,20 @@
+// render: no-key
+// Perf-efficient class HAS, chapter "Method": the order every change to the
+// class goes through. A process flow, not a block diagram of hardware.
+digraph method {
+    rankdir=LR;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [nodesep=0.6, ranksep=1.1, fontname="Helvetica",
+           label=<<B>The order a change to the class goes through: model, RTL and simulation, board on every affected rig, formal last</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    m [label="1. Model\nprice the idea in the\nRamulator2 model,\nper member"];
+    r [label="2. RTL + simulation\nwrite it, run the suites,\nconfirm the model's\nnumber with an RTL A/B"];
+    b [label="3. Board\nrebuild and run every\naffected rig in one pass;\ntiming must close\nwith margin"];
+    f [label="4. Formal\nonce, after every pending\nupdate is in"];
+    d [label="Not taken\nrecorded with its numbers\nin the tracker"];
+    m -> r [label="model shows\na gain"];
+    r -> b [label="suites pass"];
+    b -> f [label="0 mismatched,\ntiming met"];
+    m -> d [label="no gain", style=dashed, color="#777777"];
+}

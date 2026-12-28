@@ -1988,7 +1988,12 @@ module mc_scheduler_plane
             .cmd_valid_i(cmd_valid_o && cmd_ready_i),
             .cmd_op_i   (cmd_op_o),
             .cmd_rank_i (cmd_rank_o),
-            .cmd_bank_i (cmd_bank_o)
+            .cmd_bank_i (cmd_bank_o),
+            // the row lane's ACT / PRE riding the same word (0 without
+            // DUAL_ISSUE): without it a lane PRE reads as "no PRE"
+            .cmd2_valid_i((cmd_valid_o && cmd_ready_i) && (cmd2_act_o || cmd2_pre_o)),
+            .cmd2_op_i   (cmd2_act_o ? OP_ACT : OP_PRE),
+            .cmd2_bank_i (cmd2_bank_o)
         );
     end endgenerate
 

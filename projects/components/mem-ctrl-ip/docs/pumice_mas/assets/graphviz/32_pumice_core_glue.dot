@@ -1,0 +1,62 @@
+// pumice_core: the core's own glue (pumice MAS, chapter "The Core", section "Glue logic in pumice_core").
+// This .dot is the source. Controller: pumice only. Style base: 32_granite_core_glue.dot
+// (pumice_core has no FIXED_TIMINGS mux; it adds the per-bank count widen, the
+// restart-quiesce counters and the aggregation merge counters, the last two not built).
+// Build drawn: the Nexys A7 board SKU at commit ae51a748f with the fixes of 2026-12-27 applied. BURST_WORDS 1, BL_SHIFT 1
+// (DRAM_BEAT 32 / DEVICE 16), DUAL_ISSUE 1, DFI_CDC_EN 0, PUMICE_PERF_CNT 0 (g_no_perf),
+// HAS_MON 0, RESTART_QUIESCE 0 (g_no_rq), AGG_DEPTH 0 (g_no_agg_cnt). CMD_DW 52.
+// Classes from the RTL (pumice_core.sv):
+//   tCCD floor (:676-677), burst geometry (:683-694), w_dual_en (:701-703),
+//   w_cmd_data (:748-754), bank count widen (:805-809), the data-lane
+//   concatenations (:1472, :1475), demand OR (:1397): assign / always_comb -> Combinational.
+//   g_rq counters (:1059-1083), g_agg_cnt counters (:816-832): flops -> Registered, Optional (not built).
+//   mc_perf_counters: counter bank -> Registered, Optional (not built).
+//   mc_ocelus_plane at HAS_MON 0: pruned -> Optional.
+//   planes shown for context only: scheduler = pick, storage-plane (mc_store_cam) = Storage, DFI plane = Registered.
+digraph pumice_core_glue {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice_core glue on the Nexys A7 board SKU: config fan-in, command word, data-lane packing, status glue, counters (not built)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cfg  [label="Config ports of pumice_core\nt_ccd_i, bl_i, gear_i, row / rd / wr_phase_i,\ndual_issue_en_i, memtype_i (from u_csr, quasi-static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    geom [label="tCCD floor, burst geometry and dual-issue gate (comb)\nw_t_ccd_eff = max(t_ccd_i, BURST_WORDS = 1);\nw_bl_pumice = bl_i >> 1, w_active_rate = 1 << gear_i,\nw_n_subcmd, w_sub_col_stride, w_sub_phase_stride;\nw_dual_en = DUAL_ISSUE & dual_issue_en_i & memtype == DDR2 &\nrow_phase != rd_phase, wr_phase & n_subcmd == 1", shape=box, group=A];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=8.5, height=1.0, group=A];
+    pack [label="Command word pack (comb)\nw_cmd_data (52 b) =\n{cmd2 act, pre, bank, row,\nmrr, ap, col, row, bank, rank, op}", shape=box, group=A];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncmd FIFO 32, write-data FIFO 32,\nread FIFO 64; takes n_subcmd, strides", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    cfg -> geom [minlen=2, xlabel="tCCD, burst length,\ngear, phases"];
+    geom -> sched [style=dashed, color="#777777", xlabel="w_t_ccd_eff,\nw_dual_en"];
+    sched -> pack [penwidth=1.8, xlabel="w_cmd_op / rank / bank / row / col / ap,\nw_cmd2_act / pre / bank / row"];
+    pack -> dfi [penwidth=1.8, xlabel="w_cmd_v / w_cmd_rdy,\nw_cmd_data"];
+    taps [label="Observation taps (comb)\nfor the counters: command stream {valid, ready, op, ap, cmd2},\nw_pick_evt, read heads, read issue, bank image, AR / R pins;\nfor Ocelus: the w_ev_* events and the s_axi_* pins", shape=box, group=P];
+    perf [label="Performance counters\nmc_perf_counters - g_perf.u_perf\nnot built (PUMICE_PERF_CNT 0: g_no_perf,\nperf_stat_o tied 0)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=P];
+    mon  [label="Ocelus plane\nmc_ocelus_plane - u_ocelus_plane\nHAS_MON 0: monitors and writer pruned,\noutputs idle", shape=box, style="filled,dashed", fillcolor="white", group=M];
+    opt  [label="Counters not built\ng_rq: read / write in-flight counters,\nquiesce done (RESTART_QUIESCE 0:\nw_quiesce_done = 1);\ng_agg_cnt: merge counters (AGG_DEPTH 0:\nstat_merge_o, stat_rd_merge_o = 0)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=O];
+    taps -> perf [xlabel="command stream,\npick, read heads"];
+    taps -> mon [style=dashed, color="#777777", xlabel="w_ev_* events,\ns_axi_* pins"];
+    store [label="Storage-plane (write data pool)\nmc_store_cam - u_store", shape=cylinder, fillcolor="#E8DFF5", group=Q];
+    wpk [label="Write-data lane pack (comb)\n{w_cm_last, w_cm_strb, w_cm_data}\nvalid / ready", shape=box, group=Q];
+    rpk [label="Read-return lane unpack (comb)\n{w_ret_last, w_ret_resp, w_ret_data}\nto u_axi_plane (the return FIFO),\nnet to net, not drawn back", shape=box, group=Q];
+    bcnt [label="Status glue (comb), fed by u_store\n(w_wr_bcnt, w_rd_bcnt, w_*_sch_v):\nper-bank record counts widened 5 to 8 bits:\nstat_bank_cnt_wr_o / _rd_o [8 banks];\ntraining demand = any w_wr_sch_v\nor any w_rd_sch_v", shape=box, group=B];
+    bar [label="pumice_core outputs: DFI pins to the PHY straight from u_dfi_plane (left), stat_* / perf_stat_o / mon_* status to the CSR block (right)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=30, height=0.5, fontsize=12];
+    { rank=same; cfg; store; taps; }
+    { rank=same; geom; bcnt; perf; mon; opt; }
+    { rank=same; pack; wpk; }
+    { rank=same; dfi; rpk; }
+    cfg -> store -> taps [style=invis];
+    geom -> bcnt -> perf -> mon -> opt [style=invis];
+    pack -> wpk [style=invis];
+    wpk -> rpk [style=invis];
+    store -> wpk [xlabel="write beats at commit\nw_cm_v / w_cm_rdy"];
+    taps -> bcnt [style=invis];
+    // bcnt reads u_store nets (w_wr_bcnt, w_rd_bcnt, w_*_sch_v): named in the box, an edge here collided with the write-beat lane.
+    wpk -> dfi [xlabel="write-data\nFIFO word"];
+    dfi -> rpk [color="#1A7A1A", minlen=2, xlabel="read FIFO word\nw_ret_v / w_ret_rdy"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 2.1 pins"];
+    bcnt -> bar [style=dashed, color="#777777", minlen=2, xlabel="stat_bank_cnt_*_o"];
+    perf -> bar [style=dashed, color="#777777", xlabel="perf_stat_o (0)"];
+    mon -> bar [style=dashed, color="#777777", xlabel="mon_stat_o, mon_irq_o,\nm_axil_mon_* (idle)"];
+    opt -> bar [style=dashed, color="#777777", xlabel="stat_merge_o,\nstat_rd_merge_o (0)"];
+}

@@ -1,0 +1,63 @@
+// mc_age_perf_counters (g_perf.u_age_perf): the pool-age and bank-queue-depth
+// counters fed by the per-bank FIFO store's event word (mc_age_evt_t).
+// ONE figure for granite and gabbro: the module has no parameters, and both
+// stores that feed it are built with NUM_BANKS 8, NUM_ENTRIES 16, HAS_AGE 1,
+// HEAD2_EN 1, BANK_FIFO_DEPTH 0 (= 16 per queue), so heads0 runs 0 to 16 and
+// the depths 0 to 16 on both.
+// Classes:
+//   evt_i (drawn as its field layout, an HTML-table node), wr_thresh_i /
+//   rd_thresh_i, snap_i, stat_o (bar) -> Interface.
+//   event classes, depth compare: assign -> Combinational.
+//   live counters, shadows: flops -> Registered. No FSM, no storage array.
+digraph perf_age_counters {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.5, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_age_perf_counters: the store's event word classified into 13 saturating counters, snapped with the same PERF_CTRL.snap pulse (clock aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- the event word, as its field layout --------------------------------
+    in_evt [shape=plain, group=C, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3" BGCOLOR="#E2EFDA">
+        <TR><TD COLSPAN="6"><B>evt_i = u_fifo_store.age_evt_o (mc_age_evt_t), flopped in the store: one register behind the store's own cycle</B></TD></TR>
+        <TR><TD><B>ret</B></TD><TD><B>ret_at0</B></TD><TD><B>ret_h2_at0</B></TD><TD><B>heads0 [5:0]</B></TD><TD><B>h2_any0</B></TD><TD><B>wq_depth [5:0], rq_depth [5:0]</B></TD></TR>
+        <TR><TD>a retirement<BR/>(a bank-queue pop)</TD><TD>the popped head<BR/>was at age 0</TD><TD>its queue's second<BR/>record was at age 0 too</TD><TD>queue heads at age 0,<BR/>write + read (0 to 16)</TD><TD>1 or more second<BR/>records at age 0</TD><TD>entries in the deepest<BR/>write / read bank queue</TD></TR>
+        <TR><TD COLSPAN="3"><B>wq_push, wq_push_depth [5:0]</B></TD><TD COLSPAN="3"><B>rq_push, rq_push_depth [5:0]</B></TD></TR>
+        <TR><TD COLSPAN="3">a write record entered a bank queue that already held this many</TD><TD COLSPAN="3">a read record entered a bank queue that already held this many</TD></TR>
+        </TABLE>>];
+
+    // ---- rank 2: classify ------------------------------------------------------
+    in_snap [label="snap_i (flopped)\nPERF_CTRL.snap,\na one-cycle pulse", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    cls [label="Age event classes\nany0 = heads0 != 0;  multi0 = heads0 > 1\nooo = ret AND NOT ret_at0 AND any0\nnone0 = ret AND NOT any0\ntie = ret AND ret_at0 AND multi0\nrh2 = ret AND ret_h2_at0;  ch2 = h2_any0", shape=box];
+    cmp [label="Depth compare\nwover = wq_push AND wq_push_depth >= wr_thresh\nrover = rq_push AND rq_push_depth >= rd_thresh", shape=box];
+    in_thr [label="Depth under test (flopped)\nwr_thresh_i, rd_thresh_i: 8-bit each,\nPERF_QDEPTH_CFG, reset 8 and 8", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; in_snap; cls; cmp; }
+    in_snap -> cls [style=invis];
+    cls -> cmp [style=invis];
+    { rank=same; in_evt; in_thr; }
+    in_evt -> in_thr [style=invis];
+
+    // ---- live counters -----------------------------------------------------------
+    live [label="Live counters; a snap restarts each from this cycle's increment\nevent counts, 32-bit, +1, saturating at all ones: r_ret, r_ooo, r_none0, r_tie, r_any0, r_multi0, r_rh2, r_ch2, r_wover, r_rover\nrunning maxima, 8-bit: r_max = max(heads0), r_wqd_max = max(wq_depth), r_rqd_max = max(rq_depth)",
+          shape=box, peripheries=2, fillcolor="#D6E4F0", group=C, width=13.5];
+
+    shadow [label="Shadow registers stat_o (mc_age_perf_stat_t): load only in the snap cycle, hold otherwise\nret, ret_ooo, ret_none0, ret_tie, cyc_any0, cyc_multi0, ret_h2_0, cyc_h2_0, heads0_max, wq_depth_max, rq_depth_max, wq_over, rq_over",
+            shape=box, peripheries=2, fillcolor="#D6E4F0", group=C, width=13.5];
+
+    bar [label="perf_age_stat_o to the registers PERF_AGE_* (0x350 to 0x370) and PERF_QDEPTH_WR_MAX / RD_MAX / WR_OVER / RD_OVER (0x378 to 0x384) (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12, group=C];
+
+    // ---- flows ----------------------------------------------------------------------
+    in_evt -> cls  [penwidth=1.8, xlabel="ret, ret_at0, ret_h2_at0,\nheads0, h2_any0"];
+    in_evt -> live [xlabel="heads0,\nwq_depth,\nrq_depth"];
+    in_evt -> cmp  [xlabel="wq_push, rq_push\nand their depths"];
+    cls -> live [penwidth=1.8, xlabel="8 increments"];
+    cmp -> live [xlabel="wover,\nrover"];
+    live -> shadow [penwidth=1.8, xlabel="13 live values"];
+    shadow -> bar [penwidth=1.8, xlabel="13 shadows"];
+
+    // ---- sideband ---------------------------------------------------------------------
+    in_thr -> cmp [style=dashed, color="#777777", xlabel="wr_thresh,\nrd_thresh"];
+    in_snap -> live [style=dashed, color="#777777", xlabel="restart"];
+    in_snap -> shadow [style=dashed, color="#777777", xlabel="load"];
+}

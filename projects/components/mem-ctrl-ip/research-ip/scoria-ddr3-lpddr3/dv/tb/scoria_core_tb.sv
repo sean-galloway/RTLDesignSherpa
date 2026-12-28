@@ -52,8 +52,11 @@ module scoria_core_tb
     parameter int RD_RET_DEPTH   = 32,
     parameter int CMD_DELAY      = 0,
     parameter int AGE_WIDTH      = 16,
-    // Pick core (mc_common_pkg MC_SCHED_*): FR-FCFS by default, BANK_PICK selectable
+    // Pick core (mc_common_pkg MC_SCHED_*): BANK_PICK, the record store's only
+    // core (MC-060); any other value is scoria_core's elaboration error
     parameter int SCHED_CORE     = MC_SCHED_BANK_PICK,
+    // the streak cap's age gate (scoria_core REC_FAIR_AGE; 1 = no gate)
+    parameter int REC_FAIR_AGE   = 2048,
     parameter int CMD_HISTORY_EN = 0,
     parameter int HIST_T_RFC_CORE = 0,
     parameter int HIST_T_RTW_CORE = 0,
@@ -373,6 +376,7 @@ module scoria_core_tb
         .NUM_ENTRIES(NUM_ENTRIES), .N_SRAM_SLOTS(N_SRAM_SLOTS),
         .RD_RET_DEPTH(RD_RET_DEPTH), .CMD_DELAY(CMD_DELAY),
         .AGE_WIDTH(AGE_WIDTH), .SCHED_CORE(SCHED_CORE),
+        .REC_FAIR_AGE(REC_FAIR_AGE),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HIST_T_RFC_CORE(HIST_T_RFC_CORE),
         .HIST_T_RTW_CORE(HIST_T_RTW_CORE),

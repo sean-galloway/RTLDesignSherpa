@@ -1,0 +1,47 @@
+// Perf-efficient class HAS, chapter "Arbitration and scheduling". Class level.
+// Classes from mc_scheduler_plane.sv and mc_cmd_arb_bank.sv (HEAD):
+//   head records (registered in the store), init commands, maintenance requests -> Interface.
+//   decode: registered request per pair (r_req / r_op) -> Registered.
+//   arbiter: class select + round-robin -> pick; winner register folded into its label.
+//   fire: combinational from the winner register -> Combinational.
+//   bank / global timers, page policy: registered outputs -> Registered.
+//   command release line: gaxi_fifo_sync -> Storage.
+digraph sched {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The scheduler plane of the class: per-bank head records in, one FR-FCFS pick (BANK_PICK), the JEDEC gate at the fire, one command per cycle out</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    init [label="Init sequencer\npower-up commands\n(owns the bus until init done)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    maint [label="Maintenance requests\nrefresh, ZQ, calibration\n(registered requests)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L2];
+    recs [label="Store head records\nhead, head2 per bank and direction\n(flopped in the store)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    csr  [label="Runtime settings (CSR)\nage threshold, direction mode and caps,\npage-policy mode, row-lane enable,\nevery JEDEC timing", shape=note, group=R];
+    { rank=same; init; maint; recs; csr; }
+
+    dec  [label="Decode, per (bank, direction) pair\nrow hit -> COL; open row, miss -> PRE; closed -> ACT;\neach when the bank's timer is about to open\n(request and class registered)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    pick [label="Pick: BANK_PICK (mc_cmd_arb_bank)\nclass select (column / row alternation, direction register),\naged requests first, round-robin among equals;\nwinner register; row lane picks one more ACT / PRE", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=13.5, height=1.2, group=C];
+
+    fire [label="Fire\nlive JEDEC gate on the winner,\nmaintenance override, auto-precharge decision\n(combinational from registers)", shape=box, group=C];
+
+    pp   [label="Page policy\nmc_page_policy\nclose-on-drain history,\nidle timers", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
+    rel  [label="Command release line\nmc_cmd_release\nin-order command FIFO,\nrelease delay", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    tim  [label="Bank and global timers\nmc_bank_timers, mc_global_timers\nopen-row image, every JEDEC spacing", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; pp; rel; tim; }
+    pp -> rel -> tim [style=invis];
+
+    bar [label="Plane edge: DDR command to the DFI plane (flopped at the command FIFO); commit / issue {slot} back to the store (comb, from the fire)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12, group=C];
+
+    recs -> dec  [xlabel="WR / RD\nhead records"];
+    dec  -> pick [xlabel="COL / ACT / PRE\nrequests"];
+    init -> pick [xlabel="INIT"];
+    maint -> pick [xlabel="REF / ZQ / MRR"];
+    pick -> fire [penwidth=1.8, xlabel="winner\n{pair, class}"];
+    fire -> rel  [penwidth=1.8, xlabel="command\n+ row lane"];
+    fire -> tim  [dir=both, style=dashed, color="#777777", xlabel="command events down;\nlive readiness back"];
+    fire -> pp   [dir=both, style=dashed, color="#777777", xlabel="fired commands down;\nAP mode, timeout PRE back"];
+    rel  -> bar  [penwidth=1.8, xlabel="DDR command"];
+    csr -> tim [style=invis];
+}

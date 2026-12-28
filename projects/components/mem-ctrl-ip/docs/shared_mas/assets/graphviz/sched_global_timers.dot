@@ -1,0 +1,73 @@
+// Global timers of the scheduler plane (mc_global_timers - u_global_timers).
+// ONE figure for granite, gabbro and pumice: both build it with NUM_RANKS 1,
+// NUM_BANKS 8, NUM_BG 1, BGW 1, HAS_LS_PAIRS 0 (mc_scheduler_plane.sv
+// 1008-1017; no ROW_WIDTH in this block). Shared plane = shared figure
+// (the Micro Architect, 2026-12-27).
+// House style: vault/handbook/authoring/block-diagrams.md (started from the
+// reference axi_plane.dot). Drawn from common-ip/rtl/fub/mc_global_timers.sv.
+// Classes:
+//   fire strobes in, the boundary bar                       -> Interface
+//   r_faw_slots + r_slot_pick, r_trrd_cnt, r_twtr_cnt,
+//   r_trtw_cnt, r_tccd_cnt (countdown flops)                -> Registered
+//   *_window_ok_o / twtr_global_ok_o (output flops)          -> Registered
+//   the CSR list, the unread / constant outputs              -> note
+digraph sched_global_timers {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, fontname="Helvetica",
+           label=<<B>granite, gabbro and pumice scheduler plane global timers: tFAW, tRRD, tWTR, tRTW, tCCD across all 8 banks (one rank, on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- fire strobes from the pick core (comb from its fire stage) --------
+    act [group=A, label="ACT fired this cycle\nmain lane evt_act OR row lane a2_act\nfrom the pick core's fire (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    wr  [label="WR column fired\nevt_wr\nfrom the pick core's fire (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    rd  [label="RD column fired\nevt_rd\nfrom the pick core's fire (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    csr [label="Runtime inputs (timing CSRs, 8 bits each)\l  t_faw:  four ACTs per window\l  t_rrd:  ACT to ACT, any two banks\l  t_wtr:  WR column to RD column\l  t_rtw:  RD column to WR column\l  t_ccd:  column to column\lA programmed N is enforced as exactly N cycles\l", shape=note];
+    { rank=same; act; wr; rd; csr; }
+    act -> wr -> rd -> csr [style=invis];
+
+    // ---- the countdowns ----------------------------------------------------
+    faw  [group=A, label="tFAW window\nr_faw_slots: 4 slots x 8 bits, each -1 to 0\nan ACT loads t_faw into slot r_slot_pick\nr_slot_pick: the slot with the smallest count", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rrd  [group=B, label="tRRD countdown\nr_trrd_cnt [7:0]\nACT: load t_rrd\nelse -1 to 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    wtr  [group=C, label="tWTR countdown\nr_twtr_cnt [7:0]\nWR: load t_wtr\nelse -1 to 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ccd  [group=D, label="tCCD countdown\nr_tccd_cnt [7:0]\nRD or WR: load t_ccd\nelse -1 to 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rtw  [group=E, label="tRTW countdown\nr_trtw_cnt [7:0]\nRD: load t_rtw\nelse -1 to 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; faw; rrd; wtr; ccd; rtw; }
+    faw -> rrd -> wtr -> ccd -> rtw [style=invis];
+
+    // ---- the registered readiness flags ------------------------------------
+    fawok [group=A, label="tfaw_window_ok_o (flop)\n1 = a slot is free next cycle", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rrdok [group=B, label="trrd_window_ok_o (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    wtrok [group=C, label="twtr_global_ok_o (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ccdok [group=D, label="tccd_window_ok_o (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rtwok [group=E, label="trtw_window_ok_o (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fawok; rrdok; wtrok; ccdok; rtwok; }
+
+    unread [group=D, label="Not read in this build\nBANK_PICK enforces tCCD with its own\nforward counter r_tccd_fwd.\nThe four L/S pair outputs are constant 1\n(HAS_LS_PAIRS 0)", shape=note, style="filled,dashed"];
+    bar [label="To the pick core mc_cmd_arb_bank (flopped): read by the fire stage only",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.5, height=0.5, fontsize=12];
+
+    // ---- strobes load the countdowns ---------------------------------------
+    act -> faw [penwidth=1.8, xlabel="ACT"];
+    act -> rrd [xlabel="ACT"];
+    wr  -> wtr [xlabel="WR"];
+    wr  -> ccd [xlabel="WR"];
+    rd  -> ccd [xlabel="RD"];
+    rd  -> rtw [xlabel="RD"];
+
+    // ---- next-cycle readiness ----------------------------------------------
+    faw -> fawok [xlabel="a slot <= 2 (one the\nACT is not reloading),\nor t_faw <= 1"];
+    rrd -> rrdok [xlabel="count <= 2;\non an ACT:\nt_rrd <= 1"];
+    wtr -> wtrok [xlabel="count <= 2;\non a WR:\nt_wtr <= 1"];
+    ccd -> ccdok [xlabel="count <= 2;\non a column:\nt_ccd <= 1"];
+    rtw -> rtwok [xlabel="count <= 2;\non a RD:\nt_rtw <= 1"];
+
+    // ---- out ---------------------------------------------------------------
+    fawok -> bar [penwidth=1.8, xlabel="tfaw_ok: an ACT may fire\n(main lane and row lane)"];
+    rrdok -> bar [xlabel="trrd_ok: an ACT may fire\n(main lane and row lane)"];
+    wtrok -> bar [xlabel="twtr_ok: a RD column may fire;\na maintenance command may fire"];
+    ccdok -> unread [style=dashed, color="#777777", xlabel="tccd_ok"];
+    rtwok -> bar [xlabel="trtw_ok: a WR column\nmay fire"];
+    unread -> bar [style=invis];
+}

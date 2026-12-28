@@ -1,0 +1,43 @@
+// pumice as built: research-class HAS, chapter "DDR2 and LPDDR2".
+// Source of truth: research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv, working tree of 2026-12-27
+// (mc_axi4_plane :852, mc_store_cam :939, mc_init_plane :1085, mc_scheduler_plane :1127,
+//  mc_training_plane :1384, mc_dfi_2p1_plane :1433), pumice_top.sv (pumice_csr).
+// Classes: ports -> Interface; CSR block / intakes / DFI plane -> Registered;
+// init sequencer (named states) -> FSM; record CAMs and return FIFO -> Storage;
+// scheduler plane (mc_cmd_arb_bank) -> pick; training plane built only for LPDDR2 -> Optional.
+digraph pumice {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>pumice (DDR2 / LPDDR2) as built: the record store on a DFI 2.1 plane</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cfg  [label="Register port\ns_cpuif_*\n(flopped in the CSR block)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\ns_axi_*\n(flopped at the intake skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; cfg; host; }
+    csr  [label="CSR block\npumice_csr (PeakRDL)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    axi  [label="axi4-plane\nmc_axi4_plane (RD_RETURN_RING 0)\nrecord intakes, write padder", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    ret  [label="Read return FIFO\nmc_rec_rd_return\n(in mc_axi4_plane)\nissue order", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; csr; axi; ret; }
+    init [label="Init\nmc_init_plane\nmc_xddr2_init_sequencer:\nDDR2 sequence, or LPDDR2\nMRW sequence by memtype", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    store [label="Record store\nmc_store_cam\nmc_rec_wr_cam, mc_rec_rd_cam\n+ mc_bank_head_records\n16 records per direction", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    train [label="Training (HAS_LPDDR2)\nmc_training_plane\nLPDDR2 ZQ (MRW MR10),\nLPDDR2 DQ cal (MRR 32 / 40)", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    sched [label="Scheduler plane\nmc_scheduler_plane: BANK_PICK with the record lock, row lane,\nmc_xddr2_refresh_ctrl, timers, page policy, streak cap, command release", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=15, height=1.1, group=C];
+    { rank=same; init; train; store; }
+    init -> train -> store [style=invis, weight=10];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane\nmc_xddr2_cmd_formatter, write serializer, read aligner,\nFIFOs (clock crossing when DFI_CDC_EN)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    phy  [label="DFI 2.1 pin bus to the PHY (dfi_*; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12, group=C];
+
+    host -> axi [dir=both, minlen=2, xlabel="AXI4 bursts down\nB back"];
+    axi -> store [dir=both, minlen=2, xlabel="records + write beats down\nwrite done, burst entry at issue back"];
+    store -> sched [dir=both, minlen=2, xlabel="head records down\ncommit / issue back"];
+    sched -> dfi [penwidth=1.8, minlen=2, xlabel="DDR command word\n+ row-lane command"];
+    dfi -> phy [dir=both, minlen=2, xlabel="down: command, write data\nup: read data"];
+    cfg -> csr [dir=both, xlabel="register write / read"];
+    csr -> init [style=dashed, color="#777777", xlabel="timings, MR values,\npolicy (to every block)"];
+    init -> sched [minlen=2, xlabel="INIT commands\n(own the bus until init done)"];
+    train -> sched [minlen=2, style=dashed, color="#777777", xlabel="ZQ / MRR requests"];
+    host -> ret [dir=back, color="#1A7A1A", xlabel="R beats"];
+    ret -> dfi [dir=back, color="#1A7A1A", xlabel="read data\nfrom DDR"];
+    axi -> ret [style=dashed, color="#777777", xlabel="burst entry\n(from the store,\nat issue)"];
+}

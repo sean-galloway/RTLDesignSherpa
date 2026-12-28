@@ -1,0 +1,86 @@
+// gabbro only (granite runs the DDR2 init blocks): u_init (mc_xddr3_init_sequencer)
+// and u_mode_reg (mc_xddr3_mode_register) with the restart quiesce condition,
+// as gabbro_core builds them.
+// Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro: DFI_CDC_EN 0,
+// aclk = dfi_clk = the one controller clock, gabbro_char_macro.sv:666-693). This .dot is the source.
+// Board vs core default: the init blocks are the same in both. Only the far side of the
+// init handshake differs: mc_dfi_cdc g_sync holds init_start / init_complete in one sticky
+// flop each (mc_dfi_cdc.sv:397-405); at DFI_CDC_EN 1 each level crosses as an edge token
+// through a depth-4 (TOK_DEPTH) async FIFO into the same sticky flop (mc_dfi_cdc.sv:250-310).
+// Values checked at HEAD ae51a748f:
+//   RESTART_QUIESCE 1 (gabbro_core.sv:1027), restart_quiesce_en_i unconnected
+//   = 1 (mc_xddr3_init_sequencer.sv port default), MEMTYPE DDR3 (gabbro_core.sv:389),
+//   t_rp_wait / t_rfc_wait tied 0 (gabbro_core.sv:1039-1040), NUM_RANKS 1,
+//   MAX_MR_IDX 17, INFLW = clog2(max(RD_RET_DEPTH 32, NUM_ENTRIES 16) + 1) + 1 = 7
+//   (gabbro_core.sv:999), QSETTLE 8 (init sequencer), scheduler plane in
+//   external-init mode (HAS_INIT_SEQUENCER 0, gabbro_core.sv:1167).
+//   The LPDDR3 states (S_L_*) are unreachable at MEMTYPE DDR3 and not drawn.
+// Classes:
+//   r_state / r_next / r_wait: sequencer with named states -> FSM.
+//   r_rstn_released, r_cke_on, dfi_init_start_o, init_done_o, r_restart_d: flops -> Registered.
+//   init_cmd_* / mr_seq_*: always_comb decode of r_state -> Combinational.
+//   r_rd_infl / r_wr_infl: counters -> Registered. w_quiesce_done: assign -> Combinational.
+//   r_mr_shadow: 17 x 16-bit register file -> Storage.
+//   CL / CWL / BL / WR / wrlvl_en decode: always_comb -> Combinational; cl_o .. wrlvl_en_o flops -> Registered.
+digraph gabbro_init_mode_reg {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro DDR3 init on the Genesys2 board build (one clock): sequencer u_init, mode-register shadow u_mode_reg, restart quiesce</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- sources (top row) -------------------------------------------------
+    core  [label="From the core\nread issue / last word returned,\nwrite commit / last data word handed\nto the DFI plane, bank-open image", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rst   [label="CSR CTRL.init_force_restart\ninit_restart_i (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr   [label="CSR init values (flopped)\nwaits: t_init, t_xpr, t_mrd,\nt_dll, t_zqinit\nMR0, MR1, MR2, MR3", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; core; rst; csr; }
+    core -> rst [style=invis];
+    rst  -> csr [style=invis];
+
+    // ---- left column: quiesce ----------------------------------------------
+    infl  [label="In-flight counters (gabbro_core)\nr_rd_infl: reads issued, not yet returned\nr_wr_infl: writes committed, data not yet handed over\n7 bits each", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    qdone [label="Quiesce condition (gabbro_core)\nw_quiesce_done = no bank open\nAND r_rd_infl = 0 AND r_wr_infl = 0", shape=box, group=L];
+
+    // ---- centre column: the sequencer --------------------------------------
+    edge_ [label="Restart edge detect\nr_restart_d\npulse on the rising edge", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    fsm   [label="Power-up sequencer\nmc_xddr3_init_sequencer - u_init\nr_state, r_next (resume state), r_wait (16-bit countdown)\nRESET - DFI_INIT - RSTN - CKE - XPR -\nMR2 - MR3 - MR1 - MR0 - ZQCL - LOCK - DONE\neach step parks in WAIT for its count\nrestart: WAIT (8) - QUIESCE - RESET", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    pins  [label="Pin and status flops (u_init)\nr_rstn_released, r_cke_on\ndfi_init_start_o = not in RESET\ninit_done_o = in DONE and no restart pulse", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    // ---- right column: commands and the MR shadow --------------------------
+    dec   [label="Init command decode (u_init)\nfrom r_state, no flop:\nMR2 / MR3 / MR1 / MR0: MRS {index, value}\nMR0 goes out with DLL reset (A8) set\nZQCL: ZQCL", shape=box, group=R];
+    shad  [label="Mode-register shadow\nmc_xddr3_mode_register - u_mode_reg\nr_mr_shadow: 1 rank x 17 x 16 bits\nwritten as each MRS is issued\n(MR0 stored without the DLL reset bit)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    mrdec [label="Field decode (u_mode_reg)\nCL = MR0[6:4] + 4 (+8 if MR0[2])\nCWL = MR2[5:3] + 5, BL from MR0[1:0]\nWR from MR0[11:9], wrlvl_en = MR1[7]", shape=box, group=R];
+    mrout [label="Decoded-field flops (u_mode_reg)\ncl_o, cwl_o, bl_o, wr_o, wrlvl_en_o", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+
+    { rank=same; infl; edge_; }
+    { rank=same; qdone; fsm; dec; }
+    note [label="Board build: DFI_CDC_EN 0, aclk = dfi_clk.\lThe DFI plane holds init_start and init_complete\lin one sticky flop each: once set, neither drops\luntil reset, so a runtime restart is not seen\lby the PHY and DFI_INIT passes at once.\lCore default (DFI_CDC_EN 1): each level crosses\las an edge token through a 4-entry async FIFO\linto the same sticky flop.\l", shape=note, group=L];
+    { rank=same; pins; shad; note; }
+    note -> pins [style=invis];
+    infl -> edge_ [style=invis];
+    qdone -> fsm [style=invis];
+    fsm -> dec [style=invis];
+
+    bar [label="Edge of the init blocks: PHY pins RESET# and CKE  |  scheduler plane external-init port  |  DFI plane init handshake  |  status to the CSRs and the training plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15.5, height=0.5, fontsize=12];
+
+    // ---- flows -------------------------------------------------------------
+    core  -> infl  [xlabel="+1 on issue / commit\n-1 on the last word"];
+    infl  -> qdone [xlabel="both counts"];
+    core  -> qdone [style=dashed, color="#777777", constraint=false, xlabel="bank-open\nimage"];
+    rst   -> edge_ [xlabel="restart level"];
+    edge_ -> fsm   [xlabel="restart pulse"];
+    qdone -> fsm   [style=dashed, color="#777777", constraint=false, xlabel="quiesce_done"];
+    csr   -> dec   [style=dashed, color="#777777", xlabel="MR0..MR3 values"];
+    csr   -> fsm   [style=dashed, color="#777777", xlabel="wait\ncounts"];
+    fsm   -> dec   [constraint=false, penwidth=1.8, xlabel="state"];
+    fsm   -> pins  [xlabel="state"];
+    dec   -> shad  [xlabel="MR write\n{index, value}"];
+    shad  -> mrdec [xlabel="MR0, MR1, MR2"];
+    mrdec -> mrout [xlabel="fields"];
+    pins  -> bar   [xlabel="RESET#, CKE to the PHY,\ndfi_init_start to the\nDFI plane, init_done to\nscheduler, refresh,\ntraining, ODT gate,\nCSR (all flopped)"];
+    dec   -> bar   [penwidth=1.8, xlabel="INIT: MRS x4, ZQCL\n(comb from the state)\nto the scheduler"];
+    mrout -> bar   [minlen=2, xlabel="CL, CWL, BL, WR,\nwrlvl_en (flopped)"];
+    fsm   -> bar   [dir=back, style=dashed, color="#777777", xlabel="dfi_init_complete\n(sticky flop in\nthe DFI plane)"];
+}

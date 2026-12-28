@@ -1,80 +1,90 @@
-// granite: the controller as the board SKU builds it (granite_top_geared ->
-// granite_core), commit acdf31cdd with the MC-058 change set. Classes from the RTL:
-//   mc_axi4_plane, mc_dfi_2p1_plane, granite_csr: outputs leave through
-//   skids / FIFOs / flops -> Registered.
-//   mc_bank_fifo_store: per-bank queues + write-data RAM -> Storage.
-//   mc_cmd_arb_bank: one command per DFI word from 2 x NUM_BANKS pairs -> pick.
-//   mc_xddr2_init_sequencer: named-state sequencer -> FSM.
-//   width gearing, training (HAS_LPDDR2), perf counters, ocelus: build-dependent -> Optional.
+// granite: the opening figure of the granite MAS (chapter "Overview").
+// This .dot is the source. Controller: granite only.
+// Build drawn: the Nexys A7 board SKU (granite_char_top -> granite_char_macro ->
+// granite_top_geared -> granite_core), 1:2 build: HOST_AXI_DATA_WIDTH 64 = DW
+// (DRAM_BEAT_WIDTH 32 x DFI_RATE 2) so the width converters are not built
+// (g_direct); STORE_BACKEND 1; NUM_BANKS 8; NUM_ENTRIES 16; RD_RET_DEPTH 64;
+// DUAL_ISSUE 1; DFI_CDC_EN 0 (aclk and dfi_clk are one clock); HAS_LPDDR2 0
+// (training plane instantiated, both clients compiled out); GRANITE_PERF_CNT 0
+// and HAS_MON 0 (counters and Ocelus contents not built).
+// Core defaults that differ: HAS_LPDDR2 1, DFI_CDC_EN 1, RD_RET_DEPTH 32.
+// Classes from the RTL:
+//   s_axi_*, s_cpuif_*, dfi_*: ports -> Interface.
+//   axi4_dwidth_converter_wr / _rd: skids inside -> Registered, Optional (not built).
+//   granite_csr: field flops -> Registered (sideband block, role in its label).
+//   mc_axi4_plane, mc_dfi_2p1_plane: outputs leave through skids / FIFOs / flops -> Registered.
+//   mc_store_bank_fifo (two record expanders in front of mc_bank_fifo_store u_store:
+//     per-bank queues, slot tables, write-beat buffer) -> Storage.
+//   mc_scheduler_plane (mc_cmd_arb_bank inside): one command per cycle out of
+//     2 x NUM_BANKS queue pairs -> pick.
+//   mc_init_plane (mc_xddr2_init_sequencer): named states -> FSM.
+//   mc_training_plane, mc_perf_counters, mc_age_perf_counters, mc_ocelus_plane:
+//     build-dependent, not built on the board -> Optional.
 digraph granite_top {
     rankdir=TB;
-    graph [splines=ortho, nodesep=1.5, ranksep=1.0, compound=true, fontname="Helvetica",
-           label=<<B>granite as the board SKU builds it (granite_top_geared over granite_core)</B>>,
+    graph [splines=ortho, nodesep=1.2, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>granite as the Nexys A7 board SKU builds it (granite_top_geared over granite_core; one clock, aclk)</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
-    // ---- ports of granite_top_geared --------------------------------------
-    host [label="Host AXI4 slave\ns_axi_* (AW W AR B R)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    apb  [label="CSR port\ns_cpuif_* (PeakRDL\nrequest / ack)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    { rank=same; host; apb; }
-    host -> apb [style=invis];
+    // ---- ports of granite_top_geared ----
+    apb  [label="Register port\ns_cpuif_* (PeakRDL cpuif)\n(flopped in granite_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\ns_axi_* (AW, W, AR in; B, R out), 64 bits\n(flopped at the axi4-plane's skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    clk  [label="Clocks and reset\naclk = dfi_clk on the board (DFI_CDC_EN 0);\naresetn, dfi_rstn used as given:\nno reset synchronizer in the top", shape=note, group=RR];
+    { rank=same; apb; host; clk; }
 
-    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\n(host width != DFI width only)",
-          shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\nnot built on the board (host 64 = core 64):\nthe host port is wired to the core", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=C];
+    csr  [label="CSR block\ngranite_csr - u_csr\nconfig out to every plane (not drawn as edges):\nADDR_MAP to the axi4-plane; age_thresh to the store;\npolicy, page mode, JEDEC timings, refresh to the scheduler;\nMR values, init waits to init; phases, latencies to DFI.\nStatus back: init_done, counters", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; gear; csr; }
 
-    csr  [label="CSR block\ngranite_csr", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nrecord intakes (address map, one record per page chunk),\nwrite padder (partial bursts padded here),\nread return ring (64 tickets, RD_RETURN_RING 1)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
 
-    axi  [label="AXI4 plane\nmc_axi4_plane\nintakes, burst chopper,\nread return ring", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    init [label="Init plane\nmc_init_plane - u_init_plane\nDDR2 power-up sequence\n(mc_xddr2_init_sequencer)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\non the board (HAS_LPDDR2 0)", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n16 slots per direction,\npool age (oldest first), write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; init; train; store; }
+    init -> train -> store [style=invis, weight=10];
 
-    store [label="Per-bank FIFO store\nmc_bank_fifo_store\n8 banks x {rd, wr} queues,\n16 slots per direction,\npool age (oldest first)", shape=cylinder, fillcolor="#E8DFF5"];
+    sched [label="scheduler-plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK (mc_cmd_arb_bank) + row lane, bank and global timers,\npage policy, refresh timer (mc_xddr2_refresh_ctrl, inside the plane),\ncommand release line", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=15.5, height=1.3, group=C];
 
-    init [label="Init plane\nmc_init_plane\n(mc_xddr2_init_sequencer)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
-    train [label="Training plane\nmc_training_plane\n(LPDDR2 ZQ + DQ cal;\nHAS_LPDDR2)", shape=box, style="filled,dashed", fillcolor="white"];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncommand, write-data and read FIFOs (synchronous),\ncommand path, write serializer, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
 
-    pick [label="Scheduler plane\nmc_scheduler_plane\nBANK_PICK (mc_cmd_arb_bank),\nbank + global timers, page policy", shape=invtrapezium, fillcolor="#FFF2CC"];
+    obs  [label="Observability, not built on the board\nmc_perf_counters + mc_age_perf_counters (GRANITE_PERF_CNT 0)\nmc_ocelus_plane contents (HAS_MON 0);\nboth also tap the host AXI4 pins", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=L2];
+    { rank=same; obs; dfi; }
+    obs -> dfi [style=invis];
 
-    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane\ncommand path, FIFOs, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    phy  [label="DFI 2.1 pin bus to the PHY (dfi_*: DDR command, write to DDR, read from DDR; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
 
-    perf [label="Perf counters\nmc_perf_counters\n(GRANITE_PERF_CNT)", shape=box, style="filled,dashed", fillcolor="white"];
-    ocel [label="Ocelus plane\nmc_ocelus_plane\n(HAS_MON)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    // ---- request flow, centre column ----
+    host -> gear  [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    gear -> axi   [dir=both, xlabel="AXI4 at the core width\n(the same wires on the board)"];
+    axi  -> store [dir=both, minlen=2, xlabel="down: WR record, RD record\n{bank, row, col, id, qos, left, skip, keep}\n+ whole-burst write beats {data, strb, last}\n+ ring ticket\nback: ring allocation per burst {id, skip, keep, last},\nwrite done {id}, read issued {ticket}"];
+    store -> sched [dir=both, minlen=2, xlabel="down: head records\n(head, head2 per bank and direction)\nback: commit / issue {slot}\n(pops the queue), bank image"];
+    sched -> dfi  [penwidth=1.8, minlen=2, xlabel="DDR command, one per cycle\n{op, rank, bank, row, col, ap}\n+ row lane {ACT / PRE, bank, row}"];
+    dfi  -> phy   [dir=both, minlen=2, xlabel="down: DDR command, write to DDR\nup: read from DDR"];
 
-    phy  [label="DFI 2.1 to the PHY\ndfi_* (command, write data, read data)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9, fontsize=12];
+    // ---- write data, its own lane ----
+    wdl [label="write data lane\n{data, strb, last}\nat the column fire", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    { rank=same; sched; wdl; rdret; }
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="WR data"];
 
-    { rank=same; axi; csr; }
-    { rank=same; init; pick; train; }
-    { rank=same; dfi; perf; ocel; }
+    // ---- read return, green, climbing the right edge ----
+    rdret [label="read return lane\n{data, resp, last}\nin issue order", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    sched -> wdl -> rdret [style=invis];
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="RD data\ninto the ring"];
+    rdret -> dfi [dir=back, color="#1A7A1A"];
 
-    // ---- request flow -----------------------------------------------------
-    host -> gear  [xlabel="AXI4 bursts"];
-    gear -> axi   [xlabel="AXI4 at DFI width"];
-    axi  -> store [xlabel="RD / WR push\n{bank, row, col, id,\nwrite beats}"];
-    store -> pick [xlabel="head records\n(head, head2 per bank\nand direction)"];
-    pick -> dfi   [xlabel="one command per\nDFI word + row lane"];
-    dfi  -> phy   [xlabel="dfi_address, dfi_bank,\ncs/ras/cas/we, wrdata"];
+    // ---- maintenance into the pick (wide edge) ----
+    init  -> sched [xlabel="INIT: PREA / MRS / REF\n(owns the bus until init_done)"];
+    train -> sched [style=dashed, color="#777777", xlabel="ZQ / MRR\nrequests: idle"];
 
-    // ---- return flow (green, drawn down with dir=back) --------------------
-    store -> dfi  [xlabel="write beats\nat column fire"];
+    // ---- register access ----
+    apb -> csr  [dir=both, xlabel="register write / read"];
+    csr -> init [style=invis];
 
-    // ---- maintenance into the pick -----------------------------------------
-    init  -> pick [xlabel="init commands\n(external-init mode)"];
-    train -> pick [style=dashed, color="#777777", xlabel="ZQ / MRR\nrequests"];
-
-    // ---- issue / commit back to the store ----------------------------------
-    pick -> store [style=dashed, color="#777777", xlabel="issue / commit\n(pops the queue)"];
-
-    // ---- read return -------------------------------------------------------
-    dfi -> axi [color="#1A7A1A", xlabel="read data\n{data, slot}"];
-    axi -> host [color="#1A7A1A", xlabel="R, B"];
-
-    // ---- configuration sideband -------------------------------------------
-    apb -> csr  [xlabel="register access"];
-    csr -> pick [style=dashed, color="#777777", xlabel="policy, timings,\npage mode"];
-    csr -> axi  [style=dashed, color="#777777", xlabel="bank_lsb, hash"];
-    csr -> store [style=dashed, color="#777777", xlabel="age_thresh"];
-    csr -> init [style=dashed, color="#777777", xlabel="MR values,\ninit waits"];
-
-    // ---- observability (optional) ------------------------------------------
-    pick -> perf [style=dashed, color="#777777", xlabel="fire events"];
-    axi  -> ocel [style=dashed, color="#777777", xlabel="AXI taps"];
+    // ---- observability (not built) ----
+    sched -> obs [style=dashed, color="#777777", xlabel="pick, command and\ndirection events;\nstore age events"];
+    clk -> rdret [style=invis];
 }

@@ -1,0 +1,66 @@
+// scoria: u_dfi_plane (mc_dfi_3p1_plane, scoria_core.sv:1441-1519) and the two
+// scoria_core stages behind it (static ODT :1525-1546, tphy_wrdata offset
+// :1548-1571), the overview. This .dot is the source of the figure.
+// Drawn for DFI_CDC_EN 0 at the scoria_pkg SCORIA_G2 values (DFI_RATE 4,
+// DRAM_BEAT_WIDTH 64, device 32, BL 8, ROW_WIDTH 15): the g_sync branch of
+// mc_dfi_cdc (mc_dfi_cdc.sv:312-408), four gaxi_fifo_sync: command 32, write
+// data 32, token 32 (mc_dfi_cdc.sv:368), read 4 (scoria_core.sv:165-167,
+// 1422-1428). scoria does not pass CMD_FALLTHRU (plane default 0,
+// mc_dfi_3p1_plane.sv:73), so there is no fall-through. Command word 57 bits =
+// 35 main + 22 row lane (scoria_core.sv:529-530). The DFI_CDC_EN 1 default is
+// in the note. HAS_CAL_CAPTURE 0, HAS_DBI 0, CMD_HISTORY_EN 0: not drawn.
+digraph scoria_dfi_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.25, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria DFI 3.1 plane u_dfi_plane and the two scoria_core stages behind it, drawn at the Genesys2 point with DFI_CDC_EN 0 (dfi_clk = aclk): write data left, command centre, read data back up the right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd  [label="Write data in (aclk)\nfrom the record store's commit stream\n(mc_store_cam)\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    p_cmd [label="DDR command in (aclk)\nfrom the scheduler plane\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_rd  [label="Read data out (aclk)\nto the axi4-plane's read return\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    p_wl  [label="Write leveling (aclk)\nfrom / to the training plane\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    { rank=same; p_wd; p_cmd; p_rd; p_wl; }
+    p_wd -> p_cmd -> p_rd -> p_wl [style=invis];
+
+    f_wd  [label="Write-data FIFO\nmc_dfi_cdc - u_cdc.u_wd_fifo\ngaxi_fifo_sync, 32 x {last, strb 32, data 256}\n+ staged-burst token FIFO (32)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    f_cmd [label="Command FIFO\nmc_dfi_cdc - u_cdc.u_cmd_fifo\ngaxi_fifo_sync, 32 x 57-bit command word\n(no fall-through: always through the FIFO)\n+ sticky dfi_init start / complete flops", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    f_rd  [label="Read-return FIFO\nmc_dfi_cdc - u_cdc.u_rd_fifo\ngaxi_fifo_sync, 4 x {last, resp, data 256}", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    wls   [label="Leveling crossing\ncdc_synchronizer x4 (3 flops)\n+ sync_pulse (strobe)\nbuilt on one clock too", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; f_wd; f_cmd; f_rd; wls; }
+
+    wr    [label="Write serializer\nmc_dfi_wr_serializer - u_wr\nlaunch t_phy_wrlat after the write fire;\ndata straight from the FIFO head", shape=box, group=W];
+    cmd   [label="Command path\nmc_dfi_3p1_cmd_path - u_cmd\nmain formatter + row-lane formatter (flops),\nrotate onto the phase, merge\n(row lane: DDR3 only)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    rd    [label="Read aligner\nmc_dfi_rd_aligner - u_rd\nenable t_rddata_en after the read fire;\ndata straight into the FIFO", shape=box, group=R];
+    { rank=same; wr; cmd; rd; }
+
+    wro   [label="Write-data offset (scoria_core)\n3-deep delay line, tap t_phy_wrdata 0..3\n(tap 0: no flop)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    odt   [label="Static ODT (scoria_core)\nodt_static AND init_done,\none flop (r_odt_on), ORed onto all 4 phases", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dflt  [label="scoria_core default (DFI_CDC_EN 1, two clocks)\l  FIFOs are gaxi_fifo_async: command 32,\l    write data 32, token 64, read 32\l    (read = RD_RET_DEPTH x BURST_WORDS)\l  init start / complete cross as token FIFOs\l  static ODT through a 3-flop synchronizer\l  lost-beat pulse through a sync_pulse\l", shape=note];
+    { rank=same; wro; odt; dflt; }
+    wro -> odt -> dflt [style=invis];
+
+    bar [label="DDR PHY: DFI 3.1 pin bus on dfi_clk, 4 phases per cycle. RESET# and CKE come straight from u_init (aclk levels); dfi_wrdata_cs_n and dfi_rddata_cs_n are tied 0",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=19.3, height=0.5, fontsize=12];
+
+    // write data, down the left
+    p_wd -> f_wd [xlabel="write data\n+ strb + last"];
+    f_wd -> wr   [xlabel="DFI words"];
+    wr   -> wro  [xlabel="dfi_wrdata,\nmask"];
+    wro  -> bar  [xlabel="Write to DDR\n(data, mask; the enable\ngoes undelayed)"];
+    // command, down the centre
+    p_cmd -> f_cmd [penwidth=1.8, xlabel="DDR Command\n+ row lane"];
+    f_cmd -> cmd   [penwidth=1.8, xlabel="command word"];
+    cmd   -> odt   [penwidth=1.8, xlabel="command pins\n(odt = 0)"];
+    odt   -> bar   [penwidth=1.8, xlabel="DDR Command\n(one 4-phase word)\n+ ODT"];
+    cmd -> wr [style=dashed, color="#777777", constraint=false, xlabel="write fire"];
+    cmd -> rd [style=dashed, color="#777777", constraint=false, xlabel="read fire"];
+    // read data, back up the right
+    rd   -> bar  [dir=back, color="#1A7A1A", xlabel="Read from DDR\n(enable down,\ndata + valid up)"];
+    f_rd -> rd   [dir=back, color="#1A7A1A", xlabel="DFI words"];
+    p_rd -> f_rd [dir=back, color="#1A7A1A", xlabel="read data\n+ resp + last"];
+    // leveling
+    p_wl -> wls [dir=both, style=dashed, color="#777777", xlabel="request, mode,\nstrobe /\nack, prime DQ"];
+    wls  -> bar [dir=both, style=dashed, color="#777777", xlabel="dfi_phylvl_req / ack,\nwrlvl mode, strobe,\nprime DQ"];
+}

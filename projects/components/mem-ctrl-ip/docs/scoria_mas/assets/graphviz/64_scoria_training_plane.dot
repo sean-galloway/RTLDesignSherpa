@@ -1,0 +1,66 @@
+// scoria: u_train_plane (mc_xddr3_training_plane) = u_zq (mc_xddr3_zq_ctrl) + u_wrlvl
+// (mc_xddr3_wrlvl_ifc) + u_shell (mc_training_shell), as scoria_core builds it
+// (scoria_core.sv:1373-1412). This .dot is the source.
+// The plane is on aclk only (mc_clk = aclk, scoria_core.sv:1377-1378) and takes no DFI
+// parameter, so every scoria build (DFI_CDC_EN 0 or 1) builds the same plane.
+// Values checked in the working tree: NUM_CS = NUM_RANKS (default 1, scoria_core.sv:111,
+// :1374), CSW 1 (:1375); memtype_i is the runtime PHY_TIMING.memtype (scoria_top.sv:419),
+// and the ZQ run gate needs DDR3 (mc_xddr3_training_plane.sv:98); u_zq.demand_i tied 0
+// (mc_xddr3_training_plane.sv:106: ZQ_DEFER is never entered and zq_overdue never sets);
+// u_shell NUM_SLOTS 2 with slot 1 tied off, trn_cmd_* open, its three CDC cells tied off
+// with dfi_clk = mc_clk (:160-189); the ZQ request leaves the plane straight from u_zq (:155).
+// Classes:
+//   u_zq, u_wrlvl: named-state sequencers -> FSM. Pin and result outputs: flops -> Registered.
+//   run gate, slot grant: assigns -> Combinational.
+//   u_shell CDC cells: built, tied off -> Optional (dashed) Registered.
+digraph scoria_training_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.4, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria training plane u_train_plane (mc_xddr3_training_plane), all on aclk: ZQCS scheduling left, write leveling right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr_zq [label="CSR ZQ controls (flopped)\nzq_en, zq_interval (32 bits), t_zqcs;\nmemtype (PHY_TIMING); init_done from u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr_wl [label="CSR leveling controls (flopped)\nwrlvl_strobe (one pulse per DQS edge),\nwrlvl_cs_sel, t_wldqsen, t_wlmrd,\nt_wlmrd_max, t_wlo", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mr1    [label="From u_mode_reg (flopped)\nwrlvl_en = shadow MR1[7],\n0 unless memtype = DDR3", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr_zq; csr_wl; mr1; }
+    csr_zq -> csr_wl [style=invis];
+    csr_wl -> mr1 [style=invis];
+
+    // ---- left column: ZQ ---------------------------------------------------
+    run  [label="Run gate\nzq_en AND init_done AND memtype = DDR3\n(and zq_interval not 0)", shape=box, group=Z];
+    zq   [label="ZQCS controller\nmc_xddr3_zq_ctrl - u_zq\nIDLE: r_interval (32 bits) counts down\nREQ: zq_req_o high until the grant\nHOLD: r_hold counts t_zqcs, then reload\n(DEFER never entered: demand_i tied 0)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=Z];
+    gnt  [label="Slot grant\nmc_training_shell - u_shell\nslot 0 = ZQ; slot 1 tied off\ngrant = request AND scheduler grant", shape=box, group=Z];
+    shcd [label="u_shell calibration CDC cells\nsync_pulse x2, cdc_synchronizer\nbuilt, both clocks = aclk,\ninputs tied 0, outputs open", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- right column: write leveling --------------------------------------
+    wl   [label="Write-leveling sequencer\nmc_xddr3_wrlvl_ifc - u_wrlvl\nOFF - DQSEN (t_wldqsen) - MRD (t_wlmrd) - READY\nREADY + strobe: WAIT_WLO (t_wlo), sample, back to READY\nREADY for t_wlmrd_max with no strobe: TIMEOUT\nwrlvl_en low: OFF from any state", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=W];
+    wlo  [label="Pin flops (u_wrlvl)\nrequest and mode per CS (active low,\none-hot from wrlvl_cs_sel, NUM_CS wide)\nstrobe = READY AND wrlvl_strobe", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    res  [label="Result capture (u_wrlvl)\nr_result = prime DQ at the end of t_wlo\nresult_valid, attempts, flips, timeout,\never_done, state: flopped, to the CSRs", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    { rank=same; run; }
+    note [label="Parameters (fixed at build)\lNUM_CS = NUM_RANKS (default 1), CSW = 1\lThe plane has no DFI-clock logic: the leveling\lpins cross to dfi_clk inside the DFI plane,\lat every DFI_CDC_EN.\lSub-blocks u_zq, u_wrlvl and u_shell each\lhave their own figure.\l", shape=note];
+    { rank=same; note; zq; wl; }
+    note -> zq [style=invis];
+    { rank=same; gnt; wlo; res; shcd; }
+    zq -> wl [style=invis];
+    shcd -> gnt [style=invis];
+    gnt -> wlo [style=invis];
+    wlo -> res [style=invis];
+
+    bar [label="Plane edge: scheduler plane ZQ port  |  DFI plane write-leveling synchronizers (to dfi_clk)  |  status to the CSRs",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+
+    csr_zq -> run [style=dashed, color="#777777", xlabel="zq_en, memtype,\ninit_done"];
+    run    -> zq  [xlabel="run\n(low: reload\nthe interval)"];
+    zq     -> bar [penwidth=1.8, xlabel="ZQCS request\n(flopped)"];
+    gnt    -> bar [dir=back, style=dashed, color="#777777", xlabel="ZQ grant\n(comb from\nthe scheduler)"];
+    zq     -> gnt [dir=back, style=dashed, color="#777777", xlabel="grant:\nREQ to HOLD,\nzq_total + 1"];
+    csr_wl -> wl  [xlabel="strobe pulse,\nwindows"];
+    mr1    -> wl  [style=dashed, color="#777777", xlabel="wrlvl_en"];
+    wl     -> wlo [xlabel="state"];
+    wlo    -> bar [xlabel="leveling request, mode,\nDQS strobe pulse\n(flopped)"];
+    res    -> bar [dir=back, color="#1A7A1A", xlabel="prime DQ (synchronized level);\nack per CS arrives too\nbut u_wrlvl does not read it"];
+    wl     -> res [style=dashed, color="#777777", constraint=false, xlabel="sample strobe\n(end of t_wlo)"];
+}

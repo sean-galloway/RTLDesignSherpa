@@ -1,0 +1,65 @@
+// This .dot is the source of the figure.
+// Drawn for the Genesys2 BOARD build (DFI_CDC_EN 0, dfi_clk = mc_clk,
+// gabbro_char_macro.sv:681-692): the command arrives from u_cdc's head
+// select, which on this build passes the scheduler's command straight through
+// when the command FIFO is empty (CMD_FALLTHRU 1, mc_dfi_cdc.sv:339-344).
+// Nothing inside u_cmd depends on DFI_CDC_EN.
+// gabbro only: u_dfi_plane.u_cmd (mc_dfi_3p1_cmd_path) with its two formatters
+// (mc_xddr3_dfi_cmd_formatter: g_sub[0].u_fmt and g_row2.u_fmt_row2), on dfi_clk.
+// Values checked in the working tree: N_SUBCMD 1 (one main formatter),
+// DUAL_ISSUE 1 and DFI_RATE 4 (g_row2 is built), MEMTYPE DDR3, NUM_RANKS 1,
+// ROW_WIDTH 15, COL_WIDTH 10, 8 banks; command word 57 bits: main
+// {ap, col 10, row 15, bank 3, rank 1, op 5} = 35, lane {row_phase 2, act,
+// pre, bank 3, row 15} = 22 (gabbro_core.sv:395-396, 498). CMD_HISTORY_EN 0:
+// the history checker is not built. The formatter's odt output is constant 0.
+// Classes:
+//   unpack, gate, phase rotate, merge: assigns / always_comb -> Combinational.
+//   u_fmt, u_fmt_row2: every output is a flop -> Registered.
+//   r_rot_main, r_rot_lane: flops of the same stage, drawn inside their formatter box. wr_fire_o / rd_fire_o: flops -> Registered.
+digraph gabbro_dfi_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro DFI command path u_cmd (mc_dfi_3p1_cmd_path), Genesys2 board build (dfi_clk = mc_clk): main command and row lane, each placed on its phase, merged into one 4-phase word</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_tok [label="Gate inputs\nread aligner has a free slot;\na whole write burst is staged\n(token FIFO in u_cdc)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    p_cmd [label="Command from u_cdc\n57-bit command word: the FIFO head, or the\nscheduler's command itself when the FIFO is empty\n(fall-through: comb from the scheduler plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=M];
+    p_csr [label="CSR DFI_PHASE (quasi-static)\nrd_phase, wr_phase\n(row_phase rides in the word)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    { rank=same; p_tok; p_cmd; p_csr; }
+    p_tok -> p_cmd -> p_csr [style=invis];
+
+    unp   [label="Unpack\nmain {op, rank, bank, row, col, ap}\nlane {row_phase, act, pre, bank, row}", shape=box, group=M];
+
+    gate  [label="Issue gate\nRD / RDA needs the aligner slot,\nWR / WRA needs the staged token;\nready back to the FIFO = gate", shape=box, group=G];
+    fmt   [label="Main formatter stage\nmc_xddr3_dfi_cmd_formatter - g_sub[0].u_fmt\nop to RAS / CAS / WE / CS, address, bank (A10 = AP)\nRD on rd_phase, WR on wr_phase, others on phase 0\nNOP word: not driven; outputs flopped\n+ r_rot_main = row_phase if not a column, else 0", shape=box, peripheries=2, fillcolor="#D6E4F0", group=M];
+    fmt2  [label="Row-lane formatter stage\nmc_xddr3_dfi_cmd_formatter - g_row2.u_fmt_row2\nACT {bank, row} or PRE {bank}\non phase 0; outputs flopped\n+ r_rot_lane = row_phase", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; gate; fmt; fmt2; }
+    gate -> fmt -> fmt2 [style=invis];
+
+    fire  [label="Fire flops\nwr_fire_o, rd_fire_o\n(the cycle after the issue)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=G];
+    mrg   [label="Phase rotate and merge (no flop)\nrotate each formatter's word up by its rotation; then\nCS / RAS / CAS / WE: AND; address / bank / ODT: OR\na column keeps rd_phase / wr_phase; every row command lands on row_phase", shape=box, group=M];
+    { rank=same; fire; mrg; }
+
+    dflt  [label="gabbro_core default (DFI_CDC_EN 1):\l  the command always comes from the\l  asynchronous command FIFO's head\l  (flopped); u_cmd itself is the same\l", shape=note];
+    { rank=same; fire; mrg; dflt; }
+    mrg -> dflt [style=invis];
+
+    bar [label="u_cmd edge: DFI command pins, 4 phases (address 4 x 15, bank 4 x 3, ras_n / cas_n / we_n / cs_n 4 x 1; odt to gabbro_core's static ODT OR)  |  fire strobes to u_wr and u_rd",
+         
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17.5, height=0.5, fontsize=12];
+
+    p_cmd -> unp  [penwidth=1.8, xlabel="command word"];
+    p_tok -> gate [style=dashed, color="#777777", xlabel="slot free,\nburst staged"];
+    unp   -> gate [xlabel="is RD /\nis WR"];
+    unp   -> fmt  [penwidth=1.8, xlabel="main command\n(when the gate\nis open)"];
+    unp   -> fmt2 [xlabel="lane ACT / PRE,\nbank, row,\nrow_phase"];
+    p_csr -> fmt2 [style=invis];
+    p_csr -> fmt  [style=dashed, color="#777777", constraint=false, xlabel="column phases"];
+    gate  -> fire [xlabel="issue\n(RD / WR)"];
+    fmt   -> mrg  [penwidth=1.8, xlabel="main word, 4 phases\n+ its rotation"];
+    fmt2  -> mrg  [xlabel="lane word, 4 phases\n+ its rotation"];
+    mrg   -> bar  [penwidth=1.8, xlabel="DDR Command\n(comb after the\nformatter flops)"];
+    fire  -> bar  [style=dashed, color="#777777", xlabel="write fire, read fire\n(flopped); write accept\npops the token (comb)"];
+}

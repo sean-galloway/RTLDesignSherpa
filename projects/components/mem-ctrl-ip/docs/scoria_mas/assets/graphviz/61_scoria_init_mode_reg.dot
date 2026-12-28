@@ -1,0 +1,73 @@
+// scoria MAS: u_init (mc_xddr3_init_sequencer) and u_mode_reg (mc_xddr3_mode_register)
+// with the restart quiesce condition, as scoria_core builds them. This .dot is the source.
+// Values read from the working tree of 2026-12-27:
+//   RESTART_QUIESCE = the core's parameter, default 1 (scoria_core.sv:154, :986);
+//   restart_quiesce_en_i = CTRL.restart_quiesce_en, reset 0 (scoria_core.sv:1006; scoria_csr.rdl:89);
+//   memtype from PHY_TIMING.memtype (scoria_top.sv:419); NUM_RANKS 1 default; MAX_MR_IDX 17;
+//   INFLW = clog2(max(RD_RET_DEPTH, NUM_ENTRIES) + 1) + 1, CMDQW 6 (scoria_core.sv:943-946);
+//   QSETTLE 8 (mc_xddr3_init_sequencer.sv:268); scheduler plane in external-init mode
+//   (HAS_INIT_SEQUENCER 0, scoria_core.sv:1117).
+// Classes:
+//   r_state / r_next / r_wait: sequencer with named states -> FSM.
+//   r_rstn_released, r_cke_on, dfi_init_start_o, init_done_o, r_restart_d: flops -> Registered.
+//   init_cmd_* / mr_seq_*: always_comb decode of r_state -> Combinational.
+//   r_rd_infl / r_wr_infl / r_cmd_infl: counters -> Registered. w_quiesce_done: assign -> Combinational.
+//   r_mr_shadow: 17 x 16-bit register file -> Storage.
+//   field decode: always_comb -> Combinational; cl_o .. wrlvl_en_o flops -> Registered.
+digraph scoria_init_mode_reg {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria DDR3 init on aclk: the sequencer u_init, the mode-register shadow u_mode_reg and the restart quiesce condition of scoria_core</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    core  [label="From the core (flopped)\nread issue / last read word returned,\nwrite commit / last write word handed over,\ncommand accepted / command handed to the DFI plane,\nbank-open image", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rst   [label="CSR CTRL (flopped)\ninit_force_restart (init_restart_i)\nrestart_quiesce_en, reset 0", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr   [label="CSR init values (flopped)\nwaits: t_init, t_xpr, t_mrd,\nt_dll, t_zqinit\nMR0, MR1, MR2, MR3\nmemtype (DDR3 or LPDDR3)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; core; rst; csr; }
+    core -> rst [style=invis];
+    rst  -> csr [style=invis];
+
+    infl  [label="In-flight counters (scoria_core g_rq)\nr_rd_infl: reads issued, not yet returned\nr_wr_infl: writes committed, data not yet handed over\nr_cmd_infl: commands picked, not yet at the DFI plane", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    qdone [label="Quiesce condition (scoria_core)\nw_quiesce_done = no bank open\nAND all three counts = 0", shape=box, group=L];
+
+    edge_ [label="Restart edge detect\nr_restart_d\npulse on the rising edge;\nthe quiesce enable is sampled on it", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    fsm   [label="Power-up sequencer\nmc_xddr3_init_sequencer - u_init\nr_state, r_next (resume state), r_wait (16-bit countdown)\nDDR3: RESET - DFI_INIT - RSTN - CKE - XPR -\nMR2 - MR3 - MR1 - MR0 - ZQCL - LOCK - DONE\nLPDDR3: RESET - DFI_INIT - L_RESET - L_ZQ -\nL_MR1 - L_MR2 - L_MR3 - DONE\neach step parks in WAIT for its count\nquiescing restart: WAIT (8) - QUIESCE - RESET", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    pins  [label="Pin and status flops (u_init)\nr_rstn_released, r_cke_on\ndfi_init_start_o = not in RESET\ninit_done_o = in DONE and no quiescing restart pulse", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    dec   [label="Init command decode (u_init)\nfrom r_state, no flop:\nDDR3: MRS {index, value} x4, then ZQCL;\nMR0 goes out with DLL reset (A8) set\nLPDDR3: five MRW with fixed values", shape=box, group=R];
+    shad  [label="Mode-register shadow\nmc_xddr3_mode_register - u_mode_reg\nr_mr_shadow: 1 rank x 17 x 16 bits\nwritten as each MRS is issued\n(MR0 stored without the DLL reset bit)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    mrdec [label="Field decode (u_mode_reg), DDR3\nCL = MR0[6:4] + 4 (+8 if MR0[2])\nCWL = MR2[5:3] + 5, BL from MR0[1:0]\nWR from MR0[11:9], wrlvl_en = MR1[7]", shape=box, group=R];
+    mrout [label="Decoded-field flops (u_mode_reg)\ncl_o, cwl_o, bl_o, wr_o, wrlvl_en_o", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+
+    { rank=same; infl; edge_; }
+    { rank=same; qdone; fsm; dec; }
+    note [label="The DFI plane holds init_start and init_complete\lin one set-only flop each (both DFI_CDC_EN values):\lonce set, neither drops until reset, so a runtime\lrestart is not seen by the PHY and DFI_INIT\lpasses at once.\l", shape=note, group=L];
+    { rank=same; pins; shad; note; }
+    note -> pins [style=invis];
+    infl -> edge_ [style=invis];
+    qdone -> fsm [style=invis];
+    fsm -> dec [style=invis];
+
+    bar [label="Edge of the init blocks: DFI pins RESET# and CKE  |  scheduler plane external-init port  |  DFI plane init handshake  |  status to the CSRs and the training plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15.5, height=0.5, fontsize=12];
+
+    core  -> infl  [xlabel="+1 on issue / commit / pick\n-1 on the hand-over"];
+    infl  -> qdone [xlabel="three counts"];
+    core  -> qdone [style=dashed, color="#777777", constraint=false, xlabel="bank-open\nimage"];
+    rst   -> edge_ [xlabel="restart level,\nquiesce enable"];
+    edge_ -> fsm   [xlabel="restart pulse"];
+    qdone -> fsm   [style=dashed, color="#777777", constraint=false, xlabel="quiesce_done"];
+    csr   -> dec   [style=dashed, color="#777777", xlabel="MR0..MR3 values"];
+    csr   -> fsm   [style=dashed, color="#777777", xlabel="wait counts,\nmemtype"];
+    fsm   -> dec   [constraint=false, penwidth=1.8, xlabel="state"];
+    fsm   -> pins  [xlabel="state"];
+    dec   -> shad  [xlabel="MR write\n{index, value}"];
+    shad  -> mrdec [xlabel="MR0, MR1, MR2"];
+    mrdec -> mrout [xlabel="fields"];
+    pins  -> bar   [xlabel="RESET#, CKE to the DFI pins,\ndfi_init_start to the\nDFI plane, init_done to\nscheduler, refresh,\ntraining, ODT gate,\nCSR (all flopped)"];
+    dec   -> bar   [penwidth=1.8, xlabel="INIT: MRS x4, ZQCL\n(comb from the state)\nto the scheduler"];
+    mrout -> bar   [minlen=2, xlabel="CL, CWL, BL, WR,\nwrlvl_en (flopped)"];
+    fsm   -> bar   [dir=back, style=dashed, color="#777777", xlabel="dfi_init_complete\n(set-only flop in\nthe DFI plane)"];
+}

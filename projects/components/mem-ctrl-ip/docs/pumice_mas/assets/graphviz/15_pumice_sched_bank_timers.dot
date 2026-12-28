@@ -1,0 +1,52 @@
+// pumice: mc_bank_timers (u_sched_plane.u_bank_timers), block level.
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro ->
+// pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed (mc_scheduler_plane.sv:958-966): NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 13, BANK_LA 2,
+// TW = BANK_TW = 8 (plane default; pumice_core does not pass it), BANK_LA_AP 1, EVT_REG 1 (BANK_PICK).
+// TW 8 -> g_no_guard (mc_bank_timers.sv:327): the out-of-range guard is not built; sat_tw is a pass-through.
+// Classes (common-ip/rtl/fub/mc_bank_timers.sv):
+//   CSRs, fire strobes, the bar            -> Interface
+//   bank decode                            -> Combinational
+//   r_ld_* / r_*_la / r_*_le1, 8 x mc_bank_timer -> Registered
+digraph pumice_sched_bank_timers {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.6, ranksep=1.0, fontname="Helvetica",
+           label=<<B>pumice bank timers, board build, block level: 8 per-bank timers of 8 bits, shared load values, no out-of-range guard (ROW_WIDTH 13, on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs -------------------------------------------------------------
+    csr  [group=L, label="Bank timing CSRs, 8 bits each\nt_rcd, t_rp, t_ras, t_rc, t_wr, t_rtp,\nt_rp_ap_rd, t_rp_ap_wr (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    evt  [group=C, label="Main-lane fire, from the pick core (comb)\nevt_act, evt_rd, evt_wr, evt_pre, evt_ap\n+ evt_bank [2:0], evt_row [12:0]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    evt2 [group=R, label="Row-lane fire, from the pick core (comb)\na2_act, a2_pre\n+ a2_bank [2:0], a2_row [12:0]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; csr; evt; evt2; }
+    csr -> evt -> evt2 [style=invis];
+
+    // ---- shared, once per block ---------------------------------------------
+    dec  [group=C, label="Bank decode (comb)\nset_act / set_rd / set_wr / set_pre for the\nbank the event names; either lane may set\nACT or PRE; a row-lane ACT supplies the row", shape=box];
+
+    pre  [group=L, label="Shared load values and compares (registered)\nr_ld_rcd, _ras, _rc, _rp, _rtp, _wr = t - 2, floor 0\nr_ld_rp1_rd, _wr = tRP_AP - 1 (self-close)\nr_rtp_w1, r_wr_w1, r_ras_w1 = t - 1\nr_*_la = t <= 3;  r_rtp_le1, r_wr_le1 = t <= 1\nall 8 bits wide (TW 8)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ovf  [group=R, label="Out-of-range guard: not built
+(g_no_guard: TW 8 holds every
+8-bit CSR value)", shape=note, style="filled,dashed"];
+    { rank=same; pre; ovf; }
+
+    bt   [group=C, label="8 x Bank timer (one per bank)\nmc_bank_timer - g_rank[0].g_bank[0..7].u_bt\nrow image, five countdowns, AP self-close;\nsee the one-bank figure", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.2];
+
+    bar [group=C, label="mc_bank_timers outputs, per bank x8 (comb from flops), to the pick core, the page policy, the record store and out of the plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    // ---- flow ---------------------------------------------------------------
+    csr  -> pre  [xlabel="8 timings,\n8 bits each"];
+    evt  -> dec  [penwidth=1.8, xlabel="main-lane event\n+ bank, row"];
+    evt2 -> dec  [xlabel="row-lane\nevent"];
+    dec  -> bt   [penwidth=1.8, xlabel="set strobes, AP flag,\nrow [12:0]"];
+    pre  -> bt   [xlabel="load values,\ncompares"];
+    evt2 -> ovf  [style=invis];
+    bt   -> bar  [penwidth=1.8, xlabel="bank_*_ready: live, read at the fire and by the row lane\nbank_*_ready_la: 2 cycles early, read at the decode"];
+    bt   -> bar  [style=dashed, color="#777777", xlabel="row image"];
+}

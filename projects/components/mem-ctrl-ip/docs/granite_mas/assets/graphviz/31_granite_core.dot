@@ -1,0 +1,61 @@
+// granite_core: plane composition (granite MAS, chapter "The Core").
+// This .dot is the source (it was first produced by a script that is not kept).
+// Controller: granite only (gabbro_core has a DDR3 init sequencer + mode
+// register, an external refresh controller, the DDR3 training plane, the
+// DFI 3.1 plane and two DFI-side stages: 31_gabbro_core).
+// Build drawn: the Nexys A7 board SKU. STORE_BACKEND 1 (g_fifo_store),
+// NUM_BANKS 8, NUM_ENTRIES 16, RD_RET_DEPTH 64, DUAL_ISSUE 1, DFI_CDC_EN 0,
+// HAS_LPDDR2 0 (training plane instantiated with both clients compiled out),
+// GRANITE_PERF_CNT 0 and HAS_MON 0 (perf counters and Ocelus are in
+// 32_granite_core_glue). CMD_DW = 5 + 1 + 3 + 13 + 10 + 1 + 1 + (2 + 3 + 13) = 52.
+// DFI FIFO depths 4 / 16 / 4 (granite_core DFI_*_FIFO_EFF at DFI_CDC_EN 0).
+// Classes from the RTL (granite_core.sv and the planes):
+//   mc_axi4_plane: outputs leave through skids / FIFOs -> Registered.
+//   mc_store_bank_fifo (record expanders + mc_bank_fifo_store u_store: queues +
+//     slot tables + write-beat buffer) -> Storage.
+//   mc_scheduler_plane: the many-to-one command pick -> pick (trapezium).
+//   w_cmd_data concatenation: assign -> Combinational.
+//   mc_init_plane (mc_xddr2_init_sequencer inside): named states -> FSM.
+//   mc_training_plane: no client built at HAS_LPDDR2 0 -> Optional.
+//   mc_dfi_2p1_plane: FIFOs and pin registers -> Registered.
+digraph granite_core {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>granite_core on the Nexys A7 board SKU: the planes and what crosses between them (one clock, aclk; DFI_CDC_EN 0)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    init [label="Init plane\nmc_init_plane - u_init_plane\nDDR2 power-up sequence, MR shadow;\nw_init_cmd_* {op, bank, row} is a\ncomb decode of the init state", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\n(HAS_LPDDR2 0), requests idle", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    host [label="Core-side host AXI4\ns_axi_* at DW = 64\n(flopped at the plane's skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nrecord intakes (address map, page split),\nwrite padder, read return ring (64 tickets)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\nrecord expanders, one entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n16 slots per direction, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    sched [label="scheduler-plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK, bank and global timers,\npage policy,\nrefresh timer (inside the plane)", shape=polygon, sides=4, distortion=0.05, fillcolor="#FFF2CC", width=18.5, height=1.3, group=C];
+    pack [label="Command word pack (comb)\nw_cmd_data = {row lane, mrr, ap, col, row, bank, rank, op}", shape=box, group=C];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncmd FIFO 4, write-data FIFO 16, read FIFO 4,\nserializer, read aligner (synchronous FIFOs)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar  [label="DFI 2.1 pin bus to the PHY (dfi_* of granite_core, flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+    { rank=same; train; init; store; }
+    init -> train -> store [style=invis, weight=10];
+    host -> axi   [dir=both, xlabel="AW, W, AR down\nB, R back"];
+    axi -> store  [dir=both, minlen=2, xlabel="down: write record w_aw_rec {bank, row, col, id, qos, left, skip, keep, first, last},\nW beats wd_* {data, strb, last} (whole DRAM bursts, padded in the plane),\nread record w_ar_rec {bank, row, col, id, qos, left, skip, keep, rlast},\nring ticket rt_alloc_ticket\nback: ring allocation w_rda_* {id, skip, keep, last} (one per DRAM burst),\nwr_done {id} (one B per host burst), rd_iss {ticket} (read issued)"];
+    store -> sched [dir=both, minlen=2, xlabel="down: head records, 8 banks each:\nw_wr_head, w_wr_head2, w_rd_head, w_rd_head2\n(mc_head_rec_t, flopped in the store)\nback: fire wr_commit / rd_issue {slot},\ncandidate {bank, second}, bank image"];
+    sched -> pack [penwidth=1.8, xlabel="one command per cycle\n{op, rank, bank, row, col, ap, mrr}\n+ row lane {act, pre, bank, row}"];
+    pack -> dfi   [penwidth=1.8, xlabel="w_cmd_data (52 bits)\nvalid / ready\n(flopped at the DFI cmd FIFO)"];
+    dfi -> bar    [dir=both, minlen=2, xlabel="down: command, write data, enables,\ndfi_init_start\nup: dfi_rddata, rddata_valid,\ndfi_init_complete"];
+    wdl [label="write data lane\nw_cm_* {data, strb, last}\nvalid / ready, at commit", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    { rank=same; pack; wdl; }
+    pack -> wdl [style=invis];
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="(flopped at the DFI\nwrite-data FIFO)"];
+    rdret [label="read return lane\nw_ret_* {data, resp, last}\nvalid / ready", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    { rank=same; sched; rdret; }
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="read return\n(issue order,\ninto the ring)"];
+    rdret -> dfi [dir=back, color="#1A7A1A"];
+    init -> sched [xlabel="INIT:\nPREA,\nMRS,\nREF"];
+    train -> sched [style=dashed, color="#777777", xlabel="maintenance request\n(ZQ, MRR): idle"];
+    ihs [label="DFI init handshake\nw_init_start down,\nw_init_complete back", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=IH];
+    { rank=same; pack; ihs; }
+    ihs -> pack [style=invis];
+    init -> ihs [dir=none, style=dashed, color="#777777", constraint=false];
+    ihs -> dfi [dir=both, style=dashed, color="#777777"];
+}

@@ -1,0 +1,24 @@
+// andesite_cmd_history_checker as andesite_scheduler_plane builds it (CMD_HISTORY_EN != 0). andesite MAS.
+// This .dot is the source.
+// Classes from the RTL (andesite_cmd_history_checker.sv): history shift registers (:109-168, :199-245) -> Storage;
+//   the checks (:250-382) are simulation assertions with $fatal -> Combinational (observer, nothing driven back).
+digraph andesite_cmd_history {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_cmd_history_checker (built only when CMD_HISTORY_EN != 0): shift-register history of the issued stream and the assertions on it (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cmd  [label="Issued command (observed, nothing driven back)\ncmd_valid_o and cmd_ready_i, op, rank, bank, bank group", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    par  [label="Parameters (fixed at build)\nDEPTH 32\nT_RCD, T_RP, T_RAS, T_RFC, T_WTR, T_RTW, T_RRD, T_FAW:\n  from HIST_T_* (0 = that check off)\nT_CCD_L, T_CCD_S, T_RRD_L, T_RRD_S:\n  not passed by andesite_scheduler_plane, so 0:\n  the four bank-group checks are off", shape=note, group=R];
+    { rank=same; cmd; par; }
+    hb   [label="Per-bank history\nr_hist: last 32 ops\nper rank and bank", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    hg   [label="Global history\nr_gdir (RD / WR), r_gact (+ bank group),\nr_gcol (+ bank group): last 32 cycles", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; hb; hg; }
+    chk  [label="Assertions (simulation only, $fatal on a violation)\nper bank: tRCD, tRP, tRAS, tRFC; REFab with a row open\nglobal: tWTR, tRTW, tRRD, tFAW\nbank group: tCCD_L, tCCD_S, tRRD_L, tRRD_S (off in andesite)", group=C];
+    bar  [label="No outputs: a violation stops the simulation", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=8, group=C];
+    cmd -> hb [xlabel="op per bank   "];
+    cmd -> hg [penwidth=1.8, xlabel="   op class, bank group"];
+    hb -> chk [xlabel="same-bank windows   "];
+    hg -> chk [penwidth=1.8, xlabel="   rank-wide windows"];
+    chk -> bar [style=dashed, color="#777777", xlabel="   $fatal"];
+}

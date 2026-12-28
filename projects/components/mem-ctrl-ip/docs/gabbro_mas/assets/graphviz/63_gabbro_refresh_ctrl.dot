@@ -1,0 +1,66 @@
+// gabbro only (granite's refresh is the scheduler plane's internal DDR2 block):
+// u_refresh (mc_xddr3_refresh_ctrl), the elastic all-bank refresh controller,
+// as gabbro_core builds it outside the scheduler plane (HAS_REFRESH_CTRL 0,
+// gabbro_core.sv:1169).
+// Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro: DFI_CDC_EN 0,
+// aclk = dfi_clk = the one controller clock, gabbro_char_macro.sv:666-693). This .dot is the source.
+// The block has no clock crossing and no DFI-side parameter: board and core default are identical.
+// Values checked at HEAD ae51a748f: NUM_BANKS 8; refpb_mode_i 0 and
+// trefi_pb_i 0 (gabbro_core.sv:1109-1111: DDR3 is all-bank, so the REFpb bank
+// rotor never advances and is not drawn; refresh_kind_o is constant 0);
+// enable_i = init_done_o (gabbro_core.sv:1113); demand_i = any queued head in
+// either direction (gabbro_core.sv:1096-1101); MAX_PENDING 8, POSTPONE_MAX 6,
+// pull-in credit cap 8 (mc_xddr3_refresh_ctrl.sv); t_refi through the
+// FIXED_TIMINGS mux (gabbro_core.sv:420, FIXED_TIMINGS 0 = the CSR).
+// Classes:
+//   interval value (shift, -1), request decision w_req: assigns -> Combinational.
+//   r_refi_cnt, r_pending + r_pullin, r_idle_cnt + r_demand_streak (one box),
+//   r_burst_remaining, refresh_req_o / refresh_drain_active_o, the telemetry
+//   counters and obs_* outputs: flops -> Registered. No FSM, no storage, no pick.
+digraph gabbro_refresh_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro elastic refresh u_refresh (mc_xddr3_refresh_ctrl) on the Genesys2 board build: interval, backlog and credit, the request to the scheduler</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr_e [label="CSR elastic policy (flopped)\nelastic_en, postpone limit,\npull-in limit, idle streak,\ndemand streak, refresh_burst", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr_t [label="CSR and test inputs (flopped)\nt_refi, tcr_en, trefi_derate,\ntest refi_reload; enable = init_done", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    dem   [label="Demand from the store (flopped)\nany queued write or read head\n(head records, both directions)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; csr_e; csr_t; dem; }
+    csr_e -> csr_t [style=invis];
+    csr_t -> dem [style=invis];
+
+    // ---- centre column: interval, backlog, decision, outputs ---------------
+    rel  [label="Interval value\nt_refi >> derate (1x, 2x or 4x shorter\nwhen tcr_en), minus 1", shape=box, group=C];
+    refi [label="Interval counter r_refi_cnt (16 bits)\ncounts down; reloads at 0, on refi_reload\nand while init_done is low", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    pend [label="Backlog r_pending (0..8) and credit r_pullin (0..8)\ntick: credit > 0 ? credit - 1 : backlog + 1\ngrant: backlog > 0 ? backlog - 1 : credit + 1", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dec  [label="Request decision w_req (only with init_done)\nidle: backlog > 0, or credit below the pull-in limit (pull in)\nshort demand (elastic, streak below its threshold): backlog > 0\nsustained demand: backlog above the postpone limit (cap 6)", shape=box, group=C];
+    out  [label="Drain quota and output flops\nr_burst_remaining (4 bits): loads min(refresh_burst, backlog),\nat least 1, when it is 0 and backlog > 0; -1 per grant\nrefresh_req_o = the decision, one cycle later\nrefresh_drain_active_o = quota > 0, backlog > 0, request up\npending_refreshes_o = backlog", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    // ---- right column: demand history, telemetry ---------------------------
+    hist [label="Demand history\nr_idle_cnt (8 bits): clears on demand; idle = count\nreached the idle streak (16 with elastic_en 0)\nr_demand_streak (7 bits): consecutive demand cycles,\nsaturates at 127, clears with no demand", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    tel  [label="Telemetry counters and obs_* flops\ngrants total, postpone events,\npull-in events, interval count,\ndrain remaining, credit", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+
+    { rank=same; refi; hist; }
+    { rank=same; out; tel; }
+    refi -> hist [style=invis];
+    out -> tel [style=invis];
+
+    bar [label="Edge of u_refresh: scheduler plane external refresh port (REF request and drain flopped, grant back)  |  status to the CSRs and Ocelus",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+
+    csr_t -> rel  [style=dashed, color="#777777", xlabel="t_refi,\nderate"];
+    rel   -> refi [xlabel="reload value"];
+    refi  -> pend [xlabel="interval tick\n(count = 0)"];
+    dem   -> hist [xlabel="demand"];
+    pend  -> dec  [penwidth=1.8, xlabel="backlog,\ncredit"];
+    hist  -> dec  [xlabel="idle,\ndemand streak"];
+    csr_e -> dec  [style=dashed, color="#777777", xlabel="limits,\nthresholds"];
+    dec   -> out  [penwidth=1.8, xlabel="request,\nbacklog"];
+    out   -> bar  [penwidth=1.8, xlabel="REF request,\ndrain active,\nbacklog (flopped)"];
+    pend  -> bar  [dir=back, style=dashed, color="#777777", xlabel="REF grant from the scheduler:\nbacklog - 1, or credit + 1\n(an early, pulled-in refresh)"];
+    dec   -> tel  [style=dashed, color="#777777", xlabel="tick, grant,\npostponed tick"];
+    tel   -> bar  [style=dashed, color="#777777", xlabel="observation\ncounts"];
+}

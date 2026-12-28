@@ -299,7 +299,7 @@ async def _pick_probe(dut, path, n_cycles=160, from_cycle=0, from_flip=0):
     except AttributeError:
         return
     try:                                    # the store's occupancy beside the pick (ISSUE-004)
-        st = dut.u_dut.u_dut.u_ctrl.u_core.g_fifo_store.u_fifo_store
+        st = dut.u_dut.u_dut.u_ctrl.u_core.g_fifo_store.u_fifo_store.u_store
         store = {"st_rq_cnt0": lambda: int(st.r_rq_cnt[0].value), "st_rq_cnt1": lambda: int(st.r_rq_cnt[1].value),
                  "st_wq_cnt0": lambda: int(st.r_wq_cnt[0].value), "st_wq_cnt1": lambda: int(st.r_wq_cnt[1].value),
                  "st_rd_valid": lambda: sum(int(st.r_rd_valid[i].value) for i in range(len(st.r_rd_valid))),
@@ -375,7 +375,7 @@ async def _store_trace(dut, path, n_cycles=120):
     and drain strobes for n_cycles from the first write merge (granite
     TASK-006: where a merged one-id stream spends its cycles)."""
     try:
-        st = dut.u_dut.u_dut.u_ctrl.u_core.g_fifo_store.u_fifo_store
+        st = dut.u_dut.u_dut.u_ctrl.u_core.g_fifo_store.u_fifo_store.u_store
     except AttributeError:
         return
     names = ["aw_push_valid_i", "aw_push_ready_o", "r_awh_vld", "w_aw_fire", "w_aw_merge",
@@ -411,15 +411,13 @@ async def _w_hops_probe(dut, path, n_cycles=12000):
     spec = [("s_aw", "s_axi_awvalid", "s_axi_awready"), ("s_w", "s_axi_wvalid", "s_axi_wready"),
             ("na_aw", "u_core.u_axi_plane.g_narrow.u_narrow.m_awvalid", "u_core.u_axi_plane.g_narrow.u_narrow.m_awready"),
             ("na_w", "u_core.u_axi_plane.g_narrow.u_narrow.m_wvalid", "u_core.u_axi_plane.g_narrow.u_narrow.m_wready"),
-            ("sp_aw", "u_core.u_axi_plane.u_wr_split.m_awvalid", "u_core.u_axi_plane.u_wr_split.m_awready"),
-            ("sp_w", "u_core.u_axi_plane.u_wr_split.m_wvalid", "u_core.u_axi_plane.u_wr_split.m_wready"),
             ("in_aw", "u_core.u_axi_plane.u_wr_intake.fub_awvalid", "u_core.u_axi_plane.u_wr_intake.fub_awready"),
             ("in_w", "u_core.u_axi_plane.u_wr_intake.fub_wvalid", "u_core.u_axi_plane.u_wr_intake.fub_wready"),
-            ("awpush", "u_core.u_axi_plane.u_wr_intake.aw_push_valid_o", "u_core.u_axi_plane.u_wr_intake.aw_push_ready_i"),
-            ("wdpop", "u_core.u_axi_plane.u_wr_intake.wdata_valid_o", "u_core.u_axi_plane.u_wr_intake.wdata_ready_i"),
-            ("st_aw", "u_core.g_fifo_store.u_fifo_store.aw_push_valid_i", "u_core.g_fifo_store.u_fifo_store.aw_push_ready_o"),
-            ("st_wd", "u_core.g_fifo_store.u_fifo_store.wd_valid_i", "u_core.g_fifo_store.u_fifo_store.wd_ready_o"),
-            ("fill", "u_core.g_fifo_store.u_fifo_store.w_fill_done", None),
+            ("awrec", "u_core.u_axi_plane.aw_rec_valid_o", "u_core.u_axi_plane.aw_rec_ready_i"),
+            ("wdpad", "u_core.u_axi_plane.wd_valid_o", "u_core.u_axi_plane.wd_ready_i"),
+            ("st_aw", "u_core.g_fifo_store.u_fifo_store.u_store.aw_push_valid_i", "u_core.g_fifo_store.u_fifo_store.u_store.aw_push_ready_o"),
+            ("st_wd", "u_core.g_fifo_store.u_fifo_store.u_store.wd_valid_i", "u_core.g_fifo_store.u_fifo_store.u_store.wd_ready_o"),
+            ("fill", "u_core.g_fifo_store.u_fifo_store.u_store.w_fill_done", None),
             ("evt_wr", "u_core.u_sched_plane.evt_wr", None)]
 
     def _res(dotted):
@@ -438,7 +436,7 @@ async def _w_hops_probe(dut, path, n_cycles=12000):
     flags = []
     for nm in flag_spec:
         try:
-            flags.append((nm, _res("u_core.g_fifo_store.u_fifo_store." + nm)))
+            flags.append((nm, _res("u_core.g_fifo_store.u_fifo_store.u_store." + nm)))
         except AttributeError:
             missing.append(nm)
     stats = {n: dict(hs=0, gaps={}, v_not_r=0, no_v=0, last=None) for n, _, _ in hops}
@@ -732,7 +730,7 @@ async def cocotb_test_granite_perf(dut):
         except AttributeError as e:
             return {"n/a": repr(e)}
         st = None
-        for path in ("g_fifo_store.u_fifo_store", "g_entry_store.u_entry_store"):
+        for path in ("g_fifo_store.u_fifo_store.u_store", "g_entry_store.u_entry_store"):
             h = core
             try:
                 for part in path.split("."):

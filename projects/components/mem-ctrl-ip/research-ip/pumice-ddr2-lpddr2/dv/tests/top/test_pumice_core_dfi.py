@@ -299,8 +299,8 @@ async def _bring_up(dut, page_policy=0, read_latency=0, strict_read=False):
             "refr":    "u_core.u_sched_plane.g_refresh.u_refresh",
             "pgpol":   "u_core.u_sched_plane.g_page_policy.u_page_policy",
             "init":    "u_core.u_sched_plane.g_init.u_init",
-            "camrd":   "u_core.u_rec_plane.u_rd_cam",
-            "camwr":   "u_core.u_rec_plane.u_wr_cam",
+            "camrd":   "u_core.u_store.u_rd_cam",
+            "camwr":   "u_core.u_store.u_wr_cam",
             "dficmd":  "u_core.u_dfi_plane.u_cmd",
             "wrbeat":  "u_core.u_dfi_plane.u_wr",
             "rdalign": "u_core.u_dfi_plane.u_rd",
@@ -1200,7 +1200,7 @@ async def _pick_trace(dut, start, n, tag=""):
         return
     try:
         pk = dut.u_core.u_sched_plane.g_bank_pick.u_bank_pick
-        cam = dut.u_core.u_rec_plane.u_wr_cam
+        cam = dut.u_core.u_store.u_wr_cam
         sp = dut.u_core.u_sched_plane
     except AttributeError as e:
         dut._log.info("PICK_TRACE: pick core absent (%r)", e)
@@ -1731,8 +1731,8 @@ async def cocotb_test_pumice_core_perf_intake_admit_rate(dut):
     # here (every request is one DRAM burst inside one page), so a record
     # admit is still one DRAM burst; the read side has no snarf arm stage, so
     # it is measured exactly as the write control is.
-    rd_i = dut.u_core.u_rec_plane.u_rd_intake
-    wr_i = dut.u_core.u_rec_plane.u_wr_intake
+    rd_i = dut.u_core.u_axi_plane.u_rd_intake
+    wr_i = dut.u_core.u_axi_plane.u_wr_intake
 
     wr_task = cocotb.start_soon(_admit_when_ready(
         dut, wr_i.rec_valid_o, wr_i.rec_ready_i, wr_i.rec_valid_o))

@@ -1,0 +1,87 @@
+// mc_page_policy as granite builds it (u_core.u_sched_plane.g_page_policy.u_page_policy).
+// Controller: granite only (the row width differs on the other controller).
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// granite_core defaults differ only in geometry: ROW_WIDTH 13, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed: NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 13, DRAIN_ARM_MAX_COLS 8,
+// HAS_TIMEOUT_CLOSE 1, HAS_TELEMETRY 0 (stat counters not built, not drawn),
+// PRED_CMD_REG 1 (BANK_PICK), OPEN_DRAIN_ARM 0, RUNTIME_OPEN_DRAIN_ARM 0
+// (so w_arm_on = w_timeout_on and w_mode_chg = 0).
+// Classes (from common-ip/rtl/fub/mc_page_policy.sv):
+//   fired command, CSRs, bank row image, open-row demand, the bar -> Interface
+//   mode decode (assigns from policy_mode_i)                     -> Combinational
+//   r_pc_* (g_pred_cmd_reg), predictor state, drain_close_ok_o,
+//   r_idle / r_expired, timeout_pre_req_o / bank                 -> Registered
+//   lowest-bank scan over the expired banks                      -> pick
+// House style: vault/handbook/authoring/block-diagrams.md (from axi_plane.dot).
+digraph granite_sched_page_policy {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.85, fontname="Helvetica",
+           label=<<B>Page policy in granite, board SKU (8 banks, 13-bit rows, on aclk): close-on-drain predictor and idle-timeout close</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs
+    cmd  [group=A, label="Fired commands (comb, at the pick's fire)\nmain lane: op, bank, row[13], AP, timeout-PRE flag\nrow lane: ACT / PRE, bank, row[13]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    img  [group=B, label="Bank row image (flopped)\nfrom mc_bank_timers: row active [8],\nopen row [8] x 13 bits", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    dem  [group=C, label="Open-row demand (flopped)\nr_open_row_demand [8], registered in the plane:\na head record (read or write) valid AND hit", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    tri  [group=D, label="CSR (flopped)\nPAGE_TIMEOUT_CFG.tr_init [7:0]", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [group=E, label="CSR (flopped)\nPAGE_POLICY_CFG.policy_mode [2:0]", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; cmd; img; tri; dem; csr; }
+    cmd -> img -> tri -> dem -> csr [style=invis];
+
+    // ---- stage 1
+    pcreg [group=A, label="Command register (PRED_CMD_REG 1)\nr_pc_* / r_pc2_*: the fired command,\none cycle late", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    mode  [group=E, label="Mode decode (comb)\nap_mode_en: modes 1, 2, 3\nap_close [8]: all 1 in mode 2\nap_conflict_only: mode 4\ntimeout / predictor on: modes 3, 4", shape=box];
+    { rank=same; pcreg; mode; }
+
+    // ---- stage 2: per-bank state
+    pred [group=A, label="Predictor state, per bank x8 (registered)\nr_last_row [13], r_last_vld: the row the bank last had open\nr_to_closed: last close was a timeout PRE or an AP column\nr_ap_closed: last close was the bank's own auto-precharge\nr_row_cols [3:0]: columns the open row has served (saturating)\nr_keep_open: an ACT re-opened the row a predicted close shut;\n   cleared by a demand PRE\nr_drain_arm: loaded at each ACT = the row changed AND\n   (row served <= 8 columns OR its close was not a timeout PRE)",
+          shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    idle [group=C, label="Idle timers, per bank x8 (registered)\nr_idle [7:0]: reloads tr_init on any command to the bank\n   or on open-row demand, else counts down\nr_expired: set when r_idle reaches 1 -> 0;\n   sticky until the row closes or activity returns\nboth cleared while the row is closed or the timeout is off",
+          shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; pred; idle; }
+
+    // ---- stage 3
+    dco  [group=A, label="drain_close_ok_o [8] (registered)\n= predictor on AND r_drain_arm\nAND NOT r_keep_open", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    scan [group=C, label="Timeout scan: lowest bank that is expired,\nopen, without demand and not keep-open", shape=polygon, sides=4, distortion=0.10, style=filled, fillcolor="#FFF2CC", width=6.5, height=0.7];
+    { rank=same; dco; scan; }
+
+    toreg [group=C, label="timeout_pre_req_o, timeout_pre_bank_o [2:0]\n(registered)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    tab [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD COLSPAN="5"><B>policy_mode</B></TD></TR>
+      <TR><TD>0 build<BR/>default</TD><TD>1 static<BR/>open</TD><TD>2 static<BR/>close</TD><TD>3 fixed<BR/>open</TD><TD>4 hybrid<BR/>(reset)</TD></TR>
+      <TR><TD>all outputs 0</TD><TD>ap_mode_en</TD><TD>ap_mode_en,<BR/>ap_close all 1</TD><TD>ap_mode_en,<BR/>timeout on</TD><TD>ap_conflict_only,<BR/>timeout on</TD></TR>
+    </TABLE>>];
+    { rank=same; toreg; tab; }
+    toreg -> tab [style=invis];
+
+    bar [label="Page policy boundary: to the pick core (mc_cmd_arb_bank)\nap_mode_en, ap_close [8], ap_conflict_only (comb from the CSR)  |  drain_close_ok [8] (flopped)  |  timeout PRE request + bank (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17.5, height=0.55, fontsize=12];
+
+    // ---- predictor column (left)
+    cmd   -> pcreg [xlabel="fired command\n(main lane + row lane)"];
+    pcreg -> pred  [xlabel="ACT + row, PRE, column,\nAP, timeout-PRE flag\n(per bank)"];
+    img   -> pred  [xlabel="open row\n(while active)"];
+    pred  -> dco   [xlabel="r_drain_arm,\nr_keep_open"];
+    dco   -> bar   [penwidth=1.8, xlabel="close-on-drain\npermission per bank"];
+
+    // ---- timeout column (middle)
+    cmd   -> idle  [xlabel="any command to the bank\n(live, not the registered copy)"];
+    img   -> idle  [xlabel="row active"];
+    dem   -> idle  [xlabel="demand for the\nopen row: reload"];
+    idle  -> scan  [xlabel="r_expired [8]"];
+    pred  -> scan  [style=dashed, color="#777777", xlabel="r_keep_open:\nveto"];
+    dem   -> scan  [style=dashed, color="#777777", xlabel="demand:\nveto"];
+    scan  -> toreg [penwidth=1.8, xlabel="request + bank"];
+    toreg -> bar   [penwidth=1.8, xlabel="background PRE\n(lowest priority at the fire)"];
+
+    // ---- mode column (right)
+    csr  -> mode [xlabel="policy_mode"];
+    tri  -> idle [style=dashed, color="#777777", xlabel="tr_init: reload value\n(0 = never expires)"];
+    mode -> idle [style=dashed, color="#777777", xlabel="timeout on\n(modes 3, 4)"];
+    mode -> bar  [xlabel="ap_mode_en, ap_close,\nap_conflict_only"];
+}

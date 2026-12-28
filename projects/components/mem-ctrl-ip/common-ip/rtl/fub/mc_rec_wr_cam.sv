@@ -12,7 +12,7 @@
 //          pool of N_SRAM_SLOTS burst-sized slots, filled in AW order
 //          from a free list and reclaimed out of order (c22). The pooled
 //          CAM store's sibling of
-//          mc_wr_data_cam (kept unchanged in mc_storage_plane, which only
+//          mc_wr_data_cam (archived with mc_storage_plane, which only
 //          scoria still builds; granite moved to records at MC-045, gabbro
 //          builds the FIFO / entry store).
 //
@@ -31,10 +31,10 @@
 //     Positions order the stream (fill, eligibility); they no longer name
 //     the data slot (MC-043 c22, out-of-order reclaim: below).
 //   * Fill. Host W beats arrive in AW order; the fill writes the burst at
-//     position r_wfill beat by beat, the record's beat window deciding which
-//     beats are host beats and which are zero-strobe, zero-data filler: the
-//     skip leading beats of its first burst and the beats after keep in its
-//     last. r_wfill counts bursts fully written. Each burst is written into
+//     position r_wfill beat by beat. Every beat arrives on wd_*: the
+//     axi4-plane pads a partial burst with zero-strobe beats (mc_rec_wr_pad;
+//     Micro Architect ruling 2026-12-27), so the store never pads and does
+//     not read a record's skip / keep. r_wfill counts bursts fully written. Each burst is written into
 //     a slot taken from the free list (r_sfree): r_fslot is the slot
 //     reserved for the burst being filled, re-reserved (lowest free slot,
 //     from flops) the cycle its last beat lands. W is back-pressured
@@ -165,7 +165,7 @@ module mc_rec_wr_cam
     output logic                              ins_ready_o,
     input  mc_rec_wr_t                        ins_rec_i,
 
-    // ---- host W beats, AW order, unpadded ----
+    // ---- W beats, AW order, whole DRAM bursts (padded by the axi4-plane) ----
     input  logic                              wd_valid_i,
     output logic                              wd_ready_o,
     input  logic [DW-1:0]                     wd_data_i,
@@ -258,14 +258,11 @@ module mc_rec_wr_cam
     logic [COL_WIDTH-1:0] w_in_col;
     logic [IW-1:0]        w_in_id;
     logic [LW-1:0]        w_in_left;
-    logic [BCW-1:0]       w_in_skip, w_in_keep;
     assign w_in_bank = BKW'(ins_rec_i.bank);
     assign w_in_row  = ROW_WIDTH'(ins_rec_i.row);
     assign w_in_col  = COL_WIDTH'(ins_rec_i.col);
     assign w_in_id   = IW'(ins_rec_i.id);
     assign w_in_left = LW'(ins_rec_i.left);
-    assign w_in_skip = (BPB > 1) ? BCW'(ins_rec_i.skip) : '0;
-    assign w_in_keep = (BPB > 1) ? BCW'(ins_rec_i.keep) : '0;
 
     // ---- entry state -------------------------------------------------------
     logic                    r_valid [NUM_ENTRIES];   // allocated (insert .. free)
@@ -336,40 +333,36 @@ module mc_rec_wr_cam
     assign w_b_join    = w_ins_fire && !ins_rec_i.first;
 
     // fill queue: the beat window of each admitted record, AW order
-    localparam int FQW = PTRW + LW + 2 * BCW;
+    localparam int FQW = PTRW + LW;
     logic [FQW-1:0] w_fq_rd_data;
     logic [PTRW-1:0] w_fq_ent;      // the record's entry (c22: the fill loads its r_nslot)
     logic [LW-1:0]  w_fq_left;
-    logic [BCW-1:0] w_fq_skip, w_fq_keep;
     gaxi_fifo_sync #(.DATA_WIDTH(FQW), .DEPTH(NUM_ENTRIES)) u_fill_q (
         .axi_aclk   (aclk),
         .axi_aresetn(aresetn),
         .wr_valid   (w_ins_fire),
         .wr_ready   (w_fq_wr_ready),
-        .wr_data    ({w_free_slot, w_in_left, w_in_skip, w_in_keep}),
+        .wr_data    ({w_free_slot, w_in_left}),
         .rd_ready   (w_fq_rd_ready),
         .count      (),
         .rd_valid   (w_fq_rd_valid),
         .rd_data    (w_fq_rd_data)
     );
-    assign {w_fq_ent, w_fq_left, w_fq_skip, w_fq_keep} = w_fq_rd_data;
+    assign {w_fq_ent, w_fq_left} = w_fq_rd_data;
 
     // =========================================================================
     // Fill: the burst at stream position r_wfill, beat by beat
     // =========================================================================
     logic [BCW-1:0]  r_fbeat;
     logic [LW-1:0]   r_fburst;
-    logic            w_room, w_f_first, w_f_lastb, w_f_pad, w_f_go, w_f_bl;
+    logic            w_room, w_f_lastb, w_f_go, w_f_bl;
     logic [PW-1:0]   w_wfill_nx;
     // c22: room = a slot is reserved for this burst (a registered flag: the
     // W ready path reads one flop, as it read one compare of flops before)
     assign w_room      = r_fsv;
-    assign w_f_first   = (r_fburst == '0);
     assign w_f_lastb   = (r_fburst == (w_fq_left - LW'(1)));
-    assign w_f_pad     = (w_f_first && (r_fbeat < w_fq_skip))
-                      || (w_f_lastb && (r_fbeat > w_fq_keep));
-    assign w_f_go      = w_fq_rd_valid && w_room && (w_f_pad || wd_valid_i);
-    assign wd_ready_o  = w_fq_rd_valid && w_room && !w_f_pad;
+    assign w_f_go      = w_fq_rd_valid && w_room && wd_valid_i;
+    assign wd_ready_o  = w_fq_rd_valid && w_room;
     assign w_f_bl      = (r_fbeat == BCW'(BPB - 1));
     assign w_fq_rd_ready = w_f_go && w_f_bl && w_f_lastb;
     assign w_wfill_nx  = r_wfill + ((w_f_go && w_f_bl) ? PW'(1) : PW'(0));
@@ -735,8 +728,10 @@ module mc_rec_wr_cam
             r_pr_row   <= r_row[w_pr_slot];
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 automatic logic [AGE_WIDTH-1:0] rel = r_age_ctr - r_age[i];
+                // sticky while the record lives (cleared at allocation): the
+                // AGE_WIDTH-bit difference wraps after 2**AGE_WIDTH cycles
                 r_age_exceed[i] <= r_valid[i] && (age_thresh_i != 8'd0)
-                                && (rel >= AGE_WIDTH'({age_thresh_i, 4'h0}));
+                                && (r_age_exceed[i] || (rel >= AGE_WIDTH'({age_thresh_i, 4'h0})));
                 r_old[i] <= (OLD_AGE != 0) && r_valid[i]
                          && (r_old[i] || ((rel >> $clog2(OLD_AGE > 0 ? OLD_AGE : 1)) != '0));
             end
@@ -858,7 +853,7 @@ module mc_rec_wr_cam
     // A filler beat writes strobe 0 and data 0.
     // =========================================================================
     always_ff @(posedge aclk) begin
-        if (w_f_go)  r_mem[w_fill_idx] <= w_f_pad ? '0 : {wd_strb_i, wd_data_i};
+        if (w_f_go)  r_mem[w_fill_idx] <= {wd_strb_i, wd_data_i};
         if (w_fetch) r_rd_q <= r_mem[w_rd_idx];
     end
 

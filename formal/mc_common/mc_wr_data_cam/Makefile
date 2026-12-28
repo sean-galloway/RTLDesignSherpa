@@ -14,7 +14,7 @@ SV2V      ?= $(shell command -v sv2v 2>/dev/null || echo /mnt/data/tools/sv2v)
 # The flat's source list is the DUT's own filelist, flattened by
 # bin/flatten_filelist.py (make/formal_flat.mk) -- never hand-listed.
 FLAT            := wr_flat.v
-FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_wr_data_cam.f
+FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/archive/mc_wr_data_cam.f
 include $(REPO_ROOT)/make/formal_flat.mk
 
 SHELL     := /bin/bash

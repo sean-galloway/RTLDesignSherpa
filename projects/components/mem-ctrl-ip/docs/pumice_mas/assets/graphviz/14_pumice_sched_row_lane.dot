@@ -1,0 +1,70 @@
+// pumice: the DUAL_ISSUE row lane, mc_row_lane (u_sched_plane.g_bank_pick.u_bank_pick.g_lane2.u_row_lane).
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro ->
+// pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed: NUM_BANKS 8, ACT_SAME_DIR 0 (mc_cmd_arb_bank.sv:2107-2110 at HEAD); the core feeds
+// aged_i = w_req_aged_lane with LANE_AGED 1 (mc_scheduler_plane.sv default; the shared granite / gabbro
+// figure has it tied off, so pumice has its own figure). closing_i tied 0, upd_i tied 1.
+// Classes (common-ip/rtl/fub/mc_row_lane.sv):
+//   requests, direction, rotor / aged, live bank state, core gate, the bar -> Interface
+//   busy mask, rideable sets, class select, live gate                      -> Combinational
+//   rr_onehot over the rideable set                                        -> pick
+//   r_vld / r_pair / r_act                                                 -> Registered
+digraph pumice_sched_row_lane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.7, ranksep=0.8, fontname="Helvetica",
+           label=<<B>pumice (board build) row lane, mc_row_lane (8 banks, 16 pairs, on aclk): one demand ACT or PRE to another bank, fired only beside a main-lane column</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs from the pick core
+    col  [group=A, label="Column requests pending (flopped)\nw2_col_pend [16]: r_req AND NOT\nr_self_stale AND r_is_col", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    req  [group=B, label="Row requests (flopped)\nw2_act_req, w2_pre_req [16]: r_req AND NOT\nr_self_stale, r_cls = ACT / PRE", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    dir  [group=C, label="Direction register (flopped)\nride_wr_i = r_dir", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rot  [ label="Rotor mask and aged set (comb from flops)\nw_below_mask: pairs below the main select's\neffective rotor;  w_req_aged_lane [16]", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; col; req; dir; }
+    col -> req -> dir [style=invis];
+
+    busy [group=A, label="Bank-busy mask (comb)\na bank with a column pending\nin either direction", shape=box];
+    cand [group=B, label="Rideable sets (comb)\nACT rideable: an ACT request whose bank is not busy (a pair of either direction)\nPRE rideable: a PRE request whose bank is not busy, pair of the direction holding the bus", shape=box, width=8.4];
+
+    cls  [group=B, label="Class select (comb)\nthe ACT set when it has a member,\nelse the PRE set", shape=box];
+
+    { rank=same; cls; rot; }
+    cls -> rot [style=invis];
+
+    pick [group=B, label="rr_onehot: the aged pairs first (LANE_AGED 1: age_exceed requests, or the oldest live read record's ACT),\nthen the lowest pair at or above the rotor, else the lowest", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=9.0, height=0.7];
+
+    reg  [group=B, label="Lane register (registered)\nr_vld, r_pair [3:0], r_act\nholding: keeps its pair; else loads the pick\n(or goes invalid when nothing can ride)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    live [ label="Live bank state (flopped)\nrow active [8], ACT ready [8], PRE ready [8]\n(mc_bank_timers); tFAW ok, tRRD ok\n(mc_global_timers); tRFC busy", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    core [ label="Core gate (comb, from the pick core)\ncore_ok_i: lane enabled, the pair's record still valid,\nno refresh / tRFC demand block on the bank,\nnot the main winner's bank, ACT: no maintenance\nbusy, PRE: the candidate is not a hit\ncore_fire_i: a main-lane column fires this cycle", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; live; reg; core; }
+    live -> reg -> core [style=invis];
+
+    gate [group=B, label="Live gate (comb)\nstate ok: ACT needs the bank closed, PRE needs the row open\ntimer ok: ACT = ACT ready AND tFAW AND tRRD; PRE = PRE ready\nfire = valid AND state ok AND timer ok AND core_ok AND core_fire\nhold = valid AND not fired AND state ok AND core_ok: wait for the timer\n(an ACT also needs no tRFC busy, to fire or to hold)\notherwise released: the decode re-presents the request", shape=box];
+
+    bar [group=B, label="Lane boundary: back to the pick core, and out with the main lane's command word\nrow2_act / row2_pre + bank (comb, same cycle as the main fire); the ACT row is read in the core from the record store's slot vector by the record's slot",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15.5, height=0.55, fontsize=12];
+
+    // ---- pick column
+    col  -> busy [xlabel="per pair"];
+    busy -> cand [xlabel="busy banks\nare out"];
+    req  -> cand [xlabel="ACT / PRE\nrequests"];
+    dir  -> cand [style=dashed, color="#777777", xlabel="PRE rides only in\nthe bus direction"];
+    cand -> cls  [xlabel="rideable ACT set,\nrideable PRE set"];
+    cls  -> pick [xlabel="ACT before PRE"];
+    rot  -> pick [style=dashed, color="#777777", xlabel="search start,\naged pairs"];
+    pick -> reg  [penwidth=1.8, xlabel="picked pair + class"];
+    reg  -> gate [xlabel="held pair,\nbank, class"];
+    live -> gate [xlabel="row image,\ntimers"];
+    core -> gate [style=dashed, color="#777777", xlabel="core_ok,\ncore_fire"];
+    gate -> reg  [style=dashed, color="#777777", constraint=false, xlabel="hold"];
+    gate -> bar  [penwidth=1.8, xlabel="fire: ACT / PRE + bank\n(also: bank timers evt2, tFAW / tRRD,\nnext-op hint, stale mask)"];
+
+    // ---- feedback to the main select
+    cand -> bar [style=dashed, color="#777777", xlabel="ride_any: a row can ride,\nso the main select\nkeeps taking columns"];
+    pick -> bar [style=dashed, color="#777777", xlabel="pick one-hot + load,\nhold: the pair is stale-masked\nout of the main pick"];
+}

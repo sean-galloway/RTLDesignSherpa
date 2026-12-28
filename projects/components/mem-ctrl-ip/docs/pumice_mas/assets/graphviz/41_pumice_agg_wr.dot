@@ -1,0 +1,50 @@
+// mc_agg_wr (g_agg.u_agg_wr inside mc_axi4_rec_plane). NOT BUILT on the pumice board SKU (AGG_DEPTH 0).
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controller: pumice only. Build drawn: the optional build PUMICE_AGG_DEPTH=4 with PUMICE_DRAM_BL=8
+// (NUM_ENTRIES 4, 2 AXI beats per DRAM burst, DW 64, AGEW 6, MW 3, BQ_DEPTH 64, WQ_DEPTH 8).
+// Classes from the RTL (mc_agg_wr.sv, mc_agg_cam.sv):
+//   s_axi_* / h_axi_* -> Interface, comb (no skid in this block; zero-cycle pass-through).
+//   classify, downstream AW / W select -> Combinational. u_cam slot core (flops, age matrix) -> Registered.
+//   r_data / r_strb / r_wpend slot payload -> Registered. u_wdst, u_dsrc, u_bq (gaxi_fifo_sync) -> Storage.
+//   r_bcnt B repeat -> Registered.
+digraph pumice_agg_wr {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.6, ranksep=1.0, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_agg_wr (g_agg.u_agg_wr): NOT BUILT on the pumice board SKU (AGG_DEPTH 0).<BR/>Drawn for the optional build AGG_DEPTH 4, 2 AXI beats per DRAM burst</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    aw [label="Host AW\ns_axi_aw* (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    w  [label="Host W\ns_axi_w* (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    b  [label="Host B\ns_axi_b* (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=B];
+    { rank=same; aw; w; b; }
+    aw -> w -> b [style=invis];
+    cls [label="Classify (comb)\naggregable: INCR, inside one burst,\nnot a whole full-width burst;\nwait only with AGG on and a write backlog", shape=box, group=A];
+    wdst [label="Host W routing\ngaxi_fifo_sync - u_wdst\n8 x {pass, slot, first beat},\none per host AW", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    bq [label="B repeat queue\ngaxi_fifo_sync - u_bq\n64 x (members - 1),\none per downstream AW", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; cls; wdst; bq; }
+    cls -> wdst -> bq [style=invis];
+    cam [label="Slot core\nmc_agg_cam - u_cam\n4 slots: id, burst address, members (max 7),\nage countdown, age order", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    pay [label="Slot payload\nr_data, r_strb (4 slots x 2 beats),\nr_wpend (member beats not landed)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    bc [label="B repeat count\nr_bcnt", shape=box, peripheries=2, fillcolor="#D6E4F0", group=B];
+    { rank=same; cam; pay; bc; }
+    cam -> pay -> bc [style=invis];
+    sel [label="Downstream AW select (comb)\nan eligible entry (one AW over the beats\nits members touched) or the pass-through AW", shape=box, group=A];
+    dsrc [label="Downstream W source\ngaxi_fifo_sync - u_dsrc\n8 x {pass, slot},\none per downstream AW", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    { rank=same; sel; dsrc; }
+    bar [label="To u_wr_intake (comb): h_axi_aw*, h_axi_w* down; h_axi_b* back", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    aw -> cls [xlabel="   AW   "];
+    cls -> cam [xlabel="   hit: join a slot;   \n   miss: take a free slot   "];
+    cls -> wdst [style=dashed, color="#777777", constraint=false, xlabel=" \n   route of this   \n   AW's W beats   "];
+    cam -> sel [xlabel="   eligible entry   \n   (aged, full, closed)   "];
+    sel -> bar [penwidth=1.8, xlabel="   one AW per entry,   \n   or the host AW unchanged   "];
+    sel -> dsrc [style=dashed, color="#777777", constraint=false, xlabel=" \n   per downstream AW   "];
+    w -> wdst [xlabel="   W beat   "];
+    wdst -> pay [xlabel="   absorbed beat: bytes merged   \n   by strobe, later member wins   "];
+    pay -> dsrc [xlabel="   entry beats   \n   (from flops)   "];
+    dsrc -> bar [xlabel="   W: the entry's beats,   \n   or the host's beats forwarded   "];
+    pay -> cam [style=dashed, color="#777777", constraint=false, xlabel=" \n   all W landed   "];
+    b -> bq [dir=back, color="#1A7A1A", xlabel="   one B per host AW   "];
+    bq -> bc [dir=back, color="#1A7A1A", xlabel="   repeat the B   \n   members times   "];
+    bc -> bar [dir=back, color="#1A7A1A", minlen=2, xlabel="   one B per   \n   downstream AW   "];
+}

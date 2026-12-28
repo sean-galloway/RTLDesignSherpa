@@ -1,0 +1,63 @@
+// Write record CAM (mc_rec_wr_cam, mc_store_cam.u_wr_cam), drawn at the values
+// pumice builds on its board: NUM_ENTRIES 16, N_SRAM_SLOTS 16, AXI_BEATS_PER_BURST 1
+// (one 64-bit beat per DRAM burst), MAX_BURSTS 255. The CAM does not pad: every
+// beat of every burst arrives on wd_* (the axi4-plane pads). Derived from
+// pumice_mas/assets/graphviz/51_pumice_rec_wr_cam.dot.
+// COL_STRIDE 4, B_Q_DEPTH 32, DQ_DEPTH 4, WR_DRAIN_AHEAD 2, OLD_AGE 2048.
+// This .dot is the source.
+// Classes:
+//   record entries (r_valid .. r_older), u_fill_q, u_drain_q, r_mem, skid r_sk_*,
+//   B release queue r_rq_*: entries live there -> Storage.
+//   fill engine (r_fbeat, r_fburst, r_wfill, r_fsv, r_fslot, r_sfree, r_link),
+//   drain fetch (r_cm_fbeat, r_rd_q, r_if_*, r_credits): flops -> Registered.
+digraph store_cam_wr_cam {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.6, ranksep=0.85, newrank=true, fontname="Helvetica",
+           label=<<B>Write record CAM mc_rec_wr_cam - u_wr_cam (16 records, 16 data slots, one beat per burst): insert, fill, commit, drain, B release, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    wd   [label="W beats from the axi4-plane\nwd_valid, wd_data, wd_strb\nwhole DRAM bursts, already padded (comb)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    aw   [label="Write record from the record register\nins_rec: bank, row, col, id, qos, left,\nfirst, last (flopped: r_aw_rec)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    bout [label="B to the axi4-plane (B queue flops)\ncommit_done_valid, commit_done_id", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    cmt  [label="Write commit from the scheduler (comb)\ncommit_valid, commit_slot\nfires with commit_ready_now", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=C];
+    { rank=same; wd; aw; bout; cmt; }
+    wd -> aw [style=invis]; aw -> bout [style=invis]; bout -> cmt [style=invis];
+
+    fq   [label="\nFill queue: gaxi_fifo_sync - u_fill_q\n16 deep, AW order\none per record: {entry, left}\npopped when the record's last burst is filled", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    ent  [label="\nRecord entries, 16\nno reset: bank, row, qos, age stamp, B position\nreset flops: valid, din (next burst filled), col, left,\nleft flags, stream position wpos, data slot r_nslot,\nage matrix r_older, age_exceed, old\npromotion r_pr_*: a pending record whose next\nburst is filled becomes schedulable one edge later", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    rq   [label="\nB release queue r_rq_*, 32 entries\none per AW: id, record count k,\n(first record opens it, later ones join)\nlive records cnt, closed\npops from the head only:\nclosed and cnt = 0", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; fq; ent; rq; }
+    fq -> ent [style=invis]; ent -> rq [style=invis];
+
+    fill [label="Fill engine (r_fbeat, r_fburst, r_wfill)\nslot reservation r_fsv, r_fslot from the free list r_sfree\nwd_ready = fill queue not empty AND a slot reserved\nr_wfill counts bursts fully written; r_link chains\na record's slots", peripheries=2, fillcolor="#D6E4F0", group=D];
+    dq   [label="\nDrain queue: gaxi_fifo_sync - u_drain_q\n4 deep, commit order\ndata slot, record-last, entry, B position\ncommit_ready_now = ready AND\nfewer than 2 queued", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; fill; dq; }
+
+    mem  [label="\nWrite-beat RAM r_mem, block RAM\n16 words of {strobes, data}, 72 bits\none word per (data slot, beat)\nread registered: r_rd_q", shape=cylinder, fillcolor="#E8DFF5", group=D];
+
+    fetch [label="Drain fetch (r_cm_fbeat, r_rd_q, r_if_*, credits r_credits)\nreads r_mem at the drain-queue head's data slot, one beat ahead of the output\nat the burst's last fetch: pops the drain queue and frees the data slot;\non a record's last burst it also frees the record entry", peripheries=2, fillcolor="#D6E4F0", group=D];
+    skid  [label="\n2-deep skid r_sk_*\ndata, strobes, burst-last, record-last, B position", shape=cylinder, fillcolor="#E8DFF5", group=D];
+
+    bar  [label="CAM edge: write-data stream to the DFI plane cm_rd_valid / data / strb / last (skid flops) | per-slot vectors and events to u_wr_heads and the scheduler (flops)",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17, height=0.5, fontsize=11];
+
+    aw   -> ent  [penwidth=1.8, xlabel=" \n   insert into the   \n   lowest free entry   "];
+    aw   -> fq   [xlabel="{entry,\nleft}   "];
+    aw   -> rq   [xlabel="   id,   \n   first   "];
+    wd   -> fq   [style=invis];
+    fq   -> fill [xlabel="   record being   \n   filled   "];
+    wd   -> mem  [penwidth=1.8, xlabel="   W beat:   \n   data, strobes   "];
+    fill -> mem  [xlabel="   write index   \n   {reserved slot, beat}   "];
+    fill -> ent  [style=dashed, color="#777777", constraint=false, xlabel="   bursts filled r_wfill   \n   filled slot -> r_nslot   "];
+    cmt  -> dq   [xlabel="   WR commit   "];
+    ent  -> dq   [xlabel="   committed burst:   \n   data slot, record-last,   \n   entry, B position   \n "];
+    mem  -> fetch [penwidth=1.8, xlabel="   beat   "];
+    dq   -> fetch [headlabel="   drain-queue   \n   head item   ", labeldistance=7, labelangle=-35];
+    fetch -> skid [penwidth=1.8, xlabel="   beat + tags   "];
+    skid -> bar  [penwidth=1.8, xlabel="   Write to DDR (data)   "];
+    ent  -> bar  [taillabel="per-slot vectors\nand events", labeldistance=9, labelangle=-40];
+    skid -> rq   [style=dashed, color="#777777", constraint=false, xlabel="   record's last beat   \n   drained: cnt - 1   "];
+    rq   -> bout [color="#1A7A1A", constraint=false, xlabel="   B id   "];
+}

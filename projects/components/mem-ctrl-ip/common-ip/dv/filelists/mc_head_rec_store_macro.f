@@ -5,5 +5,5 @@
 
 +incdir+$REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/includes
 +incdir+$REPO_ROOT/rtl/amba/includes
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_storage_plane.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/archive/mc_storage_plane.f
 $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/dv/rtl/mc_head_rec_store_tb_top.sv

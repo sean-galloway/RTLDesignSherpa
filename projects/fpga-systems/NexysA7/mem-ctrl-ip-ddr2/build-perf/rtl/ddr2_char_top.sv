@@ -359,34 +359,21 @@ module ddr2_char_top #(
         .RD_DBG_FIFO_DEPTH(0),
 `endif
         .ROW_WIDTH       (ROW_WIDTH),
-        // Scheduler pick core (mc_common_pkg MC_SCHED_*): 1 = BANK_PICK (the
-        // default since recovery Phase 2), 0 = the FRFCFS research core.
-        // `PUMICE_SCHED_CORE overrides for A/B timing builds (create_project.tcl).
-`ifdef PUMICE_SCHED_CORE
-        .SCHED_CORE      (`PUMICE_SCHED_CORE),
-`else
-        .SCHED_CORE      (1),   // BANK_PICK on the head-record CAM store (Micro Architect, 2026-12-08; the harness derives HEAD_REC_STORE from it). `PUMICE_SCHED_CORE=0 builds the per-entry arbiter
-`endif
-        // pumice TASK-063: the head-record CAM store (BANK_PICK forced, the
-        // CAM lookups, the per-bank count CSRs). ON by default since
-        // 2026-12-08 (follows SCHED_CORE, lagged records); `PUMICE_HEAD_REC
-        // (create_project.tcl env PUMICE_HEAD_REC=1) forces it;
-        // `PUMICE_CAM_LOOKUP overrides the lookup mask (0 = ablation) and
-        // `PUMICE_BANK_CAM_DEPTH puts it on the per-bank CAM store (MC-034).
-`ifdef PUMICE_HEAD_REC
-        .HEAD_REC_STORE  (1'b1),
-`endif
-`ifdef PUMICE_RD_PER_ID
-        .RD_PER_ID       (`PUMICE_RD_PER_ID),   // pumice TASK-063 round 5
-`endif
+        // Scheduler pick core (mc_common_pkg MC_SCHED_*): 1 = BANK_PICK, the
+        // only core pumice builds on the record store (pumice_core rejects 0
+        // at elaboration, MC-043); the harness derives HEAD_REC_STORE from it.
+        .SCHED_CORE      (1),
+        // pumice TASK-063: the head-record CAM store (BANK_PICK, the CAM
+        // lookups, the per-bank count CSRs) follows SCHED_CORE in the
+        // harness. `PUMICE_CAM_LOOKUP overrides the lookup mask (0 =
+        // ablation). The per-bank CAM store (BANK_CAM_DEPTH > 0), RD_PER_ID 0
+        // and the research configuration are not offered: pumice_core
+        // rejects them on the record store (MC-043).
 `ifdef PUMICE_HEAD_REC_EXACT
         .HEAD_REC_EXACT  (`PUMICE_HEAD_REC_EXACT),
 `endif
 `ifdef PUMICE_CAM_LOOKUP
         .CAM_LOOKUP      (`PUMICE_CAM_LOOKUP),
-`endif
-`ifdef PUMICE_BANK_CAM_DEPTH
-        .BANK_CAM_DEPTH  (`PUMICE_BANK_CAM_DEPTH),
 `endif
         // TASK-047 row lane: built by default (the macro default, the FPGA SKU
         // since 2026-11-27); `PUMICE_DUAL_ISSUE=0 (create_project.tcl env
@@ -395,21 +382,9 @@ module ddr2_char_top #(
 `ifdef PUMICE_DUAL_ISSUE
         .DUAL_ISSUE      (`PUMICE_DUAL_ISSUE),
 `endif
-        // FPGA SKU (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12):
-        // THE FPGA SKU IS THE CONFIGURATION (Micro Architect, 2026-11-08: "we need to
-        // converge on the fpga sku from here on out"). The macro's defaults are
-        // the SKU -- combiners, snarf, narrow pack and runtime pick modes off --
-        // so this top passes nothing for it. PUMICE_RESEARCH_CFG
-        // (create_project.tcl env PUMICE_RESEARCH_CFG=1) builds the research
-        // configuration with all of them on; the dated reports_* directories
-        // keep both histories. PUMICE_FPGA_SKU=1 is accepted and does nothing.
-`ifdef PUMICE_RESEARCH_CFG
-        .WR_MERGE_EN     (1'b1),
-        .RD_MERGE_EN     (1'b1),
-        .HAS_SNARF       (1'b1),
-        .NARROW_EN       (1'b1),
-        .RUNTIME_PICK_MODES(1'b1),
-`endif
+        // The FPGA SKU is the configuration (Micro Architect, 2026-11-08): the
+        // macro's defaults are the SKU (combiners, snarf, narrow pack and
+        // runtime pick modes off), so this top passes nothing for it.
 `ifdef PUMICE_SYS_100
         .FPGA_CLK_HZ     (100_000_000)  // sys = 100 MHz -> UART baud divisor (timing build)
 `elsif PUMICE_SYS_50

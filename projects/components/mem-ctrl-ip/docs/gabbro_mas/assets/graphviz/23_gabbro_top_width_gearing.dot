@@ -1,0 +1,35 @@
+// gabbro_top_geared: AXI data-width gearing (gabbro MAS, chapter "The Top",
+// section "AXI data-width gearing"). This .dot is the source.
+// Controller: gabbro only (DW 256; the other controller's core width differs).
+// Build drawn: the Genesys2 board build, HOST_AXI_DATA_WIDTH 256 = DW (64 x 4):
+// generate g_direct (gabbro_top_geared.sv:350-369), wires. The g_conv branch
+// (:370-480: u_wr_conv, u_rd_conv) is NOT built on the board and is drawn dashed;
+// the top's own default (host 128) builds it.
+// Classes: host and core-side AXI -> Interface (comb crossing on the board);
+// g_direct -> Combinational (wires); the converters -> Registered, Optional.
+digraph gabbro_top_width_gearing {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", penwidth=1.2, margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, fontname="Helvetica",
+           label=<<B>gabbro_top_geared AXI width gearing on the Genesys2 board build: host width 256 = core width, so the direct wires are built and the converters are not</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    hw [label="Host write channels\ns_axi_aw*, s_axi_w*; s_axi_b* back\n(comb on the board)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    hr [label="Host read channels\ns_axi_ar*; s_axi_r* back\n(comb on the board)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    { rank=same; hw; hr; }
+    wc [label="Write width converter\naxi4_dwidth_converter_wr - g_conv.u_wr_conv\nbuilt only when host width != 256\n(not on the board)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    dw [label="Direct wires (comb)\ng_direct: every s_axi_* signal\nassigned to its c_* net", group=W];
+    dr [label="Direct wires (comb)\ng_direct: every s_axi_* signal\nassigned to its c_* net", group=R];
+    rc [label="Read width converter\naxi4_dwidth_converter_rd - g_conv.u_rd_conv\nbuilt only when host width != 256\n(not on the board)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; wc; dw; dr; rc; }
+    wc -> dw -> dr -> rc [style=invis];
+    note [shape=note, label="Parameters (fixed at build)\lHOST_AXI_DATA_WIDTH: 256 on the board, 128 by default\lDW = DRAM_BEAT_WIDTH x DFI_RATE = 64 x 4 = 256\lW_OK: the smaller width at least 8 bits, the larger a\l    power-of-two multiple of it, else an elaboration error\l"];
+    bar [label="Core-side AXI4 at DW = 256 (c_aw*, c_w*, c_b*, c_ar*, c_r*) into gabbro_core u_core; first registered at the axi4-plane's intake skids",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11];
+    hw -> dw [dir=both, penwidth=1.8, xlabel="AW, W down  \nB back  "];
+    hr -> dr [dir=both, penwidth=1.8, xlabel="AR down  \nR back  "];
+    dw -> bar [dir=both, penwidth=1.8, xlabel="c_aw*, c_w* down  \nc_b* back  "];
+    dr -> bar [dir=both, penwidth=1.8, xlabel="c_ar* down  \nc_r* back  "];
+    wc -> bar [style=invis]; rc -> bar [style=invis];
+    wc -> note [style=invis];
+}

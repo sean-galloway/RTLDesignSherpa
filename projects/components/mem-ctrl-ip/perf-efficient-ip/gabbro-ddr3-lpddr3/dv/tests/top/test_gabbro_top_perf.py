@@ -134,9 +134,9 @@ async def cocotb_test_gabbro_top_perf(dut):
                        "bank": dut.phy_dfi_bank, "address": dut.phy_dfi_address},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
     probe.watch_pick(core.u_sched_plane,
-                      {"valid": core.g_fifo_store.u_fifo_store.w_ar_fire,
-                       "bank": core.g_fifo_store.u_fifo_store.w_ars_bank,
-                       "row": core.g_fifo_store.u_fifo_store.w_ars_row})
+                      {"valid": core.g_fifo_store.u_fifo_store.u_store.w_ar_fire,
+                       "bank": core.g_fifo_store.u_fifo_store.u_store.w_ars_bank,
+                       "row": core.g_fifo_store.u_fifo_store.u_store.w_ars_row})
     if os.environ.get("PERF_DEBUG"):    # diagnostics only, never a reference
         probe.watch_rtl_classes(core.g_perf.u_perf)
     probe.start()
@@ -147,7 +147,7 @@ async def cocotb_test_gabbro_top_perf(dut):
     # store-side probe run through the block's contract
     for reg in AGE_REGS.values():
         chk(await csr.read(reg) == 0, f"{reg} reads nonzero at reset")
-    age = AgePerfProbe(dut.aclk, core.g_fifo_store.u_fifo_store, core.perf_snap_i,
+    age = AgePerfProbe(dut.aclk, core.g_fifo_store.u_fifo_store.u_store, core.perf_snap_i,
                        core.perf_qd_wr_thresh_i, core.perf_qd_rd_thresh_i)
 
     async def age_window(what, got):

@@ -118,6 +118,12 @@
 module mc_bank_fifo_store
     import mc_common_pkg::*;
 #(
+    // NUM_QUEUES: queues per direction. 0 (default) = one queue per bank per
+    // direction, the bank number selects the queue (granite, gabbro). N > 0 =
+    // N tag-bound queues per direction (the budget build: 1 to 3): a queue
+    // holds one bank at a time, a push joins the queue tagged with its bank,
+    // else binds the lowest empty queue, else waits (see g_tagq below).
+    parameter int NUM_QUEUES         = 0,
     parameter int NUM_ENTRIES        = 8,   // descriptor slots per direction (the write-data buffer size)
     parameter int BANK_FIFO_DEPTH    = 0,   // per (direction, bank) queue depth; 0 = NUM_ENTRIES (pool-only admission)
     // Per-bank cap that applies ONLY while the other direction holds entries (0 = off).
@@ -198,7 +204,7 @@ module mc_bank_fifo_store
     input  logic                     aclk,
     input  logic                     aresetn,
 
-    // WR descriptor push from mc_axi4_plane
+    // WR descriptor push from the record expanders (mc_store_bank_fifo)
     input  logic                aw_push_valid_i,
     output logic                aw_push_ready_o,
     input  logic [BKW-1:0]      aw_push_bank_i,
@@ -209,7 +215,7 @@ module mc_bank_fifo_store
     input  logic                aw_push_agg_i,
     input  logic                aw_push_last_i,
 
-    // WR data from mc_axi4_plane
+    // WR data from mc_axi4_plane (whole padded DRAM bursts)
     input  logic                wd_valid_i,
     output logic                wd_ready_o,
     input  logic [DW-1:0]       wd_data_i,
@@ -236,7 +242,7 @@ module mc_bank_fifo_store
     output logic [DW-1:0]       snarf_rd_data_o,
     output logic                snarf_rd_last_o,
 
-    // RD descriptor push from mc_axi4_plane
+    // RD descriptor push from the record expanders (mc_store_bank_fifo)
     input  logic                ar_push_valid_i,
     output logic                ar_push_ready_o,
     input  logic [BKW-1:0]      ar_push_bank_i,
@@ -311,9 +317,185 @@ module mc_bank_fifo_store
     // for it (mc_age_perf_counters, behind the core's PERF_CNT parameter) -----
     output mc_age_evt_t         age_evt_o
 );
+    // ======================================================================
+    // Queue domain. Everything below this block works on NQB queues per
+    // direction, indexed by a QBW-bit queue number, and reads the w_q_* nets.
+    //   NUM_QUEUES 0: NQB = NUM_BANKS and the w_q_* nets ARE the ports (g_bankq).
+    //   NUM_QUEUES N: NQB = 2N. Queue index q < N is write queue q, N + q is
+    //                 read queue q, so each index carries one live direction
+    //                 and has its own open-row image. g_tagq binds banks to
+    //                 queues with a tag per queue and decodes the records back
+    //                 onto the NUM_BANKS-wide arrays the pick reads.
+    // Reads may issue in any order across queues; the read return ring
+    // (mc_rd_return_ring) restores AR order, as for the per-bank form.
+    // ======================================================================
+    localparam int NQB = (NUM_QUEUES == 0) ? NUM_BANKS : 2 * NUM_QUEUES;
+    localparam int QBW = (NQB > 1) ? $clog2(NQB) : 1;
+
+    logic                     w_q_aw_valid, w_q_aw_ready, w_q_ar_valid, w_q_ar_ready;
+    // the AR has a queue to go to (always, with one queue per bank): gates
+    // rd_cam_ins_ready_o, which is half of the return ring's allocation
+    logic                     w_q_ar_gate;
+    logic [QBW-1:0]           w_q_aw_bank, w_q_ar_bank, w_q_snarf_bank, w_q_cand_bank;
+    logic [NQB-1:0]           w_q_row_active;
+    logic [NQB*ROW_WIDTH-1:0] w_q_open_row;
+    mc_head_rec_t [NQB-1:0]   w_q_wr_head, w_q_wr_head2, w_q_rd_head, w_q_rd_head2;
+
+    generate if (NUM_QUEUES == 0) begin : g_bankq
+        assign w_q_aw_valid    = aw_push_valid_i;
+        assign aw_push_ready_o = w_q_aw_ready;
+        assign w_q_aw_bank     = aw_push_bank_i;
+        assign w_q_ar_valid    = ar_push_valid_i;
+        assign ar_push_ready_o = w_q_ar_ready;
+        assign w_q_ar_gate     = 1'b1;
+        assign w_q_ar_bank     = ar_push_bank_i;
+        assign w_q_snarf_bank  = snarf_probe_bank_i;
+        assign w_q_cand_bank   = cand_bank_i;
+        assign w_q_row_active  = bank_row_active_i;
+        assign w_q_open_row    = bank_open_row_i;
+        assign wr_head_o       = w_q_wr_head;
+        assign wr_head2_o      = w_q_wr_head2;
+        assign rd_head_o       = w_q_rd_head;
+        assign rd_head2_o      = w_q_rd_head2;
+    end else begin : g_tagq
+        localparam int NQ  = NUM_QUEUES;
+        localparam int QW  = (NQ > 1) ? $clog2(NQ) : 1;
+        localparam int QCW = $clog2(NUM_ENTRIES + 3);   // entries per queue: pool + the admission hold
+
+        if (NQ < 1 || NQ >= NUM_BANKS) begin : g_bad_nq
+            $error("mc_bank_fifo_store: NUM_QUEUES must be 0 (one queue per bank) or 1 .. NUM_BANKS-1");
+        end
+        if (MERGE_EN) begin : g_bad_merge
+            $error("mc_bank_fifo_store: MERGE_EN must be 0 with NUM_QUEUES > 0 (the snarf probe is not translated to a queue)");
+        end
+
+        // ---- tags and per-queue entry counts ----
+        logic [BKW-1:0] r_wtag [NQ];
+        logic [BKW-1:0] r_rtag [NQ];
+        logic [QCW-1:0] r_wcnt [NQ];
+        logic [QCW-1:0] r_rcnt [NQ];
+
+        // the queue a push for `bank` goes to: the one tagged with it (even an
+        // empty one: a bank never sits in two queues), else the lowest empty
+        // one; MSB = 0 when neither exists and the push waits
+        function automatic logic [QW:0] pick_q(input logic [BKW-1:0] bank,
+                                                input logic [BKW-1:0] tag [NQ],
+                                                input logic [QCW-1:0] cnt [NQ]);
+            logic hit, fre;
+            logic [QW-1:0] qh, qf;
+            hit = 1'b0; fre = 1'b0; qh = '0; qf = '0;
+            for (int q = NQ - 1; q >= 0; q--) begin
+                if (tag[q] == bank)    begin hit = 1'b1; qh = QW'(q); end
+                if (cnt[q] == '0)      begin fre = 1'b1; qf = QW'(q); end
+            end
+            return hit ? {1'b1, qh} : {fre, qf};
+        endfunction
+
+        logic [QW:0]   w_awq, w_arq;
+        logic          w_aw_ok, w_ar_ok;
+        logic [QW-1:0] w_aw_q, w_ar_q;
+        assign w_awq   = pick_q(aw_push_bank_i, r_wtag, r_wcnt);
+        assign w_arq   = pick_q(ar_push_bank_i, r_rtag, r_rcnt);
+        assign w_aw_ok = w_awq[QW];
+        assign w_ar_ok = w_arq[QW];
+        assign w_aw_q  = w_awq[QW-1:0];
+        assign w_ar_q  = w_arq[QW-1:0];
+
+        logic w_aw_take, w_ar_take;
+        assign w_q_aw_valid    = aw_push_valid_i && w_aw_ok;
+        assign w_q_ar_valid    = ar_push_valid_i && w_ar_ok;
+        assign aw_push_ready_o = w_q_aw_ready && w_aw_ok;
+        assign ar_push_ready_o = w_q_ar_ready && w_ar_ok;
+        assign w_q_ar_gate     = w_ar_ok;
+        assign w_aw_take       = aw_push_valid_i && aw_push_ready_o;
+        assign w_ar_take       = ar_push_valid_i && ar_push_ready_o;
+        assign w_q_aw_bank     = QBW'(w_aw_q);
+        assign w_q_ar_bank     = QBW'(NQ) + QBW'(w_ar_q);
+        assign w_q_snarf_bank  = '0;
+
+        // the queue a commit / issue retires from: the one whose record (head,
+        // or head2 in the pick's pop shadow) carries the fired slot; a slot
+        // sits in exactly one queue
+        logic          w_wr_fire, w_rd_fire;
+        logic [NQ-1:0] w_wpop, w_rpop;
+        assign w_wr_fire = wr_commit_valid_i && wr_commit_ready_o;
+        assign w_rd_fire = rd_issue_valid_i  && rd_issue_ready_o;
+        always_comb begin
+            for (int q = 0; q < NQ; q++) begin
+                w_wpop[q] = w_wr_fire
+                    && ((w_q_wr_head[q].vld  && (PTRW'(w_q_wr_head[q].slot)  == wr_commit_slot_i))
+                     || (w_q_wr_head2[q].vld && (PTRW'(w_q_wr_head2[q].slot) == wr_commit_slot_i)));
+                w_rpop[q] = w_rd_fire
+                    && ((w_q_rd_head[NQ+q].vld  && (PTRW'(w_q_rd_head[NQ+q].slot)  == rd_issue_slot_i))
+                     || (w_q_rd_head2[NQ+q].vld && (PTRW'(w_q_rd_head2[NQ+q].slot) == rd_issue_slot_i)));
+            end
+        end
+
+        `ALWAYS_FF_RST(aclk, aresetn,
+            if (`RST_ASSERTED(aresetn)) begin
+                for (int q = 0; q < NQ; q++) begin
+                    r_wtag[q] <= BKW'(q);
+                    r_rtag[q] <= BKW'(q);
+                    r_wcnt[q] <= '0;
+                    r_rcnt[q] <= '0;
+                end
+            end else begin
+                for (int q = 0; q < NQ; q++) begin
+                    if (w_aw_take && (w_aw_q == QW'(q))) r_wtag[q] <= aw_push_bank_i;
+                    if (w_ar_take && (w_ar_q == QW'(q))) r_rtag[q] <= ar_push_bank_i;
+                    r_wcnt[q] <= r_wcnt[q] + ((w_aw_take && (w_aw_q == QW'(q))) ? QCW'(1) : QCW'(0))
+                                           - (w_wpop[q] ? QCW'(1) : QCW'(0));
+                    r_rcnt[q] <= r_rcnt[q] + ((w_ar_take && (w_ar_q == QW'(q))) ? QCW'(1) : QCW'(0))
+                                           - (w_rpop[q] ? QCW'(1) : QCW'(0));
+                end
+            end
+        )
+
+        // ---- each queue's open-row image is its tag's bank ----
+        always_comb begin
+            for (int q = 0; q < NQ; q++) begin
+                w_q_row_active[q]      = bank_row_active_i[r_wtag[q]];
+                w_q_row_active[NQ + q] = bank_row_active_i[r_rtag[q]];
+                w_q_open_row[q*ROW_WIDTH +: ROW_WIDTH]        = bank_open_row_i[r_wtag[q]*ROW_WIDTH +: ROW_WIDTH];
+                w_q_open_row[(NQ + q)*ROW_WIDTH +: ROW_WIDTH] = bank_open_row_i[r_rtag[q]*ROW_WIDTH +: ROW_WIDTH];
+            end
+        end
+
+        // ---- the pick's candidate bank, as the queue of its direction ----
+        always_comb begin
+            w_q_cand_bank = '0;
+            for (int q = 0; q < NQ; q++) begin
+                if (wr_commit_cand_i && (r_wtag[q] == cand_bank_i)) w_q_cand_bank = QBW'(q);
+                if (rd_issue_cand_i  && (r_rtag[q] == cand_bank_i)) w_q_cand_bank = QBW'(NQ + q);
+            end
+        end
+
+        // ---- records back onto the bank arrays (tags are unique among the
+        // queues that hold entries, so the OR is a select) ----
+        always_comb begin
+            wr_head_o  = '0;
+            wr_head2_o = '0;
+            rd_head_o  = '0;
+            rd_head2_o = '0;
+            for (int q = 0; q < NQ; q++) begin
+                for (int b = 0; b < NUM_BANKS; b++) begin
+                    if (r_wtag[q] == BKW'(b)) begin
+                        wr_head_o [b] = wr_head_o [b] | w_q_wr_head [q];
+                        wr_head2_o[b] = wr_head2_o[b] | w_q_wr_head2[q];
+                    end
+                    if (r_rtag[q] == BKW'(b)) begin
+                        rd_head_o [b] = rd_head_o [b] | w_q_rd_head [NQ + q];
+                        rd_head2_o[b] = rd_head2_o[b] | w_q_rd_head2[NQ + q];
+                    end
+                end
+            end
+        end
+
+        wire _unused_tagq = &{1'b0, snarf_probe_bank_i};
+    end endgenerate
 
     generate if (CAM_LOOKUP != '0) begin : g_bad_cam_lookup
-        $error("mc_bank_fifo_store: CAM_LOOKUP must be 0 -- the per-bank FIFO store holds no CAM to look up (use the pooled or per-bank CAM store, mc_storage_plane)");
+        $error("mc_bank_fifo_store: CAM_LOOKUP must be 0 -- the per-bank FIFO store holds no CAM to look up (the CAM storage-plane is mc_store_cam)");
     end endgenerate
 
     localparam int BCW  = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1;
@@ -344,26 +526,26 @@ module mc_bank_fifo_store
     // ======================================================================
     // The LOGICAL view (head + two positions behind it) every reader below
     // uses; the FIFO's own ports are the *f_* arrays (see POP_REG).
-    logic [NUM_BANKS-1:0] w_wq_wr_ready, w_wq_rd_valid, w_wq_thr;
-    logic [QDW-1:0]       w_wq_rd_data [NUM_BANKS];
-    logic                 w_wq_pk_vld  [NUM_BANKS][2];
-    logic [QDW-1:0]       w_wq_pk_data [NUM_BANKS][2];
-    logic                 w_wq_pk_thr  [NUM_BANKS][2];
-    logic [NUM_BANKS-1:0] w_rq_wr_ready, w_rq_rd_valid, w_rq_thr;
-    logic [QDW-1:0]       w_rq_rd_data [NUM_BANKS];
-    logic                 w_rq_pk_vld  [NUM_BANKS][2];
-    logic [QDW-1:0]       w_rq_pk_data [NUM_BANKS][2];
-    logic                 w_rq_pk_thr  [NUM_BANKS][2];
-    logic [NUM_BANKS-1:0] w_wqf_rd_valid, w_wqf_thr, w_rqf_rd_valid, w_rqf_thr;
-    logic [QDW-1:0]       w_wqf_rd_data [NUM_BANKS];
-    logic [QDW-1:0]       w_rqf_rd_data [NUM_BANKS];
-    logic                 w_wqf_pk_vld  [NUM_BANKS][QPK];
-    logic [QDW-1:0]       w_wqf_pk_data [NUM_BANKS][QPK];
-    logic                 w_wqf_pk_thr  [NUM_BANKS][QPK];
-    logic                 w_rqf_pk_vld  [NUM_BANKS][QPK];
-    logic [QDW-1:0]       w_rqf_pk_data [NUM_BANKS][QPK];
-    logic                 w_rqf_pk_thr  [NUM_BANKS][QPK];
-    logic [NUM_BANKS-1:0] w_wq_fpop, w_rq_fpop;   // the FIFOs' rd_ready
+    logic [NQB-1:0] w_wq_wr_ready, w_wq_rd_valid, w_wq_thr;
+    logic [QDW-1:0]       w_wq_rd_data [NQB];
+    logic                 w_wq_pk_vld  [NQB][2];
+    logic [QDW-1:0]       w_wq_pk_data [NQB][2];
+    logic                 w_wq_pk_thr  [NQB][2];
+    logic [NQB-1:0] w_rq_wr_ready, w_rq_rd_valid, w_rq_thr;
+    logic [QDW-1:0]       w_rq_rd_data [NQB];
+    logic                 w_rq_pk_vld  [NQB][2];
+    logic [QDW-1:0]       w_rq_pk_data [NQB][2];
+    logic                 w_rq_pk_thr  [NQB][2];
+    logic [NQB-1:0] w_wqf_rd_valid, w_wqf_thr, w_rqf_rd_valid, w_rqf_thr;
+    logic [QDW-1:0]       w_wqf_rd_data [NQB];
+    logic [QDW-1:0]       w_rqf_rd_data [NQB];
+    logic                 w_wqf_pk_vld  [NQB][QPK];
+    logic [QDW-1:0]       w_wqf_pk_data [NQB][QPK];
+    logic                 w_wqf_pk_thr  [NQB][QPK];
+    logic                 w_rqf_pk_vld  [NQB][QPK];
+    logic [QDW-1:0]       w_rqf_pk_data [NQB][QPK];
+    logic                 w_rqf_pk_thr  [NQB][QPK];
+    logic [NQB-1:0] w_wq_fpop, w_rq_fpop;   // the FIFOs' rd_ready
     logic                 w_age_dec;
     logic [AGEW-1:0]      w_new_age;
 
@@ -372,7 +554,7 @@ module mc_bank_fifo_store
     // ======================================================================
     logic                 r_wr_valid [NUM_ENTRIES];
     logic                 r_wr_fdone [NUM_ENTRIES];
-    logic [BKW-1:0]       r_wr_bank  [NUM_ENTRIES];
+    logic [QBW-1:0]       r_wr_bank  [NUM_ENTRIES];
     logic [ROW_WIDTH-1:0] r_wr_row   [NUM_ENTRIES];
     logic [COL_WIDTH-1:0] r_wr_col   [NUM_ENTRIES];
     logic [IW-1:0]        r_wr_id    [NUM_ENTRIES];
@@ -470,8 +652,8 @@ module mc_bank_fifo_store
     // leading `count`, which would close a loop through the push handshake)
     // and the row of the last pushed entry, for the same-row-as-previous bit
     // that rides each queue entry (0 when pushed into an empty queue).
-    logic [QCW-1:0]       r_wq_cnt      [NUM_BANKS];
-    logic [ROW_WIDTH-1:0] r_wq_tail_row [NUM_BANKS];
+    logic [QCW-1:0]       r_wq_cnt      [NQB];
+    logic [ROW_WIDTH-1:0] r_wq_tail_row [NQB];
     logic                 w_wq_sp_new;
 
     logic [31:0] w_fill_idx;
@@ -480,7 +662,7 @@ module mc_bank_fifo_store
     // ---- WR admission hold (header): the AW is taken into a register, and
     //      admitted into the pool and its bank queue from there --------------
     logic                 r_awh_vld;
-    logic [BKW-1:0]       r_awh_bank;
+    logic [QBW-1:0]       r_awh_bank;
     logic [ROW_WIDTH-1:0] r_awh_row;
     logic [COL_WIDTH-1:0] r_awh_col;
     logic [IW-1:0]        r_awh_id;
@@ -532,11 +714,11 @@ module mc_bank_fifo_store
     always_comb begin
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             if (w_aw_fire && (w_wr_free_slot == PTRW'(i))) begin
-                w_awp_am[i] = (aw_push_bank_i == r_awh_bank) && (aw_push_row_i == r_awh_row)
+                w_awp_am[i] = (w_q_aw_bank == r_awh_bank) && (aw_push_row_i == r_awh_row)
                            && (aw_push_col_i  == r_awh_col);
                 w_awp_ie[i] = (aw_push_id_i == r_awh_id);
             end else begin
-                w_awp_am[i] = (aw_push_bank_i == r_wr_bank[i]) && (aw_push_row_i == r_wr_row[i])
+                w_awp_am[i] = (w_q_aw_bank == r_wr_bank[i]) && (aw_push_row_i == r_wr_row[i])
                            && (aw_push_col_i  == r_wr_col[i]);
                 w_awp_ie[i] = (aw_push_id_i == r_wr_id[i]);
             end
@@ -556,8 +738,8 @@ module mc_bank_fifo_store
     assign w_aw_fire   = r_awh_vld && !w_mg_ok
                        && w_wr_have_free && (r_wq_cnt[r_awh_bank] != QCW'(QD))
                        && w_wq_wr_ready[r_awh_bank] && w_wr_cap_ok && !w_bq_full;
-    assign aw_push_ready_o = !r_awh_vld || w_aw_fire || w_aw_merge;
-    assign w_aw_take   = aw_push_valid_i && aw_push_ready_o;
+    assign w_q_aw_ready = !r_awh_vld || w_aw_fire || w_aw_merge;
+    assign w_aw_take   = w_q_aw_valid && w_q_aw_ready;
     assign w_wd_fire   = wd_valid_i && wd_ready_o;
     assign w_fill_done = w_wd_fire && (wd_last_i || (r_wr_bcnt[w_fill_slot] == BCW'(AXI_BEATS_PER_BURST - 1)));
     assign wd_ready_o      = w_fill_vld;
@@ -572,7 +754,7 @@ module mc_bank_fifo_store
             r_awh_last <= 1'b0;
         end else if (w_aw_take) begin
             r_awh_vld  <= 1'b1;
-            r_awh_bank <= aw_push_bank_i;
+            r_awh_bank <= w_q_aw_bank;
             r_awh_row  <= aw_push_row_i;
             r_awh_col  <= aw_push_col_i;
             r_awh_id   <= aw_push_id_i;
@@ -689,12 +871,12 @@ module mc_bank_fifo_store
     // slot sits in exactly one queue, and a commit names a head; in the
     // pick's pop-shadow cycle the FIFO already shows the second record's
     // slot at its head). See the header for why this is not r_wr_bank[slot].
-    logic [NUM_BANKS-1:0] w_wq_pop, w_wq_push;
+    logic [NQB-1:0] w_wq_pop, w_wq_push;
     always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             w_wq_pop [b] = w_wr_commit_fire && w_wq_rd_valid[b]
                          && (w_wq_rd_data[b][PTRW-1:0] == wr_commit_slot_i);
-            w_wq_push[b] = w_aw_fire && (r_awh_bank == BKW'(b));
+            w_wq_push[b] = w_aw_fire && (r_awh_bank == QBW'(b));
         end
     end
     // same-row-as-previous: the held AW's row against its bank's tail row,
@@ -780,7 +962,7 @@ module mc_bank_fifo_store
             r_bq_cnt    <= '0;
             r_bq_done   <= '0;
             for (int k = 0; k < SKID_DEPTH; k++) r_sk_mgv[k] <= 1'b0;
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 r_wq_cnt[b]      <= '0;
                 r_wq_tail_row[b] <= '0;
             end
@@ -839,7 +1021,7 @@ module mc_bank_fifo_store
             end
 
             // per-bank occupancy and tail row (the queue itself is the FIFO)
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 r_wq_cnt[b] <= QCW'(int'(r_wq_cnt[b]) - (w_wq_pop[b] ? 1 : 0) + (w_wq_push[b] ? 1 : 0));
                 if (w_wq_push[b]) r_wq_tail_row[b] <= r_awh_row;
             end
@@ -910,13 +1092,13 @@ module mc_bank_fifo_store
     // RD slots and per-bank RD FIFOs
     // ======================================================================
     logic                 r_rd_valid  [NUM_ENTRIES];
-    logic [BKW-1:0]       r_rd_bank   [NUM_ENTRIES];
+    logic [QBW-1:0]       r_rd_bank   [NUM_ENTRIES];
     logic [ROW_WIDTH-1:0] r_rd_row    [NUM_ENTRIES];
     logic [COL_WIDTH-1:0] r_rd_col    [NUM_ENTRIES];
     logic [RTW-1:0]       r_rd_ticket [NUM_ENTRIES];
     logic [IW-1:0]        r_rd_id     [NUM_ENTRIES];   // MERGE_EN: only a same-id read combines
-    logic [QCW-1:0]       r_rq_cnt    [NUM_BANKS];     // bookkeeping beside the FIFOs, as the WR side
-    logic [ROW_WIDTH-1:0] r_rq_tail_row [NUM_BANKS];
+    logic [QCW-1:0]       r_rq_cnt    [NQB];     // bookkeeping beside the FIFOs, as the WR side
+    logic [ROW_WIDTH-1:0] r_rq_tail_row [NQB];
     logic                 w_rq_sp_new;
 
     logic            w_rd_have_free;
@@ -935,19 +1117,19 @@ module mc_bank_fifo_store
     //      the ring ticket the plane allocates at the handshake, and admitted
     //      into the pool and its bank queue from there ----------------------
     logic                 r_arh_vld;
-    logic [BKW-1:0]       r_arh_bank;
+    logic [QBW-1:0]       r_arh_bank;
     logic [ROW_WIDTH-1:0] r_arh_row;
     logic [COL_WIDTH-1:0] r_arh_col;
     logic [RTW-1:0]       r_arh_ticket;
     logic [IW-1:0]        r_arh_id;
     logic w_ar_take, w_ar_fire, w_ar_fire_hold, w_ar_direct, w_rd_issue_fire, w_ars_ok;
     // the AR being placed: the hold when it is full, else (AR_DIRECT) the push
-    logic [BKW-1:0]       w_ars_bank;
+    logic [QBW-1:0]       w_ars_bank;
     logic [ROW_WIDTH-1:0] w_ars_row;
     logic [COL_WIDTH-1:0] w_ars_col;
     logic [RTW-1:0]       w_ars_ticket;
     logic [IW-1:0]        w_ars_id;
-    assign w_ars_bank   = r_arh_vld ? r_arh_bank   : ar_push_bank_i;
+    assign w_ars_bank   = r_arh_vld ? r_arh_bank   : w_q_ar_bank;
     assign w_ars_row    = r_arh_vld ? r_arh_row    : ar_push_row_i;
     assign w_ars_col    = r_arh_vld ? r_arh_col    : ar_push_col_i;
     assign w_ars_ticket = r_arh_vld ? r_arh_ticket : rt_alloc_ticket_i;
@@ -957,9 +1139,11 @@ module mc_bank_fifo_store
     assign w_ar_fire_hold = r_arh_vld && w_ars_ok;
     assign w_ar_direct    = AR_DIRECT && !r_arh_vld && w_ar_take && !ar_merge_o && w_ars_ok;
     assign w_ar_fire      = w_ar_fire_hold || w_ar_direct;
-    assign rd_cam_ins_ready_o = !r_arh_vld || w_ar_fire_hold;
-    assign ar_push_ready_o    = rd_cam_ins_ready_o && rt_alloc_ready_i;
-    assign w_ar_take       = ar_push_valid_i && ar_push_ready_o;
+    logic w_cam_ins_rdy;
+    assign w_cam_ins_rdy      = !r_arh_vld || w_ar_fire_hold;
+    assign rd_cam_ins_ready_o = w_cam_ins_rdy && w_q_ar_gate;
+    assign w_q_ar_ready    = w_cam_ins_rdy && rt_alloc_ready_i;
+    assign w_ar_take       = w_q_ar_valid && w_q_ar_ready;
     // ---- read merge (MERGE_EN): the AR being pushed matches a live, unissued
     //      read entry (not being issued this cycle) or the held AR, by key
     //      and id (different ids never combine);
@@ -975,17 +1159,17 @@ module mc_bank_fifo_store
         for (int i = 0; i < NUM_ENTRIES; i++) begin
             w_rdmg_match[i] = MERGE_EN && r_rd_valid[i]
                             && !w_rd_is_cand[i]
-                            && (r_rd_bank[i] == ar_push_bank_i) && (r_rd_row[i] == ar_push_row_i)
+                            && (r_rd_bank[i] == w_q_ar_bank) && (r_rd_row[i] == ar_push_row_i)
                             && (r_rd_col[i]  == ar_push_col_i) && (r_rd_id[i] == ar_push_id_i);
             if (w_rdmg_match[i]) begin w_rdmg_found = 1'b1; w_rdmg_ticket = r_rd_ticket[i]; end
         end
-        if (MERGE_EN && r_arh_vld && (r_arh_bank == ar_push_bank_i) && (r_arh_row == ar_push_row_i)
+        if (MERGE_EN && r_arh_vld && (r_arh_bank == w_q_ar_bank) && (r_arh_row == ar_push_row_i)
             && (r_arh_col == ar_push_col_i) && (r_arh_id == ar_push_id_i)) begin
             w_rdmg_found  = 1'b1;
             w_rdmg_ticket = r_arh_ticket;
         end
     end
-    assign ar_merge_o        = ar_push_valid_i && w_rdmg_found;
+    assign ar_merge_o        = w_q_ar_valid && w_rdmg_found;
     assign ar_merge_ticket_o = w_rdmg_ticket;
 
     // combining telemetry (free-running)
@@ -1014,7 +1198,7 @@ module mc_bank_fifo_store
             r_arh_id     <= '0;
         end else if (w_ar_take && !ar_merge_o && !w_ar_direct) begin
             r_arh_vld    <= 1'b1;
-            r_arh_bank   <= ar_push_bank_i;
+            r_arh_bank   <= w_q_ar_bank;
             r_arh_row    <= ar_push_row_i;
             r_arh_col    <= ar_push_col_i;
             r_arh_ticket <= rt_alloc_ticket_i;
@@ -1025,12 +1209,12 @@ module mc_bank_fifo_store
     end)
 
     // pop by the live head (see the WR side), push from the hold
-    logic [NUM_BANKS-1:0] w_rq_pop, w_rq_push;
+    logic [NQB-1:0] w_rq_pop, w_rq_push;
     always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             w_rq_pop [b] = w_rd_issue_fire && w_rq_rd_valid[b]
                          && (w_rq_rd_data[b][PTRW-1:0] == rd_issue_slot_i);
-            w_rq_push[b] = w_ar_fire && (w_ars_bank == BKW'(b));
+            w_rq_push[b] = w_ar_fire && (w_ars_bank == QBW'(b));
         end
     end
     assign w_rq_sp_new = (r_rq_cnt[w_ars_bank] != '0) && (w_ars_row == r_rq_tail_row[w_ars_bank]);
@@ -1053,7 +1237,7 @@ module mc_bank_fifo_store
             for (int i = 0; i < NUM_ENTRIES; i++) begin
                 r_rd_valid[i] <= 1'b0;
             end
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 r_rq_cnt[b]      <= '0;
                 r_rq_tail_row[b] <= '0;
             end
@@ -1062,7 +1246,7 @@ module mc_bank_fifo_store
                 r_rd_valid [w_rd_free_slot] <= 1'b1;
             end
             if (w_rd_issue_fire) r_rd_valid[rd_issue_slot_i] <= 1'b0;
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 r_rq_cnt[b] <= QCW'(int'(r_rq_cnt[b]) - (w_rq_pop[b] ? 1 : 0) + (w_rq_push[b] ? 1 : 0));
                 if (w_rq_push[b]) r_rq_tail_row[b] <= w_ars_row;
             end
@@ -1141,7 +1325,7 @@ module mc_bank_fifo_store
     // 2026-11-08). Same handshakes, same observable timing;
     // formal/mc_common/mc_bank_queue proves the two agree output for output.
     generate if (HAS_AGE) begin : g_q_age
-    for (genvar b = 0; b < NUM_BANKS; b++) begin : g_q
+    for (genvar b = 0; b < NQB; b++) begin : g_q
         gaxi_age_fifo_sync #(
             .DATA_WIDTH (QDW),
             .AGE_WIDTH  (AGEW),
@@ -1192,7 +1376,7 @@ module mc_bank_fifo_store
         );
     end
     end else begin : g_q_fifo
-    for (genvar b = 0; b < NUM_BANKS; b++) begin : g_q
+    for (genvar b = 0; b < NQB; b++) begin : g_q
         mc_bank_queue #(
             .DATA_WIDTH (QDW),
             .DEPTH      (QDF),
@@ -1240,7 +1424,7 @@ module mc_bank_fifo_store
     // Logical view (POP_REG): while a pop is pending the FIFO head is that
     // entry, already gone, so every position reads one further back. Live
     // (POP_REG = 0) the view is the FIFO and the pop goes straight in.
-    logic [NUM_BANKS-1:0] r_wq_ppend, r_rq_ppend;
+    logic [NQB-1:0] r_wq_ppend, r_rq_ppend;
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
             r_wq_ppend <= '0;
@@ -1254,7 +1438,7 @@ module mc_bank_fifo_store
     assign w_rq_fpop = POP_REG ? r_rq_ppend : w_rq_pop;
     generate if (POP_REG) begin : g_pop_reg
         always_comb begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 if (r_wq_ppend[b]) begin
                     w_wq_rd_valid[b] = w_wqf_pk_vld[b][0];
                     w_wq_rd_data[b]  = w_wqf_pk_data[b][0];
@@ -1297,7 +1481,7 @@ module mc_bank_fifo_store
         end
     end else begin : g_pop_live
         always_comb begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 w_wq_rd_valid[b] = w_wqf_rd_valid[b];
                 w_wq_rd_data[b]  = w_wqf_rd_data[b];
                 w_wq_thr[b]      = w_wqf_thr[b];
@@ -1329,18 +1513,18 @@ module mc_bank_fifo_store
     // One saturating counter per queue head, cleared on pop or when the
     // head is no longer oldest.
     logic       w_aged_en;
-    logic [7:0] r_wq_wait [NUM_BANKS];
-    logic [7:0] r_rq_wait [NUM_BANKS];
-    logic [NUM_BANKS-1:0] w_wq_aged, w_rq_aged;
+    logic [7:0] r_wq_wait [NQB];
+    logic [7:0] r_rq_wait [NQB];
+    logic [NQB-1:0] w_wq_aged, w_rq_aged;
     assign w_aged_en = HAS_AGE && (sched_age_thresh_i != 8'd0);
     `ALWAYS_FF_RST(aclk, aresetn, begin
         if (`RST_ASSERTED(aresetn)) begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 r_wq_wait[b] <= '0;
                 r_rq_wait[b] <= '0;
             end
         end else begin
-            for (int b = 0; b < NUM_BANKS; b++) begin
+            for (int b = 0; b < NQB; b++) begin
                 if (w_wq_pop[b] || !w_wq_thr[b])      r_wq_wait[b] <= '0;
                 else if (r_wq_wait[b] != 8'hFF)       r_wq_wait[b] <= r_wq_wait[b] + 8'd1;
                 if (w_rq_pop[b] || !w_rq_thr[b])      r_rq_wait[b] <= '0;
@@ -1348,7 +1532,7 @@ module mc_bank_fifo_store
             end
         end
     end)
-    generate for (genvar b = 0; b < NUM_BANKS; b++) begin : g_aged
+    generate for (genvar b = 0; b < NQB; b++) begin : g_aged
         assign w_wq_aged[b] = w_aged_en && (r_wq_wait[b] >= (sched_age_thresh_i - 8'd1));
         assign w_rq_aged[b] = w_aged_en && (r_rq_wait[b] >= (sched_age_thresh_i - 8'd1));
     end endgenerate
@@ -1365,8 +1549,8 @@ module mc_bank_fifo_store
     // first peek position) are registered the same way: a second record at
     // age 0 means two entries of ONE queue sit at age 0.
     // ----------------------------------------------------------------------
-    logic [NUM_BANKS-1:0] r_ev_wpop, r_ev_rpop, r_ev_wthr, r_ev_rthr;
-    logic [NUM_BANKS-1:0] w_ev_wh2, w_ev_rh2, r_ev_wh2, r_ev_rh2;
+    logic [NQB-1:0] r_ev_wpop, r_ev_rpop, r_ev_wthr, r_ev_rthr;
+    logic [NQB-1:0] w_ev_wh2, w_ev_rh2, r_ev_wh2, r_ev_rh2;
     // Queue depth (the Micro Architect, 2026-12-26): the deepest queue of each
     // direction, and at a push how many entries the queue already held. From
     // the store's own occupancy counts (r_wq_cnt / r_rq_cnt), with or without
@@ -1376,13 +1560,13 @@ module mc_bank_fifo_store
     always_comb begin
         w_ev_wqd = '0;
         w_ev_rqd = '0;
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             if (6'(r_wq_cnt[b]) > w_ev_wqd) w_ev_wqd = 6'(r_wq_cnt[b]);
             if (6'(r_rq_cnt[b]) > w_ev_rqd) w_ev_rqd = 6'(r_rq_cnt[b]);
         end
     end
     always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             w_ev_wh2[b] = HAS_AGE && HEAD2_EN && w_wq_pk_thr[b][0];
             w_ev_rh2[b] = HAS_AGE && HEAD2_EN && w_rq_pk_thr[b][0];
         end
@@ -1428,7 +1612,7 @@ module mc_bank_fifo_store
         age_evt_o.rq_push       = r_ev_rpush;
         age_evt_o.rq_push_depth = r_ev_rpd;
         age_evt_o.heads0  = '0;
-        for (int b = 0; b < NUM_BANKS; b++)
+        for (int b = 0; b < NQB; b++)
             age_evt_o.heads0 = age_evt_o.heads0 + 6'(r_ev_wthr[b]) + 6'(r_ev_rthr[b]);
     end
 
@@ -1443,7 +1627,7 @@ module mc_bank_fifo_store
     // head is position 0, its peeks are positions 1 and 2; an entry is
     // {same-row-as-previous, slot}.
     // ======================================================================
-    mc_head_rec_t [NUM_BANKS-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
+    mc_head_rec_t [NQB-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
 
     // Row / col by slot for the pick core's payload (registers, no mux).
     always_comb begin
@@ -1456,12 +1640,12 @@ module mc_bank_fifo_store
     end
 
     always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             automatic mc_head_rec_t h, h2;
             automatic logic [PTRW-1:0] s0, s1, s2;
             automatic logic has0, has1, has2, sp1, sp2;
             automatic logic [ROW_WIDTH-1:0] orow;
-            orow = bank_open_row_i[b*ROW_WIDTH +: ROW_WIDTH];
+            orow = w_q_open_row[b*ROW_WIDTH +: ROW_WIDTH];
             s0 = w_wq_rd_data[b][PTRW-1:0];
             s1 = w_wq_pk_data[b][0][PTRW-1:0];
             s2 = w_wq_pk_data[b][1][PTRW-1:0];
@@ -1493,7 +1677,7 @@ module mc_bank_fifo_store
             h.behind_empty    = h.vld && !(has1 && r_wr_fdone[s1]);
             h.behind_same_row = h.vld && has1 && sp1;
             h.age_exceed      = w_wq_aged[b] && w_wq_thr[b];
-            h.hit             = bank_row_active_i[b] && (r_wr_row[s0] == orow);
+            h.hit             = w_q_row_active[b] && (r_wr_row[s0] == orow);
             h2 = '0;
             h2.vld             = has1 && r_wr_fdone[s1] && !(w_aw_merge && (w_mg_slot == s1));
             h2.slot            = MC_HEAD_SLOT_W'(s1);
@@ -1508,12 +1692,12 @@ module mc_bank_fifo_store
     end
 
     always_comb begin
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             automatic mc_head_rec_t h, h2;
             automatic logic [PTRW-1:0] s0, s1;
             automatic logic has0, has1, has2, sp1, sp2;
             automatic logic [ROW_WIDTH-1:0] orow;
-            orow = bank_open_row_i[b*ROW_WIDTH +: ROW_WIDTH];
+            orow = w_q_open_row[b*ROW_WIDTH +: ROW_WIDTH];
             s0 = w_rq_rd_data[b][PTRW-1:0];
             s1 = w_rq_pk_data[b][0][PTRW-1:0];
             sp1 = w_rq_pk_data[b][0][PTRW];
@@ -1527,7 +1711,7 @@ module mc_bank_fifo_store
             h.behind_empty    = has0 && !has1;
             h.behind_same_row = has0 && has1 && sp1;
             h.age_exceed      = w_rq_aged[b] && w_rq_thr[b];
-            h.hit             = bank_row_active_i[b] && (r_rd_row[s0] == orow);
+            h.hit             = w_q_row_active[b] && (r_rd_row[s0] == orow);
             h2 = '0;
             h2.vld             = has1;
             h2.slot            = MC_HEAD_SLOT_W'(s1);
@@ -1537,12 +1721,12 @@ module mc_bank_fifo_store
             h2.hit             = has1 && sp1;  // == head.behind_same_row's bit (header)
             if (!HEAD2_EN) h2 = '0;
             // HEAD_BYPASS: the AR going into this empty queue now is the head
-            if (HEAD_BYPASS && w_ar_fire && (w_ars_bank == BKW'(b)) && !has0) begin
+            if (HEAD_BYPASS && w_ar_fire && (w_ars_bank == QBW'(b)) && !has0) begin
                 h = '0;
                 h.vld          = 1'b1;
                 h.slot         = MC_HEAD_SLOT_W'(w_rd_free_slot);
                 h.behind_empty = 1'b1;
-                h.hit          = bank_row_active_i[b] && (w_ars_row == orow);
+                h.hit          = w_q_row_active[b] && (w_ars_row == orow);
             end
             w_rd_head [b] = h;
             w_rd_head2[b] = h2;
@@ -1557,7 +1741,7 @@ module mc_bank_fifo_store
     logic [NUM_ENTRIES-1:0] w_wr_h1, w_wr_h2, w_rd_h1, w_rd_h2;
     always_comb begin
         w_wr_h1 = '0; w_wr_h2 = '0; w_rd_h1 = '0; w_rd_h2 = '0;
-        for (int b = 0; b < NUM_BANKS; b++) begin
+        for (int b = 0; b < NQB; b++) begin
             if (w_wr_head [b].vld) w_wr_h1[PTRW'(w_wr_head [b].slot)] = 1'b1;
             if (w_wr_head2[b].vld) w_wr_h2[PTRW'(w_wr_head2[b].slot)] = 1'b1;
             if (w_rd_head [b].vld) w_rd_h1[PTRW'(w_rd_head [b].slot)] = 1'b1;
@@ -1566,16 +1750,16 @@ module mc_bank_fifo_store
     end
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
-            wr_head_o  <= '0;
-            wr_head2_o <= '0;
-            rd_head_o  <= '0;
-            rd_head2_o <= '0;
+            w_q_wr_head  <= '0;
+            w_q_wr_head2 <= '0;
+            w_q_rd_head  <= '0;
+            w_q_rd_head2 <= '0;
             r_wr_h1 <= '0; r_wr_h2 <= '0; r_rd_h1 <= '0; r_rd_h2 <= '0;
         end else begin
-            wr_head_o  <= w_wr_head;
-            wr_head2_o <= w_wr_head2;
-            rd_head_o  <= w_rd_head;
-            rd_head2_o <= w_rd_head2;
+            w_q_wr_head  <= w_wr_head;
+            w_q_wr_head2 <= w_wr_head2;
+            w_q_rd_head  <= w_rd_head;
+            w_q_rd_head2 <= w_rd_head2;
             r_wr_h1 <= w_wr_h1; r_wr_h2 <= w_wr_h2;
             r_rd_h1 <= w_rd_h1; r_rd_h2 <= w_rd_h2;
         end
@@ -1583,9 +1767,9 @@ module mc_bank_fifo_store
     // resolve the pick's candidate coordinates against the record flags
     always_comb begin
         for (int i = 0; i < NUM_ENTRIES; i++) begin
-            w_wr_is_cand[i] = wr_commit_cand_i && (r_wr_bank[i] == cand_bank_i)
+            w_wr_is_cand[i] = wr_commit_cand_i && (r_wr_bank[i] == w_q_cand_bank)
                            && (cand_second_i ? r_wr_h2[i] : r_wr_h1[i]);
-            w_rd_is_cand[i] = rd_issue_cand_i  && (r_rd_bank[i] == cand_bank_i)
+            w_rd_is_cand[i] = rd_issue_cand_i  && (r_rd_bank[i] == w_q_cand_bank)
                            && (cand_second_i ? r_rd_h2[i] : r_rd_h1[i]);
         end
     end
@@ -1618,7 +1802,7 @@ module mc_bank_fifo_store
             if (r_wr_valid[i] || r_rd_valid[i]) busy_o = 1'b1;
     end
 
-    wire _unused = &{1'b0, snarf_probe_valid_i, snarf_probe_bank_i, snarf_probe_row_i,
+    wire _unused = &{1'b0, snarf_probe_valid_i, w_q_snarf_bank, snarf_probe_row_i,
                      snarf_probe_col_i, snarf_probe_id_i, snarf_probe_len_i,
                      snarf_accept_i, snarf_rd_ready_i, aw_push_qos_i, aw_push_agg_i,
                      ar_push_qos_i};

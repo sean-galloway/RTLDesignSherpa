@@ -1,0 +1,70 @@
+// Perf-efficient class HAS, chapter "Overview": the major parts of every
+// member of the class (granite, gabbro; diorite planned). Class level: no
+// controller-specific widths. Style base: granite_mas 01_granite_top.dot.
+// Classes from the RTL (common-ip/rtl):
+//   host AXI4, register port, DFI pin bus: ports -> Interface.
+//   <member>_csr (PeakRDL field flops) -> Registered (sideband block).
+//   mc_axi4_plane, mc_dfi_NpM_plane: outputs leave through skids / FIFOs -> Registered.
+//   mc_store_bank_fifo (two record expanders in front of mc_bank_fifo_store:
+//     per-bank FIFOs, slot tables, write-beat RAM) -> Storage.
+//   mc_scheduler_plane (mc_cmd_arb_bank): one command per cycle out of the
+//     per-bank head records and the maintenance requests -> pick.
+//   init sequencer (mc_xddr2_ / mc_xddr3_init_sequencer): named states -> FSM.
+//   training, refresh requests: per technology, drawn as one Registered box.
+//   mc_perf_counters, mc_age_perf_counters, mc_ocelus_plane: build options -> Optional.
+digraph pe_class {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>A perf-efficient controller: the major parts every member builds, and the three flows (command down the centre, write data beside it, read data back up the right)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    reg  [label="Register port\n(PeakRDL cpuif)\n(flopped in the CSR block)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\nAW, W, AR in; B, R out\n(flopped at the axi4-plane's skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    note1 [label="Same in every member:\naxi4-plane, storage-plane, scheduler plane,\ncounters, Ocelus plane (common-ip RTL).\nPer technology:\ninit, training, refresh options,\nthe DFI plane's revision", shape=note, group=RR];
+    { rank=same; reg; host; note1; }
+
+    csr  [label="CSR block\n<member>_csr\nruntime settings to every plane\n(not drawn as edges):\naddress map, age threshold, policy,\npage mode, JEDEC timings, mode registers,\nDFI phases and latencies.\nStatus and counters back", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    axi  [label="axi4-plane\nmc_axi4_plane\nrecord intakes (page split, address map),\nwrite padder (whole DRAM bursts),\nread return ring (AR-order return)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; csr; axi; }
+
+    init [label="Init sequencer\nper technology\nJEDEC power-up commands", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    maint [label="Maintenance clients\nper technology\nrefresh, ZQ, calibration:\nrequest and wait, never preempt", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
+    store [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo\nrecord expanders: one queue entry per DRAM burst;\nper bank: one write queue, one read queue;\nan age beside every entry;\nslot tables, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; init; maint; store; }
+    init -> maint -> store [style=invis, weight=10];
+
+    sched [label="Scheduler plane\nmc_scheduler_plane\nFR-FCFS pick BANK_PICK (mc_cmd_arb_bank) + row lane,\nbank and global timers, page policy, command release line", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=15.5, height=1.2, group=C];
+
+    obs  [label="Observability (build options)\nmc_perf_counters, mc_age_perf_counters,\nmc_ocelus_plane: observe only", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=L2];
+    dfi  [label="DFI plane\nmc_dfi_2p1_plane / mc_dfi_3p1_plane / mc_dfi_4p0_plane\ncommand, write-data and read FIFOs (the one clock crossing),\ncommand path, write serializer, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; obs; dfi; }
+    obs -> dfi [style=invis];
+
+    phy  [label="DFI pin bus to the PHY (DDR command, write to DDR, read from DDR; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+
+    host -> axi   [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    axi  -> store [dir=both, minlen=2, xlabel="down: WR record + write beats (whole bursts);\nRD record; ring ticket per read burst\nback: write done; ticket request + window;\nread issued {ticket}"];
+    store -> sched [dir=both, minlen=2, xlabel="down: head records\n(head, head2 per bank and direction)\nback: commit / issue {slot}\n(pops the queue), open-row image"];
+    sched -> dfi  [penwidth=1.8, minlen=2, xlabel="DDR command, one per cycle\n+ one ACT / PRE on the row lane"];
+    dfi  -> phy   [dir=both, minlen=2, xlabel="down: DDR command, write to DDR\nup: read from DDR"];
+
+    wdl [label="write data lane\n{data, strb, last}\nat the column fire", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    rdret [label="read return lane\n{data, resp, last}\nin issue order", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    { rank=same; sched; wdl; rdret; }
+    store -> wdl [dir=none, constraint=false, xlabel="write beats\nout of the slots"];
+    wdl -> dfi [xlabel="WR data"];
+    sched -> wdl -> rdret [style=invis];
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="RD data\ninto the ring"];
+    rdret -> dfi [dir=back, color="#1A7A1A", xlabel="read from DDR"];
+
+    init  -> sched [xlabel="INIT commands\n(owns the bus until init done)"];
+    maint -> sched [style=dashed, color="#777777", xlabel="REF / ZQ / MRR\nrequest, grant"];
+
+    reg -> csr  [dir=both, xlabel="register write / read"];
+    csr -> init [style=invis];
+
+    sched -> obs [style=dashed, color="#777777", xlabel="command, pick and\nstore age events"];
+    note1 -> rdret [style=invis];
+}

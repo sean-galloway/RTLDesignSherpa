@@ -1,0 +1,52 @@
+// mc_wr_intake (u_wr_intake inside mc_axi4_plane): the AW / W / B path.
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controllers: granite AND gabbro (shared). Same resolved values on both: SKID_DEPTH 2 (AW, W, B),
+// AXI_BEATS_PER_BURST 1, WDATA_FIFO_DEPTH 0 (g_no_wd_fifo), SHARED_ADDR_MAP 0 (g_map.u_addr_mapper owned here),
+// u_aw_side_fifo depth 6, u_aw_meta_fifo depth 4, u_b_fifo depth 4. The data width (64 / 256) and the mapper's
+// bit positions differ and are not printed here (see 42_<ctrl>_addr_mapper).
+// Classes from the RTL (mc_wr_intake.sv, axi4_slave_wr.sv):
+//   sw_* inputs -> Interface, comb crossing; na_b* -> Interface, flopped (B skid output).
+//   gaxi_skid_buffer x3, gaxi_fifo_sync x3 -> Storage.
+//   length check / align, mc_addr_mapper -> Combinational.
+//   B source select (self-generated SLVERR has priority over wr_done) -> pick.
+digraph axi4_plane_wr_intake {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.25, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_wr_intake (u_wr_intake): the AW / W / B path (the board builds of granite and gabbro, same values)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    aw [label="sw_aw* + {agg, last}\nfrom u_wr_split (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    w  [label="sw_w*\nfrom u_wr_split (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    bo [label="na_b* to the host edge\n(flopped: B skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    { rank=same; aw; w; bo; }
+    w -> aw -> bo [style=invis];
+    side [label="Sideband FIFO\ngaxi_fifo_sync - u_aw_side_fifo\n{agg, last}, depth 6", shape=cylinder, fillcolor="#E8DFF5", group=S];
+    awsk [label="AW skid\nu_slave_wr (axi4_slave_wr)\ngaxi_skid_buffer, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    wsk [label="W skid\nu_slave_wr\ngaxi_skid_buffer, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    bsk [label="B skid\nu_slave_wr\ngaxi_skid_buffer, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; side; awsk; wsk; bsk; }
+    wsk -> side -> awsk -> bsk [style=invis];
+    chk [label="Length check (comb)\nw_aw_err = (awlen + 1 != 1)\nnever true behind u_wr_split", shape=box, group=A];
+    bf [label="B FIFO\ngaxi_fifo_sync - u_b_fifo\n{resp, id}, depth 4", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    { rank=same; chk; bf; }
+    meta [label="AW meta FIFO\ngaxi_fifo_sync - u_aw_meta_fifo\n{err, agg, last, qos, id, addr}, depth 4", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    bsel [label="B source select\nself-made SLVERR (ragged AW)\nwins over wr_done", shape=invtrapezium, fillcolor="#FFF2CC", group=B];
+    { rank=same; meta; bsel; }
+    map [label="Align and map (comb)\nhead addr aligned down to the beat, then\nmc_addr_mapper - g_map.u_addr_mapper\naddr to {rank, bank, row, col}", shape=box, group=A];
+    bar [label="To the store (comb decode of the meta FIFO head): aw_push_*; wd_* straight from the W skid (g_no_wd_fifo); wr_done_* back from the store", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    aw -> awsk [xlabel="AW {id, addr,\nlen, qos, ...}"];
+    aw -> side [style=dashed, color="#777777", constraint=false, xlabel="{agg, last}"];
+    side -> chk [style=dashed, color="#777777", headlabel="head, with\nits AW", labeldistance=6, labelangle=-25];
+    awsk -> chk [xlabel="fub AW"];
+    chk -> meta [xlabel="{err, agg, last,\nqos, id, addr}"];
+    meta -> map [xlabel="head addr"];
+    map -> bar [xlabel="aw_push_valid / ready\n{bank, row, col, id, qos, agg, last};\nan err head is pushed too"];
+    w -> wsk [xlabel="W {data, strb, last}"];
+    wsk -> bar [minlen=3, xlabel="wd_valid / ready\n{data, strb, last}"];
+    bo -> bsk [dir=back, color="#1A7A1A", xlabel="B {id, resp}"];
+    bsk -> bf [dir=back, color="#1A7A1A", xlabel="FIFO head"];
+    bf -> bsel [dir=back, color="#1A7A1A", xlabel="{resp, id}"];
+    bsel -> bar [dir=back, color="#1A7A1A", xlabel="wr_done_valid / ready {id}\n(OKAY; ready drops while\nan error B is written)"];
+    meta -> bsel [style=dashed, color="#777777", constraint=false, xlabel="err head:\nSLVERR + id"];
+}

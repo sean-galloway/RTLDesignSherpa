@@ -1,0 +1,53 @@
+// scoria: u_dfi_plane.u_cdc (mc_dfi_cdc), the DFI_CDC_EN 0 form (g_sync,
+// mc_dfi_cdc.sv:312-408) at the SCORIA_G2 values: command 32 x 57, write data
+// 32 x 289, token 32 x 1 (:366-369), read 4 x 259, two sticky init flops
+// (:397-405). CMD_FALLTHRU 0 (not passed by scoria_core), so the head select
+// (:339-344) always takes the FIFO head. The DFI_CDC_EN 1 default (g_async,
+// :128-310) is in the note. This .dot is the source of the figure.
+digraph scoria_dfi_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.25, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria DFI crossing u_cdc (mc_dfi_cdc), drawn at the Genesys2 point with DFI_CDC_EN 0 (dfi_clk = aclk): four synchronous FIFOs and two sticky init flops</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd  [label="Write data in\n(flopped)\nfrom the record store", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_cmd [label="DDR command in\n(flopped)\nfrom the scheduler", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_is  [label="init_start\n(flopped)\nfrom u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    p_ic  [label="init_complete\n(flopped)\nto u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    p_rd  [label="Read data out\n(FIFO mux read)\nto the axi4-plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=F];
+    { rank=same; p_wd; p_cmd; p_is; p_ic; p_rd; }
+    p_wd -> p_cmd -> p_is -> p_ic -> p_rd [style=invis];
+
+    wdf   [label="Write-data FIFO\ngaxi_fifo_sync - u_wd_fifo\n32 x 289 bits\n{last, strb 32, data 256}\naccepts only when the\ntoken FIFO can too", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    tok   [label="Staged-burst token FIFO\ngaxi_fifo_sync - u_wtok_fifo\n32 x 1 bit; pushed in the\ncycle a burst's last word\nis accepted", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    cmdf  [label="Command FIFO\ngaxi_fifo_sync - u_cmd_fifo\n32 x 57 bits\nmain command 35\n+ row lane 22", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    isff  [label="Start flop\npinit_start_o: sets when\ninit_start is high,\nclears only at reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+    icf   [label="Complete flop\ninit_complete_o: sets when\ndfi_init_complete is high,\nclears only at reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=E];
+    rdf   [label="Read-return FIFO\ngaxi_fifo_sync - u_rd_fifo\n4 x 259 bits\n{last, resp, data 256}\nmust never fill: the PHY\ncannot be held off", shape=cylinder, fillcolor="#E8DFF5", group=F];
+    { rank=same; wdf; tok; cmdf; isff; icf; rdf; }
+    wdf -> tok -> cmdf -> isff -> icf -> rdf [style=invis];
+
+    sel   [label="Head select (no flop)\nCMD_FALLTHRU 0 in scoria:\nalways the FIFO head", shape=box, group=C];
+    dflt  [label="scoria_core default: DFI_CDC_EN 1, aclk and dfi_clk apart\l  every FIFO is gaxi_fifo_async (Gray pointers, 2-flop crossing):\l    command 32, write data 32, token 64, read 32\l  the token is pushed one aclk cycle after the last word\l  no fall-through: a command always passes the FIFO\l  init_start and dfi_init_complete each cross as a\l    1-bit token FIFO (depth 4) pushed on the rising edge\l", shape=note];
+    { rank=same; sel; dflt; }
+    sel -> dflt [style=invis];
+
+    bar [label="PHY side (dfi_clk): write serializer u_wr  |  command path u_cmd (issue gate, formatters)  |  PHY pins dfi_init_start / dfi_init_complete  |  read aligner u_rd",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=21, height=0.5, fontsize=12];
+
+    p_wd  -> wdf  [xlabel="DFI word\n+ strb + last"];
+    wdf   -> bar  [xlabel="write data\nto u_wr\n(mux read)"];
+    p_wd  -> tok  [style=dashed, color="#777777", xlabel="last word\naccepted"];
+    tok   -> bar  [style=dashed, color="#777777", xlabel="burst staged\n(popped by the\nwrite accept)"];
+    p_cmd -> cmdf [penwidth=1.8, xlabel="DDR Command\n+ row lane"];
+    cmdf  -> sel  [penwidth=1.8, xlabel="head"];
+    sel   -> bar  [penwidth=1.8, xlabel="command word\nto u_cmd"];
+    p_is  -> isff [style=dashed, color="#777777", xlabel="level"];
+    isff  -> bar  [style=dashed, color="#777777", xlabel="dfi_init_start\n(sticky)"];
+    p_ic  -> icf  [dir=back, style=dashed, color="#777777", xlabel="init_complete\n(sticky)"];
+    icf   -> bar  [dir=back, style=dashed, color="#777777", xlabel="dfi_init_complete"];
+    p_rd  -> rdf  [dir=back, color="#1A7A1A", xlabel="read data\n+ resp + last"];
+    rdf   -> bar  [dir=back, color="#1A7A1A", xlabel="captured word\nfrom u_rd\n(comb from the pins)"];
+}

@@ -1,0 +1,64 @@
+// pumice: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), stage 2: the arbiter (request sets, class select, record lock, winner register).
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied (mc_cmd_arb_bank.sv read from the commit). Build drawn: the pumice board build (Nexys A7,
+// ddr2_char_top -> ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8,
+// NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4, BURST_WORDS 1. pumice_core defaults differ only in geometry (ROW_WIDTH 14).
+// Parameters assumed (pumice_core.sv:1127-1176 through mc_scheduler_plane.sv:1513-1539): LA 2, EXACT_REC 1,
+// REC_LOCK 1, CAM_LOOKUP = row-hit lane, GATED_ROW 0, DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0,
+// DUAL_ISSUE 1, LANE_AGED 1, PRE_COURTESY_AGED 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1, AP_SIBLING_HOLD 1,
+// ROW_FIRE_STALE 1, CLOSE_ON_DRAIN 1, HAS_ZQ 0, RESTART_QUIESCE 0, REF_WAIT_RD_RETURN 0, HAS_STALL_STATS 1.
+// This .dot is the source of the figure (no generator script is kept).
+// Classes (common-ip/rtl/fub/mc_cmd_arb_bank.sv at HEAD):
+//   decode registers, sink ready, fire-stage feedback, the bar          -> Interface
+//   request sets, hint qualification, COL->COL speculation, lock next   -> Combinational
+//   r_self_stale / r_hint_* / r_rotor / r_last_was_row; r_win_*; r_win_lock;
+//   direction register; mc_row_lane                                     -> Registered
+//   class select + three rr_onehot searches                            -> pick
+digraph pumice_sched_arb_pick {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, fontname="Helvetica",
+           label=<<B>pumice (board build) mc_cmd_arb_bank, stage 2, the arbiter (on aclk): request sets, class select and round-robin, the record lock, the winner register</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    dec  [label="Decode registers (flopped)\nr_req, r_cls, r_is_col, r_aged,\nr_oact, r_rslot x 16 pairs", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    fact [label="Record facts (comb from flopped records)\nw_cok, w_cgs, w_cmore, w_cmore2,\nbehind_same_row, candidate slot", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    sink [label="Sink room from the record store (flopped)\nwr_commit_ready_now_i,\nrd_issue_ready_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    brk  [label="Lock enders (flopped)\nrec_lock_brk_i (streak cap), refresh_req /\ndrain, maint_req, override valid", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; dec; fact; sink; brk; }
+    dec -> fact -> sink -> brk [style=invis];
+
+    fbk  [label="Fire feedback registers\nr_self_stale [16] (pairs to mask),\nr_hint {vld, pair, cls, weak},\nr_rotor [3:0], r_last_was_row", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    sets [label="Request sets (comb)\nw_req_ok = r_req AND sink room (columns) AND NOT stale\nw_req_col = ok column AND (same slot as decoded: w_cgs; record switched: w_cok)\nw_req_col_dir = columns of the held direction;  w_req_row = ok row commands,\nthe preferred direction's first;  aged = ok AND r_aged (rows: OR r_oact)", shape=box];
+    dir  [label="Direction register\nr_dir, r_batch_done; adaptive gate\nw_xdir_ok = w_adapt_go; row yield\n(its own figure)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fbk; sets; dir; lnxt; }
+    fbk -> sets -> dir -> lnxt [style=invis];
+
+    lane [label="Row lane\nmc_row_lane - g_lane2.u_row_lane\n(its own pick and register)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    lock [label="Record lock\nr_win_lock: the winner's record has a\nburst after its next one; the search\nthen starts AT the winner's pair", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pick [label="Class select, then age tie-break, then round-robin from the effective rotor (w_rotor_eff: the winner's pair under the lock, else past it)\nafter a row command, or when a row can ride the lane: column hint, held-direction columns, any column (if w_xdir_ok), hint, rows\nafter a column: row hint, rows, hint, held-direction columns, any column (if w_xdir_ok)\ninside the chosen set: the aged pairs if any, then the lowest pair at or above the rotor, else the lowest",
+          shape=polygon, sides=4, distortion=0.03, width=13.5, height=1.0, fillcolor="#FFF2CC"];
+    { rank=same; lane; lock; }
+
+    spec [label="Short-hop speculation (comb)\nCOL to the next COL only (REC_LOCK 1):\nsame pair, same-row entry behind and hit,\ngate open, no AP, tCCD <= 1, and no other\nrequest or the lock next-state terms hold (w_lk_spec)", shape=box];
+    lnxt [label="Lock next state (comb)\nhold: more AND pair's direction holds next\nspeculation: COL AND a burst after the next\nfresh pick: COL AND a burst after the next AND gate open\nnone if a lock ender or another pair's aged request", shape=box];
+    win  [label="Winner register: r_win_vld, r_win_pair [3:0], r_win_cls\nload: hold (keep) | speculation | fresh pick\n(a fresh pick of the locked pair is dropped when that pair just fired its record's last burst)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="To the fire stage of the same module (next figure): the winner {valid, pair, class}; from it: hold, column fire, hint, stale pairs",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+
+    dec  -> sets [penwidth=1.4, xlabel="requests + class\nx 16 pairs"];
+    fact -> sets [xlabel="w_cok / w_cgs,\ncandidate slot"];
+    sink -> sets [xlabel="write / read\nsink room"];
+    fbk  -> sets [style=dashed, color="#777777", constraint=false, xlabel="stale mask"];
+    sets -> pick [penwidth=1.4, xlabel="column, row and\naged sets"];
+    fbk  -> pick [style=dashed, color="#777777", xlabel="hint, rotor,\nlast was row"];
+    dir  -> pick [style=dashed, color="#777777", xlabel="held direction,\ngate, row order"];
+    lane -> pick [style=dashed, color="#777777", xlabel="a row\ncan ride"];
+    lock -> pick [style=dashed, color="#777777", xlabel="search\nstart"];
+    pick -> win  [minlen=2, penwidth=1.8, xlabel="pick {valid,\npair, class}"];
+    spec -> win  [style=dashed, color="#777777", xlabel="next column of\nthe held winner"];
+    brk  -> lnxt [style=dashed, color="#777777", xlabel="lock\nenders"];
+    lnxt -> lock [xlabel="w_win_lock_nxt"];
+    win  -> bar  [penwidth=1.8, dir=both, xlabel="winner\n(hold decision back)"];
+    fbk  -> bar  [dir=back, style=dashed, color="#777777", xlabel="column fire, hint,\nstale pairs"];
+}

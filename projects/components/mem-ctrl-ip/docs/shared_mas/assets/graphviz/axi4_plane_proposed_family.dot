@@ -1,0 +1,28 @@
+// PROPOSED (2026-12-27): one axi4-plane, two storage-planes, one scheduler plane.
+digraph axi4_plane_family {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, fontname="Helvetica"];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="AXI4 host port", shape=box, style="rounded,filled", fillcolor="#E2EFDA", width=9];
+
+    axi [label="mc_axi4_plane\nthe same module in every controller\nRD_RETURN_RING per storage-plane",
+         shape=box, peripheries=2, fillcolor="#D6E4F0", width=9];
+
+    sbf [label="mc_store_bank_fifo\ngranite, gabbro\nper-bank age FIFOs\nring: 1", shape=cylinder, fillcolor="#E8DFF5"];
+    scm [label="mc_store_cam\npumice (scoria, andesite later)\nrecord CAMs, same-id gate\nring: 0", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; sbf; scm; }
+    sbf -> scm [style=invis];
+
+    sch [label="mc_scheduler_plane\nBANK_PICK", shape=trapezium, fillcolor="#FFF2CC", width=9];
+    dfi [label="DFI plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA", width=9];
+
+    host -> axi [xlabel="AW, W, AR\nB, R back"];
+    axi -> sbf [xlabel="records,\nwrite data"];
+    axi -> scm [xlabel="records,\nwrite data"];
+    sbf -> sch [xlabel="head records\nmc_head_rec_t"];
+    scm -> sch [xlabel="head records\nmc_head_rec_t"];
+    sch -> dfi [xlabel="commands"];
+    dfi -> axi [color="#1A7A1A", constraint=false, xlabel="read data"];
+}

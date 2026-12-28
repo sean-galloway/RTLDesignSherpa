@@ -1,0 +1,31 @@
+// Research class HAS, chapter "The storage idea": the aggregation CAM in front
+// of the record intakes, inside mc_axi4_plane (g_agg: mc_agg_wr, mc_agg_rd over
+// mc_agg_cam; built only with AGG_DEPTH > 0 and RD_RETURN_RING 0; working tree
+// of 2026-12-27). Not built in any board bitstream of record.
+// Classes from the RTL:
+//   host channels, intake edge -> Interface.
+//   mc_agg_wr / mc_agg_rd: slots (mc_agg_cam) + payload, build-dependent -> Storage, Optional.
+digraph aggregation {
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>Aggregation CAM (optional, AGG_DEPTH &gt; 0): small same-id transfers to one DRAM burst become one record (mc_agg_wr, mc_agg_rd; on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    aw [label="Host AW + W, B back\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    ar [label="Host AR, R back\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    par [label="Runtime settings (AGG register)\nenable: 1 = gather\nage: cycles an entry may wait for members\nbypass_thresh: wait only above this backlog\nidle: leave after this many quiet cycles", shape=note];
+    { rank=same; aw; ar; par; }
+    aw -> ar -> par [style=invis];
+
+    gw [label="Write aggregation\nmc_agg_wr (mc_agg_cam inside)\nAGG_DEPTH entries, each one DRAM burst of ONE id;\nconsecutive same-id members join;\nsame-id entries leave oldest first", shape=cylinder, style="filled,dashed", fillcolor="#E8DFF5", group=W];
+    gr [label="Read aggregation\nmc_agg_rd (mc_agg_cam inside)\nAGG_DEPTH entries, each one DRAM burst of ONE id;\na member must start at the entry's next beat;\nmember boundaries kept for RLAST", shape=cylinder, style="filled,dashed", fillcolor="#E8DFF5", group=R];
+    { rank=same; gw; gr; }
+
+    bar [label="Record intakes of the axi4-plane (mc_rec_wr_intake, mc_rec_rd_intake): one merged AW / AR per entry, or the host transfer passed through (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    aw -> gw [dir=both, minlen=2, xlabel="down: small AW + its W beats\nback: one B per host AW"];
+    ar -> gr [dir=both, minlen=2, xlabel="down: small AR\nback: R beats, RLAST per host AR"];
+    gw -> bar [dir=both, minlen=2, xlabel="down: merged AW + W (one burst)\nback: its B"];
+    gr -> bar [dir=both, minlen=2, xlabel="down: merged AR (one burst)\nback: its R beats + member mask"];
+}

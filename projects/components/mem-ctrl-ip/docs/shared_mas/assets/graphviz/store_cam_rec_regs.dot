@@ -1,0 +1,42 @@
+// Record CAM storage-plane (mc_store_cam): the record registers between the
+// axi4-plane's record interface and the two CAM inserts. This .dot is the source.
+// Classes:
+//   r_aw_rec, r_aw_rec1, r_ar_rec, r_ar_mlast: flops -> Registered.
+//   u_wr_cam, u_rd_cam -> Storage. u_wr_heads -> Registered (outputs are flops).
+//   ready terms: no state -> Combinational.
+digraph store_cam_rec_regs {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>mc_store_cam record registers: write 2 deep, read 1 deep, one record per cycle, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    awrec [label="Write record from the axi4-plane (comb)\naw_rec_valid, aw_rec (mc_rec_wr_t)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    arrec [label="Read record from the axi4-plane (comb)\nar_rec_valid, ar_rec (mc_rec_rd_t),\nar_rec_mlast (member mask, AGG_DEPTH > 0)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    { rank=same; awrec; arrec; }
+
+    aw1   [label="r_aw_rec1 (+ r_aw_rec1_valid)\nthe record waiting behind the offered one\ntakes an arriving record when\nr_aw_rec has no room for it\naw_rec_ready = r_aw_rec1 empty\nOR the CAM takes r_aw_rec", peripheries=2, fillcolor="#D6E4F0", group=W];
+    { rank=same; aw1; sp1; }
+    sp1   [shape=point, style=invis, group=A];
+
+    aw0   [label="r_aw_rec (+ r_aw_rec_valid)\nthe offered write record\nfrom the port when it has room,\nelse from r_aw_rec1", peripheries=2, fillcolor="#D6E4F0", group=A];
+    ar0   [label="r_ar_rec, r_ar_mlast (+ r_ar_rec_valid)\nthe offered read record\nar_rec_ready = empty OR the CAM takes it", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; aw0; ar0; }
+    aw0 -> ar0 [style=invis];
+    wrh   [label="Write head records\nmc_bank_head_records - u_wr_heads\npins_* / pins1_*: both waiting records\ncount as demand for their row", peripheries=2, fillcolor="#D6E4F0", group=W];
+
+    bar   [label="To the record CAMs: u_wr_cam insert (ins_valid = r_aw_rec_valid, ins_rec = r_aw_rec) | u_rd_cam insert (ins_valid = r_ar_rec_valid, ins_rec = r_ar_rec, ins_mlast = r_ar_mlast); ins_ready back from each CAM (flops)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=11];
+
+    awrec -> sp1 [style=invis]; sp1 -> aw0 [style=invis];
+    awrec -> aw0 [penwidth=1.8, xlabel="   write record,\n   when r_aw_rec has room"];
+    awrec -> aw1 [xlabel="   when it\n   has not"];
+    aw1   -> aw0 [taillabel="moves up\nwhen the\nCAM takes\nr_aw_rec", labeldistance=6, labelangle=40];
+    aw0   -> bar [penwidth=1.8, xlabel="offered write record   "];
+    arrec -> ar0 [penwidth=1.8, xlabel="   read record"];
+    ar0   -> bar [penwidth=1.8, xlabel="   offered read record"];
+    aw1   -> wrh [style=dashed, color="#777777", xlabel="pins1: valid,   \nbank, row   "];
+    aw0   -> wrh [style=dashed, color="#777777", xlabel="pins: valid,   \nbank, row   "];
+    wrh   -> bar [style=invis];
+}

@@ -1,0 +1,65 @@
+// gabbro controller area by block on the Genesys2, 100 MHz board build of 2026-12-04.
+// This .dot is the source. Controller: gabbro only.
+// Build drawn: build-gabbro (gabbro_char_top), routed 2026-12-04, host 256 bits, row lane built
+// (DUAL_ISSUE 1), NARROW_EN 1, DFI_CDC_EN 0, performance counters not built, and the store
+// in its form BEFORE the pool age (mc_bank_queue queues). The documented tree (ae51a748f with the
+// fixes of 2026-12-27 applied) builds the pool age; its build of 2026-12-26 retained no hierarchy report.
+// Numbers: projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/reports/
+//   utilization_hier.txt:71-115 (report_utilization -hierarchical, routed; a local build
+//   artifact, not committed). LUT / FF per instance.
+// Instance names: gabbro_top_geared.sv u_csr, u_core; gabbro_core.sv:607 u_axi_plane,
+//   :740 u_fifo_store, :1028 u_init, :1105 u_refresh, :1177 u_sched_plane,
+//   :1364 u_train_plane, :1451 u_dfi_plane. Write data: store to DFI plane (:807, :1457);
+//   read data: DFI plane to AXI plane (:702, :1460). Init, refresh and ZQ requests enter the
+//   scheduler plane and reach the bank pick (mc_scheduler_plane.sv:1540, :1588-1600).
+// Classes from the RTL:
+//   host AXI4, register port: Interface. gabbro_csr (field flops), mc_axi4_plane (outputs
+//   leave through FIFOs), mc_scheduler_plane, mc_dfi_3p1_plane, mc_xddr3_refresh_ctrl
+//   (counters): Registered. mc_bank_fifo_store: Storage. mc_cmd_arb_bank: many-to-one pick.
+//   mc_xddr3_init_sequencer (S_* states), mc_xddr3_training_plane (ZQ_* states in
+//   mc_xddr3_zq_ctrl): FSM. DFI: the bar.
+digraph gabbro_area_by_block {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro controller area by block: routed LUT / FF on the Genesys2 at 100 MHz, build of 2026-12-04 (before the pool age)<BR/>gabbro_top_geared - u_ctrl: 9,768 LUT (1,038 as LUTRAM), 8,007 FF, 8 RAMB36</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    axi   [label="Host AXI4 port\n(flopped at the intakes)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cpu   [label="Register port\n(flopped in gabbro_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; axi; cpu; }
+
+    io    [label="AXI4 plane\nmc_axi4_plane - u_axi_plane\n2,065 LUT / 2,046 FF\n(read return ring 628 / 238, narrow pack 492 / 351,\nwrite intake 404 / 700, read intake 384 / 652)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    csr   [label="CSR block\ngabbro_csr - u_csr\n453 LUT / 849 FF", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; io; csr; }
+
+    store [label="Per-bank FIFO store\nmc_bank_fifo_store - u_fifo_store\n3,418 LUT / 2,302 FF\n(8 write queues 1,234 / 248,\n8 read queues 1,064 / 248;\nwrite data goes from here\nstraight to the DFI plane)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    ini   [label="DDR3 init sequencer\nmc_xddr3_init_sequencer - u_init\n102 LUT / 30 FF", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; store; ini; }
+
+    pick  [label="Bank pick\nmc_cmd_arb_bank: 930 LUT / 199 FF", shape=invtrapezium, fillcolor="#FFF2CC", width=7, height=0.7, group=C];
+    ref   [label="Refresh controller\nmc_xddr3_refresh_ctrl - u_refresh\n105 LUT / 169 FF", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; pick; ref; }
+
+    sch   [label="Rest of the scheduler plane\nmc_scheduler_plane - u_sched_plane\nbank timers 735 / 556, page policy 396 / 321,\nglobal timers 166 / 62, command FIFO 89 / 12:\n1,437 LUT / 1,042 FF (plane total 2,367 / 1,241)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    trn   [label="Training plane\nmc_xddr3_training_plane - u_train_plane\n195 LUT / 229 FF\n(its ZQ request goes to the scheduler plane)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; sch; trn; }
+
+    dfi   [label="DFI 3.1 plane\nmc_dfi_3p1_plane - u_dfi_plane\n1,045 LUT / 225 FF", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar   [label="DFI to the harness and the k7ddrphy (not counted: the PHY, the engines and the UART bridge are outside u_ctrl)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, group=C];
+
+    axi   -> io    [penwidth=1.8, xlabel="WR, RD requests   "];
+    cpu   -> csr   [xlabel="register   \nwrites, reads   "];
+    io    -> store [penwidth=1.8, xlabel="WR records and data,   \nRD records   "];
+    store -> pick  [xlabel="WR, RD heads   "];
+    pick  -> sch   [penwidth=1.8, xlabel="winner   "];
+    sch   -> dfi   [penwidth=1.8, xlabel="DDR Command   "];
+    dfi   -> bar   [penwidth=1.8, xlabel="DDR Command,   \nWrite to DDR   "];
+    csr   -> ini   [style=dashed, color="#777777", xlabel="config fields     \n(to every block)     "];
+    ini   -> ref   [style=invis];
+    ref   -> trn   [style=invis];
+    ini   -> pick  [xlabel="INIT / MRS       ", constraint=false];
+    ref   -> pick  [xlabel="REF", constraint=false];
+    trn   -> dfi   [xlabel="write leveling"];
+}

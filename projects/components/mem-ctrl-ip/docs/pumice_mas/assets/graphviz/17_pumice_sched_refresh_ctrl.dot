@@ -1,0 +1,60 @@
+// pumice: the scheduler plane's refresh controller, mc_xddr2_refresh_ctrl (u_sched_plane.g_refresh.u_refresh).
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro ->
+// pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed (mc_scheduler_plane.sv:216-219 defaults, pumice_core passes none): NUM_BANKS 8,
+// HAS_POSTPONE 1, HAS_PULLIN 1, HAS_REFPB 1, HAS_DRAIN_BURST 1 -> g_refpb_on, g_post_on, g_pull_on,
+// g_grant_early_on, g_drain_on, g_rotor_on, g_idle_on. refi_reload_i is tied 0 in pumice_top (:557).
+// REFpb is selected only when REF_CTRL.mode == 2 AND PHY_TIMING.memtype == LPDDR2 (mc_scheduler_plane.sv:585);
+// on the DDR2 board the rotor holds 0 and the kind stays REFab.
+// Classes (common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv):
+//   CSRs, enable, demand, grant, the bar                          -> Interface
+//   interval select, request rule                                 -> Combinational
+//   r_refi_cnt, r_pending / r_pullin, r_idle_cnt, r_burst_remaining,
+//   r_bank_rotor, the output registers                            -> Registered
+digraph pumice_sched_refresh_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, fontname="Helvetica",
+           label=<<B>pumice (board build) refresh controller inside the scheduler plane: tREFI countdown, backlog and pull-in credit, postpone, drain burst, REFpb rotor (on aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr   [group=A, label="Interval CSRs (flopped)\nTIMINGS_RFC_REFI.tREFI [15:0]\nREF_TIMING_PB.trefi_pb [15:0]\nREFpb select = REF_CTRL.mode 2\nAND memtype LPDDR2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    en    [group=B, label="Init done (flopped)\nenable_i = init_done\nfrom u_init_plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    grant [group=B, label="REF granted (comb)\nrefresh_grant, from the pick core's fire;\ngrant_was_pb = the pushed op is REFPB", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    dem   [group=C, label="Demand (flopped)\nw_demand: any bank has a\nvalid read or write head record", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    lim   [group=D, label="Limit CSRs (flopped)\nREF_CTRL.postpone_limit [3:0],\npullin_limit [3:0];\nPHY_TIMING.refresh_burst [3:0]", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; en; grant; dem; lim; }
+    csr -> en -> grant -> dem -> lim [style=invis];
+
+    isel [group=A, label="Interval select (comb)\nREFab: tREFI;  REFpb: trefi_pb,\nor tREFI / 8 when trefi_pb is 0\nreload value = interval - 1", shape=box];
+    refi [group=A, label="tREFI countdown\nr_refi_cnt [15:0]: loads the reload value\nwhile not enabled and at 0; else -1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pend [group=B, label="Backlog and credit\nr_pending [3:0], 0 to 8;  r_pullin [3:0], 0 to 8\ntick: spend a credit if one is banked, else pending + 1\ngrant: pending - 1 if any, else bank a credit", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    idle [group=C, label="Idle confirm\nr_idle_cnt [4:0]: cleared by demand,\nidle = 16 cycles without demand", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rule [group=C, label="Request rule (comb)\nidle: pending > 0, OR credit < pull-in limit (clamp 8)\nnot idle: pending > postpone limit (clamp 6)\nboth need enable", shape=box];
+    drn  [group=D, label="Drain quota\nr_burst_remaining [3:0]: at 0 with a backlog loads\nmin(refresh_burst, pending), at least 1;\n-1 per backlog grant", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rot  [group=A, label="REFpb bank rotor\nr_bank_rotor [2:0]: +1 (wraps at 7) when a\nREFPB is granted; holds through REFab", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; refi; pend; idle; drn; }
+    { rank=same; rot; rule; }
+    oreg [group=C, label="Output registers\nrefresh_req_o, refresh_drain_active_o (quota > 0 AND pending > 0 AND the request),\nrefresh_kind_o (1 = REFpb), refresh_bank_o [2:0], pending_refreshes_o [3:0]", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    bar  [group=C, label="To the pick core mc_cmd_arb_bank (flopped): the refresh override's request, drain flag, kind and REFpb bank. dbg_ref_pending_o leaves the plane",
+          shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+
+    csr  -> isel [xlabel="tREFI,\ntrefi_pb, mode"];
+    isel -> refi [penwidth=1.8, xlabel="reload\nvalue"];
+    en   -> pend [style=dashed, color="#777777", xlabel="enable"];
+    refi -> pend [penwidth=1.8, xlabel="tick\n(count == 0)"];
+    grant-> pend [style=dashed, color="#777777", xlabel="grant"];
+    dem  -> idle [xlabel="demand"];
+    idle -> rule [xlabel="idle"];
+    pend -> rule [penwidth=1.8, xlabel="pending,\ncredit"];
+    lim  -> drn  [xlabel="refresh_burst"];
+    lim  -> rule [style=dashed, color="#777777", xlabel="postpone,\npull-in limits"];
+    pend -> rot  [style=dashed, color="#777777", xlabel="grant taken,\nwas REFPB"];
+    rule -> oreg [penwidth=1.8, xlabel="request"];
+    drn  -> oreg [xlabel="quota > 0"];
+    rot  -> oreg [xlabel="rotor"];
+    oreg -> bar  [penwidth=1.8, xlabel="refresh_req, drain,\nkind, bank, backlog"];
+}

@@ -1,0 +1,44 @@
+// mc_bank_fifo_store, NUM_QUEUES > 0 (g_tagq): banks bound to queues by a tag
+// per queue, and the ring-ticket gate w_q_ar_gate. This .dot is the source.
+// Classes:
+//   pick_q: lowest-matching / lowest-empty queue finder -> Pick.
+//   r_wtag, r_rtag, r_wcnt, r_rcnt: flops -> Registered.
+//   the queues -> Storage. row image, record decode, the gate: no state -> Combinational.
+digraph store_queue_binding {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>Per-bank FIFO store core with NUM_QUEUES = N above 0: a bank tag per queue, N write and N read queues, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    gate [label="To the read record expander\nrd_cam_ins_ready = AR hold free AND\nw_q_ar_gate (a queue exists for this bank)\ngates the ring-ticket request", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=G];
+    push [label="Burst push from the record expanders\naw_push / ar_push: valid, bank, row, col, id\n(flopped: r_w_*, r_r_*)", style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    fire [label="Scheduler fire (comb)\nwrite commit / read issue: slot", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=T];
+    { rank=same; gate; push; fire; }
+    gate -> push [style=invis]; push -> fire [style=invis];
+
+    pick [label="pick_q, per direction\n1. the queue tagged with this bank\n2. else the lowest empty queue\n3. else none: the push waits (ready low)", shape=invtrapezium, fillcolor="#FFF2CC", width=5.5, group=P];
+    tags [label="r_wtag[N], r_rtag[N]: bank tag per queue\nr_wcnt[N], r_rcnt[N]: entries per queue\ntag loaded and count + 1 at a take;\ncount - 1 when the queue's head or head2\ncarries the fired slot", peripheries=2, fillcolor="#D6E4F0", group=T];
+    { rank=same; pick; tags; }
+
+    q    [label="\nN write queues + N read queues\n(the store's bank queues, the age in the FIFO)\nqueue index: write q, read N + q", shape=cylinder, fillcolor="#E8DFF5", width=5.5, group=P];
+    img  [label="Row image per queue\n= the open row of its tag's bank", group=T];
+    { rank=same; q; img; }
+
+    dec  [label="Record decode\nqueue q's head and head2 placed at bank = tag[q]", width=5.5, group=P];
+
+    bar  [label="Store edge: wr_head, wr_head2, rd_head, rd_head2 per bank to the scheduler plane, as with NUM_QUEUES 0",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11, height=0.5, fontsize=11];
+
+    push -> pick [penwidth=1.8, xlabel="burst: bank   "];
+    pick -> tags [dir=both, xlabel="tags, counts to the pick;\ntake: tag, count + 1 back", minlen=3];
+    pick -> gate [style=dashed, color="#777777", constraint=false, xlabel="read side: a queue\nwas found (w_ar_ok)"];
+    pick -> q    [penwidth=1.8, xlabel="push to queue q   "];
+    fire -> tags [style=dashed, color="#777777", xlabel="   fired slot:\n   count - 1"];
+    tags -> img  [xlabel="   tag"];
+    q    -> img  [dir=back, xlabel="open row, for hit", minlen=2];
+    q    -> dec  [penwidth=1.8, xlabel="head, head2 per queue   "];
+    dec  -> tags [dir=back, constraint=false, style=dashed, color="#777777", xlabel="tag   "];
+    dec  -> bar  [penwidth=1.8, xlabel="head records per bank   "];
+}

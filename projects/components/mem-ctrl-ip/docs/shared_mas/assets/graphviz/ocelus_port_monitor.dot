@@ -1,0 +1,68 @@
+// axi_monitor_lite as u_ocelus_plane.g_mon.u_rd_mon and u_wr_mon: one figure for
+// both instances; the write-only parts are marked.
+// This .dot is the source.
+// ONE figure for granite and gabbro: MAX_TRANSACTIONS 8, ADDR_WIDTH 32,
+// ID_WIDTH 8, IS_AXI 1, OUT_DEPTH 4, N_ADDR_RANGES 0 (no address checker),
+// CFI_MIN = CFI_MAX = ACLK_MHZ, EARLY_BURSTS 1; IS_READ 1 (u_rd_mon) or 0 (u_wr_mon).
+// Checked against rtl/amba/ocelus/axi_monitor_lite.sv.
+// Classes:
+//   channel taps, config, monbus output (bar) -> Interface.
+//   time counters, transaction table, AW-order queue, event register, holds,
+//   drop / refused / status counters -> Registered (the table is a flop array
+//   with parallel ID compares, drawn Storage: entries live there).
+//   attribution, packet format -> Combinational.
+//   priority pick error > timeout > completion > threshold -> Arbiter / pick.
+//   u_out_q (gaxi_fifo_sync, 4 deep) -> Storage.
+digraph ocelus_port_monitor {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, newrank=true, fontname="Helvetica",
+           label=<<B>Port monitor axi_monitor_lite (u_rd_mon and u_wr_mon, clock aclk): 8-entry transaction table, events registered, one packet a cycle by class priority, lost events counted</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    cfg [label="Configuration (flopped in u_csr)\nenables per packet class, PKT_MASK,\ntimeout in microseconds, FREQ_SEL,\nactive-count and latency thresholds\nclear = NOT RD_EN / NOT WR_EN", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    tap [label="Channel taps (comb, handshakes only)\ncommand: AR or AW (id, addr, len)\ndata: R (id, resp, last) or W (last)\nresponse: B (id, resp), write monitor only", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tim [label="Shared time\nr_now: cycle stamp, +1 a cycle\nr_us: microsecond stamp, +1 per tick of\ncounter_freq_invariant - u_tick", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; cfg; tap; tim; }
+    cfg -> tap [style=invis]; tap -> tim [style=invis];
+
+    att [label="Attribution at the handshake\ncommand: allocate the lowest free slot, link behind the tail of its ID\ndata / response: the one entry that is head of that ID's list\nno free slot: the command is refused and counted", shape=box, group=C];
+    wq  [label="AW-order queue (write monitor only)\nr_wq: 8 slot indices + burst numbers;\nW beats follow AW order; one early\nW burst is kept as a beat count", shape=box, peripheries=2, fillcolor="#D6E4F0", style="filled,dashed", group=L];
+    { rank=same; wq; att; }
+
+    tbl [label="Transaction table, 8 entries (flop array)\nid, addr, beats left, phase, allocation stamp,\nlast-progress stamp, head / tail / next (per-ID list),\nerror-reported and timeout-reported flags\nfreed at the last R beat (read) or at B (write)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    scan [label="Timeout scan\none rotating pointer, one entry a cycle:\nage since last progress above the timeout;\nalso a stalled command channel", shape=box, group=R];
+    { rank=same; tbl; scan; }
+
+    evr [label="Event register and holds\nthis cycle's events and their slot, registered (r_e_*)\none completion, one timeout and one latency-threshold event\nare held with their payload if the pick cannot take them", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    pick [label="One packet a cycle: error, then timeout, then completion, then threshold\nEVENT_DROPPED report only into an empty queue", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=8.5, height=0.7, group=C];
+    drop [label="Loss counters\ndropped_count: events the pick and holds\ncould not keep (saturating)\nrefused_count: commands with no free slot", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; drop; pick; }
+
+    q   [label="Output queue\ngaxi_fifo_sync - u_out_q\n4 compact event entries (66 bits);\nthe 128-bit packet and timestamp\nare formed at its output", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    stat [label="Status counters\nperf_completed_count,\nperf_error_count\n(16-bit, to MON_RD / WR_STATS)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; q; stat; }
+
+    bar [label="monbus_valid / ready, monbus_packet (protocol AXI, agent 0x0010 read or 0x0011 write), monbus_timestamp to the arbiter (flopped: queue output); counts to the plane's status",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12, group=C];
+
+    tap -> att [penwidth=1.8, xlabel="command, data,\nresponse handshakes"];
+    cfg -> wq [style=invis];
+    cfg -> att [style=dashed, color="#777777", xlabel="enables,\nthresholds"];
+    wq -> att [xlabel="W slot", constraint=false];
+    att -> tbl [penwidth=1.8, xlabel="allocate, count\nbeats, free"];
+    tim -> scan [xlabel="r_now,\nr_us"];
+    tbl -> scan [xlabel="stamps", constraint=false];
+    tbl -> evr [penwidth=1.8, xlabel="events: error, completion\n+ latency, threshold"];
+    scan -> evr [xlabel="timeout events"];
+    evr -> pick [penwidth=1.8, xlabel="registered events,\nheld events"];
+    pick -> q [penwidth=1.8, xlabel="one event entry:\ntype, code, id, addr / data"];
+    pick -> drop [xlabel="events\nnot taken", constraint=false];
+    pick -> stat [xlabel="completion and\nerror packets"];
+    q -> bar [penwidth=1.8, xlabel="AXI packets"];
+    drop -> bar [style=dashed, color="#777777", xlabel="dropped_count"];
+    stat -> bar [style=dashed, color="#777777", xlabel="counts"];
+    cfg -> drop [style=invis];
+}

@@ -10,7 +10,7 @@ SV2V      ?= sv2v
 # The flat's source list is the DUT's own filelist, flattened by
 # bin/flatten_filelist.py (make/formal_flat.mk) -- never hand-listed.
 FLAT            := row_hit_track_flat.v
-FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_storage_plane.f \
+FLAT_FILELIST   := $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/archive/mc_storage_plane.f \
                    $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_row_hit_track.f
 include $(REPO_ROOT)/make/formal_flat.mk
 

@@ -1,0 +1,52 @@
+// scoria: u_dfi_plane.u_cmd (mc_dfi_3p1_cmd_path), DUAL_ISSUE 1, N_SUBCMD 1 at
+// the SCORIA_G2 values. Unpack mc_dfi_3p1_cmd_path.sv:185-202; gate :229-241;
+// main formatter g_sub[0].u_fmt :281-339; row lane g_row2 :359-477 (rotation
+// flops :371-381, LPDDR3 mask :426-436, rotate :443-476); merge :495-513; fire
+// flops :582-592. memtype is a runtime CSR in scoria. This .dot is the source.
+digraph scoria_dfi_cmd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria DFI command path u_cmd (mc_dfi_3p1_cmd_path), on dfi_clk, Genesys2 geometry (4 phases), DDR3 selected: main command and row lane, each placed on its phase, merged into one word</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_tok [label="Gate inputs\nread aligner has a free slot;\na whole write burst is staged\n(token FIFO in u_cdc)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    p_cmd [label="Command from u_cdc\n57-bit command word:\nthe command FIFO head", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=M];
+    p_csr [label="CSRs (quasi-static, aclk)\nDFI_PHASE rd_phase, wr_phase\n(row_phase rides in the word)\nPHY_TIMING.memtype", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    { rank=same; p_tok; p_cmd; p_csr; }
+    p_tok -> p_cmd -> p_csr [style=invis];
+
+    unp   [label="Unpack\nmain {op, rank, bank, row, col, ap}\nlane {row_phase, act, pre, bank, row}", shape=box, group=M];
+
+    gate  [label="Issue gate\nRD / RDA needs the aligner slot,\nWR / WRA needs the staged token;\nready back to the FIFO = gate", shape=box, group=G];
+    fmt   [label="Main formatter stage\nmc_xddr3_dfi_cmd_formatter - g_sub[0].u_fmt\nop to RAS / CAS / WE / CS, address, bank (A10 = AP)\nRD on rd_phase, WR on wr_phase, others on phase 0\nNOP word: not driven; outputs flopped\n+ r_rot_main = row_phase if not a column, else 0", shape=box, peripheries=2, fillcolor="#D6E4F0", group=M];
+    fmt2  [label="Row-lane formatter stage\nmc_xddr3_dfi_cmd_formatter - g_row2.u_fmt_row2\nACT {bank, row} or PRE {bank}\non phase 0; outputs flopped\n+ r_rot_lane = row_phase\nLPDDR3: its output is masked to idle", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; gate; fmt; fmt2; }
+    gate -> fmt -> fmt2 [style=invis];
+
+    fire  [label="Fire flops\nwr_fire_o, rd_fire_o\n(the cycle after the issue)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=G];
+    mrg   [label="Phase rotate and merge (no flop)\nrotate each formatter's word up by its rotation; then\nCS / RAS / CAS / WE: AND; address / bank / ODT: OR\na column keeps rd_phase / wr_phase; every row command lands on row_phase", shape=box, group=M];
+    { rank=same; fire; mrg; }
+
+    dflt  [label="memtype = LPDDR3:\l  the main formatter drives the 20-bit CA word\l  on address[19:0] of the word, CS on phase 0;\l  no rotation, row lane masked\lDFI_CDC_EN does not change u_cmd\l", shape=note];
+    { rank=same; fire; mrg; dflt; }
+    mrg -> dflt [style=invis];
+
+    bar [label="u_cmd edge: DFI command pins, 4 phases (address 4 x 15, bank 4 x 3, ras_n / cas_n / we_n / cs_n 4 x 1; odt to scoria_core's static ODT OR)  |  fire strobes to u_wr and u_rd",
+         
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17.5, height=0.5, fontsize=12];
+
+    p_cmd -> unp  [penwidth=1.8, xlabel="command word"];
+    p_tok -> gate [style=dashed, color="#777777", xlabel="slot free,\nburst staged"];
+    unp   -> gate [xlabel="is RD /\nis WR"];
+    unp   -> fmt  [penwidth=1.8, xlabel="main command\n(when the gate\nis open)"];
+    unp   -> fmt2 [xlabel="lane ACT / PRE,\nbank, row,\nrow_phase"];
+    p_csr -> fmt2 [style=invis];
+    p_csr -> fmt  [style=dashed, color="#777777", constraint=false, xlabel="column phases,\nmemtype"];
+    gate  -> fire [xlabel="issue\n(RD / WR)"];
+    fmt   -> mrg  [penwidth=1.8, xlabel="main word, 4 phases\n+ its rotation"];
+    fmt2  -> mrg  [xlabel="lane word, 4 phases\n+ its rotation"];
+    mrg   -> bar  [penwidth=1.8, xlabel="DDR Command\n(comb after the\nformatter flops)"];
+    fire  -> bar  [style=dashed, color="#777777", xlabel="write fire, read fire\n(flopped); write accept\npops the token (comb)"];
+}

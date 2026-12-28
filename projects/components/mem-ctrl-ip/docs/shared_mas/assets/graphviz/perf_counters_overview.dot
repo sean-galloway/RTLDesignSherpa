@@ -1,0 +1,62 @@
+// Performance counters, chapter overview (shared_mas/ch_perf_counters/01_perf_counters.md):
+// the event taps, the two counter blocks, and the read path to the host.
+// ONE figure for granite and gabbro. Both build g_perf.u_perf
+// (mc_perf_counters) with NUM_BANKS 8, NUM_ENTRIES 16, AXI_ID_WIDTH 8,
+// HEAD_LAG 1, R_PER_ID 0, ROW_CLASS_EN 1, CNT_W 32, WIDE_W 48, OCC_W 16, and
+// g_perf.u_age_perf (mc_age_perf_counters, no parameters), behind
+// GRANITE_PERF_CNT / GABBRO_PERF_CNT = 1, and read them through the same
+// PERF_* registers at 0x300 to 0x384. Not the same: ROW_WIDTH (granite 14,
+// gabbro 15), which only sets the width of one row compare and is not drawn.
+// Classes:
+//   taps, host bus (bar): ports of the drawn unit -> Interface.
+//   u_perf, u_age_perf: every output is a shadow flop -> Registered.
+//   PERF_CTRL.snap, PERF_QDEPTH_CFG: PeakRDL field storage -> Registered.
+//   hwif_in mapping, readback mux: no state -> Combinational.
+digraph perf_counters_overview {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>Performance counters (built when the PERF_CNT parameter is 1; clock aclk): event taps, live counters, snap to shadows, register read</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- taps (all nets the core already has; nothing drives back) ---------
+    t_pick [label="Pick-side taps (comb)\nu_sched_plane: pick event,\nread issue + slot, open banks\nu_fifo_store: read head and\nhead2 records x8, slot rows x16", shape=box, style="rounded,filled", fillcolor="#E2EFDA", ];
+    t_cmd  [label="DFI command accept (comb)\nw_cmd_v AND w_cmd_rdy,\nu_sched_plane to u_dfi_plane:\nop, AP bit, row-lane ACT / PRE", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=g2];
+    t_axi  [label="Core AXI read port (comb)\ns_axi_ar* and s_axi_r*\nhandshakes at the core,\nRLAST", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    t_age  [label="Store event word (flopped)\nu_fifo_store.age_evt_o, mc_age_evt_t:\nretirements, heads at age 0, queue depths", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=g4];
+    { rank=same; t_pick; t_cmd; t_axi; t_age; }
+    t_pick -> t_cmd [style=invis];
+    t_cmd  -> t_axi [style=invis];
+    t_axi  -> t_age [style=invis];
+
+    // ---- the two counter blocks ---------------------------------------------
+    perf [label="Command, row-outcome and read-port counters\nmc_perf_counters - g_perf.u_perf\n15 live counters (saturating) + 15 shadows\nrow outcome runs 2 register stages behind", shape=box, peripheries=2, fillcolor="#D6E4F0", group=g2, width=9.6];
+    age  [label="Pool-age and queue-depth counters\nmc_age_perf_counters - g_perf.u_age_perf\n13 live counters (saturating) + 13 shadows", shape=box, peripheries=2, fillcolor="#D6E4F0", group=g4];
+    { rank=same; perf; age; }
+
+    // ---- top level: struct to register fields --------------------------------
+    hwin [label="Status mapping in the top\nhwif_in.PERF_*.next = shadow\n48-bit shadows split into _LO / _HI\nPERF_INFO.built = the PERF_CNT parameter", shape=box, group=g2];
+    cfg  [label="Control fields in u_csr\nPERF_CTRL.snap: write 1 = one-cycle pulse\nPERF_QDEPTH_CFG.wr_thresh, rd_thresh\n(reset 8 and 8)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=g4];
+    { rank=same; rdmux; cfg; }
+
+    rdmux [label="Register readback mux in u_csr\nPERF_* 0x304 to 0x384: read-only, no storage\nof their own (except PERF_QDEPTH_CFG, 0x374)", shape=box, group=g2];
+
+    bar [label="Host register bus s_cpuif_* (PeakRDL passthrough): a read is answered in its request cycle (comb), a write lands in field storage (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    // ---- observation flow, top-down -------------------------------------------
+    t_pick -> perf [xlabel="pick, records,\nread issue"];
+    t_cmd  -> perf [penwidth=1.8, xlabel="accepted\ncommands"];
+    t_axi  -> perf [xlabel="AR / R\nhandshakes"];
+    t_age  -> age  [penwidth=1.8, xlabel="age and depth\nevents"];
+    perf -> hwin [penwidth=1.8, xlabel="perf_stat_o\n(mc_perf_stat_t)"];
+    age  -> hwin [xlabel="perf_age_stat_o\n(mc_age_perf_stat_t)"];
+    hwin -> rdmux [penwidth=1.8, xlabel="32 read-only\nregisters"];
+    rdmux -> bar  [penwidth=1.8, xlabel="read data"];
+
+    // ---- control, back up (drawn down with dir=back) ---------------------------
+    age  -> cfg [dir=back, style=dashed, color="#777777", xlabel="snap,\nwr_thresh,\nrd_thresh"];
+    perf -> cfg [dir=back, style=dashed, color="#777777", xlabel="snap"];
+    cfg  -> bar [dir=back, style=dashed, color="#777777", xlabel="register\nwrite"];
+}

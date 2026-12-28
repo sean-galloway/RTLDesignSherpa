@@ -51,8 +51,8 @@ def _valid(sig, n=NE):
 
 
 async def _probe(dut, st):
-    rd = dut.u_core.u_rec_plane.u_rd_cam
-    wr = dut.u_core.u_rec_plane.u_wr_cam
+    rd = dut.u_core.u_store.u_rd_cam
+    wr = dut.u_core.u_store.u_wr_cam
     while not st["stop"]:
         await FallingEdge(dut.aclk)
         for cam, key in ((rd, "rd"), (wr, "wr")):

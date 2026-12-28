@@ -1,0 +1,76 @@
+// gabbro: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), DECODE and ARBITER stages.
+// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, LA 2, HAS_ZQ 1, AP_SIBLING_HOLD 0, CLOSE_ON_DRAIN 1,
+// DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8, HAS_RD_PRIO 1, DUAL_ISSUE 1, RESTART_QUIESCE 1, EXACT_REC 0, CAM_LOOKUP 0,
+// DIR_ADAPT 0, REC_LOCK 0, GATED_ROW 0, LANE_AGED 0, PRE_COURTESY_AGED 0, HAS_STALL_STATS 0
+// (gabbro_core.sv:1145-1176 through mc_scheduler_plane.sv:1512-1539); maint_* inputs tied 0.
+// This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
+// Classes (from the RTL, common-ip/rtl/fub/mc_cmd_arb_bank.sv):
+//   records, lookahead timers, sink ready, fire-stage bar           -> Interface.
+//   r_shadow (in the feedback group); r_req / r_cls / r_is_col / r_aged (decode);
+//   r_self_stale, r_hint_*, r_rotor, r_last_was_row; r_dir group;
+//   mc_row_lane (its held register); r_win_*                         -> Registered.
+//   candidate select, demand blocks, request sets, speculation       -> Combinational.
+//   class select + rr_onehot (age tie-break, rotor)                  -> pick.
+digraph gabbro_sched_arb_pick {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.85, fontname="Helvetica",
+           label=<<B>gabbro mc_cmd_arb_bank, Genesys2 board build, stages 1 and 2 (on aclk): candidate per pair, decode to a registered request, class select and round-robin, the winner register</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs
+    recs [label="Head records from the store (flopped)\n16 pairs: pair = 2 x bank + dir (0 rd, 1 wr)\nhead and head2 per pair (mc_head_rec_t)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    tla  [label="Bank timers, lookahead (flopped)\nact / rdwr / pre ready 2 cycles early,\nrow image (bank_row_active)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    sink [label="Sink room from the store (flopped)\nwr_commit_ready_now_i,\nrd_issue_ready_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; recs; tla; sink; }
+    recs -> tla -> sink [style=invis];
+
+    // ---- stage 0: candidate
+    fbk    [label="Fire feedback registers\nr_shadow (pair whose column fired last cycle),\nr_self_stale (pairs to mask),\nr_hint (next op of a pair),\nr_rotor, r_last_was_row", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    cand   [label="Candidate per pair (comb)\nhead, or head2 under the pop shadow\nhit = vld AND record hit", shape=box];
+    blk    [label="Demand blocks, per bank (comb)\nrefresh requested or draining (REFab: all banks)\ntRFC running (r_rfc_cnt)\ntZQCS running (r_zqcs_cnt)", shape=box];
+    { rank=same; fbk; cand; blk; }
+    fbk -> cand -> blk [style=invis];
+    fbk -> cand [style=dashed, color="#777777", constraint=false, xlabel="pop\nshadow"];
+
+    // ---- stage 1: decode
+    dec [label="Decode, per pair: r_req, r_cls, r_is_col, r_aged\nhit and rdwr lookahead ready: COL\nmiss on an open row, pre lookahead ready, PRE courtesy (other direction not hitting that row,\nor this direction owns the bus below its batch cap): PRE\nclosed bank, or an auto-precharging row whose close + tRP lands in the pipe: ACT\nACT also needs: tRFC and tZQCS idle;  r_aged = request AND record age_exceed", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- stage 2: arbiter
+    sets [label="Request sets (comb)\nlive = r_req AND sink room (columns) AND NOT stale\ncolumns of the held direction | all columns |\nrow commands, preferred direction first | aged", shape=box];
+    dir  [label="Direction register\nr_dir, r_batch_done,\nidle hold, starvation", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        { rank=same; sets; dir; }
+    sets -> dir [style=invis];
+
+    lane [label="Row lane\nmc_row_lane - u_row_lane\n(its own pick and register)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pick [label="Class select, then age tie-break, then round-robin from the rotor\nafter a row command, or when a row can ride the lane: column hint, held-direction columns, any column (if the direction gate allows),\nhint, rows.  After a column: row hint, rows, hint, held-direction columns, any column.\nInside the chosen set: the aged pairs if any, then the lowest pair at or above the rotor (rotor = past the winner)",
+          shape=polygon, sides=4, distortion=0.03, width=13.5, height=1.0, fillcolor="#FFF2CC"];
+
+    spec [label="Short-hop speculation (comb)\nfrom r_win and the candidate flags:\nthe winner's own next command when\nits timer is 1 cycle or less:\nACT to COL, PRE to ACT,\nlast COL of a row to PRE,\nCOL to the next COL of the row", shape=box];
+    win  [label="Winner register: r_win_vld, r_win_pair, r_win_cls\nload: hold (keep) | speculation | fresh pick", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    
+
+    bar [label="To the fire stage of the same module (the fire figure): the winner {valid, pair, class}; from it: hold, column fire, hint",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=18, height=0.5, fontsize=12];
+
+    // ---- request flow
+    recs -> cand [penwidth=1.4, xlabel="head, head2\nx 16 pairs"];
+    cand -> dec  [penwidth=1.4, xlabel="candidate {vld, hit,\nage_exceed, slot}"];
+    tla  -> dec  [xlabel="lookahead ready,\nrow open"];
+    blk  -> dec  [style=dashed, color="#777777", xlabel="blocked bank:\nno request"];
+    dec  -> sets [penwidth=1.4, xlabel="requests + class\nx 16 pairs"];
+    sink -> sets [xlabel="sink room  "];
+    fbk  -> sets [style=dashed, color="#777777", xlabel="stale\nmask"];
+    sets -> pick [penwidth=1.4, xlabel="column, row and\naged sets"];
+    fbk  -> pick [style=dashed, color="#777777", xlabel="hint, rotor,\nlast was row"];
+    dir  -> pick [style=dashed, color="#777777", xlabel="held direction,\ngate, row order"];
+    dir  -> lane [style=invis];
+    lane -> pick [style=dashed, color="#777777", xlabel="a row\ncan ride"];
+    pick -> spec [style=invis];
+    pick -> win  [minlen=2, penwidth=1.8, xlabel="pick {valid,\npair, class}"];
+    spec -> win  [style=dashed, color="#777777", xlabel="next command of\nthe held winner"];
+    win  -> bar  [penwidth=1.8, dir=both, xlabel="winner\n(hold decision back)"];
+
+    // ---- feedback from the fire stage (drawn down, dir=back)
+    fbk    -> bar [dir=back, style=dashed, color="#777777", xlabel="column fire, hint,\nstale pairs"];
+}

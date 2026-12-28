@@ -1,0 +1,51 @@
+// Shared by the granite book and the pumice book (docs/shared_mas). The shell is
+// instantiated by mc_training_plane; gabbro builds mc_xddr3_training_plane,
+// which has its own clients.
+// This .dot is the source of the figure.
+// u_train_plane.u_shell (mc_training_shell) as granite_core and pumice_core build it:
+//   NUM_SLOTS 2, BKW 3, ROW_WIDTH 13 on both Nexys A7 board builds (14 at both
+//   core defaults), EXTRA_WIDTH 1 (the MRR flag), CAL_DATA_WIDTH = DFI_DATA_WIDTH
+//   (64 on both board builds, 128 at both core defaults).
+// Both board builds (HAS_LPDDR2 0) build the shell with both slot requests
+// tied 0; the figure draws the HAS_LPDDR2 1 function. dfi_clk is the aclk net
+// on both boards.
+// Classes from the RTL (mc_training_shell.sv):
+//   w_sel priority loop over slot_req_i -> pick (lowest requesting slot).
+//   payload mux and grant decode: assigns, no state -> Combinational.
+//   u_expect_sync, u_valid_sync (sync_pulse, 3 stages), u_data_sync
+//   (cdc_synchronizer, 3 flops) -> Registered.
+digraph training_shell {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.35, fontname="Helvetica",
+           label=<<B>Training shell (u_train_plane.u_shell, mc_training_shell; HAS_LPDDR2 = 1 function, inert in both board builds): fixed-priority slot select and the three calibration synchronizers</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    slots [label="Slot requests in (aclk, comb from the plane's slot map)\nslot 0 = ZQ, slot 1 = DQ calibration\nper slot: req, op, bank, row, extra (MRR flag)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    exp_i [label="cal_expect_i (aclk)\none-cycle pulse from\nthe DQ calibration", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    cal_o [label="Captured word out (aclk)\ncal_data_o, cal_valid_o\nto the DQ calibration", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; slots; exp_i; cal_o; }
+    slots -> exp_i -> cal_o [style=invis];
+
+    sel [label="Slot select w_sel\nlowest requesting slot wins (slot 0 over slot 1)",
+         shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=5.0, height=0.7];
+
+    mux [label="Payload mux and grant decode\nrequest = any slot requests\nop / bank / row / extra = the selected slot's\ngrant back to the selected slot only", shape=box];
+
+    exp_sync [label="Expect pulse synchronizer\nsync_pulse - u_expect_sync\n3 stages, aclk to dfi_clk", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dat_sync [label="Captured word synchronizers\ncdc_synchronizer - u_data_sync\n(3 plain flops per bit, no handshake)\nsync_pulse - u_valid_sync (3 stages)\ndfi_clk to aclk", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; mux; exp_sync; dat_sync; }
+    mux -> exp_sync -> dat_sync [style=invis];
+
+    bar [label="Shell edge:   scheduler plane maintenance port (aclk, comb from the slot requests)   |   DFI plane read aligner: cal_expect_o (dfi_clk, flopped), cal_data_i / cal_valid_i (dfi_clk)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    slots -> sel [xlabel="ZQ / MRR\nrequests"];
+    sel -> mux [penwidth=1.8, xlabel="selected slot"];
+    mux -> bar [dir=both, penwidth=1.8, xlabel="maintenance command;\ngrant back"];
+    exp_i -> exp_sync [style=dashed, color="#777777", xlabel="arm pulse\n(aclk)"];
+    exp_sync -> bar [style=dashed, color="#777777", xlabel="arm the capture\n(dfi_clk)"];
+    cal_o -> dat_sync [dir=back, color="#1A7A1A", xlabel="MRR word\n+ valid (aclk)"];
+    dat_sync -> bar [dir=back, color="#1A7A1A", xlabel="MRR word + valid\n(dfi_clk)"];
+}

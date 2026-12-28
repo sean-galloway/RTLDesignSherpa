@@ -1,0 +1,25 @@
+// The bank-group adapter in andesite_scheduler_plane (REC_STORE = 1 and NUM_BG > 1). andesite MAS. OPEN RULING.
+// This .dot is the source.
+// Classes from the RTL (andesite_scheduler_plane.sv :347-359, :647-654, :757): all combinational; u_core -> pick.
+digraph andesite_bg_adapter {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>Bank-group adapter (REC_STORE 1, NUM_BG &gt; 1): one tCCD and one tRRD for the pick core, and the bank group taken from the bank (combinational)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    ccd  [label="Column spacing ports\nt_ccd_i (floored at BURST_WORDS in andesite_core)\nt_ccd_l_i (same group)\nt_ccd_s_i (other group)", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    rrd  [label="ACT spacing ports\nt_rrd_i\nt_rrd_l_i (same group)\nt_rrd_s_i (other group)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; ccd; rrd; }
+    mccd [label="w_t_ccd_core (comb)\nt_ccd_l_i if it is larger than t_ccd_i,\notherwise t_ccd_i", group=L];
+    mrrd [label="w_t_rrd_core (comb)\nt_rrd_l_i if it is larger than t_rrd_i,\notherwise t_rrd_i", group=R];
+    { rank=same; mccd; mrrd; }
+    core [label="mc_scheduler_plane - u_core, BANK_PICK\nforward tCCD counter from t_ccd_i; tRRD window from t_rrd_i\nthe per-group L / S windows of mc_global_timers are built but not read;\nits own cmd_bg_o is 0 and is discarded", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.1, group=C];
+    bg   [label="cmd_bg_o (comb)\n= cmd_bank_o[BKW-1 -: BGW]\nbank 8, groups 4: bank bits [2:1]", group=C];
+    bar  [label="Command to the DFI plane: every column pair and every ACT pair spaced at the same-group value; t_ccd_s_i and t_rrd_s_i unused", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=12, group=C];
+    ccd -> mccd [style=dashed, color="#777777", xlabel="plain, _L   \n(_S not used)   "];
+    rrd -> mrrd [style=dashed, color="#777777", xlabel="   plain, _L\n   (_S not used)"];
+    mccd -> core [style=dashed, color="#777777", xlabel="t_ccd_i of the core   "];
+    mrrd -> core [style=dashed, color="#777777", xlabel="   t_rrd_i of the core"];
+    core -> bg [penwidth=1.8, xlabel="   DDR command\n   with its bank"];
+    bg -> bar [penwidth=1.8, xlabel="   command + derived bank group"];
+}

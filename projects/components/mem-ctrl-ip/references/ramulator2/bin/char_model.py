@@ -670,6 +670,9 @@ class ModelConfig:
     la_skip_open: int = 0              # Aplite: a beat whose row is already open takes no register turn (MC-051)
     num_queues: int = 0                # GraniteSKU: tag-bound bank queues per direction (MC-051 2026-12-24; 0 = one per bank)
     q_sid_gate: bool = False           # GraniteSKU: the read same-id gate at the column across queues (needs axi_ids)
+    q_sid_soon: int = 0                # GraniteSKU: with q_sid_gate, a gated column head requests only with at most this many older same-id reads queued (0 = always)
+    q_sid_soon_all: bool = False       # GraniteSKU: the q_sid_soon hide covers the head's ACT / PRE too
+    q_sid_soon_col: bool = False       # GraniteSKU: ... and only while every older same-id read is its bank's head at its column (pumice's gate-soon)
     q_ar_gate: bool = False            # GraniteSKU: read columns in AR order across queues, any id (ACT / PRE free)
     q_ar_hide: bool = False            # GraniteSKU: as q_ar_gate, the out-of-turn read head hidden (no ACT / PRE either)
     has_age: bool = False              # GraniteSKU: the store's pool age (HAS_AGE, MC-058); False = granite as built
@@ -1067,6 +1070,26 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
     CONFIGS[_nm] = replace(CONFIGS[f"{_b.name}_age1nl_snever"], name=_nm, age_thresh=4,
                            note=_b.note + "; pool age on at age_thresh 4, not in the row lane, the PRE courtesy never "
                            "lifted (granite's default from 2026-12-25)")
+# MC-059 (the Micro Architect, 2026-12-22 ruling applied to granite and gabbro, 2026-12-27): the read return ring
+# goes. The id is issued with the read and comes back with the data; R leaves in issue order through a plain FIFO
+# (ret_mode 3), and same-id reads issue in AR order by the same-id gate at the column (q_sid_gate).
+#   <base>_age4nl_snever_ids      granite as built (AR-order ring), on the trace that carries the AXI ids
+#   <base>_age4nl_snever_retfifo  the ring removed: issue-order return FIFO + the same-id column gate
+for _b in [CONFIGS[f"{c.name}_sibhold_age4nl_snever"] for c in _SKU75_PRESETS]:
+    CONFIGS[f"{_b.name}_ids"] = replace(_b, name=f"{_b.name}_ids", axi_ids=True, tune_as=_b.tune_as or _b.name,
+                                        note=_b.note + "; the trace carrying the AXI ids (the ring baseline)")
+    CONFIGS[f"{_b.name}_retfifo"] = replace(_b, name=f"{_b.name}_retfifo", axi_ids=True, ret_mode=3, q_sid_gate=True,
+                                            tune_as=_b.tune_as or _b.name,
+                                            note=_b.note + "; the read return ring removed: R in issue order through "
+                                            "a plain FIFO, same-id reads held to AR order by the column gate")
+    for _n in (1, 2, 3, 4, 7):
+        CONFIGS[f"{_b.name}_retfifo_soon{_n}"] = replace(CONFIGS[f"{_b.name}_retfifo"], name=f"{_b.name}_retfifo_soon{_n}",
+                                                         q_sid_soon=_n)
+        CONFIGS[f"{_b.name}_retfifo_gs{_n}"] = replace(CONFIGS[f"{_b.name}_retfifo"], name=f"{_b.name}_retfifo_gs{_n}",
+                                                       q_sid_soon=_n, q_sid_soon_col=True)
+        CONFIGS[f"{_b.name}_retfifo_all{_n}"] = replace(CONFIGS[f"{_b.name}_retfifo"], name=f"{_b.name}_retfifo_all{_n}",
+                                                        q_sid_soon=_n, q_sid_soon_all=True)
+RETFIFO_CONFIGS = [n for n in CONFIGS if n.endswith("_ids") or "_retfifo" in n]
 AGE_CONFIGS = [n for n in CONFIGS if re.search(r"_age(1(top|nl|col)?(_s\w+)?|16|4nl_snever)$", n)]
 
 # MC-053 step 4: pumice (the record store, mc_axi4_rec_plane) on each 75 MHz board preset, as the board builds it
@@ -1201,7 +1224,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             # the bank-FIFO store's own knobs
             sku_kw.update(bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat, cap_gate_lag=cfg.cap_gate_lag,
                           peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag, num_queues=cfg.num_queues,
-                          sid_gate=cfg.q_sid_gate, ar_gate=cfg.q_ar_gate, ar_hide=cfg.q_ar_hide,
+                          sid_gate=cfg.q_sid_gate, sid_soon=cfg.q_sid_soon, sid_soon_all=cfg.q_sid_soon_all, sid_soon_col=cfg.q_sid_soon_col, ar_gate=cfg.q_ar_gate, ar_hide=cfg.q_ar_hide,
                           has_age=cfg.has_age, age_thresh=cfg.age_thresh, starve_thresh=cfg.starve_thresh, age_top=cfg.age_top, age_scope=cfg.age_scope)
             sku_kw.update(_sku_param_overrides())
             ctrl = ramulator.controller.GraniteSKU(**sku_kw)

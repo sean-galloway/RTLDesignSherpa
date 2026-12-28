@@ -1,0 +1,50 @@
+// This .dot is the source of the figure.
+// Drawn for the Genesys2 BOARD build (dfi_clk = mc_clk, gabbro_char_macro.sv:
+// 691-692). The board leaves the three output pins open and ties the ack
+// idle (high) and the prime DQ 0 (gabbro_char_macro.sv:784-792): leveling on
+// this board is the k7ddrphy's own.
+// gabbro only: the write-leveling crossing inside u_dfi_plane (mc_dfi_3p1_plane,
+// "Write-leveling CDC"). Built in both builds: the five cells are not under
+// DFI_CDC_EN, so the one-clock Genesys2 rig carries them too (aclk = dfi_clk
+// there, the delay is the same flop count).
+// Values checked in the working tree: NUM_CS 1 (gabbro_core.sv:62);
+// cdc_synchronizer WIDTH NUM_CS (1), FLOP_COUNT 3, x4 (u_wl_req_sync,
+// u_wl_mode_sync on dfi_clk; u_wl_ack_sync, u_wl_dq_sync on aclk);
+// sync_pulse SYNC_STAGES 3 (u_wl_strobe_sync). Every level is crossed in its
+// active-high form and inverted back on the far side, because the
+// synchronizer resets to 0.
+// Classes: cdc_synchronizer, sync_pulse: flop chains -> Registered. The
+// inverters are folded into the labels. No storage, no pick.
+digraph gabbro_dfi_wrlvl_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro write-leveling crossing in u_dfi_plane (NUM_CS 1), Genesys2 board build (one clock mc_clk; the same cells as a two-clock build): levels through 3-flop synchronizers, the strobe through a pulse synchronizer</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_lv  [label="Request and mode (mc_clk, flopped)\nfrom u_train_plane.u_wrlvl\nactive low, one bit per CS", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_st  [label="DQS strobe (mc_clk, flopped)\nfrom u_train_plane.u_wrlvl\none-cycle pulse", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    p_bk  [label="Ack and prime DQ (mc_clk, flopped)\nto u_train_plane.u_wrlvl\n(u_wrlvl reads the prime DQ only)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; p_lv; p_st; p_bk; }
+    p_lv -> p_st -> p_bk [style=invis];
+
+    s_lv  [label="Level synchronizers (dfi_clk side)\ncdc_synchronizer - u_wl_req_sync, u_wl_mode_sync\n3 flops each; inverted in, inverted out,\nso reset reads as not asserted", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    s_st  [label="Pulse synchronizer (ctl_clk to dfi_clk)\nsync_pulse - u_wl_strobe_sync\ntoggle crossing, 3 stages:\none pulse in, one pulse out", shape=box, peripheries=2, fillcolor="#D6E4F0", group=B];
+    s_bk  [label="Level synchronizers (ctl_clk side)\ncdc_synchronizer - u_wl_ack_sync, u_wl_dq_sync\n3 flops each; the ack inverted in and out,\nthe prime DQ as it is", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; s_lv; s_st; s_bk; }
+
+    dflt [label="gabbro_core default (DFI_CDC_EN 1):\l  the same five cells; they have no\l  DFI_CDC_EN branch. With two clocks they\l  are the real crossing; on one clock each\l  is a fixed delay of its flop count.\l", shape=note];
+    { rank=same; s_bk; dflt; }
+    s_bk -> dflt [style=invis];
+
+    bar [label="DFI 3.1 leveling pins: dfi_phylvl_req_cs_n, dfi_phy_wrlvl_cs_n, dfi_wrlvl_strobe out (open on this board)  |  dfi_phylvl_ack_cs_n (tied high), dfi_prime_dq (tied 0) in",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    p_lv -> s_lv [xlabel="leveling request,\nleveling mode\n(levels)"];
+    s_lv -> bar  [xlabel="request, mode\n(flopped, 3 cycles\nof dfi_clk later)"];
+    p_st -> s_st [penwidth=1.8, xlabel="one DQS\nedge wanted"];
+    s_st -> bar  [penwidth=1.8, xlabel="strobe pulse, one cycle\n(XOR of two flops)"];
+    p_bk -> s_bk [dir=back, color="#1A7A1A", xlabel="ack, prime DQ\n(flopped)"];
+    s_bk -> bar  [dir=back, color="#1A7A1A", xlabel="ack per CS,\nprime DQ level\n(held from tWLO)"];
+}

@@ -28,12 +28,21 @@
 Area is from a full board synthesis of the granite characterization top
 (`granite_char_top`, `make clean-all` then `make synth` in
 `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/`) of the
-documented tree, commit acdf31cdd with the memory-controllers MC-058 change
-set applied, 2026-12-25: Vivado 2025.1, xc7a100tcsg324-1, the controller on
+tree as it stood on 2026-12-26: commit acdf31cdd with the memory-controllers
+MC-058 pool age applied, in the form with the registered retirement strobe.
+That is the RTL pushed as 018d6c6ce less the performance counters, which the
+board build compiles out (`GRANITE_PERF_CNT` 0); the documented tree
+(ae51a748f with the fixes of 2026-12-27 applied) has not been synthesized, so
+that the counters' event flops are removed at `GRANITE_PERF_CNT` 0 is not
+confirmed by a build, and no area or timing number in this chapter includes
+the fixes. Of the fixes, the board build is touched by the tRTW floor in the
+top (a 9-bit sum with a clamp where there was an 8-bit expression) and by
+`cal_busy_o`, which is constant 0 at `HAS_LPDDR2` 0.
+Vivado 2025.1, xc7a100tcsg324-1, the controller on
 the 75 MHz system clock (`w_sys_i`, 13.333 ns), every build knob at its
 default (`HAS_AGE` 1: the age held in the 16 `gaxi_age_fifo_sync` bank queues, one youngest register). The hierarchy is
 `report_utilization -hierarchical` on the synthesized checkpoint.
-Synthesized LUT counts run slightly above routed ones (Table 16.2 gives the
+Synthesized LUT counts run slightly above routed ones (Table 17.2 gives the
 routed totals of the whole board top).
 
 ## Area by block
@@ -76,7 +85,7 @@ routed totals of the whole board top).
 | `u_core.u_init_plane.u_init` | `mc_xddr2_init_sequencer` | 167 | 0 | 28 | 0 |
 | `u_core.u_train_plane.u_shell` (192 FF in `u_data_sync`) | `mc_training_shell` | 2 | 0 | 200 | 0 |
 
-: Table 16.1: Synthesized area of every granite block, 75 MHz board SKU
+: Table 17.1: Synthesized area of every granite block, 75 MHz board SKU
 
 Against acdf31cdd (synthesized the same way, 2026-12-24) the controller
 grew from 8,040 to 11,218 LUT and from 5,918 to 7,588 FF. The pool age is
@@ -98,16 +107,15 @@ removed by the Micro Architect's ruling that the age come out of the FIFO)
 is 1,724 LUT and 928 FF in the store. That form held the ages as push
 stamps beside `mc_bank_queue` FIFOs; its store was 4,130 LUT and 2,921 FF.
 
-The 16 bank queues are 4,566 LUT, 43 % of the core. Bank 3's write queue is
+The 16 bank queues are 4,566 of the core's 10,500 LUT. Bank 3's write queue is
 the largest (370 LUT) and bank 7's read queue next (317); the rest are 266 to
 300.
 The queues are identical RTL, so the extra is logic that synthesis placed
 in those instances; which logic has not been traced. Bank 3's write queue
 was also the largest before MC-058.
 
-The pick core and the bank timers together are 2,103 LUT, 20 % of the
-core. These are the two places the budget flavor (aplite, MC-051) is
-cutting.
+The pick core and the bank timers together are 2,103 of the core's 10,500
+LUT.
 
 The training plane's 200 FF are its configuration synchronizer; with
 `HAS_LPDDR2 = 0` nothing else of it is built.
@@ -116,40 +124,113 @@ The training plane's 200 FF are its configuration synchronizer; with
 
 | Build | Clock | WNS | Source |
 |---|---|---|---|
-| Board SKU, 75 MHz, synthesized | 13.333 ns | +1.662 ns | this synthesis, `fpga/reports/timing_summary_synth.txt` |
-| Board SKU, 75 MHz, routed | 13.333 ns | +0.327 ns (43,412 LUT) | memory-controllers MC-058, `board_ret`, 2026-12-26 |
-| Board SKU, 100 MHz, routed | 10.000 ns | +0.005 ns, 0 endpoints (44,352 LUT) | memory-controllers MC-058, `board_ret`, 2026-12-26 |
+| Board SKU, 75 MHz, synthesized | 13.333 ns | +1.662 ns | this synthesis run |
+| Board SKU, 75 MHz, routed, commit 018d6c6ce | 13.333 ns | +0.420 ns (43,385 LUT) | kept run `granite_mc058_2026-12-26/timing/sku75`; memory-controllers MC-058 |
+| Board SKU, 100 MHz, routed, commit 018d6c6ce | 10.000 ns | +0.006 ns, 0 endpoints (44,078 LUT) | kept run `granite_mc058_2026-12-26/timing/sku100`; memory-controllers MC-058 |
+| Registered retirement strobe, before the performance counters: 75 / 100 MHz, routed | | +0.327 ns (43,412 LUT) / +0.005 ns, 0 endpoints (44,352 LUT) | memory-controllers MC-058, `board_ret`, 2026-12-26 |
 | Same-cycle retirement (replaced 2026-12-26): 75 / 100 MHz, routed | | +0.181 ns / -0.231 ns, 62 endpoints | `board_fifo` |
-| Stamp form (removed 2026-12-25): 75 / 100 MHz, routed | | +0.247 ns / -0.300 ns, 140 endpoints | `board_stamp3` |
-| Before MC-058: 75 MHz, routed (`sku75celltune`) | 13.333 ns | +0.536 ns | granite README, 2026-12-20 |
-| Before MC-058: 100 MHz, routed (`sku100celltune`) | 10.000 ns | +0.023 ns | `eef401829` |
-| Documented tree with `HAS_AGE = 0`: 100 MHz, routed | 10.000 ns | +0.016 ns (40,676 LUT) | MC-058 baseline, 2026-12-25 |
+| Stamp form (removed 2026-12-25): 75 / 100 MHz, routed | | +0.247 ns / -0.300 ns, 140 endpoints | memory-controllers MC-058, third stamp form |
+| Before MC-058: 75 MHz, routed (`sku75celltune`) | 13.333 ns | +0.536 ns | `compare_three_way_2026-12-22.md`, build table, commit d553caf7a |
+| Before MC-058: 100 MHz, routed (`sku100celltune`) | 10.000 ns | +0.023 ns | `compare_three_way_2026-12-22.md`, build table, commit 11db54463 |
+| MC-058 tree with `HAS_AGE = 0`: 100 MHz, routed | 10.000 ns | +0.016 ns (40,676 LUT) | memory-controllers MC-058 baseline, 2026-12-25 |
 
-: Table 16.2: Timing closure
+: Table 17.2: Timing closure
 
 LUT counts in this table are the whole board top (`granite_char_top`,
-`utilization_impl.txt`). With the pool age held in the bank FIFOs and the
-retirement strobe off a register, 75 MHz closes at +0.327 ns. 100 MHz
-closes at +0.005 ns with no failing endpoint, which is inside the 0.2 ns
+`utilization_impl.txt`); the kept run is under
+`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/kept_runs/`.
+With the pool age held in the bank FIFOs and the
+retirement strobe off a register, 75 MHz closes at +0.420 ns. 100 MHz
+closes at +0.006 ns with no failing endpoint, which is inside the 0.2 ns
 placement spread the Micro Architect's timing rule (2026-11-08) budgets: it
 is met, not a predictable closure, and 75 MHz stays the supported board
 point. With the retirement taken in the cycle of the fire, 100 MHz failed by
 0.231 ns on 62 endpoints, 47 of them inside the bank FIFOs: the path ran
-from the pick's winner register (`r_win_pair`) through six levels of pick
-logic, the fire strobe and `age_dec` into the FIFO entries. That build also
+from the pick's winner register (`r_win_pair`) through the pick logic, the
+fire strobe and `age_dec` into the FIFO entries, nine logic levels in all. That build also
 failed on the pick's class select (`r_win_pair` to `r_win_cls`, -0.230 ns)
 and the test generator's read engine (-0.050 ns), which are not age logic;
 they pass in this build but with no margin. Chapter 7 (section "100 MHz on
-the age path: what was measured") has the four forms measured.
+the age path: what was measured on granite") has the four forms measured.
 
 ## Status
 
 | Item | State |
 |---|---|
-| Board, 75 MHz | Before MC-058: 285 characterization cells, 0 mismatched (`sku75celltune`, 2026-12-20). With the pool age: not yet run |
-| Board, 100 MHz | Before MC-058: 285 cells, 0 mismatched (`sku100celltune`, 2026-12-20). With the pool age: not yet run |
-| Performance | Before MC-058, on the board: 0.995x pumice's geomean at 75 MHz; trails on multigen sequential (0.80x) and banks-in-turn (0.79x). The pool age as built, in simulation on the 285-cell suite: 0.999x bandwidth, 0.959x mean read latency and 0.941x worst read latency against ages off, every cell 0 mismatched (`granite_char_perf_mc058_ret.csv`). Against the same-cycle retirement: 1.000x bandwidth, 1.003x mean and 1.015x worst read latency, 147 cells identical |
-| Component tests | `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/`: 49 passed, 5 skipped, 1 expected failure; `common-ip/dv/tests/macro/`: 70 passed, 6 expected failures; both after `make clean-all` on the documented tree (2026-12-26) |
-| Formal | the end-of-updates pass is not yet run; no property covers the pool age yet |
+| Board, 75 MHz | Before MC-058: 285 characterization cells, 0 mismatched (`sku75celltune`, 2026-12-20). With the pool age: 285 cells, 0 mismatched (`sku75mc058`, 2026-12-26, MC-058) |
+| Board, 100 MHz | Before MC-058: 285 cells, 0 mismatched (`sku100celltune`, 2026-12-20). With the pool age: 285 cells, 0 mismatched (`sku100mc058`, 2026-12-26, MC-058) |
+| Performance | On the board, mean over the cells (bandwidth over all 285; read latency over the 282 that read in both passes), the 2026-12-21 pass (`sku75b21` / `sku100b21`, RTL before the pool age) against commit 018d6c6ce (`sku75mc058` / `sku100mc058`), memory-controllers MC-058: at 75 MHz total bandwidth 602.1 and 619.2 MB/s, mean read latency 63.6 and 61.4 cycles, mean of the per-cell maximum 95.9 and 91.4 cycles; at 100 MHz 807.0 and 830.1 MB/s, 63.9 and 61.3 cycles, 99.2 and 95.1 cycles. The pool age in simulation, mean over the 285-cell suite, every cell 0 mismatched: ages off 619.7 MB/s, mean read latency 56.52 cycles, worst 88.44 cycles (`granite_char_perf_mc058_a0.csv`); as built 619.0 MB/s, 54.51 and 83.55 cycles (`granite_char_perf_mc058_ret.csv`); the same-cycle retirement it replaced 619.1 MB/s, 54.36 and 82.53 cycles (`granite_char_perf_mc058_fifo.csv`), 147 cells identical to the built form. Against pumice the numbers are in the comparison document of 2026-12-22 (section 3.5) |
+| Component tests | `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/`: 49 passed, 5 skipped, 1 expected failure; `common-ip/dv/tests/macro/`: 70 passed, 6 expected failures; both after `make clean-all`, 2026-12-26 (memory-controllers MC-058), before the fixes of 2026-12-27. With the fixes, after `make clean-all`, 2026-12-27: `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/` 49 passed, 5 skipped, 1 expected failure; `common-ip/dv/tests/fub/` 280 passed; `common-ip/dv/tests/macro/` 70 passed, 6 expected failures |
+| Formal | Not run on the documented tree, with or without the fixes of 2026-12-27. No property covers the pool age, and `formal/mc_common/mc_cmd_arb_bank` proves the arbiter with `LANE_AGED` and `PRE_COURTESY_AGED` at their defaults (1), not at granite's 0 (memory-controllers MC-058) |
 
-: Table 16.3: Verification and board status
+: Table 17.3: Verification and board status
+
+## The single axi4-plane build, 2026-12-27
+
+The numbers above this section were taken before granite moved onto the single `mc_axi4_plane` and the `mc_store_bank_fifo` storage-plane. This section repeats the builds, the simulation suite and the board passes on the new RTL (working tree of 2026-12-27, not yet committed), against the pool-age passes of 2026-12-26 (`sku75mc058`, `sku100mc058`). No formal run has been made on this tree.
+
+### Timing and area
+
+| Measure | 75 MHz, old | 75 MHz, new | 100 MHz, old | 100 MHz, new |
+|---|---|---|---|---|
+| Routed worst setup slack | +0.420 ns | +0.818 ns | +0.006 ns | +0.003 ns |
+| Routed worst hold slack | not recorded here | +0.021 ns | not recorded here | +0.011 ns |
+| Whole design, LUT | 43,385 | 43,443 | 44,078 | 44,071 |
+| Whole design, FF | 38,198 | 38,132 | 38,207 | 38,146 |
+
+: Table 17.4: granite routed timing and whole-design area, before and after the single axi4-plane, `ExtraTimingOpt`
+
+The 100 MHz point is met with no margin, as it was before: +0.003 ns is inside the 0.2 ns placement spread.
+
+### Simulation, 285 cells, seed 0
+
+Old is `granite_char_perf_mc058_qdepth.csv`, new is `granite_char_perf_axi1_new.csv`. No cell mismatched in either.
+
+| Measure, mean over 285 cells | Old | New |
+|---|---|---|
+| Write bandwidth | 303.30 MB/s | 303.31 MB/s |
+| Read bandwidth | 315.74 MB/s | 315.74 MB/s |
+| Read latency, mean | 54.51 cycles | 60.30 cycles |
+| Read latency, worst | 83.55 cycles | 89.52 cycles |
+| Write latency, mean | 6.02 cycles | 7.58 cycles |
+| Write latency, worst | 50.51 cycles | 84.38 cycles |
+
+: Table 17.5: granite simulation suite before and after the single axi4-plane
+
+No cell moves by 2 percent in bandwidth. The read cycle count of a cell (first AR to last R) is identical in 274 of the 285 cells and differs by at most 1 cycle in the rest. Latency rises in 93 cells and is unchanged in 192. The 93 are every cell that issues bursts longer than one DRAM burst (all 68 of `every`, the 9 `windows`, 8 `concurrent`, 8 `multigen`); the 192 are the single-burst `half_*` cells. Latency is counted from the AR or AW handshake. The old plane held ARREADY or AWREADY low while its chopper or splitter pushed the pieces of a burst; the record intake accepts the next address while the record before it is still being expanded. The same request is accepted earlier and waits inside the controller instead of at the port; the data moves on the same cycles. Eight cells show the worst write latency up by 549 to 1,059 cycles for the same reason: an AW accepted early and held as a record behind a long burst.
+
+### Board, Nexys A7
+
+| Measure | 75 MHz, old | 75 MHz, new | 100 MHz, old | 100 MHz, new |
+|---|---|---|---|---|
+| Cells run, clean, mismatched | 285, 285, 0 | 285, 285, 0 | 285, 285, 0 | 285, 285, 0 |
+| Write bandwidth, mean of 285 cells | 303.3 MB/s | 303.3 MB/s | 406.7 MB/s | 406.7 MB/s |
+| Read bandwidth, mean of 285 cells | 315.9 MB/s | 315.9 MB/s | 423.4 MB/s | 423.4 MB/s |
+| Total bandwidth, mean of 285 cells | 619.2 MB/s | 619.2 MB/s | 830.1 MB/s | 830.1 MB/s |
+| Cells whose total moved 2 percent or more | | 0 | | 0 |
+| Largest fall, one cell | | `half_gap/open_page/half_pair_gap0_fid`, 569.5 to 565.2 MB/s | | `half_gap/close_page/half_pair_gap0_fid`, 763.8 to 753.3 MB/s |
+| Read latency, mean of the per-cell means | 61.4 cycles | 67.3 cycles | 61.2 cycles | 67.3 cycles |
+| Read latency, mean of the per-cell worst | 92.1 cycles | 97.7 cycles | 95.8 cycles | 101.1 cycles |
+
+: Table 17.6: granite board passes before (`sku75mc058`, `sku100mc058`, 2026-12-26) and after (`sku75axi1`, `sku100axi1`, 2026-12-27) the single axi4-plane
+
+| Profile | Cells | 75 MHz total, old | new | 75 MHz read latency mean, old | new | 100 MHz total, old | new | 100 MHz read latency mean, old | new |
+|---|---|---|---|---|---|---|---|---|---|
+| `every` | 68 | 1,100.9 | 1,100.9 | 68.4 | 86.5 | 1,474.8 | 1,474.8 | 68.5 | 86.0 |
+| `windows` | 9 | 969.0 | 968.7 | 63.5 | 79.3 | 1,318.7 | 1,318.9 | 62.0 | 77.3 |
+| `concurrent` | 8 | 505.9 | 505.9 | 53.4 | 70.7 | 677.6 | 677.6 | 53.1 | 70.3 |
+| `multigen` | 8 | 447.4 | 447.3 | 77.4 | 100.0 | 599.1 | 599.2 | 77.1 | 99.8 |
+| `half_burst` | 24 | 350.8 | 350.9 | 62.1 | 62.2 | 469.4 | 469.4 | 62.1 | 63.2 |
+| `half_burst8` | 24 | 528.5 | 528.3 | 53.6 | 53.6 | 706.6 | 706.4 | 53.4 | 53.4 |
+| `half_gap` | 48 | 184.4 | 184.3 | 95.2 | 95.0 | 245.8 | 246.1 | 94.4 | 95.5 |
+| `half_threads` | 96 | 576.3 | 576.3 | 40.4 | 40.4 | 772.8 | 772.8 | 40.5 | 40.5 |
+
+: Table 17.7: granite board passes by profile; total bandwidth in MB/s, latency in cycles
+
+The board shows what the simulation shows: bandwidth unchanged in every cell, and the read latency counted from the AR handshake up in the four multi-burst profiles and unchanged in the four single-burst ones.
+
+Lost with the single plane: read and write combining (`STORE_MERGE_EN`), snarf and the shared address mapper stop elaboration now, so the research configuration of the granite board target builds the narrow pack only.
+
+Component suites on this tree, each from `make clean-all` with `make run-all-func-parallel`, 2026-12-27: `common-ip/dv/tests/fub` 280 passed; `common-ip/dv/tests/macro` 81 passed, 1 skipped, 6 expected failures; granite top 47 passed, 5 skipped, 1 expected failure; gabbro top 39 passed; pumice top 310 passed, 4 skipped.
+
+Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_granite_board_axi1_old_vs_new_2026-12-27.csv`.

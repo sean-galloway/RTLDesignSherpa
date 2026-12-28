@@ -6,7 +6,6 @@
 #
 #   mc_axi4_plane            - AXI4 front end                         (as granite)
 #   mc_bank_fifo_store       - per-bank FIFO store (STORE_BACKEND 1)  (as granite)
-#   mc_xddr2_entry_store     - + mc_bank_head_records (STORE_BACKEND 0)
 #   mc_xddr3_init_sequencer - JESD79-3 power-up, RESET# + CKE
 #   mc_xddr3_mode_register   - MR shadow (CL/CWL/BL, tWR, write-leveling enable)
 #   mc_xddr3_refresh_ctrl    - elastic DDR3 refresh (outside the scheduler plane)
@@ -19,8 +18,7 @@
 
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/includes/gabbro_pkg.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_axi4_plane.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr2_entry_store.f
--f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_fifo_store.f
+-f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/macro/mc_store_bank_fifo.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_bank_head_records.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_init_sequencer.f
 -f $REPO_ROOT/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_xddr3_mode_register.f

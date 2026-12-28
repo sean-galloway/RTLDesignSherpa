@@ -1,0 +1,51 @@
+// gabbro only: u_train_plane.u_shell (mc_training_shell) as mc_xddr3_training_plane
+// builds it.
+// Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro, DFI_CDC_EN 0,
+// one controller clock). Both shell clocks are the plane's mc_clk in every gabbro build (mc_xddr3_training_plane.sv:181-182). This .dot is the source.
+// Values checked in the working tree: NUM_SLOTS 2, BKW 3, ROW_WIDTH 14, EXTRA_WIDTH 1,
+// CAL_DATA_WIDTH 1 (mc_xddr3_training_plane.sv:160-165); slot 0 = ZQ (OP_ZQCS), slot 1
+// request tied 0 / OP_NOP; slot bank, row, extra all 0 (mc_xddr3_training_plane.sv:148-152);
+// trn_cmd_* outputs open (175-180); trn_cmd_grant_i = the scheduler's zq_grant (176);
+// cal_expect_i, cal_data_i, cal_valid_i tied 0 and the cal outputs open (183-188).
+// The ZQ request itself leaves the plane straight from u_zq, not through the shell.
+// Classes:
+//   w_sel priority select over slot_req_i: a fixed-priority pick -> Arbiter / pick
+//   (polygon with distortion so the wide edge stays flat under the two slot arrows).
+//   trn_cmd_* mux, slot_grant_o decode: assigns -> Combinational (the mux outputs are open: dashed).
+//   u_expect_sync, u_valid_sync (sync_pulse, 3 stages), u_data_sync (cdc_synchronizer, 3 flops):
+//   built with constant inputs and open outputs -> Registered, dashed.
+digraph gabbro_training_shell {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.1, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro training shell u_shell (mc_training_shell) on the Genesys2 board build: two slots, only the slot 0 grant decode is used</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    s0 [label="Slot 0: from u_zq (flopped)\nZQCS request, op ZQCS,\nbank / row / extra = 0", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    s1 [label="Slot 1: tied off\nrequest 0, op NOP", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    cal [label="Calibration sideband inputs: tied 0\ncal_expect, cal_data, cal_valid", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=L];
+    { rank=same; cal; s0; s1; }
+    cal -> s0 [style=invis]; s0 -> s1 [style=invis];
+
+    pick [label="Fixed-priority slot select w_sel (slot 0 first)", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=8.5, height=0.7, group=C];
+    cdc  [label="Calibration CDC cells, built but carrying nothing\nu_expect_sync, u_valid_sync: sync_pulse, 3 stages\nu_data_sync: cdc_synchronizer, 3 flops, 1 bit\nboth clocks = aclk; outputs open", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=L];
+    { rank=same; cdc; pick; }
+    cdc -> pick [style=invis];
+
+    gdec [label="Grant decode\nslot_grant[g] = slot request AND scheduler grant\nAND (w_sel = g)\nslot_grant[0] is the ZQ grant; slot_grant[1] unused", shape=box, group=C];
+    mux  [label="Maintenance command mux\ntrn_cmd_req = any slot request\nop / bank / row / extra of the selected slot\nall outputs open in gabbro", shape=box, style="filled,dashed", group=R];
+    { rank=same; gdec; mux; }
+    gdec -> mux [style=invis];
+
+    bar [label="Edge of u_shell: scheduler plane ZQ grant in (comb)  |  ZQ grant out to u_zq (comb)  |  generic maintenance command port: left open",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    s0 -> pick   [xlabel="ZQCS request"];
+    s1 -> pick   [style=dashed, color="#777777", xlabel="constant 0"];
+    cal -> cdc   [style=dashed, color="#777777", xlabel="constant 0"];
+    pick -> gdec [penwidth=1.8, xlabel="w_sel\n(always 0)"];
+    pick -> mux  [style=dashed, color="#777777", xlabel="w_sel"];
+    gdec -> bar  [dir=both, xlabel=" \nscheduler ZQ grant in;\nslot_grant[0] out to u_zq\n(same cycle, no flop)"];
+    mux -> bar   [style=dashed, color="#777777", xlabel="trn_cmd_* (open)"];
+}

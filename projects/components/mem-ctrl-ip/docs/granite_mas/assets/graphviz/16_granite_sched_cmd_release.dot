@@ -1,0 +1,72 @@
+// Command release line: mc_cmd_release (u_core.u_sched_plane.u_cmd_release) and
+// the command-word pack / unpack around it in mc_scheduler_plane, as granite builds it.
+// Controller: granite only (word width and delay differ on the other controller).
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// granite_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed: CMD_W 53 (op 5 + extra 1 + rank 1 + bank 3 + bg 1 + row 13 +
+// col 10 + ap 1 = CMD_W1; DUAL_ISSUE 1 adds act 1 + pre 1 + bank 3 + row 13),
+// CMD_FIFO_DEPTH 16, CMD_DELAY 7 = CMD_DELAY_EFF = 5 + 2 x BURST_WORDS
+// (board: DFI_RATE 2, DRAM_BL 4, DRAM_BEAT_WIDTH 32, DRAM_DEVICE_WIDTH 16: BURST_WORDS 1), FAST_RD_RELEASE 1, FAST_REARM_SPAN 1.
+// Classes (common-ip/rtl/fub/mc_cmd_release.sv, common-ip/rtl/macro/mc_scheduler_plane.sv,
+// rtl/amba/gaxi/gaxi_fifo_sync.sv):
+//   pick core fire, the bar                         -> Interface (the push is a comb crossing)
+//   word pack, release gate, unpack                 -> Combinational
+//   u_cmd_fifo (gaxi_fifo_sync, flop array, mux read) -> Storage
+//   r_tok_shift, r_tok_cnt                          -> Registered
+//   fast read release (its own figure, 16b)         -> Registered
+//   word layout                                     -> HTML table (a layout, not a block)
+digraph granite_sched_cmd_release {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.8, fontname="Helvetica",
+           label=<<B>Command release line in granite, board SKU (on aclk): 53-bit word, 16-entry in-order FIFO, release 7 cycles after the pick (core default: 55 bits, 13 cycles)</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    pick [group=M, label="Pick core fire (comb)\nmc_cmd_arb_bank: main lane a_cmd_*,\nrow lane a2_* (beside a main-lane column only)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+
+    word [group=M, shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+      <TR><TD COLSPAN="12"><B>Command word packed in the plane: 53 bits (main lane [34:0], row lane [52:35])</B></TD></TR>
+      <TR><TD>act2 [52]<BR/>lane ACT</TD><TD>pre2 [51]<BR/>lane PRE</TD><TD>bank2 [50:48]<BR/>lane bank</TD><TD>row2 [47:35]<BR/>lane ACT row</TD>
+          <TD>ap [34]</TD><TD>col [33:24]</TD><TD>row [23:11]</TD><TD>bg [10]<BR/>constant 0</TD><TD>bank [9:7]</TD><TD>rank [6]<BR/>constant 0</TD><TD>extra [5]<BR/>MRR flag<BR/>(maintenance)</TD><TD>op [4:0]<BR/>dram_op_e</TD></TR>
+    </TABLE>>];
+
+    fifo [group=M, label="Command FIFO\ngaxi_fifo_sync - u_cmd_fifo\n16 entries x 53 bits, flop array, mux read\npush: the pick's fire   pop: the release gate", shape=cylinder, fillcolor="#E8DFF5"];
+    shift [group=T, label="Release delay line\nr_tok_shift [6:0]: one token per\ndelayed push, out after 7 cycles", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    fast [group=F, label="Fast read release\n(FAST_RD_RELEASE 1, FAST_REARM_SPAN 1)\nw_fast_now: this push takes no delay\nsee the fast-release figure", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fifo; shift; fast; }
+    fifo -> shift -> fast [style=invis];
+
+    unpack [group=M, label="Head word unpack (comb, in the plane)\nmain lane fields, row lane fields,\nhead op / act2 / pre2 decode", shape=box];
+    cnt  [group=T, label="Matured tokens\nr_tok_cnt [4:0]: + tokens matured\nthis cycle (0, 1 or 2), - 1 per pop", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; unpack; cnt; }
+
+    gate [group=T, label="Release gate (comb)\ncmd_valid = FIFO head valid AND\n(r_tok_cnt != 0 OR a token matures now)\npop = cmd_valid AND cmd_ready", shape=box];
+
+    bar [label="Plane edge: to the DFI 2.1 plane (FIFO read side: head word comb from flops, valid gated by the token count)\nmain lane: op, rank, bank, row, col, AP, extra (MRR flag)   |   row lane: cmd2 ACT, PRE, bank, row",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.55, fontsize=12];
+
+    // ---- command column
+    pick -> word   [penwidth=1.8, xlabel="fired command:\nmain lane (+ row lane)"];
+    word -> fifo   [penwidth=1.8, xlabel="push the word\n(push_valid = a_cmd_valid)"];
+    fifo -> unpack [penwidth=1.8, xlabel="head word\n(in order)"];
+    unpack -> bar  [penwidth=1.8, xlabel="DDR command:\nmain lane + row lane"];
+
+    // ---- back-pressure to the pick
+    pick -> fifo [dir=back, style=dashed, color="#777777", constraint=false, xlabel="push_ready (comb):\nFIFO not full =\nthe fire's cmd_ready"];
+
+    // ---- token column
+    pick  -> shift [xlabel="accepted push,\nnot fast: token in"];
+    shift -> cnt   [xlabel="token out after\n7 cycles"];
+    fast  -> cnt   [style=dashed, color="#777777", xlabel="fast push:\ntoken matures\nat once"];
+    cnt   -> gate  [xlabel="tokens\navailable"];
+    fifo  -> gate  [style=dashed, color="#777777", xlabel="head valid"];
+    gate  -> fifo  [style=dashed, color="#777777", constraint=false, xlabel="pop"];
+    gate  -> bar   [dir=both, xlabel="cmd_valid down,\ncmd_ready up"];
+
+    // ---- fast release taps
+    word   -> fast [style=dashed, color="#777777", xlabel="push op\n(a write is\nnever fast)"];
+    unpack -> fast [style=dashed, color="#777777", constraint=false, xlabel="head op, act2, pre2\n(span of the command popping)"];
+}

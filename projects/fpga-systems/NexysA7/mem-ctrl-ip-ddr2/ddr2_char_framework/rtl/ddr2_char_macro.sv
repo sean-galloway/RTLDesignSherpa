@@ -66,13 +66,13 @@ module ddr2_char_macro
     // parameter was never passed down -- granite's macro had it from the
     // start. 7 cycles scheduler-to-pins became ~3.
     parameter bit DFI_CDC_EN      = 1'b0,
-    // FPGA SKU knobs (memory-controllers MC-006): the board top sets all four
-    // off under PUMICE_FPGA_SKU; the sim TB keeps the research defaults.
-    parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RD_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit HAS_SNARF       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit NARROW_EN       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    // FPGA SKU knobs (memory-controllers MC-006): all off; the record store
+    // does not build them and pumice_core rejects 1.
+    parameter bit WR_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; pumice_core rejects 1 on the record store
+    parameter bit RD_MERGE_EN     = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; pumice_core rejects 1 on the record store
+    parameter bit HAS_SNARF       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; pumice_core rejects 1 on the record store
+    parameter bit NARROW_EN       = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; pumice_core rejects 1 on the record store
+    parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; pumice_core rejects 1 on the record store
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // pumice: last same-row column carries auto-precharge (TASK-044; 0 = the BUG-027-era A/B)
     parameter bit DUAL_ISSUE      = 1'b1, // pumice: the scheduler's row lane (TASK-047); the FPGA SKU since 2026-11-27, runtime SCHED_POLICY.dual_issue (the host sets it)
     parameter bit HAS_LPDDR2     = 1'b1, // LPDDR2 training plane built (0 = DDR2-only build)

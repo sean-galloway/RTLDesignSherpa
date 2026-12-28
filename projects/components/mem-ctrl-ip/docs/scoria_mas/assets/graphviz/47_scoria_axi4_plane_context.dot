@@ -1,0 +1,31 @@
+// mc_axi4_plane as scoria builds it: the instance in its controller context. scoria MAS.
+// This .dot is the source. The plane's internals are in the shared chapter
+// (shared_mas/ch_axi4_plane/01_axi4_plane.md).
+// Classes from the RTL (scoria_core.sv :704-789, :791-893, :1105-1368, :1441-1519):
+//   host AXI4, address-map inputs -> Interface. u_axi_plane -> Registered. u_store -> Storage.
+//   u_sched_plane, u_dfi_plane -> Registered.
+digraph scoria_axi4_plane_context {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=2.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_plane in scoria_core: one axi4-plane, the CAM store, and the DFI read return into the return FIFO</B>>, labelloc=t, labeljust=c, fontsize=12];
+    host [label="Host AXI4 slave port\ns_axi_aw*, s_axi_w*, s_axi_b*,\ns_axi_ar*, s_axi_r*", style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    csr [label="Address-map inputs (ADDR_MAP CSR)\nbank_lsb_i, hash_en_i, hash_seed_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; csr; host; }
+    plane [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING = 0, NARROW_EN = 0,\nAGG_DEPTH = 0 (default), NUM_ENTRIES = 8,\nREC_MAX_BURSTS = 255, RD_RET_DEPTH = 32", peripheries=2, fillcolor="#D6E4F0", group=P];
+    tie [label="Tied off or left open in scoria_core\nrd_iss_valid_i = 0, rd_alloc_ticket_o open (ring only)\nagg_enable_i = 0 (no aggregation CAM)\ndbg_ar_slverr_o, busy_o open", shape=note, group=C];
+    { rank=same; tie; plane; }
+    store [label="Storage-plane\nmc_store_cam - u_store\none entry per record", width=5.6, shape=cylinder, fillcolor="#E8DFF5", group=P];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", peripheries=2, fillcolor="#D6E4F0", group=P];
+    dfi [label="DFI plane\nmc_dfi_3p1_plane - u_dfi_plane", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; sched; dfi; }
+    bar [label="DFI 3.1 to the PHY", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9, height=0.45, fontsize=12];
+    host -> plane [dir=both, xlabel="  AW, W, AR down  \n  B, R up  "];
+    csr -> plane [style=dashed, color="#777777", xlabel="  address map  \n \n \n "];
+    plane -> store [dir=both, penwidth=1.8, xlabel="  record interface: aw_rec_*, wd_*, ar_rec_*,  \n  rd_alloc_* (at issue) down; wr_done_* up  "];
+    store -> sched [dir=both, xlabel="  head records down  \n  issue grants up  "];
+    sched -> dfi [xlabel="  commands  "];
+    dfi -> bar [dir=both, xlabel="  DFI 3.1  "];
+    dfi -> plane [color="#1A7A1A", constraint=false, xlabel="  rd_dfi_ret_*  \n  read beats,  \n  issue order  "];
+}

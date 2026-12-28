@@ -7,8 +7,8 @@
 // Module: mc_rec_wr_intake
 // Purpose: The write intake of the record store (memory-controllers MC-043,
 //          common-ip/docs/mc_record_store.md sections 1, 2 and 3). It takes the
-//          WHOLE host AW -- no splitter and no narrow pack in front (the
-//          record plane builds none) -- and emits one RECORD per page chunk the AW touches,
+//          WHOLE host AW -- no splitter in front; mc_axi4_plane may build its
+//          narrow pack ahead of it -- and emits one RECORD per page chunk the AW touches,
 //          the host's W beats (unpadded, AW order), and one B per AW.
 //
 // Structure:
@@ -21,9 +21,11 @@
 //   4. W-info FIFO       {err, len} per AW in AW order, pushed with the AW's
 //                        first record (or by an error AW)
 //   5. W path            a good AW's len+1 beats pass straight to wd_* (no
-//                        wlast: the store counts beats by each record's window
-//                        and writes the zero-strobe padding itself, MC-043
-//                        package 2 ruling); an error AW's beats are drained
+//                        wlast: mc_rec_wr_pad, behind this intake in
+//                        mc_axi4_plane, counts beats by each record's window
+//                        and inserts the zero-strobe padding; the plane pads
+//                        for every store, Micro Architect 2026-12-27); an
+//                        error AW's beats are drained
 //                        and dropped
 //   6. B                 one completion per AW from the store (done_*, AW
 //                        order, after its last record drained) goes straight
@@ -40,7 +42,8 @@
 // included (skip / keep tell the store which beats of the first / last burst
 // to pad with zero strobes); sub-beat starts align down to the beat with WSTRB
 // carrying the bytes. AxSIZE is ignored: a narrow INCR is treated as full
-// width (open MC-043 point; NARROW_EN must be 0). SLVERR only for FIXED / WRAP
+// width; with NARROW_EN the plane's narrow pack in front has already packed
+// it to full width. SLVERR only for FIXED / WRAP
 // (Q9).
 //
 // FSM-free: a remainder-valid bit, a W beat counter, two error flags.

@@ -1,0 +1,54 @@
+// scoria as built: research-class HAS, chapter "DDR3 and LPDDR3".
+// Source of truth: research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv, working tree of 2026-12-27
+// (memory-controllers MC-060: the single axi4-plane and the record CAM storage-plane, as pumice)
+// (mc_axi4_plane :704 with RD_RETURN_RING 0 at :718, mc_store_cam :791, mc_xddr3_init_sequencer :983,
+//  mc_xddr3_mode_register :1022, mc_xddr3_refresh_ctrl :1061, mc_scheduler_plane :1105 with REC_LOCK at :1157,
+//  mc_xddr3_training_plane :1373, mc_dfi_3p1_plane :1441), scoria_top.sv (scoria_csr).
+// Classes: ports -> Interface; CSR block / axi4-plane / DFI plane / training plane -> Registered;
+// init sequencer -> FSM; record CAMs and return FIFO -> Storage; scheduler plane (mc_cmd_arb_bank) -> pick.
+digraph scoria {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>scoria (DDR3 / LPDDR3) as built: the record store on a DFI 3.1 plane</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cfg  [label="Register port\ns_cpuif_*\n(flopped in the CSR block)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\ns_axi_*\n(flopped at the intake skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; cfg; host; }
+    csr  [label="CSR block\nscoria_csr (PeakRDL)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    axi  [label="axi4-plane
+mc_axi4_plane (RD_RETURN_RING 0)
+record intakes, write padder
+(no narrow pack)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    ret  [label="Read return FIFO
+mc_rec_rd_return
+(in mc_axi4_plane)
+issue order", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; csr; axi; ret; }
+    init [label="Init\nmc_xddr3_init_sequencer\n+ mc_xddr3_mode_register:\nRESET#, CKE, tXPR,\nMR2 / 3 / 1 / 0, ZQCL", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    store [label="Record store
+mc_store_cam
+mc_rec_wr_cam, mc_rec_rd_cam
++ mc_bank_head_records
+8 records per direction (board: 16)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    train [label="Training\nmc_xddr3_training_plane\nZQCS (DDR3 only),\nwrite leveling", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
+    sched [label="Scheduler plane\nmc_scheduler_plane: BANK_PICK on exact head records with the record lock, row lane (DDR3 only),\nstreak cap, timers, page policy; mc_xddr3_refresh_ctrl beside it", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=14, height=1.1, group=C];
+    { rank=same; init; train; store; }
+    init -> train -> store [style=invis, weight=10];
+    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane\nmc_xddr3_dfi_cmd_formatter, write serializer, read aligner,\nFIFOs; static ODT ORed onto the pin after init", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    phy  [label="DFI 3.1 pin bus to the PHY (dfi_*; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12, group=C];
+
+    host -> axi [dir=both, minlen=2, xlabel="AXI4 bursts down\nB back"];
+    axi -> store [dir=both, minlen=2, xlabel="records + write beats down\nwrite done, burst entry at issue back"];
+    store -> sched [dir=both, minlen=2, xlabel="head records down\ncommit / issue back"];
+    sched -> dfi [penwidth=1.8, minlen=2, xlabel="DDR command word\n+ row-lane command"];
+    dfi -> phy [dir=both, minlen=2, xlabel="down: command, write data\nup: read data"];
+    cfg -> csr [dir=both, xlabel="register write / read"];
+    csr -> init [style=dashed, color="#777777", xlabel="timings, MR values,\npolicy (to every block)"];
+    init -> sched [minlen=2, xlabel="INIT commands\n(own the bus until init done)"];
+    train -> sched [minlen=2,  xlabel="ZQCS / leveling\nrequests"];
+    host -> ret [dir=back, color="#1A7A1A", xlabel="R beats"];
+    ret -> dfi [dir=back, color="#1A7A1A", xlabel="read data\nfrom DDR"];
+    axi -> ret [style=dashed, color="#777777", xlabel="burst entry\n(from the store,\nat issue)"];
+}

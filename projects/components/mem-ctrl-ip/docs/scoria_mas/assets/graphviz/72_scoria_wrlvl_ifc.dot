@@ -1,0 +1,56 @@
+// scoria: u_train_plane.u_wrlvl (mc_xddr3_wrlvl_ifc), the write-leveling window
+// sequencer. Enable-plus-strobe: the delay-tap search is host software's.
+// The block is on aclk only. This .dot is the source.
+// Values checked in the working tree: NUM_CS = NUM_RANKS (default 1), CSW 1
+// (scoria_core.sv:1374-1375); wrlvl_en_i = u_mode_reg wrlvl_en_o = shadow MR1[7] gated by
+// memtype = DDR3 (mc_xddr3_mode_register.sv:243, :272; scoria_core.sv:1044, :1392);
+// t_wloe_i is not read (mc_xddr3_wrlvl_ifc.sv:82); dfi_phylvl_ack_cs_n_i is a port that
+// no logic reads (mc_xddr3_wrlvl_ifc.sv:86).
+// Classes:
+//   r_state WL_OFF .. WL_TIMEOUT -> FSM. r_cnt, r_since_mrd, result and count registers -> Registered.
+//   w_cs_onehot: always_comb with range guard -> Combinational.
+//   dfi_* pin outputs and result / obs outputs: flops -> Registered.
+digraph scoria_wrlvl_ifc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria write-leveling interface u_wrlvl (mc_xddr3_wrlvl_ifc), on aclk: windows, one DQS strobe per host pulse, the sampled answer</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    win [label="CSR windows (flopped)\nt_wldqsen, t_wlmrd, t_wlo,\nt_wlmrd_max (0 = no timeout)\n(t_wloe arrives, not read)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    en  [label="From u_mode_reg (flopped)\nwrlvl_en = shadow MR1[7]\n(0 unless memtype = DDR3)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hst [label="CSR host controls (flopped)\nwrlvl_strobe: one pulse per DQS edge\nwrlvl_cs_sel", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; win; en; hst; }
+    win -> en [style=invis]; en -> hst [style=invis];
+
+    cnt [label="Window and inactivity counters\nr_cnt (16 bits): loaded with the window, counts to 0\nr_since_mrd (16 bits): cleared on entry and on\neach accepted strobe, compared with t_wlmrd_max", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    fsm [label="Window sequencer r_state\nOFF: wrlvl_en high: load t_wldqsen\nDQSEN: count 0: load t_wlmrd\nMRD: count 0: armed\nREADY: strobe: load t_wlo; inactive for t_wlmrd_max: TIMEOUT\nWAIT_WLO: count 0: sample, back to READY\nTIMEOUT: stays; wrlvl_en low: OFF from any state", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    csd [label="CS one-hot decode\nw_cs_onehot[cs_sel] = 1\nonly when cs_sel is below NUM_CS", shape=box, group=R];
+    { rank=same; fsm; csd; }
+    fsm -> csd [style=invis];
+
+    res [label="Result capture and counts\nr_result = prime DQ at the end of t_wlo; r_result_valid\nr_attempts + 1 per accepted strobe\nr_flips + 1 when the answer differs from the last one\nr_timeout, r_ever_done (sticky)\nwrlvl_en low clears valid only; the counts stay", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    pin [label="Pin flops\nrequest per CS and mode per CS, active low:\n= NOT one-hot while wrlvl_en, else all 1\nstrobe = state is READY AND wrlvl_strobe\n(an early strobe is dropped, not held)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; res; pin; }
+    res -> pin [style=invis];
+
+    sts [label="Status flops\nresult_valid_o, result_o, obs_attempts_o, obs_flips_o,\nobs_timeout_o, obs_ever_done_o, obs_state_o", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+
+    bar [label="Edge of u_wrlvl: DFI plane write-leveling synchronizers (request, mode, strobe out; prime DQ and ack in)  |  WRLVL status CSRs (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+
+    win -> cnt [style=dashed, color="#777777", xlabel="window values"];
+    en  -> fsm [minlen=2, xlabel="wrlvl_en\n(leveling mode)"];
+    hst -> csd [style=dashed, color="#777777", xlabel="cs_sel"];
+    hst -> fsm [xlabel="strobe pulse"];
+    cnt -> fsm [dir=both, xlabel="load window, clear / count = 0,\ninactivity limit reached"];
+    fsm -> res [xlabel="sample at the end\nof t_wlo; strobe accepted"];
+    fsm -> pin [penwidth=1.8, xlabel="sequencer\nstate\n \n \n "];
+    csd -> pin [xlabel="one-hot CS"];
+    res -> sts [xlabel="result, counts,\nflags"];
+    fsm -> sts [style=invis];
+    pin -> bar [penwidth=1.8, minlen=2, xlabel="leveling request, mode (levels),\nDQS strobe (one-cycle pulse),\nall flopped"];
+    sts -> bar [xlabel="status (flopped)"];
+    res -> bar [dir=back, color="#1A7A1A", xlabel="prime DQ (level, synchronized\nin the DFI plane); the ack per CS\narrives too and is not read"];
+}

@@ -72,7 +72,7 @@ class _Cam:
     """Read-only view of the read record CAM and the plane's streak state."""
 
     def __init__(self, dut):
-        self.cam = dut.u_core.u_rec_plane.u_rd_cam
+        self.cam = dut.u_core.u_store.u_rd_cam
         self.sp = dut.u_core.u_sched_plane
         self.sc = dut.u_core.u_sched_plane.g_streak_cap
         self.core = dut.u_core

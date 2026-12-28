@@ -1,0 +1,61 @@
+// pumice only. u_init_plane.u_init (mc_xddr2_init_sequencer) as pumice builds it
+// on the Nexys A7 board:
+//   ROW_WIDTH 13 (board) / 14 (core default), NUM_BANKS 8,
+//   RESTART_QUIESCE 0 on the board and by default (S_QUIESCE unreachable; the
+//   quiesce ports are connected by pumice_core but unread) -> the quiesce
+//   input is drawn dashed, "RESTART_QUIESCE = 1 only";
+//   zqcl_req_o open and zqcl_grant_i tied 0 by mc_init_plane.
+// Classes from the RTL:
+//   r_restart_d + edge AND: flop -> Registered.
+//   r_state (21 named states): -> FSM.
+//   r_wait (16-bit countdown) + r_next (resume state): flops -> Registered.
+//   per-state command and shadow decode (always_comb on r_state) -> Combinational.
+//   dfi_init_start_o, init_busy_o, init_done_o, init_state_o: flops -> Registered.
+digraph pumice_init_sequencer {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, compound=true, fontname="Helvetica",
+           label=<<B>Init sequencer (u_init_plane.u_init, on aclk; board build, RESTART_QUIESCE 0): one command state, then a counted wait, per step</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs -------------------------------------------------------------
+    restart [label="init_restart_i\n(CSR level)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    cmpl    [label="dfi_init_complete_i\n(from the DFI plane,\nsticky there)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    waits   [label="Wait CSRs (static)\nt_init, t_dll (16 bits)\nt_mrd, t_rp, t_rfc (8 bits)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mrv     [label="MR value CSRs (static)\nmr0..mr3, lp_mr1..3_op\nand memtype", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rq      [label="quiesce_done_i,\nrestart_quiesce_en_i\nRESTART_QUIESCE = 1 only:\nunread on the board", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; restart; rq; cmpl; waits; mrv; }
+    restart -> rq -> cmpl -> waits -> mrv [style=invis];
+
+    edge_det [label="Restart edge detect\nr_restart_d\npulse = level AND NOT last", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    fsm [label="State register r_state\nS_RESET, S_DFI_INIT, then\nDDR2: S_PREA1, S_EMR2, S_EMR3, S_EMR1, S_MR0_DLL,\nS_PREA2, S_REF1, S_REF2, S_MR0, S_OCD_DEF, S_OCD_EXIT\nLPDDR2: S_L_RESET, S_L_ZQ, S_L_MR1, S_L_MR2, S_L_MR3\nS_WAIT between steps, S_DONE at the end\n(S_QUIESCE: RESTART_QUIESCE = 1 only)",
+         shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    wait [label="Wait counter r_wait (16 bits)\nand resume state r_next\nloaded by each command state,\ncounts to 0 in S_WAIT (N + 1 cycles)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    dec [label="Command and shadow decode\n(always_comb on r_state)\nop, bank = MR number, row = MR value\nMR0 OR 0x100 (DLL reset), MR1 OR 0x380 (OCD)\nLPDDR2 row = {MA[5:0], OP[7:0]}", shape=box];
+
+    stat [label="Status registers\ndfi_init_start = state != S_RESET\ninit_done = state == S_DONE\ninit_busy, init_state", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    { rank=same; edge_det; wait; }
+    { rank=same; dec; stat; }
+    stat -> dec [style=invis];
+
+    bar [label="Sequencer outputs:   dfi_init_start, init_done, init_busy, init_state (flopped)   |   init_cmd_valid / op / bank / row and mr_seq_we / index / data (comb from r_state)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    restart  -> edge_det [style=dashed, color="#777777", xlabel="   level   "];
+    rq       -> fsm      [style=dashed, color="#777777", xlabel="   quiescing restart:   \n   not built   "];
+    edge_det -> fsm      [style=dashed, color="#777777", xlabel=" \n   restart pulse:   \n   back to S_RESET   "];
+    cmpl     -> fsm      [style=dashed, color="#777777", xlabel="   PHY ready:   \n   leave S_DFI_INIT   "];
+    waits    -> wait     [style=dashed, color="#777777", xlabel="   the wait for   \n   this step   "];
+    wait     -> fsm      [dir=both, xlabel="   expired:   \n   go to r_next   \n   (load, resume back)   "];
+    mrv      -> dec      [style=dashed, color="#777777", xlabel="   MR values;   \n   memtype picks   \n   the chain   "];
+
+    fsm  -> dec  [penwidth=1.8, xlabel="   r_state   "];
+    fsm  -> stat [xlabel="   r_state   "];
+    dec  -> bar  [penwidth=1.8, xlabel="   INIT command pulse   \n   + shadow write   "];
+    stat -> bar  [xlabel="   start, done,   \n   busy, state   "];
+}

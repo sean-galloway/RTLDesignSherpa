@@ -76,7 +76,7 @@ async def _probe(dut, st):
     sp = dut.u_core.u_sched_plane
     ab = sp.g_bank_pick.u_bank_pick
     try:
-        cam = dut.u_core.u_rec_plane.u_rd_cam
+        cam = dut.u_core.u_store.u_rd_cam
         _ = cam.r_sid.value
     except Exception:          # noqa: BLE001 - not a record-store build
         cam = None

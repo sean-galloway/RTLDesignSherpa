@@ -1,0 +1,26 @@
+// andesite: the mc_store_cam instance (andesite_core u_store) in context.
+// This .dot is the source.
+// Classes: u_axi_plane, u_sched_plane, u_dfi_plane: neighbouring planes -> Interface.
+//   u_store: record CAMs, write-beat RAM -> Storage.
+digraph andesite_store_cam_instance {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=2.2, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_core: the storage-plane mc_store_cam (u_store) between the axi4-plane, the scheduler plane and the DFI plane, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    axi   [label="axi4-plane: mc_axi4_plane - u_axi_plane\nRD_RETURN_RING 0 (issue-order return FIFO), NARROW_EN 0\nrecords and padded W beats out (comb); B and return entries in",
+           style="rounded,filled,dashed", fillcolor="#E2EFDA", width=9];
+    store [label="\nStorage-plane: mc_store_cam - u_store\nrecord registers, write record CAM, read record CAM,\nwrite and read head records\n8 records per direction, 8 write-data slots (core defaults)\n(internals: the shared chapter on mc_store_cam)",
+           shape=cylinder, fillcolor="#E8DFF5", width=9];
+    sched [label="Scheduler plane: andesite_scheduler_plane - u_sched_plane\nREC_STORE 1: BANK_PICK with the record lock\nhead records in (flops); commit and issue out (comb)",
+           style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    dfi   [label="DFI plane: mc_dfi_4p0_plane - u_dfi_plane\nwrite-data stream in (async FIFO)",
+           style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; sched; dfi; }
+    axi   -> store [penwidth=1.8, xlabel="write and read records,   \nW beats (whole bursts)   "];
+    store -> axi   [color="#1A7A1A", xlabel="   B per AW (wr_done);\n   return entry per issued burst (rd_alloc);\n   live counts wr_live, rd_live"];
+    store -> sched [penwidth=1.8, xlabel="head, head2, lookup records,   \nslot vectors,   \nins_hold   "];
+    sched -> store [taillabel="write commit, read issue\n(one burst); row image,\nblock masks, winner bank", labeldistance=7, labelangle=-75];
+    store -> dfi   [penwidth=1.8, xlabel="   write data\n   wr_cm_rd_*"];
+}

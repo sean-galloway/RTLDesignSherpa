@@ -1,0 +1,46 @@
+// mc_rd_intake as gabbro builds it (u_rd_intake inside mc_axi4_plane): the AR path and R framing.
+// This .dot is the source: edit it directly (the script that first emitted it is not kept).
+// Controller: gabbro only. Per-controller because ORDER_FIFO_DEPTH = RD_RET_DEPTH + 8 = 40 here
+// (the other controller: 72). Otherwise identical: SKID_DEPTH 2, RD_AR_STAGE_REG 1, HAS_SNARF 0
+// (the g_snarf branch reduces to a plain AR stage register, w_hit = 0), RD_FIFO_DEPTH 0 (g_no_rd_fifo),
+// RD_PER_ID 0, u_ar_side_fifo depth 6, order word 27 bits.
+// Classes from the RTL (mc_rd_intake.sv, axi4_slave_rd.sv):
+//   sr_* inputs -> Interface, comb crossing; na_r* -> Interface, flopped (R skid output).
+//   gaxi_skid_buffer x2, gaxi_fifo_sync x2 -> Storage.
+//   align + mc_addr_mapper -> Combinational.
+//   AR stage (r_s_*) -> Registered; R framing holds r_fwd -> Registered.
+digraph gabbro_rd_intake {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=2.2, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rd_intake on the gabbro Genesys2 board build (u_rd_intake): the AR path and R framing (order FIFO 40)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    ar [label="sr_ar* + {agg, last}\nfrom u_rd_split (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    ro [label="na_r* to the host edge\n(flopped: R skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; ar; ro; }
+    side [label="Sideband FIFO\ngaxi_fifo_sync - u_ar_side_fifo\n{agg, last}, depth 6", shape=cylinder, fillcolor="#E8DFF5", group=O];
+    arsk [label="AR skid\nu_slave_rd (axi4_slave_rd)\ngaxi_skid_buffer, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    rsk [label="R skid\nu_slave_rd\ngaxi_skid_buffer, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; side; arsk; rsk; }
+    arsk -> side -> rsk [style=invis];
+    map [label="Align and map (comb)\nmc_addr_mapper - g_map.u_addr_mapper\naddr to {rank, bank, row, col}", shape=box, group=A];
+    frm [label="R framing\nr_fwd beat counter; RLAST = last beat\n& (!agg | last); RID from the order head", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; map; frm; }
+    stg [label="AR stage register\nr_s_valid, r_s_rank / bank / row / col,\nr_s_id / len / skip / qos (no snarf: hit = 0)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    ord [label="Order FIFO\ngaxi_fifo_sync - u_order_fifo\n{agg, last, src, skip, len, id}, depth 40", shape=cylinder, fillcolor="#E8DFF5", group=O];
+    { rank=same; stg; ord; }
+    bar [label="To the store and the ring: ar_push_* (flopped, from the stage register); drain_* from u_rd_ring in AR order", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    ar -> arsk [xlabel="AR {id, addr,\nlen, qos, ...}"];
+    ar -> side [style=dashed, color="#777777", constraint=false, xlabel="{agg, last}"];
+    arsk -> map [xlabel="fub AR"];
+    side -> ord [style=dashed, color="#777777", xlabel="{agg, last}\nat admit"];
+    map -> stg [xlabel="{rank, bank, row, col}\n+ id, len, qos"];
+    stg -> bar [xlabel="ar_push_valid = r_s_valid\n& order FIFO ready;\n{bank, row, col, id, qos}"];
+    stg -> ord [style=dashed, color="#777777", xlabel="push at admit:\nlen, id"];
+    ro -> rsk [dir=back, color="#1A7A1A", xlabel="R {id, data,\nresp, last}"];
+    rsk -> frm [dir=back, color="#1A7A1A", xlabel="framed beat\n(g_no_rd_fifo)"];
+    frm -> ord [dir=back, style=dashed, color="#777777", xlabel="order head;\npop per\nsub-command"];
+    stg -> ord [style=invis];
+    frm -> bar [dir=back, color="#1A7A1A", minlen=2, xlabel="drain_valid / ready\n{data, resp, last}"];
+}

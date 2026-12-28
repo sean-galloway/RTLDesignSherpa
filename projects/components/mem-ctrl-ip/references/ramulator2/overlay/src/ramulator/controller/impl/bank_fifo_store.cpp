@@ -24,6 +24,130 @@ BankFifoStore::BankFifoStore(McStoreEnv env, const BankFifoStoreConfig& cfg) : M
   need(m_cfg.starve_thresh >= -1 && m_cfg.starve_thresh <= 255, "starve_thresh must be -1..255");
   m_wait_key.assign(2 * m_env.num_banks, -1);
   m_wait.assign(2 * m_env.num_banks, 0);
+  if (m_cfg.rec_entries) {
+    need(m_cfg.num_queues == 0 && m_cfg.peek_depth == 1 && !m_cfg.sid_gate && !m_cfg.ar_gate,
+         "rec_entries is not modelled with num_queues, peek_depth > 1 or the read gates");
+    need(m_cfg.admit_lag > 0, "rec_entries needs admit_lag > 0");
+    need(m_cfg.rec_wr_slots >= 0, "rec_wr_slots must be >= 0");
+    // the buffers hold bursts; the pool counts records. Reads: no burst storage (the ring's tickets bound them)
+    for (int d = 0; d < 2; d++) m_pool[d] = buffer(d).max_size;
+    buffer(0).max_size = static_cast<size_t>(1) << 20;
+    buffer(1).max_size = m_cfg.rec_wr_slots > 0 ? static_cast<size_t>(m_cfg.rec_wr_slots) : m_pool[1];
+  }
+}
+
+int BankFifoStore::beat_pops_hidden(int d) const {
+  const Clk_t lag = static_cast<Clk_t>(m_cfg.pool_gate_lag) * m_env.slot_ticks;
+  int n = 0;
+  for (Clk_t t : m_beat_pops[d]) if (m_env.clk < t + lag) n++;
+  return n;
+}
+
+// A record's burst count is final once its AXI burst has moved on or ended; it retires when all of them have issued.
+void BankFifoStore::rec_close(int d, int key) {
+  Rec& r = m_recs[d].at(key);
+  r.closed = true;
+  r.beats = r.accepted;
+  if (r.done == r.beats) rec_retire(d, key);
+}
+
+// The queue pop: the pool slot and the bank-cap room go back through the pop log's gate lags, the ages step.
+void BankFifoStore::rec_retire(int d, int key) {
+  const Rec& r = m_recs[d].at(key);
+  m_pops[d].push_back({m_env.clk, r.bank});
+  if (m_cfg.has_age && m_age.erase(key) != 0) {
+    for (auto& kv : m_age) if (kv.second > 0) kv.second--;
+  }
+  m_recs[d].erase(key);
+}
+
+// A burst lands in its bank queue; the record's first one stamps the record's age (the pool writer rule).
+void BankFifoStore::rec_land(int d, const Request& req) {
+  Rec& r = m_recs[d].at(req.ingress_id);
+  if (r.landed) return;
+  r.landed = true;
+  if (!m_cfg.has_age) return;
+  int young = -1;
+  for (const auto& kv : m_age) young = std::max(young, kv.second);
+  m_age[r.key] = young + 1;
+}
+
+void BankFifoStore::rec_note_pop(int dir, const Request& req) {
+  // the core's maintenance commands (refresh) retire through the same issue path and hold no record
+  if (req.type_id != Request::Type::Read && req.type_id != Request::Type::Write) return;
+  m_beat_pops[dir].push_back(m_env.clk);
+  auto it = m_recs[dir].find(req.ingress_id);
+  if (it == m_recs[dir].end()) throw std::runtime_error("bank FIFO store: a pop of no live record");
+  if (++it->second.done == it->second.beats && it->second.closed) rec_retire(dir, it->first);
+}
+
+bool BankFifoStore::rec_offer(Request& req, int64_t id) {
+  const int d = req.type_id == Request::Type::Write ? 1 : 0;
+  const int od = 1 - d;
+  ReqBuffer& own = buffer(d);
+  ReqBuffer& other = buffer(od);
+  const int txn = mc_txn_of(req);
+  if (txn < 0) throw std::runtime_error("bank FIFO store: rec_entries needs the AXI identity in the trace (axi_ids)");
+  const int bank = m_env.device.get_flat_bank_id(req.addr_vec);
+  const int row = row_of(req);
+  auto ts = m_txns[d].find(txn);
+  // the burst's open record takes it if it is that record's bank and row; else the burst has moved on: the open
+  // record's count is final (the intake knew it at the AR), whether or not the new record gets its slot this tick
+  int key = -1;
+  if (ts != m_txns[d].end() && ts->second.key >= 0) {
+    const Rec& cur = m_recs[d].at(ts->second.key);
+    if (cur.bank == bank && cur.row == row) {
+      key = cur.key;
+    } else {
+      rec_close(d, ts->second.key);
+      ts->second.key = -1;
+    }
+  }
+  if (key < 0) {
+    // a record opens: the bank cap (in records, while the other direction holds any), then the pool
+    const size_t other_held = other.size() + m_staged[od].size();
+    if (m_cfg.bank_cap_mixed > 0 && other_held > 0) {
+      int n = pops_hidden(d, m_cfg.cap_gate_lag, bank);
+      for (const auto& kv : m_recs[d]) if (kv.second.bank == bank) n++;
+      if (n >= m_cfg.bank_cap_mixed) {
+        s_cap_refused++;
+        return false;
+      }
+    }
+    if (m_recs[d].size() + static_cast<size_t>(pops_hidden(d, m_cfg.pool_gate_lag)) >= m_pool[d]) {
+      s_rec_pool_refused++;
+      return false;
+    }
+  }
+  // every burst: its storage (a write-data slot; a read burst has none)
+  if (own.size() + m_staged[d].size() + static_cast<size_t>(beat_pops_hidden(d)) >= own.max_size) {
+    if (d == 1) s_rec_wslot_refused++;
+    return false;
+  }
+  if (key < 0) {
+    if (ts == m_txns[d].end()) ts = m_txns[d].emplace(txn, Txn{mc_txn_beats_of(req), 0, -1}).first;
+    Rec r;
+    r.key = m_next_key++;
+    r.bank = bank;
+    r.row = row;
+    key = r.key;
+    ts->second.key = key;
+    m_recs[d].emplace(key, r);
+    s_rec_opened++;
+  }
+  m_recs[d].at(key).accepted++;
+  req.arrive = m_env.clk;
+  req.id = id;
+  req.ingress_id = key;   // from here the burst names its record, not its AXI burst
+  m_staged[d].push_back({m_env.clk + static_cast<Clk_t>(m_cfg.admit_lag) * m_env.slot_ticks, req});
+  if (++ts->second.accepted == ts->second.beats) {
+    m_txns[d].erase(ts);
+    rec_close(d, key);   // (never retires here: the burst just accepted has not issued)
+  }
+  m_last_admitted[d] = req.addr;
+  if (m_env.dbg()) std::cout << "[sku] clk " << m_env.clk << " admit " << (d ? "wr" : "rd") << " bank " << bank << " row " << row
+                             << " rec " << key << " staged" << std::endl;
+  return true;
 }
 
 // The pool writer rule (mc_bank_fifo_store w_new_age): 0 into an empty pool, else one above the largest live age.
@@ -60,6 +184,21 @@ void BankFifoStore::prune_pops() {
 
 void BankFifoStore::slot_begin() {
   prune_pops();
+  if (m_cfg.rec_entries) {
+    const Clk_t keep = static_cast<Clk_t>(m_cfg.pool_gate_lag) * m_env.slot_ticks;
+    for (int d = 0; d < 2; d++) {
+      while (!m_beat_pops[d].empty() && m_env.clk >= m_beat_pops[d].front() + keep) m_beat_pops[d].pop_front();
+      ReqBuffer& buf = buffer(d);
+      while (!m_staged[d].empty() && m_staged[d].front().ready <= m_env.clk) {
+        if (!buf.enqueue(m_staged[d].front().req)) {
+          throw std::runtime_error("bank FIFO store: a staged burst found no slot (the admission reserved one)");
+        }
+        rec_land(d, m_staged[d].front().req);
+        m_staged[d].pop_front();
+      }
+    }
+    return;
+  }
   for (int d = 0; d < 2; d++) {
     ReqBuffer& buf = buffer(d);
     while (!m_staged[d].empty() && m_staged[d].front().ready <= m_env.clk) {
@@ -81,6 +220,7 @@ void BankFifoStore::slot_begin() {
 // board does neither (the controller this inherits from does both, and a wrapped walk trips them),
 // so this is the base's send without those two paths.
 bool BankFifoStore::offer(Request& req, int64_t id) {
+  if (m_cfg.rec_entries) return rec_offer(req, id);
   const bool is_wr = req.type_id == Request::Type::Write;
   ReqBuffer& own = buffer(is_wr ? 1 : 0);
   ReqBuffer& other = buffer(is_wr ? 0 : 1);
@@ -154,11 +294,23 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
     // pass 1: the strict FIFO head and the entry behind it, in arrival order
     std::vector<int> depth(m_env.num_banks, 0);
     std::vector<bool> unfilled(m_env.num_banks, false);
+    // rec_entries: the queue's front record (the oldest live one of the bank); only its bursts may be the head
+    std::vector<int> front(m_env.num_banks, -1);
+    if (m_cfg.rec_entries) {
+      for (const auto& kv : m_recs[d]) {
+        int& f = front[kv.second.bank];
+        if (f < 0 || kv.first < f) f = kv.first;
+      }
+    }
     for (auto it = buf.begin(); it != buf.end(); ++it) {
       const int bank = m_env.device.get_flat_bank_id(it->addr_vec);
       const int p = mc_pair_of(bank, d);
       McHead& h = oldest[p];
       if (unfilled[bank]) continue;
+      if (m_cfg.rec_entries && !h.vld && it->ingress_id != front[bank]) {
+        unfilled[bank] = true;   // the front record's next burst has not landed: the queue waits, in order
+        continue;
+      }
       if (!h.vld) {
         // a write beat is a head record only once its data fill and the fill-done register are behind it
         // (wr_fill_lag slots after it lands); until then its pair has no head -- the queue is in order
@@ -186,6 +338,15 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
       if (!h.vld) continue;
       h.cmd = m_env.device.get_preq_command(h.it->final_command, h.it->addr_vec, m_env.clk);
       h.is_col = meta[h.cmd].is_accessing;
+      if (m_cfg.rec_entries) {
+        // the head record's own count: a burst left behind this one is the entry behind, on its row, landed or not
+        const Rec& r = m_recs[d].at(h.it->ingress_id);
+        h.rec_more = !r.closed || r.beats - r.done > 1;
+        if (h.rec_more) {
+          h.behind_vld = true;
+          h.behind_same_row = true;
+        }
+      }
       heads[p] = h;
     }
     // the same-id gate (reads): an older read of the head's AXI id in another bank's queue holds its column
@@ -194,19 +355,32 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
         McHead& h = heads[mc_pair_of(bank, false)];
         if (!h.vld) continue;
         const int hid = m_cfg.ar_gate ? 0 : m_axi.at(h.it->id);
+        int ahead = 0;   // older reads of the id still queued in other banks
+        bool ahead_col = true;   // the front one is its bank queue head, at its column
         for (auto it = buf.begin(); it != buf.end(); ++it) {
           if (it->id >= h.it->id || m_env.device.get_flat_bank_id(it->addr_vec) == bank) continue;
           if (m_cfg.ar_gate || m_axi.at(it->id) == hid) {
-            h.gated = true;
-            oldest[mc_pair_of(bank, false)].gated = true;
-            if (m_cfg.ar_hide) {
-              h.vld = false;
-              oldest[mc_pair_of(bank, false)].vld = false;
+            if (ahead++ == 0) {
+              h.gated = true;
+              oldest[mc_pair_of(bank, false)].gated = true;
+              if (m_cfg.ar_hide) {
+                h.vld = false;
+                oldest[mc_pair_of(bank, false)].vld = false;
+              }
+              s_sid_gated++;
             }
-            s_sid_gated++;
-            break;
+            if (ahead == 1) {   // the front: the oldest read of the id still queued (the buffer is in arrival order)
+              const McHead& o = oldest[mc_pair_of(m_env.device.get_flat_bank_id(it->addr_vec), false)];
+              if (!(o.vld && o.it == it && o.is_col)) ahead_col = false;
+            }
+            if (m_cfg.sid_soon <= 0) break;
           }
         }
+        // sid_soon (MC-059): a gated COLUMN head is a request only when at most sid_soon older reads of its id are
+        // still queued (the gate opens within the pick's own latency); further back it is not shown at all, so the
+        // pick does not spend its registered winner on a column the fire would refuse. ACT / PRE heads stay shown
+        if (m_cfg.sid_soon > 0 && ahead > m_cfg.sid_soon && (h.is_col || m_cfg.sid_soon_all)) h.vld = false;
+        if (m_cfg.sid_soon_col && ahead > 0 && !ahead_col && h.is_col) h.vld = false;
       }
     }
     // pass 2 (peek_depth > 1): a bank whose head is a row conflict offers the
@@ -250,11 +424,14 @@ void BankFifoStore::build_heads(std::vector<McHead>& heads, std::vector<McHead>&
   if (m_cfg.has_age) {
     for (int p = 0; p < 2 * m_env.num_banks; p++) {
       const McHead& o = oldest[p];
-      const int64_t k = o.vld ? age_key(p & 1, o.it->id) : -1;
+      const int64_t k = o.vld ? age_key_of(p & 1, *o.it) : -1;
       const bool thr = o.vld && m_age.at(k) == 0;
-      if (!thr || k != m_wait_key[p]) m_wait[p] = 0;
+      // the head the wait counter counts for: the entry; with rec_wait_burst the record's current burst (a burst
+      // issued is a head change, as it is in the entry-per-burst store)
+      const int64_t wk = o.vld && m_cfg.rec_entries && m_cfg.rec_wait_burst ? age_key(p & 1, o.it->id) : k;
+      if (!thr || wk != m_wait_key[p]) m_wait[p] = 0;
       else if (m_wait[p] < 255) m_wait[p]++;
-      m_wait_key[p] = thr ? k : -1;
+      m_wait_key[p] = thr ? wk : -1;
       const bool aged = thr && m_wait[p] >= m_cfg.age_thresh - 1;
       const bool starved = m_cfg.starve_thresh == 0 ? aged
                          : m_cfg.starve_thresh > 0 && thr && m_wait[p] >= m_cfg.starve_thresh - 1;

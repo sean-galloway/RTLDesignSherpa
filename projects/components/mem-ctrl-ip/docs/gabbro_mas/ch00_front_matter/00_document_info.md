@@ -28,8 +28,8 @@
 This is the Micro-Architecture Specification (MAS) for **gabbro**, the DDR3
 memory controller of the perf-efficient line. gabbro is granite's
 composition (the DDR2 controller of the same line) moved onto the DDR3
-blocks: the same AXI4 plane, per-bank FIFO store, BANK_PICK scheduler and
-Ocelus plane, with a DDR3 init sequencer and mode-register shadow, an
+blocks: the same axi4-plane (`mc_axi4_plane`), per-bank FIFO storage-plane
+(`mc_store_bank_fifo`), BANK_PICK scheduler and Ocelus plane, with a DDR3 init sequencer and mode-register shadow, an
 elastic DDR3 refresh controller, a DDR3 training plane (ZQCS and write
 leveling) and a DFI 3.1 plane
 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:8-13`).
@@ -48,30 +48,61 @@ needs those internals, it points at the common MAS section by name.
 |---|---|
 | Controller | gabbro |
 | Flavor | perf-efficient (high performance at modest area) |
-| DRAM | DDR3 only (`MEMTYPE_DDR3`, no memtype port; `gabbro_core.sv:388-389`) |
+| DRAM | DDR3 only (`MEMTYPE_DDR3`, no memtype port; `gabbro_core.sv:393-394`) |
 | Board | Genesys2 (Kintex-7), 2 x MT41J256M16, 100 MHz controller clock / 400 MHz DRAM clock (DDR3-800), with an 80 MHz build selectable (`gabbro_pkg.sv:26-53`) |
 | RTL | `perf-efficient-ip/gabbro-ddr3-lpddr3/` and `common-ip/rtl/` |
-| Documented tree | commit 2d1b29b3e (2026-12-26) with the working-tree port of the store's pool age and its counters to gabbro applied (2026-12-26, uncommitted) |
+| Documented tree | commit ae51a748f (2026-12-26) with the fixes and the axi4-plane refactor of 2026-12-27 applied |
 | File name | `MAS_ddr3-perf-efficient-gabbro_v<rev>.pdf` |
 
 : Table 2.1: Document summary
+
+### Chapters shared with the granite book
+
+Four chapters of this book are not gabbro's alone: the axi4-plane
+(`mc_axi4_plane`, chapter 7), the store
+(`mc_store_bank_fifo`, chapter 8), the performance counters
+(`mc_perf_counters` and `mc_age_perf_counters`, chapter 14) and the Ocelus
+plane (`mc_ocelus_plane`, chapter 15). gabbro and granite build each of those
+blocks with the same parameter values (the axi4-plane and the Ocelus plane
+are pumice's as well), so each is one Markdown file, with
+its figures, under `docs/shared_mas/`, included by both books (the
+Micro Architect, 2026-12-27: a plane built the same way by several
+controllers has one set of files and figures; a plane built with different
+parameter values keeps a chapter and figures per controller). A shared
+chapter describes the block once, gives the per-controller facts in a
+"Per controller" section, and keeps each controller's measurements under
+that controller's name. The performance-counter and Ocelus chapters sit at
+a different chapter number in the granite book, so their figures and tables
+are labelled PC.n and OC.n in the shared source; the build writes this
+book's chapter numbers in their place (13 and 14 here), and shared chapters
+name the other chapters of the book by title. The shared axi4-plane
+chapter describes the one `mc_axi4_plane` every controller builds; what
+gabbro sets on it is gabbro's own chapter 6. The scheduler plane stays per
+controller because its parameter values differ; that chapter says in what.
 
 ## Revision history
 
 | Revision | Date | Description |
 |---|---|---|
-| 0.1 | 2026-12-26 | First edition, written at the Micro Architect's request for a MAS for gabbro covering all of its sub-blocks. Documents gabbro at commit 2d1b29b3e with the pool-age port applied: the per-bank FIFO store with the pool age on (`HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4, `LANE_AGED` 0, `PRE_COURTESY_AGED` 0), the BANK_PICK scheduler with the row lane, the DDR3 init, refresh and training blocks, the DFI 3.1 plane, and the pool-age and queue-depth counters (`PERF_AGE_*`, `PERF_QDEPTH_*`). The ported change has not been measured on gabbro (no simulation performance run, no synthesis, no board run); Chapter 17 lists what has been measured and when. |
+| 0.1 | 2026-12-26 | First edition: a MAS for gabbro covering all of its sub-blocks. Documents gabbro at commit ae51a748f with the fixes of 2026-12-27 applied: the per-bank FIFO store with the pool age on (`HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4, `LANE_AGED` 0, `PRE_COURTESY_AGED` 0), the BANK_PICK scheduler with the row lane, the DDR3 init, refresh and training blocks, the DFI 3.1 plane, and the pool-age and queue-depth counters (`PERF_AGE_*`, `PERF_QDEPTH_*`). The Genesys2 board pass of 2026-12-26 ran with the pool age on (memory-controllers MC-058); Chapter 18 lists what has been measured and when. |
 
 : Table 2.2: Revision history
 
 ## Chapter conventions
 
-- The documented tree is commit 2d1b29b3e with the 2026-12-26 port of the
-  store's pool age, the pool-age counters and the bank-queue-depth counters
-  applied in the working tree. Until that change set is committed, line
-  numbers in the files it touches (`gabbro_core.sv`, `gabbro_top_geared.sv`,
-  `gabbro_csr.rdl` and the generated register files) differ from those at
-  2d1b29b3e.
+- The documented tree is commit ae51a748f with the fixes and the
+  axi4-plane refactor of 2026-12-27 applied. The refactor changes
+  `gabbro_core.sv` and `gabbro.f`: the core builds the single
+  `mc_axi4_plane` (records out, partial bursts padded in the plane,
+  `RD_RETURN_RING` 1) and the storage-plane `mc_store_bank_fifo`
+  (`gabbro_core.sv:582-785`). The tree includes the 2026-12-26 port of the store's pool age, the
+  pool-age counters and the bank-queue-depth counters from granite (commit
+  b8c1131c8). The other fixes of 2026-12-27 change no logic that gabbro
+  builds: in `common-ip/rtl/macro/mc_scheduler_plane.sv` the change is only
+  inside the
+  command-history scoreboard (`:1972-1998`), which gabbro does not build
+  (`HAS_CMD_HISTORY` 0, `gabbro_core.sv:1004`). Every line number is a line
+  of that tree.
 - Every claim is read from the RTL of the documented tree and cited as
   `file:line`, with paths relative to `projects/components/mem-ctrl-ip/`
   (gabbro's own files are under `perf-efficient-ip/gabbro-ddr3-lpddr3/` and
@@ -84,7 +115,7 @@ needs those internals, it points at the common MAS section by name.
   records the comment under the chapter's open questions.
 - "Built in gabbro" means built with the default parameters of
   `gabbro_top_geared` as the Genesys2 board build overrides them
-  (Chapter 16). Options gabbro can select but does not build by default are
+  (Chapter 17). Options gabbro can select but does not build by default are
   described as alternative builds.
 - Each chapter ends with the open questions and stale comments found while
   reading its block. They are recorded here only; no tracker item was filed
@@ -117,7 +148,7 @@ needs those internals, it points at the common MAS section by name.
 | A10 | DRAM address bit 10: selects auto precharge on RD/WR and all banks on PRE |
 | ACT | Activate command: opens a row in a bank |
 | AHB | ARM AMBA Advanced High-performance Bus |
-| AL | Additive latency (DDR2) |
+| AL | Additive latency |
 | AMBA | ARM Advanced Microcontroller Bus Architecture (AXI, AHB, APB) |
 | AP | Auto precharge: a column command that closes its row when done |
 | APB | ARM AMBA Advanced Peripheral Bus |

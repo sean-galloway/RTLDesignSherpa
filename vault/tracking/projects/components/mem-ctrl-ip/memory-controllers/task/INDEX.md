@@ -1,13 +1,13 @@
 # memory-controllers — task lane
 
-**Next ID: MC-059** — never recycle a number.
+**Next ID: MC-063** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started |
-| [active/](active/) | 6 | in progress right now |
+| [open/](open/) | 10 | accepted, not started |
+| [active/](active/) | 8 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
-| [dropped/](dropped/) | 3 | ended without completing |
+| [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 4 | parked pending a named condition |
 
 ## Active
@@ -28,6 +28,12 @@
 
 - **MC-057** -- one MAS per controller in `mem-ctrl-ip/docs` (`MAS_ddr2-perf-efficient-granite_v0.1`
   drafted 2026-12-24; gabbro, pumice, scoria, aplite, rhyolite to follow). [active/MC-057.md](active/MC-057.md).
+- **MC-062** -- one axi4-plane for every controller, two storage-planes (`mc_store_bank_fifo`,
+  `mc_store_cam`). Built, simulated, run on every board 2026-12-27; awaiting review.
+  [active/MC-062.md](active/MC-062.md).
+- **MC-060** -- move scoria and andesite off the archived pooled CAM store onto `mc_store_cam`.
+  Both cores ported 2026-12-27; the archive's last test and proof users are left.
+  [active/MC-060.md](active/MC-060.md).
 - **MC-058** -- granite oldest-first across the bank queues (the pool age, age-0 mask). Model and
   RTL A/B 2026-12-25: the aged flag also lifts the PRE courtesy, which costs the multi-master
   cells; arm C (tie-break only) running. [active/MC-058.md](active/MC-058.md).
@@ -36,6 +42,8 @@
 
 - **MC-055** -- explore row reuse: log PRE-to-ACT interval and activations per row in the
   model; feeds MC-039 and MC-040. [open/MC-055.md](open/MC-055.md).
+- **MC-061** -- run the per-bank FIFO store with its queues 8 deep (16 today) and measure the
+  full effect: sim, area, timing, both boards. A future task. [open/MC-061.md](open/MC-061.md).
 - **MC-056** -- explore an Impulse-style gather window in front of the controller; consumer
   and price first, no RTL. [open/MC-056.md](open/MC-056.md).
 - **MC-050** -- carry the rank through the record store (pumice), the per-bank FIFO
@@ -93,6 +101,8 @@
 
 - **MC-046** -- record store on gabbro: DROPPED 2026-12-21 (Micro Architect), not taken;
   gabbro stays on the per-bank FIFO store. [dropped/MC-046.md](dropped/MC-046.md).
+- **MC-059** -- remove the read return ring from granite and gabbro: DROPPED 2026-12-27 (Micro Architect),
+  the ring stays; modelled only, no RTL. [dropped/MC-059.md](dropped/MC-059.md).
 - **MC-036** -- granite pops head-1 of a bank queue: DROPPED 2026-12-05 (Micro Architect),
   below the cost-benefit line -- granite's FIFO store already has ~95% of the per-bank CAM
   store's benefit; revisit only if gabbro shows same-bank head blocking on the board.

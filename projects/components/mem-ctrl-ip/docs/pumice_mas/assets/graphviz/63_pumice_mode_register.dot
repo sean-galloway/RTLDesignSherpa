@@ -1,0 +1,38 @@
+// pumice only. u_init_plane.u_mode_reg (mc_xddr2_mode_register) as pumice builds it:
+//   NUM_RANKS 1, MAX_MR_IDX 17; mr_rank_i tied 0, mr_grant_i tied 0 and the
+//   mr_req_* / al / drv_strength / odt outputs open in mc_init_plane; cl_o / cwl_o /
+//   bl_o leave pumice_core and are open at pumice_top, so nothing reads the
+//   block. Drawn solid because the RTL elaborates it; the title and the bar
+//   say it is unread. The same in the board build and at the core defaults.
+// Classes from the RTL:
+//   r_mr_shadow [1][17] x 16 bits: register file -> Storage.
+//   BL / CL / CWL / AL / drive / ODT decode (always_comb) -> Combinational.
+//   cl_o .. odt_o output flops -> Registered.
+digraph pumice_mode_register {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.9, compound=true, fontname="Helvetica",
+           label=<<B>Mode-register shadow (u_init_plane.u_mode_reg, on aclk): built, but nothing in pumice reads its decode</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    wr  [label="Shadow write from the init sequencer\nmr_seq_we, index (5 bits), data (16 bits)\n(comb from the sequencer state)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    mt  [label="memtype_i\n(CSR, static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; wr; mt; }
+    wr -> mt [style=invis];
+
+    shadow [label="Shadow registers r_mr_shadow\n17 x 16 bits, one rank\nwritten when index < 17\n(MR63 and MR10 are never shadowed)", shape=cylinder, fillcolor="#E8DFF5"];
+
+    dec [label="JEDEC decode of MR0, MR1, MR2\nDDR2: BL = MR0[2:0], CL = MR0[6:4], CWL = CL - 1, AL = MR1[5:3]\nLPDDR2: BL = MR1[2:0] (BL16 clipped to 8), RL / WL = MR2[3:0]", shape=box];
+
+    oreg [label="Output registers\ncl, cwl, bl (reset 4), al,\ndrive strength, ODT", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Outputs (flopped):   cl_o, cwl_o, bl_o: open at pumice_top   |   al, drive, ODT, mr_req: open in mc_init_plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.5, fontsize=12];
+
+    wr     -> shadow [penwidth=1.8, xlabel="   one MR value   \n   per MRS / MRW   "];
+    shadow -> dec    [penwidth=1.8, xlabel="   MR0, MR1, MR2   \n   of rank 0   "];
+    mt     -> dec    [style=dashed, color="#777777", xlabel="   DDR2 or LPDDR2   \n   field layout   "];
+    dec    -> oreg   [penwidth=1.8, xlabel="   decoded values   "];
+    oreg   -> bar    [penwidth=1.8, xlabel="   latencies and   \n   burst length   "];
+}

@@ -1,0 +1,55 @@
+// Shared by the granite book and the pumice book (docs/shared_mas).
+// u_train_plane.g_dq_cal.u_lp_cal (mc_lpddr2_dq_cal): built only with
+// HAS_LPDDR2 = 1 (the granite_core and pumice_core default); NOT built on
+// either Nexys A7 board build.
+// DFI_DATA_WIDTH = CAL_DATA_WIDTH = 128 at both core defaults (64 at the board
+// widths). MRR_FLIGHT 96. On aclk.
+// Classes from the RTL:
+//   r_state (8 named states) -> FSM.
+//   r_timer / r_timeout (16 bits), r_flight (7 bits): flops -> Registered.
+//   r_mrr32_data / r_mrr40_data (+ valid), r_done, r_err: flops -> Registered.
+//   cmd_req_o / cmd_row_o / cal_expect_o: always_comb on r_state -> Combinational.
+digraph training_dq_cal {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>LPDDR2 DQ calibration (u_train_plane.g_dq_cal.u_lp_cal, on aclk; HAS_LPDDR2 = 1 builds only): two MRRs, two captured words</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    ctl   [label="Control\ncal_start, cal_abort (CSR pulses)\nrun = init_done AND LPDDR2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    tim   [label="Timing CSRs (static)\nt_mrr (16 bits)\nt_readout (16 bits, reset 0)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    grant [label="cmd_grant_i\n(slot 1 grant, comb\nfrom the scheduler)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    data  [label="Captured word in\ncal_data, cal_data_valid\n(flopped: the shell's\nsynchronizers)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; data; ctl; tim; grant; }
+    data -> ctl -> tim -> grant [style=invis];
+
+    tmr [label="Timers r_timeout, r_timer\nr_timeout = t_readout, loaded at the grant\nr_timer = t_mrr, loaded after the MR32 word", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    flt [label="MRR in flight r_flight\n96 cycles from a grant,\ncleared by the word", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    fsm [label="State register r_state\nCAL_IDLE,\nCAL_WAIT_GRANT32, CAL_PULSE_EXPECT32, CAL_WAIT_DATA32,\nCAL_WAIT_TMRR,\nCAL_WAIT_GRANT40, CAL_PULSE_EXPECT40, CAL_WAIT_DATA40",
+         shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    dec [label="Request and arm decode\n(always_comb on r_state)\nrequest in the two WAIT_GRANT states,\nonly when no MRR is in flight;\nrow = {MA 32 or 40, OP 0}; expect in the\ntwo PULSE_EXPECT states", shape=box];
+    cap [label="Result registers\nr_mrr32_data, r_mrr40_data (+ valid)\nr_done, r_err (sticky until the\nnext cal_start)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; fsm; flt; }
+    fsm -> flt [style=invis];
+    { rank=same; cap; dec; }
+    cap -> dec [style=invis];
+
+    bar [label="Sequencer outputs:   cal_done, cal_err, MR32 / MR40 words (flopped)   |   MRR request + row, cal_expect, cal_busy, cal_quiet (comb from state and r_flight)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    ctl   -> fsm [style=dashed, color="#777777", xlabel="start; abort or\nnot run: to idle"];
+    tim   -> tmr [style=dashed, color="#777777", xlabel="t_readout,\nt_mrr"];
+    grant -> flt [style=dashed, color="#777777", xlabel="granted:\nstart the\nflight count"];
+    grant -> fsm [style=dashed, color="#777777", xlabel="granted:\narm, then wait\nfor the word"];
+    tmr   -> fsm [dir=both, xlabel="timeout / t_mrr over down;\nload back"];
+    flt   -> dec [style=dashed, color="#777777", xlabel="in flight: hold\nthe next request,\nstay quiet"];
+    data  -> cap [color="#1A7A1A", xlabel="MRR word\n(return)"];
+
+    fsm -> dec [penwidth=1.8, xlabel="r_state"];
+    fsm -> cap [xlabel="which word;\ndone / error"];
+    dec -> bar [penwidth=1.8, xlabel="MRR request,\ncal_expect, quiet"];
+    cap -> bar [xlabel="results"];
+}

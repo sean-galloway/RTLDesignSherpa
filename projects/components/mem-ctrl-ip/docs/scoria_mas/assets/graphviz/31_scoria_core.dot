@@ -1,0 +1,54 @@
+// scoria_core: every instance and the nets between them. scoria MAS, chapter "The Core".
+// This .dot is the source.
+// Classes from the RTL (scoria_core.sv): u_axi_plane :704-789 -> Registered; u_store :791-893 -> Storage;
+//   g_rq counters :948-976 -> Registered; u_init :983-1020 -> FSM; u_mode_reg :1022-1045 -> Storage (register file);
+//   u_refresh :1061-1094 -> Registered; u_sched_plane :1105-1368 -> pick; u_train_plane :1373-1412 -> FSM;
+//   u_dfi_plane :1441-1519 -> Registered; static ODT :1529-1546 and tphy_wrdata delay line :1552-1571 -> Registered.
+digraph scoria_core {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.15, newrank=true, fontname="Helvetica",
+           label=<<B>scoria_core: the instances in order and the nets between them (aclk; the DFI-side stages and the pins on dfi_clk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    cfg  [label="Configuration and status ports\ntimings, mode-register values, policy knobs in;\ncounters and status out (driven by scoria_csr\nin scoria_top); sideband, not drawn as edges", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave, DW bits\ns_axi_*\n(flopped at the axi4-plane's skids)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    rq   [label="Restart-quiesce counters\ng_rq: r_rd_infl, r_wr_infl, r_cmd_infl,\nr_rq_en; w_quiesce_done to u_init\n(taps only, not drawn as edges)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; cfg; host; rq; }
+    cfg -> host -> rq [style=invis, weight=10];
+
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane", peripheries=2, fillcolor="#D6E4F0", width=4.5, group=C];
+
+    init [label="Init sequencer\nmc_xddr3_init_sequencer - u_init\nRESET#, CKE, MRS x4, ZQCL", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    store [label="Storage-plane\nmc_store_cam - u_store\nrecord CAMs, write data pool,\nhead records", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    ref  [label="Refresh control\nmc_xddr3_refresh_ctrl - u_refresh", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; init; store; ref; }
+    init -> store -> ref [style=invis, weight=10];
+
+    mr   [label="Mode register shadow\nmc_xddr3_mode_register - u_mode_reg\nCL, CWL, BL, WR, write-leveling enable", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK, external init and refresh, ZQ port", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=7.5, height=1.2, group=C];
+
+    train [label="Training plane\nmc_xddr3_training_plane - u_train_plane", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane - u_dfi_plane", peripheries=2, fillcolor="#D6E4F0", width=4.5, group=C];
+    { rank=same; mr; dfi; train; }
+    mr -> dfi -> train [style=invis, weight=10];
+
+    stg  [label="DFI-side stages (dfi_clk)\nstatic ODT: odt_static_i and init_done, ORed onto dfi_odt_o\ntphy_wrdata: 3-deep delay line on write data and mask", peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="DFI 3.1 pins to the PHY (dfi_clk); dfi_reset_n_o and dfi_cke_o are aclk levels from u_init", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
+
+    host -> axi  [dir=both, penwidth=1.8, weight=20, xlabel="AW, W, AR down   \nB, R up   "];
+    axi  -> store [dir=both, penwidth=1.8, weight=20, xlabel="w_aw_rec, w_swd_*, w_ar_rec down   \nw_wdone_*, w_rda_* up   "];
+    init -> mr [xlabel="w_mr_seq_*   \n(MR writes)   \n \n \n \n \n "];
+    init -> sched [xlabel="   w_init_cmd_*\n   INIT commands"];
+    store -> sched [dir=both, penwidth=1.8, weight=20, xlabel="head records down   \ncommit, issue up   "];
+    ref -> sched [xlabel="   w_ref_req\n   (w_ref_grant back)"];
+    sched -> dfi [penwidth=1.8, weight=20, xlabel="w_cmd_data   \n(command + row lane)   "];
+    train -> sched [constraint=false, xlabel="   w_zq_req\n   (w_zq_grant back)"];
+    store -> dfi [constraint=false, xlabel="w_cm_*   \nwrite data   "];
+    dfi -> stg [dir=both, penwidth=1.8, xlabel="   plane ODT, write data, mask down\n   (other pins pass directly)"];
+    stg -> bar [dir=both, penwidth=1.8, xlabel="   command, write data down\n   read data up"];
+    train -> dfi [constraint=false, style=dashed, color="#777777", xlabel="w_wl_*\nwrite leveling"];
+    dfi -> axi [color="#1A7A1A", constraint=false, xlabel="   w_ret_*\n   read beats"];
+}

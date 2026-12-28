@@ -1,0 +1,84 @@
+// Research class: the opening figure of the research-class HAS (chapter "Overview").
+// This .dot is the source. Drawn: the class architecture as pumice_core builds it
+// in the working tree of 2026-12-27 (mc_axi4_plane with RD_RETURN_RING 0,
+// mc_store_cam, mc_scheduler_plane with mc_cmd_arb_bank
+// REC_LOCK, init, training, DFI plane, optional observability). The generation
+// blocks (init, training, DFI plane) are named by role; the per-technology
+// chapters name the module each member builds.
+// Classes from the RTL:
+//   s_axi_*, s_cpuif_*, dfi_*: ports -> Interface.
+//   CSR block (PeakRDL field flops) -> Registered, sideband.
+//   mc_axi4_plane (mc_rec_wr_intake / mc_rec_rd_intake, mc_rec_wr_pad): outputs
+//     leave through skids / flops -> Registered.
+//   mc_store_cam: the two record CAMs and the head records, drawn as two nodes.
+//   mc_rec_wr_cam / mc_rec_rd_cam: record CAMs + write data pool -> Storage.
+//   mc_bank_head_records: registered head / head2 records -> Registered.
+//   mc_scheduler_plane (mc_cmd_arb_bank inside): many-to-one pick -> pick.
+//   init sequencer: named states -> FSM.
+//   mc_rec_rd_return: three gaxi_fifo_sync -> Storage.
+//   DFI plane: outputs leave through FIFOs / flops -> Registered.
+//   training, performance counters, Ocelus plane: build-dependent -> Optional.
+digraph research_class {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The research class: one record store, per-bank head records, one FR-FCFS pick (drawn from pumice_core; controller clock aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    apb  [label="Register port\ns_cpuif_* (PeakRDL cpuif)\n(flopped in the CSR block)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\ns_axi_* (AW, W, AR in; B, R out)\n(flopped at the intake skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tech [label="Per technology (chapters 8 to 10)\ninit sequence, training clients,\nrefresh controller, DFI plane version,\ntiming set, burst length, gear ratio", shape=note, group=RR];
+    { rank=same; apb; host; tech; }
+
+    csr  [label="CSR block\n<member>_csr\nruntime settings out to every plane\n(not drawn as edges): address map,\npolicy, page mode, JEDEC timings,\nrefresh, MR values, DFI phases.\nStatus and counters back", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    intake [label="axi4-plane\nmc_axi4_plane\nrecord intakes: address map, page split\n(one record per page chunk of an AW / AR);\nwrite padder (whole DRAM bursts)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; csr; intake; }
+
+    store [label="Record store\nmc_store_cam: mc_rec_wr_cam, mc_rec_rd_cam\none CAM per direction, records of all banks,\nage matrix, same-id read gate,\nwrite data pool (burst slots)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+
+    init [label="Init\ngeneration init sequencer\n+ mode-register shadow", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training / calibration\ngeneration clients\n(ZQ, DQ cal, write leveling)", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    heads [label="Per-bank head records\nmc_bank_head_records (write, read), in mc_store_cam\nhead + head2 per bank and direction,\nrow-hit lane, exact (no lag)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; init; train; heads; }
+    init -> train -> heads [style=invis, weight=10];
+
+    sched [label="Scheduler plane\nmc_scheduler_plane - BANK_PICK (mc_cmd_arb_bank) with the record lock,\nrow lane, bank and global timers, page policy, refresh, streak cap,\ncommand release line", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=15.5, height=1.3, group=C];
+
+    dfi  [label="DFI plane (2.1 / 3.1 / 4.0 by generation)\ncommand, write-data and read FIFOs (the one clock crossing),\ncommand path, write serializer, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    obs  [label="Observability, build options\nmc_perf_counters (snap counters)\nmc_ocelus_plane (packets to memory\nover an AXI-Lite master)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=L2];
+    { rank=same; obs; dfi; }
+    obs -> dfi [style=invis];
+
+    phy  [label="DFI pin bus to the PHY (dfi_*: DDR command, write to DDR, read from DDR; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+
+    // request flow, centre column
+    host -> intake [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    intake -> store [dir=both, minlen=2, xlabel="down: WR record + write beats\n(whole DRAM bursts); RD record\nback: write done (B release)"];
+    store -> heads [minlen=2, xlabel="per-record fields + events\n(insert, step, pop)"];
+    heads -> sched [dir=both, minlen=2, xlabel="down: head records\n(WR / RD per bank)\nback: commit / issue {slot}\n(steps or pops the record)"];
+    sched -> dfi  [penwidth=1.8, minlen=2, xlabel="DDR command, one per cycle\n{op, rank, bank, row, col, ap}\n+ row lane {ACT / PRE, bank, row}"];
+    dfi  -> phy   [dir=both, minlen=2, xlabel="down: DDR command, write to DDR\nup: read from DDR"];
+
+    // write data lane
+    wdl [label="write data lane\n{data, strb, last}\nat the column fire", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    rdret [label="Read return FIFO\nmc_rec_rd_return\n(in mc_axi4_plane)\nissue order,\nentry taken at issue", shape=cylinder, fillcolor="#E8DFF5", group=RR];
+    { rank=same; sched; wdl; rdret; }
+    sched -> wdl -> rdret [style=invis];
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="WR data"];
+
+    // read return, green, right edge
+    intake -> rdret [dir=back, color="#1A7A1A", xlabel="RD data\n(R beats, RLAST)"];
+    rdret -> dfi [dir=back, color="#1A7A1A", taillabel="read from DDR\n(issue order)", labeldistance=7, labelangle=-45, labelfontsize=10];
+
+    // maintenance into the pick
+    init  -> sched [xlabel="INIT: PREA / MRS / REF\n(owns the bus until init_done)"];
+    train -> sched [style=dashed, color="#777777", xlabel="ZQ / MRR\nrequests"];
+
+    apb -> csr  [dir=both, xlabel="register write / read"];
+    csr -> init [style=invis];
+
+    sched -> obs [style=dashed, color="#777777", xlabel="pick, command and\ndirection events"];
+    tech -> rdret [style=invis];
+}

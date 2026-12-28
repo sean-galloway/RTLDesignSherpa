@@ -1,0 +1,53 @@
+// scoria: u_train_plane.u_zq (mc_xddr3_zq_ctrl), the periodic ZQCS controller.
+// The block is on aclk only and has no parameter. This .dot is the source.
+// Values checked in the working tree: enable_i = zq_enable AND init_done AND memtype = DDR3
+// (mc_xddr3_training_plane.sv:97-98); demand_i tied 0 (mc_xddr3_training_plane.sv:106),
+// so ZQ_DEFER is never entered (mc_xddr3_zq_ctrl.sv:152), r_defer_cnt never counts and
+// r_overdue never sets (mc_xddr3_zq_ctrl.sv:176-178).
+// Classes:
+//   w_run: assign -> Combinational. r_state ZQ_IDLE / ZQ_REQ / ZQ_HOLD / ZQ_DEFER -> FSM.
+//   r_interval, r_seeded, r_hold, r_total -> Registered.
+//   r_overdue, r_defer_cnt: built, never change in scoria -> Registered, dashed.
+//   zq_req_o and obs_* outputs: flops -> Registered.
+digraph scoria_zq_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria ZQCS controller u_zq (mc_xddr3_zq_ctrl), on aclk: interval countdown, request, tZQCS hold</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr [label="CSR ZQ timing (flopped)\nzq_interval (32 bits, controller cycles),\nt_zqcs (16 bits)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    en  [label="Run gate of the training plane (comb)\nenable = zq_en AND init_done\nAND memtype = DDR3", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pol [label="CSR ZQ placement (flopped)\nplacement, overdue_max;\ndemand input tied 0 by the plane", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; csr; en; pol; }
+    csr -> en [style=invis]; en -> pol [style=invis];
+
+    ivl [label="Interval counter\nr_interval (32 bits), r_seeded\nreloads from zq_interval while not running,\non the first cycle after reset and on leaving HOLD;\ncounts down in IDLE", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    run [label="Run condition\nw_run = enable AND zq_interval not 0", shape=box, group=C];
+    { rank=same; ivl; run; }
+    ivl -> run [style=invis];
+
+    fsm [label="ZQCS sequencer r_state\nIDLE: wait for the interval count to reach 0\nREQ: request up, wait for the grant\nHOLD: wait for the hold count to reach 0, then IDLE\nnot running: parked in IDLE\n(DEFER: needs demand, never entered)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    inert [label="Deferral state, built but inert\nr_defer_cnt (13 bits): never counts\nr_overdue: never sets\n(both need the demand input)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=R];
+    { rank=same; fsm; inert; }
+    fsm -> inert [style=invis];
+
+    hold [label="Hold counter and total\nr_hold (16 bits): loads t_zqcs on the grant,\ncounts down in HOLD\nr_total (16 bits): + 1 per grant, wraps", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    out  [label="Output flops\nzq_req_o = state is REQ, one cycle later\nobs_busy_o = state is HOLD, one cycle later\nobs_zqcs_total_o, obs_interval_cnt_o,\nobs_overdue_o (constant 0 in scoria)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; out; }
+    bar [label="Edge of u_zq: ZQCS request to the scheduler plane ZQ port (flopped)  |  grant back through u_shell (comb)  |  status to the CSRs and Ocelus (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+
+    csr -> ivl  [style=dashed, color="#777777", xlabel="reload value"];
+    en  -> run  [xlabel="enable"];
+    run -> fsm  [xlabel="run\n(low: park\nin IDLE)"];
+    ivl -> fsm  [dir=both, xlabel="count = 0: IDLE to REQ\nleaving HOLD: reload"];
+    pol -> inert [style=dashed, color="#777777", xlabel="placement,\ncap"];
+    fsm -> hold [dir=both, xlabel="grant in REQ: load t_zqcs, total + 1\ncount = 0: HOLD to IDLE"];
+    hold -> out [xlabel="total"];
+    ivl -> out  [style=invis];
+    fsm -> out  [penwidth=1.8, xlabel="state", minlen=2];
+    out -> bar  [penwidth=1.8, xlabel="ZQCS request,\nstatus (flopped)"];
+    fsm -> bar  [dir=back, style=dashed, color="#777777", xlabel="ZQ grant\n(comb, through\nu_shell)"];
+}

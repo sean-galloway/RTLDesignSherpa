@@ -24,30 +24,61 @@
 
 # Area, Timing and Status
 
+## Block diagram
+
+### Figure 18.1: gabbro controller area by block, routed LUT and FF on the Genesys2 at 100 MHz, build of 2026-12-04
+
+![gabbro controller area by block, routed LUT and FF on the Genesys2 at 100 MHz, build of 2026-12-04](../assets/graphviz/92_gabbro_area_by_block.png)
+
+**Source:** [92_gabbro_area_by_block.dot](../assets/graphviz/92_gabbro_area_by_block.dot)
+
+The figure is the controller hierarchy with the routed LUT and flop count of
+each block, from Table 18.2. Requests enter at the top; the store and the
+scheduler plane in the centre column hold most of the area. The column on
+the right is the register block and the init, refresh and training blocks.
+
+The numbers are from the build of 2026-12-04, the newest with a retained
+hierarchy report. That build is older than the documented tree: its store
+has no pool age and its performance counters are not built. The pool-age
+build of 2026-12-26 has controller and store totals only (Table 18.3).
+
 ## What has and has not been measured
 
-The documented tree is commit 2d1b29b3e with the uncommitted working-tree
-changes applied. Those changes port the store's pool age to gabbro
-(2026-12-26): `HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4, and the
-pool-age and bank-queue-depth counters (`mc_age_perf_counters`, the
-`PERF_AGE_*` and `PERF_QDEPTH_*` registers).
+The documented tree is commit ae51a748f with the fixes of 2026-12-27
+applied. It builds the store's pool age
+(`HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4) and the pool-age and
+bank-queue-depth counters (`mc_age_perf_counters`, the `PERF_AGE_*` and
+`PERF_QDEPTH_*` registers), ported to gabbro in commit b8c1131c8.
 
-**Every gabbro measurement in the repository predates that port.** The last
-board run is 2026-12-21, the last retained place-and-route report is
-2026-12-04. For the ported change:
+One build and one board pass carry the pool age: the 100 MHz build of
+2026-12-26 at b8c1131c8 and its characterization run, tag `sku100mc058`
+(memory-controllers MC-058,
+`memory-controllers/task/active/MC-058.md:643-662`). The gabbro RTL, the
+shared RTL and the board build files do not differ between b8c1131c8 and
+ae51a748f; only host scripts and results do. The fixes of 2026-12-27 change
+no gabbro file; the one changed file that gabbro compiles,
+`common-ip/rtl/macro/mc_scheduler_plane.sv`, changed only inside the
+command-history scoreboard (`:1972-1998`), which gabbro does not build
+(`HAS_CMD_HISTORY` 0, `gabbro_core.sv:1004`). No gabbro build, board run or
+formal run has been made with the fixes: every area, timing and board number
+in this chapter is from a tree before them. For the pool
+age:
 
-- area: not yet measured on gabbro;
-- timing at 100 MHz and at 80 MHz: not yet measured on gabbro;
-- simulation performance (bandwidth, read latency): not yet measured on
-  gabbro;
-- board results: not yet measured on gabbro.
+- area: measured for the controller and the store as totals (Table 18.3).
+  No per-block hierarchy of that build is retained, so Table 18.2 and
+  Figure 18.1 are the 2026-12-04 build, before the pool age;
+- timing at 100 MHz: measured (Table 18.4). At 80 MHz: not measured;
+- board results at 100 MHz: measured (Table 18.5 and the section after it);
+- simulation performance (bandwidth, read latency): no gabbro result is in
+  the repository;
+- an age-on against age-off comparison on one tree: not possible on the
+  board, because no board knob builds the age out (Chapter 16).
 
-No granite figure is quoted in its place. The pool age held in the bank
-FIFOs changes the store's module (`gaxi_age_fifo_sync` queues instead of
-`mc_bank_queue`) and adds logic in the pick core, so the area and timing
-below describe a store that the documented tree no longer builds. They are
-given as the last known state of gabbro on the board, with the build each
-came from.
+No granite figure is quoted in place of a missing gabbro one. The pool age
+held in the bank FIFOs changes the store's module (`gaxi_age_fifo_sync`
+queues instead of `mc_bank_queue`) and adds logic in the pick core, so the
+per-block area of Table 18.2 describes a store that the documented tree no
+longer builds.
 
 Paths beginning `BOARD/` are under
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/`; tracker paths are under
@@ -59,8 +90,8 @@ Area and timing are from Vivado 2025.1 place-and-route reports of the board
 top `gabbro_char_top` on the xc7k325tffg900-2, speed grade -2, found in the
 working tree under `BOARD/build-gabbro/fpga/`. `fpga/reports/`, `fpga/build/` and `fpga/bitstream/` are build output and
 are ignored by `BOARD/build-gabbro/.gitignore:3-5`: the reports are local
-artifacts, not part of the commit. Whether the three `reports_*_budget_*`
-directories are tracked was not checked. The reports do not
+artifacts, not part of the commit. The three `reports_*_budget_*`
+directories are not ignored and not tracked either. The reports do not
 record the commit they were built from; the build is identified by the
 report date and by the tracker entry of that date.
 
@@ -71,7 +102,7 @@ report date and by the tracker entry of that date.
 | `fpga/reports_100mhz_budget_AltSpreadLogic_high/` | 2026-12-03 19:00 | 100 MHz, host 128 bits, single issue |
 | `fpga/reports_80mhz_budget_AltSpreadLogic_high/` | 2026-12-03 19:24 | 80 MHz, host 128 bits, single issue |
 
-: Table 17.1: Place-and-route reports present in the working tree
+: Table 18.1: Place-and-route reports present in the working tree
 
 The 2026-12-04 build is the newest with a retained hierarchy report. In it
 the controller has `NARROW_EN` 1 (the board harness default), the
@@ -121,7 +152,7 @@ means sub-blocks below the listed level are folded into their parent.
 | `u_core.u_refresh` | `mc_xddr3_refresh_ctrl` | 105 | 0 | 169 | 0 |
 | `u_core.u_init` | `mc_xddr3_init_sequencer` | 102 | 0 | 30 | 0 |
 
-: Table 17.2: Routed area of every gabbro block, 100 MHz board build of 2026-12-04 (before the pool age; performance counters not built)
+: Table 18.2: Routed area of every gabbro block, 100 MHz board build of 2026-12-04 (before the pool age; performance counters not built)
 
 Reading the table:
 
@@ -136,7 +167,7 @@ Reading the table:
   logic is folded into the core's own 38 LUT / 879 FF line or optimized
   away. The report does not say which.
 - The DFI-side static-ODT register and the write-data offset delay line
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1516-1562`)
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1339-1392`)
   are core-level logic and are part of the 879 FF line.
 - The whole board top in the same build is 45,260 LUT, 41,803 FF, 8 BRAM36
   and 32 DSP (`BOARD/build-gabbro/fpga/reports/utilization_impl.txt:35`, `:40`, `:106`;
@@ -147,22 +178,31 @@ Reading the table:
 ### Controller totals of the other recorded builds
 
 These are quoted from the tracker entries of each build; the hierarchy
-reports for the last two are not in the working tree.
+reports of the 2026-12-09 and 2026-12-26 builds are not in the working
+tree. The last row is the
+only build with the pool age.
 
 | Build | `gabbro_top_geared` | Source |
 |---|---|---|
 | 2026-12-03, 80 MHz, host 128 bits, first silicon | 16,087 LUT / 17,026 FF / 8 BRAM36 | gabbro TASK-001 (`perf-efficient-ip/gabbro-ddr3-lpddr3/task/closed/TASK-001.md:130-131`) |
 | 2026-12-03, 100 MHz, host 128 bits | 15,995 LUT / 17,847 FF / 8 BRAM36 | TASK-001 `:201` |
 | 2026-12-03, 100 MHz, host 256 bits (width converters bypassed) | 9,011 LUT / 7,954 FF / 8 BRAM36 | TASK-001 `:272-273` |
-| 2026-12-04, 100 MHz, row lane built | 9,768 LUT / 8,007 FF / 8 BRAM36 (+757 LUT over single issue) | TASK-001 `:364-367`; Table 17.2 |
+| 2026-12-04, 100 MHz, row lane built | 9,768 LUT / 8,007 FF / 8 BRAM36 (+757 LUT over single issue) | TASK-001 `:364-367`; Table 18.2 |
 | 2026-12-09, 100 MHz, row lane, `GABBRO_PERF_CNT` 1 | 11,703 LUT / 9,380 FF, of which `u_perf` 1,000 LUT / 1,193 FF | memory-controllers MC-042 (`memory-controllers/task/closed/MC-042.md:145-148`) |
-| Documented tree (pool age, age counters) | not yet measured on gabbro | |
+| 2026-12-26, 100 MHz, row lane, `GABBRO_PERF_CNT` 1, pool age and age counters (b8c1131c8) | 15,721 LUT / 11,827 FF, of which the store 6,433 LUT / 4,042 FF | memory-controllers MC-058 (`memory-controllers/task/active/MC-058.md:645-648`) |
 
-: Table 17.3: Controller totals by build
+: Table 18.3: Controller totals by build
 
 The drop from 15,995 to 9,011 LUT on 2026-12-03 is the host width going
 from 128 to 256 bits, the DFI word, which removes the two AXI width
 converters from the build (TASK-001 `:268-273`).
+
+Between the 2026-12-09 and 2026-12-26 builds the controller went from 11,703
+to 15,721 LUT and from 9,380 to 11,827 FF. The store was 3,418 LUT / 2,302
+FF in the 2026-12-04 build and is 6,433 / 4,042 in the 2026-12-26 build. The
+pool age and its counters are in that difference, and so is every other
+shared-RTL change between those builds; no build isolates the age, and
+the tracker entry gives no breakdown below the store.
 
 ## Timing
 
@@ -181,9 +221,9 @@ positive WNS below already has that margin paid.
 | 2026-12-09, 100 MHz, performance counters built | 10.000 ns | +0.796 ns | +0.051 ns | memory-controllers MC-042 `:145-147` (report not retained) |
 | 2026-12-18, 100 MHz (`sku100b20`) | 10.000 ns | +0.658 ns | | gabbro TASK-001 `:391-392` (report not retained) |
 | 2026-12-21, 100 MHz (`sku100b21`) | 10.000 ns | +0.577 ns | | memory-controllers BUG-021 (`memory-controllers/bug/closed/BUG-021.md:51-52`; report not retained) |
-| Documented tree (pool age, age counters) | | not yet measured on gabbro | | |
+| 2026-12-26, 100 MHz, pool age and age counters (b8c1131c8) | 10.000 ns | +0.676 ns | +0.031 ns | memory-controllers MC-058 `:645-646` (report not retained) |
 
-: Table 17.4: Timing closure by build
+: Table 18.4: Timing closure by build
 
 Every recorded 100 MHz build met timing with the 0.2 ns budget. The clocks
 in the 2026-12-04 report are the 200 MHz board clock, sys4x at 2.500 ns,
@@ -192,9 +232,11 @@ sys at 10.000 ns and the 200 MHz delay reference
 constrained setup paths in the per-clock summary; sys4x is used inside the
 PHY serializers.
 
-Whether 100 MHz still closes with the pool age is open. The age adds a
-per-entry decrement and a head-flag path inside every bank queue and a
-filter in the pick core. No gabbro build has exercised that path.
+100 MHz closes with the pool age: the 2026-12-26 build met at +0.676 ns
+setup and +0.031 ns hold. The age adds a per-entry decrement and a head-flag
+path inside every bank queue and a filter in the pick core. That is one
+build; its report is not retained, so the worst path is not known here. No
+80 MHz build with the pool age exists.
 
 ## Board results
 
@@ -212,15 +254,49 @@ characterization profiles. Result CSVs are tracked under
 | `sku100bug017`, `sku100prefix017`, `sku100iss018`, `sku100fin`, `sku100fin2` (and `r2` reruns) | 2026-12-15 to 2026-12-17 | Board checks of shared fixes | | | `BOARD/results/csv/` (CSV sets of those tags) |
 | `sku100b20` | 2026-12-18 | memory-controllers BUG-020 check | 193 | 0 / 0 | `BOARD/results/csv/char_gabbro_sku100b20_*_2026-12-18.csv`; gabbro TASK-001 `:391-392` reports 189 cells |
 | `sku100b21` | 2026-12-21 | memory-controllers BUG-021 batch | 193 | 0 / 0 | `BOARD/results/csv/char_gabbro_sku100b21_*_2026-12-21.csv`; memory-controllers BUG-021 `:55-56` |
-| Documented tree | | Pool age, age counters | | not yet measured on gabbro | |
+| `sku100mc058` | 2026-12-26 | Pool age on (threshold 4), age and queue-depth counters read | 193 rows, 189 distinct cells | 0 / 0 | `BOARD/results/csv/char_gabbro_sku100mc058_*_2026-12-26.csv`; memory-controllers MC-058 `:647-648` |
 
-: Table 17.5: Board runs
+: Table 18.5: Board runs
 
-The cell counts and the zero mismatch totals of `sku100b20` and
-`sku100b21` in the table are a recount of the tracked CSVs for this book
-(the `ok` and `mismatched` columns, eight profile files per tag, the
-`_perf.csv` files excluded): 193 rows, mismatch sum 0, no row not ok, for
-each tag.
+The cell counts and the zero mismatch totals of `sku100b20`, `sku100b21`
+and `sku100mc058` in the table are a recount of the tracked CSVs (the `ok`
+and `mismatched` columns, eight profile files per tag, the `_perf.csv` files
+excluded): 193 rows, mismatch sum 0, no row not ok, for each tag. The 193
+rows are 189 distinct cells: the `every` profile lists the scenario
+`col_major_bl8_multiid` twice in each of its four configurations. The
+trackers count 189 or 193 for the same run accordingly.
+
+### The pool-age pass against the pass before it
+
+`sku100mc058` (2026-12-26, pool age on) is set against `sku100b21`
+(2026-12-21, before the pool age) cell by cell in
+`BOARD/results/csv/char_gabbro_board_mc058_old_vs_new_2026-12-26.csv`, and
+summarized in memory-controllers MC-058
+(`memory-controllers/task/active/MC-058.md:650-662`).
+
+| Measure | `sku100b21`, before the pool age | `sku100mc058`, pool age on |
+|---|---|---|
+| Write plus read bandwidth, mean of 189 cells | 2,616.0 MB/s | 2,614.4 MB/s |
+| Mean read latency, mean of the 186 cells that report one | 101.1 cycles | 100.2 cycles |
+| Worst read latency, mean of the same 186 cells | 173.3 cycles | 170.1 cycles |
+| Largest fall: `every` / `bank_interleave` / `col_major_interleaved_bl8_multiid` | 4,057.2 MB/s | 3,824.1 MB/s |
+| Largest rise: `every` / `bank_interleave` / `row_major_bl16` | 3,215.4 MB/s | 3,751.7 MB/s |
+| Mean read latency of `half_gap` / `defaults` / `half_pair_gap5` | 118.6 cycles | 159.7 cycles |
+
+: Table 18.6: gabbro board pass with the pool age against the pass before it, 100 MHz
+
+Six cells fell by more than 2 % and four rose by more than 2 %. The latency
+rise of `half_pair_gap5` is not traced (MC-058 `:655-656`). This is not a
+pure pool-age comparison: other shared-RTL commits landed between the two
+passes (MC-058 `:656-658`), and each tag is one programming of one
+bitstream, which memory-controllers ISSUE-019 shows can move a cell by
+several percent on its own (Table 18.10).
+
+The queue-depth counters ran with the reset thresholds, 8 and 8, on queues
+16 deep. A write bank queue exceeded 8 in 92 of the 189 cells and a read
+bank queue in 99. Of 122,235,712 retirements, 24,341,265 write pushes and
+24,179,220 read pushes met a queue already holding 8 or more (MC-058
+`:660-662`; the per-window counts are in the `_perf.csv` files of the tag).
 
 ### First silicon, 80 MHz
 
@@ -234,7 +310,7 @@ Sequential bandwidth with four generators on the 128-bit host port
 | write | 16 | 1,048.8 | 0.819 | 0 |
 | read | 16 | 1,065.4 | 0.832 | 0 |
 
-: Table 17.6: First-silicon bandwidth, 80 MHz, 128-bit host
+: Table 18.7: First-silicon bandwidth, 80 MHz, 128-bit host
 
 ### PHY leveling
 
@@ -267,7 +343,7 @@ port utilization, and the "of peak" columns are the like-for-like figure.
 | concurrent | 8 | 3.85 | 3.85 | 0.368 | 0.368 | 0.383 | 0.383 |
 | multigen | 8 | 3.75 | 3.75 | 0.228 | 0.456 | 0.243 | 0.487 |
 
-: Table 17.7: gabbro `sku100lane` (2026-12-04, row lane on) against granite `sku100head` (2026-11-29), from `BOARD/results/compare_gabbro_sku100lane_vs_granite_sku100head_2026-12-04.md`
+: Table 18.8: gabbro `sku100lane` (2026-12-04, row lane on) against granite `sku100head` (2026-11-29), from `BOARD/results/compare_gabbro_sku100lane_vs_granite_sku100head_2026-12-04.md`
 
 Across profiles (the geomean of the per-profile geomeans) the row-lane run
 is 3.54x granite on write and 3.69x on read; the single-issue run of the
@@ -281,7 +357,7 @@ Two limits on these ratios, both recorded in gabbro TASK-001
 they are against the granite of 2026-11-29, which has changed since, and no
 gabbro-against-granite comparison has been re-run on a later granite. In
 port-utilization terms gabbro is at or below granite in every profile of
-Table 17.7.
+Table 18.8.
 
 The row lane's own effect, gabbro lane on against gabbro single issue
 (geomean per group): bank-interleave 1.95x, windows defaults 1.57x,
@@ -293,24 +369,59 @@ else 0.99x to 1.08x (TASK-001 `:375-378`).
 The `windows` / `mixed_bl8` read cells reached 0.23 to 0.30 of the port
 against granite's 0.70 to 0.73 on the 2026-12-04 boards. TASK-001 closed on
 2026-12-21 with this recorded as not done and not filed elsewhere
-(`TASK-001.md:379-380`, `:404-410`). Whether the pool age moves these cells
-is not yet measured on gabbro.
+(`TASK-001.md:379-380`, `:404-410`). The three `windows` / `mixed_bl8` cells
+with the pool age, read bandwidth before and after
+(`char_gabbro_board_mc058_old_vs_new_2026-12-26.csv`): close-page 310.4 and
+449.8 MB/s, defaults 734.5 and 728.5 MB/s, open-page 969.6 and 969.6 MB/s.
+No granite run is paired with these, so whether the gap to granite moved is
+not known.
+
+## The single axi4-plane build, 2026-12-27
+
+The numbers above this section were taken before gabbro moved onto the single `mc_axi4_plane` and the `mc_store_bank_fifo` storage-plane. This section is the same build and the same board pass repeated on the new RTL (working tree of 2026-12-27, not yet committed), against the pool-age pass of 2026-12-26 (`sku100mc058`, commit b8c1131c8). Old is `sku100mc058`, new is `sku100axi1`; both are the eight granite profiles at transaction scale 4000 on the Genesys2 at 100 MHz.
+
+| Measure | Old, `sku100mc058` | New, `sku100axi1` |
+|---|---|---|
+| Routed worst setup slack | +0.676 ns | +0.690 ns |
+| Routed worst hold slack | +0.031 ns | +0.032 ns |
+| Controller (`u_ctrl`), LUT / FF | 15,721 / 11,827 | 15,502 / 11,867 |
+| Core (`u_core`), LUT / FF | 14,806 / 10,953 | 14,609 / 10,993 |
+| axi4-plane (`u_axi_plane`), LUT / FF | 2,097 / 2,084 | 2,016 / 2,052 |
+| Storage-plane (`u_fifo_store`), LUT / FF | 6,433 / 4,042 | 6,287 / 4,114 (the core `u_store` inside it 5,996 / 4,026) |
+| Cells run, cells clean, cells mismatched | 189, 189, 0 | 189, 189, 0 |
+| Write bandwidth, mean of 189 cells | 1,248.6 MB/s | 1,248.7 MB/s |
+| Read bandwidth, mean of 189 cells | 1,365.7 MB/s | 1,362.3 MB/s |
+| Total bandwidth, mean of 189 cells | 2,614.4 MB/s | 2,611.0 MB/s |
+| Read latency, mean of the per-cell means | 101.6 cycles | 122.3 cycles |
+| Read latency, mean of the per-cell worst | 191.9 cycles | 210.8 cycles |
+
+: Table 18.11: gabbro on the single axi4-plane against the pass before it, Genesys2, 100 MHz
+
+Per profile, total bandwidth old to new in MB/s: `every` 3,757.0 to 3,747.4; `windows` 3,337.1 to 3,337.3; `half_threads` 2,312.4 to 2,312.5; `half_burst` 1,334.7 to 1,334.7; `half_burst8` 2,201.3 to 2,200.6; `half_gap` 750.7 to 753.0; `concurrent` 2,423.8 to 2,421.7; `multigen` 2,220.8 to 2,219.2.
+
+One cell fell by more than 2 percent: `every/bank_interleave/row_major_bl16`, 3,751.7 to 3,042.2 MB/s. The same cell read 3,215.4 MB/s on the 2026-12-21 pass and 3,751.7 on the 2026-12-26 pass, with no change to the read or write path between those two; it moves from one programming of the board to the next. It was not traced here. No other cell fell by more than 2 percent; the next largest fall is `every/bank_interleave/col_major_interleaved_bl8`, 3,870.9 to 3,817.1 MB/s.
+
+The read latency rise is in the profiles that issue bursts longer than one DRAM burst (`every` 127.3 to 174.4 cycles, `windows` 121.6 to 158.8, `concurrent` 97.2 to 127.8, `multigen` 88.8 to 114.6); the single-burst profiles do not move (`half_threads` 58.4 to 58.4, `half_burst` 109.8 to 109.8, `half_burst8` 51.7 to 51.6). Latency is counted from the AR handshake. The old plane held ARREADY low while its chopper pushed a burst's pieces; the record intake accepts the next AR while the record before it is still being expanded, so the same read is accepted earlier and waits inside the controller instead of at the port. The simulation of the same change on granite shows the same pattern with the total cycle count of every cell unchanged (granite book, area and timing chapter). The data leaves at the same time; the counter starts earlier.
+
+Component suites on this tree, each from `make clean-all` with `make run-all-func-parallel`, 2026-12-27: `common-ip/dv/tests/fub` 280 passed; `common-ip/dv/tests/macro` 81 passed, 1 skipped, 6 expected failures; granite top 47 passed, 5 skipped, 1 expected failure; gabbro top 39 passed; pumice top 310 passed, 4 skipped.
+
+Per-cell table: `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/char_gabbro_board_axi1_old_vs_new_2026-12-27.csv`.
 
 ## Status
 
 | Item | State |
 |---|---|
-| Board, 100 MHz | Before the pool age: 193 characterization cells, 0 mismatched (`sku100b21`, 2026-12-21). With the pool age: not yet run |
-| Board, 80 MHz | First silicon 2026-12-03, data clean (Table 17.6). No characterization run at 80 MHz is in the repository. With the pool age: not yet run |
-| Timing | Before the pool age: every recorded 100 MHz build met, latest +0.577 ns (2026-12-21). With the pool age: not yet built |
-| Area | Before the pool age: Table 17.2 and Table 17.3. With the pool age: not yet measured |
+| Board, 100 MHz | Before the pool age: 193 characterization cells, 0 mismatched (`sku100b21`, 2026-12-21). With the pool age: 189 cells, 0 mismatched (`sku100mc058`, 2026-12-26, MC-058) |
+| Board, 80 MHz | First silicon 2026-12-03, data clean (Table 18.7). No characterization run at 80 MHz is in the repository, and no 80 MHz build carries the pool age |
+| Timing | Every recorded 100 MHz build met. Before the pool age the latest is +0.577 ns (2026-12-21); with the pool age +0.676 ns setup, +0.031 ns hold (2026-12-26, Table 18.4) |
+| Area | Before the pool age: Table 18.2 and Table 18.3. With the pool age: controller 15,721 LUT / 11,827 FF, store 6,433 / 4,042 (Table 18.3); no per-block report |
 | Simulation performance | No gabbro simulation performance result for the pool age is in the repository |
-| Component tests | Last recorded full run: 48 passed, 0 reruns, at FULL from clean, 2026-12-21 (memory-controllers BUG-010, `memory-controllers/bug/open/BUG-010.md:159-160`). The func suite passed 17 during granite's MC-058 work on the shared RTL (`memory-controllers/task/active/MC-058.md:546`). No run of the suite on the documented tree is recorded in the trackers, and none was made for this book. The `perf` cell's pool-age checks (Chapter 16) are part of the uncommitted port |
-| Board gate (`make sim`) | Last recorded: 21 passed, 2026-12-04 (gabbro TASK-001 `:353-354`); 8 passed for the characterization simulation on 2026-12-21 (BUG-010 `:101`). Not recorded on the documented tree |
+| Component tests | Last recorded full run: 48 passed, 0 reruns, at FULL from clean, 2026-12-21 (memory-controllers BUG-010, `memory-controllers/bug/open/BUG-010.md:159-160`). With the pool age, from clean builds on 2026-12-26: gabbro top 39 passed, the `perf` cell's pool-age checks (Chapter 16) included (`memory-controllers/task/active/MC-058.md:633-634`) |
+| Board gate (`make sim`) | Last recorded: 21 passed, 2026-12-04 (gabbro TASK-001 `:353-354`); 8 passed for the characterization simulation on 2026-12-21 (BUG-010 `:101`). With the pool age, 2026-12-26: the harness suite 8 passed and the gate 24 passed (MC-058 `:634`, `:647`) |
 | Formal | No property covers the pool age on gabbro. The restart property of `mc_cmd_arb_bank` fails at the base case (memory-controllers ISSUE-015, open; gabbro is the only build with the restart quiesce) |
-| Tracker | gabbro TASK-001 closed 2026-12-21; no open gabbro item (`perf-efficient-ip/gabbro-ddr3-lpddr3/INDEX.md`) |
+| Tracker | gabbro TASK-001 closed 2026-12-21; no open gabbro item (`perf-efficient-ip/gabbro-ddr3-lpddr3/INDEX.md`). The pool-age work is memory-controllers MC-058, active |
 
-: Table 17.8: Verification and board status
+: Table 18.9: Verification and board status
 
 Open items in the memory-controllers tracker that name gabbro:
 
@@ -321,37 +432,38 @@ Open items in the memory-controllers tracker that name gabbro:
 | ISSUE-015 | open | The restart formal property above; a ruling on the intended behaviour is pending |
 | ISSUE-019 | open | Board cells swing between programmings of one bitstream; on gabbro -6.4 % to +5.6 % at the `sku100b20` check, inside the +-13.7 % seen between two programmings of the 2026-12-17 bitstream (`memory-controllers/issue/open/ISSUE-019.md:70-72`) |
 
-: Table 17.9: Open tracker items that name gabbro
+: Table 18.10: Open tracker items that name gabbro
 
 ISSUE-019 bounds what a single board run can show: a pool-age A/B on gabbro
 needs repeated programmings of each bitstream, because a single-run
-difference of a few percent is inside the recorded swing.
+difference of a few percent is inside the recorded swing. Table 18.6 is one
+programming per side.
 
 ## Open questions and stale comments
 
-1. **The pool age is unmeasured on gabbro in every respect**: area, 100 MHz
-   and 80 MHz timing, simulation performance, board correctness and board
-   performance. The package says its knob values were carried from granite
-   and not re-measured on DDR3
+1. **What the pool age has not had on gabbro.** One build and one board
+   programming carry it (Table 18.3 to Table 18.6). Not measured: 80 MHz
+   timing, simulation performance, any threshold other than the reset 4,
+   and an age-off build of the same tree (no board knob, Chapter 16). The
+   package says its knob values were carried from granite and not
+   re-measured on DDR3
    (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:15-17`);
-   that now covers `HAS_AGE` 1 and the `age_thresh` reset of 4 as well.
+   the `age_thresh` reset of 4 is in the same position.
 2. **Retained reports do not match the latest bitstreams.** The newest
    reports in `BOARD/build-gabbro/fpga/reports/` are of 2026-12-04, while
-   bitstreams and board runs exist up to 2026-12-21 (a
-   `gabbro_ddr3_100mhz_perf_2026-12-09.bit` is in
-   `BOARD/build-gabbro/fpga/bitstream/`). The later WNS and area figures
-   survive only as tracker text. The reports carry no commit identifier.
-3. **Cell count of `sku100b20`.** gabbro TASK-001 `:391-392` says 189 cells;
-   the tracked CSVs of that tag hold 193 rows. The BUG-021 entry for
-   `sku100b21` says 193. The difference of four is unexplained here (the
-   2026-12-03 comparison counts 189 as the cells granite also ran, of 193
-   run, TASK-001 `:285`).
+   builds and board runs exist up to 2026-12-26. The later WNS and area
+   figures, the pool-age build's included, survive only as tracker text,
+   and the pool-age build has no per-block area. The reports carry no
+   commit identifier.
+3. **The `half_gap` / `defaults` / `half_pair_gap5` read latency** rose from
+   118.6 to 159.7 cycles between `sku100b21` and `sku100mc058`. Not traced
+   (MC-058 `:655-656`); one programming per side.
 4. **Three bank queues are larger than their siblings** in the 2026-12-04
-   build (Table 17.2). Not traced.
+   build (Table 18.2). Not traced.
 5. **`u_mode_reg` has no line in the hierarchy report.** Whether the
    mode-register shadow was flattened into the core or reduced by synthesis
    was not determined.
 6. **The `windows` / `mixed_bl8` read gap** has no tracker item
    (`TASK-001.md:404-410`).
 7. **Board README status is stale** on whether the 100 MHz bitstream has
-   run on the board (`BOARD/README.md:25-27`); Table 17.5 lists the runs.
+   run on the board (`BOARD/README.md:25-27`); Table 18.5 lists the runs.

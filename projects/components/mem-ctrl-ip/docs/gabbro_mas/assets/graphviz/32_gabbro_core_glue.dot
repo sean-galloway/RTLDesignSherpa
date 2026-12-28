@@ -1,0 +1,64 @@
+// gabbro_core: the core's own glue (gabbro MAS, chapter "The Core", section "Glue logic in gabbro_core").
+// This .dot is the source: edit it directly (the script that first emitted it is not kept).
+// Controller: gabbro only (granite_core has no quiesce counters, no ODT stage,
+// no write-data offset stage, and does not build the counters on its board: 32_granite_core_glue).
+// Build drawn: the Genesys2 board SKU. FIXED_TIMINGS 0, BURST_WORDS 1, BL_SHIFT 1
+// (DRAM_BEAT 64 / DEVICE 32), DUAL_ISSUE 1, DFI_CDC_EN 0 (g_odt_reg; g_odt_sync not built),
+// GABBRO_PERF_CNT 1, HAS_MON 0, RESTART_QUIESCE 1. CMD_DW 57.
+// Classes from the RTL (gabbro_core.sv):
+//   w_t_* mux, tCCD floor, burst geometry, w_dual_en, w_cmd_data, event taps: assign / always_comb -> Combinational.
+//   r_rd_infl / r_wr_infl (:999-1017): up/down counters -> Registered.
+//   static ODT stage (:1518-1533): one dfi_clk register, ORed into dfi_odt_o -> Registered.
+//   write-data offset stage r_wrdata_dly / r_wrmask_dly[3] (:1543-1562): delay line + tap mux -> Registered.
+//   mc_perf_counters, mc_age_perf_counters: counter banks -> Registered.
+//   mc_ocelus_plane at HAS_MON 0: pruned -> Optional.
+//   planes shown for context only: scheduler = pick, store = Storage, DFI plane = Registered, init = FSM.
+digraph gabbro_core_glue {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro_core glue on the Genesys2 board build: config fan-in, command word, restart quiesce, DFI-side stages, counters</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cfg  [label="Config ports of gabbro_core\nt_*_i, bl_i, gear_i, row / rd / wr_phase_i,\ndual_issue_en_i, odt_static_i,\nt_phy_wrdata_i, init_restart_i (from u_csr, quasi-static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    tmux [label="Timing select and floors (comb)\nw_t_* = FIXED_TIMINGS ? T_* : t_*_i (FIXED_TIMINGS 0: CSR)\nw_t_ccd_eff = max(t_ccd, BURST_WORDS = 1)", shape=box, group=A];
+    geom [label="Burst geometry and dual-issue gate (comb)\nw_bl_pumice = bl_i >> 1, w_active_rate = 1 << gear_i,\nw_n_subcmd, w_sub_col_stride, w_sub_phase_stride;\nw_dual_en = DUAL_ISSUE & dual_issue_en_i &\nrow_phase != rd_phase, wr_phase & n_subcmd == 1", shape=box, group=A];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", shape=invtrapezium, fillcolor="#FFF2CC", width=5.2, group=A];
+    pack [label="Command word pack (comb)\nw_cmd_data (57 b) =\n{row_phase, cmd2 act, pre, bank, row,\nap, col, row, bank, rank, op}", shape=box, group=A];
+    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane - u_dfi_plane\ncmd FIFO 4 (fall-through),\nwrite-data FIFO 16, read FIFO 4", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    cfg -> tmux [xlabel="JEDEC timings  \n(aclk cycles)  "];
+    tmux -> geom [xlabel="bl_i, gear_i, phases,  \ndual_issue_en_i  \n(pass by the mux)  "];
+    tmux -> sched [style=dashed, color="#777777", constraint=false, xlabel="w_t_rcd .. w_t_rfc,  \nw_t_ccd_eff  "];
+    geom -> sched [style=dashed, color="#777777", xlabel="n_subcmd, strides,  \ndual_en, phases  "];
+    sched -> pack [penwidth=1.8, xlabel="w_cmd_op / rank / bank / row / col / ap,  \nw_cmd2_act / pre / bank / row  "];
+    pack -> dfi [penwidth=1.8, xlabel="w_cmd_v / w_cmd_rdy,  \nw_cmd_data  "];
+    taps [label="Event taps (comb)\nw_ev_*, w_pick_evt (scheduler pick),\nw_age_evt (store pool age, queue depth)", shape=box, group=P];
+    perf [label="Performance counters\nmc_perf_counters - g_perf.u_perf\nmc_age_perf_counters - g_perf.u_age_perf\nbuilt (GABBRO_PERF_CNT 1), snapshot on PERF_CTRL", shape=box, peripheries=2, fillcolor="#D6E4F0", group=P];
+    mon  [label="Ocelus plane\nmc_ocelus_plane - u_ocelus_plane\nHAS_MON 0: monitors and writer pruned,\noutputs idle", shape=box, style="filled,dashed", fillcolor="white", group=M];
+    taps -> perf [xlabel="events, 1 cycle each  "];
+    taps -> mon [style=dashed, color="#777777", xlabel="same taps +  \ns_axi_* / DFI ports  "];
+    store [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo - g_fifo_store.u_fifo_store", shape=cylinder, fillcolor="#E8DFF5", group=Q];
+    infl [label="In-flight counters\nr_rd_infl: + read issue, - last return beat taken\nr_wr_infl: + write commit, - last write beat to DFI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=Q];
+    qd   [label="Quiesce test (comb)\nw_quiesce_done = no bank row open &\nr_rd_infl == 0 & r_wr_infl == 0", shape=box, group=Q];
+    init [label="DDR3 init sequencer\nmc_xddr3_init_sequencer - u_init\nRESTART_QUIESCE 1", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=Q];
+    odt  [label="Static ODT stage\ng_odt_reg: 1 register on dfi_clk\nw_odt_on = odt_static_i & init_done", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+    wdly [label="Write-data offset stage\nr_wrdata_dly, r_wrmask_dly [3]\ntap t_phy_wrdata_i: 0 = no register, 1..3 cycles", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    bar [label="gabbro_core outputs: DFI pins to the PHY (left), perf_stat_o / perf_age_stat_o / mon_* status to the CSR block (right)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    { rank=same; cfg; store; }
+    { rank=same; tmux; infl; taps; }
+    { rank=same; geom; qd; perf; mon; }
+    { rank=same; sched; init; }
+    { rank=same; wdly; odt; }
+    cfg -> store [style=invis];
+    geom -> qd -> perf -> mon [style=invis];
+    wdly -> odt [style=invis];
+    store -> infl [xlabel="w_rd_issue_v, w_wr_commit_v & rdy (count up);  \nw_ret_* last, w_cm_* last (count down)  "];
+    infl -> qd [xlabel="r_rd_infl, r_wr_infl  \n+ w_bank_row_active  "];
+    qd -> init [xlabel="w_quiesce_done  \n(gates the re-init after  \ninit_restart_i)  "];
+    dfi -> wdly [xlabel="plane dfi_wrdata, dfi_wrdata_mask  \n(all other DFI pins pass straight)  "];
+    wdly -> bar [penwidth=1.8, xlabel="dfi_wrdata_o, dfi_wrdata_mask_o;  \ndfi_wrdata_cs_n_o = dfi_rddata_cs_n_o = 0  "];
+    odt -> bar [xlabel="dfi_odt_o =  \nplane ODT | w_odt_on  "];
+    perf -> bar [style=dashed, color="#777777", xlabel="perf_stat_o,  \nperf_age_stat_o  "];
+    mon -> bar [style=dashed, color="#777777", xlabel="mon_stat_o, mon_irq_o,  \nm_axil_mon_* (idle)  "];
+}

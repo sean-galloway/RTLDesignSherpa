@@ -1,0 +1,84 @@
+// pumice: mc_perf_counters (g_perf.u_perf), part 2 of 2: the row-outcome
+// pipeline (row_hit / row_empty / row_conflict), ROW_CLASS_EN 1.
+// pumice ONLY: HEAD_LAG 0. The record store's (mc_store_cam) head records are exact, so the
+// record of a bank is always rd_head_i; rd_head2_i is connected and never
+// selected, and r_rdcol_q is still built (stage 0) but nothing reads it.
+// Assumes PUMICE_PERF_CNT 1, NUM_BANKS 8, NUM_ENTRIES 16 (16 read slots,
+// SLOTW 4), CNT_W 32. ROW_WIDTH (13 on the board chain, 14 by default) is the
+// width of the two row compares in stage 1; the figure names the compare.
+// Classes:
+//   pick_i, records, issue, slot rows, snap_i, perf_stat_o (bar) -> Interface.
+//   pick decode, stage-1 match, stage-2 classify: always_comb -> Combinational.
+//   stage-0 and stage-1 registers (reload every cycle, no enable), r_done
+//   (16 flag bits), r_snap_q / r_snap_q2, live counters, shadows -> Registered.
+//   No FSM, no FIFO, no pick.
+// Layout copied from shared_mas/assets/graphviz/perf_counters_row_outcome.dot.
+digraph pumice_perf_row_outcome {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice mc_perf_counters, part 2: row outcome of each read, classified at the pick in three register stages (8 banks, 16 read slots; clock aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs ------------------------------------------------------------
+    in_rec  [label="Read head records (flopped in the record store)\nrd_head_i x8 (mc_head_rec_t): vld, hit, slot are read\n(rd_head2_i x8 is connected and never selected)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    in_pick [label="Pick event pick_i (comb, off the pick core)\nmain lane: vld, op, ap, bank, row\nrow lane: act2, pre2, bank2, row2", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    in_iss  [label="Read issue and open banks (comb)\nrd_issue_i + rd_issue_slot_i,\nbank_open_i (8 bits)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; in_rec; in_pick; in_iss; in_row; }
+    in_iss -> in_row [style=invis];
+    in_rec -> in_pick [style=invis];
+    in_pick -> in_iss [style=invis];
+
+    // ---- before stage 0 -------------------------------------------------------
+    sel [label="Pick decode\npick classes: read column, ACT, PRE, PREA, WRA (WRA, or WR with AP)\nper bank: the record = the head record, every cycle (HEAD_LAG 0)", shape=box, group=C];
+
+    s0 [label="Stage 0 register: r0_*\npick classes, bank, bank2, row, row2; per bank: vld, hit, slot;\nopen-bank image; read issue + slot\nStreaming: yes (no enable, reloads every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    in_row [label="Read slot rows (flopped in the record store)\nrd_slot_row_i: 16 slots,\none row address each", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+
+    m1 [label="Stage 1 match, per bank x8\nPRE for the head = head valid AND NOT hit AND bank open AND\n(PREA, or PRE / WRA on this bank, or row-lane PRE on this bank)\nACT for the head = head valid AND (ACT or row-lane ACT on this bank)\nAND the ACT's row == the head slot's row", shape=box, group=C];
+
+    s1 [label="Stage 1 register: r_s1_*\nper bank: PRE for the head, ACT for the head, the head's slot;\nread issue + slot\nStreaming: yes (no enable, reloads every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    in_snap [label="snap_i (flopped)\nPERF_CTRL.snap,\na one-cycle pulse", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    { rank=same; s1; in_snap; }
+
+    cls [label="Stage 2 classify, once per read\nhit = read issue AND NOT r_done[its slot]\nconflict[bank] = PRE for the head AND NOT r_done[head slot]\nempty[bank] = ACT for the head AND no PRE AND NOT r_done[head slot]\nconflicts and empties summed over the 8 banks", shape=box, group=C];
+
+    snapd [label="Snap delay\nr_snap_q, r_snap_q2\n(2 flops)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=S];
+    done [label="Classified flags r_done\none bit per read slot (16)\nset: empty or conflict for that slot\ncleared: that slot's read column", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; cls; snapd; }
+
+    live [label="Live row counters\nr_hit, r_empty, r_conflict\n32-bit, saturating at all ones\nrestart on r_snap_q2", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; live; done; }
+
+    shadow [label="Shadow registers: load on r_snap_q2, hold otherwise\nrow_hit_o, row_empty_o, row_conflict_o", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="perf_stat_o to the PERF_ROW_HIT / PERF_ROW_EMPTY / PERF_ROW_CONFLICT registers (flopped; valid 2 cycles after the other shadows)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12, group=C];
+
+    // ---- the pipeline, top-down --------------------------------------------------
+    in_pick -> sel [penwidth=1.8, xlabel="   fired command   \n   + row lane   "];
+    in_rec  -> sel [xlabel="   head records   "];
+    in_iss  -> s0  [xlabel="   read issue, slot,   \n   open banks   "];
+    sel -> s0 [penwidth=1.8, xlabel="   pick classes,   \n   one record per bank   "];
+    s0 -> m1 [penwidth=1.8, xlabel="   stage 0   "];
+    in_row -> m1 [xlabel="row of the head's slot\n "];
+    m1 -> s1 [penwidth=1.8, xlabel="   8 PRE flags,   \n   8 ACT flags   "];
+    s1 -> cls [penwidth=1.8, xlabel="   stage 1   "];
+    cls -> live [penwidth=1.8, xlabel="   +1 hit, +0 to 8 empty,   \n   +0 to 8 conflict   "];
+    cls -> done [dir=both, xlabel="   read r_done[slot];   \n   set / clear   "];
+    live -> shadow [penwidth=1.8, xlabel="   3 live counts   "];
+    shadow -> bar [penwidth=1.8, xlabel="   3 shadows   "];
+
+    // ---- snap sideband -------------------------------------------------------------
+    in_snap -> snapd [style=dashed, color="#777777", xlabel="   snap   "];
+    snapd -> live [style=dashed, color="#777777", headlabel="r_snap_q2: restart", labeldistance=11, labelangle=-8, labelfontsize=10, labelfontname="Helvetica"];
+    snapd -> shadow [style=dashed, color="#777777", xlabel="r_snap_q2: load      \n "];
+
+    // column order: snap column left of the pipeline, r_done right
+    in_snap -> s1 [style=invis];
+    snapd -> cls [style=invis];
+    live -> done [style=invis];
+}

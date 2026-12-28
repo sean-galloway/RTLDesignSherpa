@@ -272,24 +272,43 @@ async def cocotb_test_scoria_core(dut):
     assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails)
 
 
-# (test_type, pick core). SCHED_CORE: 1 = MC_SCHED_BANK_PICK (scoria's
-# default since TASK-013, on the head-record CAM store: exact per-bank records,
-# the oldest-row-hit record, the counts), 0 = MC_SCHED_FRFCFS (selectable, as
-# pumice). mc_common_pkg is the authority for the encoding.
+# (test_type, pick core). SCHED_CORE: 1 = MC_SCHED_BANK_PICK (scoria's only
+# core since MC-060, on the record CAM store: exact per-bank records, the
+# oldest-row-hit record, the counts, the record lock), 0 = MC_SCHED_FRFCFS
+# (not buildable any more; its cells are skipped). mc_common_pkg is the
+# authority for the encoding.
 _FR, _BP = "frfcfs", "bankpick"
 _SCHED_CORE = {_FR: 0, _BP: 1}
-_GATE = [("init_then_write_read_roundtrip", _FR),
+_GATE = [("init_then_write_read_roundtrip", _BP),
+         ("write_lands_where_the_dram_thinks_it_lives", _BP),
+         ("traffic", _BP),
+         ("init_then_write_read_roundtrip", _FR),
          ("write_lands_where_the_dram_thinks_it_lives", _FR),
-         ("traffic", _FR),
-         ("traffic", _BP)]
-_FUNC = _GATE + [("read_returns_preloaded_data", _FR),
+         ("traffic", _FR)]
+_FUNC = _GATE + [("read_returns_preloaded_data", _BP),
+                 ("several_banks_round_trip", _BP),
+                 ("traffic_dual_issue", _BP),
+                 ("refresh_under_traffic", _BP),
+                 ("read_returns_preloaded_data", _FR),
                  ("several_banks_round_trip", _FR),
                  ("traffic_dual_issue", _FR),
-                 ("refresh_under_traffic", _FR),
-                 ("refresh_under_traffic", _BP)]
+                 ("refresh_under_traffic", _FR)]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
-_PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
+# MC-060: scoria_core is on the single axi4-plane + the record CAM store, whose
+# only pick core is BANK_PICK (SCHED_CORE = 0 is an elaboration $error). The
+# FR-FCFS cells are kept as skipped entries; every test type runs on BANK_PICK.
+_FR_SKIP = pytest.mark.skip(
+    reason="SCHED_CORE = FR-FCFS (mc_cmd_arb_frfcfs) cannot be built: scoria_core "
+           "is on the record CAM store (MC-060), BANK_PICK only")
+
+
+def _cells(cells):
+    return [pytest.param(t, c, marks=_FR_SKIP) if c == _FR else pytest.param(t, c)
+            for t, c in cells]
+
+
+_PARAMS = _cells({"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC))
 
 
 @pytest.mark.parametrize("test_type, core", _PARAMS)

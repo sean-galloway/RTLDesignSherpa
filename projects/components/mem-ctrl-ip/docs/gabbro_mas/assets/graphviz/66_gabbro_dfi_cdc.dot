@@ -1,0 +1,72 @@
+// gabbro only: u_dfi_plane.u_cdc (mc_dfi_cdc), the boundary between the
+// controller side and the PHY side of the command and data streams.
+// This .dot is the source of the figure.
+// Drawn for the Genesys2 BOARD build: DFI_CDC_EN 0 (gabbro_char_macro.sv:681),
+// dfi_clk = mc_clk and dfi_rstn = mc_rst_n (gabbro_char_macro.sv:691-692), so
+// mc_dfi_cdc builds its g_sync branch (mc_dfi_cdc.sv:312-408): four
+// gaxi_fifo_sync clocked on ctl_clk, no pointer synchronizers, no init token
+// FIFOs. The gabbro_core / gabbro_top_geared default (DFI_CDC_EN 1,
+// gabbro_core.sv:93: the g_async branch, six gaxi_fifo_async) is in the note.
+// Values checked in the working tree:
+//   command FIFO CMD_DEPTH 4 x 57 bits (gabbro_core.sv:130, 1412-1413);
+//   write-data FIFO WD_DEPTH 16 x 289 bits (gabbro_core.sv:132, 1409-1411);
+//   staged-token FIFO WD_DEPTH 16 x 1 bit, pushed in the cycle the last word
+//     is accepted (mc_dfi_cdc.sv:346-380; no r_wtok_push flop in this branch);
+//   read FIFO RD_DEPTH 4 x 259 bits (gabbro_core.sv:134, 1407-1408);
+//   gaxi_fifo_sync REGISTERED 0 (its default): mux read, rd_data not flopped;
+//   CMD_FALLTHRU 1 (gabbro_pkg.sv:88): mc_dfi_cdc.sv:339-344;
+//   init levels: two sticky flops, mc_dfi_cdc.sv:397-405. On the board the
+//   harness ties dfi_init_complete high and leaves dfi_init_start open
+//   (gabbro_char_harness.sv:592-594).
+// Classes:
+//   every gaxi_fifo_sync: Storage.
+//   head select (w_cft, pcmd_valid_o, pcmd_data_o): assigns -> Combinational.
+//   pinit_start_o, init_complete_o: sticky flops -> Registered.
+digraph gabbro_dfi_cdc {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.25, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro DFI crossing u_cdc (mc_dfi_cdc), Genesys2 board build (DFI_CDC_EN 0, one clock mc_clk): four synchronous FIFOs, the command fall-through and two sticky init flops</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd  [label="Write data in\n(flopped)\nfrom the store", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    p_cmd [label="DDR command in\n(flopped)\nfrom the scheduler", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_is  [label="init_start\n(flopped)\nfrom u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    p_ic  [label="init_complete\n(flopped)\nto u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    p_rd  [label="Read data out\n(FIFO mux read)\nto the return ring", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=F];
+    { rank=same; p_wd; p_cmd; p_is; p_ic; p_rd; }
+    p_wd -> p_cmd -> p_is -> p_ic -> p_rd [style=invis];
+
+    wdf   [label="Write-data FIFO\ngaxi_fifo_sync - u_wd_fifo\n16 x 289 bits\n{last, strb 32, data 256}\naccepts only when the\ntoken FIFO can too", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    tok   [label="Staged-burst token FIFO\ngaxi_fifo_sync - u_wtok_fifo\n16 x 1 bit; pushed in the\ncycle a burst's last word\nis accepted", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    cmdf  [label="Command FIFO\ngaxi_fifo_sync - u_cmd_fifo\n4 x 57 bits\nmain command 35\n+ row lane 22", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    isff  [label="Start flop\npinit_start_o: sets when\ninit_start is high,\nclears only at reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+    icf   [label="Complete flop\ninit_complete_o: sets when\ndfi_init_complete is high,\nclears only at reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=E];
+    rdf   [label="Read-return FIFO\ngaxi_fifo_sync - u_rd_fifo\n4 x 259 bits\n{last, resp, data 256}\nmust never fill: the PHY\ncannot be held off", shape=cylinder, fillcolor="#E8DFF5", group=F];
+    { rank=same; wdf; tok; cmdf; isff; icf; rdf; }
+    wdf -> tok -> cmdf -> isff -> icf -> rdf [style=invis];
+
+    sel   [label="Head select (no flop)\nFIFO not empty: its head\nFIFO empty (CMD_FALLTHRU 1): the offered command;\ntaken by u_cmd in that cycle, it is never written", shape=box, group=C];
+    dflt  [label="gabbro_core default: DFI_CDC_EN 1, aclk and dfi_clk apart\l  every FIFO is gaxi_fifo_async (Gray pointers, 2-flop crossing):\l    command 32, write data 16, token 32, read 32\l  the token is pushed one aclk cycle after the last word\l  no fall-through: a command always passes the FIFO\l  init_start and dfi_init_complete each cross as a\l    1-bit token FIFO (depth 4) pushed on the rising edge\l", shape=note];
+    { rank=same; sel; dflt; }
+    sel -> dflt [style=invis];
+
+    bar [label="PHY side (dfi_clk = mc_clk): write serializer u_wr  |  command path u_cmd (issue gate, formatters)  |  PHY pins dfi_init_start / dfi_init_complete  |  read aligner u_rd",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=21, height=0.5, fontsize=12];
+
+    p_wd  -> wdf  [xlabel="DFI word\n+ strb + last"];
+    wdf   -> bar  [xlabel="write data\nto u_wr\n(mux read)"];
+    p_wd  -> tok  [style=dashed, color="#777777", xlabel="last word\naccepted"];
+    tok   -> bar  [style=dashed, color="#777777", xlabel="burst staged\n(popped by the\nwrite accept)"];
+    p_cmd -> cmdf [penwidth=1.8, xlabel="DDR Command\n+ row lane"];
+    cmdf  -> sel  [penwidth=1.8, xlabel="head,\nnot empty"];
+    p_cmd -> sel  [xlabel="offered\ncommand\n(comb)"];
+    sel   -> bar  [penwidth=1.8, xlabel="command word\nto u_cmd"];
+    p_is  -> isff [style=dashed, color="#777777", xlabel="level"];
+    isff  -> bar  [style=dashed, color="#777777", xlabel="dfi_init_start\n(sticky; open\non the board)"];
+    p_ic  -> icf  [dir=back, style=dashed, color="#777777", xlabel="init_complete\n(sticky)"];
+    icf   -> bar  [dir=back, style=dashed, color="#777777", xlabel="dfi_init_complete\n(tied high on\nthe board)"];
+    p_rd  -> rdf  [dir=back, color="#1A7A1A", xlabel="read data\n+ resp + last"];
+    rdf   -> bar  [dir=back, color="#1A7A1A", xlabel="captured word\nfrom u_rd\n(comb from the pins)"];
+}

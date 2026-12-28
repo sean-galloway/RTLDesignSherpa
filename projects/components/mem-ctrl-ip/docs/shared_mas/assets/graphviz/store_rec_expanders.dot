@@ -1,0 +1,47 @@
+// Per-bank FIFO storage-plane (mc_store_bank_fifo): the two record expanders
+// in front of the core mc_bank_fifo_store (u_store). ONE figure for granite
+// and gabbro (shared plane = shared figure, the Micro Architect, 2026-12-27).
+// This .dot is the source.
+// Classes:
+//   r_w_* / r_r_* (one held record per direction): flops -> Registered.
+//   u_store (queues, slot tables, write-beat RAM, B release queue): entries -> Storage.
+//   records and W beats from the axi4-plane: combinational out of its intakes
+//   and padder -> Interface (comb). Ring ready / ticket: flops -> Interface (flopped).
+digraph store_rec_expanders {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.7, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>Per-bank FIFO storage-plane mc_store_bank_fifo: one record in, one queue entry per DRAM burst out, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    bout  [label="B to the axi4-plane\nwr_done_valid, wr_done_id\none per AW, AW order\n(flops: B release queue)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    wd    [label="W beats from the axi4-plane (comb)\nwd_valid, wd_data, wd_strb, wd_last\nwhole DRAM bursts, already padded", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    awrec [label="Write record from the axi4-plane (comb)\naw_rec_valid / ready, mc_rec_wr_t\none page chunk of an AW:\nbank, row, col, id, qos, left, last", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    arrec [label="Read record from the axi4-plane (comb)\nar_rec_valid / ready, mc_rec_rd_t\none page chunk of an AR: bank, row,\ncol, id, qos, left, skip, keep, rlast", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    ring  [label="Read return ring in the axi4-plane\nrd_alloc_ready, rd_alloc_ticket (flops)\none ticket per DRAM burst, AR order", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    { rank=same; bout; wd; awrec; arrec; ring; fire; }
+    bout -> wd [style=invis]; wd -> awrec [style=invis]; awrec -> arrec [style=invis]; arrec -> ring [style=invis]; ring -> fire [style=invis];
+
+    wexp  [label="Write record expander (r_w_*)\nholds one record; pushes one DRAM burst per cycle\nafter each push: col + COL_STRIDE, left - 1\naw_push_last = record's last AND left = 1\ntakes the next record the cycle the last burst leaves", peripheries=2, fillcolor="#D6E4F0", group=A];
+    rexp  [label="Read record expander (r_r_*)\nholds one record; pushes one DRAM burst per cycle\nafter each push: col + COL_STRIDE, left - 1\nwindow per burst: skip on the first, keep on the last,\nlast = record's rlast AND left = 1", peripheries=2, fillcolor="#D6E4F0", group=R];
+    fire  [label="Scheduler fire (comb)\nwrite commit: valid, slot\nread issue: valid, slot", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=F];
+    { rank=same; wexp; rexp; }
+
+    core  [label="\nPer-bank FIFO store core\nmc_bank_fifo_store - u_store\none queue entry per DRAM burst, in the queue of its bank\nthe age is per burst, held in and output by the FIFO (gaxi_age_fifo_sync)\nslot tables, write-beat RAM, drain, B release queue, head-record registers\n(the other figures of this chapter)", shape=cylinder, fillcolor="#E8DFF5", width=11];
+
+    bar   [label="Storage-plane edge: head records and slot row / col to the scheduler plane (flopped) | write data to the DFI plane (flopped) | issued ticket rd_iss_valid, rd_iss_ticket to the return ring (comb)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=11];
+
+    awrec -> wexp [penwidth=1.8, xlabel="one write record   "];
+    arrec -> rexp [penwidth=1.8, xlabel="one read record   "];
+    wexp  -> core [penwidth=1.8, xlabel="aw_push, one per DRAM burst:   \nbank, row, col, id, qos, last   "];
+    rexp  -> core [penwidth=1.8, xlabel="   ar_push, one per DRAM burst:\n   bank, row, col, id, qos"];
+    wd    -> core [xlabel="W beats,   \nAW order   "];
+    rexp  -> ring [style=dashed, color="#777777", constraint=false, xlabel="ticket request,\none per burst:\nrd_alloc_valid,\nid, skip,\nkeep, last   "];
+    ring  -> core [style=dashed, color="#777777", xlabel="   rd_alloc_ready,\n   ticket (kept in\n   the read slot)"];
+    core  -> rexp [style=dashed, color="#777777", constraint=false, xlabel="   rd_cam_ins_ready:\n   the store can\n   take the burst"];
+    fire  -> core [xlabel="   WR commit /\n   RD issue\n   (one burst)"];
+    core  -> bout [color="#1A7A1A", constraint=false, xlabel="B id   "];
+    core  -> bar  [penwidth=1.8, xlabel="   head records, write data, issued ticket"];
+}

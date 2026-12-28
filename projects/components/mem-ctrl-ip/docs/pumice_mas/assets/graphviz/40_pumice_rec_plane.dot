@@ -1,0 +1,69 @@
+// mc_axi4_rec_plane as pumice builds it (pumice MAS, ch04 "mc_axi4_rec_plane as pumice builds it").
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controller: pumice only (the record plane; granite and gabbro build mc_axi4_plane).
+// Build drawn: the Nexys A7 board SKU (ddr2_char_top, build-perf). DW 64, AXI_BEATS_PER_BURST 1, COL_STRIDE 4,
+// NUM_ENTRIES 16, N_SRAM_SLOTS 16, RD_RET_DEPTH 64, REC_MAX_BURSTS 255, AGG_DEPTH 0 (g_noagg: wires),
+// RD_ISS_PIPE 0, ISS_FROM_BANK 1, HR_ISS_OH 1.
+// Classes from the RTL (mc_axi4_rec_plane.sv and children):
+//   host ports -> Interface (flopped: the intakes open with gaxi_skid_buffers).
+//   mc_rec_wr_intake, mc_rec_rd_intake: skids on every host channel, a remainder latch; the record itself is a
+//     combinational decode of the skid head -> Registered, with the comb output named on the edge.
+//   r_aw_rec / r_aw_rec1, r_ar_rec (the plane's own record registers) -> Registered.
+//   mc_rec_wr_cam, mc_rec_rd_cam -> Storage. mc_bank_head_records x2 -> Registered (head records are flops).
+//   mc_rec_rd_return: three gaxi_fifo_sync -> Storage.
+//   mc_agg_wr / mc_agg_rd: not built (AGG_DEPTH 0), not drawn; named in the note.
+digraph pumice_rec_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.7, ranksep=1.1, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_rec_plane on the pumice board SKU (Nexys A7, ddr2_char_top; u_rec_plane):<BR/>DW 64, 16 records per direction, return FIFO 64 bursts, aggregation CAM not built</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    note [label="Not built on the board (AGG_DEPTH 0):\lmc_agg_wr - g_agg.u_agg_wr,\lmc_agg_rd - g_agg.u_agg_rd;\lthe host edge is wires (g_noagg).\lpumice_core defaults (not the board):\lDW 128, 4 AXI beats per DRAM burst,\lCOL_STRIDE 8, return FIFO 32 bursts\l", shape=note, group=WH];
+    hw  [label="Host write channels\ns_axi_aw*, s_axi_w*; s_axi_b* back\n(flopped at the intake skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    har [label="Host AR channel\ns_axi_ar*\n(flopped at the AR skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    hr  [label="Host R channel\ns_axi_r*\n(flopped: R skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    { rank=same; note; hw; har; hr; }
+    note -> hw -> har -> hr [style=invis];
+
+    wi [label="Write intake\nmc_rec_wr_intake - u_wr_intake\nAW skid 2, W skid 4, B skid 2,\npage split, address map, W-info FIFO 4", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    ri [label="Read intake\nmc_rec_rd_intake - u_rd_intake\nAR skid 2, R skid 4,\npage split, address map", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; wi; ri; }
+
+    wreg [label="Write record register\nr_aw_rec, r_aw_rec1\n(2 deep, plane flops)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=WH];
+    rreg [label="Read record register\nr_ar_rec\n(1 deep, plane flops)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    ret [label="Read return FIFO\nmc_rec_rd_return - u_rd_ret\n64 burst entries, 64-beat block RAM,\n4-deep skid", shape=cylinder, fillcolor="#E8DFF5", group=G];
+    { rank=same; wreg; rreg; ret; }
+
+    wcam [label="Write record store\nmc_rec_wr_cam - u_wr_cam\n16 records, 16 data slots,\nB release queue (chapter 7)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    rcam [label="Read record store\nmc_rec_rd_cam - u_rd_cam\n16 records, same-id\nissue gate (chapter 7)", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; wcam; rcam; }
+
+    wh  [label="Write head records\nmc_bank_head_records - u_wr_heads\n(chapter 7)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=WH];
+    rh  [label="Read head records\nmc_bank_head_records - u_rd_heads\n(chapter 7)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=RH];
+    p5w [shape=point, style=invis, width=0.01, label="", group=W];
+    p5r [shape=point, style=invis, width=0.01, label="", group=R];
+    { rank=same; wh; p5w; rh; p5r; }
+    wh -> p5w -> rh -> p5r [style=invis];
+
+    bar [label="Plane boundary: to the scheduler plane (per-slot vectors, head records, commit and issue) and to / from the DFI plane (write data drain, read return)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=21, height=0.5, fontsize=12];
+
+    hw -> wi [dir=both, xlabel="   whole AW, W beats   \n   (g_noagg: wires)   \n   B back   "];
+    har -> ri [xlabel="   whole AR   \n   (g_noagg: wires)   "];
+    wi -> wreg [xlabel="   write record   \n   (comb from the   \n   AW skid head)   "];
+    ri -> rreg [xlabel="   read record (comb from   \n   the AR skid head)   "];
+    wreg -> wcam [headlabel="   ins record   \n   (flopped)   ", labeldistance=7, labelangle=14];
+    rreg -> rcam [xlabel="   ins record   \n   (flopped)   "];
+    wi -> wcam [dir=both, minlen=2, xlabel="   W beats   \n   {data, strb} down;   \n   per-AW done   \n   {id} back   "];
+    wcam -> wh [xlabel="   per-slot fields,   \n   insert / pop /   \n   step events   "];
+    rcam -> rh [xlabel="   per-slot fields, events,   \n   same-id gate hints   "];
+    wcam -> bar [dir=both, minlen=3, xlabel="   down: write per-slot vectors,   \n   write data drain to DFI   \n   back: commit {slot}   "];
+    rcam -> bar [dir=both, minlen=3, xlabel="   down: read per-slot vectors   \n   back: issue {slot}   "];
+    wh -> bar [dir=both, minlen=2, xlabel="   down: wr head, head2,   \n   lookup, bank counts   \n   back: row image,   \n   streak block, winner bank   "];
+    rh -> bar [dir=both, minlen=2, xlabel="   down: rd head, head2,   \n   lookup, bank counts   \n   back: row image,   \n   streak block, winner bank   "];
+    ret -> rcam [dir=both, style=dashed, color="#777777", xlabel=" \n        at issue:        \n        {id, skip, keep, last}        \n        back: entry free        \n        (issue ready)        "];
+    ret -> bar [dir=back, color="#1A7A1A", minlen=4, xlabel="   DFI read return   \n   {data, resp, last}   \n   (issue order)   "];
+    ri -> ret [dir=back, color="#1A7A1A", xlabel="     framed R beats     \n     {id, data,     \n     resp, last}     "];
+    hr -> ri [dir=back, color="#1A7A1A", xlabel="R beats\n(through the R skid)\n \n "];
+}

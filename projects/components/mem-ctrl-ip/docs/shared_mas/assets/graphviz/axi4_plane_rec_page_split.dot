@@ -1,0 +1,30 @@
+// mc_rec_page_split + mc_addr_mapper inside each intake of mc_axi4_plane (u_split and g_map.u_addr_mapper, one
+// pair in u_wr_intake and one in u_rd_intake). ONE figure for every book that includes the shared axi4-plane
+// chapter. Derived from pumice_mas/assets/graphviz/45_pumice_rec_page_split.dot, made controller-neutral, and
+// corrected: left_o is the number of DRAM bursts in the record, not that number minus 1
+// (mc_rec_page_split.sv:163). This .dot is the source.
+// Classes from the RTL: both modules are purely combinational -> Combinational. Inputs / outputs -> Interface
+// (comb). The ADDR_MAP CSR fields -> Interface (flopped in the CSR block), drawn as sideband.
+digraph axi4_plane_rec_page_split {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>Page split and address map inside each intake: one record per page chunk,<BR/>at most MAX_BURSTS DRAM bursts in a record (all combinational)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    in [label="Current chunk from the intake (comb)\naddr_i (beat aligned), rem_i (AXI beats left, 1..256)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    cfg [label="ADDR_MAP CSR (flopped)\nbank_lsb_i, hash_en_i, hash_seed_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; in; cfg; }
+    lim [label="Beats to the chunk end (comb)\nchunk = 2^min(bank_lsb, COL_WIDTH) device words:\nthe span where bank and row are constant", group=A];
+    cap [label="Take and burst align (comb)\nbeats taken = min(beats left, beats to the chunk end,\nbeats to the end of burst MAX_BURSTS) - g_cap;\nburst_addr_o = addr_i aligned down to its DRAM burst", group=A];
+    map [label="Address map (comb)\nmc_addr_mapper - g_map.u_addr_mapper\nstrip the byte offset; column below bank_lsb,\nbank bits at bank_lsb, row bits above; bank hash", group=C];
+    { rank=same; cap; map; }
+    bar [label="To the intake (comb): the record's fields and the remainder latch's next state", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+    in -> lim [xlabel="   address,   \n   beats left   "];
+    lim -> cap [xlabel="   beats to the   \n   chunk end   "];
+    cap -> bar [penwidth=1.8, xlabel="   left_o (DRAM bursts in the record), skip_o, keep_o,   \n   beats_o (AXI beats taken), last_o   "];
+    cfg -> lim [style=dashed, color="#777777", constraint=false, xlabel="   bank_lsb   \n   (chunk size)   \n "];
+    cfg -> map [style=dashed, color="#777777", xlabel="              bank_lsb,   \n              hash en,   \n              hash seed   "];
+    cap -> map [constraint=false, xlabel=" \n   burst-aligned   \n   address of the   \n   record's first burst   "];
+    map -> bar [minlen=2, xlabel="   bank, row, col   \n   (rank decoded, not   \n   in the record)   "];
+}

@@ -1,0 +1,71 @@
+// gabbro only (granite has no DDR3 training plane): u_train_plane
+// (mc_xddr3_training_plane) = u_zq (mc_xddr3_zq_ctrl) + u_wrlvl
+// (mc_xddr3_wrlvl_ifc) + u_shell (mc_training_shell), as gabbro_core builds it.
+// Build drawn: the Genesys2 board build (gabbro_char_top / gabbro_char_macro: DFI_CDC_EN 0,
+// aclk = dfi_clk = the one controller clock, gabbro_char_macro.sv:666-693). This .dot is the source.
+// Board vs core default: the plane is the same. The write-leveling synchronizers in the DFI
+// plane (3-flop levels, pulse synchronizer) are built unconditionally (mc_dfi_3p1_plane.sv:
+// 441-505), so on the board they run with both sides on the one clock.
+// Values checked in the working tree: NUM_CS 1 (= NUM_RANKS, gabbro_core.sv:62,
+// gabbro_pkg.sv:31), CSW 1; MEMTYPE DDR3; u_zq.demand_i tied 0
+// (mc_xddr3_training_plane.sv: so ZQ_DEFER is never entered and zq_overdue
+// never sets); u_shell NUM_SLOTS 2 with slot 1 tied to OP_NOP / no request,
+// its trn_cmd_* outputs open and its three CDC cells (sync_pulse x2,
+// cdc_synchronizer) tied off with dfi_clk = mc_clk; the ZQ request leaves the
+// plane straight from u_zq (zq_req_o = w_zq_req).
+// Classes:
+//   u_zq: r_state ZQ_IDLE / ZQ_REQ / ZQ_HOLD (/ ZQ_DEFER) -> FSM; zq_req_o is a flop of the state.
+//   u_wrlvl: r_state WL_OFF .. WL_TIMEOUT -> FSM; its pin and result outputs are flops -> Registered.
+//   run gate, slot grant, CS one-hot: assigns -> Combinational.
+//   u_shell CDC cells: built, tied off -> Optional (dashed) Registered.
+digraph gabbro_training_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.4, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro training plane u_train_plane (mc_xddr3_training_plane) on the Genesys2 board build (one clock): ZQCS scheduling left, write leveling right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr_zq [label="CSR ZQ controls (flopped)\nzq_en, zq_interval (32 bits),\nt_zqcs; init_done from u_init", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr_wl [label="CSR leveling controls (flopped)\nwrlvl_strobe (one pulse per DQS edge),\nwrlvl_cs_sel, t_wldqsen, t_wlmrd,\nt_wlmrd_max, t_wlo", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mr1    [label="From u_mode_reg (flopped)\nwrlvl_en = shadow MR1[7]", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr_zq; csr_wl; mr1; }
+    csr_zq -> csr_wl [style=invis];
+    csr_wl -> mr1 [style=invis];
+
+    // ---- left column: ZQ ---------------------------------------------------
+    run  [label="Run gate\nzq_en AND init_done AND DDR3\n(and zq_interval not 0)", shape=box, group=Z];
+    zq   [label="ZQCS controller\nmc_xddr3_zq_ctrl - u_zq\nIDLE: r_interval (32 bits) counts down\nREQ: zq_req_o high until the grant\nHOLD: r_hold counts t_zqcs, then reload\n(DEFER never entered: demand_i tied 0)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=Z];
+    gnt  [label="Slot grant\nmc_training_shell - u_shell\nslot 0 = ZQ; slot 1 tied off\ngrant = request AND scheduler grant", shape=box, group=Z];
+    shcd [label="u_shell calibration CDC cells\nsync_pulse x2, cdc_synchronizer\nbuilt, both clocks = aclk,\ninputs tied 0, outputs open", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- right column: write leveling --------------------------------------
+    wl   [label="Write-leveling sequencer\nmc_xddr3_wrlvl_ifc - u_wrlvl\nOFF - DQSEN (t_wldqsen) - MRD (t_wlmrd) - READY\nREADY + strobe: WAIT_WLO (t_wlo), sample, back to READY\nREADY for t_wlmrd_max with no strobe: TIMEOUT\nwrlvl_en low: OFF from any state", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=W];
+    wlo  [label="Pin flops (u_wrlvl)\nrequest and mode per CS (active low,\none-hot from wrlvl_cs_sel, 1 CS)\nstrobe = READY AND wrlvl_strobe", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    res  [label="Result capture (u_wrlvl)\nr_result = prime DQ at the end of t_wlo\nresult_valid, attempts, flips, timeout,\never_done, state: flopped, to the CSRs", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    { rank=same; run; }
+    note [label="Board build: DFI_CDC_EN 0, aclk = dfi_clk.\lCore default (DFI_CDC_EN 1): the plane is the\lsame; the far side of the leveling\lsynchronizers is then on dfi_clk.\lSub-blocks: u_zq, u_wrlvl and u_shell each\lhave their own figure.\l", shape=note];
+    { rank=same; note; zq; wl; }
+    note -> zq [style=invis];
+    { rank=same; gnt; wlo; res; shcd; }
+    zq -> wl [style=invis];
+    shcd -> gnt [style=invis];
+    gnt -> wlo [style=invis];
+    wlo -> res [style=invis];
+
+    bar [label="Plane edge: scheduler plane ZQ port  |  DFI plane write-leveling synchronizers (built on the board too, both sides on the one clock)  |  status to the CSRs",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+
+    csr_zq -> run [style=dashed, color="#777777", xlabel="zq_en,\ninit_done"];
+    run    -> zq  [xlabel="run\n(low: reload\nthe interval)"];
+    zq     -> bar [penwidth=1.8, xlabel="ZQCS request\n(flopped)"];
+    gnt    -> bar [dir=back, style=dashed, color="#777777", xlabel="ZQ grant\n(comb from\nthe scheduler)"];
+    zq     -> gnt [dir=back, style=dashed, color="#777777", xlabel="grant:\nREQ to HOLD,\nzq_total + 1"];
+    csr_wl -> wl  [xlabel="strobe pulse,\nwindows"];
+    mr1    -> wl  [style=dashed, color="#777777", xlabel="wrlvl_en"];
+    wl     -> wlo [xlabel="state"];
+    wlo    -> bar [xlabel="leveling request, mode,\nDQS strobe pulse\n(flopped)"];
+    res    -> bar [dir=back, color="#1A7A1A", xlabel="prime DQ (synchronized level);\nack per CS arrives too\nbut u_wrlvl does not read it"];
+    wl     -> res [style=dashed, color="#777777", constraint=false, xlabel="sample strobe\n(end of t_wlo)"];
+}

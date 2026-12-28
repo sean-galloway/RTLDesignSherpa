@@ -17,7 +17,7 @@ construction.
 | Lane | For | Next ID |
 |---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | `TASK-010` |
-| [bug/](bug/INDEX.md) | defects with a reproduction | `BUG-002` |
+| [bug/](bug/INDEX.md) | defects with a reproduction | `BUG-003` |
 | [issue/](issue/INDEX.md) | undiagnosed problems | `ISSUE-006` |
 
 ## Open shortlist

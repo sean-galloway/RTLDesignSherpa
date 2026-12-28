@@ -12,7 +12,7 @@
 //          (mc_rec_pkg mc_rec_rd_t, from the record intake), so it never
 //          changes bank or row and issues `left` bursts in column order.
 //
-//          mc_rd_cmd_cam is untouched (kept in mc_storage_plane, which only
+//          mc_rd_cmd_cam is untouched (archived with mc_storage_plane, which only
 //          scoria still builds); this block sits beside it.
 //
 //          Life of a record:
@@ -99,7 +99,7 @@ module mc_rec_rd_cam
     // aggregation CAM's member-boundary mask (a bit per beat of its one
     // burst) and hands it to the return at issue (iss_mlast_o). 0 = not built.
     parameter bit HAS_MLAST = 1'b0,
-    // ISS_REG (memory-controllers MC-048, mc_axi4_rec_plane RD_ISS_PIPE;
+    // ISS_REG (memory-controllers MC-048, mc_store_cam RD_ISS_PIPE;
     // common-ip/docs/mc_record_store.md section 13): one pipeline stage on the
     // issue's way into the same-id counters. r_ahead and r_tot take each issue
     // a cycle late, from registers loaded at the fire (r_dd: an older same-id
@@ -111,7 +111,7 @@ module mc_rec_rd_cam
     // late issue slot. The outputs are those of the unregistered CAM, cycle
     // for cycle. 0 = as before.
     parameter bit ISS_REG   = 1'b0,
-    // TOT_SPLIT (memory-controllers MC-049, mc_axi4_rec_plane HR_INS_TOT;
+    // TOT_SPLIT (memory-controllers MC-049, mc_store_cam HR_INS_TOT;
     // common-ip/docs/mc_record_store.md section 14): a record's same-id total
     // (its bursts ahead plus its own) is r_ahead + r_left, formed from flops
     // per entry, instead of a stored r_tot that the insert loads from the
@@ -589,8 +589,10 @@ module mc_rec_rd_cam
         end else begin
             r_age_ctr <= r_age_ctr + 1'b1;
             for (int i = 0; i < NUM_ENTRIES; i++) begin
+                // sticky while the record lives (cleared at allocation): the
+                // AGE_WIDTH-bit difference wraps after 2**AGE_WIDTH cycles
                 r_age_exceed[i] <= r_valid[i] && (age_thresh_i != 8'd0)
-                                && (w_rel[i] >= AGE_WIDTH'({age_thresh_i, 4'h0}));
+                                && (r_age_exceed[i] || (w_rel[i] >= AGE_WIDTH'({age_thresh_i, 4'h0})));
                 // a power of 2: >= OLD_AGE is any bit at or above log2(OLD_AGE)
                 r_old[i] <= (OLD_AGE != 0) && r_valid[i]
                          && (r_old[i] || ((w_rel[i] >> $clog2(OLD_AGE > 0 ? OLD_AGE : 1)) != '0));

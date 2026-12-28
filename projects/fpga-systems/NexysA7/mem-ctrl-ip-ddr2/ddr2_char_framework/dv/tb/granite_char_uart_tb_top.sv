@@ -61,6 +61,7 @@ module granite_char_uart_tb_top
     // TEST_HEAD2_EN / TEST_DFI_CDC_EN / TEST_FIXED_TIMINGS. Defaults are the board build.
     parameter int NUM_ENTRIES     = 16,  // the FPGA SKU since 2026-11-16 (8 before; MC-015)
     parameter int STORE_BACKEND   = 1,
+    parameter int STORE_QUEUES    = 0,    // mc_bank_fifo_store NUM_QUEUES: 0 = one queue per bank, N = N tag-bound queues per direction
     parameter bit DUAL_ISSUE      = 1'b1,// the pick core's row lane (TEST_DUAL; memory-controllers MC-014); the FPGA SKU since 2026-11-16
     parameter int DIR_BATCH_MAX      = 255,   // GRANITE_DIR_BATCH_MAX (255 on the FIFO store; 0 only under the record store, 2026-12-15..18); the pick core's direction batch cap (TEST_DIR_BATCH_MAX; memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,   // 0 = NUM_ENTRIES
@@ -161,6 +162,7 @@ module granite_char_uart_tb_top
         .NUM_GEN         (NUM_GEN),
         .NUM_ENTRIES     (NUM_ENTRIES),
         .STORE_BACKEND   (STORE_BACKEND),
+        .STORE_QUEUES    (STORE_QUEUES),
         .DUAL_ISSUE      (DUAL_ISSUE),
         .DIR_BATCH_MAX     (DIR_BATCH_MAX),
         .BANK_FIFO_DEPTH (BANK_FIFO_DEPTH),

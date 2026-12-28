@@ -1,0 +1,53 @@
+// pumice: the performance counters, chapter overview
+// (ch07_observability/01_perf_counters.md): the event taps in pumice_core,
+// the one counter block, and the read path to the host.
+// pumice ONLY. Draws a build with PUMICE_PERF_CNT = 1 (the default is 0, and
+// the Nexys A7 board build has no knob for it, so the board builds none of
+// this). g_perf.u_perf (mc_perf_counters) with NUM_BANKS 8, NUM_ENTRIES 16,
+// AXI_ID_WIDTH 8, HEAD_LAG 0, R_PER_ID 1, ROW_CLASS_EN 1, CNT_W 32, WIDE_W 48,
+// OCC_W 16; ROW_WIDTH 13 on the board chain (14 by default) only sets the
+// width of one row compare and is not drawn. pumice builds no
+// mc_age_perf_counters and has no PERF_AGE_* / PERF_QDEPTH_* registers.
+// Classes:
+//   taps, host bus (bar): ports of the drawn unit -> Interface.
+//   u_perf: every output is a shadow flop -> Registered.
+//   PERF_CTRL.snap: PeakRDL field storage (singlepulse) -> Registered.
+//   hwif_in mapping, readback mux: no state -> Combinational.
+// Layout copied from shared_mas/assets/graphviz/perf_counters_overview.dot.
+digraph pumice_perf_counters {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice performance counters (built when PUMICE_PERF_CNT = 1; clock aclk): event taps, live counters, snap to shadows, register read</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    t_pick [label="Pick-side taps (comb)\nu_sched_plane: pick event,\nread issue + slot, open banks\nrecord store (u_store): read head records x8,\nslot rows x16", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    t_cmd  [label="DFI command accept (comb)\nw_cmd_v AND w_cmd_rdy,\nu_sched_plane to u_dfi_plane:\nop, AP bit, row-lane ACT / PRE", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=g2];
+    t_axi  [label="Core AXI read port (comb)\ns_axi_ar* and s_axi_r*\nhandshakes at pumice_core,\nRID, RLAST", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; t_pick; t_cmd; t_axi; }
+    t_pick -> t_cmd [style=invis];
+    t_cmd  -> t_axi [style=invis];
+
+    perf [label="Command, row-outcome and read-port counters\nmc_perf_counters - g_perf.u_perf\n15 live counters (saturating) + 15 shadows\nrow outcome runs 2 register stages behind", shape=box, peripheries=2, fillcolor="#D6E4F0", group=g2, width=8.4];
+    cfg  [label="Control field in u_csr\nPERF_CTRL.snap (0x300):\nwrite 1 = one-cycle pulse", shape=box, peripheries=2, fillcolor="#D6E4F0", group=g4];
+    { rank=same; perf; cfg; }
+    perf -> cfg [style=invis];
+
+    hwin [label="Status mapping in pumice_top\nhwif_in.PERF_*.next = shadow\n48-bit shadows split into _LO / _HI\nPERF_INFO.built = PUMICE_PERF_CNT", shape=box, group=g2];
+
+    rdmux [label="Register readback mux in u_csr\nPERF_INFO to PERF_RD_LAT_CNT, 0x304 to 0x34C:\n19 read-only registers, no storage of their own", shape=box, group=g2];
+
+    bar [label="Host register bus s_cpuif_* (PeakRDL passthrough): a read is answered in its request cycle (comb), a write lands in field storage (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    t_pick -> perf [xlabel="   pick, records,   \n   read issue   "];
+    t_cmd  -> perf [penwidth=1.8, xlabel="   accepted   \n   commands   "];
+    t_axi  -> perf [xlabel="   AR / R   \n   handshakes   "];
+    perf -> hwin [penwidth=1.8, xlabel="   perf_stat_o   \n   (mc_perf_stat_t)   "];
+    hwin -> rdmux [penwidth=1.8, xlabel="   19 read-only   \n   registers   "];
+    rdmux -> bar  [penwidth=1.8, xlabel="   read data   "];
+
+    cfg  -> perf [style=dashed, color="#777777", xlabel=" \nsnap pulse    ", constraint=false];
+    cfg  -> bar [dir=back, style=dashed, color="#777777", xlabel="   register   \n   write   "];
+}

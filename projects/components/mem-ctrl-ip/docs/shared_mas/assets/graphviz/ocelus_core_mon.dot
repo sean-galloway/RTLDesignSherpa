@@ -1,0 +1,62 @@
+// mc_monlite as u_ocelus_plane.g_mon.u_core_mon: the internal-event monitor.
+// This .dot is the source.
+// ONE figure for granite and gabbro: both build it with UNIT_ID 0x20,
+// AGENT_ID 0x0012, OUT_DEPTH 4 (default), REF_BACKLOG_MAX 8 (default).
+// Which core net drives each tap differs per controller (81_<ctrl>_ocelus_taps).
+// Checked against common-ip/rtl/fub/mc_monlite.sv.
+// Classes:
+//   taps (already registered once in the plane), monbus output (bar) -> Interface.
+//   edge detectors r_*, pending bits r_pend, payload latches r_pl_*, drop
+//   counter r_dropped, error counter r_err_cnt -> Registered.
+//   event decode, lost / capture, packet format -> Combinational.
+//   lowest-pending-code pick -> Arbiter / pick.
+//   u_out_q (gaxi_fifo_sync, 4 deep) -> Storage.
+digraph ocelus_core_mon {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, newrank=true, fontname="Helvetica",
+           label=<<B>Core event monitor mc_monlite (u_core_mon, clock aclk): 14 tapped events and DROPPED, one pending bit each, one packet a cycle, lost events counted</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    cfg  [label="Enables (flopped in u_csr)\ncfg_enable = MON_CTRL.CORE_EN\ncfg_ev_en = MON_CORE_EV.EV_EN, bit = event code", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    taps [label="Event taps (flopped: the plane's r_ev_* register)\nlevels: cal_err, zq_overdue, init_done, init_state,\nref_pending, store wr / rd full, ring_full\npulses: aw_ragged, rd_beat_lost, ret_orphan, dir_flip,\ncmd_accept + op, accept_to_pre", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    time [label="Timestamp i_mon_time (flopped)\nfrom u_group's counter", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; cfg; taps; time; }
+    cfg -> taps [style=invis]; taps -> time [style=invis];
+
+    edge_r [label="Edge detectors (always running)\nr_cal_err, r_zq_overdue, r_ref_max, r_init_done,\nr_init_state, r_store_full, r_ring_full:\nlast cycle's level of each level tap", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    dec  [label="Event decode w_hit, bit = event code\nrising edge: CAL_ERR, ZQ_OVERDUE, REF_BACKLOG (pending at 8),\nINIT_DONE, STORE_FULL, RING_FULL; change: INIT_STATE\neach cycle high: AW_RAGGED, RD_BEAT_LOST, RET_ORPHAN,\nDIR_FLIP, PAGE_TO_PRE; accepted op: REFRESH, ZQ\nw_ev = w_hit AND cfg_ev_en AND cfg_enable", shape=box, group=C];
+    { rank=same; edge_r; dec; }
+
+    pend [label="Pending bits r_pend (16) and payload latches\nset by w_ev, cleared when taken; cfg_enable 0 clears all\nr_pl_ref, r_pl_init, r_pl_dir, r_pl_refop, r_pl_zqop, r_pl_full:\nloaded when the event is captured (bit free or freeing)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    drop [label="Drop counter r_dropped (16-bit, saturating)\n+ events that found their bit still set\na DROPPED packet taken restarts it from\nthis cycle's losses", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; drop; pend; }
+
+    pick [label="Lowest pending code first (errors 0x00-0x06 before debug 0x08-0x0F)\nDROPPED (0x06) only when nothing else is pending and r_dropped is not 0", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=8.5, height=0.7, group=C];
+
+    fmt  [label="Packet format\ntype = Error (code below 0x08) or Debug, protocol CORE,\nevent code, unit 0x20, agent 0x0012, event_data = the payload\nword = {i_mon_time, 128-bit packet}", shape=box, group=C];
+    errc [label="Error packet counter\nr_err_cnt (16-bit, wraps):\n+1 per Error packet queued", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; fmt; errc; }
+
+    q    [label="Output queue\ngaxi_fifo_sync - u_out_q\n4 words of {timestamp, packet}\nmux read; a taken event waits\nwhile it is full", shape=cylinder, fillcolor="#E8DFF5", group=C];
+
+    bar  [label="monbus_valid / ready, monbus_packet, monbus_timestamp to the arbiter (flopped: queue output); error_count and dropped_count to the plane's status (flopped)",
+          shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.0, height=0.5, fontsize=12, group=C];
+
+    taps -> dec   [penwidth=1.8, xlabel="18 tap\ninputs"];
+    taps -> edge_r [xlabel="level\ntaps"];
+    edge_r -> dec [xlabel="previous\nlevels", constraint=false];
+    cfg -> edge_r [style=invis];
+    cfg -> dec    [style=dashed, color="#777777", xlabel="enables"];
+    dec -> pend   [penwidth=1.8, xlabel="w_ev: events\nthis cycle"];
+    dec -> drop   [xlabel="events lost\n(bit still set)"];
+    pend -> pick  [penwidth=1.8, xlabel="pending\nevents"];
+    drop -> pick  [xlabel="DROPPED\nrequest"];
+    pick -> fmt   [penwidth=1.8, xlabel="one event code\nand its payload"];
+    time -> fmt   [style=dashed, color="#777777", xlabel="stamp at\nthe take"];
+    fmt -> q      [penwidth=1.8, xlabel="192-bit word,\nwhen the queue has room"];
+    fmt -> errc   [xlabel="Error packet\nqueued", constraint=false];
+    q -> bar      [penwidth=1.8, xlabel="CORE packets"];
+    errc -> bar   [style=dashed, color="#777777", xlabel="error_count"];
+}

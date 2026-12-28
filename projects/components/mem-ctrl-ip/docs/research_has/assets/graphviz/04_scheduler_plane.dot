@@ -1,0 +1,50 @@
+// Research class HAS, chapter "Arbitration and scheduling": the scheduler plane
+// as the record store drives it (mc_scheduler_plane, git ae51a748f; pumice_core
+// settings: SCHED_CORE BANK_PICK, HEAD_EXACT, REC_LOCK, HAS_STREAK_CAP, DUAL_ISSUE,
+// external init). The refresh controller is the generation's (mc_xddr2_refresh_ctrl
+// inside the plane on DDR2; mc_xddr3_refresh_ctrl beside it on DDR3).
+// Classes from the RTL:
+//   head records, maintenance requests, DFI edge -> Interface.
+//   refresh controller: tREFI counter + backlog accumulator -> Registered.
+//   streak cap: streak counters, batch snapshot, block mask registers -> Registered.
+//   mc_page_policy: per-bank history + idle timers -> Registered.
+//   mc_bank_timers / mc_global_timers: counters -> Registered.
+//   mc_cmd_arb_bank: many-to-one -> pick.
+//   mc_cmd_release: in-order command FIFO -> Storage.
+digraph scheduler_plane {
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The scheduler plane: every requester meets one pick, one command word per cycle leaves (mc_scheduler_plane; on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    mnt [label="Maintenance requests\ninit sequencer commands,\nZQ / MRR from training\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L0];
+    rec [label="Head records from the record store\nWR and RD, head + head2 per bank,\nrow-hit lane (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    ref [label="Refresh controller\ngeneration block\ntREFI count, backlog,\npostpone / pull-in", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L1];
+    { rank=same; mnt; ref; rec; }
+    mnt -> ref -> rec [style=invis];
+
+    sp  [label="", shape=point, style=invis, width=0.1, group=C];
+    stk [label="Streak cap\n(in mc_scheduler_plane)\nrecords served per (bank, row);\nbatch of waiting other ids", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    pp  [label="Page policy\nmc_page_policy\nauto-precharge / idle close\nper bank", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R2];
+    tim [label="Timers\nmc_bank_timers,\nmc_global_timers\n(JEDEC spacings)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R3];
+    { rank=same; sp; stk; pp; tim; }
+    sp -> stk -> pp -> tim [style=invis];
+    rec -> sp [style=invis, weight=10];
+    sp -> pick [style=invis, weight=10];
+
+    pick [label="Pick core: BANK_PICK\nmc_cmd_arb_bank + mc_row_lane\nFR-FCFS: ready first (row hit before a row command), then oldest; a record streams to its end", shape=polygon, sides=4, distortion=0.05, fillcolor="#FFF2CC", width=22, height=1.1, group=C];
+
+    rel [label="Command release line\nmc_cmd_release\nin-order command FIFO;\nwrite data leads its command", shape=cylinder, fillcolor="#E8DFF5", group=C];
+
+    bar [label="DFI plane edge: command word {main lane + row lane}, flopped; commit / issue strobes back to the record store", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12, group=C];
+
+    rec -> pick [xlabel="WR / RD\nhead records"];
+    mnt -> pick [xlabel="INIT / ZQ / MRR"];
+    ref -> pick [dir=both, xlabel="REF request down\ngrant back"];
+    stk -> pick [style=dashed, color="#777777", dir=both, xlabel="block mask down\ncolumn fires back"];
+    pp  -> pick [style=dashed, color="#777777", xlabel="close decision\nper bank"];
+    tim -> pick [style=dashed, color="#777777", dir=both, xlabel="safe bits down\nfire events back"];
+    pick -> rel [penwidth=1.8, xlabel="DDR command, one word per cycle\n(column + optional row command)"];
+    rel -> bar [xlabel="DDR command\n(released in order)"];
+}

@@ -11,7 +11,7 @@ SV2V      ?= sv2v
 # bin/flatten_filelist.py (make/formal_flat.mk) -- never hand-listed.
 FLAT            := cam_flat.v
 FLAT_FILELIST   := $(REPO_ROOT)/rtl/amba/filelists/gaxi_fifo_sync.f \
-                   $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/fub/mc_rd_cmd_cam.f
+                   $(REPO_ROOT)/projects/components/mem-ctrl-ip/common-ip/rtl/filelists/archive/mc_rd_cmd_cam.f
 include $(REPO_ROOT)/make/formal_flat.mk
 
 .PHONY: prove cover all clean

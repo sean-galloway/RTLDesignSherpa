@@ -1,0 +1,61 @@
+// Perf-efficient class HAS, chapter "The storage idea": one bank of
+// mc_store_bank_fifo (record expanders in front of mc_bank_fifo_store).
+// Class level (no widths). Classes from the RTL
+// (common-ip/rtl/macro/mc_store_bank_fifo.sv, common-ip/rtl/fub/mc_bank_fifo_store.sv):
+//   records in from the axi4-plane (mc_rec_wr_t / mc_rec_rd_t, valid / ready) -> Interface.
+//   record expanders (r_w_* / r_r_* registers, one burst pushed per cycle) -> Registered.
+//   admit logic (lowest free slot, tail-row compare) -> Combinational.
+//   slot tables (register arrays), bank queues (gaxi_age_fifo_sync) -> Storage.
+//   head-record registers (wr_head_o / wr_head2_o / rd_head_o / rd_head2_o) -> Registered.
+//   commit / issue from the scheduler's fire: combinational crossing -> Interface (comb).
+digraph store_bank {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The per-bank FIFO storage-plane (mc_store_bank_fifo), one bank of N drawn: the record expanders, a write queue and a read queue of slot numbers, the slot tables beside them, and the head records the scheduler reads</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    wrin [label="Write record\nfrom the axi4-plane\n{bank, row, first column, id,\nDRAM bursts left, last}\n(held in the expander)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W2];
+    pop  [label="From the scheduler's fire\nwrite commit {slot} / read issue {slot}\n(comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=C];
+    rdin [label="Read record\nfrom the axi4-plane\n{bank, row, first column, id,\nDRAM bursts left, window, RLAST}\n(held in the expander)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R1];
+    { rank=same; wrin; pop; rdin; }
+
+    wexp [label="Write expander\nholds one record;\none DRAM burst pushed per cycle:\ncolumn + one burst, bursts left - 1", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W2];
+    rexp [label="Read expander\nholds one record;\none DRAM burst pushed per cycle,\neach with a ring ticket\nfrom the axi4-plane", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    { rank=same; wexp; rexp; }
+
+    wadm [label="Write admit\nlowest free write slot;\nsame row as the queue's tail?", shape=box, group=W2];
+    radm [label="Read admit\nlowest free read slot;\nsame row as the queue's tail?", shape=box, group=R1];
+    { rank=same; wadm; radm; }
+
+    wslot [label="Write slot table\none per store, by slot number\nbank, row, column, last,\nbeats landed, data filled", shape=cylinder, fillcolor="#E8DFF5", group=W1];
+    wq    [label="Bank write queue\ngaxi_age_fifo_sync\nentry: {age, same-row bit, slot}\nread out: head + 2 behind", shape=cylinder, fillcolor="#E8DFF5", group=W2];
+    rq    [label="Bank read queue\ngaxi_age_fifo_sync\nentry: {age, same-row bit, slot}\nread out: head + 2 behind", shape=cylinder, fillcolor="#E8DFF5", group=R1];
+    rslot [label="Read slot table\none per store, by slot number\nbank, row, column,\nring ticket", shape=cylinder, fillcolor="#E8DFF5", group=R2];
+    { rank=same; wslot; wq; rq; rslot; }
+    wslot -> wq -> rq -> rslot [style=invis];
+
+    whead [label="Write head records\nhead and head2 of this bank\n(reload every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W2];
+    rhead [label="Read head records\nhead and head2 of this bank\n(reload every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    { rank=same; whead; rhead; }
+
+    bar [label="To the scheduler (registered): per bank and direction, two records {valid, slot, row hit, same row behind, nothing behind, aged}", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    wrin -> wexp [xlabel="WR record"];
+    rdin -> rexp [dir=both, xlabel="down: RD record\nback: ticket request\n+ window, per burst"];
+    wexp -> wadm [xlabel="one WR burst\n{bank, row, column,\nid, last}"];
+    rexp -> radm [xlabel="one RD burst\n{bank, row, column,\nid, ticket}"];
+    wadm -> wslot [xlabel="slot fields"];
+    wadm -> wq [xlabel="push {age,\nsame-row bit, slot}"];
+    radm -> rq [xlabel="push {age,\nsame-row bit, slot}"];
+    radm -> rslot [xlabel="slot fields\n+ ticket"];
+    pop -> wq [style=dashed, color="#777777", xlabel="pop on\ncommit"];
+    pop -> rq [style=dashed, color="#777777", xlabel="pop on\nissue"];
+    wq -> whead [xlabel="head, head2,\none more behind;\nage-0 flags"];
+    rq -> rhead [xlabel="head, head2,\none more behind;\nage-0 flags"];
+    wslot -> whead [style=dashed, color="#777777", xlabel="head slot's row\n(hit compare),\ndata filled"];
+    rslot -> rhead [style=dashed, color="#777777", xlabel="head slot's row\n(hit compare)"];
+    whead -> bar [penwidth=1.8, xlabel="WR records"];
+    rhead -> bar [penwidth=1.8, xlabel="RD records"];
+}

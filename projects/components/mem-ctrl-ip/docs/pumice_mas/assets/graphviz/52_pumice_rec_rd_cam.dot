@@ -1,0 +1,51 @@
+// pumice read record CAM (mc_rec_rd_cam, u_rec_plane.u_rd_cam) as the Nexys A7
+// board build elaborates it: NUM_ENTRIES 16, IW 8, LW 8, COL_STRIDE 4,
+// AXI_BEATS_PER_BURST 1, ISS_OH 1, ISS_REG 0, TOT_SPLIT 1, HAS_MLAST 0,
+// OLD_AGE 2048. This .dot is the source.
+// Classes:
+//   record entries (payload + r_valid + r_older + age): entries live there -> Storage.
+//   r_have_free / r_free; the gate state r_ahead, r_sm, r_sid, r_gsoon: flops -> Registered.
+//   same-id match at insert, issue decode: combinational -> Logic.
+//   iss_* to the return FIFO: combinational out of the entry flops -> Interface (comb).
+digraph pumice_rec_rd_cam {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.6, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>pumice read record CAM (16 records): insert, the same-id gate, issue (STEP or pop), on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    rdy  [label="Return FIFO entry ready (flopped)\niss_ready = issue_ready,\nnever slot-qualified", style="rounded,filled", fillcolor="#E2EFDA", group=X];
+    iss  [label="Read issue from the scheduler (comb)\nissue_valid, issue_slot\nissuing-entry one-hot iss_oh (flops, u_rd_heads)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=C];
+    ar   [label="Read record from the plane's record register\nins_rec: bank, row, col, id, qos, left,\nskip, keep, rlast (flopped: r_ar_rec)", style="rounded,filled", fillcolor="#E2EFDA", group=F];
+    { rank=same; rdy; iss; ar; }
+    rdy -> iss [style=invis]; iss -> ar [style=invis];
+
+    free [label="Insert slot r_have_free, r_free\nlowest slot free after the edge\nins_ready = r_have_free", peripheries=2, fillcolor="#D6E4F0"];
+    dec  [label="Issue decode\nfire = issue_valid AND iss_ready\nlast burst (r_left = 1): pop, else STEP\nw_issk, w_popk per entry\nw_dec = predecessor row r_sm AND issuing entry", group=C];
+    idm  [label="Same-id match at insert\nw_ins_m[k] = live AND r_id[k] = new id\nyoungest match w_ins_y (by r_older)\nbursts ahead = its r_ahead + its r_left", group=F];
+    { rank=same; dec; idm; }
+    dec -> idm [style=invis];
+
+    ret  [label="One entry per issued burst\nto the return FIFO (comb)\niss_valid, iss_id, iss_skip,\niss_keep, iss_last", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=X];
+    ent  [label="\nRecord entries, 16\nno reset: bank, row, id, qos, col, left, skip,\nkeep, rlast, age stamp\nreset flops: valid, age matrix r_older,\nage_exceed, old\nSTEP: col + 4, left - 1, skip = 0\npop: valid = 0", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    gate [label="Same-id gate, per record\nr_ahead: bursts of older live same-id records not yet issued\nr_sm: which records those are (one bit per slot)\nr_sid = r_ahead not 0: gated, not a column candidate\nr_gsoon: 1 or 2 bursts ahead after the edge", peripheries=2, fillcolor="#D6E4F0", group=F];
+    { rank=same; ret; free; ent; gate; }
+    ret -> free [style=invis]; free -> ent [style=invis]; ent -> gate [style=invis];
+
+    bar  [label="CAM edge: return entry (comb) | to u_rd_heads and the scheduler (flops): sch_valid, bank, row, col, left, older, age_exceed, old | gate facts: col_ok, gsoon, oldest, colok_nx / colok_iss, gp1_nx / gp1_iss, pred_oh, ins_gated | events ins, step, pop",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17, height=0.5, fontsize=11];
+
+    ar   -> idm  [penwidth=1.8, xlabel="   new id   "];
+    ar   -> ent  [taillabel="   insert   \n   payload   ", labeldistance=4, labelangle=50];
+    free -> ent  [xlabel=" \n \n slot "];
+    idm  -> gate [penwidth=1.8, xlabel="   insert: r_ahead, r_sm,   \n   r_sid of the new record   "];
+    iss  -> dec  [penwidth=1.8, xlabel="   RD issue   \n   (one burst)   "];
+    rdy  -> dec  [style=dashed, color="#777777", taillabel="   iss_ready   ", labeldistance=4, labelangle=-50];
+    dec  -> ent  [penwidth=1.8, xlabel="   STEP or pop   \n   the issued slot   "];
+    dec  -> gate [taillabel="   decrement r_ahead of   \n   every successor; clear   \n   r_sm column at pop   ", labeldistance=8, labelangle=55];
+    dec  -> ret  [headlabel="   issued slot's   \n   id, beat window   ", labeldistance=7, labelangle=35];
+    ret  -> bar  [xlabel="   return entry   "];
+    ent  -> bar  [penwidth=1.8, xlabel="   per-slot vectors,   \n   events   "];
+    gate -> bar  [penwidth=1.8, xlabel="   gate facts   "];
+}

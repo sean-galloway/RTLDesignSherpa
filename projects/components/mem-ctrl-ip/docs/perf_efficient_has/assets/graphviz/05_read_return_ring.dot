@@ -1,0 +1,42 @@
+// Perf-efficient class HAS, chapter "The read return ring". Class level.
+// Classes from mc_rd_return_ring.sv (g_ar_order form) and the g_ring branch
+// of mc_axi4_plane.sv:
+//   ticket request from the storage-plane, R channel: Interface. Ticket
+//   allocate (tail pointer), drain (head pointer + prefetch skid): Registered.
+//   Ring slots (block RAM + ready bits), issue-order queue (gaxi_fifo_sync
+//   u_issue_q), window queue (gaxi_fifo_sync u_win_q): Storage.
+digraph ring {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The read return ring: a ticket per read burst in AR order, columns issued in any order, data filled in issue order, R drained in AR order</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    ar  [label="Read burst admitted\nfrom the storage-plane's read expander,\nin AR order\n(flopped: the expander's record)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    r   [label="R to the host\nthrough the read intake, which drops\nthe beats outside the window\n(flopped at the R skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; ar; r; }
+
+    alloc [label="Ticket allocate\nthe ring's tail slot\nis the read's ticket", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    drain [label="Drain in AR order\nthe head slot leaves once\nits data is complete", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; alloc; drain; }
+
+    winq  [label="Window queue\ngaxi_fifo_sync - u_win_q\none entry per ticket, ticket order:\n{id, first and last beat kept, RLAST}", shape=cylinder, fillcolor="#E8DFF5", group=M];
+    ringm [label="Ring slots\none slot per read burst in flight:\nthe burst's data beats,\na ready bit, the response", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; winq; ringm; }
+
+    issq [label="Issue-order queue\ntickets of the reads whose\ncolumn has issued, in issue order", shape=cylinder, fillcolor="#E8DFF5", group=M];
+
+    bar [label="Storage-plane, scheduler and DFI plane: the ticket rides with the read burst in its slot; the scheduler issues columns in any order; DFI returns data in issue order", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    ar -> alloc [xlabel="ticket request\n+ window"];
+    alloc -> bar [xlabel="ticket"];
+    alloc -> winq [xlabel="window,\npushed with\nthe ticket"];
+    drain -> winq [dir=back, style=dashed, color="#777777", constraint=false, xlabel="head window:\nid, kept beats,\nRLAST"];
+    issq -> bar [dir=back, xlabel="ticket of the\nissued read"];
+    ringm -> issq [dir=back, style=dashed, color="#777777", xlabel="slot the next    \nreturn fills    "];
+    ringm -> bar [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="    read from DDR\n    (issue order)"];
+    drain -> ringm [dir=back, color="#1A7A1A", xlabel="head slot's beats"];
+    r -> drain [dir=back, color="#1A7A1A", xlabel="R beats\n(AR order)"];
+    
+}

@@ -1,0 +1,41 @@
+// monbus_arbiter as u_ocelus_plane.g_mon.u_arb.
+// This .dot is the source.
+// ONE figure for granite and gabbro: CLIENTS 3, INPUT_SKID_ENABLE 0,
+// OUTPUT_SKID_ENABLE 1, OUTPUT_SKID_DEPTH 2, block_arb tied 0.
+// Checked against rtl/amba/ocelus/monbus_arbiter.sv.
+// Classes:
+//   the three monitor buses, the output bus (bar) -> Interface.
+//   arbiter_round_robin u_arbiter (ACK mode, registered grant) -> Arbiter / pick.
+//   grant-ack / ready generation, packet mux -> Combinational.
+//   gaxi_skid_buffer u_output_skid (depth 2) -> Storage.
+digraph ocelus_arbiter {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.8, newrank=true, fontname="Helvetica",
+           label=<<B>Monitor-bus arbiter monbus_arbiter (u_arb, clock aclk): 3 clients, round robin in ACK mode, no input skids, depth-2 output skid</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    c0 [label="Client 0: read port monitor (flopped)\nu_rd_mon queue output:\nvalid, packet, timestamp", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    c1 [label="Client 1: write port monitor (flopped)\nu_wr_mon queue output:\nvalid, packet, timestamp", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    c2 [label="Client 2: core event monitor (flopped)\nu_core_mon queue output:\nvalid, packet, timestamp", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; c0; c1; c2; }
+    c0 -> c1 [style=invis]; c1 -> c2 [style=invis];
+
+    arb [label="Round-robin grant, held until acknowledged\narbiter_round_robin - u_arbiter (WAIT_GNT_ACK 1)\nrequest[i] = client valid", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=9.0, height=0.8, group=C];
+
+    mux [label="Packet mux and handshake\noutput = the granted client's {timestamp, packet}\nclient ready[i] = grant[i] AND skid ready\ngrant ack[i] = grant[i] AND client valid AND skid ready", shape=box, group=C];
+
+    skid [label="Output skid\ngaxi_skid_buffer - u_output_skid\ndepth 2, {timestamp, packet} = 192 bits", shape=cylinder, fillcolor="#E8DFF5", group=C];
+
+    bar [label="monbus_valid / ready, monbus_packet, monbus_timestamp to u_group (flopped: skid output)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9.5, height=0.5, fontsize=12, group=C];
+
+    c0 -> arb [xlabel="RD packets\n(valid = request)"];
+    c1 -> arb [xlabel="WR packets\n(valid = request)"];
+    c2 -> arb [xlabel="CORE packets\n(valid = request)"];
+    arb -> mux [penwidth=1.8, xlabel="grant, grant_id\n(one client)"];
+    mux -> skid [penwidth=1.8, xlabel="one packet\n+ timestamp"];
+    skid -> bar [penwidth=1.8, xlabel="packet stream"];
+    mux -> arb [style=dashed, color="#777777", constraint=false, xlabel="grant ack: the\nbeat was taken"];
+}

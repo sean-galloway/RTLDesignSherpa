@@ -415,10 +415,19 @@ module pumice_top
     // read-data return latency. The floor stops the grossly-wrong case; it
     // cannot stop the subtly-wrong one.
     localparam int RD_EN_CYC_TOP = (DRAM_BL + DFI_RATE - 1) / DFI_RATE;
+    // 9-bit sum, clamped to [0, 255]: a t_phy_wrlat above the read window
+    // gives floor 0 (it used to wrap to a floor near 255).
+    logic [8:0] w_t_rtw_floor_raw;
     logic [7:0] w_t_rtw_floor, w_t_rtw_eff;
-    assign w_t_rtw_floor = 8'(hwif_out.PHY_TIMING.t_rddata_en.value)
-                         + 8'(RD_EN_CYC_TOP)
-                         - 8'(hwif_out.PHY_TIMING.t_phy_wrlat.value);
+    always_comb begin
+        w_t_rtw_floor_raw = 9'(hwif_out.PHY_TIMING.t_rddata_en.value) + 9'(RD_EN_CYC_TOP);
+        if (w_t_rtw_floor_raw <= 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value))
+            w_t_rtw_floor = 8'd0;
+        else if ((w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value)) > 9'd255)
+            w_t_rtw_floor = 8'd255;
+        else
+            w_t_rtw_floor = 8'(w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value));
+    end
     assign w_t_rtw_eff   = (8'(hwif_out.TIMINGS_RTP_RTW.tRTW.value) > w_t_rtw_floor)
                          ?  8'(hwif_out.TIMINGS_RTP_RTW.tRTW.value)
                          :  w_t_rtw_floor;

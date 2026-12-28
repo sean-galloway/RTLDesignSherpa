@@ -1,0 +1,33 @@
+// The aggregation CAM inside mc_axi4_plane (g_agg, built only when AGG_DEPTH > 0; needs RD_RETURN_RING = 0).
+// ONE figure for every book that includes the shared axi4-plane chapter; it shows where the two aggregators sit
+// in the plane and what the plane adds around them. Their internals are in the pumice book
+// (41_pumice_agg_wr.dot, 42_pumice_agg_rd.dot). This .dot is the source.
+// Classes from the RTL (mc_axi4_plane.sv g_agg; mc_agg_wr.sv, mc_agg_rd.sv):
+//   na_* / h_axi_* -> Interface. r_wr_live / r_rd_live / r_wr_backlog / r_rd_backlog -> Registered.
+//   mc_agg_wr, mc_agg_rd: entries held in flops and gaxi_fifo_sync queues (u_wdst, u_dsrc, u_bq) -> Storage.
+digraph axi4_plane_agg {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The aggregation CAM in mc_axi4_plane (g_agg, AGG_DEPTH &gt; 0 only): sub-burst accesses of one id<BR/>to one DRAM burst are gathered before the intakes; R does not pass through it, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    hwr [label="Write channels from the host edge\nna_aw*, na_w* in; na_b* out", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    live [label="Live records from the store\nagg_wr_live_i, agg_rd_live_i;\nAGG CSR: agg_enable_i, agg_age_i,\nagg_bypass_thresh_i, agg_idle_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    har [label="Read request from the host edge\nna_ar*", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; hwr; live; har; }
+    hwr -> live -> har [style=invis];
+    bl [label="Backlog flags\nr_wr_live, r_rd_live (registered copies);\nr_wr_backlog, r_rd_backlog =\nlive records > bypass_thresh", peripheries=2, fillcolor="#D6E4F0", group=C];
+    aw [label="Write aggregator\nmc_agg_wr - g_agg.u_agg_wr\nAGG_DEPTH entries; one AW + one W burst\nper entry; B repeated once per member", shape=cylinder, style="filled,dashed", fillcolor="#E8DFF5", group=W];
+    ag [label="Read aggregator\nmc_agg_rd - g_agg.u_agg_rd\nAGG_DEPTH entries; one AR per entry\nwith a member-boundary mask", shape=cylinder, style="filled,dashed", fillcolor="#E8DFF5", group=R];
+    { rank=same; aw; ag; }
+    bar [label="To the intakes: h_axi_aw*, h_axi_w*, h_axi_b* (u_wr_intake); h_axi_ar* and h_ar_mlast (u_rd_intake); agg_wr_merge_o, agg_rd_merge_o pulses to the core",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.5, height=0.5, fontsize=12];
+    hwr -> aw [dir=both, minlen=2, xlabel="  AW, W down  \n  B up  "];
+    har -> ag [minlen=2, xlabel="  AR  "];
+    live -> bl [xlabel="  counts,  \n  threshold  "];
+    bl -> aw [style=dashed, color="#777777", xlabel="  backlog_i (write)  \n \n \n "];
+    bl -> ag [style=dashed, color="#777777", xlabel="  backlog_i (read)  \n \n \n "];
+    aw -> bar [dir=both, xlabel="  gathered AW + W down  \n  B up  "];
+    ag -> bar [xlabel="  gathered AR  \n  + m_ar_mlast_o  "];
+}

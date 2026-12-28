@@ -7,8 +7,8 @@
 // Module: mc_rec_rd_intake
 // Purpose: The read intake of the record store (memory-controllers MC-043,
 //          common-ip/docs/mc_record_store.md sections 1, 2 and 6). It takes the
-//          WHOLE host AR -- no chopper and no narrow pack in front (the
-//          record plane builds none) -- and emits one RECORD per page chunk the AR touches (a
+//          WHOLE host AR -- no chopper in front; mc_axi4_plane may build its
+//          narrow pack ahead of it -- and emits one RECORD per page chunk the AR touches (a
 //          span of constant (bank, row) under the runtime bank_lsb). On the R
 //          side it frames the store's returned DRAM bursts by the beat window
 //          the store wrote with each burst's ticket at issue.
@@ -46,8 +46,8 @@
 // asked beats (the trailing drop, now with a leading drop for burst-unaligned
 // starts); a sub-beat start aligns down to the beat (the byte lanes ride the
 // data, as before). AxSIZE is ignored: a narrow INCR is treated as full
-// width (narrow transfers under records are an open point carried from
-// MC-043; NARROW_EN must be 0 on a record-store build).
+// width; with NARROW_EN (ring builds only) the plane's narrow pack in front
+// has already packed it to full width.
 //
 // FSM-free: a remainder-valid bit, a beat counter on R and an error-beat
 // counter, all qualifiers.
@@ -62,7 +62,7 @@
 //   - RET_FRAMED: 1 = the return is pre-framed (mc_rec_rd_return's R)
 // Notes:
 //   - An INCR AR with AxSIZE below the bus width is treated as full width;
-//     nothing in front packs it (open MC-043 point, see Purpose).
+//     mc_axi4_plane's narrow pack, when built, packs it first (see Purpose).
 //   - Documentation: common-ip/docs/mc_record_store.md
 
 `timescale 1ns / 1ps

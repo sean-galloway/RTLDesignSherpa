@@ -1,0 +1,43 @@
+// Research class HAS, chapter "The read return and ordering rules":
+// mc_rec_rd_cam's same-id gate (in mc_store_cam) and mc_rec_rd_return (the
+// RD_RETURN_RING 0 branch of mc_axi4_plane); working tree of 2026-12-27.
+// Classes from the RTL:
+//   host AR / R, DFI plane edge -> Interface.
+//   mc_rec_rd_cam -> Storage. Scheduler plane -> pick.
+//   u_meta, u_data, u_skid (gaxi_fifo_sync) -> Storage.
+//   beat window: one beat counter, R beats leave through the skid -> Registered.
+digraph read_return {
+    graph [splines=ortho, nodesep=1.9, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>Read return: bursts issue in AR order per id, the DRAM answers in issue order, a FIFO returns them (mc_rec_rd_cam in mc_store_cam; mc_rec_rd_return in mc_axi4_plane; on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    ar [label="Host AR\n(flopped at the intake skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    r  [label="Host R\n(flopped: leaves the skid)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=RR];
+    { rank=same; ar; r; }
+
+    rc [label="Read record CAM\nmc_rec_rd_cam\nsame-id gate: a record is a column\ncandidate only when no older live\nrecord of its id has bursts to issue", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    skid [label="R skid\nu_skid\n4 beats, credited", shape=cylinder, fillcolor="#E8DFF5", group=RR];
+    { rank=same; rc; skid; }
+
+    sched [label="Scheduler plane (BANK_PICK)\nfires one read column per burst;\nre-checks return room at the fire", shape=invtrapezium, fillcolor="#FFF2CC", width=5.5, height=1.0, group=C];
+    win [label="Beat window\n(in mc_rec_rd_return)\ndrops beats before skip and after keep;\nRLAST on beat keep of the AR's last burst", shape=box, peripheries=2, fillcolor="#D6E4F0", group=RR];
+    meta [label="Burst entries\nu_meta\n{id, last, skip, keep}\nDEPTH bursts in flight", shape=cylinder, fillcolor="#E8DFF5", group=M];
+    { rank=same; sched; meta; win; }
+    sched -> meta [style=invis];
+
+    data [label="Burst data\nu_data (block RAM)\nDEPTH x beats per burst", shape=cylinder, fillcolor="#E8DFF5", group=RR];
+
+    bar [label="DFI plane edge: read column down; read data up, in issue order, no back-pressure from the PHY (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=19, height=0.5, fontsize=12];
+
+    ar -> rc [xlabel="RD records\n(AR order)"];
+    rc -> sched [xlabel="RD head records\n(gated record:\nrow candidate only)"];
+    sched -> bar [penwidth=1.8, minlen=2, xlabel="RD column\n(one burst)"];
+    rc -> meta [style=dashed, color="#777777", dir=both, xlabel="down: burst entry, taken at issue\nback: room (the issue credit)"];
+    meta -> win [style=dashed, color="#777777", xlabel="burst entry"];
+    data -> bar [dir=back, minlen=1, color="#1A7A1A", xlabel="RD data beats\n(issue order)"];
+    win -> data [dir=back, color="#1A7A1A", xlabel="beats of\none burst"];
+    skid -> win [dir=back, color="#1A7A1A", xlabel="kept beats\n{id, data, resp, last}"];
+    r -> skid [dir=back, color="#1A7A1A", xlabel="R beats"];
+}

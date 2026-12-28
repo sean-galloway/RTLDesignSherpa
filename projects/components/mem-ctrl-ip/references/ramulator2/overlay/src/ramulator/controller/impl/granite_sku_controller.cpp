@@ -41,11 +41,17 @@ class GraniteSKUController final : public BankPickController {
     int peek_depth;
     int num_queues;
     bool sid_gate;
+    int sid_soon;
+    bool sid_soon_all;
+    bool sid_soon_col;
     bool ar_gate;
     bool ar_hide;
     bool has_age;
     int age_thresh;
     int starve_thresh;
+    bool rec_entries;
+    int rec_wr_slots;
+    bool rec_wait_burst;
     RAMULATOR_PARSE_PARAM(bank_cap_mixed, int, "bank_cap_mixed").default_val(6);
     RAMULATOR_PARSE_PARAM(cap_per_beat, bool, "cap_per_beat").default_val(true);
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
@@ -56,11 +62,17 @@ class GraniteSKUController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(peek_depth, int, "peek_depth").default_val(1);
     RAMULATOR_PARSE_PARAM(num_queues, int, "num_queues").default_val(0);
     RAMULATOR_PARSE_PARAM(sid_gate, bool, "sid_gate").default_val(false);
+    RAMULATOR_PARSE_PARAM(sid_soon, int, "sid_soon").default_val(0);
+    RAMULATOR_PARSE_PARAM(sid_soon_all, bool, "sid_soon_all").default_val(false);
+    RAMULATOR_PARSE_PARAM(sid_soon_col, bool, "sid_soon_col").default_val(false);
     RAMULATOR_PARSE_PARAM(ar_gate, bool, "ar_gate").default_val(false);
     RAMULATOR_PARSE_PARAM(ar_hide, bool, "ar_hide").default_val(false);
     RAMULATOR_PARSE_PARAM(has_age, bool, "has_age").default_val(false);
     RAMULATOR_PARSE_PARAM(age_thresh, int, "age_thresh").default_val(1);
     RAMULATOR_PARSE_PARAM(starve_thresh, int, "starve_thresh").default_val(0);
+    RAMULATOR_PARSE_PARAM(rec_entries, bool, "rec_entries").default_val(false);
+    RAMULATOR_PARSE_PARAM(rec_wr_slots, int, "rec_wr_slots").default_val(0);
+    RAMULATOR_PARSE_PARAM(rec_wait_burst, bool, "rec_wait_burst").default_val(false);
     BankFifoStoreConfig cfg;
     cfg.bank_cap_mixed = bank_cap_mixed;
     cfg.cap_per_beat = cap_per_beat;
@@ -72,11 +84,17 @@ class GraniteSKUController final : public BankPickController {
     cfg.peek_depth = peek_depth;
     cfg.num_queues = num_queues;
     cfg.sid_gate = sid_gate;
+    cfg.sid_soon = sid_soon;
+    cfg.sid_soon_all = sid_soon_all;
+    cfg.sid_soon_col = sid_soon_col;
     cfg.ar_gate = ar_gate || ar_hide;
     cfg.ar_hide = ar_hide;
     cfg.has_age = has_age;
     cfg.age_thresh = age_thresh;
     cfg.starve_thresh = starve_thresh;
+    cfg.rec_entries = rec_entries;
+    cfg.rec_wr_slots = rec_wr_slots;
+    cfg.rec_wait_burst = rec_wait_burst;
     m_store = std::make_unique<BankFifoStore>(store_env(), cfg);
   }
 

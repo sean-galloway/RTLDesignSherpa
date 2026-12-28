@@ -1,0 +1,43 @@
+// scoria MAS: u_mode_reg (mc_xddr3_mode_register), the mode-register shadow and its
+// field decode, as scoria_core builds it (scoria_core.sv:1022-1045). This .dot is the source.
+// Values: NUM_RANKS from the core (default 1), MAX_MR_IDX 17 (module default); mr_rank_i tied 0;
+// the only writer is u_init's mr_seq_* (scoria_core.sv:1028-1031); mr_req_* open, mr_grant_i 0 (:1032-1036);
+// al_o, drv_strength_o, odt_o open (:1040-1042). memtype is a CSR (PHY_TIMING.memtype).
+// Classes:
+//   r_mr_shadow: 1 x 17 x 16-bit register file -> Storage.
+//   w_cl, w_cwl, w_bl, w_wr, w_wrlvl_en (and w_al, w_drv, w_odt): always_comb / assign -> Combinational.
+//   cl_o .. wrlvl_en_o: flops -> Registered. mr_req_*: flops that only ever load 0 -> Registered, dashed.
+digraph scoria_mode_register {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria mode-register shadow u_mode_reg on aclk: one writer, the field decode at memtype DDR3, registered fields</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    wr [label="From u_init (comb from its state)\nMR write: enable, index (5 bits), value (16 bits)\none write per init MRS: MR2, MR3, MR1, MR0\n(LPDDR3: MR1, MR2, MR3)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+
+    shad [label="Mode-register shadow\nr_mr_shadow: 1 rank x 17 registers x 16 bits, reset 0\nwrite when the index is below 17; rank tied 0\nMR0 is stored without the DLL-reset bit\nno CSR write path", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    hot  [label="Hot-update channel, built but inert\nmr_req_o, index, data, rank:\nflops that only load 0; outputs open", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0", group=R];
+    { rank=same; shad; hot; }
+    shad -> hot [style=invis];
+
+    dec  [label="DDR3 field decode (used)\nCL = MR0[6:4] + 4 (+ 8 when MR0[2])\nCWL = MR2[5:3] + 5\nBL = 4 when MR0[1:0] = 2, else 8\nWR from MR0[11:9] (0 is 16, 1..7 are 5, 6, 7, 8, 10, 12, 14)\nwrlvl_en = MR1[7]", shape=box, group=C];
+    dec2 [label="DDR3 field decode (outputs open)\nAL from MR1[4:3] and CL\ndrive strength = {MR1[5], MR1[1]}\nRtt_nom bits = {MR1[6], MR1[2]}", shape=box, style="filled,dashed", group=R];
+    { rank=same; dec; dec2; }
+    dec -> dec2 [style=invis];
+
+    lp [label="memtype LPDDR3 (PHY_TIMING.memtype = 1):\lCL and CWL from the MR2[3:0] RL / WL table,\lBL from MR1[2:0] (BL16 reads as 8),\lWR = 0, wrlvl_en = 0, AL = 0\l", shape=note, group=R];
+    outf [label="Decoded-field flops\ncl_o (4 bits), cwl_o (4), bl_o (4, reset 4),\nwr_o (5), wrlvl_en_o\none cycle after the shadow changes", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="Edge of u_mode_reg: CL, CWL, BL, WR to the status CSRs (flopped)  |  wrlvl_en to the training plane and a status CSR (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+
+    { rank=same; outf; lp; }
+    outf -> lp [style=invis];
+    wr   -> shad [penwidth=1.8, xlabel="MR write\n{index, value}"];
+    shad -> dec  [xlabel="MR0, MR1, MR2\n(MR3 stored,\nnever read)"];
+    shad -> dec2 [style=dashed, color="#777777", xlabel="MR1"];
+    dec  -> outf [xlabel="fields"];
+    outf -> bar  [penwidth=1.8, xlabel="CL, CWL, BL, WR,\nwrlvl_en (flopped)"];
+}

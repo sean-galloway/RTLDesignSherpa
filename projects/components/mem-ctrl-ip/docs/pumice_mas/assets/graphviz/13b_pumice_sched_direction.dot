@@ -1,0 +1,64 @@
+// pumice: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), the direction register with the adaptive switch.
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied (mc_cmd_arb_bank.sv read from the commit). Build drawn: the pumice board build (Nexys A7,
+// ddr2_char_top -> ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8,
+// NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4, BURST_WORDS 1. pumice_core defaults differ only in geometry (ROW_WIDTH 14).
+// Parameters assumed (pumice_core.sv:1127-1176 through mc_scheduler_plane.sv:1513-1539): LA 2, EXACT_REC 1,
+// REC_LOCK 1, CAM_LOOKUP = row-hit lane, GATED_ROW 0, DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0,
+// DUAL_ISSUE 1, LANE_AGED 1, PRE_COURTESY_AGED 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1, AP_SIBLING_HOLD 1,
+// ROW_FIRE_STALE 1, CLOSE_ON_DRAIN 1, HAS_ZQ 0, RESTART_QUIESCE 0, REF_WAIT_RD_RETURN 0, HAS_STALL_STATS 1.
+// This .dot is the source of the figure (no generator script is kept).
+// CSR values named are the RDL resets (pumice_csr.rdl:1074-1089) and the build constants
+// rd_prio_en 1, wr_starve 512, wr_burst 128 (pumice_core.sv:1332-1334).
+// Classes (common-ip/rtl/fub/mc_cmd_arb_bank.sv at HEAD, 2338-2553, 2753-2762):
+//   CSRs, records, arbiter requests, fire-stage strobes, the bar          -> Interface
+//   r_wr_wait / r_wr_starved (g_rd_prio); r_cur_idle / r_oth_wait / r_stalled /
+//   r_starved / r_drain / r_own_blk / r_rd_turn (g_dir_adapt); r_dir, r_dir_batch,
+//   r_dir_flip, r_batch_done                                              -> Registered
+//   w_adapt_go, what the direction gates                                  -> Combinational
+//   next direction (first match wins)                                     -> pick
+digraph pumice_sched_direction {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.9, fontname="Helvetica",
+           label=<<B>pumice (board build) mc_cmd_arb_bank, the direction register (on aclk): which of reads or writes holds the bus, and when the adaptive switch turns it</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr  [label="CSRs and build constants (flopped)\nSCHED_DIR_ADAPT: en, idle [8], close [4],\nclose_excl, wr_hi [6], wr_lo [6]\nSCHED_DIR_STARVE.starve [12]; tRTW, tWTR\nrd_prio_en = 1, wr_starve = 512, wr_burst = 128", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    recs [label="Head records (flopped)\nrd / wr head vld per bank (live sides),\nwrite depth = count of valid wr head + head2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    fire [label="Fire stage (comb from flops)\ncolumn fire and its direction,\nthe winner", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    reqs [label="Arbiter stage (comb from flops)\nw_rd_col_any, w_wr_col_any: a live column\nrequest per direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; recs; fire; reqs; }
+    csr -> recs -> fire -> reqs [style=invis];
+
+    starve [label="Write starvation (read priority)\nr_wr_wait [12]: cycles a write head is queued\nwith no write column; r_wr_starved =\nwait >= 512 (compare on the next count)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    cnt  [label="Adaptive counters and flags\nr_cur_idle [8]: cycles since the holder's last column\nr_oth_wait [12]: cycles the other side has waited\nr_stalled = idle >= max(dir_idle, turnaround)\nr_starved = wait >= dir_starve (0 = off)\nr_own_blk = idle >= dir_close\nr_drain: write depth >= wr_hi sets, <= wr_lo clears (wr_hi 0 = off)\nr_rd_turn: turned to reads, no read column yet", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; starve; cnt; }
+    starve -> cnt [style=invis];
+
+    go   [label="Switch permission w_adapt_go (comb)\nthe other side is live AND (the holder is not live OR stalled OR the other side starved\nOR reads hold and the write drain is armed (not while r_rd_turn)\nOR writes hold, the drain is off and the write batch reached wr_burst)", shape=box];
+
+    nxt [label="Next direction, first match wins\n1. a column of the other direction fires: turn to it (not for a leftover fire the cycle after a turn)\n2. read priority: reads hold and the writes starved: turn to writes\n3. adaptive (en = 1): w_adapt_go AND the other side has a live column request: turn\n4. else stay; count this column fire into the batch\n(en = 0: the drained rule and the batch-cap rule of the non-adaptive core)",
+         shape=polygon, sides=4, distortion=0.03, width=10.5, height=1.0, fillcolor="#FFF2CC"];
+
+    dreg [label="Direction register\nr_dir (0 reads, 1 writes), r_dir_batch [8],\nr_dir_flip (turned last cycle),\nr_batch_done: a write hold reached\nwr_burst = 128 columns (a read hold: no cap)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    use [label="What the direction gates (comb)\nw_xdir_ok = w_adapt_go: the other direction's columns may be taken\nrow order: the holder's row commands first; the other's once batch done, or once it is starved with only row requests (w_row_yield)\nblocked-owner close (w_own_blk): the holder may PRE a row the other direction still hits\nrow lane: PRE candidates of the holder's direction only (ride_wr_i = r_dir); record lock: kept only in the direction that holds next", shape=box];
+
+    bar [label="To the decode, the arbiter stage and the row lane of the same module; r_dir, flip, cause, batch out as debug taps", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    csr  -> starve [style=dashed, color="#777777", xlabel="wr_starve"];
+    recs -> starve [xlabel="a write head\nis queued"];
+    csr  -> cnt    [style=dashed, color="#777777", xlabel="thresholds"];
+    recs -> cnt    [xlabel="live sides,\nwrite depth"];
+    fire -> cnt    [xlabel="column fire\n+ direction"];
+    cnt  -> go     [penwidth=1.4, xlabel="stalled, starved,\ndrain, rd_turn"];
+    starve -> nxt  [style=dashed, color="#777777", xlabel="writes\nstarved"];
+    go   -> nxt    [penwidth=1.4, xlabel="w_adapt_go"];
+    fire -> nxt    [xlabel="column fire\n+ direction"];
+    reqs -> nxt    [xlabel="other side has\na column"];
+    nxt  -> dreg   [penwidth=1.8, dir=both, xlabel="w_dir_nxt, batch next\n(r_dir, flip, batch done back)"];
+    dreg -> use    [penwidth=1.4, xlabel="r_dir,\nr_batch_done"];
+    go   -> use    [style=dashed, color="#777777", xlabel="w_adapt_go"];
+    cnt  -> use    [style=dashed, color="#777777", xlabel="r_own_blk,\nr_starved"];
+    use  -> bar    [penwidth=1.4, xlabel="column gate, row order,\nowner close, lane direction"];
+}

@@ -1,0 +1,29 @@
+// mc_dfi_4p0_plane as andesite_core builds it. andesite MAS. This .dot is the source.
+// Classes (mc_dfi_4p0_plane.sv): u_cdc mc_dfi_cdc (:221-260) -> Storage (async FIFOs); u_cmd_path (:268-298) -> Registered;
+//   u_wr mc_dfi_wr_serializer (:304-322) -> Registered; u_rd mc_dfi_rd_aligner (:328-360) -> Storage (read FIFO); cke flop (:373-379) -> Registered.
+digraph andesite_dfi_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_dfi_4p0_plane in andesite_core: the clock crossing, the command path with andesite's formatter, the write serializer and the read aligner</B>>, labelloc=t, labeljust=c, fontsize=12];
+    ctl  [label="Controller side (aclk)\ncommand word (valid / ready), write data stream,\nread beats back, cke_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cdc  [label="Clock crossing\nmc_dfi_cdc - u_cdc (DFI_CDC_EN 1)\nasync FIFOs: command, write data, write token,\nread data, init start / complete tokens", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    cmdp [label="Command path\nmc_dfi_4p0_cmd_path - u_cmd_path\nholds the word, routes the address,\nandesite_dfi_cmd_formatter - u_formatter", peripheries=2, fillcolor="#D6E4F0", group=L];
+    wr   [label="Write serializer\nmc_dfi_wr_serializer - u_wr\nHAS_DBI 1; wd_dbi_i tied to 0", peripheries=2, fillcolor="#D6E4F0", group=C];
+    rd   [label="Read aligner\nmc_dfi_rd_aligner - u_rd\nread FIFO RD_RET_DEPTH x BURST_WORDS;\nHAS_CAL_CAPTURE 0", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; cmdp; wr; rd; }
+    cke  [label="CKE flop\ndfi_cke_o: cke_i (aclk) into\none dfi_clk flop, no synchronizer", peripheries=2, fillcolor="#D6E4F0", group=L];
+    bar  [label="DFI 4.0 pins (dfi_clk): command and address (one phase), write data and enable, read enable and data; dfi_wrdata_cs_o and dfi_rddata_cs_o tied to 0", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=12, group=C];
+    ctl -> cdc [dir=both, penwidth=1.8, xlabel="command, write data down   \nread beats up   "];
+    cdc -> cmdp [penwidth=1.8, xlabel="command word   "];
+    cdc -> wr [xlabel="   write data,\n   token"];
+    rd -> cdc [color="#1A7A1A", xlabel="   read beats"];
+    cmdp -> wr [style=dashed, color="#777777", constraint=false, xlabel="WR fire"];
+    wr -> rd [style=invis];
+    cmdp -> cke [style=invis];
+    cmdp -> bar [penwidth=1.8, xlabel="   command pins"];
+    wr -> bar [xlabel="   write data, enable"];
+    bar -> rd [color="#1A7A1A", xlabel="   read data, valid"];
+    cke -> bar [xlabel="dfi_cke_o   "];
+}

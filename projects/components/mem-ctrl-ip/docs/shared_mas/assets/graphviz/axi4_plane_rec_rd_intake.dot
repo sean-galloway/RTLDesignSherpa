@@ -1,0 +1,40 @@
+// mc_rec_rd_intake inside mc_axi4_plane (u_rd_intake). ONE figure for every book that includes the shared
+// axi4-plane chapter. Derived from pumice_mas/assets/graphviz/44_pumice_rec_rd_intake.dot; the R framer is drawn
+// for both values of RET_FRAMED (= !RD_RETURN_RING). This .dot is the source.
+// Depths: SKID_DEPTH_AR 2 is the intake's default (the plane does not pass it); SKID_DEPTH_R is the plane's.
+// Classes from the RTL (mc_rec_rd_intake.sv, axi4_slave_rd.sv):
+//   gaxi_skid_buffer x2 -> Storage.
+//   chunk select, mc_rec_page_split + mc_addr_mapper -> Combinational.
+//   r_rm_* remainder latch, r_out, r_ecnt -> Registered. R framer: beat index r_rbeat (flop) + compare -> Registered.
+digraph axi4_plane_rec_rd_intake {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.5, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rec_rd_intake (u_rd_intake): a whole AR becomes one record per page chunk; R beats are framed from the read return, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    ar [label="h_axi_ar*\nwhole host AR from the host edge\n(comb when no optional block is built)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    ro [label="na_r* towards the host\n(flopped: R skid)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; ar; ro; }
+    arsk [label="AR skid\nu_slave_rd (axi4_slave_rd)\ngaxi_skid_buffer - i_ar_channel, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    rsk [label="R skid\nu_slave_rd\ngaxi_skid_buffer - i_r_channel,\ndepth SKID_DEPTH_R", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; arsk; rsk; }
+    rm [label="Remainder latch\nr_rm_valid, r_rm_addr, r_rm_rem,\nr_rm_id, r_rm_qos: the rest of\nan AR after its first record", peripheries=2, fillcolor="#D6E4F0", group=L];
+    sel [label="Current chunk select (comb)\nskid head (an AR's first record)\nor the remainder latch", group=A];
+    rsrc [label="R framer, beat index r_rbeat\nRET_FRAMED = 0 (ring): forward beats ret_lo .. ret_hi of each burst,\nRLAST on beat ret_hi of a burst with ret_rlast\nRET_FRAMED = 1 (FIFO): forward every beat as it comes\neither: SLVERR beats for a FIXED / WRAP AR", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; rm; sel; rsrc; }
+    rm -> sel [style=invis];
+    split [label="Page split and address map (comb)\nmc_rec_page_split - u_split,\nmc_addr_mapper - g_map.u_addr_mapper", group=A];
+    cnt [label="Order state\nr_out (RLASTs owed),\nr_ecnt (error beat count)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; split; cnt; }
+    bar [label="To the plane (comb): rec_valid / ready + rec_o leave as ar_rec_* (+ rec_mlast_o as ar_rec_mlast_o); ret_* comes from the read return (ring + window queue, or FIFO)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    ar -> arsk [xlabel="   AR {id, addr, len,   \n   burst, qos}   "];
+    arsk -> sel [xlabel="   fub AR (popped when its   \n   first record is pushed)   "];
+    sel -> rm [dir=both, constraint=false, xlabel=" \n   next address,   \n   beats left   "];
+    sel -> split [xlabel="   beat-aligned address,   \n   beats left   "];
+    split -> bar [penwidth=1.8, xlabel="   record {bank, row, col, id, qos,   \n   left, skip, keep, rlast}   "];
+    ro -> rsk [dir=back, color="#1A7A1A", xlabel="   R {id, data,   \n   resp, last}   "];
+    rsk -> rsrc [dir=back, color="#1A7A1A", xlabel="   fub R   "];
+    rsrc -> cnt [dir=back, style=dashed, color="#777777", xlabel="   error R allowed:   \n   r_out == 0   "];
+    rsrc -> bar [dir=back, color="#1A7A1A", minlen=2, xlabel="   ret_valid / ready   \n   {data, resp, id, lo, hi, rlast}   "];
+}

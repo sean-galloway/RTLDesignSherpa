@@ -1,0 +1,28 @@
+// andesite_mode_register: the MR image store and its derived outputs. andesite MAS.
+// This .dot is the source.
+// Classes from the RTL (andesite_mode_register.sv): r_ddr4_img / r_lpddr4_img (:95-119) -> Storage;
+//   readback and last-write registers (:122-143) -> Registered; bit selects (:146-164) -> Combinational.
+digraph andesite_mode_register {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_mode_register: one write port from the init sequencer, two image banks, bit-select outputs (clk = aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    wr   [label="Write port (from u_init)\nwr_en_i = mr_load, wr_addr_i = MR number,\nwr_data_i = MR image; memtype_i, rank_i = 0", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    rd   [label="Read port\nrd_en_i tied to 0\nin andesite_scheduler_plane", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; wr; rd; }
+    d4   [label="DDR4 images\nr_ddr4_img: RANKS x 7 x 16 bits\nwritten when memtype is DDR4", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    l4   [label="LPDDR4 images\nr_lpddr4_img: RANKS x 64 x 16 bits\nwritten for any other memtype", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; d4; l4; }
+    sel  [label="Bit selects (comb)\nMR1[10:8] RTT_NOM, MR1[7] write leveling,\nMR2[11:9] RTT_WR, MR3[8:6] FGR, MR3[2:1] MPR page,\nMR5[8:6] RTT_PARK, MR5[12] read DBI, MR5[11] write DBI,\nMR5[1:0] CA parity latency", group=C];
+    last [label="Readback and last-write registers\nrd_data_o, mr_sel_o, mr_data_o\n(outputs left open in andesite)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; sel; last; }
+    bar  [label="Outputs: rtt_nom_o, rtt_wr_o, rtt_park_o, rd_dbi_en_o, wr_dbi_en_o, wrlvl_en_o, mpr_page_o, fgr_factor_o, ca_parity_lat_o, lpddr4_odt_o", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=11, group=C];
+    wr -> d4 [penwidth=1.8, xlabel="MR image   "];
+    wr -> l4 [xlabel="   MR image"];
+    rd -> last [style=dashed, color="#777777", constraint=false, xlabel="   read enable"];
+    d4 -> sel [penwidth=1.8, xlabel="MR1, MR2, MR3, MR5   \nof rank_i   "];
+    l4 -> last [xlabel="   readback\n   (either bank)"];
+    sel -> bar [penwidth=1.8, xlabel="policy outputs   "];
+    l4 -> bar [constraint=false, xlabel="   image 11 [2:0]\n   = lpddr4_odt_o"];
+}

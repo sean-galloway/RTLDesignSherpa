@@ -1,0 +1,44 @@
+// gabbro only. This .dot is the source of the figure.
+// The static ODT stage in gabbro_core, behind u_dfi_plane
+// (gabbro_core.sv:1507-1533); Genesys2 BOARD build (DFI_CDC_EN 0,
+// dfi_clk = mc_clk): the g_odt_reg branch, one flop r_odt_on (:1525-1532).
+// The gabbro_core default (DFI_CDC_EN 1) builds g_odt_sync instead, a
+// 3-flop cdc_synchronizer u_odt_sync (:1518-1524): in the note.
+// Values checked in the working tree: w_odt_on_src = odt_static_i &
+// init_done_o (:1517); dfi_odt_o = w_plane_dfi_odt | {4{w_odt_on}} (:1533,
+// DFI_CS_BUS_W 4 = 1 rank x 4 phases); the plane's ODT is the formatters'
+// constant 0 (mc_xddr3_dfi_cmd_formatter.sv:136).
+// Classes: AND, OR: assigns -> Combinational. r_odt_on: flop -> Registered.
+digraph gabbro_dfi_static_odt {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.9, compound=true, fontname="Helvetica",
+           label=<<B>gabbro static ODT stage in gabbro_core, Genesys2 board build (DFI_CDC_EN 0, one clock mc_clk): the CSR level gated by init done, one flop, ORed over the plane's ODT</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_pl  [label="ODT from u_dfi_plane\n(flopped in the formatters)\nconstant 0 on all 4 phases", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    p_csr [label="CSR PHY_TIMING.odt_static\n(quasi-static, reset 1)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    p_ini [label="init_done\nfrom u_init (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    { rank=same; p_pl; p_csr; p_ini; }
+    p_pl -> p_csr -> p_ini [style=invis];
+
+    gate  [label="Gate (no flop)\nodt_static AND init_done:\nlow through power-up and the init\nMRS chain, low again on a restart", shape=box, group=S];
+    dflt  [label="gabbro_core default (DFI_CDC_EN 1):\l  the flop is replaced by u_odt_sync,\l  a 3-flop cdc_synchronizer into dfi_clk\l", shape=note];
+    { rank=same; gate; dflt; }
+    gate -> dflt [style=invis];
+
+    flop  [label="ODT flop\nr_odt_on, on dfi_clk\nreset 0", shape=box, peripheries=2, fillcolor="#D6E4F0", group=S];
+
+    orr   [label="OR (no flop)\nthe plane's ODT OR the static level,\nthe level copied to every rank and phase", shape=box, group=S];
+
+    bar [label="DDR PHY pin dfi_odt, 4 bits (1 rank x 4 phases), on dfi_clk = mc_clk: high from one cycle after init done",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=12];
+
+    p_csr -> gate [style=dashed, color="#777777", xlabel="static ODT\nwanted"];
+    p_ini -> gate [style=dashed, color="#777777", xlabel="init done"];
+    gate  -> flop [penwidth=1.8, xlabel="ODT level"];
+    flop  -> orr  [penwidth=1.8, xlabel="ODT on\n(flopped)"];
+    p_pl  -> orr  [xlabel="per-command ODT\n(none today)"];
+    orr   -> bar  [penwidth=1.8, xlabel="ODT to the PHY"];
+}

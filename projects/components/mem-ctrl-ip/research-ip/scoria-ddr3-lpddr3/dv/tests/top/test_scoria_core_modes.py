@@ -181,6 +181,150 @@ async def _fair_phase(tb, clk, tag, stream_row, waiter_row, fails):
     return passed, lat
 
 
+# ---- multigen_stream: several ids streaming at once (the board's multigen) ----
+MG_BURST = 8             # AXI beats per transaction (one record, 8 DRAM bursts)
+PAGE_BYTES = (1 << COL_WIDTH) * COL_BYTES     # one row of one bank
+MG_WINDOW = 2048         # cycles per timeline window
+MG_REGION_BURSTS = 4096  # incremental: a generator's region, in bursts (1 MiB)
+
+
+def _mg_addrs(pattern, idx, n_gen, n):
+    """The `n` back-to-back MG_BURST-beat bursts generator `idx` (writers
+    first, then readers) walks, placed as the board host places them
+    (pumice_char measure_concurrent, "regions": each generator the smallest
+    power-of-two region that holds its walk, the regions adjacent).
+    incremental: a contiguous march (a row of bank 0, bank 1, ... then the next
+    row), every generator in step on its own rows. row_major: contiguous but
+    wrapped inside one page, so each generator streams ONE row of its OWN bank
+    for the whole run -- every burst a row hit, no bank shared."""
+    step = MG_BURST * BEAT_BYTES
+    if pattern == "incremental":
+        span = 1 << max(0, (MG_REGION_BURSTS * step - 1).bit_length())
+        base = 8 * ROW_STRIDE + idx * span
+        return [base + i * step for i in range(n)]
+    if pattern == "row_major":
+        base = 8 * ROW_STRIDE + idx * PAGE_BYTES
+        return [base + ((i * step) & (PAGE_BYTES - 1)) for i in range(n)]
+    raise ValueError(f"unknown MG_PATTERN {pattern}")
+
+
+async def _multigen_stream(tb, clk, fails, *, pattern, n_wr, n_rd, ids, outstanding,
+                           n_bursts, max_cycles):
+    """Run n_wr write + n_rd read generators together (one AXI id each,
+    `outstanding` transactions in flight per generator) and measure, at the
+    scheduler plane's own flops: the columns served, the cycles taken, the
+    streak-cap batches (count, length, how each ended) and each generator's
+    longest transaction (call to response). Returns a dict."""
+    from cocotb.triggers import ReadOnly
+    dut = tb.dut
+    pl = dut.u_core.u_sched_plane
+    sc = pl.g_streak_cap
+    n_gen = n_wr + n_rd
+    want = {}
+    for g in range(n_wr, n_gen):
+        for a in dict.fromkeys(_mg_addrs(pattern, g, n_gen, n_bursts[g])):
+            for b in range(MG_BURST):
+                v = _pattern((a + b * BEAT_BYTES) ^ 0x5A5A)
+                want[a + b * BEAT_BYTES] = v
+                tb.preload_memory(a + b * BEAT_BYTES, v.to_bytes(BEAT_BYTES, "little"))
+
+    st = {"cols": 0, "cycles": 0, "bat": [], "run": True, "t0": clk.n,
+          "worst": [0] * n_gen, "done": [0] * n_gen, "esc_snap": [],
+          "rd_cols": 0, "win": []}
+
+    async def probe():
+        act_prev, start = 0, 0
+        while st["run"]:
+            await RisingEdge(dut.aclk)
+            await ReadOnly()
+            st["cycles"] += 1
+            fire, rfire = int(sc.w_fire.value), int(sc.w_rd_fire.value)
+            st["cols"] += fire
+            st["rd_cols"] += rfire
+            # a timeline: (write columns, read columns, batch cycles) per window
+            if (st["cycles"] - 1) % MG_WINDOW == 0:
+                st["win"].append([0, 0, 0])
+            st["win"][-1][0] += fire - rfire
+            st["win"][-1][1] += rfire
+            st["win"][-1][2] += int(sc.r_act.value)
+            st["max_streak"] = max(st.get("max_streak", 0), int(sc.r_streak.value))
+            st["old_cyc"] = st.get("old_cyc", 0) + int(
+                bool(int(pl.rd_sch_old_i.value)) or bool(int(pl.wr_sch_old_i.value)))
+            act = int(sc.r_act.value)
+            if act and not act_prev:
+                start = st["cycles"]
+            if act and int(sc.w_done.value):
+                esc = int(sc.r_esc.value) == 0x3FF
+                st["bat"].append((st["cycles"] - start + 1, esc))
+                if esc and len(st["esc_snap"]) < 4:
+                    st["esc_snap"].append((st["cycles"], int(sc.r_bat_rd.value),
+                                           int(sc.r_bat_wr.value)))
+            act_prev = act
+
+    async def gen(g, todo):
+        is_rd = g >= n_wr
+        while todo:
+            a = todo.pop(0)
+            t = clk.n
+            if is_rd:
+                got = await tb.axi_rd.read_transaction(a, burst_len=MG_BURST, id=ids[g])
+                for b, v in enumerate(got):
+                    if v != want[a + b * BEAT_BYTES]:
+                        fails.append(f"read 0x{a + b * BEAT_BYTES:08X} id {g}: got "
+                                     f"0x{v:064X}, model holds 0x{want[a + b * BEAT_BYTES]:064X}")
+            else:
+                data = [_pattern((a + b * BEAT_BYTES) ^ 0xC3C3) for b in range(MG_BURST)]
+                r = await tb.axi_wr.write_transaction(a, data, id=ids[g])
+                if not r.get("success"):
+                    fails.append(f"write 0x{a:08X} id {g}: {r.get('error')}")
+            st["worst"][g] = max(st["worst"][g], clk.n - t)
+            st["done"][g] += 1
+
+    cocotb.start_soon(probe())
+    tasks = []
+    for g in range(n_gen):
+        todo = _mg_addrs(pattern, g, n_gen, n_bursts[g])
+        tasks += [cocotb.start_soon(gen(g, todo)) for _ in range(outstanding)]
+    total = sum(n_bursts)
+    while sum(st["done"]) < total and (clk.n - st["t0"]) < max_cycles:
+        await RisingEdge(dut.aclk)
+    st["run"] = False
+    await RisingEdge(dut.aclk)
+    st["total"] = total
+    st["complete"] = sum(st["done"]) == total
+    if st["complete"]:
+        for t in tasks:
+            await t
+        # the written words landed where the address map says
+        for g in range(n_wr):
+            for a in _mg_addrs(pattern, g, n_gen, n_bursts[g])[-(PAGE_BYTES // (MG_BURST * BEAT_BYTES))::3]:
+                exp = _pattern(a ^ 0xC3C3).to_bytes(BEAT_BYTES, "little")
+                if tb.peek_memory(a, BEAT_BYTES) != exp:
+                    fails.append(f"write 0x{a:08X}: the DRAM model does not hold the written word")
+    else:
+        for t in tasks:
+            t.cancel()
+    nb = len(st["bat"])
+    nesc = sum(1 for _, e in st["bat"] if e)
+    blen = sum(l for l, _ in st["bat"])
+    st["n_bat"], st["n_esc"], st["bat_cycles"] = nb, nesc, blen
+    st["cols_per_k"] = 1000.0 * st["cols"] / max(1, st["cycles"])
+    tb.log.info(
+        f"multigen_stream {pattern} {n_wr}w+{n_rd}r ids {ids} x{outstanding}: "
+        f"{sum(st['done'])}/{total} transactions (per generator {st['done']}), "
+        f"{st['cols']} columns ({st['rd_cols']} read) in {st['cycles']} cycles = "
+        f"{st['cols_per_k']:.1f} columns / 1000 cycles; {nb} batches, {blen} "
+        f"cycles in a batch (longest {max([l for l, _ in st['bat']] or [0])}), "
+        f"{nesc} ended on the escape, {nb - nesc} on members gone; longest record "
+        f"streak {st.get('max_streak')}, {st.get('old_cyc')} cycles with a record "
+        f"past the age gate; longest "
+        f"transaction per generator {st['worst']} cycles; escape snapshots "
+        f"(cycle, r_bat_rd, r_bat_wr) {[(c, hex(r), hex(w)) for c, r, w in st['esc_snap']]}")
+    tb.log.info(f"multigen_stream timeline, [write columns, read columns, batch "
+                f"cycles] per {MG_WINDOW} cycles: {st['win']}")
+    return st
+
+
 @cocotb.test(timeout_time=400, timeout_unit="ms")
 async def cocotb_test_scoria_core_modes(dut):
     tt = os.environ.get("TEST_TYPE", "fair_streak_cap")
@@ -192,7 +336,14 @@ async def cocotb_test_scoria_core_modes(dut):
     # cycle unit is not this suite's (a strict model raises tRCD on ordinary
     # traffic before any restart). The restart cells check what a restart can
     # break instead -- data, the bank image, and no command while RESET# is low.
-    await tb.start()
+    if tt.startswith("multigen_"):
+        # many transactions in flight per id: the masters' pipelined mode, and
+        # a response timeout past the run (a starved id is this cell's finding,
+        # reported with the numbers, not a BFM timeout)
+        await tb.start(pipelined=True, fixed_timing=True,
+                       axi_timeout_cycles=2 * int(os.environ["MG_MAX_CYCLES"]))
+    else:
+        await tb.start()
     clk = _Clock(dut)
     cocotb.start_soon(clk.run())
     fails = []
@@ -211,6 +362,23 @@ async def cocotb_test_scoria_core_modes(dut):
             w = getattr(dut, name)
             width = len(w)
             getattr(dut, name).value = (0 if val else 1) if width == 1 else (8 if val != 8 else 4)
+    if tt.startswith("multigen_"):
+        # scoria_csr's resets for the page policy (PAGE_POLICY_CFG.policy_mode
+        # 3 = fixed_open, PAGE_TIMEOUT.tr_init 2) and the streak cap as the
+        # cell asks (SCHED_FAIR_CFG: reset is enable 1, cap 16)
+        dut.page_mode_i.value = int(os.environ["MG_PAGE_MODE"])
+        dut.page_tr_init_i.value = int(os.environ["MG_TR_INIT"])
+        dut.fair_en_i.value = int(os.environ["MG_FAIR_EN"])
+        dut.fair_cap_i.value = int(os.environ["MG_FAIR_CAP"])
+        # the board host's settings on every config (scoria_char_profiles):
+        # the row lane on (SCHED_POLICY.dual_issue 1, the row command off the
+        # column phases) and SCHED_WR_WM 2 / 1, wr_batch_max at its reset (16)
+        if int(os.environ["MG_DUAL_ISSUE"]):
+            dut.dual_issue_en_i.value = 1
+            dut.row_phase_i.value = 1
+        dut.sched_wr_high_wm_i.value = int(os.environ["MG_WR_HIGH_WM"])
+        dut.sched_wr_low_wm_i.value = int(os.environ["MG_WR_LOW_WM"])
+        dut.sched_wr_batch_max_i.value = int(os.environ["MG_WR_BATCH_MAX"])
     chk(await tb.complete_init(), "init never completed")
     if fails:
         assert False, fails
@@ -258,6 +426,33 @@ async def cocotb_test_scoria_core_modes(dut):
             for tag in ("bc4_mode", "cap_off"):
                 n, lat = res[tag]
                 tb.log.info(f"BANK_PICK {tag}: {n} passed (cap on: {on_n})")
+
+    elif tt.startswith("multigen_"):
+        pattern = os.environ["MG_PATTERN"]
+        n_bursts = [int(n) for n in os.environ["MG_BURSTS"].split(",")]
+        max_cycles = int(os.environ["MG_MAX_CYCLES"])
+        await _idle(dut, 700)          # past the plane's 512-cycle quiet point
+        st = await _multigen_stream(tb, clk, fails, pattern=pattern,
+                                    n_wr=int(os.environ["MG_N_WR"]),
+                                    n_rd=int(os.environ["MG_N_RD"]),
+                                    ids=[int(i) for i in os.environ["MG_IDS"].split(",")],
+                                    outstanding=int(os.environ["MG_OUTSTANDING"]),
+                                    n_bursts=n_bursts, max_cycles=max_cycles)
+        chk(st["complete"],
+            f"{pattern}: only {sum(st['done'])} of {st['total']} transactions "
+            f"finished in {max_cycles} cycles ({st['cols_per_k']:.1f} columns / "
+            f"1000 cycles; {st['n_bat']} streak-cap batches, {st['n_esc']} ended "
+            f"on FAIR_ESCAPE)")
+        # the bound: with the cap at its reset the three streams keep the
+        # column bus busy (measured 955 / 957 columns per 1000 cycles,
+        # 2026-12-27) and no batch waits out the 1023-cycle FAIR_ESCAPE
+        floor = float(os.environ["MG_MIN_COLS_PER_K"])
+        chk(st["cols_per_k"] >= floor,
+            f"{pattern}: {st['cols_per_k']:.1f} columns / 1000 cycles, the floor "
+            f"is {floor:.0f}")
+        chk(st["n_esc"] == 0,
+            f"{pattern}: {st['n_esc']} of {st['n_bat']} streak-cap batches ended "
+            f"on FAIR_ESCAPE (members that could not issue)")
 
     elif tt == "knobs_alt":
         await _idle(dut, 700)          # past the plane's 512-cycle quiet point
@@ -381,14 +576,30 @@ async def _traffic(tb, fails, *, seed, n, rounds=1, width=8):
 
 _FR, _BP = "frfcfs", "bankpick"
 _SCHED_CORE = {_FR: 0, _BP: 1}
-_GATE = [("fair_streak_cap", _FR), ("restart_quiesce", _FR), ("fair_streak_cap", _BP)]
-_FUNC = _GATE + [("restart_quiesce", _BP),
+_GATE = [("fair_streak_cap", _BP), ("restart_quiesce", _BP),
+         ("fair_streak_cap", _FR), ("restart_quiesce", _FR)]
+_FUNC = _GATE + [("restart_legacy_idle", _BP),
+                 ("knobs_alt", _BP),
+                 ("multigen_row_major", _BP),
+                 ("multigen_incremental", _BP),
                  ("restart_legacy_idle", _FR),
-                 ("knobs_alt", _FR),
-                 ("knobs_alt", _BP)]
+                 ("knobs_alt", _FR)]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
-_PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
+# MC-060: scoria_core is on the single axi4-plane + the record CAM store, whose
+# only pick core is BANK_PICK (SCHED_CORE = 0 is an elaboration $error). The
+# FR-FCFS cells are kept as skipped entries; every test type runs on BANK_PICK.
+_FR_SKIP = pytest.mark.skip(
+    reason="SCHED_CORE = FR-FCFS (mc_cmd_arb_frfcfs) cannot be built: scoria_core "
+           "is on the record CAM store (MC-060), BANK_PICK only")
+
+
+def _cells(cells):
+    return [pytest.param(t, c, marks=_FR_SKIP) if c == _FR else pytest.param(t, c)
+            for t, c in cells]
+
+
+_PARAMS = _cells({"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC))
 
 
 @pytest.mark.parametrize("test_type, core", _PARAMS)
@@ -403,6 +614,31 @@ def test_scoria_core_modes(request, test_type, core):
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
+    # The record store gates the streak cap on the waiter's age (scoria_core
+    # REC_FAIR_AGE, 2048 cycles by default, pumice's MC-043 setting): the cap
+    # only triggers for a record that has waited that long. fair_streak_cap
+    # measures the cap's own bound (cap + store + pipe), so it builds the gate
+    # at its minimum, 1 cycle (0 would switch the record-streak trigger off);
+    # its 192-read stream is over in under a thousand cycles, so at 2048 the
+    # cap never triggers in this cell (104 hits passed with it on, 2026-12-27).
+    extra_params = {"REC_FAIR_AGE": "1"} if test_type == "fair_streak_cap" else {}
+    # multigen_<family>: the Genesys2 rig's multigen cell (pumice_char
+    # concurrent 1 writer + 2 readers; the writer and the first reader share
+    # AXI id 0, the second reader is id 64; 32 transactions in flight each) at
+    # the rig's store depth and the CSR resets the host leaves alone (streak
+    # cap on at 16, wr_batch_max 16, fixed_open paging), plus the host's own
+    # writes (row lane on, SCHED_WR_WM 2 / 1). Every setting is passed here.
+    extra_env = {}
+    if test_type.startswith("multigen_"):
+        extra_params = {"NUM_ENTRIES": "16"}
+        extra_env = {"MG_PATTERN": test_type[len("multigen_"):],
+                     "MG_N_WR": "1", "MG_N_RD": "2", "MG_IDS": "0,0,64",
+                     "MG_OUTSTANDING": "32", "MG_BURSTS": "3000,2000,2000",
+                     "MG_MAX_CYCLES": "120000", "MG_MIN_COLS_PER_K": "800",
+                     "MG_FAIR_EN": "1", "MG_FAIR_CAP": "16",
+                     "MG_PAGE_MODE": "3", "MG_TR_INIT": "2", "MG_DUAL_ISSUE": "1",
+                     "MG_WR_HIGH_WM": "2", "MG_WR_LOW_WM": "1",
+                     "MG_WR_BATCH_MAX": "16"}
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
         testcase="cocotb_test_scoria_core_modes",
@@ -412,11 +648,12 @@ def test_scoria_core_modes(request, test_type, core):
                     "DRAM_BEAT_WIDTH": str(DRAM_BEAT_WIDTH),
                     "DRAM_DEVICE_WIDTH": str(DRAM_DEVICE_WIDTH),
                     "DFI_RATE": str(DFI_RATE), "DRAM_BL": str(DRAM_BL),
-                    "SCHED_CORE": str(_SCHED_CORE[core])},
+                    "SCHED_CORE": str(_SCHED_CORE[core]), **extra_params},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type, "CORE": core,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",
                    "SEED": os.environ.get('SEED', str(random.randint(0, 99999))),
                    "COCOTB_RESULTS_FILE":
-                       os.path.join(log_dir, f"results_{test_name}.xml")},
+                       os.path.join(log_dir, f"results_{test_name}.xml"),
+                   **extra_env},
         compile_args=["+define+USE_ASYNC_RESET", "--assert", "--public-flat-rw"],
         keep_files=True, timescale="1ns/1ps")

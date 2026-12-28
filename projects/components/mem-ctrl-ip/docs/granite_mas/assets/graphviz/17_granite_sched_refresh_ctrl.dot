@@ -1,0 +1,58 @@
+// granite: the scheduler plane's own refresh controller
+// (mc_xddr2_refresh_ctrl - u_sched_plane.g_refresh.u_refresh).
+// granite ONLY: gabbro builds the plane with HAS_REFRESH_CTRL 0 and has its
+// own elastic controller outside the plane (gabbro_core.sv 1169).
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top); identical at the granite_core defaults.
+// This .dot is the source of the figure.
+// Parameters assumed (granite_core.sv 1085-1088 at HEAD ae51a748f; mc_scheduler_plane.sv
+// 809-815): NUM_BANKS 8, HAS_POSTPONE 0, HAS_PULLIN 0, HAS_REFPB 0,
+// HAS_DRAIN_BURST 0 -> g_refpb_off, g_post_off, g_pull_off,
+// g_grant_early_off, g_drain_off, g_rotor_off, g_idle_off.
+// House style: vault/handbook/authoring/block-diagrams.md (started from the
+// reference axi_plane.dot). Drawn from common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv.
+// Classes:
+//   enable / CSR / reload pin / grant in, the boundary bar -> Interface
+//   r_refi_cnt, r_pending, refresh_req_o, pending_refreshes_o (flops) -> Registered
+//   the request rule (pending > 0)                           -> Combinational
+//   compiled-out features, constant outputs                 -> note
+digraph granite_sched_refresh_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, fontname="Helvetica",
+           label=<<B>granite (board SKU) refresh controller inside the scheduler plane: tREFI countdown and pending count, REFab only, strict (on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs -------------------------------------------------------------
+    en    [label="Init done\nenable_i = init_done\nfrom u_init_plane (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr   [group=M, label="Refresh interval\nt_refi_i [15:0] (CSR TIMINGS_RFC_REFI.tREFI)\nrefi_reload_i (top-level pin)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    grant [label="REF granted\nrefresh_grant, from the pick core's fire\n(comb, the cycle REF is pushed)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; en; csr; grant; }
+    en -> csr -> grant [style=invis];
+
+    // ---- the two counters ---------------------------------------------------
+    refi [group=M, label="tREFI countdown\nr_refi_cnt [15:0]\nloads tREFI - 1 while not enabled, on refi_reload,\nand when it reaches 0; else -1 each cycle", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pend [group=M, label="Pending refresh count\nr_pending [3:0], 0 to 8\n+1 when the countdown expires (enabled, below 8)\n-1 on a grant", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rule [group=M, label="Request rule (comb)\nenabled AND pending > 0\n(no postpone: the limit is 0)", shape=box];
+    req  [group=M, label="Request register\nrefresh_req_o (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dbg  [label="Backlog register\npending_refreshes_o [3:0] (flop)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; req; dbg; }
+
+    off [label="Not built in granite (parameters 0)\l  HAS_POSTPONE: defer under demand\l  HAS_PULLIN: refresh ahead when idle\l  HAS_REFPB: per-bank refresh, bank rotor\l  HAS_DRAIN_BURST: drain window\lSo these outputs are constant 0:\l  refresh_kind_o (0 = REFab), refresh_bank_o,\l  refresh_drain_active_o\ldemand_i and refresh_burst_i are unread\l", shape=note, style="filled,dashed"];
+    { rank=same; pend; off; }
+
+    bar [group=M, label="To the pick core mc_cmd_arb_bank (flopped): the refresh override. dbg_ref_pending_o leaves the plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=12];
+
+    // ---- flow ---------------------------------------------------------------
+    csr  -> refi [penwidth=1.8, xlabel="tREFI, reload"];
+    en   -> refi [style=dashed, color="#777777", xlabel="enable"];
+    refi -> pend [penwidth=1.8, xlabel="expired\n(count == 0)"];
+    grant -> pend [style=dashed, color="#777777", xlabel="grant: one\nrefresh done"];
+    pend -> rule [xlabel="pending"];
+    rule -> req  [penwidth=1.8, xlabel="request"];
+    pend -> dbg  [xlabel="pending"];
+    req  -> bar  [penwidth=1.8, xlabel="refresh_req: REF wanted\n(held until pending is 0)"];
+    dbg  -> bar  [style=dashed, color="#777777", xlabel="backlog\n(debug / PERF)"];
+    off  -> dbg  [style=invis];
+}

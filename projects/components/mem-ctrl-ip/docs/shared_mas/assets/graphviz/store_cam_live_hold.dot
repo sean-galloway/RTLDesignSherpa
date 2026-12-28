@@ -1,0 +1,35 @@
+// Record CAM storage-plane (mc_store_cam): the live counts wr_live_o /
+// rd_live_o and the insert hold ins_hold_o. This .dot is the source.
+// Classes:
+//   countones, the per-bank hold term: no state -> Combinational.
+//   r_ins_hold: flops -> Registered.
+digraph store_cam_live_hold {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>mc_store_cam: live record counts (combinational) and the insert hold per bank (registered), on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    vec   [label="CAM slot vectors (flops)\nwr_sch_valid, wr_sch_pend,\nrd_sch_valid", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    reg   [label="Record registers (flops)\nr_ar_rec, r_aw_rec: valid, bank, row\nand each CAM's ins_ready", style="rounded,filled", fillcolor="#E2EFDA", group=H];
+    img   [label="From the scheduler plane (flops)\nrow image: bank_row_active, bank_open_row\nstreak-cap batch active: sch_blk_act", style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    { rank=same; vec; reg; img; }
+    vec -> reg [style=invis]; reg -> img [style=invis];
+
+    cnt   [label="Live counts\nwr_live = number of slots with\nwr_sch_valid OR wr_sch_pend\nrd_live = number of slots with rd_sch_valid", group=L];
+    hold  [label="Hold term per bank b (w_ins_hold)\nthe bank's row is open AND a batch is active AND\nan offered record (read or write) is refused by its CAM\nAND its bank is b AND its row is the bank's open row", group=H];
+    { rank=same; cnt; hold; }
+
+    rh    [label="r_ins_hold, one bit per bank\nreloaded every cycle", peripheries=2, fillcolor="#D6E4F0", group=H];
+
+    bar   [label="Storage-plane edge: wr_live_o, rd_live_o to the axi4-plane's aggregation backlog (comb from flops) | ins_hold_o to the scheduler plane (flopped)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=11];
+
+    vec  -> cnt  [penwidth=1.8, xlabel="valid / pending   \nper slot   "];
+    reg  -> hold [penwidth=1.8, xlabel="refused record:   \nbank, row   "];
+    img  -> hold [style=dashed, color="#777777", xlabel="   open row, batch active"];
+    hold -> rh   [penwidth=1.8, xlabel="hold per bank   "];
+    cnt  -> bar  [penwidth=1.8, xlabel="wr_live, rd_live   "];
+    rh   -> bar  [penwidth=1.8, xlabel="ins_hold   "];
+}

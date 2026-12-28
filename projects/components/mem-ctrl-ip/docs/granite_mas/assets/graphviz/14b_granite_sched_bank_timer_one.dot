@@ -1,0 +1,67 @@
+// granite: one per-bank timer of the scheduler plane
+// (mc_bank_timer - u_sched_plane.u_bank_timers.g_rank[0].g_bank[b].u_bt, x8).
+// For granite only: ROW_WIDTH 13 on the board SKU, 14 at the core default (the other controller's differs), so one
+// figure per controller.
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// granite_core defaults differ only in geometry: ROW_WIDTH 13, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Parameters assumed (mc_bank_timers.sv 179-187; mc_scheduler_plane.sv
+// 957-965; granite_core.sv 33, 109-110, 1054-1059 at HEAD ae51a748f):
+//   ROW_WIDTH 13, TW 5, LA 2, LA_AP 1, SET_LAG 1, ZF_REG 1
+//   -> g_set_lag, g_zf_reg, g_ap_reg.
+// House style: vault/handbook/authoring/block-diagrams.md (started from the
+// reference axi_plane.dot). Drawn from common-ip/rtl/fub/mc_bank_timer.sv.
+// Classes:
+//   strobes, shared load values, the boundary bar         -> Interface
+//   r_set_* (set-lag), r_row_valid / r_open_row /
+//   r_ap_pending / r_ap_wr, the five countdowns,
+//   r_*_z0 / r_*_la0 / r_ap_le_* (flag registers)         -> Registered
+//   pending-load resolve, readiness                       -> Combinational
+//   (the AP self-close term is folded into the bank-state box it loads)
+digraph granite_sched_bank_timer_one {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.9, ranksep=0.9, fontname="Helvetica",
+           label=<<B>granite bank timer, board SKU (ROW_WIDTH 13), one of 8 banks: row image, five countdowns, AP self-close, live and lookahead readiness (on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs -------------------------------------------------------------
+    set  [group=C, label="Set strobes for this bank (comb, from the bank decode)\nset_act, set_rd, set_wr, set_pre, set_ap\nrow_i [12:0]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    ld   [group=R, label="Shared load values\nr_ld_*, from mc_bank_timers\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; set; ld; }
+    set -> ld [style=invis];
+
+    lag  [group=C, label="Set-lag registers (SET_LAG 1)\nr_set_act, r_set_rd, r_set_wr, r_set_pre\nthe countdowns load one cycle after the fire", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- state (left) and countdowns (center) ---------------------------------
+    st   [group=L, label="Bank state (registered, on the live strobe)\nr_row_valid, r_open_row [12:0]\nACT: open + load the row;  PRE: closed\nr_ap_pending, r_ap_wr: set by a RD / WR with AP,\ncleared by ACT, PRE or the self-close\nAP self-close (w_ap_fire) = AP pending AND\npreblk at 0 AND tRAS at 0: closes the row", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    cnt  [group=C, label="Five countdowns, 5 bits each, -1 to 0 (registered)\nr_rcd, r_ras, r_rc: load on the lagged ACT (t - 2)\nr_rp: load on the lagged PRE (tRP - 2),\nor at the self-close (tRP_AP_RD / _WR - 1)\nr_preblk: load on the lagged RD (tRTP - 2) or WR (tWR - 2)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; st; cnt; }
+
+    flg  [group=C, label="Flag registers (ZF_REG 1), from the NEXT count\nr_*_z0: count is 0;  r_*_la0: count <= 2\nr_ap_le_*: self-close wait + tRP_AP <= 2", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    cmp  [group=R, label="Shared compares\nt <= 1 (tRTP, tWR), t <= 3 (all six)\nfrom mc_bank_timers (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; flg; cmp; }
+    flg -> cmp [style=invis];
+    res  [group=C, label="Pending-load resolve (comb)\nwhile a lagged load is pending the flag reads the\nloaded value's compare: not zero (tRTP / tWR <= 1 for preblk);\nlookahead: t <= 3", shape=box];
+    rdy  [group=C, label="Readiness (comb)\nsafe_act = closed AND tRP, tRC at 0\nsafe_rd = safe_wr = open AND tRCD at 0 AND no AP pending\nsafe_pre = open AND tRAS, preblk at 0 AND no AP pending\n_la twins: the same on the <= 2 flags; safe_act_la also when an\nAP is pending and its self-close + tRP_AP lands within 2 (LA_AP 1)", shape=box];
+
+    bar [label="mc_bank_timer outputs (comb from flops), to the guard gate and the plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    // ---- flow ---------------------------------------------------------------
+    set -> lag [penwidth=1.8, xlabel="ACT, RD, WR,\nPRE strobes"];
+    set -> st  [xlabel="live strobes,\nAP flag, row"];
+    lag -> cnt [penwidth=1.8, xlabel="lagged loads"];
+    ld  -> cnt [xlabel="load values"];
+    st  -> cnt [style=dashed, color="#777777", xlabel="self-close: load r_rp"];
+    cnt -> flg [penwidth=1.8, xlabel="next counts"];
+    flg -> res [penwidth=1.8, xlabel="zero and\n<= 2 flags"];
+    cmp -> res [style=dashed, color="#777777", xlabel="compares"];
+    st  -> res [dir=back, style=dashed, color="#777777", xlabel="preblk, tRAS at 0\n(self-close)"];
+    res -> rdy [penwidth=1.8, xlabel="timer at 0 /\nwithin 2"];
+    st  -> rdy [xlabel="open / closed,\nAP pending"];
+    rdy -> bar [penwidth=1.8, xlabel="safe_act, safe_rd / safe_wr, safe_pre (live)\nsafe_act_la, safe_rdwr_la, safe_pre_la (2 cycles early)"];
+    st  -> bar [xlabel="row_valid_o,\nopen_row_o [12:0]"];
+}

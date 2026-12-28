@@ -1,0 +1,36 @@
+// andesite_init_sequencer: the DDR4 power-up FSM and the CA-parity recovery FSM beside it. andesite MAS.
+// This .dot is the source.
+// Classes from the RTL (andesite_init_sequencer.sv): r_state (:103-117) -> FSM; r_cnt / r_residency (:213-236) -> Registered;
+//   w_mr / w_mr_image mux (:129-142) -> Combinational; reset_n_out, cke_out, parity_enable_out flops (:239-260) -> Registered;
+//   recovery FSM (:318-381) -> FSM, inputs tied off in andesite_scheduler_plane -> Optional.
+digraph andesite_init_sequencer {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_init_sequencer: wait counter, MR order, the power-up state machine and its outputs (clk = aclk; DDR4 only)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cfg  [label="Wait values (ports)\ntinit1, tinit3, tinit4, tdllk,\ntzqinit, tmrd, tmod", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    img  [label="MR images (ports)\ncsr_mr0_image ..\ncsr_mr6_image", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    ctl  [label="Control (ports)\ncsr_memtype,\ncsr_init_trigger, cmd_ack", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; cfg; img; ctl; }
+    cnt  [label="Wait counter and watchdog\nr_cnt: loaded on state entry, counts to 0\nr_residency: all-ones in one state\ngoes to ST_ERROR", peripheries=2, fillcolor="#D6E4F0", group=L];
+    mux  [label="MR select (comb)\nMR_ORDER = 3, 6, 5, 4, 2, 1, 0\nindexed by r_mr_idx", group=C];
+    { rank=same; cnt; mux; }
+    fsm  [label="Power-up state machine - r_state\nPOR, RESET_ASSERT, RESET_DEASSERT_WAIT,\nCKE_ENABLE, CKE_WAIT, MRS_REQ, MRS_GAP (x7),\nZQCL_REQ, DLLK_ZQINIT_WAIT,\n(GEARDOWN_ENTRY, GEAR_SYNC_WAIT), READY, ERROR", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    rcv  [label="CA-parity recovery FSM\nIDLE, ALERT_SEEN, RESENDING\nparity_alert_i tied to 0 in andesite:\nnever leaves IDLE", style="filled,diagonals,dashed", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; fsm; rcv; }
+    pins [label="Pin flops\nreset_n_out, cke_out,\nparity_enable_out", peripheries=2, fillcolor="#D6E4F0", group=L];
+    cmd  [label="Command request (comb from r_state)\ncmd_req, cmd_op (MRS or ZQCL),\ncmd_bank = MR number, cmd_addr = image\nor A10 for ZQCL; mr_load, mr_image_out", group=C];
+    { rank=same; pins; cmd; }
+    bar  [label="Outputs: DRAM RESET_n and CKE; the init command to the scheduler core; MR image to the mode register; init_done, init_err", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=11, group=C];
+    cfg -> cnt [style=dashed, color="#777777", xlabel="load value   \nfor the state   \nentered   "];
+    img -> mux [xlabel="   7 images"];
+    ctl -> fsm [constraint=false, xlabel="   memtype, trigger,\n   ack"];
+    cnt -> fsm [xlabel="r_cnt = 0,   \ntimeout   "];
+    mux -> fsm [xlabel="   MR number,\n   image"];
+    fsm -> pins [xlabel="state entry   "];
+    fsm -> cmd [penwidth=1.8, xlabel="   INIT: MRS, ZQCL"];
+    pins -> bar [xlabel="RESET_n, CKE   "];
+    cmd -> bar [penwidth=1.8, xlabel="   request, op, MR number, image"];
+    ctl -> rcv [style=invis];
+}

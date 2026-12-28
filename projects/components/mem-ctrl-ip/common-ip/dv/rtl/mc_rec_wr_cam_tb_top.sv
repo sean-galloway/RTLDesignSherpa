@@ -135,6 +135,37 @@ module mc_rec_wr_cam_tb_top
 
     mc_rec_ev_t w_ev;
 
+    // The axi4-plane's padder in front of the CAM, as mc_axi4_plane builds it
+    // (Micro Architect ruling 2026-12-27: the plane pads, the store never
+    // does). The test drives the host's unpadded beats on wd_*.
+    logic                      w_pd_valid, w_pd_ready, w_pd_room;
+    logic [AXI_DATA_WIDTH-1:0] w_pd_data;
+    logic [SW-1:0]             w_pd_strb;
+    mc_rec_wr_pad #(
+        .AXI_DATA_WIDTH     (AXI_DATA_WIDTH),
+        .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+        .Q_DEPTH            (64)
+    ) u_pad (
+        .aclk       (aclk),
+        .aresetn    (aresetn),
+        .rec_push_i (ins_valid && ins_ready),
+        .rec_room_o (w_pd_room),
+        .rec_left_i (w_rec.left),
+        .rec_skip_i (BTW'(w_rec.skip)),
+        .rec_keep_i (BTW'(w_rec.keep)),
+        .wd_valid_i (wd_valid),
+        .wd_ready_o (wd_ready),
+        .wd_data_i  (wd_data),
+        .wd_strb_i  (wd_strb),
+        .wd_valid_o (w_pd_valid),
+        .wd_ready_i (w_pd_ready),
+        .wd_data_o  (w_pd_data),
+        .wd_strb_o  (w_pd_strb),
+        .wd_last_o  (),
+        .busy_o     ()
+    );
+    wire _unused_pad = &{1'b0, w_pd_room};
+
     mc_rec_wr_cam #(
         .NUM_ENTRIES        (NUM_ENTRIES),
         .NUM_BANKS          (NUM_BANKS),
@@ -154,10 +185,10 @@ module mc_rec_wr_cam_tb_top
         .ins_valid_i        (ins_valid),
         .ins_ready_o        (ins_ready),
         .ins_rec_i          (w_rec),
-        .wd_valid_i         (wd_valid),
-        .wd_ready_o         (wd_ready),
-        .wd_data_i          (wd_data),
-        .wd_strb_i          (wd_strb),
+        .wd_valid_i         (w_pd_valid),
+        .wd_ready_o         (w_pd_ready),
+        .wd_data_i          (w_pd_data),
+        .wd_strb_i          (w_pd_strb),
         .sch_valid_o        (sch_valid),
         .sch_pend_o         (sch_pend),
         .sch_lgt1_o         (), .sch_lgt2_o (), .sch_lgt3_o (),

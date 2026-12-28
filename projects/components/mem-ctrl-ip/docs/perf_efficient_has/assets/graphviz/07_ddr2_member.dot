@@ -1,0 +1,36 @@
+// Perf-efficient class HAS, chapter "DDR2 and LPDDR2: granite". What the
+// technology adds around the class core. From granite_core.sv:
+// u_init_plane :1022, u_sched_plane :1094 (refresh controller inside),
+// u_train_plane :1280, u_dfi_plane :1375.
+digraph ddr2 {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>granite (DDR2 / LPDDR2): the technology blocks placed around the class core</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    mt   [label="memtype_i port\nDDR2 or LPDDR2\n(static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    core [label="Class core\naxi4-plane, per-bank FIFO storage-plane\n(flopped head records)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cs   [label="Runtime settings (CSR)\nmode-register fields,\nJEDEC timings, refresh interval", shape=note, group=C];
+    { rank=same; mt; cs; }
+
+    init [label="Init plane\nmc_init_plane\nDDR2 power-up sequence, or\nLPDDR2 reset / ZQ init / MRW chain;\nmode-register image", shape=box, style="filled,diagonals", fillcolor="#FCE4D6", group=L];
+    trn  [label="Training plane\nmc_training_plane\nLPDDR2 ZQ calibration,\nLPDDR2 DQ calibration (MRR)", shape=box, style="filled,diagonals", fillcolor="#FCE4D6", group=R];
+    { rank=same; init; core; trn; }
+    init -> core -> trn [style=invis];
+
+    sch  [label="Scheduler plane\nBANK_PICK + refresh controller inside\n(REF to all banks, never postponed)", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=12.5, height=1.1, group=C];
+
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane\n1:2 or 1:4 gear, burst 4 or 8,\noptional clock crossing", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="DFI 2.1 pin bus to the PHY (flopped): command phases, write data, read enable; read data back", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+
+    mt -> init [xlabel="memory type\n(also read by the scheduler,\ntraining and DFI planes)"];
+    core -> sch [penwidth=1.8, xlabel="head records"];
+    init -> sch [xlabel="INIT commands,\ninit done"];
+    trn -> sch [xlabel="ZQ / MRR\nrequests"];
+    sch -> dfi [penwidth=1.8, xlabel="one command per cycle\n+ row lane"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 2.1"];
+    cs -> core [style=invis];
+}

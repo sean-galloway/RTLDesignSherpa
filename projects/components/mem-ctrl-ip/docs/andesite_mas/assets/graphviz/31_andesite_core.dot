@@ -1,0 +1,39 @@
+// andesite_core: instances, the record interface nets and the two clock domains. andesite MAS, core chapter.
+// This .dot is the source.
+// Classes from the RTL (andesite_core.sv): ports -> Interface; reset_sync -> Registered;
+//   u_axi_plane, u_sched_plane (drawn as a child plane, see its own figure), u_dfi_plane -> Registered;
+//   u_store -> Storage; u_train_plane -> FSM; w_t_ccd_eff / CMD_DELAY_EFF glue -> Combinational.
+digraph andesite_core {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.5, ranksep=1.2, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_core: six instances, the record interface between u_axi_plane and u_store, the head-record contract to u_sched_plane, and the aclk / dfi_clk split</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    host [label="Host AXI4\ns_axi_* (flopped in u_axi_plane)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    glue [label="Core glue (combinational), feeds u_sched_plane and u_dfi_plane\nw_t_ccd_eff = max(t_ccd_i, BURST_WORDS)\nCMD_DELAY_EFF = 5 + 2 x BURST_WORDS when CMD_DELAY = 0\nw_cmd_data = {ap, col, row, bg, bank, rank, op}\nw_init_busy = not init_done_o", group=R];
+    rst  [label="reset_sync - u_reset_sync: aresetn to w_aresetn (aclk)\nreset_sync - u_reset_sync_dfi: dfi_rstn to w_aresetn_dfi (dfi_clk)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; host; glue; rst; }
+    host -> glue -> rst [style=invis];
+
+    axi  [label="mc_axi4_plane - u_axi_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
+    store [label="mc_store_cam - u_store\non aclk, reset w_aresetn", shape=cylinder, fillcolor="#E8DFF5", width=4.5, group=C];
+    sched [label="andesite_scheduler_plane - u_sched_plane\nREC_STORE 1; on aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
+    train [label="andesite_training_plane - u_train_plane\ncontrol on aclk; pin synchronizers\ninto and out of dfi_clk", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    dfi  [label="mc_dfi_4p0_plane - u_dfi_plane\nctl side on aclk, pin side on dfi_clk\n(async FIFOs inside)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; dfi; train; }
+    dfi -> train [style=invis, weight=10];
+    bar [label="DFI 4.0 pins and DFI training pins (dfi_clk); dfi_reset_n_o from the init sequencer (aclk flop)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
+
+    host -> axi [dir=both, penwidth=1.8, xlabel="AW, W, AR / B, R   "];
+    
+    axi -> store [dir=both, penwidth=1.8, xlabel="record interface      \n(Table 4.5)      "];
+    store -> sched [dir=both, penwidth=1.8, xlabel="head-record contract      \n(Table 4.6)      "];
+    train -> sched [dir=both, style=dashed, color="#777777", constraint=false, xlabel="   w_trn_cmd_*\n   (ack back)"];
+    sched -> dfi [penwidth=1.8, xlabel="w_cmd_v / w_cmd_rdy,   \nw_cmd_data; w_cke   "];
+    store -> dfi [xlabel="   w_cm_*\n   write data"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 4.0   "];
+    train -> bar [dir=both, xlabel="   leveling pins"];
+    dfi -> axi [color="#1A7A1A", constraint=false, xlabel="   w_ret_*\n   read beats"];
+}

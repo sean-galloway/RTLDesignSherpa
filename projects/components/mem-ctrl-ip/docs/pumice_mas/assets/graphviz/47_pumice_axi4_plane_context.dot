@@ -1,0 +1,33 @@
+// mc_axi4_plane as pumice builds it: the instance in its controller context. pumice MAS, ch04.
+// This .dot is the source. The plane's internals are in the shared chapter
+// (shared_mas/ch_axi4_plane/01_axi4_plane.md, figure axi4_plane_overview.dot).
+// Classes from the RTL (pumice_core.sv :852-937, :939-960, :1433-1473):
+//   host AXI4, CSR inputs -> Interface. u_axi_plane, u_store: their outputs leave through skids / FIFOs
+//   -> Registered (the plane) and Storage (the store holds the records). u_sched_plane, u_dfi_plane -> Registered.
+//   u_ocelus_plane event inputs -> Interface (sideband).
+digraph pumice_axi4_plane_context {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=2.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_plane in pumice_core: one axi4-plane, the CAM store, and the DFI read return into the return FIFO</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    host [label="Host AXI4 slave port\ns_axi_aw*, s_axi_w*, s_axi_b*,\ns_axi_ar*, s_axi_r*", style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    csr [label="ADDR_MAP CSR and AGG CSR\nbank_lsb_i, hash_en_i, hash_seed_i;\nagg_enable_i, agg_age_i,\nagg_bypass_thresh_i, agg_idle_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; csr; host; }
+    plane [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING = 0, NARROW_EN = 0,\nAGG_DEPTH from pumice_core (default 0)", peripheries=2, fillcolor="#D6E4F0", group=P];
+    ev [label="Events to mc_ocelus_plane - u_ocelus_plane\nev_ring_full_o to ev_ring_full_i\ndbg_aw_slverr_o to ev_aw_ragged_i\ndbg_ret_orphan_o to ev_ret_orphan_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; ev; plane; }
+    store [label="Storage-plane\nmc_store_cam - u_store\none entry per record", width=5.6, shape=cylinder, fillcolor="#E8DFF5", group=P];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", peripheries=2, fillcolor="#D6E4F0", group=P];
+    dfi [label="DFI plane\nmc_dfi_2p1_plane - u_dfi_plane", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; sched; dfi; }
+    bar [label="DFI to the PHY", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9, height=0.45, fontsize=12];
+    host -> plane [dir=both, xlabel="  AW, W, AR down  \n  B, R up  "];
+    csr -> plane [style=dashed, color="#777777", xlabel="  address map,  \n  AGG fields  \n \n \n "];
+    plane -> ev [style=dashed, color="#777777", xlabel="events\n "];
+    plane -> store [dir=both, penwidth=1.8, xlabel="  record interface: aw_rec_*, wd_*, ar_rec_*,  \n  rd_alloc_* (at issue) down; wr_done_* up  "];
+    store -> sched [dir=both, xlabel="  head records down  \n  issue grants up  "];
+    sched -> dfi [xlabel="  commands,  \n  write data  "];
+    dfi -> bar [dir=both, xlabel="  DFI  "];
+    dfi -> plane [color="#1A7A1A", constraint=false, xlabel="  rd_dfi_ret_*  \n  read beats,  \n  issue order  "];
+}

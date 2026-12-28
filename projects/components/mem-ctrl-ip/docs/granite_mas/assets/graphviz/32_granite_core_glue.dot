@@ -1,0 +1,56 @@
+// granite_core: the core's own glue (granite MAS, chapter "The Core", section "Glue logic in granite_core").
+// This .dot is the source (it was first produced by a script that is not kept).
+// Controller: granite only (gabbro_core adds restart-quiesce counters, a static ODT stage and a
+// write-data offset stage, and builds the counters on its board: 32_gabbro_core_glue).
+// Build drawn: the Nexys A7 board SKU. FIXED_TIMINGS 0, BURST_WORDS 1, BL_SHIFT 1
+// (DRAM_BEAT 32 / DEVICE 16), DUAL_ISSUE 1, DFI_CDC_EN 0, GRANITE_PERF_CNT 0 (g_no_perf),
+// HAS_MON 0. CMD_DW 52. granite_core has NO quiesce counters.
+// Classes from the RTL (granite_core.sv):
+//   w_t_* mux (:330-351), tCCD floor (:354), burst geometry (:356-369), w_dual_en (:435),
+//   w_cmd_data (:424), the data-lane concatenations, event taps: assign / always_comb -> Combinational.
+//   mc_perf_counters, mc_age_perf_counters: counter banks -> Registered, Optional (not built).
+//   mc_ocelus_plane at HAS_MON 0: pruned -> Optional.
+//   planes shown for context only: scheduler = pick, store = Storage, DFI plane = Registered.
+digraph granite_core_glue {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.15, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>granite_core glue on the Nexys A7 board SKU: config fan-in, command word, data-lane packing, counters (not built)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cfg  [label="Config ports of granite_core\nt_*_i, bl_i, gear_i, row / rd / wr_phase_i,\ndual_issue_en_i, memtype_i (from u_csr, quasi-static)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    tmux [label="Timing select and floors (comb)\nw_t_* = FIXED_TIMINGS ? T_* : t_*_i (FIXED_TIMINGS 0: CSR)\nw_t_ccd_eff = max(t_ccd, BURST_WORDS = 1)", shape=box, group=A];
+    geom [label="Burst geometry and dual-issue gate (comb)\nw_bl_pumice = bl_i >> 1, w_active_rate = 1 << gear_i,\nw_n_subcmd, w_sub_col_stride, w_sub_phase_stride;\nw_dual_en = DUAL_ISSUE & dual_issue_en_i & memtype == DDR2 &\nrow_phase != rd_phase, wr_phase & n_subcmd == 1", shape=box, group=A];
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=8.5, height=1.0, group=A];
+    pack [label="Command word pack (comb)\nw_cmd_data (52 b) =\n{cmd2 act, pre, bank, row,\nmrr, ap, col, row, bank, rank, op}", shape=box, group=A];
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncmd FIFO 4 (fall-through),\nwrite-data FIFO 16, read FIFO 4", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    cfg -> tmux [xlabel="JEDEC timings\n(aclk cycles)"];
+    tmux -> geom [xlabel="bl_i, gear_i, phases,\ndual_issue_en_i\n(pass by the mux)"];
+    tmux -> sched [style=dashed, color="#777777", constraint=false, xlabel="w_t_rcd .. w_t_rfc,\nw_t_ccd_eff"];
+    geom -> sched [style=dashed, color="#777777", xlabel="n_subcmd, strides,\ndual_en, phases"];
+    sched -> pack [penwidth=1.8, xlabel="w_cmd_op / rank / bank / row / col / ap,\nw_cmd2_act / pre / bank / row"];
+    pack -> dfi [penwidth=1.8, xlabel="w_cmd_v / w_cmd_rdy,\nw_cmd_data"];
+    taps [label="Event taps (comb)\nw_ev_*, w_pick_evt (scheduler pick),\nw_age_evt (store pool age, queue depth)", shape=box, group=P];
+    perf [label="Performance counters\nmc_perf_counters - g_perf.u_perf\nmc_age_perf_counters - g_perf.u_age_perf\nnot built (GRANITE_PERF_CNT 0: g_no_perf,\nstatus outputs tied 0)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=P];
+    mon  [label="Ocelus plane\nmc_ocelus_plane - u_ocelus_plane\nHAS_MON 0: monitors and writer pruned,\noutputs idle", shape=box, style="filled,dashed", fillcolor="white", group=M];
+    taps -> perf [xlabel="events, 1 cycle each"];
+    taps -> mon [style=dashed, color="#777777", xlabel="same taps +\ns_axi_* / DFI ports"];
+    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - g_fifo_store.u_fifo_store", shape=cylinder, fillcolor="#E8DFF5", group=Q];
+    wpk [label="Write-data lane pack (comb)\n{w_cm_last, w_cm_strb, w_cm_data}\nvalid / ready", shape=box, group=Q];
+    rpk [label="Read-return lane unpack (comb)\n{w_ret_last, w_ret_resp, w_ret_data}\ninto u_axi_plane (the ring)", shape=box, group=Q];
+    bar [label="granite_core outputs: DFI pins to the PHY straight from u_dfi_plane (left), perf_stat_o / perf_age_stat_o / mon_* status to the CSR block (right)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    { rank=same; cfg; store; }
+    { rank=same; tmux; taps; }
+    { rank=same; geom; wpk; perf; mon; }
+    { rank=same; pack; rpk; }
+    cfg -> store [style=invis];
+    geom -> wpk -> perf -> mon [style=invis];
+    pack -> rpk [style=invis];
+    store -> wpk [minlen=2, xlabel="write beats at commit\nw_cm_v / w_cm_rdy"];
+    wpk -> dfi [constraint=false, xlabel="DFI write-data FIFO word"];
+    rpk -> dfi [dir=back, color="#1A7A1A", xlabel="DFI read FIFO word\nw_ret_v / w_ret_rdy"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 2.1 pins\n(no stage after the plane)"];
+    perf -> bar [style=dashed, color="#777777", xlabel="perf_stat_o,\nperf_age_stat_o (0)"];
+    mon -> bar [style=dashed, color="#777777", xlabel="mon_stat_o, mon_irq_o,\nm_axil_mon_* (idle)"];
+}

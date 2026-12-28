@@ -1,0 +1,42 @@
+// mc_axi4_plane as gabbro builds it (gabbro MAS, ch04 "mc_axi4_plane as gabbro builds it").
+// This .dot is the source: edit it directly (the script that first emitted it is not kept).
+// Controller: gabbro only. Per-controller because NARROW_EN is 1 here
+// (g_narrow.u_narrow built) and RD_RET_DEPTH is 32 (the other controller: NARROW_EN 0, RD_RET_DEPTH 64).
+// Build drawn: the Genesys2 board SKU. DW 256, AXI_BEATS_PER_BURST 1, HAS_SNARF 0, SHARED_ADDR_MAP 0, SKID_DEPTH 2, RD_AR_STAGE_REG 1, RD_RET_BYPASS 1, RD_RET_FALLTHRU 1, RD_RET_FIFO 0, RD_PER_ID 0, RD_FIFO_DEPTH 0, WDATA_FIFO_DEPTH 0.
+// Classes from the RTL (mc_axi4_plane.sv and children):
+//   host ports -> Interface (comb crossing: mc_axi4_narrow_pack passes AW/AR/B combinationally).
+//   mc_wr_splitter / mc_axi_burst_chopper: FSM-free, first sub-command combinational from the input
+//     (m_axvalid = w_first ? fub_axvalid : 1); holds r_active / r_rem / r_addr but adds no registered boundary -> Combinational.
+//   mc_wr_intake, mc_rd_intake: skids + FIFOs on every output -> Registered.
+//   mc_rd_return_ring: block RAM + issue queue + skid -> Storage.
+//   mc_axi4_narrow_pack: queue + record FIFOs + pack registers -> Registered.
+digraph gabbro_axi4_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.5, ranksep=1.05, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_plane on the gabbro Genesys2 board build (u_axi_plane; DW 256, ring 32 tickets, narrow pack built)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    hw [label="Host write channels\ns_axi_aw*, s_axi_w*; s_axi_b* back\n(comb through u_narrow)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    hr [label="Host read channels\ns_axi_ar*; s_axi_r* back\n(comb through u_narrow)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    { rank=same; hw; hr; }
+    nar [label="Narrow pack (AxSIZE below full width)\nmc_axi4_narrow_pack - g_narrow.u_narrow\nAW queue 8, W / R record FIFOs 40, pack and replay registers", shape=box, peripheries=2, fillcolor="#D6E4F0", width=9];
+    hw -> nar [dir=both, xlabel="AW, W down\nB back"];
+    hr -> nar [dir=both, xlabel="AR down\nR back"];
+    ws [label="Write splitter (1 beat per DRAM burst)\nmc_wr_splitter - u_wr_split\n(u_aw_chop + W re-frame, comb first sub-command)", shape=box, group=W];
+    rs [label="Read burst chopper\nmc_axi_burst_chopper - u_rd_split\n(comb first sub-command)", shape=box, group=R];
+    { rank=same; ws; rs; }
+    wi [label="Write intake\nmc_wr_intake - u_wr_intake\nAW / W / B skids 2, AW meta FIFO 4, B FIFO 4,\ng_map.u_addr_mapper", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    ri [label="Read intake\nmc_rd_intake - u_rd_intake\nAR / R skids 2, AR stage register,\norder FIFO 40, g_map.u_addr_mapper", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; wi; ri; }
+    ring [label="Read return ring\nmc_rd_return_ring - u_rd_ring\n32 slots, 5-bit ticket, block RAM,\nissue queue, 2-deep prefetch skid", shape=cylinder, fillcolor="#E8DFF5", group=G];
+    bar [label="Plane boundary: to the per-bank FIFO store (pushes, done, issue ticket) and from the DFI plane (read return); busy_o, dbg_aw_ragged_o, dbg_ret_orphan_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    nar -> ws [xlabel="na_aw*, na_w*\n(full-width beats)"];
+    nar -> rs [xlabel="na_ar*\n(full-width)"];
+    ws -> wi [dir=both, xlabel="sw_aw* + {agg, last},\nsw_w* (WLAST each beat)\nB back on na_b*"];
+    rs -> ri [dir=both, xlabel="sr_ar* + {agg, last}\nR back on na_r*"];
+    wi -> bar [dir=both, minlen=2, xlabel="down: aw_push_* {bank, row, col, id, qos, agg, last},\nwd_* {data, strb, last}\nback: wr_done {id}"];
+    ri -> ring [dir=both, color="#1A7A1A", xlabel="alloc (ticket = tail) down\ndrain_* in AR order back"];
+    ring -> bar [dir=back, color="#1A7A1A", xlabel="ret_* {data, resp, last} from DFI\n(issue order);\nrd_iss {ticket} from the store"];
+    ri -> bar [minlen=2, xlabel="ar_push_* {bank, row,\ncol, id, qos}\n+ rt_alloc_ticket"];
+}

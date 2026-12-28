@@ -1,0 +1,18 @@
+// render: no-key
+// Research class HAS, chapter "The storage idea": how one AR becomes records
+// (mc_rec_page_split, mc_rec_pkg mc_rec_rd_t; git ae51a748f). Conceptual figure:
+// an address strip, not a block diagram. Illustrative geometry: 8 DRAM bursts
+// per page chunk, 4 AXI beats per DRAM burst (real builds: chapter 11).
+digraph record_split {
+    graph [fontname="Helvetica", label=<<B>One AR, two page chunks, two records (illustration: 8 bursts per page chunk, 4 AXI beats per burst)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node [shape=plaintext, fontname="Helvetica", fontsize=10];
+    t [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6">
+ <TR><TD BORDER="0"></TD><TD COLSPAN="8" BGCOLOR="#E2EFDA"><B>page chunk A: (bank 2, row 5)</B></TD><TD COLSPAN="8" BGCOLOR="#E2EFDA"><B>page chunk B: the next (bank, row) of the address map</B></TD></TR>
+ <TR><TD BORDER="0" ALIGN="RIGHT">DRAM burst</TD><TD>0</TD><TD>1</TD><TD>2</TD><TD>3</TD><TD>4</TD><TD>5</TD><TD>6</TD><TD>7</TD><TD>0</TD><TD>1</TD><TD>2</TD><TD>3</TD><TD>4</TD><TD>5</TD><TD>6</TD><TD>7</TD></TR>
+ <TR><TD BORDER="0" ALIGN="RIGHT">the AR (22 beats)</TD><TD COLSPAN="5" BORDER="0"></TD><TD BGCOLOR="#D6E4F0">3 beats</TD><TD BGCOLOR="#D6E4F0">4</TD><TD BGCOLOR="#D6E4F0">4</TD><TD BGCOLOR="#D6E4F0">4</TD><TD BGCOLOR="#D6E4F0">4</TD><TD BGCOLOR="#D6E4F0">3 beats</TD><TD COLSPAN="5" BORDER="0"></TD></TR>
+ <TR><TD BORDER="0" ALIGN="RIGHT">records</TD><TD COLSPAN="5" BORDER="0"></TD><TD COLSPAN="3" BGCOLOR="#E8DFF5"><B>record 0</B><BR/>bank 2, row 5, col = burst 5<BR/>left 3, skip 1, keep 3<BR/>rlast 0</TD><TD COLSPAN="3" BGCOLOR="#E8DFF5"><B>record 1</B><BR/>chunk B's bank and row, col = burst 0<BR/>left 3, skip 0, keep 2<BR/>rlast 1</TD><TD COLSPAN="5" BORDER="0"></TD></TR>
+ <TR><TD BORDER="0"></TD><TD COLSPAN="16" ALIGN="LEFT">Read off it: a record never changes bank or row. left = DRAM bursts still to issue; col = the next burst's column (steps at each issue).<BR ALIGN="LEFT"/>skip = beats of the first burst before the request (dropped on R); keep = index of the last requested beat in the last burst.<BR ALIGN="LEFT"/>Both records carry the AR's id and take consecutive ages; RLAST rides record 1's last kept beat.<BR ALIGN="LEFT"/></TD></TR>
+</TABLE>>];
+}

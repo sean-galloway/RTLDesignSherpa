@@ -1,0 +1,55 @@
+// pumice_top_geared: the outer top (pumice MAS, chapter "The Tops").
+// This .dot is the source. Controller: pumice only. Style base: 21_granite_top_geared.dot.
+// (granite keeps its CSR block in granite_top_geared; pumice keeps it one level
+// down, in pumice_top, so this wrapper holds only the width check, the two
+// converters and the pumice_top instance.)
+// Build drawn: the Nexys A7 board SKU at commit ae51a748f with the fixes of 2026-12-27 applied. HOST_AXI_DATA_WIDTH 64 = DW
+// (DRAM_BEAT_WIDTH 32 x DFI_RATE 2), so the generate takes g_direct and the
+// two width converters are NOT built (drawn dashed). HAS_MON 0, PUMICE_PERF_CNT 0.
+// Top default differs: HOST_AXI_DATA_WIDTH 128 = DW (64 x 2), also g_direct.
+// Classes from the RTL (pumice_top_geared.sv):
+//   s_axi_*, s_cpuif_*, clocks, pins, m_axil_mon_*: ports -> Interface
+//     (host AXI is comb into pumice_top: g_direct is wires :258-276; the first
+//     flop is in the axi4-plane's AXI slave shells).
+//   axi4_dwidth_converter_wr / _rd (:279-392): AW/W/B and AR/R skids inside -> Registered, Optional.
+//   width check (:227-234): elaboration-time assertion -> note.
+//   pumice_top (:396-536): CSR field flops + pumice_core -> Registered.
+digraph pumice_top_geared {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.25, ranksep=1.2, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>pumice_top_geared on the Nexys A7 board SKU (one clock, aclk; host width 64 = core width, converters bypassed)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    mon   [label="Ocelus packet writer\nm_axil_mon_* (AXI4-Lite master),\nmon_irq_o; idle at HAS_MON 0", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    cpuif [label="Register port\ns_cpuif_* (PeakRDL cpuif:\nreq, addr[11:0], wr_data, ack)\n(flopped in pumice_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hwr   [label="Host AXI4 write channels\ns_axi_aw*, s_axi_w*, s_axi_b*\n(comb into pumice_top)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    hrd   [label="Host AXI4 read channels\ns_axi_ar*, s_axi_r*\n(comb into pumice_top)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    clk   [label="Clocks, resets, status\naclk / aresetn, dfi_clk / dfi_rstn\n(no synchronizer in this top);\ninit_done_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    { rank=same; mon; cpuif; hwr; hrd; clk; }
+    mon -> cpuif -> hwr -> hrd -> clk [style=invis];
+
+    chk   [label="Width rule (elaboration only)\nHOST_AXI_DATA_WIDTH : DW must be\na power-of-two ratio, else $fatal;\nboard 64 : 64", shape=note, group=K2];
+    wconv [label="Write width converter\naxi4_dwidth_converter_wr - g_conv.u_wr_conv\nnot built (64 = 64),\ng_direct wires instead", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=W];
+    rconv [label="Read width converter\naxi4_dwidth_converter_rd - g_conv.u_rd_conv\nnot built (64 = 64),\ng_direct wires instead", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; wconv; rconv; chk; }
+
+    core  [label="Inner top\npumice_top - u_core\nCSR block pumice_csr (u_csr), config decode, status assembly,\nand the controller core pumice_core (u_core.u_core), AXI at DW = 64", shape=box, peripheries=2, fillcolor="#D6E4F0", width=13];
+    bar [label="DFI 2.1 pin bus to the PHY (straight from u_core; flopped in the DFI plane)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    hwr -> wconv   [dir=both, xlabel="AW, W down\nB back"];
+    wconv -> core  [dir=both, xlabel="c_aw*, c_w* down\nc_b* back"];
+    hrd -> rconv   [dir=both, xlabel="AR down\nR back"];
+    rconv -> core  [dir=both, xlabel="c_ar* down\nc_r* back"];
+    cpuif -> core  [dir=both, minlen=2, xlabel="register write / read\nack, rd_data back\n(port to port)"];
+    mon -> core    [dir=back, style=dashed, color="#777777", minlen=2, xlabel="monitor packets, irq\n(port to port;\nidle at HAS_MON 0)"];
+    // the width rule is a note: it has no wires. Clocks, resets and init_done go port to port.
+    clkl [label="clock / reset lane\naclk, aresetn, dfi_clk, dfi_rstn\nas given; init_done_o back", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=K];
+    { rank=same; rconv; clkl; chk; }
+    rconv -> clkl -> chk [style=invis];
+    clk -> clkl    [dir=none, style=dashed, color="#777777"];
+    clkl -> core   [dir=both, style=dashed, color="#777777", xlabel="port to port"];
+    core -> bar    [dir=both, penwidth=1.8,
+                    xlabel="down: dfi_address, dfi_bank, cs / ras / cas / we, odt,\nwrdata, wrdata_mask, wrdata_en, rddata_en, init_start\nup: dfi_rddata, dfi_rddata_valid, init_complete"];
+}

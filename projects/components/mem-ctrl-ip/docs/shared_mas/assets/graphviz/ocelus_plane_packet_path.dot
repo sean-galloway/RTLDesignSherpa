@@ -1,0 +1,68 @@
+// mc_ocelus_plane (u_ocelus_plane), figure 1 of 2: the packet path, from the
+// taps to the AXI-Lite packet writer. (Figure 2, ocelus_plane_cfg_status.dot,
+// is the MON_* configuration in and the status counts out.)
+// ONE figure for granite, gabbro and pumice: all three instance the plane with
+// AXI_ID_WIDTH 8, AXI_ADDR_WIDTH 32, MON_ADDR_WIDTH 32, ACLK_MHZ 100 (the
+// default of every top; granite's board harness passes its real clock),
+// UNIT_ID 0x20, AGENT_RD 0x0010, AGENT_WR 0x0011, AGENT_CORE 0x0012,
+// MAX_TRANSACTIONS 8, REF_BACKLOG_MAX 8, and HAS_MON 1 for the plane to
+// exist (HAS_MON 0, the default: g_no_mon ties every output to 0 except
+// m_axil_bready, which is 1).
+// Which core nets drive the 18 event inputs differs per controller: see
+// 81_granite_ocelus_taps.dot / 81_gabbro_ocelus_taps.dot / 81_pumice_ocelus_taps.dot.
+// Classes:
+//   AXI taps, event inputs, m_axil_mon_* (bar) -> Interface.
+//   r_ev_*: one flop per event input, reloads every cycle -> Registered.
+//   axi_monitor_lite x2, mc_monlite: packets leave through a 4-deep
+//   gaxi_fifo_sync output queue (u_out_q) -> Registered.
+//   monbus_arbiter (3 clients, round robin) -> Arbiter / pick.
+//   monbus_axil4_group_1wr: FIFOs and an AXI-Lite master behind skids -> Registered.
+digraph ocelus_plane_packet_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>Ocelus plane packet path (built when HAS_MON = 1; clock aclk): two port monitors and the core-event monitor, one arbiter, one AXI-Lite packet writer</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- taps ---------------------------------------------------------------
+    tap_rd [label="Core AXI read port taps (comb)\nAR: id, addr, len, valid, ready\nR: id, resp, last, valid, ready", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    tap_ev [label="Internal event inputs (comb)\nev_*_i: 18 inputs from the core's planes\n(errors, init, direction, commands, full flags)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tap_wr [label="Core AXI write port taps (comb)\nAW: id, addr, len, valid, ready\nW: last, valid, ready;  B: id, resp, valid, ready", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; tap_rd; tap_ev; tap_wr; }
+    tap_rd -> tap_ev [style=invis];
+    tap_ev -> tap_wr [style=invis];
+
+    ev_reg [label="Event register r_ev_*\nevery event input registered once\nStreaming: yes (no enable, reloads every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    // ---- the three sources ------------------------------------------------------
+    rd_mon [label="Read port monitor\naxi_monitor_lite - u_rd_mon\nIS_READ 1, 8-entry transaction table\nerror / completion / timeout / threshold packets\n4-deep output queue; an undeliverable event\nis dropped and counted", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    core_mon [label="Core event monitor\nmc_monlite - u_core_mon\n16 event codes, one pending bit each\nlowest code first (errors before debug)\n4-deep output queue; a repeat while pending\nis dropped and counted", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    wr_mon [label="Write port monitor\naxi_monitor_lite - u_wr_mon\nIS_READ 0, 8-entry transaction table\nerror / completion / timeout / threshold packets\n4-deep output queue; an undeliverable event\nis dropped and counted", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; rd_mon; core_mon; wr_mon; }
+
+    arb [label="Packet arbiter (round robin)\nmonbus_arbiter - u_arb, 3 clients", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=9.5, height=0.7, group=C];
+
+    grp [label="Packet router and writer\nmonbus_axil4_group_1wr - u_group (no compression)\npacket types picked by err_select: error window, raw 3-beat records (FIFO 192 beats)\neverything else: trace window (FIFO 96 beats)\nsingle-beat AXI-Lite write master behind depth-2 skids", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    ts [label="Timestamp w_mon_time\nu_group's free-running counter,\nbroadcast to all three monitors:\neach stamps its packet when queued", shape=box, style="filled,dashed", color="#777777", fontsize=10];
+    { rank=same; arb; ts; }
+
+    bar [label="Plane boundary: m_axil_mon_* AXI-Lite write master (32-bit address, 64-bit data) to the packet memory, and mon_irq_o, one pulse per error record landed (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.0, height=0.5, fontsize=12, group=C];
+
+    // ---- flows -------------------------------------------------------------------
+    tap_rd -> rd_mon [minlen=2, xlabel="AR and R\nhandshakes"];
+    tap_ev -> ev_reg [xlabel="18 event\ninputs"];
+    ev_reg -> core_mon [xlabel="events,\n1 cycle later"];
+    tap_wr -> wr_mon [minlen=2, xlabel="AW, W and B\nhandshakes"];
+    rd_mon -> arb [xlabel="AXI packets,\nagent 0x0010"];
+    core_mon -> arb [xlabel="CORE packets,\nagent 0x0012"];
+    wr_mon -> arb [xlabel="AXI packets,\nagent 0x0011"];
+    arb -> grp [penwidth=1.8, xlabel="one packet: 128 bits\n+ 64-bit timestamp\n(depth-2 output skid)"];
+    grp -> bar [penwidth=1.8, xlabel="64-bit beats:\nAW + W out, B in"];
+
+    // ---- timestamp sideband (climbs the right edge) -----------------------------------
+    ts -> grp [dir=back, style=dashed, color="#777777", xlabel="mon_time_out"];
+    wr_mon -> ts [style=invis];
+}

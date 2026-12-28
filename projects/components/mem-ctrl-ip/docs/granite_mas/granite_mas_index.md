@@ -34,9 +34,8 @@ picks) are the common MAS's
 (`common-ip/docs/common_mas/`); this
 book says what granite builds of it and points to the section.
 
-> **Read this first.** Every claim is read from the RTL at commit acdf31cdd
-> with the memory-controllers MC-058 change set applied
-> (cited `file:line`), from a measured result (cited to its tracker item or
+> **Read this first.** Every claim is read from the RTL at commit ae51a748f
+> with the fixes and the single axi4-plane of 2026-12-27 applied (cited `file:line`), from a measured result (cited to its tracker item or
 > results file), or marked as an open question.
 
 ---
@@ -44,6 +43,8 @@ book says what granite builds of it and points to the section.
 ## Document Organization
 
 **Note:** All chapters linked below for automated document generation.
+
+Chapters marked "shared" live under `../shared_mas/` and are included by every book whose controller builds that block with the same parameter values (the Micro Architect, 2026-12-27).
 
 ### Front Matter
 
@@ -64,7 +65,8 @@ book says what granite builds of it and points to the section.
 ### Chapter 4: Host Side and Store
 
 - [`mc_axi4_plane` as granite builds it](ch04_host_and_store/01_axi4_plane.md)
-- [The store: `mc_bank_fifo_store` and the alternative backends](ch04_host_and_store/02_store.md)
+- [The axi4-plane: `mc_axi4_plane` (shared with the gabbro and pumice books)](../shared_mas/ch_axi4_plane/01_axi4_plane.md)
+- [The storage-plane: `mc_store_bank_fifo` (shared with the gabbro book)](../shared_mas/ch_store_bank_fifo/01_store.md)
 
 ### Chapter 5: The Scheduler
 
@@ -73,13 +75,13 @@ book says what granite builds of it and points to the section.
 ### Chapter 6: Init, Training and DFI
 
 - [`mc_init_plane`](ch06_init_training_dfi/01_init_plane.md)
-- [`mc_training_plane`](ch06_init_training_dfi/02_training_plane.md)
+- [`mc_training_plane` (shared by the granite and pumice books)](../shared_mas/ch_training_plane_ddr2/01_training_plane.md)
 - [`mc_dfi_2p1_plane`](ch06_init_training_dfi/03_dfi_2p1_plane.md)
 
 ### Chapter 7: Observability
 
-- [`mc_perf_counters` and `mc_age_perf_counters`](ch07_observability/01_perf_counters.md)
-- [`mc_ocelus_plane`](ch07_observability/02_ocelus_plane.md)
+- [`mc_perf_counters` and `mc_age_perf_counters` (shared with the gabbro book)](../shared_mas/ch_perf_counters/01_perf_counters.md)
+- [`mc_ocelus_plane` (shared with the gabbro and pumice books)](../shared_mas/ch_ocelus_plane/01_ocelus_plane.md)
 
 ### Chapter 8: Registers
 

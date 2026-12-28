@@ -140,7 +140,7 @@ async def cocotb_test_pumice_top_perf(dut):
                        "bank": dut.phy_dfi_bank, "address": dut.phy_dfi_address},
                       dfi_rate=DFI_RATE, row_width=ROW_WIDTH, num_banks=NUM_BANKS)
     core = dut.u_top.u_core
-    rcam = core.u_rec_plane.u_rd_cam                   # the read record CAM's insert
+    rcam = core.u_store.u_rd_cam                   # the read record CAM's insert
     # slot identity (MC-043 r12): the insert's slot and the read issue's slot,
     # so a read column retires the record that issued, not the oldest of the
     # open row (the row-hit lane may pass a gated head)

@@ -1,0 +1,71 @@
+// Shared by the granite book and the pumice book (docs/shared_mas): both cores
+// instantiate mc_training_plane with the same parameter list and the same
+// resolved values (gabbro builds mc_xddr3_training_plane and has its own figure).
+// u_train_plane (mc_training_plane) as granite_core and pumice_core build it:
+//   NUM_SLOTS 2, BKW 3, EXTRA_WIDTH 1 (the MRR flag),
+//   CAL_DATA_WIDTH = DFI_DATA_WIDTH (64 on both Nexys A7 board builds, 128 at
+//   both core defaults),
+//   HAS_LP_ZQ = HAS_LP_DQ_CAL = HAS_LPDDR2: 1 at both core defaults,
+//   0 on both board builds (granite_char_top; ddr2_char_top without
+//   CHAR_LPDDR2) -> both clients are dashed.
+// Clocks: everything on aclk (mc_clk) except the far side of the three
+// synchronizers, which is dfi_clk (the same net on both boards).
+// Classes from the RTL:
+//   mc_lpddr2_zq_ctrl, mc_lpddr2_dq_cal: named-state sequencers -> FSM, Optional.
+//   r_own_zq / r_own_lp / r_own_hold: flops -> Registered.
+//   mc_training_shell slot select: lowest requesting slot of 2 -> pick.
+//   u_expect_sync (sync_pulse), u_data_sync (cdc_synchronizer) + u_valid_sync
+//   (sync_pulse): 3-stage synchronizers -> Registered.
+digraph training_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>DDR2 / LPDDR2 training plane (u_train_plane, as granite and pumice both build it): LPDDR2 ZQ and DQ calibration, one maintenance request at a time (clients built only with HAS_LPDDR2 = 1; neither Nexys A7 board build has them)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr_zq  [label="ZQ CSRs and status (aclk)\nCAL_CTRL.zq_en, zq_defer_en, zq_overdue_max\nCAL_ZQ_INTERVAL, CAL_ZQ_TIMING\nCAL_STATUS.zq_busy, zq_overdue, zqcs_total", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    run     [label="Run gate (aclk)\ninit_done (init plane),\nmemtype = LPDDR2,\ndemand (store has work)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr_cal [label="DQ-cal CSRs and status (aclk)\nCAL_CTRL.cal_start, cal_abort (pulses)\nCAL_TRAIN_TIMING.t_mrr, t_readout\nCAL_STATUS.cal_busy (dq_cal_busy_o),\ncal_done, cal_err, CAL_MRR32 / 40_DATA", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr_zq; run; csr_cal; }
+    csr_zq -> run -> csr_cal [style=invis];
+
+    zq  [label="ZQ calibration controller\nmc_lpddr2_zq_ctrl - g_zq.u_zq\ninterval timer, then MRW MR10\n(ZQCS 0x56 / ZQCL 0xAB), then a hold\nHAS_LPDDR2 = 1 only", shape=box, style="filled,diagonals,dashed", peripheries=2, fillcolor="#FCE4D6"];
+    dqc [label="DQ calibration sequencer\nmc_lpddr2_dq_cal - g_dq_cal.u_lp_cal\nMRR MR32, capture, wait t_mrr,\nMRR MR40, capture\nHAS_LPDDR2 = 1 only", shape=box, style="filled,diagonals,dashed", peripheries=2, fillcolor="#FCE4D6"];
+    { rank=same; zq; dqc; }
+    zq -> dqc [style=invis];
+
+    own [label="Port ownership r_own_zq / r_own_lp / r_own_hold\nZQ takes a free port unless a DQ calibration is under way (cal_quiet = 1);\nDQ-cal takes it unless ZQ is in its hold;\nreleased by the grant, one idle cycle before the next owner",
+         shape=box, peripheries=2, fillcolor="#D6E4F0", width=10.5];
+
+    sel [label="Slot select (mc_training_shell - u_shell)\nlowest requesting slot: 0 = ZQ, 1 = DQ-cal (MRR flag = 1)",
+         shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=5.6, height=0.7];
+
+    exp_sync [label="Expect pulse sync\nsync_pulse - u_shell.u_expect_sync\n3 stages, aclk to dfi_clk", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dat_sync [label="Captured word sync\ncdc_synchronizer - u_shell.u_data_sync (3 flops)\nsync_pulse - u_shell.u_valid_sync (3 stages)\ndfi_clk to aclk", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; exp_sync; dat_sync; }
+    exp_sync -> dat_sync [style=invis];
+    sel -> exp_sync [style=invis];
+    zq -> own [style=invis, weight=0];
+
+    bar [label="Training plane edge:   scheduler plane maintenance port (aclk; request comb from the owner's flopped request)   |   DFI plane read aligner (dfi_clk; flopped in the synchronizers)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+
+    // ---- control in, status back --------------------------------------------
+    csr_zq  -> zq  [dir=both, style=dashed, color="#777777", xlabel="control down,\nstatus back"];
+    csr_cal -> dqc [dir=both, style=dashed, color="#777777", xlabel="control down,\nstatus and\nwords back"];
+    run -> zq  [style=dashed, color="#777777", xlabel="run, demand"];
+    run -> dqc [style=dashed, color="#777777", xlabel="run"];
+
+    // ---- request flow --------------------------------------------------------
+    zq  -> own [xlabel="ZQ request\n{MRW MR10},\nZQ hold busy"];
+    dqc -> own [xlabel="MRR request\n{MR32 / MR40},\ncal_quiet"];
+    own -> sel [xlabel="the owner's\nrequest only"];
+    sel -> bar [dir=both, penwidth=1.8, xlabel="maintenance command\n{req, op MRS, bank 0,\nrow = MA + OP, mrr};\ngrant back"];
+
+    // ---- calibration sideband -------------------------------------------------
+    dqc -> exp_sync [style=dashed, color="#777777", xlabel="cal_expect\n(one aclk cycle)"];
+    exp_sync -> bar [style=dashed, color="#777777", xlabel="arm the capture\n(dfi_clk)"];
+    dqc -> dat_sync [dir=back, color="#1A7A1A", xlabel="captured word\n+ valid (aclk)"];
+    dat_sync -> bar [dir=back, color="#1A7A1A", xlabel="MRR word + valid\n(dfi_clk, held)"];
+}

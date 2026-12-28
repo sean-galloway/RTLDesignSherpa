@@ -71,6 +71,7 @@ module granite_char_macro
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO (0 = RD_RET_DEPTH x BURST_WORDS, the whole window, before); 4 holds the
                                             // return in the same-clock form where the ring is always ready; 2 loses beats where dfi_clk runs at 2x aclk
     parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = per-bank FIFO store, 0 = entry store)
+    parameter int STORE_QUEUES    = 0,    // mc_bank_fifo_store NUM_QUEUES: 0 = one queue per bank, N = N tag-bound queues per direction
     parameter bit DUAL_ISSUE      = 1'b1, // the pick core's row lane (memory-controllers MC-014); the FPGA SKU since 2026-11-16; the proxy drives it from TEST_DUAL
     parameter int DIR_BATCH_MAX   = 255,  // the pick core's direction batch cap (memory-controllers MC-017); the proxy drives it from TEST_DIR_BATCH_MAX
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
@@ -740,6 +741,7 @@ module granite_char_macro
         .DFI_WD_FIFO_DEPTH (DFI_WD_FIFO_DEPTH),
         .DFI_RD_FIFO_DEPTH (DFI_RD_FIFO_DEPTH),
         .STORE_BACKEND   (STORE_BACKEND),
+        .STORE_QUEUES    (STORE_QUEUES),
         .DUAL_ISSUE      (DUAL_ISSUE),
         .DIR_BATCH_MAX   (DIR_BATCH_MAX),
         .BANK_FIFO_DEPTH (BANK_FIFO_DEPTH),

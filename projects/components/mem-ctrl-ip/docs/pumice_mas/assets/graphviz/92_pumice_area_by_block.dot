@@ -1,0 +1,60 @@
+// pumice controller area by block on the Nexys A7, 75 MHz board SKU.
+// This .dot is the source. Controller: pumice only.
+// Build drawn: build-perf (ddr2_char_top) at commit b1a0f1b84, routed 2026-12-18, tag sku75b20.
+// Values assumed: NUM_ENTRIES 16, N_SRAM_SLOTS 16, RD_RET_DEPTH 64, DFI_RATE 2, DRAM_BL 4,
+// HAS_LPDDR2 0, DFI_CDC_EN 0, DUAL_ISSUE 1, AGG_DEPTH 0, HAS_MON 0, PUMICE_PERF_CNT 0.
+// Numbers: report_utilization -hierarchical on the routed checkpoint, as recorded in
+//   ddr2-characterization/char_results/compare_three_way_2026-12-22.md section 5.1
+//   (the checkpoint is not committed). LUT only: per-block FF were not recorded.
+// Instance names: pumice_top_geared.sv:445, pumice_top.sv:347 and :484,
+//   pumice_core.sv:860 / :1006 / :1093 / :1380, mc_axi4_rec_plane.sv:447-957.
+// Classes from the RTL:
+//   host AXI4 and register port: Interface. pumice_csr (field flops), scheduler plane,
+//   init plane, DFI plane, the intakes and read return (outputs leave through FIFOs),
+//   head records (registered records): Registered. Record CAMs: Storage.
+//   mc_cmd_arb_bank: many-to-one pick -> pick. DFI pads: the bar.
+digraph pumice_area_by_block {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>pumice controller area by block: routed LUT on the Nexys A7 at 75 MHz, commit b1a0f1b84 (2026-12-18)<BR/>pumice_top_geared - u_ctrl: 26,836 LUT (360 as LUTRAM), 10,155 FF, 2 RAMB36, 0 DSP</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    axi   [label="Host AXI4 port\n(flopped at the intakes)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cpu   [label="Register port\n(flopped in pumice_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; axi; cpu; }
+
+    io    [label="AXI intakes and read return\nmc_rec_wr_intake, mc_rec_rd_intake,\nmc_rec_rd_return\n960 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    csr   [label="CSR block\npumice_csr - u_csr\n668 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; io; csr; }
+
+    wcam  [label="Write record CAM\nmc_rec_wr_cam - u_wr_cam\n8,400 LUT\n(fill queue 1,655,\ncontrol about 1,550)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    rcam  [label="Read record CAM\nmc_rec_rd_cam - u_rd_cam\n8,402 LUT", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; wcam; rcam; }
+
+    wh    [label="Write head records\nmc_bank_head_records - u_wr_heads\n1,337 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    rh    [label="Read head records\nmc_bank_head_records - u_rd_heads\n946 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; wh; rh; }
+
+    pick  [label="Bank pick\nmc_cmd_arb_bank: 1,578 LUT", shape=invtrapezium, fillcolor="#FFF2CC", width=10, height=0.7, group=C];
+    sch   [label="Rest of the scheduler plane\nmc_scheduler_plane - u_sched_plane\nbank timers, page policy, command release, refresh:\n3,988 LUT (plane total 5,566)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    ini   [label="Init plane\nmc_init_plane - u_init_plane\n122 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; sch; ini; }
+    dfi   [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\n458 LUT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar   [label="DFI to the a7ddrphy (not counted: the PHY, the engines and the UART bridge are outside u_ctrl)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11, height=0.5, group=C];
+
+    axi  -> io   [penwidth=1.8, xlabel="WR, RD requests"];
+    cpu  -> csr  [xlabel="register\nwrites, reads"];
+    io   -> wcam [xlabel="WR records"];
+    io   -> rcam [xlabel="RD records"];
+    wcam -> wh   [xlabel="per-bank\ncandidates"];
+    rcam -> rh   [xlabel="per-bank\ncandidates"];
+    wh   -> pick [xlabel="WR heads"];
+    rh   -> pick [xlabel="RD heads"];
+    pick -> sch  [penwidth=1.8, xlabel="winner"];
+    sch  -> dfi  [penwidth=1.8, xlabel="DDR Command"];
+    ini  -> dfi  [xlabel="INIT / MRS"];
+    dfi  -> bar  [penwidth=1.8, xlabel="DDR Command,\nWrite to DDR"];
+    csr  -> ini  [style=dashed, color="#777777", xlabel="config fields\n(to every plane)"];
+}

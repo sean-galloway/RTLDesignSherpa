@@ -1,0 +1,48 @@
+// andesite_scheduler_plane with REC_STORE = 1 (as andesite_core builds it). andesite MAS, scheduler chapter.
+// This .dot is the source.
+// Classes from the RTL (andesite_scheduler_plane.sv): u_init -> FSM; u_mode_reg -> Storage (register file);
+//   u_refresh, u_zq -> Registered (requests are flops); bank-group adapter (:347-359) -> Combinational;
+//   u_core (mc_scheduler_plane, BANK_PICK inside) -> pick; u_page_policy -> Registered (counters);
+//   g_cmd_history.u_cmd_history -> Optional (CMD_HISTORY_EN != 0), simulation-only assertions.
+digraph andesite_sched_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_scheduler_plane (REC_STORE 1): andesite's init, mode register, refresh, ZQ and page-policy counters around the common scheduler core, on aclk</B>>, labelloc=t, labeljust=c, fontsize=12];
+    store [label="From mc_store_cam\nhead records, slot facts,\nins_hold (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tim   [label="Timing ports\nt_ccd_i, t_ccd_l_i,\nt_rrd_i, t_rrd_l_i", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    trn   [label="From the training plane\ntrn_cmd_* (req, op, bank,\naddr, mpc)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    init  [label="Init sequencer\nandesite_init_sequencer - u_init\nRESET_n, CKE, 7 x MRS, ZQCL", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=I];
+    { rank=same; init; tim; store; trn; }
+    init -> tim -> store -> trn [style=invis];
+
+    mr    [label="Mode register images\nandesite_mode_register - u_mode_reg\nMR0 to MR6 per rank; derived\nRTT, DBI, write-leveling outputs", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    adp   [label="Bank-group adapter (comb)\nlarger of t_ccd_i and t_ccd_l_i;\nlarger of t_rrd_i and t_rrd_l_i", group=A];
+    ref   [label="Refresh control\nandesite_refresh_ctrl - u_refresh\ntREFI countdown, backlog,\nFGR, postpone and pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
+    zq    [label="ZQ control\nandesite_zq_ctrl - u_zq\ninterval countdown, ZQCS request", peripheries=2, fillcolor="#D6E4F0", group=Z];
+    { rank=same; mr; adp; ref; zq; }
+    mr -> adp [style=invis];
+
+    core  [label="Common scheduler core\nmc_scheduler_plane - u_core\nSCHED_CORE = BANK_PICK, exact head records, record lock, streak cap;\nbank timers, global timers, mc_page_policy, command release", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=11, height=1.2, group=C];
+
+    pp    [label="Page-policy counters\nandesite_page_policy - u_page_policy\nhit, miss, empty, ACT, PRE, REF counts;\nits close decisions are not used", peripheries=2, fillcolor="#D6E4F0", group=I];
+    bgd   [label="Bank group for the command (comb)\ncmd_bg_o = upper bits of cmd_bank_o", group=C];
+    hist  [label="Command-history checker\nandesite_cmd_history_checker\nonly when CMD_HISTORY_EN != 0;\nsimulation assertions", style="filled,dashed", group=Z];
+    { rank=same; pp; bgd; hist; }
+
+    bar [label="Command stream to the DFI plane (valid / ready, from the release FIFO)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=10, group=C];
+
+    init -> mr   [xlabel="MR image,   \nload   "];
+    init -> core [xlabel="INIT: MRS, ZQCL   \n(accept back)   "];
+    tim  -> adp  [style=dashed, color="#777777", xlabel="plain and   \n_L values   "];
+    adp  -> core [style=dashed, color="#777777", xlabel="one tCCD,   \none tRRD   "];
+    store -> core [dir=both, penwidth=1.8, xlabel="   WR, RD head records down\n   commit, issue, masks up"];
+    ref  -> core [xlabel="   REF request\n   (grant back)"];
+    zq   -> core [xlabel="   ZQCS request\n   (grant back)"];
+    trn  -> core [xlabel="   MRS / MPC\n   (grant back)"];
+    core -> bgd  [penwidth=1.8, xlabel="   DDR command\n   {op, rank, bank, row, col, ap}"];
+    core -> pp   [style=dashed, color="#777777", xlabel="issued command,   \nrow image   "];
+    core -> hist [style=dashed, color="#777777", xlabel="   issued command"];
+    bgd  -> bar  [penwidth=1.8, xlabel="   command + bank group"];
+}

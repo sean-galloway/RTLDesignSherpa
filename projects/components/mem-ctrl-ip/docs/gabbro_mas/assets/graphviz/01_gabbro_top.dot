@@ -1,90 +1,100 @@
-// gabbro: the controller as gabbro_top_geared builds it over gabbro_core
-// (commit 2d1b29b3e with the 2026-12-26 pool-age port). Classes from the RTL:
-//   mc_axi4_plane, mc_dfi_3p1_plane, gabbro_csr: outputs leave through
-//   skids / FIFOs / flops -> Registered.
-//   mc_bank_fifo_store: per-bank queues + write-data RAM -> Storage.
-//   mc_cmd_arb_bank: one command per DFI word from 2 x NUM_BANKS queues -> pick.
-//   mc_xddr3_init_sequencer: named-state sequencer -> FSM.
-//   mc_xddr3_training_plane: ZQ interval counter + write-leveling sequencer -> FSM.
-//   mc_xddr3_refresh_ctrl: counters, refresh_req_o is a flop -> Registered.
-//   width gearing, perf counters, ocelus: build-dependent -> Optional.
+// gabbro: the opening figure of the gabbro MAS. This .dot is the source.
+// Controller: gabbro only. Build drawn: the Genesys2 board build
+// (gabbro_char_top -> gabbro_char_macro -> gabbro_top_geared):
+//   HOST_AXI_DATA_WIDTH 256 = DW (64 x 4): width converters not built (g_direct)
+//   DFI_CDC_EN 0 (aclk and dfi_clk are one clock), NARROW_EN 1, DUAL_ISSUE 1,
+//   HAS_MON 0 (gabbro_char_macro.sv:89), GABBRO_PERF_CNT 1 (build-gabbro/Makefile),
+//   DFI FIFO depths cmd 4 / write data 16 / read 4 (gabbro_core.sv:130-134).
+// Classes, from the RTL:
+//   mc_axi4_plane, mc_dfi_3p1_plane, gabbro_csr, reset_sync, mc_xddr3_refresh_ctrl,
+//   perf counters: outputs leave through skids / FIFOs / flops -> Registered.
+//   mc_store_bank_fifo (record expanders + mc_bank_fifo_store u_store: per-bank queues + write-beat buffer) -> Storage.
+//   mc_scheduler_plane (mc_cmd_arb_bank): one command per cycle from 16 queues
+//   plus the maintenance requests -> pick.
+//   mc_xddr3_init_sequencer, mc_xddr3_training_plane: named-state sequencers -> FSM.
+//   width converters, Ocelus plane: not built on the board -> Optional (dashed).
+//   perf counters: build option, built on the board -> Optional (dashed), stated.
+// Configuration from the CSR block reaches every plane; only the edges to the
+// scheduler and the init sequencer are drawn, the CSR label names the rest.
 digraph gabbro_top {
     rankdir=TB;
-    graph [splines=ortho, nodesep=1.6, ranksep=1.1, compound=true, fontname="Helvetica",
-           label=<<B>gabbro as gabbro_top_geared builds it over gabbro_core (DDR3, DFI 3.1)</B>>,
-           labelloc=t, labeljust=c, fontsize=12];
-    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, fontname="Helvetica",
+           label=<<B>gabbro on the Genesys2 board build: the major parts and the three flows (command down the centre, write data beside it, read data back up the right; aclk = dfi_clk)</B>>,
+           labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", penwidth=1.2, margin="0.14,0.07"];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
-    // ---- ports of gabbro_top_geared ---------------------------------------
-    host [label="Host AXI4 slave\ns_axi_* (AW W AR B R)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    apb  [label="CSR port\ns_cpuif_* (PeakRDL\nrequest / ack)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    { rank=same; host; apb; }
-    host -> apb [style=invis];
+    // ---- rank 0: ports of gabbro_top_geared ---------------------------------
+    clk  [label="Clocks and resets\naclk, aresetn, dfi_clk, dfi_rstn\n(one clock on the board)", style="rounded,filled", fillcolor="#E2EFDA", group=gcsr];
+    apb  [label="Register port\ns_cpuif_* (PeakRDL request / ack)\n(flopped in the CSR block)", style="rounded,filled", fillcolor="#E2EFDA", group=ginit];
+    host [label="Host AXI4 slave, 256-bit data\ns_axi_* (AW, W, AR down; B, R back)\n(comb through the narrow pack,\nflopped at the intake skids)", style="rounded,filled", fillcolor="#E2EFDA", group=gmain];
+    { rank=same; clk; apb; host; }
+    clk -> apb -> host [style=invis];
 
-    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\n(host width != DFI width only)",
-          shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    // ---- rank 1 ---------------------------------------------------------------
+    rsync [label="Reset synchronizers\n2 x reset_sync (aclk, dfi_clk), 3 flops\nasync assert, sync release;\nreset every block below", peripheries=2, fillcolor="#D6E4F0", group=gcsr];
+    csr  [label="CSR block\ngabbro_csr - u_csr\nconfig out to every plane (ADDR_MAP to the\naxi4-plane, age thresholds to the store, ODT and\nPHY timing to the DFI plane, refresh, ZQ, leveling);\nstatus and counters read back", peripheries=2, fillcolor="#D6E4F0", group=ginit];
+    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\nnot built on the board (256 = 256):\nthe host port is wired to the core", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=gmain];
+    { rank=same; rsync; csr; gear; }
 
-    csr  [label="CSR block\ngabbro_csr", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    // ---- rank 2 ---------------------------------------------------------------
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nnarrow-burst pack, record intakes (page split,\naddress map), write padder,\nread return ring (32 tickets)", peripheries=2, fillcolor="#D6E4F0", group=gmain];
+    ocel [label="Ocelus plane\nmc_ocelus_plane - u_ocelus_plane\nHAS_MON 0: not built\non the board", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=gcsr];
+    { rank=same; ocel; axi; }
 
-    axi  [label="AXI4 plane\nmc_axi4_plane\nintakes, burst chopper,\nread return ring", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    // ---- rank 3: everything the pick chooses among ---------------------------
+    init [label="DDR3 init + MR shadow\nmc_xddr3_init_sequencer - u_init\nmc_xddr3_mode_register - u_mode_reg\n(owns RESET# and CKE)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    refr [label="Elastic refresh\nmc_xddr3_refresh_ctrl - u_refresh\ninterval, backlog,\npostpone / pull-in", peripheries=2, fillcolor="#D6E4F0", group=grefr];
+    train [label="DDR3 training plane\nmc_xddr3_training_plane - u_train_plane\nZQCS interval, write leveling\n(leveling pins through the DFI plane)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=gtrain];
+    store [label="Storage-plane: per-bank FIFO store\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst;\n8 banks x (write, read) queues,\n16 slots per direction, pool age,\nwrite-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=gmain];
+    // invisible centre spine: keeps the pick, the DFI plane and the bar centred under the four contenders
+    mid [shape=point, style=invis, width=0.01, label="", group=gpick];
+    { rank=same; init; refr; mid; train; store; }
+    init -> refr -> mid -> train -> store [style=invis];
+    mid -> pick [style=invis, weight=20];
 
-    store [label="Per-bank FIFO store\nmc_bank_fifo_store\n8 banks x {rd, wr} queues,\n16 slots per direction,\npool age (oldest first)", shape=cylinder, fillcolor="#E8DFF5"];
+    // ---- rank 4: the pick -----------------------------------------------------
+    pick [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK (mc_cmd_arb_bank) with the row lane, bank and global timers,\npage policy, 16-word command release line",
+          shape=polygon, sides=4, distortion=0.08, width=18.6, height=1.1, fillcolor="#FFF2CC", group=gpick];
 
-    init [label="DDR3 init + MR shadow\nmc_xddr3_init_sequencer\nmc_xddr3_mode_register\n(owns RESET# and CKE)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
-    refr [label="Elastic refresh\nmc_xddr3_refresh_ctrl\ninterval, backlog,\npostpone / pull-in", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    train [label="DDR3 training plane\nmc_xddr3_training_plane\nZQCS interval,\nwrite leveling", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+    // ---- rank 5 ---------------------------------------------------------------
+    perf [label="Performance counters\nmc_perf_counters, mc_age_perf_counters\nGABBRO_PERF_CNT: 1 in the board build,\n0 (not built) by default", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=ginit];
+    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane - u_dfi_plane\ncommand FIFO 4, write-data FIFO 16, read FIFO 4 (synchronous),\ncommand path, write serializer, read aligner;\nthen the core's static-ODT and write-data offset stages", peripheries=2, fillcolor="#D6E4F0", group=gpick];
+    { rank=same; perf; dfi; }
 
-    pick [label="Scheduler plane\nmc_scheduler_plane\nBANK_PICK (mc_cmd_arb_bank),\nbank + global timers, page policy", shape=invtrapezium, width=6.5, fillcolor="#FFF2CC"];
+    phy  [label="DFI 3.1 pin bus to the PHY (flopped): command, ODT, write data and enables down; read data up; RESET#, CKE, init handshake, write leveling",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=19.6, fontsize=12, group=gpick];
 
-    dfi  [label="DFI 3.1 plane\nmc_dfi_3p1_plane\ncommand path, FIFOs, read aligner,\nthen static ODT and tphy_wrdata stages", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    // ---- request / command flow ------------------------------------------------
+    host -> gear  [dir=both, xlabel="AXI4 bursts down  \nB, R back  "];
+    gear -> axi   [dir=both, xlabel="the same channels,  \nwires on the board  "];
+    axi  -> store [dir=both, weight=6, minlen=2, xlabel="down: write / read records  \n(one per page chunk of an AW / AR),  \nwrite beats in whole DRAM bursts  \nback: write done, ring allocation  \nper DRAM burst, read issued  "];
+    store -> pick [dir=both, minlen=2, xlabel="RD / WR head records  \n(head, head2 per bank and direction)  \nback: issue / commit (pops the queue)  "];
+    pick -> dfi   [penwidth=1.8, weight=20, xlabel="one command per cycle  \n+ one row-lane ACT / PRE  \n(57-bit word)  "];
+    dfi  -> phy   [dir=both, penwidth=1.8, weight=20, xlabel="DDR command, write to DDR down  \nread from DDR up  "];
 
-    perf [label="Perf counters\nmc_perf_counters\nmc_age_perf_counters\n(GABBRO_PERF_CNT)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
-    ocel [label="Ocelus plane\nmc_ocelus_plane\n(HAS_MON)", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    // ---- write data (its own lane, right of the pick) --------------------------
+    wlane [label="write beats\n{data, strb, last}\nat commit", style="dashed", fontsize=9, color="#555555"];
+    store -> wlane;
+    wlane -> dfi   [xlabel="(flopped at the  \nwrite-data FIFO)  "];
+    { rank=same; pick; wlane; rlane; }
 
-    phy  [label="DFI 3.1 to the PHY\ndfi_* (command, RESET#, CKE, ODT, write data, read data, write leveling)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, fontsize=12];
+    // ---- read return (far right, green) ----------------------------------------
+    rlane [label="read return lane\n{data, resp, last}", style="dashed", fontsize=9, color="#555555"];
+    dfi  -> rlane [color="#1A7A1A", constraint=false, xlabel="read data  \nfrom DDR  "];
+    rlane -> axi  [color="#1A7A1A", constraint=false, xlabel="into the read  \nreturn ring  "];
+    pick -> wlane -> rlane [style=invis];
 
-    { rank=same; axi; csr; }
-    { rank=same; init; refr; train; }
-    init -> refr [style=invis];
-    refr -> train [style=invis];
-    { rank=same; dfi; perf; }
-    { rank=same; store; ocel; }
-    store -> ocel [style=invis];
-    perf -> dfi [style=invis];
+    // ---- maintenance into the pick ---------------------------------------------
+    init  -> pick [weight=30, xlabel="INIT: MRS, ZQCL  \n(restart: rows closed first)  "];
+    refr  -> pick [dir=both, style=dashed, color="#777777", xlabel="REF request  \ngrant back  "];
+    train -> pick [dir=both, style=dashed, color="#777777", xlabel="ZQCS request  \ngrant back  "];
 
-    // ---- request flow -----------------------------------------------------
-    host -> gear  [xlabel="AXI4 bursts"];
-    gear -> axi   [xlabel="AXI4 at DFI width\n(256 bits)"];
-    axi  -> store [weight=6, xlabel="RD / WR push\n{bank, row, col, id,\nwrite beats}"];
-    store -> pick [dir=both, xlabel="down: head records\n(head, head2 per bank\nand direction)\nback: issue / commit\n(pops the queue)"];
-    pick -> dfi   [penwidth=1.8, xlabel="one command per\nDFI word + row lane"];
-    dfi  -> phy   [xlabel="DDR command,\nwrite to DDR"];
-
-    // ---- write data --------------------------------------------------------
-    store -> dfi  [xlabel="write beats\nat column fire"];
-
-    // ---- maintenance into the pick -----------------------------------------
-    init  -> pick [xlabel="INIT:\nMRS,\nZQCL"];
-    refr  -> pick [style=dashed, color="#777777", xlabel="REF request\n/ grant"];
-    train -> pick [style=dashed, color="#777777", xlabel="ZQCS\nrequest / grant"];
-    train -> dfi  [style=dashed, color="#777777", xlabel="write\nleveling"];
-    init  -> phy  [style=dashed, color="#777777", xlabel="RESET#, CKE\nlevels"];
-
-    // issue / commit back to the store rides the head-record edge (dir=both)
-
-    // ---- read return -------------------------------------------------------
-    axi -> dfi [dir=back, color="#1A7A1A", xlabel="read data\nfrom DDR"];
-    axi -> host [color="#1A7A1A", xlabel="R, B"];
-
-    // ---- configuration sideband -------------------------------------------
-    apb -> csr  [xlabel="register access"];
-    csr -> pick [style=dashed, color="#777777", weight=8, xlabel="policy, timings,\npage mode"];
-    csr -> axi  [style=dashed, color="#777777", xlabel="bank_lsb, hash"];
-    csr -> store [style=dashed, color="#777777", xlabel="age_thresh"];
-    csr -> init [style=dashed, color="#777777", xlabel="MR0..MR3,\ninit waits"];
-
-    // ---- observability (optional) ------------------------------------------
-    pick -> perf [style=dashed, color="#777777", xlabel="pick and\nfire events"];
-    axi  -> ocel [style=dashed, color="#777777", xlabel="AXI taps"];
+    // ---- sideband ----------------------------------------------------------------
+    clk  -> rsync [style=dashed, color="#777777", xlabel="aresetn, dfi_rstn  \n(asynchronous)  "];
+    apb  -> csr   [dir=both, xlabel="register write / read  \nack, read data back  "];
+    csr  -> init  [weight=0, style=dashed, color="#777777", xlabel="MR0..MR3, init waits,  \nrestart; policy and JEDEC  \ntimings on to the scheduler  "];
+    init -> perf  [style=invis];
+    pick -> perf  [style=dashed, color="#777777", xlabel="command and pick events;  \nage and depth events  \ncome from the store  "];
+    rsync -> ocel [style=invis];
 }

@@ -276,6 +276,8 @@ async def _strobe_scenario(tb, dut, geo: Geometry, fails: list) -> None:
             break
     if not _cal_busy(dut):
         fails.append("(c) the calibration did not start")
+    elif not await tb.csr_read_field("CAL_STATUS", "cal_busy"):
+        fails.append("(c) CAL_STATUS.cal_busy reads 0 while the calibration runs")
     await tb.csr_write_register("CAL_CTRL", zq_en)     # zq_en 1, cal_* 0
     await idle(dut, 4)
     if not _cal_busy(dut):

@@ -1,0 +1,80 @@
+// gabbro: the CSR block, gabbro_csr u_csr (PeakRDL regblock, generated from
+// perf-efficient-ip/.../regs/gabbro_csr.rdl) and its wiring in gabbro_top_geared.
+// gabbro ONLY: the register sets of granite_csr and gabbro_csr differ.
+// Built as: passthrough cpuif, CSR_ADDR_W 12, 32-bit registers, no stall, no
+// readback retiming (read and write answered in the request cycle).
+// The last column is the board constraint class, from
+// projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/constraints/timing.xdc
+// (set_false_path -from u_csr/field_storage_reg[<register>]).
+// Classes:
+//   host bus, u_core ports (bar) -> Interface.
+//   address decode, readback mux, top-level glue, status mapping -> Combinational.
+//   the register map: field storage, drawn as an address-map HTML-table node
+//   (a layout, not a block); its stored fields are flops.
+// This .dot is the source. The two controllers' figures share one layout so
+// they stay comparable; edit both together.
+digraph gabbro_csr {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro CSR block (gabbro_csr u_csr, clock aclk): host register bus in, register groups, configuration out to the core, status back, and which groups are false paths on the board</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="Host register bus s_cpuif_* (comb)\nPeakRDL passthrough: req, req_is_wr, 12-bit address,\n32-bit write data + bit enables; never stalls", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    dec  [label="Address decode and write strobes\none strobe per register; a write is acked\nin its request cycle; writes never error", shape=box, group=C];
+    rdmux [label="Readback mux\nread data and ack in the request cycle\n(PERF_* read the shadows loaded by the last snap)", shape=box, group=R];
+    { rank=same; dec; rdmux; }
+    dec -> rdmux [style=invis];
+
+    tbl [shape=plain, group=C, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+<TR><TD COLSPAN="5"><B>Register map of gabbro_csr: RW fields are field storage (flops) driving hwif_out; RO fields have no storage and read hwif_in</B></TD></TR>
+<TR><TD><B>offset</B></TD><TD><B>registers</B></TD><TD><B>software access</B></TD><TD><B>goes to / comes from</B></TD><TD><B>board constraint</B></TD></TR>
+<TR><TD ALIGN="LEFT">0x000</TD><TD ALIGN="LEFT">CTRL.init_force_restart</TD><TD>RW, one-cycle pulse</TD><TD ALIGN="LEFT">init sequencer restart</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x004</TD><TD ALIGN="LEFT">STATUS.init_done</TD><TD>RO</TD><TD ALIGN="LEFT">from the init sequencer</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x010-0x01C, 0x050, 0x054</TD><TD ALIGN="LEFT">TIMINGS_* (6 registers: tRC, tRCD, tRP, tRAS, tRFC, tREFI,<BR ALIGN="LEFT"/>tRRD, tFAW, tWTR, tCCD, tWR, tRP_AP_RD / WR, tRTP, tRTW;<BR ALIGN="LEFT"/>CL, CWL, bl_dec are RO, driven back from the core)</TD><TD>RW + RO</TD><TD ALIGN="LEFT">scheduler plane timers, refresh;<BR ALIGN="LEFT"/>tRTW through the tRTW floor</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x020-0x02C</TD><TD ALIGN="LEFT">MR0, MR1, MR2, MR3</TD><TD>RW</TD><TD ALIGN="LEFT">mode register block, init sequencer</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x048</TD><TD ALIGN="LEFT">REFRESH_TUNING.page_policy_or</TD><TD>RW</TD><TD ALIGN="LEFT">page-policy override decode</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x04C</TD><TD ALIGN="LEFT">ADDR_MAP (bank_lsb, hash_en, hash_seed)</TD><TD>RW</TD><TD ALIGN="LEFT">address mappers in the axi4-plane</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x058, 0x05C, 0x0C0</TD><TD ALIGN="LEFT">INIT_TIMING0, INIT_TIMING1, INIT_TIMING2</TD><TD>RW</TD><TD ALIGN="LEFT">init sequencer waits</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x060</TD><TD ALIGN="LEFT">DFI_PHASE (rd / wr / row phase, bl; gear_ratio a constant)</TD><TD>RW + RO</TD><TD ALIGN="LEFT">DFI plane phases through the phase clamp,<BR ALIGN="LEFT"/>burst length</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x064</TD><TD ALIGN="LEFT">PHY_TIMING (t_phy_wrlat, t_rddata_en, t_phy_wrdata,<BR ALIGN="LEFT"/>odt_static, refresh_burst; memtype a constant)</TD><TD>RW + RO</TD><TD ALIGN="LEFT">DFI plane, ODT, refresh</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x068-0x074, 0x194</TD><TD ALIGN="LEFT">SCHED_POLICY, SCHED_WR_WM, PAGE_POLICY_CFG,<BR ALIGN="LEFT"/>PAGE_TIMEOUT_CFG, SCHED_DIR_RP</TD><TD>RW</TD><TD ALIGN="LEFT">scheduler plane, page policy,<BR ALIGN="LEFT"/>store age threshold</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x0C4, 0x0C8</TD><TD ALIGN="LEFT">ZQ_CFG, ZQ_INTERVAL</TD><TD>RW</TD><TD ALIGN="LEFT">DDR3 training plane (ZQ)</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x0CC, 0x0E8</TD><TD ALIGN="LEFT">ZQ_STATUS, ZQ_OBS_INTERVAL</TD><TD>RO</TD><TD ALIGN="LEFT">from the DDR3 training plane (ZQ)</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x0D0</TD><TD ALIGN="LEFT">WRLVL_CFG (wrlvl_strobe, wrlvl_cs_sel)</TD><TD>RW + WO pulse</TD><TD ALIGN="LEFT">DDR3 training plane (write leveling)</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x0D4-0x0DC</TD><TD ALIGN="LEFT">WRLVL_TIMING0, WRLVL_TIMING1, WRLVL_TIMING2</TD><TD>RW</TD><TD ALIGN="LEFT">DDR3 training plane (write leveling)</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x0E0, 0x0E4</TD><TD ALIGN="LEFT">WRLVL_STATUS0, WRLVL_STATUS1</TD><TD>RO</TD><TD ALIGN="LEFT">from write leveling and the mode register block</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x140</TD><TD ALIGN="LEFT">REF_CTRL (postpone / pull-in limits, elastic, TCR, derate, streaks)</TD><TD>RW</TD><TD ALIGN="LEFT">DDR3 refresh controller</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x15C, 0x184, 0x188, 0x198</TD><TD ALIGN="LEFT">REF_STATS_REF, REF_STATS_POSTPONE, REF_STATS_PULLIN, REF_STATUS</TD><TD>RO</TD><TD ALIGN="LEFT">from the DDR3 refresh controller</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x18C, 0x190</TD><TD ALIGN="LEFT">STORE_STATS_MERGE, STORE_STATS_RD_MERGE</TD><TD>RO</TD><TD ALIGN="LEFT">constant 0 (no combining)</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x200</TD><TD ALIGN="LEFT">MON_CTRL (enables, timeout, freq_sel)</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x204-0x21C</TD><TD ALIGN="LEFT">MON_LATENCY_THRESH, MON_ROUTE, MON_CORE_EV,<BR ALIGN="LEFT"/>MON_BASE / LIMIT / ERR_BASE / ERR_LIMIT_ADDR</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x220</TD><TD ALIGN="LEFT">MON_WATERMARK (FLUSH, ERR_FLUSH)</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x224-0x230</TD><TD ALIGN="LEFT">MON_ERR_STATUS, MON_RD_STATS, MON_WR_STATS, MON_CORE_STATS</TD><TD>RO</TD><TD ALIGN="LEFT">from the Ocelus plane</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x300</TD><TD ALIGN="LEFT">PERF_CTRL.snap</TD><TD>WO, one-cycle pulse</TD><TD ALIGN="LEFT">performance counters</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x374</TD><TD ALIGN="LEFT">PERF_QDEPTH_CFG (wr_thresh, rd_thresh)</TD><TD>RW</TD><TD ALIGN="LEFT">performance counters</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x304-0x370, 0x378-0x384</TD><TD ALIGN="LEFT">PERF_INFO, PERF_* and PERF_AGE_* / PERF_QDEPTH_* counters (32 registers)</TD><TD>RO</TD><TD ALIGN="LEFT">from the performance counters</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0xFF0, 0xFF4</TD><TD ALIGN="LEFT">ID, BUILD</TD><TD>RO constants</TD><TD ALIGN="LEFT">no hardware connection</TD><TD>no path</TD></TR>
+</TABLE>>];
+
+    glue [label="Top-level glue in gabbro_top_geared\npage-policy override decode (build default: open page)\ntRTW floor: max(tRTW, t_rddata_en + read-enable cycles - t_phy_wrlat), clamped 0 to 255\nDFI phase clamp: rd / wr / row phase limited to DFI_RATE - 1\nOcelus configuration packed into mc_mon_cfg_t\neverything else: field value wired straight to its u_core port", shape=box, group=C];
+    hwin [label="Status mapping in the top (hwif_in)\ndefault 0, then by name: init_done, CL / CWL / bl_dec,\nZQ status, write-leveling status, refresh status and counts,\nstore merge counts (0), Ocelus counts,\nperf shadows (48-bit split _LO / _HI),\nPERF_INFO.built = GABBRO_PERF_CNT", shape=box, group=R];
+    { rank=same; glue; hwin; }
+    glue -> hwin [style=invis];
+
+    bar [label="gabbro_core u_core: configuration inputs (levels and one-cycle pulses, all aclk) and status outputs (flopped in the core)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12, group=C];
+
+    // ---- request / configuration flow, top-down
+    host -> dec [penwidth=1.8, xlabel="request: address,\nwrite data,\nbit enables"];
+    dec -> tbl [penwidth=1.8, xlabel="write strobes"];
+    tbl -> glue [penwidth=1.8, xlabel="hwif_out: stored\nfield values (flopped)"];
+    glue -> bar [penwidth=1.8, xlabel="configuration\nand pulses"];
+
+    // ---- status / read return, back up the right side (drawn down, dir=back)
+    hwin -> bar [dir=back, color="#1A7A1A", xlabel="status,\ncounters"];
+    rdmux -> hwin [dir=back, color="#1A7A1A", xlabel="hwif_in:\nread-only\nfields"];
+    rdmux -> tbl [dir=back, color="#1A7A1A", xlabel="stored fields\nread back"];
+    host -> rdmux [dir=back, color="#1A7A1A", xlabel="read data,\nread ack"];
+}

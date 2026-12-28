@@ -1,0 +1,43 @@
+// mc_rd_return_ring as gabbro builds it (u_rd_ring inside mc_axi4_plane).
+// This .dot is the source: edit it directly (the script that first emitted it is not kept).
+// Controller: gabbro only. Per-controller because DEPTH = RD_RET_DEPTH = 32 here (ticket 5 bits; the other
+// controller: 64 slots). Otherwise identical: AXI_BEATS_PER_BURST 1 (one beat per slot), g_ar_order
+// (RD_PER_ID 0), RET_BYPASS 1, RET_FALLTHRU 1, RD_RET_FIFO 0. The shadow / merge fields (r_shadow, r_src)
+// exist but are inert: the per-bank FIFO store ties alloc_merge to 0 with STORE_MERGE_EN 0; not drawn.
+// Classes from the RTL (mc_rd_return_ring.sv):
+//   alloc / issue / return ports -> Interface.
+//   r_head / r_tail / r_occ / r_ready / r_resp, r_fptr / r_if_valid / r_credits -> Registered.
+//   u_issue_q (gaxi_fifo_sync), r_mem block RAM, r_sk_* prefetch skid -> Storage.
+//   RAM-or-return bypass mux -> Combinational (a mux driven by the fetch pointer, not a pick).
+digraph gabbro_rd_return_ring {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rd_return_ring on the gabbro Genesys2 board build (u_rd_ring): 32 slots, 5-bit ticket, AR-order drain (g_ar_order, bypass and fall-through on)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    al [label="Allocate at admit\nalloc_valid_i = ar_push_valid\n& rd_cam_ins_ready (from u_rd_intake)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    iss [label="Issue ticket\nrd_iss_valid / ready {ticket}\nfrom the store (read issued)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    ret [label="Read return\nret_valid / ready {data, resp, last}\nfrom the DFI plane (issue order)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; al; iss; ret; }
+    al -> iss -> ret [style=invis];
+    ptr [label="Ring pointers and slot flags\nr_head, r_tail, r_occ;\nper slot r_ready, r_resp", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    iq [label="Issue queue\ngaxi_fifo_sync - u_issue_q\n5-bit ticket, depth 32", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    mem [label="Beat memory\nr_mem [32] block RAM,\n1-cycle read (r_rd_q)", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    { rank=same; ptr; iq; mem; }
+    fet [label="Fetch pointer and in-flight stage\nr_fptr, r_focc, r_if_valid,\nr_credits (skid room)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    byp [label="Bypass select (comb mux)\nRAM read, or the return beat itself\nwhen it is the next fetch (RET_BYPASS)", shape=box, fillcolor="white", group=D];
+    { rank=same; fet; byp; }
+    sk [label="Prefetch skid\nr_sk_*, 2 deep;\nfall-through when empty", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    bar [label="drain_valid / ready {data, resp, last} to u_rd_intake in AR order; err_orphan_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    al -> ptr [dir=both, xlabel="alloc: tail advances\nback: alloc_ready_o,\nalloc_ticket_o = r_tail"];
+    iss -> iq [xlabel="push ticket"];
+    ret -> mem [xlabel="write beat"];
+    iq -> mem [style=dashed, color="#777777", xlabel="head ticket =\nwrite slot"];
+    ptr -> iq [dir=back, style=dashed, color="#777777", xlabel="set r_ready, r_resp\nof the filled slot"];
+    ptr -> fet [xlabel="r_ready of the\nfetch slot"];
+    fet -> byp [style=dashed, color="#777777", xlabel="r_fptr\n(read address)"];
+    mem -> byp [xlabel="r_rd_q"];
+    byp -> sk [xlabel="next beat in AR order"];
+    sk -> bar [penwidth=1.8, xlabel="drain beat; head slot freed\nwhen its last beat is taken"];
+}

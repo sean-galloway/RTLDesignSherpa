@@ -1,0 +1,56 @@
+// pumice: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), stages 0 and 1: candidate and decode.
+// Tree: commit ae51a748f with the fixes of 2026-12-27 applied (mc_cmd_arb_bank.sv read from the commit). Build drawn: the pumice board build (Nexys A7,
+// ddr2_char_top -> ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8,
+// NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4, BURST_WORDS 1. pumice_core defaults differ only in geometry (ROW_WIDTH 14).
+// Parameters assumed (pumice_core.sv:1127-1176 through mc_scheduler_plane.sv:1513-1539): LA 2, EXACT_REC 1,
+// REC_LOCK 1, CAM_LOOKUP = row-hit lane, GATED_ROW 0, DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0,
+// DUAL_ISSUE 1, LANE_AGED 1, PRE_COURTESY_AGED 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1, AP_SIBLING_HOLD 1,
+// ROW_FIRE_STALE 1, CLOSE_ON_DRAIN 1, HAS_ZQ 0, RESTART_QUIESCE 0, REF_WAIT_RD_RETURN 0, HAS_STALL_STATS 1.
+// This .dot is the source of the figure (no generator script is kept).
+// Classes (common-ip/rtl/fub/mc_cmd_arb_bank.sv at HEAD):
+//   records, lookahead timers, refresh / maintenance requests, the bar  -> Interface
+//   candidate select (w_cand), record facts, demand blocks, hop bubble  -> Combinational
+//   r_rfc_cnt / r_maint_gap; r_req / r_cls / r_is_col / r_aged / r_oact /
+//   r_rslot; r_bank_act_q / r_act_wr                                    -> Registered
+digraph pumice_sched_arb_req {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, fontname="Helvetica",
+           label=<<B>pumice (board build) mc_cmd_arb_bank, stages 0 and 1 (on aclk): one candidate per pair from the exact records, decoded into a registered request</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    lane [group=A, label="Row-hit lane records (flopped)\nwr_lu_i, rd_lu_i [lane 0] x 8 banks:\nthe bank's oldest record on its open row", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    recs [group=B, label="Head records from the record store (flopped, exact)\n16 pairs: pair = 2 x bank + dir (0 rd, 1 wr)\nmc_head_rec_t: vld, slot, hit, age_exceed, behind_same_row,\nbehind_empty, gated, gsoon, more, more2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    tla  [group=C, label="Bank timers, lookahead (flopped)\nact / rdwr / pre ready 2 cycles early,\nrow image (bank_row_active)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    maint [group=D, label="Refresh and maintenance (flopped)\nrefresh_req / drain / kind / bank,\nmaint_req, maint_hold, maint_busy,\nrefresh grant (from the fire)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; lane; recs; tla; maint; }
+    lane -> recs -> tla -> maint [style=invis];
+
+    cand [width=7.2, label="Candidate per pair, w_cand (comb)\nthe head record, unless the lane record is valid and the head is not\n(an ungated row hit, or age_exceed): then the lane record\n(no pop shadow: EXACT_REC 1, r_shadow is constant 0)", shape=box];
+    rcnt [group=D, label="Recovery counters\nr_rfc_cnt [16]: tRFC (or tRFCpb), loaded at\nthe REF grant; r_rfc_ab, r_rfc_bank\nr_maint_gap: 2 quiet cycles after a\nmaintenance grant", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; cand; rcnt; }
+
+    facts [group=B, label="Record facts per pair (comb)\nw_hit = vld AND hit;  w_cok = NOT gated;  w_cgs = NOT gated OR gsoon\nw_cmore = more;  w_cmore2 = more2;  w_lane_held = lane record taken past a gated hit head", shape=box];
+    bub  [ label="Hop bubble state\nr_bank_act_q: the bank timers' row image, 1 cycle old\nr_act_wr [8]: direction of the bank's last ACT\nr_rslot [16]: the slot each request was decoded for", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    blk  [group=D, label="Demand blocks, per bank (comb)\nw_ref_dmd_block: refresh requested or draining (REFab: all\nbanks; REFpb: the target bank), maintenance requested\nor its quiet window (maint_hold, r_maint_gap)\nw_rfc_dmd_block: tRFC running (REFab: all; REFpb: its bank)", shape=box];
+    { rank=same; facts; blk; bub; }
+    facts -> bub -> blk [style=invis];
+
+    dec [width=11.5, label="Decode register, per pair: r_req, r_cls, r_is_col, r_aged, r_oact (and r_rslot)\n1. hit (or the row this record's ACT just opened) AND rdwr lookahead ready AND w_cgs: COL\n2. open row, miss, pre lookahead ready, courtesy lifted (the other direction does not hit the row, OR this\nrecord is age_exceed, OR the blocked owner's close): PRE\n3. row auto-precharging and its close + tRP lands within 2 cycles: ACT\n4. bank closed, act lookahead ready: ACT.  An ACT also needs tRFC idle and no calibration busy\nr_aged = request AND age_exceed;  r_oact = an ACT request of the oldest live read record", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [group=B, label="To the arbiter stage (next figure): registered requests r_req, r_cls, r_is_col, r_aged, r_oact, r_rslot x 16 pairs; record facts and candidates (comb from flops)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+
+    recs -> cand [penwidth=1.4, xlabel="head x 16 pairs"];
+    lane -> cand [xlabel="lane\nrecords"];
+    cand -> facts [penwidth=1.4, xlabel="candidate\nrecord"];
+    facts -> dec [penwidth=1.4, xlabel="hit, w_cgs,\nage_exceed, slot"];
+    tla  -> dec  [xlabel="lookahead ready,\nrow open"];
+    bub  -> dec  [style=dashed, color="#777777", xlabel="row just opened\nfor this record"];
+    maint -> rcnt [xlabel="REF grant,\nmaintenance grant"];
+    maint -> blk [style=dashed, color="#777777", constraint=false, xlabel="requests"];
+    rcnt -> blk  [xlabel="tRFC busy,\nquiet window"];
+    blk  -> dec  [style=dashed, color="#777777", xlabel="blocked bank:\nno request"];
+    dec  -> bar  [penwidth=1.8, xlabel="requests + class\nx 16 pairs"];
+    facts -> bar [style=dashed, color="#777777", xlabel="w_cok, w_cgs, w_cmore,\nw_cmore2 (live)"];
+}

@@ -330,3 +330,22 @@ Two rules follow. A worst path that starts at a CSR field is a missing
 constraint, not an RTL task. A new configuration register goes into the
 XDC list in the same commit that adds it, or its first appearance will be
 as a failing endpoint.
+
+## Program the bitstream you built: name it, then hash it
+
+Name the bitstream a board run programs by its exact file name, and compare
+its sha256 with the build output before trusting any result from the board.
+
+**The failure (2026-12-27, scoria on the Genesys2).** A run script took
+`ls fpga/bitstream/*.bit | head -1`. The directory also held three tracked
+bitstreams from 2026-12-06, and under a UTF-8 locale
+`scoria_ddr3_100mhz_2026-12-06.bit` sorts before `scoria_ddr3.bit`. The board
+ran the three-week-old design; leveling, the smoke, the build-id check and all
+189 characterization cells passed, and the numbers were written into a book
+and a tracker item before a simulation of the "regression" they showed could
+not reproduce it. The build-id register did not tell the two builds apart.
+
+**The rule.** `make program BITSTREAM=<the one file this build wrote>`, never
+a glob; record the sha256 of what was programmed next to the results; and
+when a board result disagrees with simulation, check which bitstream is on
+the board before debugging the design.

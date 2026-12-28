@@ -1,0 +1,55 @@
+// Shared by the granite book and the pumice book (docs/shared_mas).
+// u_train_plane.g_zq.u_zq (mc_lpddr2_zq_ctrl): built only with HAS_LPDDR2 = 1
+// (the granite_core and pumice_core default); NOT built on either Nexys A7
+// board build (granite_char_top sets HAS_LPDDR2 0; ddr2_char_top sets it 0
+// unless CHAR_LPDDR2 is defined). No parameters of its own. On aclk.
+// Classes from the RTL:
+//   r_state (ZQ_IDLE, ZQ_REQ, ZQ_HOLD, ZQ_DEFER) -> FSM.
+//   r_interval (32), r_hold (16), r_defer_cnt (13), r_is_zqcl: flops -> Registered.
+//   r_total (16), r_overdue: flops -> Registered.
+//   zq_req_o, cal_busy_o, zq_op / bank / row, obs_*: output flops -> Registered.
+digraph training_zq_ctrl {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=0.95, compound=true, fontname="Helvetica",
+           label=<<B>LPDDR2 ZQ controller (u_train_plane.g_zq.u_zq, on aclk; HAS_LPDDR2 = 1 builds only): interval, request, hold</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    tim   [label="Timing CSRs (static)\nCAL_ZQ_INTERVAL (32 bits)\nt_zqcs, t_zqcl (16 bits)\nzq_overdue_max (13 bits)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    run   [label="Run gate\nzq_en AND init_done AND\nLPDDR2 AND interval != 0\n(low: back to ZQ_IDLE)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    dem   [label="Policy inputs\ndemand_i (store has work)\nzq_defer_en (CSR)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    grant [label="zq_grant_i\n(slot 0 grant, comb\nfrom the scheduler)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; tim; run; dem; grant; }
+    tim -> run -> dem -> grant [style=invis];
+
+    cnt [label="Timers\nr_interval: counts down in ZQ_IDLE\nr_hold: t_zqcs or t_zqcl, counts down in ZQ_HOLD\nr_defer_cnt: counts up in ZQ_DEFER", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    fsm [label="State register r_state\nZQ_IDLE: wait for the interval\nZQ_DEFER: interval over, demand pending, deferral on\nZQ_REQ: request until the grant\nZQ_HOLD: bus quiet for tZQCS / tZQCL",
+         shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    sel [label="Op choice r_is_zqcl\nZQCL after any deferral wait or\nat the overdue limit, else ZQCS", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    obs [label="Telemetry r_total, r_overdue\ntotal + 1 per grant; overdue while\ndeferred or refused under demand", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; cnt; }
+    { rank=same; sel; obs; }
+    sel -> obs [style=invis];
+
+    oreg [label="Output registers\nzq_req = (state == ZQ_REQ),  cal_busy = (state == ZQ_HOLD)\nop = MRS, bank 0, row = {MA 10, OP 0x56 ZQCS or 0xAB ZQCL}",
+          shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    bar [label="Controller outputs (all flopped):   ZQ request + command to slot 0   |   zq_busy_o (scheduler hold, CAL_STATUS.zq_busy)   |   zqcs_total, overdue (CAL_STATUS, Ocelus)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    tim   -> cnt [style=dashed, color="#777777", xlabel="interval,\nhold lengths,\noverdue limit"];
+    run   -> fsm [style=dashed, color="#777777", xlabel="run"];
+    dem   -> fsm [style=dashed, color="#777777", xlabel="defer or\nrequest now"];
+    grant -> fsm [style=dashed, color="#777777", xlabel="granted:\nenter ZQ_HOLD"];
+    cnt   -> fsm [dir=both, xlabel="expired down;\nload / count back"];
+
+    fsm -> sel  [xlabel="leaving\nZQ_DEFER"];
+    fsm -> obs  [xlabel="grant,\nrefused"];
+    fsm -> oreg [penwidth=1.8, xlabel="r_state"];
+    sel -> oreg [xlabel="ZQCS / ZQCL"];
+    obs -> bar  [style=dashed, color="#777777", xlabel="count, overdue\n(one more flop)"];
+    oreg -> bar [penwidth=1.8, xlabel="ZQ request,\nhold busy"];
+}

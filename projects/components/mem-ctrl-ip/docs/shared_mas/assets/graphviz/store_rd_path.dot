@@ -1,0 +1,49 @@
+// Per-bank FIFO store core (mc_bank_fifo_store, u_store inside
+// mc_store_bank_fifo): the read path from the burst push's admission
+// to the issue. ONE figure for granite and gabbro: NUM_ENTRIES 16, AR_DIRECT 1,
+// HEAD_BYPASS 1, MERGE_EN 0, BANK_CAP_MIXED 6 on both (the Micro Architect,
+// 2026-12-27, shared plane = shared figure). The ticket width follows
+// RD_RET_DEPTH and is in the chapter's per-controller table. This .dot is
+// the source.
+// Classes:
+//   AR hold r_arh_*: flops -> Registered.
+//   placement select (hold or direct push), ticket lookup: no state -> Combinational.
+//   read slot table, bank read queues: entries -> Storage.
+digraph store_rd_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=0.7, newrank=true, fontname="Helvetica",
+           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, read path (16 slots, AR_DIRECT 1, combining tied off): admission, the slot, the issue, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    ar   [label="Burst push from the read record expander\none per DRAM burst: bank, row, col, id (flopped: r_r_*)\nand the return-ring ticket the axi4-plane\nallocates in the same handshake", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    iss  [label="Read issue from the scheduler (comb)\nrd_issue_valid, rd_issue_slot", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=I];
+    { rank=same; ar; iss; }
+    ar -> iss [style=invis];
+
+    arh  [label="AR hold r_arh_* (one entry)\nholds only a burst that cannot be placed at once\nar_push_ready = (hold empty or leaving) AND the ring has a ticket", peripheries=2, fillcolor="#D6E4F0", group=H];
+    { rank=same; arh; hsp; }
+    hsp [shape=point, style=invis, group=A];
+    ar -> hsp [style=invis]; hsp -> sel [style=invis];
+    sel  [label="Placement (no flop)\nthe hold when it is full, else the push itself (AR_DIRECT 1)\nplaces when: a read slot is free, the bank queue has room,\nthe mixed cap allows", group=A];
+
+    rslot [label="Read slot table, 16 slots\nno reset: bank, row, col, ticket, id\nreset flop: valid; freed at the issue", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    rq    [label="Bank read queues (8)\ngaxi_age_fifo_sync\npush at placement; the issue pops the queue\nwhose head is the issued slot\n(the pool-age figure)", shape=cylinder, fillcolor="#E8DFF5", group=H];
+    { rank=same; rq; rslot; }
+
+    tk   [label="Ticket lookup (no flop)\nrd_iss_ticket = the issued slot's ticket\nrd_issue_ready = the ring's rd_iss_ready", group=I];
+
+    bar  [label="Store edge: issue to the read return ring, rd_iss_valid + rd_iss_ticket (combinational from the scheduler's issue and the slot table)",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=11];
+
+    ar   -> sel  [penwidth=1.8, xlabel="burst descriptor + ticket,\nplaced in the push cycle"];
+    ar   -> arh  [xlabel="cannot be placed\nat once: parked"];
+    arh  -> sel  [xlabel="placed from\nthe hold"];
+    sel  -> rslot [penwidth=1.8, xlabel="tags into the\nlowest free slot"];
+    sel  -> rq   [xlabel="queue entry\n{age, same-row bit, slot}"];
+    iss  -> tk   [penwidth=1.8, xlabel="issued slot"];
+    rslot -> tk  [xlabel="ticket"];
+    tk   -> bar  [penwidth=1.8, xlabel="Read issue (ticket)"];
+    rq   -> bar  [style=invis];
+}

@@ -1,0 +1,27 @@
+// The B path of mc_axi4_plane: one write-done per AW from the storage-plane becomes one B. ONE figure for every
+// book that includes the shared axi4-plane chapter. This .dot is the source.
+// Classes from the RTL (mc_rec_wr_intake.sv :403-441; axi4_slave_wr.sv; mc_agg_wr.sv; mc_axi4_narrow_pack.sv :324-328):
+//   wr_done_* -> Interface (comb into the B source). Host B -> Interface (flopped: B skid, when no aggregator).
+//   B source mux -> Combinational. r_out / r_err_pushed / r_err_wdone -> Registered. B skid -> Storage.
+//   mc_agg_wr B repeat (u_bq) -> Storage, optional.
+digraph axi4_plane_b_path {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=3.2, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>The B path of mc_axi4_plane: one wr_done per AW from the storage-plane, one B per AW to the host, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    hb [label="Host AXI B\ns_axi_bid, s_axi_bresp, s_axi_bvalid / bready\n(flopped at the B skid when AGG_DEPTH = 0)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    agg [label="B repeat in the write aggregator\nmc_agg_wr - g_agg.u_agg_wr (u_bq)\nAGG_DEPTH > 0: one B per member AW;\nelse wires. The narrow pack passes B as wires", shape=cylinder, style="filled,dashed", fillcolor="#E8DFF5", group=B];
+    bsk [label="B skid\nu_wr_intake.u_slave_wr\ngaxi_skid_buffer - i_b_channel, depth 2", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    bsrc [label="B source (comb)\nstore done: BID = wr_done_id_i, BRESP = OKAY\nerror AW (FIXED / WRAP): BID = its AWID, BRESP = SLVERR", group=B];
+    err [label="Error and order state\nr_out: AWs with a record pushed\nand no B yet; r_err_pushed, r_err_wdone", peripheries=2, fillcolor="#D6E4F0", group=E];
+    { rank=same; bsrc; err; }
+    bar [label="From the storage-plane (comb): wr_done_valid_i / wr_done_ready_o {wr_done_id_i}, one per AW the store has completed",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+    hb -> agg [dir=back, color="#1A7A1A", xlabel="  B {id, resp}  "];
+    agg -> bsk [dir=back, color="#1A7A1A", xlabel="  h_axi_b*  "];
+    bsk -> bsrc [dir=back, color="#1A7A1A", xlabel="  fub B  "];
+    bsrc -> bar [dir=back, color="#1A7A1A", penwidth=1.8, xlabel="  wr_done: ready only  \n  while no error B is going  "];
+    bsrc -> err [dir=back, style=dashed, color="#777777", xlabel="error B allowed:\nits W drained\nand r_out == 0\n \n \n \n "];
+}

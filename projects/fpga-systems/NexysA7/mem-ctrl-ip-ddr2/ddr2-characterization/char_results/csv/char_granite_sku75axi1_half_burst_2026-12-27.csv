@@ -1,0 +1,25 @@
+config,scenario,family,burst_len,txn_count,gap,id_mode,ok,mismatched,bytes_moved,clk_mhz,wr_cycles,wr_util,wr_bw_mb_s,rd_cycles,rd_util,rd_bw_mb_s,rd_avg_latency_cyc,rd_hist_total,rd_hist_gap,threads,notes,rd_lat_mean,rd_lat_min,rd_lat_max
+defaults,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,33127,0.0033,289.79,33131,0.0033,289.76,26.72,32000,0,1,no merge / column-op telemetry on this build,29.93,23,52
+defaults,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,33109,0.0033,289.95,33118,0.0033,289.87,26.69,32000,0,1,no merge / column-op telemetry on this build,29.86,23,54
+defaults,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,176012,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+defaults,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,176012,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+close_page,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,33107,0.0033,289.97,33013,0.0033,290.79,26.71,32000,0,1,no merge / column-op telemetry on this build,29.86,23,52
+close_page,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,33105,0.0033,289.99,33002,0.0033,290.89,26.69,32000,0,1,no merge / column-op telemetry on this build,29.79,23,52
+close_page,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+close_page,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+open_page,half_pair,half_pair,1,32000,0,1,1,0,128000,75.0,33091,0.0033,290.11,33003,0.0033,290.88,26.71,32000,0,1,no merge / column-op telemetry on this build,29.79,23,50
+open_page,half_oct,half_oct,1,32000,0,1,1,0,128000,75.0,33091,0.0033,290.11,32996,0.0033,290.94,26.68,32000,0,1,no merge / column-op telemetry on this build,29.76,23,48
+open_page,half_pair_sweep,half_pair_sweep,1,32000,0,1,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+open_page,half_oct_sweep,half_oct_sweep,1,32000,0,1,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+defaults,half_pair_fid,half_pair,1,32000,0,0,1,0,128000,75.0,33121,0.0033,289.85,33137,0.0033,289.71,26.75,32000,0,1,no merge / column-op telemetry on this build,29.95,23,52
+defaults,half_oct_fid,half_oct,1,32000,0,0,1,0,128000,75.0,33105,0.0033,289.99,33118,0.0033,289.87,26.71,32000,0,1,no merge / column-op telemetry on this build,29.86,23,50
+defaults,half_pair_sweep_fid,half_pair_sweep,1,32000,0,0,1,0,128000,75.0,176012,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+defaults,half_oct_sweep_fid,half_oct_sweep,1,32000,0,0,1,0,128000,75.0,176012,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+close_page,half_pair_fid,half_pair,1,32000,0,0,1,0,128000,75.0,33091,0.0033,290.11,33000,0.0033,290.91,26.70,32000,0,1,no merge / column-op telemetry on this build,29.80,23,48
+close_page,half_oct_fid,half_oct,1,32000,0,0,1,0,128000,75.0,33091,0.0033,290.11,33002,0.0033,290.89,26.69,32000,0,1,no merge / column-op telemetry on this build,29.86,29,52
+close_page,half_pair_sweep_fid,half_pair_sweep,1,32000,0,0,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+close_page,half_oct_sweep_fid,half_oct_sweep,1,32000,0,0,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+open_page,half_pair_fid,half_pair,1,32000,0,0,1,0,128000,75.0,33105,0.0033,289.99,33011,0.0033,290.81,26.73,32000,0,1,no merge / column-op telemetry on this build,29.86,23,50
+open_page,half_oct_fid,half_oct,1,32000,0,0,1,0,128000,75.0,33110,0.0033,289.94,33014,0.0033,290.79,26.71,32000,0,1,no merge / column-op telemetry on this build,29.85,23,51
+open_page,half_pair_sweep_fid,half_pair_sweep,1,32000,0,0,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102
+open_page,half_oct_sweep_fid,half_oct_sweep,1,32000,0,0,1,0,128000,75.0,176010,0.0033,54.54,144025,0.0033,66.66,95.97,32000,0,1,no merge / column-op telemetry on this build,94.46,23,102

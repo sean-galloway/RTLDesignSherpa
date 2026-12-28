@@ -1,0 +1,74 @@
+// pumice only (the granite book has its own figure: granite does not pass
+// RESTART_QUIESCE and leaves the quiesce ports unconnected).
+// u_init_plane (mc_init_plane) as pumice_core builds it on the Nexys A7 board
+// (ddr2_char_top -> ddr2_char_harness -> ddr2_char_macro -> pumice_top_geared
+// -> pumice_top -> pumice_core):
+//   NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 13 (14 core default),
+//   RESTART_QUIESCE passed from the core parameter: 0 on the board and by
+//   default (only the DV test test_pumice_restart_quiesce builds 1).
+//   quiesce_done_i <- w_quiesce_done, restart_quiesce_en_i <- the CSR; with
+//   RESTART_QUIESCE 0 the core ties w_quiesce_done 1 (g_no_rq) and the
+//   sequencer does not read either.
+// Everything is on aclk (mc_clk = aclk).
+// Classes from the RTL:
+//   mc_xddr2_init_sequencer (u_init): named-state sequencer -> FSM.
+//   mc_xddr2_mode_register (u_mode_reg): r_mr_shadow register file -> Storage;
+//     its cl / cwl / bl outputs are open at pumice_top, so nothing reads it
+//     -> drawn solid (the RTL elaborates it); its label and its dashed lane
+//     to the edge say it is unread.
+//   pumice_core g_rq (r_rd_infl, r_wr_infl, r_rq_en flops) -> Registered,
+//     Optional (RESTART_QUIESCE = 1 only).
+//   port boxes at the edge: where a lane lands on the bar (handbook idiom).
+digraph pumice_init_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.6, ranksep=1.0, compound=true, fontname="Helvetica",
+           label=<<B>pumice init plane (u_init_plane, all on aclk; board build: ROW_WIDTH 13, RESTART_QUIESCE 0): the DDR2 / LPDDR2 bring-up sequencer and its mode-register shadow</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs (top) -------------------------------------------------------
+    restart [label="Restart request\nCTRL.init_force_restart\n(level; the rising edge restarts)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr     [label="CSR values (static)\nINIT_TIMING0 / 1: five waits\nMR0..MR3, LP_MR1..3_OP: MR values\nPHY_TIMING.memtype: DDR2 or LPDDR2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rq      [label="Quiesce condition (pumice_core g_rq)\nevery bank closed, no read in flight,\nno committed write undrained;\nCTRL.restart_quiesce_en\nRESTART_QUIESCE = 1 only:\nnot built on the board", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; restart; csr; rq; }
+    restart -> csr -> rq [style=invis];
+
+    // ---- the plane's two children -------------------------------------------
+    seq [label="Init sequencer\nmc_xddr2_init_sequencer - u_init\nDDR2: PREA, EMR2, EMR3, EMR1, MR0 + DLL reset,\nPREA, REF, REF, MR0, OCD default, OCD exit\nLPDDR2: MRW 63, MRW 10, MRW 1, MRW 2, MRW 3\none command per state, then a counted wait",
+         shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
+
+    mr  [label="Mode-register shadow\nmc_xddr2_mode_register - u_mode_reg\n17 x 16-bit registers, rank 0\nCL / CWL / BL decode (flopped)\nbuilt; nothing in pumice\nreads its decode",
+         shape=cylinder, fillcolor="#E8DFF5"];
+
+    // ---- visible port boxes on the plane edge -------------------------------
+    p_phy  [label="PHY init\nhandshake", shape=box, fontsize=9, width=0.9, height=0.45];
+    p_cmd  [label="init\ncommand", shape=box, fontsize=9, width=0.8, height=0.45];
+    p_stat [label="status", shape=box, fontsize=9, width=0.7, height=0.4];
+    { rank=same; p_phy; mr; p_cmd; p_stat; }
+    p_phy -> mr -> p_cmd -> p_stat [style=invis];
+
+    bar [label="Init plane edge (aclk):  DFI plane (PHY init handshake)   |   mode decode (open)   |   scheduler plane external init port   |   core status, Ocelus plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    // ---- control in ---------------------------------------------------------
+    restart -> seq [style=dashed, color="#777777", xlabel="   restart   \n   (edge detected   \n   in u_init)   \n "];
+    csr     -> seq [style=dashed, color="#777777", xlabel="   waits, MR values,   \n   memory type   "];
+    rq      -> seq [style=dashed, color="#777777", xlabel="   quiesce done,      \n   quiesce enable      \n   (constant 1 / unread      \n   on the board)      "];
+
+    // ---- request flow: the init commands ------------------------------------
+    seq   -> p_cmd [penwidth=1.8, xlabel="   PREA / MRS / REF   \n   {valid pulse, op,   \n   bank, row}   "];
+    p_cmd -> bar   [penwidth=1.8, xlabel="   INIT command   \n   (comb from the state,   \n   one cycle each)   "];
+
+    // ---- PHY init handshake -------------------------------------------------
+    seq   -> p_phy [dir=both, style=dashed, color="#777777", xlabel="   dfi_init_start   \n   (flopped) down,   \n   dfi_init_complete   \n   back   "];
+    p_phy -> bar   [dir=both, style=dashed, color="#777777"];
+
+    // ---- shadow -------------------------------------------------------------
+    seq -> mr  [xlabel="   shadow write   \n   {we, index, data}   \n   with each MRS / MRW   "];
+    mr  -> bar [style=dashed, color="#777777", xlabel="   cl, cwl, bl   \n   (flopped)   "];
+
+    // ---- status -------------------------------------------------------------
+    seq    -> p_stat [style=dashed, color="#777777", xlabel="   init_done,   \n   init_state   \n   (flopped)   \n "];
+    p_stat -> bar    [style=dashed, color="#777777"];
+}

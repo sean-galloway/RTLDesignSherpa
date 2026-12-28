@@ -1,0 +1,65 @@
+// pumice head-record stage (mc_bank_head_records; u_rec_plane.u_wr_heads and
+// u_rd_heads) as the Nexys A7 board build elaborates it: NUM_ENTRIES 16,
+// NUM_BANKS 8, HEAD_EXACT 1, RECORD 1, CAM_LOOKUP = ROW_HIT, BANK_CNT 1,
+// ISS_FROM_BANK 1, ISS_OH_REG 1; GS_HIT_REG 1 on the read instance only.
+// One instance is drawn; where the two differ the node says so.
+// This .dot is the source.
+// Classes:
+//   CAM vectors, events, scheduler image and fire: ports -> Interface.
+//   r_sb / r_sr, r_lu_hit, r_hitd: flops -> Registered.
+//   rank and same-row terms, the two record versions: combinational -> Logic.
+//   the select by the fire: N versions in, one out -> Pick.
+//   head_o / head2_o / lu_o, r_hoh / r_loh, cnt_o: flops -> Registered.
+digraph pumice_head_records {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.6, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>pumice head-record stage (16 slots, 8 banks; one of the two instances): rank from flops, two versions, selected by the fire, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    ev   [label="Events from the CAM (flops or\nearly AXI-side logic)\nalloc: slot, bank, row\nins: slot, bank, row\nrsync: bank; free: bank", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    vec  [label="Per-slot vectors from the CAM (flops)\nsch_valid, sch_pend, bank, row, left or left flags,\nolder matrix, age_exceed, drop\nread only: col_ok, colok_nx / colok_iss,\ngp1_nx / gp1_iss, pred_oh, ins_gated", style="rounded,filled", fillcolor="#E2EFDA", group=V];
+    img  [label="From the scheduler plane (flops)\nrow image: bank_row_active, bank_open_row\nstreak block: blk, blk_act, blk_chg\nwinner bank iss_bank; read only: opening", style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    fire [label="Scheduler fire (comb)\niss = commit / issue valid\nAND ready", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=S];
+    { rank=same; ev; vec; img; fire; }
+    ev -> vec [style=invis]; vec -> img [style=invis]; img -> fire [style=invis];
+
+    pair [label="Pair matrices r_sb, r_sr\nslots i, j in the same bank /\nthe same bank and row\nreloaded for one slot at its alloc", peripheries=2, fillcolor="#D6E4F0", group=E];
+    hit  [label="Held row hits\nr_lu_hit: slot's row = open row, one cycle old\nr_hitd (read): the gate-soon guard's hit", peripheries=2, fillcolor="#D6E4F0", group=I];
+    { rank=same; pair; hit; }
+
+    rank [label="Rank and same-row terms (flops only)\nw_cand = schedulable AND not blocked\nolder candidates in my bank: rank 0, 1, 2 (w_r0, w_r1, w_r2)\nolder held hits in my bank (w_hm); younger live on my row (w_bm)\ncandidates per bank, 0 to 4 (w_nge); this cycle's hit (w_hit)\nissuing entry w_iss1 = winner bank's head or lane slot (r_hoh, r_loh)", group=V];
+
+    v0   [label="No-issue version, every bank\nhead = rank 0, head2 = rank 1,\nlane = oldest held hit that is still a hit\nelse the record inserted this edge\nfields: slot, hit, behind_same_row, behind_empty,\nage_exceed, gated, more, more2, gsoon", group=E];
+    v1   [label="Issue version, the winner bank only\nthe issuing entry stepped (left - 1) or dropped;\nrank 1 moves to head, rank 2 to head2\nplus, for every bank, the gated and gsoon\nbits as they are after an issue", group=I];
+    { rank=same; v0; v1; }
+
+    sel  [label="Select by the fire\nfire: winner bank takes the issue version,\nall banks take the issue-version gated / gsoon\nno fire: the no-issue version", shape=invtrapezium, fillcolor="#FFF2CC", group=V];
+
+    oh   [label="Membership flags r_hoh, r_loh\nslot i is its bank's head /\nlane record (per slot)", peripheries=2, fillcolor="#D6E4F0", group=E];
+    out  [label="Registered records, per bank\nhead_o, head2_o, lu_o[ROW_HIT]\n8 x mc_head_rec_t each", peripheries=2, fillcolor="#D6E4F0", group=V];
+    cnt  [label="Per-bank count cnt_o\n+1 at alloc, -1 at free\n8 x 5 bits", peripheries=2, fillcolor="#D6E4F0", group=I];
+    { rank=same; oh; out; cnt; }
+    oh -> out [style=invis]; out -> cnt [style=invis];
+
+    bar  [label="Stage edge (all flops): head, head2, lane record and count per bank to the scheduler plane | issuing-entry one-hot iss_oh back to the read CAM (read instance)",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=11];
+
+    ev   -> pair [xlabel="   alloc   "];
+    img  -> hit  [xlabel="   row image   "];
+    vec  -> rank [penwidth=1.8, xlabel="   per-slot vectors   "];
+    pair -> rank [xlabel="   same bank,   \n   same row   "];
+    hit  -> rank [xlabel="   held hits   "];
+    rank -> v0   [penwidth=1.8, xlabel="   rank, terms   "];
+    rank -> v1   [penwidth=1.8, xlabel="   rank, terms,   \n   issuing entry   "];
+    v0   -> sel  [xlabel="   no issue   "];
+    v1   -> sel  [xlabel="   issue   "];
+    fire -> sel  [style=dashed, color="#777777", headlabel="   select   ", labeldistance=4, labelangle=-40];
+    sel  -> out  [penwidth=1.8, xlabel="   w_head, w_head2, w_lu   "];
+    sel  -> oh   [headlabel="   same terms,   \n   per slot   ", labeldistance=6, labelangle=40];
+    out  -> bar  [penwidth=1.8, xlabel="   head records   "];
+    oh   -> bar  [xlabel="   iss_oh   "];
+    cnt  -> bar  [xlabel="   cnt   "];
+    ev   -> cnt  [style=invis];
+}

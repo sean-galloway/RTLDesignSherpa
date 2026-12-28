@@ -214,7 +214,7 @@ async def _rd_trace(dut):
     beat to a stage: a PUSH without a sched FIRE, a RET burst whose last
     lands off beat 3, an ADMIT/CAP imbalance, or a ring drain that stalls."""
     core = dut.u_dut.u_dut.u_ctrl.u_core
-    ring = core.u_axi_plane.u_rd_ring
+    ring = core.u_axi_plane.g_ring.u_rd_ring
     store = core.u_entry_store
     try:
         bs = core.u_sched_plane.g_bank_sched.u_bank_sched

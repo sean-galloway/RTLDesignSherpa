@@ -1,0 +1,39 @@
+// Perf-efficient class HAS, chapter "The pool age". Class level. Classes from
+// mc_bank_fifo_store.sv:1089-1137, :1338-1361 and gaxi_age_fifo_sync.sv:
+//   push / retirement: Interface (the retirement is the pick's fire, comb).
+//   r_age_dec, r_young, aged-head counters: Registered.
+//   pushed-age choice: Combinational.
+//   bank queues with the age column: Storage.
+digraph pool_age {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>The pool age: given at the push from one youngest register, held in every bank FIFO entry, stepped toward 0 by every retirement, read out as age-0 flags</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    push [label="Push\na write or a read admitted\ninto its bank queue\n(flopped: admission holds)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    ret  [label="Retirement\nthe scheduler's fire:\nwrite commit or read issue\n(comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    { rank=same; push; ret; }
+
+    dec  [label="Retirement strobe register\nr_age_dec\nthe fire of cycle N steps\nthe ages in cycle N + 1", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+
+    young [label="Youngest register\nr_young, one per store\nloads the pushed age on a push;\nelse steps toward 0 on a retirement", shape=box, peripheries=2, fillcolor="#D6E4F0", group=M];
+
+    page [label="Pushed age\n0 into an empty pool;\nyoungest if a retirement is seen;\nelse youngest + 1 (clamped at the top)", shape=box, group=L];
+
+    q    [label="All bank queues, both directions\ngaxi_age_fifo_sync\nan age beside every entry;\nevery valid age steps toward 0\nand stops at 0", shape=cylinder, fillcolor="#E8DFF5", group=L];
+
+    aged [label="Aged-head counters\none per queue\ncycles the head has sat at age 0,\ncompared with the CSR age threshold", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+
+    bar [label="Head records to the scheduler (registered): aged = at age 0 for threshold - 1 cycles; the pick keeps the aged requests of a class and round-robins among them", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    push -> page [xlabel="entry to push"];
+    ret  -> dec  [xlabel="one strobe\nper retirement"];
+    dec  -> young [style=dashed, color="#777777", xlabel="step toward 0"];
+    young -> page [dir=both, xlabel="youngest\nage down;\npushed age\nloaded back"];
+    page -> q [penwidth=1.8, xlabel="entry + its age"];
+    dec  -> q [style=dashed, color="#777777", xlabel="age_dec to every queue"];
+    q -> aged [xlabel="age-0 flags of\nthe head and head2"];
+    aged -> bar [xlabel="aged flags"];
+}

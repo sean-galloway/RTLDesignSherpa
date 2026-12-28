@@ -42,32 +42,139 @@ needs those internals, it points at the common MAS section by name.
 |---|---|
 | Controller | granite |
 | Flavor | perf-efficient (high performance at modest area) |
-| DRAM | DDR2, LPDDR2 (`memtype_i`) |
+| DRAM | DDR2 and LPDDR2, selected by `memtype_i`. LPDDR2 is simulated only; board work waits for an LPDDR board |
 | Board | Nexys A7 (DDR2), 75 MHz and 100 MHz builds |
 | RTL | `perf-efficient-ip/granite-ddr2-lpddr2/` and `common-ip/rtl/` |
-| Documented tree | commit acdf31cdd (2026-12-24) with the memory-controllers MC-058 change set applied (2026-12-25) |
+| Documented tree | commit ae51a748f (2026-12-26) with the fixes of 2026-12-27 and the single axi4-plane of 2026-12-27 applied |
 | File name | `MAS_ddr2-perf-efficient-granite_v<rev>.pdf` |
 
 : Table 2.1: Document summary
+
+### Chapters shared with other books
+
+The axi4-plane (`mc_axi4_plane`, chapter 7) is shared with the gabbro
+and pumice books: it is one module in every controller (the Micro
+Architect, 2026-12-27), and chapter 6 gives the values granite builds it
+with. The training plane (`mc_training_plane`, chapter 11) is shared with the
+pumice book: granite and pumice build it with the same parameter values.
+Three more chapters are shared with the gabbro book: the storage-plane
+(`mc_store_bank_fifo`, with the store core `mc_bank_fifo_store` inside it,
+chapter 8), the performance counters
+(`mc_perf_counters` and `mc_age_perf_counters`, chapter 13) and the Ocelus
+plane (`mc_ocelus_plane`, chapter 14). granite and gabbro build each of those
+blocks with the same parameter values, so each is one Markdown file with its
+figures, under `docs/shared_mas/`, included by both books (the
+Micro Architect, 2026-12-27: a plane built the same way by several
+controllers has one set of files and figures; a plane built with different
+parameter values keeps a chapter and figures per controller). A shared
+chapter describes the block once, gives the per-controller facts in a
+"Per controller" section, and keeps each controller's measurements under
+that controller's name. The performance-counter and Ocelus chapters sit at
+a different chapter number in the gabbro book, so shared chapters name the
+other chapters of the book by title. In the Markdown source their table and
+figure numbers carry the placeholder prefix PC or OC; the build script of
+each book writes that book's chapter number in its place (12 and 13 here),
+so the lists of tables and figures number them like every other one.
+
+The scheduler plane stays per controller because its parameter values
+differ; its chapter says in what. Inside it, a sub-block that both
+controllers build with the same values (the direction register, the global
+timers, the row lane) uses one figure kept under
+`docs/shared_mas/assets/graphviz/`. The axi4-plane is described once, in
+its shared chapter; chapter 6 holds only granite's parameter values and
+wiring.
+
+## Fixes of 2026-12-27
+
+The documented tree is commit ae51a748f with six fixes applied. Three of
+them change what granite builds or how its board build is constrained:
+
+1. `CAL_STATUS.cal_busy` is driven. `mc_training_plane` has a second busy
+   output, `dq_cal_busy_o`, the DQ calibration's own busy; `granite_core`
+   drives its `cal_busy_o` from it, and the top reads that output as
+   `CAL_STATUS.cal_busy` (granite BUG-002; chapters 4, 5, 11 and 15). The
+   plane's `cal_busy_o` still goes only to the scheduler's `maint_busy_i`.
+2. The tRTW floor in `granite_top_geared` is a 9-bit sum clamped to 0
+   through 255, the form gabbro's top has. A `t_phy_wrlat` above the read
+   window gives a floor of 0 (chapter 4).
+3. The granite board constraints list `PERF_QDEPTH_CFG` among the
+   configuration-register false paths (chapters 13 and 15).
+
+The other three do not change granite:
+
+4. The scheduler-side command-history scoreboard in `mc_scheduler_plane`
+   takes the row lane's ACT and PRE as well as the main command, and pumice
+   now builds it when its history checker is armed. granite builds
+   `mc_scheduler_plane` with `HAS_CMD_HISTORY` 0, so the scoreboard is not
+   in any granite build; the change moves the last lines of the file, which
+   this book cites.
+5. The aging flag of the record CAMs (`mc_rec_wr_cam`, `mc_rec_rd_cam`) is
+   sticky while the record lives. granite builds neither module.
+6. The pumice board top and its build script no longer offer build knobs
+   that `pumice_core` rejects, and the pumice board constraints list the
+   registers that have storage. Neither file is part of a granite build.
+
+The documented tree was built and run on the board on 2026-12-27 at 75 and
+100 MHz; the area and timing chapter's last section has those numbers. Every
+other board and area number in this book is from the tree before the fixes.
+No formal run has been made on the documented tree.
+
+## The single axi4-plane of 2026-12-27
+
+The documented tree also carries the refactor the Micro Architect ruled on
+2026-12-27: one axi4-plane for every controller and two storage-planes.
+
+1. `granite_core` builds `mc_axi4_plane` (`u_axi_plane`) with
+   `RD_RETURN_RING` 1 and `AGG_DEPTH` 0. The plane hands records (one per
+   page chunk of an AW or AR) to the storage-plane and pads partial write
+   bursts itself (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:488-602`;
+   chapters 6 and 7).
+2. The storage-plane is `mc_store_bank_fifo`
+   (`g_fifo_store.u_fifo_store`): two record expanders in front of the
+   unchanged store core `mc_bank_fifo_store` (`u_store` inside it). The
+   queues still hold one entry per DRAM burst and the age still comes out
+   of the FIFO (`granite_core.sv:615-693`; chapter 8).
+3. The read return ring is kept; it is the `RD_RETURN_RING` 1 branch of the
+   axi4-plane.
+4. Snarf, read / write combining and the shared address mapper are not
+   carried by the single plane. `granite_core` stops elaboration if
+   `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set
+   (`granite_core.sv:484-486`); `STORE_STATS_MERGE` and
+   `STORE_STATS_RD_MERGE` read 0 (`granite_core.sv:694-695`). The research
+   configuration, which set `STORE_MERGE_EN` 1, no longer builds with
+   combining (chapter 16).
+5. The former per-burst plane and `mc_axi4_rec_plane` are archived under
+   `common-ip/rtl/macro/archive/`; granite builds neither.
+
+Simulation from a clean build with this tree: the granite top suite passed
+47 tests with 5 skipped and 1 expected failure; the common-ip block suite
+passed 280 and the common-ip macro suite 81 with 1 skipped and 6 expected
+failures. Chapter 17 holds the area, timing and board status.
 
 ## Revision history
 
 | Revision | Date | Description |
 |---|---|---|
-| 0.1 | 2026-12-24 | First edition, written at the Micro Architect's request that every controller have a MAS covering all of its sub-blocks (memory-controllers MC-057). Documents granite at commit acdf31cdd: the per-bank FIFO store, the BANK_PICK scheduler, the close-page sibling hold, the generic-reset direction register. Updated 2026-12-25, same revision, to the documented tree with MC-058 applied: the store's pool age is on (`HAS_AGE` 1), held in and read from the bank FIFOs (`gaxi_age_fifo_sync`) with one youngest register and, from 2026-12-26, a registered retirement strobe, `SCHED_POLICY.age_thresh` resets to 4, the row lane and the precharge courtesy ignore the age (`LANE_AGED` 0, `PRE_COURTESY_AGED` 0); every citation, the area tables and the block diagrams follow it. |
+| 0.1 | 2026-12-24 | First edition: a MAS covering every sub-block of the controller (memory-controllers MC-057). Documents granite at commit ae51a748f: the per-bank FIFO store, the BANK_PICK scheduler, the close-page sibling hold, the generic-reset direction register, and the store's pool age (memory-controllers MC-058): `HAS_AGE` 1, the age held in and read from the bank FIFOs (`gaxi_age_fifo_sync`) with one youngest register and a registered retirement strobe, `SCHED_POLICY.age_thresh` reset 4, the row lane and the precharge courtesy ignoring the age (`LANE_AGED` 0, `PRE_COURTESY_AGED` 0), and the pool-age and queue-depth performance counters. |
 
 : Table 2.2: Revision history
 
 ## Chapter conventions
 
-- The documented tree is commit acdf31cdd with the memory-controllers
-  MC-058 change set applied (the pool age; listed in the MC-058 tracker
-  item). Until that change set is committed, line numbers in files it
-  touches differ from those at acdf31cdd.
+- The documented tree is commit ae51a748f with the fixes of 2026-12-27
+  applied. A `file:line` citation is a line of that tree. The fixes are
+  listed in "Fixes of 2026-12-27" below.
 - Every claim is read from the RTL of the documented tree and cited as
-  `file:line`, with paths relative to `projects/components/mem-ctrl-ip/`;
-  from a measured result, cited to its tracker item or results file; or
-  marked as an open question.
+  `file:line`, with paths relative to `projects/components/mem-ctrl-ip/`
+  unless the citation says "repo-relative"; from a measured result, cited
+  to its tracker item or results file; or marked as an open question.
+- Every block has a block diagram (the Micro Architect, 2026-12-27). The
+  book opens with the diagram of the major parts (Figure 3.1); every block
+  chapter starts with its block diagram, and every sub-block that has its
+  own section starts with one. Each figure is followed by a short guide to
+  reading it. The figures draw the board SKU (Nexys A7, `granite_char_top`)
+  and note where the `granite_core` defaults differ. The graphviz source of
+  each figure is beside its PNG.
 - Where an RTL comment and the RTL disagree, the book follows the RTL and
   says so.
 - "Built in granite" means built in the default configuration that the
@@ -83,13 +190,14 @@ needs those internals, it points at the common MAS section by name.
 |---|---|
 | common_mas | mem-ctrl-ip Common IP Micro-Architecture Specification, `common-ip/docs/common_mas/` (0.76) |
 | common_has | mem-ctrl-ip Common IP Hardware Architecture Specification, `common-ip/docs/common_has/` |
-| pumice_mas | DDR2 / LPDDR2 research controller (pumice) MAS, `research-ip/pumice-ddr2-lpddr2/docs/pumice_mas/` |
+| pumice_mas | DDR2 / LPDDR2 research controller (pumice) MAS, `docs/pumice_mas/` (`docs/MAS_ddr2-research-pumice_v0.1.pdf`) |
 | JESD79-2 | JEDEC DDR2 SDRAM Specification |
 | JESD209-2 | JEDEC Low Power Double Data Rate 2 (LPDDR2) Specification |
 | DFI 2.1 | DDR PHY Interface Specification, version 2.1 |
 | AXI4 | ARM AMBA AXI and ACE Protocol Specification (IHI 0022) |
-| char_guide | DDR2 Characterization Guide, `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/` |
-| comparison | LiteDRAM, granite and pumice comparison, `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-22.pdf` |
+| gabbro_mas | DDR3 perf-efficient controller (gabbro) MAS, `docs/gabbro_mas/` (`docs/MAS_ddr3-perf-efficient-gabbro_v0.1.pdf`); shares the `docs/shared_mas/` chapters |
+| char_guide | DDR2 Characterization Guide, `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/DDR2_Characterization_Guide_v1.01.pdf` (repo-relative) |
+| comparison | LiteDRAM, granite and pumice comparison, `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/docs/LiteDRAM_granite_pumice_Comparison_2026-12-22.pdf` (repo-relative) |
 
 : Table 2.3: References
 

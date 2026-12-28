@@ -1,0 +1,40 @@
+// gabbro only. This .dot is the source of the figure.
+// The write-data offset stage in gabbro_core, behind u_dfi_plane
+// (gabbro_core.sv:1535-1562), on dfi_clk; Genesys2 BOARD build
+// (dfi_clk = mc_clk). The stage has no DFI_CDC_EN branch: the gabbro_core
+// default builds the same thing.
+// Values checked in the working tree: T_PHY_WRDATA_MAX 3 (:1543);
+// r_wrdata_dly 3 x 256 bits, r_wrmask_dly 3 x 32 bits, no reset (:1544-1553);
+// tap mux on t_phy_wrdata_i, 2 bits (:1554-1562); dfi_wrdata_en_o is the
+// plane's output, not delayed (:1486). The board's host programs tap 1
+// (gabbro_device.py:139-144).
+// Classes: delay line: flops -> Registered. Tap mux: always_comb ->
+// Combinational. No storage, no pick (the select is a CSR value).
+digraph gabbro_dfi_wrdata_offset {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.4, ranksep=0.9, compound=true, fontname="Helvetica",
+           label=<<B>gabbro write-data offset stage in gabbro_core (on dfi_clk), Genesys2 board build: a 3-stage delay line and the t_phy_wrdata tap; the enable passes undelayed</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_en  [label="Write-data enable\nfrom u_dfi_plane.u_wr\n(comb, 4 phases)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=E];
+    p_wd  [label="Write data and mask\nfrom u_dfi_plane.u_wr\n(comb from the write-data FIFO head)\ndata 256, mask 32", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    p_csr [label="CSR PHY_TIMING.t_phy_wrdata\n(quasi-static, 0..3)\nthe board's host programs 1", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; p_en; p_wd; p_csr; }
+    p_en -> p_wd -> p_csr [style=invis];
+
+    dly   [label="Delay line\nr_wrdata_dly[0..2], r_wrmask_dly[0..2]\n3 stages, shifting every cycle, no reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+
+    mux   [label="Tap select (no flop)\ntap 0: the plane's data and mask, not flopped\ntap 1, 2, 3: stage 0, 1, 2 (1, 2, 3 cycles late)", shape=box, group=D];
+
+    bar [label="DDR PHY write pins (dfi_clk = mc_clk): dfi_wrdata_en 4 (same cycle as the plane drives it)  |  dfi_wrdata 256, dfi_wrdata_mask 32 (t_phy_wrdata cycles after the enable)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12];
+
+    p_en  -> bar [xlabel="enable\n(not delayed)"];
+    p_wd  -> dly [penwidth=1.8, xlabel="data, mask"];
+    dly   -> mux [penwidth=1.8, xlabel="stages\n0, 1, 2"];
+    p_wd  -> mux [xlabel="tap 0\n(comb)"];
+    p_csr -> mux [style=dashed, color="#777777", xlabel="tap\nnumber"];
+    mux   -> bar [penwidth=1.8, xlabel="Write to DDR:\ndata, mask"];
+}

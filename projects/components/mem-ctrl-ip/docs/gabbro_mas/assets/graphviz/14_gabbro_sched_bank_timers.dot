@@ -1,0 +1,60 @@
+// gabbro: the per-bank timers of the scheduler plane, block level
+// (mc_bank_timers - u_sched_plane.u_bank_timers).
+// For gabbro only: ROW_WIDTH 15 (the other controller's differs), so one
+// figure per controller.
+// This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
+// Parameters assumed (gabbro_core.sv 64, 115-116, 1149-1154; gabbro_pkg.sv 33; mc_scheduler_plane.sv 957-965):
+//   NUM_RANKS 1, NUM_BANKS 8, ROW_WIDTH 15, BANK_LA 2, BANK_LA_AP 1, TW 5,
+//   EVT_REG 1 (so LD = 2, and each timer gets SET_LAG 1, ZF_REG 1);
+//   TW 5 < 8 builds g_ovf_guard.
+// House style: vault/handbook/authoring/block-diagrams.md (started from the
+// reference axi_plane.dot). Drawn from common-ip/rtl/fub/mc_bank_timers.sv.
+// Classes:
+//   event sets, CSRs, the boundary bar                  -> Interface
+//   sat_tw, the bank decode, the guard AND              -> Combinational
+//   r_ld_*, r_*_w1, r_*_la, r_*_le1 (shared, once)      -> Registered
+//   8 x mc_bank_timer (flops; its own figure)           -> Registered
+//   g_ovf_guard (r_ovf, r_evt_q, r_guard, r_blk)        -> Registered
+digraph gabbro_sched_bank_timers {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, fontname="Helvetica",
+           label=<<B>gabbro bank timers, Genesys2 board build, block level: 8 per-bank timers, shared load values, out-of-range guard (ROW_WIDTH 15, on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs -------------------------------------------------------------
+    csr  [group=L, label="Bank timing CSRs, 8 bits each\nt_rcd, t_rp, t_ras, t_rc, t_wr, t_rtp,\nt_rp_ap_rd, t_rp_ap_wr (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    evt  [group=C, label="Main-lane fire, from the pick core (comb)\nevt_act, evt_rd, evt_wr, evt_pre, evt_ap\n+ evt_bank [2:0], evt_row [14:0]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    evt2 [group=R, label="Row-lane fire, from the pick core (comb)\na2_act, a2_pre\n+ a2_bank [2:0], a2_row [14:0]", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA"];
+    { rank=same; csr; evt; evt2; }
+    csr -> evt -> evt2 [style=invis];
+
+    // ---- shared, once per block ---------------------------------------------
+    sat  [group=L, label="Saturate to 5 bits (comb)\nsat_tw: a value above 31 reads 31", shape=box];
+    dec  [group=C, label="Bank decode (comb)\nset_act / set_rd / set_wr / set_pre for the\nbank the event names; either lane may set\nACT or PRE; a row-lane ACT supplies the row", shape=box];
+    { rank=same; sat; dec; }
+
+    pre  [group=L, label="Shared load values and compares (registered)\nr_ld_rcd, _ras, _rc, _rp, _rtp, _wr = t - 2, floor 0\nr_ld_rp1_rd, _wr = tRP_AP - 1 (self-close)\nr_rtp_w1, r_wr_w1, r_ras_w1 = t - 1\nr_*_la = t <= 3;  r_rtp_le1, r_wr_le1 = t <= 1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ovf  [group=R, label="Out-of-range guard (registered)\ng_ovf_guard (TW 5 < 8)\nr_ovf: the largest of the 8 CSRs is above 31\nthen each fire loads r_guard [8:0] = 2 x largest - 1\nr_blk / r_blk_la: guard running", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; pre; ovf; }
+
+    bt   [group=C, label="8 x Bank timer (one per bank)\nmc_bank_timer - g_rank[0].g_bank[0..7].u_bt\nrow image, five countdowns, AP self-close;\nsee the one-bank figure", shape=box, peripheries=2, fillcolor="#D6E4F0", width=4.2];
+    gand [group=C, label="Guard gate (comb)\nready AND NOT guard hold;\nlookahead AND NOT guard running past 2 cycles", shape=box];
+
+    bar [group=C, label="mc_bank_timers outputs, per bank x8 (comb from flops), to the pick core, the page policy, the store and out of the plane",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    // ---- flow ---------------------------------------------------------------
+    csr  -> sat  [xlabel="8 timings"];
+    sat  -> pre  [xlabel="5-bit timings"];
+    evt  -> dec  [penwidth=1.8, xlabel="main-lane event\n+ bank, row"];
+    evt2 -> dec  [xlabel="row-lane\nevent"];
+    dec  -> bt   [penwidth=1.8, xlabel="set strobes, AP flag,\nrow [14:0]"];
+    pre  -> bt   [xlabel="load values,\ncompares"];
+    evt2 -> ovf  [style=dashed, color="#777777", xlabel="any fire,\nmain or\nrow lane"];
+    bt   -> gand [penwidth=1.8, xlabel="safe_act, safe_rdwr, safe_pre\n+ the three _la twins"];
+    ovf  -> gand [style=dashed, color="#777777", xlabel="guard\nhold"];
+    gand -> bar  [penwidth=1.8, xlabel="bank_*_ready: live, read at the fire and by the row lane\nbank_*_ready_la: 2 cycles early, read at the decode"];
+    bt   -> bar  [xlabel="row image:\nbank_row_active,\nbank_open_row [14:0]"];
+}

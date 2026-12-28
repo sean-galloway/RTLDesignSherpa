@@ -1,0 +1,22 @@
+// The knob latch of mc_scheduler_plane as scoria uses it. scoria MAS, scheduler chapter. This .dot is the source.
+// Classes from the RTL (mc_scheduler_plane.sv :1075-1140): w_busy / w_take -> Combinational; quiet counter -> Registered;
+//   r_knobs, r_rp_en, r_rp_starve, r_rp_burst -> Registered.
+digraph scoria_knob_latch {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.2, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>Knob latch (g_knob_latch, RUNTIME_POLICY_KNOBS = 1, aclk): CSR knob values reach the pick only after 512 quiet cycles</B>>, labelloc=t, labeljust=c, fontsize=12];
+    act [label="Activity inputs\nrd_sch_valid_i, rd_sch_pend_i, wr_sch_valid_i,\nwr_sch_pend_i, a picked command (a_cmd_valid),\na row-lane ACT or PRE (a2_act, a2_pre)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    csr [label="CSR values\nknobs_i, sched_rd_prio_en_i,\nsched_wr_starve_i, sched_wr_burst_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; act; csr; }
+    busy [label="Busy (comb)\nw_busy: any activity input set", group=A];
+    cnt [label="Quiet counter\nr_quiet: counts idle cycles to KNOB_QUIET = 512;\ncleared by w_busy", peripheries=2, fillcolor="#D6E4F0", group=A];
+    reg [label="Latched knobs\nr_knobs (reset KNOB_RST, from the plane's parameters)\nr_rp_en (reset 0), r_rp_starve (512), r_rp_burst (128)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar [label="To the pick core and the page policy: w_knobs, read-priority enable and thresholds", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=10, group=C];
+    act -> busy [xlabel="activity   "];
+    busy -> cnt [xlabel="clear   "];
+    csr -> reg [penwidth=1.8, xlabel="   new values"];
+    cnt -> reg [style=dashed, color="#777777", constraint=false, xlabel="w_take\n(load)"];
+    reg -> bar [penwidth=1.8, xlabel="   latched values"];
+}

@@ -32,18 +32,20 @@ keeps its queues, how `mc_cmd_arb_bank` picks) are the common MAS's
 (`common-ip/docs/common_mas/`); this book says what gabbro builds of it and
 points to the section.
 
-> **Read this first.** Every claim is read from the RTL at commit 2d1b29b3e
-> with the 2026-12-26 working-tree port of the store's pool age and its
-> counters to gabbro applied (cited `file:line`), from a measured gabbro
+> **Read this first.** Every claim is read from the RTL at commit ae51a748f
+> with the fixes and the single axi4-plane of 2026-12-27 applied
+> (cited `file:line`), from a measured gabbro
 > result (cited to its results file or tracker item), or marked as an open
-> question. No measurement in this book is borrowed from granite; where the
-> ported change has not been measured on gabbro the book says so.
+> question. No measurement in this book is borrowed from granite; where
+> something has not been measured on gabbro the book says so.
 
 ---
 
 ## Document Organization
 
 **Note:** All chapters linked below for automated document generation.
+
+Chapters marked "shared" live under `../shared_mas/` and are included by every book whose controller builds that block with the same parameter values (the Micro Architect, 2026-12-27).
 
 ### Front Matter
 
@@ -64,7 +66,8 @@ points to the section.
 ### Chapter 4: Host Side and Store
 
 - [`mc_axi4_plane` as gabbro builds it](ch04_host_and_store/01_axi4_plane.md)
-- [The store: `mc_bank_fifo_store` and the alternative backend](ch04_host_and_store/02_store.md)
+- [The axi4-plane: `mc_axi4_plane` (shared with the granite and pumice books)](../shared_mas/ch_axi4_plane/01_axi4_plane.md)
+- [The storage-plane: `mc_store_bank_fifo` (shared with the granite book)](../shared_mas/ch_store_bank_fifo/01_store.md)
 
 ### Chapter 5: The Scheduler
 
@@ -79,8 +82,8 @@ points to the section.
 
 ### Chapter 7: Observability
 
-- [`mc_perf_counters` and `mc_age_perf_counters`](ch07_observability/01_perf_counters.md)
-- [`mc_ocelus_plane`](ch07_observability/02_ocelus_plane.md)
+- [`mc_perf_counters` and `mc_age_perf_counters` (shared with the granite book)](../shared_mas/ch_perf_counters/01_perf_counters.md)
+- [`mc_ocelus_plane` (shared with the granite and pumice books)](../shared_mas/ch_ocelus_plane/01_ocelus_plane.md)
 
 ### Chapter 8: Registers
 

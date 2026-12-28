@@ -1,0 +1,37 @@
+// scoria_top: the CSR block, the two reset synchronizers and the glue around scoria_core.
+// scoria MAS, chapter "The Tops". This .dot is the source.
+// Classes from the RTL (scoria_top.sv :241-265 reset_sync x2 -> Registered; :399-416 scoria_csr -> Storage;
+//   :270-291 monitor config pack, :419 memtype, :423-430 page policy, :435-446 tRTW floor,
+//   :450-460 phase clamp -> Combinational; :298-397 status back -> Combinational; :465-753 scoria_core -> Registered).
+digraph scoria_top_csr_glue {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>scoria_top: the register block, its decode glue and the reset synchronizers around scoria_core (CSR block on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rsts [label="Reset inputs\naresetn, dfi_rstn\n(asynchronous)", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    cpu  [label="Register port\ns_cpuif_* (PeakRDL passthrough)\n(flopped in the CSR block)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    host [label="Host AXI4 slave, DW bits\ns_axi_*\n(straight to the core)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; rsts; cpu; host; }
+    rsts -> cpu -> host [style=invis, weight=10];
+    sync [label="Reset synchronizers\nreset_sync - u_reset_sync_aclk\nreset_sync - u_reset_sync_dfi_clk\nN = 3, asynchronous assert\nCSR block reset = ~w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=L];
+    csr  [label="Register block\nscoria_csr - u_csr\n4 KB map, 32-bit registers\nhwif_out: configuration fields\nhwif_in: status and counters", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; sync; csr; }
+    dec  [label="Decode glue (comb)\nmemtype bit to memtype_e\npage_policy_or to page_policy_e\ntRTW floor from the PHY read window\nDFI phases clamped to DFI_RATE - 1\nMON_* fields packed into mc_mon_cfg_t", group=C];
+    stat [label="Status glue (comb)\nhwif_in defaulted to 0, then\ninit_done, MR decode, ZQ, write leveling,\nstall and page counters, refresh status,\nper-bank counts, Ocelus counts", group=R];
+    { rank=same; dec; stat; }
+    core [label="scoria_core - u_core\nevery configuration port driven by name from hwif_out or the glue", peripheries=2, fillcolor="#D6E4F0", width=9, group=C];
+    bar  [label="DFI 3.1 pins to the PHY", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.45, fontsize=12, group=C];
+    rsts -> sync [xlabel="aresetn,   \ndfi_rstn   "];
+    cpu -> csr [dir=both, xlabel="   register read / write"];
+    sync -> csr [style=dashed, color="#777777"];
+    csr -> dec [style=dashed, color="#777777", xlabel="   hwif_out fields"];
+    dec -> core [style=dashed, color="#777777", xlabel="   decoded configuration\n   (most fields pass unchanged)"];
+    sync -> core [style=dashed, color="#777777", xlabel="w_aresetn,   \nw_dfi_rstn   "];
+    core -> stat [style=dashed, color="#777777", constraint=false, xlabel="status,\ncounters"];
+    stat -> csr [style=dashed, color="#777777", constraint=false, xlabel="hwif_in"];
+    host -> stat [style=invis];
+    host -> core [dir=both, penwidth=1.8, constraint=false, xlabel="AW, W, AR down\nB, R up"];
+    core -> bar [dir=both, penwidth=1.8, xlabel="   command, write data down\n   read data up"];
+}

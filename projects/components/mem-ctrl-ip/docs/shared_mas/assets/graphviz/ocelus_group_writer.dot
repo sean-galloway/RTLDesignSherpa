@@ -1,0 +1,70 @@
+// monbus_axil4_group_1wr as u_ocelus_plane.g_mon.u_group, with its core
+// monbus_group_core_1wr (u_core) and the AXI-Lite master axil4_master_wr (u_axil_wr).
+// This .dot is the source.
+// ONE figure for granite and gabbro: ADDR_WIDTH 32, NUM_PROTOCOLS 3,
+// USE_COMPRESSION 0, HALF_BEAT_EN 0, FIFO_DEPTH_ERR 192 and FIFO_DEPTH_WRITE 96
+// beats (group defaults), flush timeouts 64 (error) and 1024 (trace) cycles
+// (group defaults), single-beat writes. Every per-protocol mask is tied 0 by the
+// plane, so the filter only routes by err_select. The compressor is not built.
+// Checked against rtl/amba/ocelus/monbus_group_core_1wr.sv, monbus_wr_mux2.sv
+// and common-ip/rtl/macro/mc_ocelus_plane.sv.
+// Classes:
+//   packet input, config, the AXI-Lite master port (bar) -> Interface.
+//   packet filter / route -> Combinational.
+//   monbus_record_expander x2 (3 beats out per packet), monbus_burst_writer x2,
+//   timestamp counter, record counter, axil4_master_wr -> Registered.
+//   u_err_fifo, u_write_fifo (gaxi_fifo_sync) -> Storage.
+//   monbus_wr_mux2 (fixed priority, error first) -> Arbiter / pick.
+digraph ocelus_group_writer {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.8, newrank=true, fontname="Helvetica",
+           label=<<B>Packet router and writer monbus_axil4_group_1wr (u_group, clock aclk): route by ERR_SELECT, two beat FIFOs, two window writers, one AXI-Lite write port</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    cfg [label="Window configuration (flopped in u_csr)\nMON_ROUTE.ERR_SELECT, bit = packet type\nerror window base / limit, ERR_FLUSH\ntrace window base / limit, FLUSH", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    in  [label="Packet stream from u_arb (flopped: skid output)\n128-bit packet + 64-bit timestamp, valid / ready", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    tsc [label="Timestamp counter\nr_ts_counter, free-running, +1 a cycle\nmon_time_out to the three monitors", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; cfg; in; tsc; }
+    cfg -> in [style=invis]; in -> tsc [style=invis];
+
+    flt [label="Packet filter and route\ntype bit set in ERR_SELECT: error path\nelse: trace path (all drop masks are tied 0)", shape=box, group=C];
+
+    eexp [label="Error record expander\nmonbus_record_expander - u_err_expander\n1 packet in, 3 beats out:\n{0, ts[59:0]}, packet[127:64], packet[63:0]", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    texp [label="Trace record expander\nmonbus_record_expander - u_trace_expander\n1 packet in, 3 beats out (same layout)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; eexp; texp; }
+
+    efifo [label="Error beat FIFO\ngaxi_fifo_sync - u_err_fifo\n192 beats x 64 bits", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    tfifo [label="Trace beat FIFO\ngaxi_fifo_sync - u_write_fifo\n96 beats x 64 bits", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    { rank=same; efifo; tfifo; }
+
+    ewr [label="Error window writer\nmonbus_burst_writer - u_err_writer\nsingle-beat writes, wraps to the base at the limit\nflush at ERR_FLUSH beats or after 64 idle cycles", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    twr [label="Trace window writer\nmonbus_burst_writer - u_trace_writer\nsingle-beat writes, wraps to the base at the limit\nflush at FLUSH beats or after 1024 idle cycles", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; ewr; twr; }
+
+    mux [label="Write-port merge in AW order, error writer first\nmonbus_wr_mux2 - u_wr_mux (order queues depth 8; B routed back by AW order)", shape=polygon, sides=4, distortion=0.12, fillcolor="#FFF2CC", width=9.0, height=0.8, group=C];
+
+    axil [label="AXI-Lite write master\naxil4_master_wr - u_axil_wr\ndepth-2 skid on AW, W and B", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    rec  [label="Records landed\nB beats of the error writer pooled,\n3 beats = 1 record: irq_out pulse (flop)\nand err_rec_count + 1", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; rec; axil; }
+
+    bar [label="m_axil_* write master: AW (32-bit address), W (64-bit data), B (flopped: skids); irq_o and err_rec_count to the plane's status (flopped)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12, group=C];
+
+    in -> flt [penwidth=1.8, xlabel="packets"];
+    cfg -> eexp [style=invis];
+    cfg -> flt [style=dashed, color="#777777", xlabel="ERR_SELECT,\nwindows,\nwatermarks", constraint=false];
+    flt -> eexp [xlabel="selected types"];
+    flt -> texp [xlabel="everything else"];
+    eexp -> efifo [xlabel="3 beats\nper record"];
+    texp -> tfifo [xlabel="3 beats\nper record"];
+    efifo -> ewr [xlabel="error beats"];
+    tfifo -> twr [xlabel="trace beats"];
+    ewr -> mux [xlabel="AW + W\n(priority)"];
+    twr -> mux [xlabel="AW + W"];
+    mux -> axil [penwidth=1.8, xlabel="one write\nstream"];
+    axil -> bar [penwidth=1.8, xlabel="64-bit beats:\nAW + W out, B in"];
+    ewr -> rec [style=dashed, color="#777777", xlabel="error B\nhandshakes"];
+    rec -> bar [style=dashed, color="#777777", xlabel="irq, count"];
+}

@@ -233,7 +233,7 @@ async def _dump_probes(dut, phase):
             except Exception:
                 snap[f"sched.{s}"] = None
         try:
-            snap["core.ring.occ"] = int(dut.u_core.u_axi_plane.u_rd_ring.r_occ.value)
+            snap["core.ring.occ"] = int(dut.u_core.u_axi_plane.g_ring.u_rd_ring.r_occ.value)
         except Exception:
             snap["core.ring.occ"] = None
         dut._log.info("HANG[%s] %s", phase, snap)

@@ -1,0 +1,160 @@
+<!-- RTL Design Sherpa Documentation Header -->
+<table>
+<tr>
+<td width="80">
+  <a href="https://github.com/sean-galloway/RTLDesignSherpa">
+    <img src="https://raw.githubusercontent.com/sean-galloway/RTLDesignSherpa/main/docs/logos/Logo_200px.png" alt="RTL Design Sherpa" width="70">
+  </a>
+</td>
+<td>
+  <strong>RTL Design Sherpa</strong> · <em>Learning Hardware Design Through Practice</em><br>
+  <sub>
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa">GitHub</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/docs/DOCUMENTATION_INDEX.md">Documentation Index</a> ·
+    <a href="https://github.com/sean-galloway/RTLDesignSherpa/blob/main/LICENSE">MIT License</a>
+  </sub>
+</td>
+</tr>
+</table>
+
+---
+
+<!-- End Header -->
+
+# Arbitration and Scheduling
+
+## One scheduler, FR-FCFS
+
+Every controller in the family schedules first-ready, first-come-first-served:
+of the requests whose next command is legal now, serve the one that has
+waited longest, and prefer a command that uses an open row. The classes do
+not differ in policy. They differ in how the pick is implemented
+([common HAS, the plane stack](../../../common-ip/docs/common_has/ch02_architecture/01_plane_stack.md),
+line 124: "Every controller in the family schedules FR-FCFS. Two pick cores
+implement it").
+
+The two pick cores are named in the common package (PK:136-137). The research
+class builds the per-entry core over its CAM store. The perf-efficient class
+builds **BANK_PICK** (`mc_cmd_arb_bank`): a pick over per-bank head records.
+With the per-bank FIFO store both members refuse any other core
+(GC:612-614, BC:703-706).
+
+## Block diagram
+
+### Figure 6.1: The scheduler plane of the class: per-bank head records in, one FR-FCFS pick (BANK_PICK), the JEDEC gate at the fire, one command per cycle out
+
+![The scheduler plane of the class](../assets/graphviz/04_scheduling.png)
+
+**Source:** [04_scheduling.dot](../assets/graphviz/04_scheduling.dot)
+
+The centre column is the command. The store's head records enter at the top.
+The decode stage turns each record into a request for one command class and
+registers it. The pick chooses one request. The fire checks the winner
+against the live JEDEC timers and, if it passes, emits the command and tells
+the store which slot to pop. The command goes into the release line, an
+in-order FIFO that the DFI plane drains.
+
+The two interfaces on the left are the other users of the command bus. The
+init sequencer owns the bus until the DRAM is initialised. After that the
+maintenance clients (refresh, ZQ, calibration reads) raise requests that the
+pick serves ahead of host traffic, in a fixed order. The dashed arrows at
+the bottom are the two helpers the fire talks to: the timers, which record
+every command and answer "is this legal now", and the page policy, which
+decides when a row closes. The note at the top right lists what software can
+change at run time.
+
+## Three stages
+
+BANK_PICK is three stages (AB:7-60), cut so that each starts from flops:
+
+| Stage | What it does | Starts from |
+|---|---|---|
+| Decode | For each (bank, direction) pair, turn the head record and the bank's open-row image into one request: COL if the row is open and matches, PRE if another row is open, ACT if the bank is closed. A request is raised a little before the bank's timer opens, so the pick is ready when the command becomes legal | head-record registers in the store |
+| Pick | Choose the command class, keep the aged requests of that class if any, round-robin among the rest, and register the winner | request registers |
+| Fire | Re-check the winner against the live timers; apply maintenance override; decide auto-precharge; emit the command and the pop | winner register |
+
+: Table 6.1: The three stages of BANK_PICK
+
+Checking legality again at the fire is what lets the first two stages work
+from slightly stale information. A winner that is not legal at the fire is
+not emitted; nothing illegal reaches the DRAM because of the pipeline.
+
+Because the store's records are one cycle behind the fire, the pick keeps a
+short shadow of what it has just popped (`r_shadow`, AB:2766) so that it does
+not pick the same head twice.
+
+## Order between banks
+
+Inside the chosen class the order is: aged requests first (Chapter 5), then
+round-robin (AB:767-770, AB:778-787). Round-robin alone has no memory of how
+long a bank has waited; the pool age supplies it.
+
+## Command classes and direction
+
+Two choices are made before the round-robin.
+
+**Column or row.** A column command moves data; a row command (ACT, PRE)
+prepares a bank. The pick alternates between the two classes when both are
+wanted (class select, AB:1424-1438), so preparing the next bank does not
+starve the data and the data does not starve the preparation.
+
+**Read or write.** Changing direction on the DRAM data bus costs
+turnaround time, so the pick holds a direction (`r_dir`, AB:2753) and stays
+with it while it has work, up to a cap. The rules for when it flips, how long
+it holds an idle direction and whether reads take priority are set by build
+parameters and register fields, with the recommended values as the defaults;
+each member's scheduler chapter lists which is which.
+
+## The row lane
+
+One command per cycle is the DRAM command bus's limit only at 1:1. With a
+geared PHY the controller has several command phases per cycle, and a
+column on one phase leaves room for a row command to a different bank on
+another. The class uses that: beside the main pick, a small second pick
+(`mc_row_lane`) chooses one extra ACT or PRE for a bank the main command does
+not touch. Both members build it (`DUAL_ISSUE`, GC:74, BC:86). A register
+field, `SCHED_POLICY.dual_issue`, enables it at run time (GC:422-425,
+BC:515-518). The field resets to 1 on granite and to 0 on gabbro, where the
+host program sets it. On granite the lane runs only when the memory type is
+DDR2 (GC:423). The row lane never issues a column.
+
+## Page policy
+
+When a column is the last one waiting for its row, the scheduler must decide
+whether to close the row with it (auto-precharge) or leave it open for a
+request that may come. `mc_page_policy` makes that decision from the head
+record's "same row behind" and "nothing behind" bits, a short history of
+whether closing early was right, and idle timers. A register field selects
+one of five settings (the build default, static open, static close, fixed
+open, hybrid); it resets to hybrid in both members. The modes and their
+fields are in each member's MAS.
+
+## Refresh and maintenance
+
+Maintenance follows one rule across the family: a client requests the bus
+and waits; it never preempts a command in flight (family doctrine 2,
+`common-ip/docs/02_family_doctrine.md`). The fire serves requests in a fixed
+order: init, then refresh, then ZQ, then other maintenance, then host
+traffic (AB:1764-1816).
+
+Where the refresh controller sits differs by technology. granite builds the
+scheduler plane's own DDR2 refresh controller; gabbro builds a DDR3 refresh
+controller outside the plane and passes its request in (Chapters 9 and 10).
+The plane has one interface for both.
+
+## The timers
+
+`mc_bank_timers` keeps, per bank, the open row and the earliest cycle each
+command class is legal. `mc_global_timers` keeps the spacings that cross
+banks (column to column, ACT to ACT, the limit on activates in a window, read
+and write turnaround). Every timing value is a register field, so one bitstream covers
+every speed grade and clock the PHY supports. The plane already carries the
+bank-group timers that DDR4 needs (`NUM_BG`, SP:39, SP:1008-1044); the
+BANK_PICK branch does not use them yet (SP:1667; Chapter 11).
+
+## What this chapter does not cover
+
+The pick's parameters, the direction rules in full, the auto-precharge rules
+and the waveforms are in each member's scheduler chapter
+([granite](../../granite_mas/ch05_scheduler/01_scheduler_plane.md),
+[gabbro](../../gabbro_mas/ch05_scheduler/01_scheduler_plane.md)).

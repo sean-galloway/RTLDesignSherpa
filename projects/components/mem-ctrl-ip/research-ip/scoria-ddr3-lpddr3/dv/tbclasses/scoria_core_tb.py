@@ -72,6 +72,7 @@ from CocoTBFramework.components.dfi.dram_state import (  # noqa: E402
 from CocoTBFramework.components.dfi.jedec_timings import (  # noqa: E402
     timings_from_params,
 )
+from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer  # noqa: E402
 from CocoTBFramework.components.shared.memory_model import MemoryModel  # noqa: E402
 
 _DV = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -191,8 +192,22 @@ class ScoriaCoreTB:
         self.dfi_slave: Optional[DFISlavePHY] = None
 
     # ---- bring-up ----------------------------------------------------------
-    async def start(self, *, strict_violations: bool = False):
+    async def start(self, *, strict_violations: bool = False,
+                    pipelined: bool = False, axi_timeout_cycles: int = 5000,
+                    fixed_timing: bool = False):
         """Clocks, reset, configuration, then the BFMs.
+
+        `pipelined` builds the AXI masters in their pipelined mode: a
+        transaction call queues its address (and W beats) and returns to wait
+        for the response, instead of waiting for the channel to go idle. A
+        test that keeps many transactions in flight per id needs it -- in the
+        default mode a caller's send returns only when the address channel
+        idles, which a saturating stream never lets happen.
+        `axi_timeout_cycles` is the masters' response timeout (their default).
+        `fixed_timing` takes the BFM-inserted delays off every AXI channel
+        (valid on AW / W / AR, ready on B / R), as a board injector drives
+        them: the default profiles gap the channels, which caps what a
+        throughput cell can measure.
 
         The DFI slave is built AFTER reset so it samples a live bus, and the
         configuration ports are driven BEFORE reset is released so the init
@@ -216,11 +231,20 @@ class ScoriaCoreTB:
         self.axi_wr = AXI4MasterWrite(
             self.dut, self.dut.aclk, prefix="s_axi",
             data_width=self.axi_data_width, id_width=self.axi_id_width,
-            addr_width=self.axi_addr_width, log=self.log)
+            addr_width=self.axi_addr_width, log=self.log,
+            pipelined=pipelined, timeout_cycles=axi_timeout_cycles)
         self.axi_rd = AXI4MasterRead(
             self.dut, self.dut.aclk, prefix="s_axi",
             data_width=self.axi_data_width, id_width=self.axi_id_width,
-            addr_width=self.axi_addr_width, log=self.log)
+            addr_width=self.axi_addr_width, log=self.log,
+            pipelined=pipelined, timeout_cycles=axi_timeout_cycles)
+
+        if fixed_timing:
+            for ch in (self.axi_wr.aw_channel, self.axi_wr.w_channel,
+                       self.axi_rd.ar_channel):
+                ch.set_randomizer(FlexRandomizer({"valid_delay": ([(0, 0)], [1])}))
+            for ch in (self.axi_wr.b_channel, self.axi_rd.r_channel):
+                ch.set_randomizer(FlexRandomizer({"ready_delay": ([(0, 0)], [1])}))
 
         self.dfi_slave = DFISlavePHY(
             self.dut, self.dut.dfi_clk,

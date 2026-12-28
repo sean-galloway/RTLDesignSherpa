@@ -1,0 +1,59 @@
+// Research class HAS, chapter "The storage idea": the record store
+// mc_store_cam under the record intakes and write padder of mc_axi4_plane
+// (working tree of 2026-12-27). AGG_DEPTH 0 drawn (no aggregation CAM);
+// the read return FIFO is drawn in the read-return chapter.
+// Classes from the RTL:
+//   host channels, scheduler edge -> Interface.
+//   mc_rec_wr_intake / mc_rec_rd_intake: skid in, registered record out -> Registered.
+//   mc_rec_wr_pad: beats pass through a zero mux (window queue + beat counter
+//     decide the pad beats) -> Combinational, the hold in its label.
+//   mc_rec_wr_cam / mc_rec_rd_cam: entries, age matrix -> Storage.
+//   write data pool (N_SRAM_SLOTS burst slots inside mc_rec_wr_cam) -> Storage.
+//   B release queue (inside mc_rec_wr_cam) -> Storage.
+//   mc_bank_head_records: registered records -> Registered.
+digraph record_store {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The record store (mc_store_cam) under the axi4-plane's record intakes and write padder: one CAM of records per direction, per-bank head records out (on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    b   [label="Host B\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    w   [label="Host W\nwrite beats\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    aw  [label="Host AW\nwrite address\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=AW];
+    ar  [label="Host AR\nread address\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=AR];
+    { rank=same; b; w; aw; ar; }
+    b -> w -> aw -> ar [style=invis];
+
+    wp  [label="Write padder\nmc_rec_wr_pad (in mc_axi4_plane)\nadds the zero-strobe beats of a\npartial burst; host beats pass through;\nholds W while it pads", shape=box, group=W];
+    wi  [label="Write record intake\nmc_rec_wr_intake (in mc_axi4_plane)\naddress map + page split\n(mc_rec_page_split)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=AW];
+    ri  [label="Read record intake\nmc_rec_rd_intake (in mc_axi4_plane)\naddress map + page split\n(mc_rec_page_split)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=AR];
+    { rank=same; wp; wi; ri; }
+
+    bq  [label="B release queue\ninside mc_rec_wr_cam (mc_store_cam)\none entry per AW,\nAW order", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    pool [label="Write data pool\ninside mc_rec_wr_cam (mc_store_cam)\nburst slots, filled in\nW order, freed out of order", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    wc  [label="Write record CAM\nmc_rec_wr_cam (mc_store_cam)\n{bank, row, col, id, qos, left}\n+ age matrix", shape=cylinder, fillcolor="#E8DFF5", group=AW];
+    rc  [label="Read record CAM\nmc_rec_rd_cam (mc_store_cam)\n{bank, row, col, id, qos, left}\n+ age matrix + same-id gate", shape=cylinder, fillcolor="#E8DFF5", group=AR];
+    { rank=same; bq; pool; wc; rc; }
+    bq -> pool -> wc -> rc [style=invis];
+
+    wh  [label="Write head records\nmc_bank_head_records (mc_store_cam)\nhead + head2 per bank", shape=box, peripheries=2, fillcolor="#D6E4F0", group=AW];
+    rh  [label="Read head records\nmc_bank_head_records (mc_store_cam)\nhead + head2 per bank", shape=box, peripheries=2, fillcolor="#D6E4F0", group=AR];
+    { rank=same; wh; rh; }
+
+    bar [label="Scheduler plane edge (head records down, commit / issue back; write data to the DFI plane; all crossings from flops)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12, group=AW];
+
+    aw -> wi [xlabel="AW burst"];
+    ar -> ri [xlabel="AR burst"];
+    wi -> wc [xlabel="WR record\n(one per page chunk)"];
+    ri -> rc [xlabel="RD record\n(one per page chunk)"];
+    w  -> wp [xlabel="W beats, as the host sent them\n(through the intake skid)"];
+    wp -> pool [xlabel="W beats,\nwhole DRAM bursts"];
+    wc -> wh [xlabel="record fields\n+ insert / step / pop"];
+    rc -> rh [xlabel="record fields\n+ insert / step / pop"];
+    wh -> bar [dir=both, xlabel="WR head records down\ncommit {slot} back"];
+    rh -> bar [dir=both, xlabel="RD head records down\nissue {slot} back"];
+    pool -> bar [minlen=2, xlabel="WR data\n(fetched at commit)"];
+    b -> bq [dir=back, minlen=2, color="#1A7A1A", xlabel="B, one per AW\nafter its last record drained"];
+}

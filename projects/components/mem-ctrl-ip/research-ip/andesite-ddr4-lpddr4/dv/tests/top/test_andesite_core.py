@@ -123,6 +123,97 @@ async def cocotb_test_andesite_core(dut):
                 f"bank {bank} (0x{addr:08X}): wrote 0x{data:032X}, read "
                 f"0x{got:032X}")
         tb.log.info(f"crossed {len(wrote)} banks, page {page} B")
+    elif tt == "multi_burst_records_land_and_read_back":
+        # One AR / AW is ONE record in the store, however many DRAM bursts it
+        # spans (mc_store_cam): the slot stays live until its last burst
+        # issues. Every case here is a shape the single-beat cases above
+        # cannot reach -- several bursts in a record, a start and an end that
+        # are not on a DRAM-burst boundary (the plane pads the burst, and the
+        # padding must not write), and a record that crosses a page and is
+        # split into chunks. Checked two ways: the DRAM model holds exactly
+        # the written beats with the background untouched around them, and an
+        # AXI read of the whole window returns the same bytes.
+        burst_beats = max(1, DRAM_BL // DFI_RATE)      # AXI beats per DRAM burst
+        page_bytes = (1 << COL_WIDTH) * (DRAM_DEVICE_WIDTH // 8)
+        base = 4 * page_bytes
+        cases = [                       # (first beat, beats)
+            (0, 4 * burst_beats),                       # four whole bursts
+            (4 * burst_beats + 1, burst_beats + 2),     # ragged start and end
+            (7 * burst_beats + 1, 2),                   # inside one burst
+            (8 * burst_beats + burst_beats - 1, 2),     # across a burst boundary
+        ]
+        # ... and one that runs off the end of the page into the next one
+        page_beats = page_bytes // BEAT_BYTES
+        cases.append((page_beats - burst_beats - 1, 2 * burst_beats + 2))
+        win_beats = page_beats + 2 * burst_beats
+        rng = random.Random(4242)
+        bg = bytes(rng.randrange(256) for _ in range(win_beats * BEAT_BYTES))
+        tb.preload_memory(base, bg)
+        want = bytearray(bg)
+        for i, (first, beats) in enumerate(cases):
+            data = [_pattern(300 + 16 * i + k) for k in range(beats)]
+            await tb.axi_wr.write_transaction(base + first * BEAT_BYTES, data,
+                                              burst_len=beats, id=i)
+            for k, d in enumerate(data):
+                o = (first + k) * BEAT_BYTES
+                want[o:o + BEAT_BYTES] = d.to_bytes(BEAT_BYTES, "little")
+        for _ in range(200):
+            await RisingEdge(dut.aclk)
+        got = tb.peek_memory(base, len(want))
+        bad = [o // BEAT_BYTES for o in range(0, len(want), BEAT_BYTES)
+               if got[o:o + BEAT_BYTES] != bytes(want[o:o + BEAT_BYTES])]
+        chk(not bad,
+            f"DRAM model differs from the written image at beats {bad[:16]}"
+            f"{' ...' if len(bad) > 16 else ''} of the window at 0x{base:X} "
+            f"(cases, first beat / beats: {cases})")
+        # read the window back in bursts that do not line up with the writes
+        rd_len = 3 * burst_beats + 1
+        beat = 0
+        while beat < win_beats:
+            n = min(rd_len, win_beats - beat)
+            rdata = await tb.axi_rd.read_transaction(base + beat * BEAT_BYTES,
+                                                     burst_len=n, id=beat & 0xF)
+            chk(len(rdata) == n, f"read of {n} beats at beat {beat} returned "
+                                 f"{len(rdata)}")
+            for k, d in enumerate(rdata):
+                o = (beat + k) * BEAT_BYTES
+                w = int.from_bytes(want[o:o + BEAT_BYTES], "little")
+                chk(d == w, f"beat {beat + k} of the window: read 0x{d:032X}, "
+                            f"expected 0x{w:032X}")
+            beat += n
+
+    elif tt == "concurrent_ids_across_banks":
+        # Records of several AXI ids in flight at once, in both directions:
+        # more writes than the store has slots (NUM_ENTRIES), then all the
+        # reads at once. The read return is a FIFO in issue order, so R
+        # interleaves ids; each id's own bursts must come back in its AR
+        # order, which the per-transaction data compare pins.
+        burst_beats = max(1, DRAM_BL // DFI_RATE)
+        page_bytes = (1 << COL_WIDTH) * (DRAM_DEVICE_WIDTH // 8)
+        rng = random.Random(777)
+        txns = []
+        for j in range(24):
+            bank = j % NUM_BANKS
+            beats = rng.choice((1, 2, burst_beats, burst_beats + 1,
+                                3 * burst_beats))
+            first = (j // NUM_BANKS) * 4 * burst_beats + rng.randrange(burst_beats)
+            addr = bank * page_bytes + first * BEAT_BYTES
+            data = [rng.getrandbits(8 * BEAT_BYTES) for _ in range(beats)]
+            txns.append((addr, data, j % 8))
+        wrs = [cocotb.start_soon(tb.axi_wr.write_transaction(
+                   a, d, burst_len=len(d), id=i)) for a, d, i in txns]
+        for t in wrs:
+            await t
+        rds = [cocotb.start_soon(tb.axi_rd.read_transaction(
+                   a, burst_len=len(d), id=i)) for a, d, i in txns]
+        for (a, d, i), t in zip(txns, rds):
+            got = await t
+            chk(list(got) == d,
+                f"id {i} at 0x{a:08X} ({len(d)} beats): read "
+                f"{[hex(x) for x in got]}, wrote {[hex(x) for x in d]}")
+        acts = tb.stat('stat_act_o')
+        chk(acts >= NUM_BANKS,
+            f"stat_act is {acts} after traffic on all {NUM_BANKS} banks")
     else:
         raise ValueError(f"Unknown TEST_TYPE: {tt}")
 
@@ -133,7 +224,9 @@ async def cocotb_test_andesite_core(dut):
 
 _GATE = ["init_then_write_read_roundtrip",
          "write_lands_where_the_dram_thinks_it_lives"]
-_FUNC = _GATE + ["read_returns_preloaded_data", "several_banks_round_trip"]
+_FUNC = _GATE + ["read_returns_preloaded_data", "several_banks_round_trip",
+                 "multi_burst_records_land_and_read_back",
+                 "concurrent_ids_across_banks"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
@@ -159,7 +252,15 @@ def test_andesite_core(request, test_type):
                     "ADDR_WIDTH": "18",
                     "DRAM_BEAT_WIDTH": str(DRAM_BEAT_WIDTH),
                     "DRAM_DEVICE_WIDTH": str(DRAM_DEVICE_WIDTH),
-                    "DFI_RATE": str(DFI_RATE), "DRAM_BL": str(DRAM_BL)},
+                    "DFI_RATE": str(DFI_RATE), "DRAM_BL": str(DRAM_BL),
+                    # the scheduler-side JEDEC scoreboard audits the issued
+                    # stream and $fatal's on a violation (REFab into an open
+                    # row, tRFC, the two DQ turnarounds -- the windows the
+                    # core passes down). The spacing, not the CSR value.
+                    "CMD_HISTORY_EN": "1",
+                    "HIST_T_RFC_CORE": str(_SPACING['tRFC']),
+                    "HIST_T_RTW_CORE": str(_SPACING['tWTR']),
+                    "HIST_T_WTR_CORE": str(_SPACING['tWTR'])},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",
                    "SEED": os.environ.get('SEED', str(random.randint(0, 99999))),

@@ -1,0 +1,94 @@
+// pumice: the opening figure of the pumice MAS (chapter "Overview").
+// This .dot is the source. Controller: pumice only. Style base: 01_granite_top.dot.
+// Build drawn: the Nexys A7 board SKU (ddr2_char_top -> ddr2_char_harness ->
+// ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core), commit ae51a748f with the fixes of 2026-12-27 applied:
+// HOST_AXI_DATA_WIDTH 64 = DW (DRAM_BEAT_WIDTH 32 x DFI_RATE 2) so the width
+// converters are not built (g_direct); NUM_BANKS 8; NUM_ENTRIES 16 records per
+// direction; N_SRAM_SLOTS 16; RD_RET_DEPTH 64; AGG_DEPTH 0; DUAL_ISSUE 1;
+// DFI_CDC_EN 0 (aclk and dfi_clk are one clock); HAS_LPDDR2 0 (training plane
+// instantiated, both clients compiled out); PUMICE_PERF_CNT 0 and HAS_MON 0
+// (counters and Ocelus contents not built).
+// Core defaults that differ: HAS_LPDDR2 1, DFI_CDC_EN 1, RD_RET_DEPTH 32,
+// ROW_WIDTH 14, DRAM_BEAT_WIDTH 64, DRAM_BL 8.
+// Classes from the RTL:
+//   s_axi_*, s_cpuif_*, dfi_*: ports -> Interface.
+//   axi4_dwidth_converter_wr / _rd: skids inside -> Registered, Optional (not built).
+//   pumice_csr: field flops -> Registered (sideband block, role in its label).
+//   mc_axi4_plane (RD_RETURN_RING 0): intakes, write padder, read return
+//     FIFO; outputs leave through AXI slave skids / FIFOs -> Registered.
+//   mc_store_cam (mc_rec_wr_cam / mc_rec_rd_cam + mc_bank_head_records):
+//     record CAMs, write data pool, head-record flops -> Storage.
+//   mc_scheduler_plane (mc_cmd_arb_bank inside): one command per cycle out of
+//     2 x NUM_BANKS head records -> pick.
+//   mc_init_plane (mc_xddr2_init_sequencer): named states -> FSM.
+//   mc_dfi_2p1_plane: FIFOs and pin registers -> Registered.
+//   mc_training_plane, mc_perf_counters, mc_ocelus_plane: build-dependent,
+//     not built on the board -> Optional.
+digraph pumice_top {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.2, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>pumice as the Nexys A7 board SKU builds it (pumice_top_geared over pumice_top over pumice_core; one clock, aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- ports of pumice_top_geared ----
+    apb  [label="Register port\ns_cpuif_* (PeakRDL cpuif)\n(flopped in pumice_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    host [label="Host AXI4 slave\ns_axi_* (AW, W, AR in; B, R out), 64 bits\n(flopped at the axi4-plane's AXI slave skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    clk  [label="Clocks and reset\naclk = dfi_clk on the board (DFI_CDC_EN 0);\naresetn, dfi_rstn used as given:\nno reset synchronizer in the tops", shape=note, group=RR];
+    { rank=same; apb; host; clk; }
+
+    gear [label="AXI width gearing\naxi4_dwidth_converter_wr / _rd\nnot built on the board (host 64 = core 64):\nthe host port is wired to the core", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=C];
+    csr  [label="CSR block\npumice_csr - u_csr (in pumice_top)\nconfig out to every plane (not drawn as edges):\nADDR_MAP, AGG to the axi4-plane; age_thresh to the store;\npolicy, page mode, direction switch, streak cap,\nJEDEC timings, refresh to the scheduler;\nMR values, init waits to init; phases, latencies to DFI.\nStatus back: init_done, stall / page / per-bank counts", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; gear; csr; }
+
+    axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane (RD_RETURN_RING 0)\nintakes (page split into records, address map),\nwrite padder (partial bursts padded here),\nread return FIFO (64 bursts, issue order)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    init [label="Init plane\nmc_init_plane - u_init_plane\nDDR2 power-up sequence\n(mc_xddr2_init_sequencer)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\non the board (HAS_LPDDR2 0)", shape=box, style="filled,dashed", fillcolor="white", group=L2];
+    store [label="Storage-plane: record CAM store\nmc_store_cam - u_store\n(mc_rec_wr_cam, mc_rec_rd_cam, 2 x mc_bank_head_records)\n16 records per direction, one per page chunk;\nwrite data pool (16 burst slots);\nexact head, head2 and row-hit records per bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; init; train; store; }
+    init -> train -> store [style=invis, weight=10];
+
+    sched [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK (mc_cmd_arb_bank) with the record lock + row lane, streak cap,\nbank and global timers, page policy, refresh timer (mc_xddr2_refresh_ctrl,\ninside the plane), command release line", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=15.5, height=1.3, group=C];
+
+    dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncommand, write-data and read FIFOs (synchronous),\ncommand path, write serializer, read aligner", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    obs  [label="Observability, not built on the board\nmc_perf_counters (PUMICE_PERF_CNT 0)\nmc_ocelus_plane contents (HAS_MON 0);\nboth also tap the host AXI4 pins", shape=box, style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=L2];
+    { rank=same; obs; dfi; }
+    obs -> dfi [style=invis];
+
+    phy  [label="DFI 2.1 pin bus to the PHY (dfi_*: DDR command, write to DDR, read from DDR; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12, group=C];
+
+    // ---- request flow, centre column ----
+    host -> gear  [dir=both, xlabel="AXI4 bursts down\nB, R back"];
+    gear -> axi   [dir=both, xlabel="AXI4 at the core width\n(the same wires on the board)"];
+    axi  -> store [dir=both, minlen=2, xlabel="down: WR record {bank, row, col, bursts, id}\n+ write beats {data, strb, last}, whole DRAM bursts;\nRD record {bank, row, col, bursts, id}\nback: write done {id}, one per AW (B),\nread burst issued (return entry)"];
+    store -> sched [dir=both, minlen=2, xlabel="down: head records\n(head, head2, row-hit lane per bank\nand direction), per-slot lock facts\nback: commit / issue {slot},\nwinner bank, bank image, streak block"];
+    sched -> dfi  [penwidth=1.8, minlen=2, xlabel="DDR command, one per cycle\n{op, rank, bank, row, col, ap}\n+ row lane {ACT / PRE, bank, row}"];
+    dfi  -> phy   [dir=both, minlen=2, xlabel="down: DDR command, write to DDR\nup: read from DDR"];
+
+    // ---- write data, its own lane ----
+    wdl [label="write data lane\n{data, strb, last}\nat the commit", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=WD];
+    { rank=same; sched; wdl; rdret; }
+    store -> wdl [dir=none, constraint=false];
+    wdl -> dfi [xlabel="WR data"];
+
+    // ---- read return, green, climbing the right edge ----
+    rdret [label="read return lane\n{data, resp, last}\nin issue order", shape=box, style="filled,dashed", fillcolor="#ffffff", color="#777777", fontsize=9, group=RR];
+    sched -> wdl -> rdret [style=invis];
+    axi -> rdret [dir=back, color="#1A7A1A", xlabel="RD data\ninto the return FIFO"];
+    rdret -> dfi [dir=back, color="#1A7A1A"];
+
+    // ---- maintenance into the pick (wide edge) ----
+    init  -> sched [xlabel="INIT: PREA / MRS / REF\n(owns the bus until init_done)"];
+    train -> sched [style=dashed, color="#777777", xlabel="ZQ / MRR\nrequests: idle"];
+
+    // ---- register access ----
+    apb -> csr  [dir=both, xlabel="register write / read"];
+    csr -> init [style=invis];
+
+    // ---- observability (not built) ----
+    sched -> obs [style=dashed, color="#777777", xlabel="pick, command and\ndirection events"];
+    clk -> rdret [style=invis];
+}

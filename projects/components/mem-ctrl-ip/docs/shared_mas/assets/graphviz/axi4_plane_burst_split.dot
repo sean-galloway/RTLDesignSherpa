@@ -1,0 +1,42 @@
+// Burst splitting inside mc_axi4_plane: u_wr_split (mc_wr_splitter) and u_rd_split (mc_axi_burst_chopper).
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controllers: granite AND gabbro (shared). Both resolve AXI_BEATS_PER_BURST = 1 (one AXI beat = one DRAM
+// burst: granite DW 64 = BL4 x 16-bit device, gabbro DW 256 = BL8 x 32-bit device), so mc_wr_splitter builds
+// g_plain (no g_lead / u_skip_q) and the chopper builds g_no_skip on both. The data width differs
+// (64 / 256, address step 8 / 32 bytes) and is deliberately not printed.
+// Classes from the RTL (mc_axi_burst_chopper.sv, mc_wr_splitter.sv):
+//   na_* nets -> Interface, comb crossing (no register between the host edge and the chopper).
+//   first/continuation select (m_ax* = w_first ? fub_ax* : r_*; m_axvalid = w_first ? fub_axvalid : 1) -> Combinational
+//     (a mux steered by r_active, not a pick among contenders).
+//   r_active / r_rem / r_addr / latched fields -> Registered.
+//   W re-frame at g_plain: the branch declares r_wcnt and r_pad (mc_wr_splitter.sv:153-195), but at
+//     AXI_BEATS_PER_BURST 1 r_wcnt resets to 0 and reloads 0, so w_short_last and r_pad are never non-zero:
+//     WLAST = 1 on every beat, no filler beat can be made, W passes through -> Combinational.
+//   outputs to the intakes are combinational on the first sub-command: the boundary is the intake skids.
+digraph axi4_plane_burst_split {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.1, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>Burst splitting in mc_axi4_plane at one AXI beat per DRAM burst (u_wr_split, u_rd_split; the board builds of granite and gabbro)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    aw [label="na_aw*\n(host AW after the host edge)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    w  [label="na_w*\n(host W)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    ar [label="na_ar*\n(host AR after the host edge)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    { rank=same; aw; w; ar; }
+    aw -> w -> ar [style=invis];
+    lat [label="Continuation latch\nu_wr_split.u_aw_chop: r_active, r_rem,\nr_addr, r_id .. r_user", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    sel [label="First / continuation select\nmc_axi_burst_chopper - u_aw_chop (PAD_TO_CHUNK 1)\nfirst from na_aw* (comb), later from the latch", shape=box, group=A];
+    wf [label="W re-frame (comb)\nmc_wr_splitter g_plain\nr_wcnt and r_pad stay 0:\nWLAST = 1 on every beat,\nno filler beat is ever made", shape=box, group=W];
+    rch [label="Read chopper\nmc_axi_burst_chopper - u_rd_split\nsame select + latch,\nPAD_TO_CHUNK 0", shape=box, group=R];
+    { rank=same; sel; wf; rch; }
+    bar [label="To the intakes (comb): sw_aw* + sw_aw_agg / sw_aw_last , sw_w* to u_wr_intake; sr_ar* + sr_ar_agg / sr_ar_last to u_rd_intake", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12];
+    aw -> sel [xlabel="AW {id, addr, len, size, ...}\nready only while not active"];
+    aw -> lat [style=dashed, color="#777777", xlabel="capture"];
+    lat -> sel [style=dashed, color="#777777", xlabel="r_rem, r_addr\n(+1 beat of bytes\nper sub-command)"];
+    w -> wf [xlabel="W {data, strb, last}"];
+    ar -> rch [xlabel="AR {id, addr, len, size, ...}"];
+    sel -> bar [xlabel="one AW per beat: axlen 0,\nagg = burst has more than one,\nlast = final sub-command"];
+    wf -> bar [xlabel="one W beat per AW,\nWLAST set"];
+    rch -> bar [xlabel="one AR per beat: axlen 0,\nagg, last"];
+}

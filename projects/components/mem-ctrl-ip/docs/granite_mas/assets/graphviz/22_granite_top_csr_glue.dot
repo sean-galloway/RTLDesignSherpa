@@ -1,0 +1,50 @@
+// granite_top_geared: the glue between the CSR block and granite_core.
+// This .dot is the source. Controller: granite only.
+// Build drawn: the Nexys A7 board SKU (granite_char_top), DFI_RATE 2, one clock.
+// Source lines (commit ae51a748f with the fixes of 2026-12-27), granite_top_geared.sv:
+//   w_mon_cfg :374-397; hwif_in assembly :399-457; u_csr :459-476;
+//   w_memtype :482-483; page policy decode :485-492; tRTW floor :493-510;
+//   u_core config connections :566-663.
+// Classes from the RTL:
+//   s_cpuif_*: port -> Interface. granite_csr: field flops -> Registered.
+//   memtype pick, page policy decode, tRTW floor, w_mon_cfg, hwif_in: assign /
+//     always_comb only -> logic (comb).
+//   granite_core: registered planes -> Registered.
+// Core-default differences: none in this glue; the arithmetic is the same at
+// every build. RD_EN_CYC_TOP = (DRAM_BL + DFI_RATE - 1) / DFI_RATE = 2 on the board (BL 4, rate 2).
+digraph granite_top_csr_glue {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>granite_top_geared CSR glue on the Nexys A7 board SKU: config decode down, status assembly back</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cpuif [label="Register port\ns_cpuif_* (PeakRDL cpuif)\n(flopped in granite_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    csr   [label="CSR block\ngranite_csr - u_csr\nclk aclk, rst ~aresetn (no synchronizer)\nfield flops, read mux; hwif_out (field values) leaves on every edge below", shape=box, peripheries=2, fillcolor="#D6E4F0", width=22, height=0.9];
+
+    stat  [label="Status assembly (comb)\nhwif_in: STATUS.init_done, gear_ratio constant,\nCAL_STATUS, CAL_MRR32 / MRR40, STORE_STATS,\nPERF_INFO.built = GRANITE_PERF_CNT, PERF_*,\nPERF_AGE_*, PERF_QDEPTH_*, MON_*\nfrom u_core: init_done, cal / zq, MRR data,\nmerge stats (constant 0), perf_stat, perf_age_stat, mon_stat.\nSTATUS.power_state, init_step_dbg: not driven", shape=box, group=S];
+    pass  [label="Straight through\nhwif_out fields wired to u_core ports:\nscheduler policy, ADDR_MAP, JEDEC timings,\nrefresh, init waits, MR0..MR3, LP_MR*,\nDFI phases and latencies, ZQ / cal,\nPERF snap, queue-depth thresholds", shape=box, group=C];
+    mem   [label="Memory type pick (comb)\nw_memtype =\nmemtype == 0 ? MEMTYPE_DDR2\n: MEMTYPE_LPDDR2", shape=box, group=M];
+    pp    [label="Page policy decode (comb)\nw_page_policy: page_policy_or\n1 OPEN, 2 CLOSE,\n0 / 3 build default (OPEN)", shape=box, group=P];
+    rtw   [label="tRTW floor (comb)\n9-bit sum t_rddata_en + RD_EN_CYC_TOP (2),\nminus t_phy_wrlat, clamped to 0..255\nw_t_rtw_eff = max(tRTW, floor)", shape=box, group=R];
+    mon   [label="Monitor config pack (comb)\nw_mon_cfg = MON_* fields\n(used only at HAS_MON 1)", shape=box, group=N];
+    { rank=same; stat; pass; mem; pp; rtw; mon; }
+    stat -> pass -> mem -> pp -> rtw -> mon [style=invis];
+
+    core  [label="Controller core\ngranite_core - u_core\nconfig ports are quasi-static; status outputs are flopped in the planes", shape=box, peripheries=2, fillcolor="#D6E4F0", width=22, height=0.9, group=C];
+
+    cpuif -> csr [dir=both, xlabel="register write / read\nack, rd_data back"];
+    csr -> pass  [xlabel="all other\nfields"];
+    csr -> mem   [xlabel="PHY_TIMING\n.memtype"];
+    csr -> pp    [xlabel="REFRESH_TUNING\n.page_policy_or"];
+    csr -> rtw   [xlabel="TIMINGS_RTP_RTW.tRTW,\nPHY_TIMING.t_rddata_en,\n.t_phy_wrlat"];
+    csr -> mon   [xlabel="MON_* fields"];
+    pass -> core [penwidth=1.8, minlen=2, xlabel="config ports"];
+    mem  -> core [xlabel="memtype_i"];
+    pp   -> core [xlabel="page_policy_i"];
+    rtw  -> core [xlabel="t_rtw_i"];
+    mon  -> core [style=dashed, color="#777777", xlabel="mon_cfg_i"];
+    stat -> core [dir=back, color="#1A7A1A", minlen=2, xlabel="status out of u_core"];
+    csr -> stat  [dir=back, color="#1A7A1A", xlabel="hwif_in\n(read-only fields)"];
+}

@@ -1,0 +1,27 @@
+// render: no-key
+// Research class HAS, chapter "Method": the order in which a storage,
+// arbitration or scheduling change is proven. Process-flow vocabulary
+// (numbered steps boxed; the loop climbs the right edge dashed).
+digraph method {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=1.1, fontname="Helvetica",
+           label=<<B>How a research-class change is proven: model, simulation, board, formal last</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="#D6E4F0", penwidth=1.2, width=5.2];
+    edge [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    s1 [label="1. Price it in the model (Ramulator2 overlay)\nper flavor, on the characterization cells"];
+    s2 [label="2. Build it in RTL (common-ip)\nbehind a parameter or a CSR field that defaults to the proven setting"];
+    s3 [label="3. Simulate (component regression + the perf suite)\nRTL A/B on the perf proxy confirms the model's number"];
+    s4 [label="4. Board and timing, every affected rig\nsame clock, same run size on both sides of the comparison"];
+    s5 [label="5. Formal, last\nonce every pending change is in; time-boxed"];
+    n1 [label="The model does not pay:\nthe idea stops here, no RTL", shape=note, fillcolor="white", width=3.0];
+    n4 [label="A proxy win that loses on the board\nis a loss (run the board presets)", shape=note, fillcolor="white", width=3.4];
+    s1 -> s2 [penwidth=1.8, xlabel="model shows a gain"];
+    s2 -> s3 [penwidth=1.8, xlabel="RTL in the tree"];
+    s3 -> s4 [penwidth=1.8, xlabel="regression clean,\nA/B confirms"];
+    s4 -> s5 [penwidth=1.8, xlabel="board clean,\ntiming met"];
+    { rank=same; s1; n1; }
+    { rank=same; s4; n4; }
+    s1 -> n1 [style=dashed, color="#777777", dir=none];
+    s4 -> n4 [style=dashed, color="#777777", dir=none];
+}

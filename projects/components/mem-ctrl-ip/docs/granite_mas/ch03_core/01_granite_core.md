@@ -23,21 +23,61 @@
 
 # The Core, `granite_core`
 
+`granite_core` is the controller proper: the axi4-plane, the
+storage-plane, the scheduler-plane, the init and training planes, the DFI
+2.1 plane and the observability blocks, joined by a small amount of glue.
+
+## Block diagram
+
+### Figure 5.1: granite_core on the Nexys A7 board SKU, the planes and what crosses between them
+
+![granite_core on the Nexys A7 board SKU, the planes and what crosses between them](../assets/graphviz/31_granite_core.png)
+
+**Source:** [31_granite_core.dot](../assets/graphviz/31_granite_core.dot)
+
+The centre column is the request path, top to bottom: the core-side AXI4
+slave, the axi4-plane (`mc_axi4_plane`), the storage-plane
+(`mc_store_bank_fifo`, the per-bank FIFO store), the scheduler-plane, the
+combinational command-word pack, the DFI 2.1 plane and the DFI pin bus. Each
+edge is labeled with the nets that cross it. Between the axi4-plane and the
+storage-plane the edge is the record interface: write records and read
+records down with the whole-burst W beats, and the ring allocation, the
+write done and the read-issued ticket back. The store shows the scheduler
+its head records (flopped in the store) and takes back the commit and issue
+fires; the scheduler emits one command per cycle plus the row lane, packed
+into the 52-bit `w_cmd_data` (54 bits at the core default `ROW_WIDTH` 14).
+
+Write data leaves the store on its own lane (`w_cm_*`, at the commit) and is
+flopped at the DFI write-data FIFO. Read data returns in green up the right
+edge (`w_ret_*`: data, resp, last) from the DFI plane into the axi4-plane's
+read return ring. The init plane and the training plane enter the scheduler
+on its wide edge; the dashed lane from the init plane through the small
+dashed box to the DFI plane is the DFI init handshake. The training plane is dashed because its two
+clients are not built at `HAS_LPDDR2` 0. The performance counters and the
+Ocelus plane are not drawn here; they are in Figure 5.2.
+
+Registered boundaries: the axi4-plane's skids, the storage-plane's two
+record expanders (one held record each), the store's head records, the
+scheduler's command release line, and the three FIFOs of the DFI plane. The
+command-word pack and the two data-lane packs are wires.
+
 ## Purpose
 
 `granite_core` is the granite controller with no CSR block and no width
 gearing: a fixed-width AXI4 slave on one side, the DFI 2.1 pin bus on the
 other, and every configuration value as a plain input port
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:176-314`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:171-307`).
 It is a composition of common-ip planes. granite owns no RTL block below
 this file other than the package `granite_pkg`
 (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/filelists/top/granite.f:1-32`).
 The CSR block that drives the configuration ports is in the top
 ([Chapter 4](../ch02_top/01_granite_top_geared.md)).
 
-In this chapter a bare line number such as `:493` is a line of
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` in commit acdf31cdd with the memory-controllers MC-058 change set applied (the documented tree, [Document information](../ch00_front_matter/00_document_info.md)). "Board" values are the Nexys A7 1:2 build at 75 MHz, traced in
-[Chapter 15](../ch09_configuration/01_builds.md).
+In this chapter a bare line number such as `:488` is a line of
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` at commit
+ae51a748f with the fixes of 2026-12-27 applied (see [Document information](../ch00_front_matter/00_document_info.md)).
+"Board" values are the Nexys A7 1:2 build at 75 MHz, traced in
+[Chapter 16](../ch09_configuration/01_builds.md).
 
 ## Composition
 
@@ -45,22 +85,21 @@ In this chapter a bare line number such as `:493` is a line of
 
 Table 5.1 lists every instance in `granite_core`, in source order. Module
 files are under `projects/components/mem-ctrl-ip/common-ip/rtl/`. Exactly
-one store row (instances 2, 3 or 4 and 5) is built in any configuration.
+one store row (instance 2 or instance 4) is elaborated in any
+configuration, and instance 4 is an elaboration error.
 
 | # | Instance | Module | File | Built when | Role | Covered in |
 |---|---|---|---|---|---|---|
-| 1 | `u_axi_plane` | `mc_axi4_plane` | `macro/mc_axi4_plane.sv` | always (`:493-625`) | Host AXI4 slave: AW/W/AR intakes, address mapping, write-done to B, read-return ring | [4.1](../ch04_host_and_store/01_axi4_plane.md) |
-| 2 | `g_dir_store.u_dir_store` | `mc_dir_fifo_store` | `fub/mc_dir_fifo_store.sv` | `STORE_BACKEND == 2` (`:634-749`) | One in-order queue per direction with a bank-prepare register (the aplite store) | [4.2](../ch04_host_and_store/02_store.md) |
-| 3 | `g_fifo_store.u_fifo_store` | `mc_bank_fifo_store` | `fub/mc_bank_fifo_store.sv` | `STORE_BACKEND` not 0 and not 2 (`:750-866`) | The per-bank FIFO store: per-(direction, bank) queues, head and head2 records, write-beat RAM | [4.2](../ch04_host_and_store/02_store.md) |
-| 4 | `g_entry_store.u_entry_store` | `mc_xddr2_entry_store` | `fub/mc_xddr2_entry_store.sv` | `STORE_BACKEND == 0` (`:867-965`) | Flat in-order entry pool with the N x N age matrix | [4.2](../ch04_host_and_store/02_store.md) |
-| 5 | `g_entry_store.u_wr_heads`, `g_entry_store.u_rd_heads` | `mc_bank_head_records` | `fub/mc_bank_head_records.sv` | `STORE_BACKEND == 0` (`:968-1010`) | Per-bank head records derived from the entry store's vectors, one per direction | [4.2](../ch04_host_and_store/02_store.md) |
-| 6 | `u_init_plane` | `mc_init_plane` | `macro/mc_init_plane.sv` | always (`:1016-1049`) | JEDEC init sequence, mode-register shadow and CL/CWL/BL decode, DFI init handshake | [6.1](../ch06_init_training_dfi/01_init_plane.md) |
-| 7 | `u_sched_plane` | `mc_scheduler_plane` | `macro/mc_scheduler_plane.sv` | always (`:1054-1265`) | BANK_PICK pick core, bank and global timers, refresh, page policy, maintenance slot, command release | [5.1](../ch05_scheduler/01_scheduler_plane.md) |
-| 8 | `u_train_plane` | `mc_training_plane` | `macro/mc_training_plane.sv` | always (`:1270-1313`); its LPDDR2 clients only at `HAS_LPDDR2` 1 | LPDDR2 ZQ calibration and DQ calibration clients on the maintenance slot | [6.2](../ch06_init_training_dfi/02_training_plane.md) |
-| 9 | `u_dfi_plane` | `mc_dfi_2p1_plane` | `macro/mc_dfi_2p1_plane.sv` | always (`:1347-1418`) | Command formatter, write serializer, read aligner, the optional `aclk`/`dfi_clk` crossing | [6.3](../ch06_init_training_dfi/03_dfi_2p1_plane.md) |
-| 10 | `g_perf.u_perf` | `mc_perf_counters` | `fub/mc_perf_counters.sv` | `GRANITE_PERF_CNT == 1` (`:1435-1497`) | Command, row-outcome, read-queue and read-latency counters with a snapshot | [7.1](../ch07_observability/01_perf_counters.md) |
-| 10a | `g_perf.u_age_perf` | `mc_age_perf_counters` | `fub/mc_age_perf_counters.sv` | `GRANITE_PERF_CNT == 1` (`:1483-1491`) | Pool-age counters on the same snap: retirements out of age order, queue heads at age 0 (MC-058, 2026-12-26) | [7.1](../ch07_observability/01_perf_counters.md) |
-| 11 | `u_ocelus_plane` | `mc_ocelus_plane` | `macro/mc_ocelus_plane.sv` | always (`:1503-1595`); its contents only at `HAS_MON` 1 | AXI port monitors, internal-event monitor, AXI4-Lite packet writer | [7.2](../ch07_observability/02_ocelus_plane.md) |
+| 1 | `u_axi_plane` | `mc_axi4_plane` | `macro/mc_axi4_plane.sv` | always (`:488-602`) | The axi4-plane: host AXI4 slave, the write and read record intakes with the address mapping and the page split, the write padder, write-done to B, the read return ring (`RD_RETURN_RING` 1) | [Chapter 6](../ch04_host_and_store/01_axi4_plane.md), [Chapter 7](../../shared_mas/ch_axi4_plane/01_axi4_plane.md) |
+| 2 | `g_fifo_store.u_fifo_store` | `mc_store_bank_fifo` | `macro/mc_store_bank_fifo.sv` | `STORE_BACKEND` not 0 (`:611-710`; instance `:615-693`) | The storage-plane: a write and a read record expander in front of the per-bank FIFO store `mc_bank_fifo_store` (instance `u_store` inside it, `common-ip/rtl/macro/mc_store_bank_fifo.sv:244-343`): per-(direction, bank) queues with one entry per DRAM burst, head and head2 records, write-beat RAM | [Chapter 8](../../shared_mas/ch_store_bank_fifo/01_store.md) |
+| 4 | `g_no_store` | none | n/a | `STORE_BACKEND == 0` (`:711-716`) | Elaboration error: backend 0, `mc_xddr2_entry_store` with two `mc_bank_head_records`, is archived 2026-12-27 by the Micro Architect's ruling (`common-ip/rtl/fub/archive/mc_xddr2_entry_store.sv`) | [Chapter 8](../../shared_mas/ch_store_bank_fifo/01_store.md), "Per controller" |
+| 6 | `u_init_plane` | `mc_init_plane` | `macro/mc_init_plane.sv` | always (`:721-754`) | JEDEC init sequence, mode-register shadow and CL/CWL/BL decode, DFI init handshake | [Chapter 10](../ch06_init_training_dfi/01_init_plane.md) |
+| 7 | `u_sched_plane` | `mc_scheduler_plane` | `macro/mc_scheduler_plane.sv` | always (`:759-970`) | BANK_PICK pick core, bank and global timers, refresh, page policy, maintenance slot, command release | [Chapter 9](../ch05_scheduler/01_scheduler_plane.md) |
+| 8 | `u_train_plane` | `mc_training_plane` | `macro/mc_training_plane.sv` | always (`:975-1019`); its LPDDR2 clients only at `HAS_LPDDR2` 1 | LPDDR2 ZQ calibration and DQ calibration clients on the maintenance slot | [Chapter 11](../../shared_mas/ch_training_plane_ddr2/01_training_plane.md) |
+| 9 | `u_dfi_plane` | `mc_dfi_2p1_plane` | `macro/mc_dfi_2p1_plane.sv` | always (`:1053-1124`) | Command formatter, write serializer, read aligner, the optional `aclk`/`dfi_clk` crossing | [Chapter 12](../ch06_init_training_dfi/03_dfi_2p1_plane.md) |
+| 10 | `g_perf.u_perf` | `mc_perf_counters` | `fub/mc_perf_counters.sv` | `GRANITE_PERF_CNT == 1` (`:1142-1186`) | Command, row-outcome, read-queue and read-latency counters with a snapshot | [Chapter 13](../../shared_mas/ch_perf_counters/01_perf_counters.md) |
+| 10a | `g_perf.u_age_perf` | `mc_age_perf_counters` | `fub/mc_age_perf_counters.sv` | `GRANITE_PERF_CNT == 1` (`:1189-1197`) | Pool-age and queue-depth counters on the same snap: retirements out of age order, queue heads at age 0, deepest bank queue (memory-controllers MC-058) | [Chapter 13](../../shared_mas/ch_perf_counters/01_perf_counters.md) |
+| 11 | `u_ocelus_plane` | `mc_ocelus_plane` | `macro/mc_ocelus_plane.sv` | always (`:1209-1301`); its contents only at `HAS_MON` 1 | AXI port monitors, internal-event monitor, AXI4-Lite packet writer | [Chapter 14](../../shared_mas/ch_ocelus_plane/01_ocelus_plane.md) |
 
 : Table 5.1: `granite_core` instances
 
@@ -72,32 +111,40 @@ no `mc_ras_plane` is instantiated; the RAS plane is absent by omission, not
 by a parameter (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:135-139`).
 
 The board build (`STORE_BACKEND` 1, `GRANITE_PERF_CNT` 0, `HAS_MON` 0,
-`HAS_LPDDR2` 0) therefore elaborates instances 1, 3, 6, 7, 8 (shell only), 9
+`HAS_LPDDR2` 0) therefore elaborates instances 1, 2, 6, 7, 8 (shell only), 9
 and 11 (empty shell).
 
 ### How the planes connect
 
 The nets between the planes, by interface
-(`:366-488`):
+(`:360-482`). The interface between `u_axi_plane` and the
+storage-plane is the record interface, the same for every storage-plane
+(`common-ip/rtl/macro/mc_axi4_plane.sv:131-165`):
 
 | Interface | From | To | Nets |
 |---|---|---|---|
-| AW push, W data, write done | `u_axi_plane` | store | `aw_push_*`, `wd_*`, `wr_done_*` (`:465-472`) |
-| AR push, return-ring ticket, read issue | `u_axi_plane` | store | `ar_push_*`, `rt_alloc_*`, `rd_iss_*`, `rd_cam_ins_ready` (`:481-488`) |
-| Snarf probe | `u_axi_plane` | store | `snarf_*` (`:474-480`); idle at `HAS_SNARF` 0 |
-| Head records | store | `u_sched_plane` | `w_wr_head`, `w_wr_head2`, `w_rd_head`, `w_rd_head2` (`:378`) |
-| Per-entry vectors (FR-FCFS form) | store | `u_sched_plane` | `w_{wr,rd}_sch_*` (`:367-377`); driven 0 by the FIFO and direction stores |
-| Commit / issue | `u_sched_plane` | store | `w_wr_commit_*`, `w_rd_issue_*`, `w_wr_cmt_cand`, `w_rd_iss_cand`, `w_cand_bank`, `w_cand_second` (`:381-388`) |
-| Bank image | `u_sched_plane` | store, perf | `w_bank_row_active`, `w_bank_open_row` (`:379-380`); rank 0 is used |
-| Commit write data | store | `u_dfi_plane` | `w_cm_*` (`:391-393`) |
-| Read return | `u_dfi_plane` | `u_axi_plane` | `w_ret_*`, `w_rd_ret_busy` (`:396-399`) |
-| Command stream | `u_sched_plane` | `u_dfi_plane` | `w_cmd_*`, `w_cmd2_*`, packed into `w_cmd_data` (`:402-424`) |
-| Init commands | `u_init_plane` | `u_sched_plane` | `w_init_cmd_*` (`:459-462`) |
-| Init handshake | `u_init_plane` | `u_dfi_plane` | `w_init_start`, `w_init_complete` (`:447`) |
-| Maintenance slot | `u_train_plane` | `u_sched_plane` | `w_trn_*`, `w_cal_busy` (`:434-439`) |
-| Calibration sideband | `u_dfi_plane` | `u_train_plane` | `w_cal_expect`, `w_cal_data`, `w_cal_valid` (`:442-444`) |
-| Pick event | `u_sched_plane` | `u_perf` | `w_pick_evt` (`:417`) |
-| Internal events | several | `u_ocelus_plane` | `w_ev_*` (`:449-456`) |
+| Write record | `u_axi_plane` | store | `w_aw_rec_v`, `w_aw_rec_rdy`, `w_aw_rec` (`mc_rec_pkg::mc_rec_wr_t`: bank, row, col, id, qos, left, skip, keep, first, last): one record per page chunk of an AW (`:469-470`, `:558-560`, `:636-638`) |
+| W beats | `u_axi_plane` | store | `wd_valid`, `wd_ready`, `wd_data`, `wd_strb`, `wd_last`: whole DRAM bursts, padded in the plane, `wd_last` on the last beat of each DRAM burst (`:472-474`, `:561-565`, `:639-643`) |
+| Write done | store | `u_axi_plane` | `wr_done_valid`, `wr_done_ready`, `wr_done_id`: one per AW, which the plane answers with B (`:475-476`, `:566-568`, `:644-646`) |
+| Read record | `u_axi_plane` | store | `w_ar_rec_v`, `w_ar_rec_rdy`, `w_ar_rec` (`mc_rec_pkg::mc_rec_rd_t`: bank, row, col, id, qos, left, skip, keep, rlast): one record per page chunk of an AR (`:469`, `:471`, `:569-571`, `:647-649`). The plane's `ar_rec_mlast_o` is open (`:572`) |
+| Ring allocation | store | `u_axi_plane` | `w_rda_v`, `w_rda_rdy`, `w_rda_id`, `w_rda_skip`, `w_rda_keep`, `w_rda_last`: one per DRAM burst, at the burst's admission, with its beat window; the plane returns the ticket on `rt_alloc_ticket` (`:477-480`, `:573-580`, `:650-656`). `rd_alloc_mlast_i` is tied 0 (`:579`) |
+| Read issued | store | `u_axi_plane` | `rd_iss_valid`, `rd_iss_ready`, `rd_iss_ticket`: the burst's read command issued, by ticket (`:480-481`, `:581-583`, `:657-659`) |
+| Aggregation backlog | none | `u_axi_plane` | `agg_wr_live_i`, `agg_rd_live_i` tied 0; `AGG_DEPTH` is 0, so no aggregation CAM is built (`:504`, `:584-585`) |
+| Head records | store | `u_sched_plane` | `w_wr_head`, `w_wr_head2`, `w_rd_head`, `w_rd_head2` (`:372`) |
+| Per-entry vectors (FR-FCFS form) | store | `u_sched_plane` | `w_{wr,rd}_sch_*` (`:361-371`); driven 0 by the FIFO and direction stores, except `_row` and `_col` |
+| Commit / issue | `u_sched_plane` | store | `w_wr_commit_*`, `w_rd_issue_*`, `w_wr_cmt_cand`, `w_rd_iss_cand`, `w_cand_bank`, `w_cand_second` (`:375-382`) |
+| Bank image | `u_sched_plane` | store, perf | `w_bank_row_active`, `w_bank_open_row` (`:373-374`); rank 0 is used |
+| Commit write data | store | `u_dfi_plane` | `w_cm_*` (`:385-387`) |
+| Read return | `u_dfi_plane` | `u_axi_plane` | `w_ret_*`, `w_rd_ret_busy` (`:390-393`) |
+| Command stream | `u_sched_plane` | `u_dfi_plane` | `w_cmd_*`, `w_cmd2_*`, packed into `w_cmd_data` (`:396-418`) |
+| Init commands | `u_init_plane` | `u_sched_plane` | `w_init_cmd_*` (`:455-458`) |
+| Init handshake | `u_init_plane` | `u_dfi_plane` | `w_init_start`, `w_init_complete` (`:443`) |
+| Maintenance slot | `u_train_plane` | `u_sched_plane` | `w_trn_*`, `w_cal_busy` (`:428-433`) |
+| DQ-calibration busy | `u_train_plane` | core output `cal_busy_o` | `w_dq_cal_busy` (`:434-435`, `:1011`); the top reads it as `CAL_STATUS.cal_busy` |
+| Calibration sideband | `u_dfi_plane` | `u_train_plane` | `w_cal_expect`, `w_cal_data`, `w_cal_valid` (`:438-440`) |
+| Pick event | `u_sched_plane` | `u_perf` | `w_pick_evt` (`:411`) |
+| Age event | store | `u_age_perf` | `w_age_evt` (`:610`, driven at `:692`) |
+| Internal events | several | `u_ocelus_plane` | `w_ev_*` (`:445-452`) |
 
 : Table 5.2: Inter-plane interfaces
 
@@ -110,16 +157,16 @@ default; "Board" is the value the 1:2 board build elaborates.
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `AXI_ID_WIDTH` | 8 | 8 | AXI ID width (`:29`) |
-| `AXI_ADDR_WIDTH` | 32 | 32 | AXI address width (`:30`) |
-| `NUM_RANKS` | 1 | 1 | Ranks; the store and bank image use rank 0 only (`:31`, `:716`, `:830`) |
-| `NUM_BANKS` | 8 | 8 | Banks per rank (`:32`) |
-| `ROW_WIDTH` | 14 | 13 | Row address bits (`:33`) |
-| `COL_WIDTH` | 10 | 10 | Column address bits (`:34`) |
-| `DFI_RATE` | 2 | 2 | DFI phases per controller clock (`:35`) |
-| `DRAM_BEAT_WIDTH` | 64 | 32 | Data bits per DFI phase (`:36`) |
-| `DRAM_DEVICE_WIDTH` | `DRAM_BEAT_WIDTH` | 16 | DRAM DQ width; the beat-to-device ratio sets `BL_SHIFT` (`:37`) |
-| `DRAM_BL` | 8 | 4 | JEDEC burst length (`:38`) |
+| `AXI_ID_WIDTH` | 8 | 8 | AXI ID width (`:31`) |
+| `AXI_ADDR_WIDTH` | 32 | 32 | AXI address width (`:32`) |
+| `NUM_RANKS` | 1 | 1 | Ranks; the store and the performance counters read rank 0 of the bank image only (`:33`, `:676-677`, `:1164`) |
+| `NUM_BANKS` | 8 | 8 | Banks per rank (`:34`) |
+| `ROW_WIDTH` | 14 | 13 | Row address bits (`:35`) |
+| `COL_WIDTH` | 10 | 10 | Column address bits (`:36`) |
+| `DFI_RATE` | 2 | 2 | DFI phases per controller clock (`:37`) |
+| `DRAM_BEAT_WIDTH` | 64 | 32 | Data bits per DFI phase (`:38`) |
+| `DRAM_DEVICE_WIDTH` | `DRAM_BEAT_WIDTH` | 16 | DRAM DQ width; the beat-to-device ratio sets `BL_SHIFT` (`:39`) |
+| `DRAM_BL` | 8 | 4 | JEDEC burst length (`:40`) |
 
 : Table 5.3: Geometry parameters
 
@@ -127,18 +174,16 @@ default; "Board" is the value the 1:2 board build elaborates.
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `NUM_ENTRIES` | `GRANITE_SEAM_N` (16) | 16 | Slots per direction in the store; also the AXI plane's `NUM_ENTRIES` and `N_SRAM_SLOTS` (`:39`, `:505-506`) |
-| `STORE_BACKEND` | 1 | 1 | Store selection, section 5.4.1 (`:50-61`) |
-| `PREP_WIN` | 4 | 4 (inert) | `STORE_BACKEND` 2 only: bank-prepare window behind the head (`:62-65`, `:645`) |
-| `PREP_WIN_MAX` | 4 | 4 (inert) | `STORE_BACKEND` 2 only: build ceiling of `PREP_WIN` (`:66`) |
-| `RD_RET_FIFO` | `STORE_BACKEND == 2` | 0 | Read return through a plain FIFO instead of the reorder ring; forces the ring's bypass, fall-through and merge mark off (`:67-73`, `:514-517`) |
-| `BANK_FIFO_DEPTH` | 0 | 0 | FIFO store queue depth per (direction, bank); 0 = `NUM_ENTRIES` (`:81`) |
-| `HEAD2_EN` | 1 | 1 | FIFO and direction stores: expose a second record per bank (`:82`) |
-| `BANK_CAP_MIXED` | 6 | 6 | FIFO store: per-bank cap while the other direction holds entries; 0 = off (`:96`) |
-| `HAS_AGE` | 1 | 1 | FIFO store pool age: oldest first across the 16 bank queues, the pick's tie-break (CSR `SCHED_POLICY.age_thresh`, reset 4); 0 compiles the ages out (`:97`; memory-controllers MC-058, the Micro Architect 2026-12-25) |
-| `LANE_AGED` | 0 | 0 | The row lane's tie-break reads the store's aged set; 0 = it ignores the age (`:98-102`; MC-058) |
-| `PRE_COURTESY_AGED` | 0 | 0 | An aged candidate lifts the precharge courtesy; 0 = the courtesy ignores the age (`:103-107`; MC-058) |
-| `STORE_MERGE_EN` | 0 | 0 | FIFO store write combining and read shadowing; 0 = every access its own entry (`:111`) |
+| `NUM_ENTRIES` | `GRANITE_SEAM_N` (16) | 16 | Slots per direction in the store; also the axi4-plane's `NUM_ENTRIES`, which sizes the write padder's window queue (`:41`, `:499`, `:617`) |
+| `STORE_BACKEND` | 1 | 1 | Store selection, see "`STORE_BACKEND`" below (`:52-63`) |
+| `STORE_QUEUES` | 0 | 0 | `mc_bank_fifo_store` `NUM_QUEUES`: 0 = one queue per bank per direction; N above 0 = N tag-bound queues per direction, the budget form (`:64-67`, `:616`) |
+| `BANK_FIFO_DEPTH` | 0 | 0 | FIFO store queue depth per (direction, bank); 0 = `NUM_ENTRIES` (`:75`) |
+| `HEAD2_EN` | 1 | 1 | FIFO and direction stores: expose a second record per bank (`:76`) |
+| `BANK_CAP_MIXED` | 6 | 6 | FIFO store: per-bank cap while the other direction holds entries; 0 = off (`:90`) |
+| `HAS_AGE` | 1 | 1 | FIFO store pool age: oldest first across the 16 bank queues, the pick's tie-break (CSR `SCHED_POLICY.age_thresh`, reset 4); 0 compiles the ages out (`:91`; memory-controllers MC-058, the Micro Architect 2026-12-25) |
+| `LANE_AGED` | 0 | 0 | The row lane's tie-break reads the store's aged set; 0 = it ignores the age (`:92-96`; MC-058) |
+| `PRE_COURTESY_AGED` | 0 | 0 | An aged candidate lifts the precharge courtesy; 0 = the courtesy ignores the age (`:97-101`; MC-058) |
+| `STORE_MERGE_EN` | 0 | 0 | Must be 0. It was the FIFO store's write combining and read shadowing; the single axi4-plane builds no combining, so 1 stops elaboration (`:105`, `:484-486`). `mc_store_bank_fifo` builds the store core with `MERGE_EN` 0 (`common-ip/rtl/macro/mc_store_bank_fifo.sv:250`) |
 
 : Table 5.4: Store parameters
 
@@ -146,40 +191,40 @@ default; "Board" is the value the 1:2 board build elaborates.
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | BANK_PICK | Pick core of `mc_scheduler_plane` (`:43-48`, `:1083`) |
-| `FAST_REARM_SPAN` | `GRANITE_FAST_REARM_SPAN` (1) | 1 | Fast read release re-arm rule: 1 = span rule, 0 = idle-run rule (memory-controllers BUG-009) (`:49`, `:1070`) |
-| `DUAL_ISSUE` | 1 | 1 | Row lane: a demand ACT / PRE in the same DFI word as a column (memory-controllers MC-014); widens the command word (`:74-80`, `:318`) |
-| `HAS_PAGE_POLICY` | 1 | 1 | Runtime page-policy engine (`:95`) |
-| `PP_TIMEOUT_CLOSE` | 1 | 1 | Page-policy idle-timeout close timers (`:108`) |
-| `BANK_TW` | 5 | 5 | Per-bank timer width (`:109`) |
-| `BANK_EVT_REG` | 1 | 1 | Bank timer counters load one register after the fire strobe (`:110`) |
-| `CMD_DELAY` | 0 | 0 | Command release lead over write data; 0 selects `CMD_DELAY_EFF = 5 + 2 * BURST_WORDS` (`:41`, `:323`) |
-| `AGE_WIDTH` | 16 | 16 | Age counter width in the AXI and scheduler planes (`:42`) |
+| `SCHED_CORE` | `MC_SCHED_BANK_PICK` | BANK_PICK | Pick core of `mc_scheduler_plane` (`:45-50`, `:788`) |
+| `FAST_REARM_SPAN` | `GRANITE_FAST_REARM_SPAN` (1) | 1 | Fast read release re-arm rule: 1 = span rule, 0 = idle-run rule (memory-controllers BUG-009) (`:51`, `:775`) |
+| `DUAL_ISSUE` | 1 | 1 | Row lane: a demand ACT / PRE in the same DFI word as a column (memory-controllers MC-014); widens the command word (`:68-74`, `:312`) |
+| `HAS_PAGE_POLICY` | 1 | 1 | Runtime page-policy engine (`:89`) |
+| `PP_TIMEOUT_CLOSE` | 1 | 1 | Page-policy idle-timeout close timers (`:102`) |
+| `BANK_TW` | 5 | 5 | Per-bank timer width (`:103`) |
+| `BANK_EVT_REG` | 1 | 1 | Bank timer counters load one register after the fire strobe (`:104`) |
+| `CMD_DELAY` | 0 | 0 | Command release lead over write data; 0 selects `CMD_DELAY_EFF = 5 + 2 * BURST_WORDS` (`:43`, `:317`) |
+| `AGE_WIDTH` | 16 | 16 | Age counter width in the scheduler plane (`:44`, `:772`) |
 
 : Table 5.5: Scheduler parameters
 
-### AXI plane
+### axi4-plane
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `RD_RET_DEPTH` | 32 | 64 | Reads in flight: return-ring tickets; also the DFI plane's `RD_MAX_OUTSTANDING` (`:40`, `:507`, `:1361`) |
-| `HAS_SNARF` | 0 | 0 | Snarf probe, staged admit and source arbiter in the read intake (`:90`) |
-| `NARROW_EN` | 0 | 0 | Narrow-transfer pack behind the host edge (`:112`) |
-| `INTAKE_FIFO_DEPTH` | 0 | 0 | Read-data and write-data FIFOs in the intakes; 0 = none (`:91`, `:518-519`) |
-| `AXI_SKID_DEPTH` | 2 | 2 | R and W skid depth in the AXI slave shells, 2..8 (`:92`, `:520-521`) |
-| `SHARED_ADDR_MAP` | 0 | 0 | One address mapper shared by both intakes (`:93`) |
+| `RD_RET_DEPTH` | 32 | 64 | Read bursts in flight: return-ring tickets; also the store's `RD_RET_DEPTH` and the DFI plane's `RD_MAX_OUTSTANDING` (`:42`, `:500`, `:630`, `:1067`) |
+| `HAS_SNARF` | 0 | 0 | Must be 0: the single axi4-plane builds no snarf, and 1 stops elaboration (`:84`, `:484-486`) |
+| `NARROW_EN` | 0 | 0 | Narrow-transfer pack (`mc_axi4_narrow_pack`) behind the host edge, inside the axi4-plane (`:106`, `:505`) |
+| `INTAKE_FIFO_DEPTH` | 0 | 0 | Not connected: the parameter is declared (`:85`) and nothing in the core reads it. The single axi4-plane has no such FIFO parameter |
+| `AXI_SKID_DEPTH` | 2 | 2 | R and W skid depth in the AXI slave shells, 2..8 (`:86`, `:506-507`) |
+| `SHARED_ADDR_MAP` | 0 | 0 | Must be 0: each intake has its own address mapper in the single axi4-plane, and 1 stops elaboration (`:87`, `:484-486`) |
 
-: Table 5.6: AXI plane parameters
+: Table 5.6: axi4-plane parameters
 
 ### DFI and training
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `HAS_LPDDR2` | 1 | 0 | Builds the LPDDR2 ZQ and DQ calibration clients and the DFI calibration capture (`:83-87`, `:1276-1277`, `:1360`) |
-| `DFI_CDC_EN` | 1 | 0 | 1 = asynchronous `aclk` / `dfi_clk` crossing in the DFI plane; 0 = one clock, synchronous FIFOs (`:88`) |
-| `DFI_CMD_FIFO_DEPTH` | 4 | 4 | DFI command FIFO; raised to 32 on a crossing build (`:126`, `:1344-1345`) |
-| `DFI_WD_FIFO_DEPTH` | 16 | 16 | DFI write-data FIFO; raised on a crossing build (`:127`, `:1333-1335`) |
-| `DFI_RD_FIFO_DEPTH` | 4 | 4 | DFI read-return FIFO, same-clock builds only (`:128-131`, `:1323-1324`) |
+| `HAS_LPDDR2` | 1 | 0 | Builds the LPDDR2 ZQ and DQ calibration clients and the DFI calibration capture (`:77-81`, `:981-982`, `:1066`) |
+| `DFI_CDC_EN` | 1 | 0 | 1 = asynchronous `aclk` / `dfi_clk` crossing in the DFI plane; 0 = one clock, synchronous FIFOs (`:82`) |
+| `DFI_CMD_FIFO_DEPTH` | 4 | 4 | DFI command FIFO; raised to 32 on a crossing build (`:120`, `:1050-1051`) |
+| `DFI_WD_FIFO_DEPTH` | 16 | 16 | DFI write-data FIFO; raised on a crossing build (`:121`, `:1039-1041`) |
+| `DFI_RD_FIFO_DEPTH` | 4 | 4 | DFI read-return FIFO, same-clock builds only (`:122-125`, `:1029-1030`) |
 
 : Table 5.7: DFI and training parameters
 
@@ -187,8 +232,8 @@ default; "Board" is the value the 1:2 board build elaborates.
 
 `FIXED_TIMINGS` (default 0, board 0) selects compile-time JEDEC timings: at
 1 the scheduler sees the `T_*` constants and the TIMINGS CSR inputs are
-ignored (`:132-141`, `:331-345`). The defaults are the Nexys A7 DDR2 part at
-75 MHz with the board read-path alignment (`:137-140`).
+ignored (`:126-135`, `:325-339`). The defaults are the Nexys A7 DDR2 part at
+75 MHz with the board read-path alignment (`:131-134`).
 
 | Parameter | Default (mc_clk cycles) | Replaces input |
 |---|---|---|
@@ -206,19 +251,19 @@ ignored (`:132-141`, `:331-345`). The defaults are the Nexys A7 DDR2 part at
 | `T_REFI` | 585 | `t_refi_i` |
 | `T_RFC` | 11 | `t_rfc_i` |
 
-: Table 5.8: Compile-time timing constants (`:142-146`)
+: Table 5.8: Compile-time timing constants (`:136-140`)
 
 ### Observability
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `GRANITE_PERF_CNT` | 0 | 0 | Builds `mc_perf_counters` and `mc_age_perf_counters`; 0 = `perf_stat_o` and `perf_age_stat_o` are 0 (`:113-116`) |
-| `HAS_MON` | 0 | 0 | Builds the contents of `mc_ocelus_plane` (`:117-120`) |
-| `MON_ACLK_MHZ` | 100 | 75 | Monitors' microsecond tick (`:121`) |
-| `MON_UNIT_ID` | `8'h20` | `8'h20` | Ocelus unit ID (`:122`) |
-| `MON_AGENT_RD` | `16'h0010` | `16'h0010` | Agent ID, read monitor (`:123`) |
-| `MON_AGENT_WR` | `16'h0011` | `16'h0011` | Agent ID, write monitor (`:124`) |
-| `MON_AGENT_CORE` | `16'h0012` | `16'h0012` | Agent ID, internal-event monitor (`:125`) |
+| `GRANITE_PERF_CNT` | 0 | 0 | Builds `mc_perf_counters` and `mc_age_perf_counters`; 0 = `perf_stat_o` and `perf_age_stat_o` are 0 (`:107-110`) |
+| `HAS_MON` | 0 | 0 | Builds the contents of `mc_ocelus_plane` (`:111-114`) |
+| `MON_ACLK_MHZ` | 100 | 75 | Monitors' microsecond tick (`:115`) |
+| `MON_UNIT_ID` | `8'h20` | `8'h20` | Ocelus unit ID (`:116`) |
+| `MON_AGENT_RD` | `16'h0010` | `16'h0010` | Agent ID, read monitor (`:117`) |
+| `MON_AGENT_WR` | `16'h0011` | `16'h0011` | Agent ID, write monitor (`:118`) |
+| `MON_AGENT_CORE` | `16'h0012` | `16'h0012` | Agent ID, internal-event monitor (`:119`) |
 
 : Table 5.9: Observability parameters
 
@@ -230,42 +275,42 @@ top) or localparams. Board values for the 1:2 build and the 1:4 build
 
 | Name | Expression | Board 1:2 | Board 1:4 | Line |
 |---|---|---|---|---|
-| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)` | 1 | 1 | `:149` |
-| `BL_SHIFT` | `$clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)` if beat > device, else 0 | 1 | 1 | `:150-151` |
-| `BL_PUMICE` | `DRAM_BL >> BL_SHIFT`: DFI phases per burst | 2 | 4 | `:152` |
-| `BURST_WORDS` | `BL_PUMICE / DFI_RATE`, at least 1: controller words per burst | 1 | 1 | `:154` |
-| `N_SUBCMD` | `DFI_RATE / BL_PUMICE` when larger, else 1 | 1 | 1 | `:155` |
-| `SUB_COL_STRIDE` | `DRAM_BL` | 4 | 8 | `:156` |
-| `SUB_PHASE_STRIDE` | `DFI_RATE / N_SUBCMD` when `N_SUBCMD` > 1, else 1 | 1 | 1 | `:157` |
-| `DFI_DATA_WIDTH`, `DW` | `DRAM_BEAT_WIDTH * DFI_RATE` | 64 | 128 | `:159-160` |
-| `SW`, `DFI_STRB_WIDTH` | `DW / 8` | 8 | 16 | `:161`, `:169` |
-| `IW`, `AW` | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH` | 8, 32 | 8, 32 | `:162-163` |
-| `UW` | 1 (the top passes `AXI_USER_WIDTH`) | 8 | 8 | `:164` |
-| `RKW` | `$clog2(NUM_RANKS)`, 1 at one rank | 1 | 1 | `:165` |
-| `BKW` | `$clog2(NUM_BANKS)` | 3 | 3 | `:166` |
-| `PHW` | `$clog2(DFI_RATE)`, 1 at `DFI_RATE` 1 | 1 | 2 | `:167` |
-| `N_LU` | `NUM_BANKS` | 8 | 8 | `:168` |
-| `DFI_EN_WIDTH`, `DFI_VALID_WIDTH` | `DFI_RATE` | 2 | 4 | `:170-171` |
-| `DFI_ADDR_BUS_W` | `ROW_WIDTH * DFI_RATE` | 26 | 52 | `:172` |
-| `DFI_BANK_BUS_W` | `BKW * DFI_RATE` | 6 | 12 | `:173` |
-| `DFI_CTRL_BUS_W` | `DFI_RATE` | 2 | 4 | `:174` |
-| `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 2 | 4 | `:175` |
-| `PTRW` | `$clog2(NUM_ENTRIES)`: slot index width | 4 | 4 | `:316` |
-| `CMD_DW` | `$bits(dram_op_e)` (5) + `RKW + BKW + ROW_WIDTH + COL_WIDTH + 2`, plus `2 + BKW + ROW_WIDTH` at `DUAL_ISSUE` | 52 | 52 | `:317-318` |
-| `WD_DW` | `1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH` | 73 | 145 | `:319` (declared, not used) |
-| `RD_DW` | `1 + 2 + DFI_DATA_WIDTH` | 67 | 131 | `:320` (declared, not used) |
-| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | 1 | `:322` |
-| `CMD_DELAY_EFF` | `5 + 2 * BURST_WORDS` at `CMD_DELAY` 0, else `CMD_DELAY` | 7 | 7 | `:323` |
-| `DFI_RD_FIFO_EFF` | `DFI_RD_FIFO_DEPTH` if > 0 and no crossing, else `RD_RET_DEPTH * BURST_WORDS` | 4 | 4 | `:1323-1324` |
-| `DFI_WD_FIFO_NEED` | `CMD_DELAY_EFF + 1 + BURST_WORDS` | 9 | 9 | `:1333` |
-| `DFI_WD_FIFO_EFF` | `DFI_WD_FIFO_DEPTH` if no crossing or already >= need, else next power of two of need | 16 | 16 | `:1334-1335` |
-| `DFI_CMD_FIFO_EFF` | `DFI_CMD_FIFO_DEPTH` if no crossing or >= 32, else 32 | 4 | 4 | `:1344-1345` |
+| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)` | 1 | 1 | `:143` |
+| `BL_SHIFT` | `$clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)` if beat > device, else 0 | 1 | 1 | `:144-145` |
+| `BL_PUMICE` | `DRAM_BL >> BL_SHIFT`: DFI phases per burst | 2 | 4 | `:146` |
+| `BURST_WORDS` | `BL_PUMICE / DFI_RATE`, at least 1: controller words per burst | 1 | 1 | `:148` |
+| `N_SUBCMD` | `DFI_RATE / BL_PUMICE` when larger, else 1 | 1 | 1 | `:149` |
+| `SUB_COL_STRIDE` | `DRAM_BL` | 4 | 8 | `:150` |
+| `SUB_PHASE_STRIDE` | `DFI_RATE / N_SUBCMD` when `N_SUBCMD` > 1, else 1 | 1 | 1 | `:151` |
+| `DFI_DATA_WIDTH`, `DW` | `DRAM_BEAT_WIDTH * DFI_RATE` | 64 | 128 | `:153-154` |
+| `SW`, `DFI_STRB_WIDTH` | `DW / 8` | 8 | 16 | `:155`, `:163` |
+| `IW`, `AW` | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH` | 8, 32 | 8, 32 | `:156-157` |
+| `UW` | 1 (the top passes `AXI_USER_WIDTH`) | 8 | 8 | `:158` |
+| `RKW` | `$clog2(NUM_RANKS)`, 1 at one rank | 1 | 1 | `:159` |
+| `BKW` | `$clog2(NUM_BANKS)` | 3 | 3 | `:160` |
+| `PHW` | `$clog2(DFI_RATE)`, 1 at `DFI_RATE` 1 | 1 | 2 | `:161` |
+| `N_LU` | `NUM_BANKS` | 8 | 8 | `:162` |
+| `DFI_EN_WIDTH`, `DFI_VALID_WIDTH` | `DFI_RATE` | 2 | 4 | `:164-165` |
+| `DFI_ADDR_BUS_W` | `ROW_WIDTH * DFI_RATE` | 26 | 52 | `:166` |
+| `DFI_BANK_BUS_W` | `BKW * DFI_RATE` | 6 | 12 | `:167` |
+| `DFI_CTRL_BUS_W` | `DFI_RATE` | 2 | 4 | `:168` |
+| `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 2 | 4 | `:169` |
+| `PTRW` | `$clog2(NUM_ENTRIES)`: slot index width | 4 | 4 | `:310` |
+| `CMD_DW` | `$bits(dram_op_e)` (5) + `RKW + BKW + ROW_WIDTH + COL_WIDTH + 2`, plus `2 + BKW + ROW_WIDTH` at `DUAL_ISSUE` | 52 | 52 | `:311-312` |
+| `WD_DW` | `1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH` | 73 | 145 | `:313` (declared, not used) |
+| `RD_DW` | `1 + 2 + DFI_DATA_WIDTH` | 67 | 131 | `:314` (declared, not used) |
+| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | 1 | `:316` |
+| `CMD_DELAY_EFF` | `5 + 2 * BURST_WORDS` at `CMD_DELAY` 0, else `CMD_DELAY` | 7 | 7 | `:317` |
+| `DFI_RD_FIFO_EFF` | `DFI_RD_FIFO_DEPTH` if > 0 and no crossing, else `RD_RET_DEPTH * BURST_WORDS` | 4 | 4 | `:1029-1030` |
+| `DFI_WD_FIFO_NEED` | `CMD_DELAY_EFF + 1 + BURST_WORDS` | 9 | 9 | `:1039` |
+| `DFI_WD_FIFO_EFF` | `DFI_WD_FIFO_DEPTH` if no crossing or already >= need, else next power of two of need | 16 | 16 | `:1040-1041` |
+| `DFI_CMD_FIFO_EFF` | `DFI_CMD_FIFO_DEPTH` if no crossing or >= 32, else 32 | 4 | 4 | `:1050-1051` |
 
 : Table 5.10: Derived parameters and localparams
 
 The width of `dram_op_e` is 5 bits
-(`common-ip/rtl/includes/mc_common_pkg.sv:59-78`). `BL_PUMICE` keeps the
-pumice name; it counts DFI phases per DRAM burst, since one DFI phase
+(`common-ip/rtl/includes/mc_common_pkg.sv:59-78`). `BL_PUMICE` keeps its
+historical name; it counts DFI phases per DRAM burst, since one DFI phase
 carries `DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH` device beats.
 
 ### Fixed settings granite gives each plane
@@ -276,29 +321,25 @@ plane explains what each setting does.
 
 | Instance | Parameter = value | Line |
 |---|---|---|
-| `u_axi_plane` | `AXI_DATA_WIDTH` = `DRAM_BEAT_WIDTH` = `DW`; `AXI_USER_WIDTH` = `UW`; `AXI_BEATS_PER_BURST` = `BURST_WORDS`; `N_SRAM_SLOTS` = `NUM_ENTRIES`; `N_SCHED_LU` = `N_LU`; `RD_AR_STAGE_REG` = `GRANITE_RD_AR_STAGE_REG` (1); `RD_MERGE_MARK_REG`, `RD_RET_BYPASS`, `RD_RET_FALLTHRU` = package value (1) unless `RD_RET_FIFO`, then 0; `RD_RET_FIFO`; `RD_FIFO_DEPTH` = `WDATA_FIFO_DEPTH` = `INTAKE_FIFO_DEPTH`; `SKID_DEPTH_R` = `SKID_DEPTH_W` = `AXI_SKID_DEPTH` | `:493-522` |
-| `u_fifo_store` | `MERGE_EN` = `STORE_MERGE_EN`; `AXI_BEATS_PER_BURST` = `BURST_WORDS`; `WR_DATA_BUF_WORDS` = `GRANITE_WR_DATA_BUF_WORDS` (16, unused by the store); `HEAD_BYPASS` = 1; `AR_DIRECT` = 1; `POP_REG` = 0 (package) | `:754-772` |
-| `u_dir_store` | `HEAD2_EN`, `PREP_WIN_MAX`, `prep_win_i` = `PREP_WIN` | `:644-657` |
-| `u_entry_store` | `WR_DATA_BUF_WORDS` = 16 | `:878-888` |
-| `u_wr_heads`, `u_rd_heads` | `NUM_ENTRIES`, `NUM_BANKS`, `ROW_WIDTH`; `u_rd_heads.sch_pend_i` = 0 | `:968-1010` |
-| `u_init_plane` | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH` | `:1016-1019` |
-| `u_sched_plane` | `PP_TELEMETRY` = 0; `HAS_STALL_STATS` = 0; `CMD_DELAY` = `CMD_DELAY_EFF`; `FAST_RD_RELEASE` = 1; `FAST_REARM_SPAN`; `DIR_OWNS_ROWS` = 1; `DIR_HOLD_IDLE` = 8; `HAS_RD_PRIO` = 1; `HAS_ZQ` = 0; `HAS_INIT_SEQUENCER` = 0; `HAS_MODE_REGISTER` = 0; `MAINT_EXTRA_WIDTH` = 1; `CLOSE_ON_DRAIN` = 1; `BANK_AP_SIBLING_HOLD` = 1; `DUAL_ISSUE`; `SCHED_CORE`; `HAS_CMD_HISTORY` = 0; `REF_HAS_POSTPONE` = `REF_HAS_PULLIN` = `REF_HAS_REFPB` = `REF_HAS_DRAIN_BURST` = 0; `GATED_ROW` = (`STORE_BACKEND == 2`); `LANE_AGED`, `PRE_COURTESY_AGED` | `:1054-1091` |
-| `u_train_plane` | `NUM_SLOTS` = 2; `EXTRA_WIDTH` = 1; `CAL_DATA_WIDTH` = `DW`; `HAS_LP_ZQ` = `HAS_LP_DQ_CAL` = `HAS_LPDDR2` | `:1270-1277` |
-| `u_dfi_plane` | `DFI_BEATS_PER_BURST` = `BL_PUMICE`; `N_SUBCMD`, `SUB_COL_STRIDE`, `SUB_PHASE_STRIDE`, `SUBW_MAX`, `BURST_WORDS`; `HAS_CAL_CAPTURE` = `HAS_LPDDR2`; `RD_MAX_OUTSTANDING` = `RD_RET_DEPTH`; FIFO depths = the `*_EFF` values; `DFI_CDC_EN`; `CMD_FALLTHRU` = `GRANITE_DFI_CMD_FALLTHRU` (1); `CMD_HISTORY_EN` = 0; `HIST_T_RFC` = `HIST_T_RTW` = `HIST_T_WTR` = 0; `DUAL_ISSUE` | `:1347-1371` |
-| `u_perf` | `NUM_BANKS`, `ROW_WIDTH`, `NUM_ENTRIES`, `AXI_ID_WIDTH`; `HEAD_LAG` = 1; `R_PER_ID` = 0 (R in AR order) | `:1436-1442` |
-| `u_ocelus_plane` | `HAS_MON`; `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH`; `MON_ADDR_WIDTH` = 32; `ACLK_MHZ` = `MON_ACLK_MHZ`; `UNIT_ID`, `AGENT_RD/WR/CORE` | `:1503-1512` |
+| `u_axi_plane` | `AXI_DATA_WIDTH` = `DW`; `AXI_USER_WIDTH` = `UW`; `BYTE_OFFSET_WIDTH`; `AXI_BEATS_PER_BURST` = `BURST_WORDS`; `NUM_ENTRIES`; `RD_RET_DEPTH`; `RD_RETURN_RING` = 1 (the read return ring); `RD_RET_BYPASS` = `GRANITE_RD_RET_BYPASS` (1); `RD_RET_FALLTHRU` = `GRANITE_RD_RET_FALLTHRU` (1); `AGG_DEPTH` = 0 (no aggregation CAM); `NARROW_EN`; `SKID_DEPTH_R` = `SKID_DEPTH_W` = `AXI_SKID_DEPTH`. Not passed, so at the plane's default: `REC_MAX_BURSTS` (255), `BG_WIDTH` (1), `HAS_BG` (0) (`common-ip/rtl/macro/mc_axi4_plane.sv:70-71`, `:74`) | `:488-507` |
+| `u_fifo_store` | `NUM_QUEUES` = `STORE_QUEUES`; `NUM_ENTRIES`; `BANK_FIFO_DEPTH`; `HEAD2_EN`; `BANK_CAP_MIXED`; `HAS_AGE`; `COL_STRIDE` = `REC_COL_STRIDE` (the column step per DRAM burst, `:467`); `AXI_BEATS_PER_BURST` = `BURST_WORDS`; `RD_RET_DEPTH`; `WR_DATA_BUF_WORDS` = `GRANITE_WR_DATA_BUF_WORDS` (16, unused by the store); `HEAD_BYPASS` = 1; `AR_DIRECT` = 1; `POP_REG` = 0 (package). Inside `mc_store_bank_fifo` the store core gets `MERGE_EN` = 0 | `:615-634` |
+| `u_init_plane` | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH` | `:721-724` |
+| `u_sched_plane` | `PP_TELEMETRY` = 0; `HAS_STALL_STATS` = 0; `CMD_DELAY` = `CMD_DELAY_EFF`; `FAST_RD_RELEASE` = 1; `FAST_REARM_SPAN`; `DIR_OWNS_ROWS` = 1; `DIR_HOLD_IDLE` = 8; `HAS_RD_PRIO` = 1; `HAS_ZQ` = 0; `HAS_INIT_SEQUENCER` = 0; `HAS_MODE_REGISTER` = 0; `MAINT_EXTRA_WIDTH` = 1; `CLOSE_ON_DRAIN` = 1; `BANK_AP_SIBLING_HOLD` = 1; `DUAL_ISSUE`; `SCHED_CORE`; `HAS_CMD_HISTORY` = 0; `REF_HAS_POSTPONE` = `REF_HAS_PULLIN` = `REF_HAS_REFPB` = `REF_HAS_DRAIN_BURST` = 0; `GATED_ROW` = 0; `LANE_AGED`, `PRE_COURTESY_AGED` | `:759-796` |
+| `u_train_plane` | `NUM_SLOTS` = 2; `EXTRA_WIDTH` = 1; `CAL_DATA_WIDTH` = `DW`; `HAS_LP_ZQ` = `HAS_LP_DQ_CAL` = `HAS_LPDDR2` | `:975-982` |
+| `u_dfi_plane` | `DFI_BEATS_PER_BURST` = `BL_PUMICE`; `N_SUBCMD`, `SUB_COL_STRIDE`, `SUB_PHASE_STRIDE`, `SUBW_MAX`, `BURST_WORDS`; `HAS_CAL_CAPTURE` = `HAS_LPDDR2`; `RD_MAX_OUTSTANDING` = `RD_RET_DEPTH`; FIFO depths = the `*_EFF` values; `DFI_CDC_EN`; `CMD_FALLTHRU` = `GRANITE_DFI_CMD_FALLTHRU` (1); `CMD_HISTORY_EN` = 0; `HIST_T_RFC` = `HIST_T_RTW` = `HIST_T_WTR` = 0; `DUAL_ISSUE` | `:1053-1077` |
+| `u_perf` | `NUM_BANKS`, `ROW_WIDTH`, `NUM_ENTRIES`, `AXI_ID_WIDTH`; `HEAD_LAG` = 1; `R_PER_ID` = 0 (R in AR order) | `:1142-1148` |
+| `u_ocelus_plane` | `HAS_MON`; `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH`; `MON_ADDR_WIDTH` = 32; `ACLK_MHZ` = `MON_ACLK_MHZ`; `UNIT_ID`, `AGENT_RD/WR/CORE` | `:1209-1218` |
 
 : Table 5.11: Settings `granite_core` gives each plane
 
 The `GRANITE_*` package constants are listed with their meaning in
-[Chapter 15](../ch09_configuration/01_builds.md). The internals behind each
+[Chapter 16](../ch09_configuration/01_builds.md). The internals behind each
 setting are in the common MAS:
 [`mc_axi4_plane`](../../../common-ip/docs/common_mas/ch02_axi4_plane/01_mc_axi4_plane.md),
 [storage plane and stores](../../../common-ip/docs/common_mas/ch03_storage_plane/01_mc_storage_plane.md)
-(sections "`mc_bank_fifo_store`", "`mc_xddr2_entry_store`",
-"`mc_bank_head_records`"),
+(section "`mc_bank_fifo_store`"),
 [`mc_scheduler_plane`](../../../common-ip/docs/common_mas/ch04_scheduler_plane/01_mc_scheduler_plane.md)
-(section 5.8.3 "BANK_PICK on the CAM stores"),
+(section "BANK_PICK on the CAM stores"),
 [`mc_training_plane`](../../../common-ip/docs/common_mas/ch05_training_plane/01_mc_training_plane.md),
 [`mc_dfi_2p1_plane`](../../../common-ip/docs/common_mas/ch07_dfi_2p1_plane/01_mc_dfi_2p1_plane.md),
 [`mc_init_plane`](../../../common-ip/docs/common_mas/ch10_init_plane/01_mc_init_plane.md),
@@ -310,56 +351,88 @@ setting are in the common MAS:
 
 | Value | Generate block | Store | Scheduler requirement | Notes |
 |---|---|---|---|---|
-| 1 (default, the product) | `g_fifo_store` | `mc_bank_fifo_store` | `SCHED_CORE` must be BANK_PICK, else `$error` (`:751-753`) | Drives the FR-FCFS vectors to 0 (`:854-866`) |
-| 0 (alternative build) | `g_entry_store` | `mc_xddr2_entry_store` + two `mc_bank_head_records` | none: BANK_PICK reads the head records, FR-FCFS reads the vectors | No combiner: `rt_alloc_merge`, `rt_alloc_src`, both merge counters tied 0 (`:869-874`) |
-| 2 (alternative build, aplite store) | `g_dir_store` | `mc_dir_fifo_store` | `SCHED_CORE` must be BANK_PICK, else `$error` (`:638-640`) | `STORE_MERGE_EN` must be 0, else `$error` (`:641-643`); scheduler `GATED_ROW` = 1 (`:1089`); `RD_RET_FIFO` defaults to 1 (`:73`); FR-FCFS vectors 0 (`:737-749`) |
+| 1 (default, the product) | `g_fifo_store` | `mc_store_bank_fifo` (the store core `mc_bank_fifo_store` inside it) | `SCHED_CORE` must be BANK_PICK, else `$error` (`:612-614`) | Drives the FR-FCFS vectors to 0 (`:698-710`) |
+| 0 (archived) | `g_no_store` | none | n/a | `$error` at elaboration (`:711-716`). Was `mc_xddr2_entry_store` + two `mc_bank_head_records`; archived 2026-12-27 by the Micro Architect's ruling (`common-ip/rtl/fub/archive/mc_xddr2_entry_store.sv`) |
+| 2, 3 (archived) | `g_fifo_store` | `mc_store_bank_fifo` | as backend 1 | `mc_dir_fifo_store`, `mc_tagq_fifo_store` and `mc_rd_return_fifo` were archived on 2026-12-27 by the Micro Architect's ruling (`common-ip/rtl/fub/archive/`); both values now build backend 1 |
 
 : Table 5.12: Storage backends
 
-Any `STORE_BACKEND` value other than 0 and 2 builds the FIFO store, because
-the selection is `== 2`, then `!= 0`, then else (`:634`, `:750`, `:867`).
+Any non-zero `STORE_BACKEND` builds the FIFO store, because the selection is
+`!= 0`, then else (`:611`, `:711`); 0 is the else branch and stops elaboration.
 
-These three `$error` branches are the only elaboration checks in
+`granite_core` has one more elaboration check, `g_bad_axi_opt`: it stops
+elaboration when `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set,
+with the message that the single `mc_axi4_plane` builds no combining, no
+snarf and no shared address mapper (`:484-486`). A build that sets any of
+the three therefore no longer elaborates; this includes the research
+configuration, which set `STORE_MERGE_EN` 1
+([Chapter 16](../ch09_configuration/01_builds.md)). The plane adds its own
+checks, none of which granite's values trip: `NARROW_EN` needs the ring,
+`REC_MAX_BURSTS` must be 1 to 256, and `AGG_DEPTH` above 0 needs
+`RD_RETURN_RING` 0 (`common-ip/rtl/macro/mc_axi4_plane.sv:197-205`).
+
+These `$error` branches are the only elaboration checks in
 `granite_core`. The top adds one more, the host-to-`DW` width ratio
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:201-205`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:202-206`).
 
 ### Other generate-time options
 
 | Option | Effect at elaboration | Lines |
 |---|---|---|
-| `SCHED_CORE` | Selects the pick core inside `mc_scheduler_plane`; BANK_PICK (default) reads head records, FR-FCFS reads the per-entry vectors and is legal only with `STORE_BACKEND` 0 | `:48`, `:1083` |
-| `DUAL_ISSUE` | `g_cmd2_word` vs `g_cmd1_word` (command word layout, 3.5.4); row lane in the scheduler and DFI planes; `cmd2_*` counted by the perf block | `:418-424`, `:1082`, `:1371`, `:1450-1451` |
-| `HAS_LPDDR2` | Training plane builds `mc_lpddr2_zq_ctrl` and `mc_lpddr2_dq_cal`; DFI plane builds the calibration capture | `:1276-1277`, `:1360` |
-| `DFI_CDC_EN` | DFI plane crossing on or off; at 1 the DFI FIFO depths are raised (3.3.8) | `:1323-1345`, `:1365` |
-| `FIXED_TIMINGS` | Constant timing comparators; the CSR ports remain but are ignored | `:331-345` |
-| `GRANITE_PERF_CNT` | `g_perf` (both counter blocks) vs `g_no_perf` (`perf_stat_o` and `perf_age_stat_o` = 0) | `:1435-1497` |
-| `HAS_MON` | Contents of `mc_ocelus_plane` | `:1504` |
-| `STORE_MERGE_EN`, `HAS_AGE`, `HEAD2_EN`, `BANK_FIFO_DEPTH`, `BANK_CAP_MIXED` | Inside the FIFO store | `:754-760` |
-| `HAS_SNARF`, `NARROW_EN`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP`, `RD_RET_FIFO` | Inside the AXI plane | `:510-522` |
-| `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` | Inside the scheduler plane | `:1055-1059` |
+| `SCHED_CORE` | Selects the pick core inside `mc_scheduler_plane`; BANK_PICK (default) reads head records. FR-FCFS reads per-entry vectors, which only the archived backend 0 produced, so no buildable store pairs with it | `:50`, `:788` |
+| `DUAL_ISSUE` | `g_cmd2_word` vs `g_cmd1_word` (command word layout, "Command word packing"); row lane in the scheduler and DFI planes; `cmd2_*` counted by the perf block; widens `CMD_DW` | `:311-312`, `:412-418`, `:787`, `:1077`, `:1156-1157` |
+| `HAS_LPDDR2` | Training plane builds `mc_lpddr2_zq_ctrl` and `mc_lpddr2_dq_cal`; DFI plane builds the calibration capture | `:981-982`, `:1066` |
+| `DFI_CDC_EN` | DFI plane crossing on or off; at 1 the DFI FIFO depths are raised ("Derived parameters and localparams") | `:1029-1051`, `:1071` |
+| `FIXED_TIMINGS` | Constant timing comparators; the CSR ports remain but are ignored | `:325-339` |
+| `GRANITE_PERF_CNT` | `g_perf` (both counter blocks) vs `g_no_perf` (`perf_stat_o` and `perf_age_stat_o` = 0) | `:1141-1203` |
+| `HAS_MON` | Contents of `mc_ocelus_plane` | `:1210` |
+| `STORE_QUEUES`, `HAS_AGE`, `HEAD2_EN`, `BANK_FIFO_DEPTH`, `BANK_CAP_MIXED` | Inside the storage-plane (passed through `mc_store_bank_fifo` to the store core) | `:616-621` |
+| `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` | Must be 0; any of them at 1 is an elaboration error (`g_bad_axi_opt`) | `:484-486` |
+| `NARROW_EN`, `AXI_SKID_DEPTH` | Inside the axi4-plane | `:505-507` |
+| `INTAKE_FIFO_DEPTH` | None: declared, not connected | `:85` |
+| `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` | Inside the scheduler plane | `:760-764` |
 
 : Table 5.13: Generate-time options
 
 ## Glue logic in `granite_core`
 
-Everything in `granite_core` that is not an instance.
+### Figure 5.2: granite_core glue on the Nexys A7 board SKU
+
+![granite_core glue on the Nexys A7 board SKU](../assets/graphviz/32_granite_core_glue.png)
+
+**Source:** [32_granite_core_glue.dot](../assets/graphviz/32_granite_core_glue.dot)
+
+The left column is the configuration fan-in: the core's config ports pass
+through the timing select and floors, then the burst geometry and the
+row-lane gate, into the scheduler plane; the scheduler's command fields are
+packed into `w_cmd_data` for the DFI plane. The middle column is the two
+data lanes: write beats from the store packed for the DFI write-data FIFO,
+and the DFI read FIFO word unpacked for the axi4-plane. The right columns
+are the event taps into the performance counters and the Ocelus plane, both
+dashed because the board builds neither.
+
+Every white box is combinational. The glue holds no flop: the first
+register after it is a FIFO of the DFI plane or a counter.
+
+The sections below cover everything in `granite_core` that is not an
+instance.
 
 ### Timing selection
 
 Each JEDEC timing the scheduler sees is `FIXED_TIMINGS ? T_x : t_x_i`
-(`:328-345`). Under `FIXED_TIMINGS` both auto-precharge tRP inputs take
-`T_RP` (`:333-334`). The CSR ports stay connected either way, so the top's
-wiring does not change (`:325-327`).
+(`:322-339`). Under `FIXED_TIMINGS` both auto-precharge tRP inputs take
+`T_RP` (`:327-328`). The CSR ports stay connected either way, so the top's
+wiring does not change (`:319-321`).
 
 ### tCCD floor
 
-`w_t_ccd_eff = max(w_t_ccd_raw, BURST_WORDS)` (`:347-348`). A column cannot
+`w_t_ccd_eff = max(w_t_ccd_raw, BURST_WORDS)` (`:341-342`). A column cannot
 issue sooner than one burst's worth of controller words.
 
 ### Runtime burst geometry
 
 A combinational block derives the DFI plane's sub-command controls from the
-CSR burst length `bl_i` and the gear `gear_i` (`:350-364`):
+CSR burst length `bl_i` and the gear `gear_i` (`:344-358`):
 
 - `w_bl_pumice = bl_i >> BL_SHIFT`;
 - `w_active_rate = 1 << gear_i`;
@@ -369,12 +442,14 @@ CSR burst length `bl_i` and the gear `gear_i` (`:350-364`):
 
 On the 1:2 board build, with `DFI_PHASE.bl` = 4 and `gear_i` = 1,
 `w_n_subcmd` is 1. These drive `n_subcmd_i`, `sub_col_stride_i` and
-`sub_phase_stride_i` on the DFI plane (`:1397-1399`).
+`sub_phase_stride_i` on the DFI plane (`:1103-1105`).
 
 ### Command word packing
 
 The scheduler's command fields are packed into one vector `w_cmd_data` of
-`CMD_DW` bits for the DFI plane's command FIFO (`:418-424`). Fields from
+`CMD_DW` bits for the DFI plane's command FIFO (`:412-418`). `CMD_DW` is
+52 on the board (`ROW_WIDTH` 13) and 54 at the core default `ROW_WIDTH` 14
+(`:311-312`); `op` is the 5-bit `dram_op_e`. Fields from
 most to least significant:
 
 | Build | Layout (MSB to LSB) |
@@ -384,91 +459,149 @@ most to least significant:
 
 : Table 5.14: Command word layout
 
-`mrr` is the scheduler's `cmd_extra_o` (`:1235`). In the single-issue form
+`mrr` is the scheduler's `cmd_extra_o` (`:940`). In the single-issue form
 the row-lane nets, `row_phase_i` and `dual_issue_en_i` are collected into an
-unused-signal wire (`:423`).
+unused-signal wire (`:417`).
 
 ### Row-lane enable
 
 `w_dual_en = DUAL_ISSUE && dual_issue_en_i && memtype_i == DDR2 &&
 row_phase_i != rd_phase_i && row_phase_i != wr_phase_i && w_n_subcmd == 1`
-(`:428-431`). It drives the scheduler's `dual_issue_en_i` (`:1097`). The row
+(`:422-425`). It drives the scheduler's `dual_issue_en_i` (`:802`). The row
 lane therefore never runs on LPDDR2, never shares a phase with a column, and
 never runs when one column needs more than one sub-command.
 
 ### Store-side tie-offs
 
-- FIFO and direction stores: all twelve FR-FCFS vectors (`w_{wr,rd}_sch_v`,
+- FIFO store: all thirteen FR-FCFS vectors (`w_{wr,rd}_sch_v`,
   `_bank`, `_older`, `_agex`, `_qos`, `_hrel`, and `w_wr_sch_pend`) are
-  driven 0 (`:737-749`, `:854-866`). The stores drive `w_{wr,rd}_sch_row`
-  and `_col` (`:722-725`, `:836-839`).
-- Entry store: no combiner, so `rt_alloc_merge`, `rt_alloc_src`,
-  `stat_wr_merge_o` and `stat_rd_merge_o` are 0 (`:871-874`).
-- The read head-record builder takes `sch_pend_i` = 0 (`:1000`).
-- Every store and plane `busy_o` output is left open (`:622`, `:731`,
-  `:845`, `:964`, `:1251`), as is the init plane's `init_busy_o` (`:1043`).
+  driven 0 (`:698-710`). The store drives `w_{wr,rd}_sch_row`
+  and `_col` (`:682-685`).
+- The `busy_o` outputs of the axi4-plane, the storage-plane and the
+  scheduler plane are left open (`:601`, `:691`, `:956`), as is the init
+  plane's `init_busy_o` (`:748`).
+- The two merge statistics outputs are constant: `stat_wr_merge_o` and
+  `stat_rd_merge_o` are assigned 0, because no combining is built
+  (`:694-695`).
+- On the axi4-plane, `dbg_ar_slverr_o` and the two aggregation merge
+  pulses are open, and the four aggregation CSR inputs are tied 0
+  (`:593`, `:595-600`).
 
 ### Scheduler tie-offs
 
 The scheduler plane's unused inputs are tied at the instance
-(`:1092-1264`):
+(`:798-969`):
 
 | Input(s) | Tie | Reason |
 |---|---|---|
-| `fast_rd_en_i`, `fast_rearm_span_i` | 1 | Fast release and span re-arm always selected when built (`:1098-1099`) |
-| `t_ccd_l_i`, `t_ccd_s_i`, `t_rrd_l_i`, `t_rrd_s_i` | 0 | No bank groups on DDR2 (`:1132-1135`) |
-| `ref_postpone_i`, `ref_pullin_i`, `ref_mode_i` | 0 | Reduced refresh option set (`:1140-1142`) |
-| `dfi_init_complete_i` | 0 | External-init mode: init is `u_init_plane`'s (`:1156`) |
-| `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i`, `refresh_bank_i` | 0 | No external refresh source (`:1167-1170`) |
-| `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, `timeout_pre_bank_i` | 0 | No external auto-precharge or timeout-precharge source (`:1171-1174`) |
-| `rd_sch_pend_i` | 0 | (`:1181`) |
-| `maint_col_i` | 0 | Training commands carry no column (`:1245`) |
-| `zq_req_i`, `t_zqcs_i` | 0 | `HAS_ZQ` = 0: ZQ runs through the training plane's maintenance slot (`:1262-1264`) |
+| `fast_rd_en_i`, `fast_rearm_span_i` | 1 | Fast release and span re-arm always selected when built (`:803-804`) |
+| `t_ccd_l_i`, `t_ccd_s_i`, `t_rrd_l_i`, `t_rrd_s_i` | 0 | No bank groups on DDR2 (`:837-840`) |
+| `ref_postpone_i`, `ref_pullin_i`, `ref_mode_i` | 0 | Reduced refresh option set (`:845-847`) |
+| `dfi_init_complete_i` | 0 | External-init mode: init is `u_init_plane`'s (`:861`) |
+| `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i`, `refresh_bank_i` | 0 | No external refresh source (`:872-875`) |
+| `ap_mode_en_i`, `ap_close_i`, `timeout_pre_req_i`, `timeout_pre_bank_i` | 0 | No external auto-precharge or timeout-precharge source (`:876-879`) |
+| `rd_sch_pend_i` | 0 | A read has no pending-data state (`:886`) |
+| `maint_col_i` | 0 | Training commands carry no column (`:950`) |
+| `zq_req_i`, `t_zqcs_i` | 0 | `HAS_ZQ` = 0: ZQ runs through the training plane's maintenance slot (`:967-969`) |
 
 : Table 5.15: Scheduler input tie-offs
 
 `maint_busy_i` is the training plane's `w_cal_busy` and `maint_hold_i` is
-`zq_busy_o` (`:1247-1248`). The scheduler's statistics, stall, streak-block,
-init, mode-register and `rd_opening_o` outputs are open (`:1093`,
-`:1103-1118`, `:1155-1161`, `:1201-1206`, `:1261`, `:1263`).
+`zq_busy_o` (`:952-953`). `w_cal_busy` goes nowhere else: the core output
+`cal_busy_o` (`:235`) is driven from the training plane's second busy
+output, `dq_cal_busy_o`, the DQ calibration's own busy (`:434-435`,
+`:1011`). The scheduler's statistics, stall, streak-block,
+init, mode-register, `refresh_grant_o`, `cmd_bg_o`, `zq_grant_o` and
+`rd_opening_o` outputs are open (`:798`, `:808-823`, `:860`,
+`:862-866`, `:906-911`, `:966`, `:968`).
 
 ### Training-plane demand
 
 The training plane's `demand_i` is `(|w_wr_sch_v) || (|w_rd_sch_v)`
-(`:1283`). On the FIFO and direction stores both vectors are 0, so
-`demand_i` is constant 0 on those builds; see section 5.6.
+(`:988`). On the FIFO store both vectors are 0 (`:698`, `:705`), so
+`demand_i` is constant 0; see "Open items found in this
+file".
 
 ### DFI data packing
 
 The DFI plane's write-data input is `{w_cm_last, w_cm_strb, w_cm_data}` and
 its read output is unpacked as `{w_ret_last, w_ret_resp, w_ret_data}`
-(`:1380`, `:1383`).
+(`:1086`, `:1089`).
 
 ### Observability taps
 
 - Performance counters count commands at the DFI plane's accept
   (`w_cmd_v && w_cmd_rdy`) and the row lane's `cmd2_act` / `cmd2_pre`
   gated by `DUAL_ISSUE`; row outcome is taken at the pick from `w_pick_evt`
-  (`:1423-1434`, `:1447-1452`). Without the counters, `perf_snap_i` and
-  `w_pick_evt` are collected into an unused-signal wire (`:1492-1491`).
-- Ocelus store-pressure events are formed in the core:
-  `ev_store_wr_full = aw_push_valid && !aw_push_ready`,
-  `ev_store_rd_full = ar_push_valid && !ar_push_ready`,
-  `ev_ring_full = !rt_alloc_ready` (`:1553-1555`). The port monitors tap the
-  core's own `s_axi_*` pins (`:1516-1537`).
+  (`:1129-1140`, `:1153-1158`). The pool-age block takes the store's
+  `w_age_evt` and the two queue-depth thresholds (`:1189-1197`). Without the
+  counters, `perf_snap_i`, `w_pick_evt`, `w_age_evt` and the two thresholds
+  are collected into an unused-signal wire (`:1201-1202`).
+- The Ocelus store-pressure events are no longer formed in the core; they
+  are outputs of the two planes, wired to the Ocelus plane
+  (`:482`, `:1259-1261`):
+  - `ev_store_wr_full` is the storage-plane's `ev_aw_stall_o` (`:660`):
+    the write expander holds a DRAM burst the store core does not accept,
+    `r_w_vld && !w_aw_ready`
+    (`common-ip/rtl/macro/mc_store_bank_fifo.sv:345`);
+  - `ev_store_rd_full` is the storage-plane's `ev_ar_stall_o` (`:661`):
+    the read expander holds a DRAM burst the store core does not accept,
+    `r_r_vld && !w_ar_ready`
+    (`common-ip/rtl/macro/mc_store_bank_fifo.sv:346`);
+  - `ev_ring_full` is the axi4-plane's `ev_ring_full_o` (`:591`):
+    `!rd_alloc_ready_o`, the ring or its window queue has no free entry
+    (`common-ip/rtl/macro/mc_axi4_plane.sv:614`, `:711`).
+- The `AW_RAGGED` event input `ev_aw_ragged_i` is driven by the
+  axi4-plane's `dbg_aw_slverr_o` (`:592`, `:1247`): it now means "an AW
+  was answered SLVERR", which the plane does for a FIXED or WRAP burst
+  (`common-ip/rtl/macro/mc_axi4_plane.sv:38`, `:180`). `ev_ret_orphan_i`
+  is the plane's `dbg_ret_orphan_o` (`:594`, `:1249`). The port monitors tap the
+  core's own `s_axi_*` pins (`:1222-1243`).
 
 ## Open items found in this file
 
-- `demand_i` on the training plane is constant 0 on the FIFO and direction
-  stores (3.5.8). It matters only when `HAS_LPDDR2` = 1 and
-  `CAL_CTRL.zq_defer_en` = 1, where `mc_lpddr2_zq_ctrl` defers ZQ while
-  demand is high (`common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:113,134,151`).
-  The board build has `HAS_LPDDR2` = 0. Whether ZQ deferral is meant to work
-  on the FIFO store is not stated in the source.
-- `WD_DW` and `RD_DW` are declared and not used (`:319-320`).
-- `u_axi_plane` receives `DRAM_BEAT_WIDTH` = `DW`, the full controller word,
-  not the core's `DRAM_BEAT_WIDTH` (`:498`). This is intended: inside the
-  plane the parameter is an AXI quantity that only sizes `DRAM_BURST_BYTES =
-  AXI_BEATS_PER_BURST * DW / 8`, the host-burst split boundary
-  (`common-ip/rtl/macro/mc_axi4_plane.sv:29-35,93`). On the 1:2 board build
-  that is 8 bytes. The name misleads, as the plane's own comment says.
+- `demand_i` on the training plane is constant 0 on the FIFO store
+  (`:988`, "Training-plane demand"). With `HAS_LPDDR2` = 1 and
+  `CAL_CTRL.zq_defer_en` = 1, `mc_lpddr2_zq_ctrl` is meant to defer ZQ while
+  the scheduler has work and to count an overdue calibration
+  (`common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:113,134,151`); with `demand_i` at
+  0 it never defers and never raises overdue, so a ZQ calibration can
+  interrupt traffic on an LPDDR2 build. LPDDR2 is simulated only; the board
+  build has `HAS_LPDDR2` = 0.
+- `WD_DW` and `RD_DW` are declared and not used (`:313-314`).
+- `INTAKE_FIFO_DEPTH` is declared and passed down by the top but is not
+  connected to anything in the core (`:85`).
+- Two package constants that configured the former plane are no longer
+  read by `granite_core`: `GRANITE_RD_AR_STAGE_REG` and
+  `GRANITE_RD_MERGE_MARK_REG`
+  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:101`,
+  `:105`). The single axi4-plane builds the ring with
+  `MERGE_MARK_REG` 0 (`common-ip/rtl/macro/mc_axi4_plane.sv:620`).
+- `N_LU` is declared and not used (`:162`).
+- Stale comments around the storage-plane: the net-group comment "AXI4
+  plane <-> entry store inter-plane nets" (`:460`) sits above the current
+  one (`:461-466`); the comment above the store says "every backend
+  presents the plane contract" and "'0 on every other backend"
+  (`:605-609`), though one backend is left.
+  The port comment on the merge statistics still reads "STORE_MERGE_EN;
+  constant 0 otherwise" (`:247`); they are constant 0 always.
+- The Ocelus event name `AW_RAGGED` no longer describes its source
+  (`:592`): see "Observability taps".
+- The header comment (`:8-20`) omits the performance counters and the
+  Ocelus plane, and it says the CSR
+  block "is a later task", where `granite_csr` is built in the top.
+- The comment above `g_perf` is garbled (`:1129-1140`): the "row class"
+  entry reads "the bank image, and (w_rd_head, either storage backend) and
+  the store's per-slot rows", an edit left half done. The taps themselves
+  (`:1153-1164`) are consistent with the counters chapter.
+- The range comment on the age event's `heads0` field disagrees with its
+  use. The package says "0 .. 32" on a 6-bit field
+  (`common-ip/rtl/includes/mc_common_pkg.sv:413`); the counter block says
+  "0 .. 2 * NUM_BANKS" (`common-ip/rtl/fub/mc_age_perf_counters.sv:26`),
+  which is 16 on granite's 8 banks.
+- `granite_pkg` says `GRANITE_SCHED_DIR_OWNS_ROWS` and
+  `GRANITE_SCHED_DIR_HOLD_IDLE` are unused and that `granite_core` no longer
+  passes them
+  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:115-117`),
+  but `granite_core` does pass both to the scheduler plane
+  (`:776-777`). Either the comment or the two connections are stale.

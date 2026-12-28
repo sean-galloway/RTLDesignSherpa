@@ -88,6 +88,7 @@ module mc_training_plane_tb_top
         .cal_data_i       (cal_data),
         .cal_valid_i      (cal_valid),
         .cal_busy_o       (cal_busy),
+        .dq_cal_busy_o    (),
         .cal_done_o       (cal_done),
         .cal_err_o        (cal_err),
         .mrr32_data_o     (mrr32_data),

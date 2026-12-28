@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-022** — never recycle a number, even when its item closed.
+**Next ID: BUG-023** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 3 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 19 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -27,6 +27,9 @@ exactly one state by construction rather than by discipline.
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
   the old path (granite, gabbro); formal and the gabbro NQ1 test done 12-21. Left:
   scoria only (held). [open/BUG-010.md](open/BUG-010.md).
+- **BUG-022** -- restart quiesce can drop RESET# while a quiesce PRE is still in the
+  command release line. Fixed in scoria (2026-12-27); gabbro suspected, not confirmed.
+  [open/BUG-022.md](open/BUG-022.md).
 - **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
   (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
   [open/BUG-008.md](open/BUG-008.md).

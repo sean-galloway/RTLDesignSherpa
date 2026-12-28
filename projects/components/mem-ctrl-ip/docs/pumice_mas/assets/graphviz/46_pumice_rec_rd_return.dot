@@ -1,0 +1,38 @@
+// mc_rec_rd_return as pumice builds it (u_rd_ret inside mc_axi4_rec_plane).
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controller: pumice only. Build drawn: the Nexys A7 board SKU. DEPTH 64, AXI_BEATS_PER_BURST 1 (one beat per
+// burst: skip = keep = 0, every beat is inside its window), DW 64, IW 8, HAS_MLAST 0. META_W 11, BW 67.
+// Classes from the RTL (mc_rec_rd_return.sv):
+//   alloc_* and dfi_ret_* -> Interface. u_meta, u_data, u_skid (gaxi_fifo_sync) -> Storage.
+//   r_cred / r_pend, r_beat, r_occ / r_owe / r_orphan -> Registered.
+//   the beat window compare and R framing -> Combinational.
+digraph pumice_rec_rd_return {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_rec_rd_return on the pumice board SKU (u_rd_ret): 64 burst entries taken at issue,<BR/>beats in issue order, one beat per DRAM burst (32 entries at the pumice_core default)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    al [label="Entry at issue\nalloc_valid / ready {id, skip, keep, last}\nfrom u_rd_cam (the scheduler's read issue)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    ret [label="Read return\ndfi_ret_valid / ready {data, resp, last}\nfrom the DFI plane (issue order)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; al; ret; }
+    meta [label="Burst entry FIFO\ngaxi_fifo_sync - u_meta\n64 x {last, keep, skip, id}, mux read", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    data [label="Beat FIFO\ngaxi_fifo_sync - u_data\n64 x {dfi_last, resp, data}, block RAM,\nrd_data flopped (REGISTERED 1)", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    occ [label="Occupancy and orphan check\nr_occ, r_owe, r_orphan", shape=box, peripheries=2, fillcolor="#D6E4F0", group=O];
+    { rank=same; meta; data; occ; }
+    meta -> data -> occ [style=invis];
+    cred [label="Pop credit\nr_cred (0..4), r_pend\npop only while a skid place is free", shape=box, peripheries=2, fillcolor="#D6E4F0", group=O];
+    skid [label="Latency skid\ngaxi_fifo_sync - u_skid\n4 beats, mux read", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    { rank=same; skid; cred; }
+    win [label="Beat window and R framing (comb), beat index r_beat (flop)\nbeats outside skip..keep are dropped;\nRLAST on beat keep of a burst with last", shape=box, group=D];
+    bar [label="r_valid / ready {id, data, resp, last} to u_rd_intake; alloc_ready_o back to u_rd_cam (the read issue ready); err_orphan_o, busy_o", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
+    al -> meta [dir=both, xlabel="   push one entry per burst   \n   back: alloc_ready_o = not full   "];
+    ret -> data [color="#1A7A1A", xlabel="   push beat   \n   (never refused on   \n   a legal return)   "];
+    ret -> occ [style=dashed, color="#777777", constraint=false, xlabel="   a beat with   \n   no burst owed   \n "];
+    data -> skid [color="#1A7A1A", xlabel="   popped beat, on   \n   rd_data a cycle later   "];
+    cred -> data [style=dashed, color="#777777", constraint=false, xlabel="   pop enable   "];
+    skid -> win [color="#1A7A1A", xlabel="   head beat   "];
+    meta -> win [dir=both, style=dashed, color="#777777", xlabel="   head entry {id, skip, keep, last}   \n   back: pop at the burst's last beat   "];
+    win -> bar [color="#1A7A1A", penwidth=1.8, xlabel="   R beat   "];
+    occ -> bar [style=dashed, color="#777777", minlen=3, headlabel="   err_orphan_o,   \n   busy_o   ", labeldistance=9, labelangle=-32];
+}

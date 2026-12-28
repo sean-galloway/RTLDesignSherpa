@@ -1,0 +1,81 @@
+// granite only (DFI 2.1 to a DDR2 / LPDDR2 PHY; gabbro builds mc_dfi_3p1_plane).
+// u_dfi_plane (mc_dfi_2p1_plane) as the BOARD SKU builds it
+// (granite_char_top -> granite_top_geared -> granite_core):
+//   DFI_RATE 2, DRAM_BEAT_WIDTH 32 -> DFI word 64 bits; DRAM_BL 4, BL_PUMICE 2
+//   -> BURST_WORDS 1, N_SUBCMD 1; DUAL_ISSUE 1; DFI_CDC_EN 0 (dfi_clk = aclk);
+//   CMD_FALLTHRU 1; CMD / WD / RD FIFO depth 4 / 16 / 4 (token FIFO 16);
+//   RD_MAX_OUTSTANDING 64; HAS_CAL_CAPTURE 0 (HAS_LPDDR2 0); CMD_HISTORY_EN 0.
+// The granite_core defaults differ: DFI_CDC_EN 1 (gaxi_fifo_async, depths
+// 32 / 32 / 128, token 64, init levels as tokens, g_lost_sync built),
+// HAS_CAL_CAPTURE 1. The note box says so.
+// Classes from the RTL:
+//   gaxi_fifo_sync x4 in u_cdc -> Storage; the two sticky init flops -> Registered.
+//   mc_dfi_cmd_path: its pins leave through the formatters' output flops -> Registered.
+//   mc_dfi_wr_serializer: dfi_wrdata = the FIFO head, en / mask comb from its
+//     delay line and owed count -> Combinational at the pins (state in the label).
+//   mc_dfi_rd_aligner: rd_data = dfi_rddata, rd_valid and dfi_rddata_en comb
+//     from its delay line, credit and counters -> Combinational at its outputs.
+digraph granite_dfi_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, compound=true, fontname="Helvetica",
+           label=<<B>granite DFI 2.1 plane (u_dfi_plane) as the board SKU builds it: one clock (dfi_clk = aclk), DFI 1:2, one 64-bit DFI word per burst</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- controller-side ports ------------------------------------------------
+    p_init [group=i, label="Init plane\ninit_start (flopped) in,\ninit_complete (flopped) back", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_wd   [group=w, label="Write data in\nfrom the store's write-data drain\n(valid / ready)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_cmd  [group=c, label="Command in\nfrom the scheduler's release\n(valid / ready)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    p_rd   [group=r, label="Read data out\nto the read return ring\n(valid / ready, flopped: FIFO)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; p_init; p_wd; p_cmd; p_rd; }
+    p_init -> p_wd -> p_cmd -> p_rd [style=invis];
+
+    // ---- u_cdc (same-clock form) ------------------------------------------------
+    f_init [group=i, label="Init levels\nmc_dfi_cdc - u_cdc\ntwo sticky flops", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    f_wd   [group=w, label="Write-data FIFO\ngaxi_fifo_sync - u_cdc.u_wd_fifo\n16 x {last, strb 8, data 64}", shape=cylinder, fillcolor="#E8DFF5"];
+    f_tok  [label="Burst-staged tokens\ngaxi_fifo_sync - u_cdc.u_wtok_fifo\n16 x 1 bit, one per burst", shape=cylinder, fillcolor="#E8DFF5"];
+    f_cmd  [group=c, label="Command FIFO\ngaxi_fifo_sync - u_cdc.u_cmd_fifo\n4 words; skipped when empty\n(CMD_FALLTHRU)", shape=cylinder, fillcolor="#E8DFF5"];
+    f_rd   [group=r, label="Read-data FIFO\ngaxi_fifo_sync - u_cdc.u_rd_fifo\n4 x {last, resp 2, data 64}", shape=cylinder, fillcolor="#E8DFF5"];
+    { rank=same; f_init; f_wd; f_tok; f_cmd; f_rd; }
+    f_init -> f_wd -> f_tok -> f_cmd -> f_rd [style=invis];
+
+    // ---- dfi-side blocks ----------------------------------------------------------
+    wr  [group=w, label="Write serializer\nmc_dfi_wr_serializer - u_wr\ndrives one FIFO word per cycle,\nt_phy_wrlat after its WR\n(delay line + owed count inside)", shape=box];
+    cmd [group=c, label="Command path\nmc_dfi_cmd_path - u_cmd\naccept gate, phase placement,\nmain formatter + row-lane formatter\n(outputs flopped in the formatters)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    rd  [group=r, label="Read aligner\nmc_dfi_rd_aligner - u_rd\nopens dfi_rddata_en t_rddata_en\nafter each RD, passes valid words\n(delay line + counters inside;\nslot-free hold back to u_cmd)", shape=box];
+    { rank=same; wr; cmd; rd; }
+    wr -> cmd -> rd [style=invis];
+
+    note [shape=note, label="Board SKU values\l  DFI_RATE 2, 64-bit DFI word, BURST_WORDS 1, N_SUBCMD 1\l  gear = log2(DFI_RATE): the enable phase mask is all ones\l  HAS_CAL_CAPTURE 0: no calibration capture in u_rd\l  CMD_HISTORY_EN 0: no command-history checker\lgranite_core default DFI_CDC_EN = 1 instead builds\l  gaxi_fifo_async for all four FIFOs (32 / 32 / 128 deep,\l  64 tokens), init levels as tokens, and g_lost_sync\l"];
+
+    bar [label="DFI 2.1 pins to the PHY (dfi_clk):   dfi_init_start (flopped), dfi_init_complete   |   dfi_wrdata / en / mask (comb from the FIFO head)   |   command pins (formatter flops + one AND / OR level)   |   dfi_rddata_en (comb), dfi_rddata / valid",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16.5, height=0.5, fontsize=12];
+    { rank=same; bar; }
+
+    // ---- init handshake (far left) ----------------------------------------------
+    p_init -> f_init [dir=both, style=dashed, color="#777777", xlabel="start down,\ncomplete back"];
+    f_init -> bar    [dir=both, style=dashed, color="#777777", xlabel="PHY init\nhandshake"];
+
+    // ---- write data (left) ----------------------------------------------------------
+    p_wd -> f_wd  [xlabel="write words\n{last, strb, data}"];
+    p_wd -> f_tok [style=dashed, color="#777777", xlabel="last word:\npush a token"];
+    f_wd -> wr    [xlabel="FIFO head\n(popped as driven)"];
+    wr   -> bar   [xlabel="Write to DDR\n{wrdata, en, mask}"];
+
+    // ---- command (center) ---------------------------------------------------------
+    p_cmd -> f_cmd [penwidth=1.8, xlabel="DDR Command\n{main op + row lane}"];
+    f_cmd -> cmd   [penwidth=1.8, xlabel="command word\n(comb through an\nempty FIFO)"];
+    cmd   -> bar   [penwidth=1.8, xlabel="DDR Command\n{cs, ras, cas, we,\nbank, address}\non 2 phases"];
+    f_tok -> cmd   [style=dashed, color="#777777", xlabel="burst staged:\na WR may go\n(one token per WR)"];
+    cmd   -> wr    [style=dashed, color="#777777", xlabel="wr_fire"];
+    cmd   -> rd    [dir=both, style=dashed, color="#777777", xlabel="rd_fire"];
+
+    // ---- read data (right, climbing) ----------------------------------------------
+    rd   -> bar  [dir=both, color="#1A7A1A", xlabel="rddata_en down;\nRead from DDR back"];
+    f_rd -> rd   [dir=back, color="#1A7A1A", xlabel="valid words\n(comb from the pins)"];
+    p_rd -> f_rd [dir=back, color="#1A7A1A", xlabel="read words\n{last, resp, data}"];
+
+    f_tok -> note [style=invis, minlen=2];
+    note -> bar [style=invis];
+}

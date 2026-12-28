@@ -1,0 +1,24 @@
+// mc_ocelus_plane as scoria_core connects it. scoria MAS, observability chapter. This .dot is the source.
+// Classes from the RTL (scoria_core.sv :1577-1669): u_ocelus_plane -> Optional (HAS_MON), Registered;
+//   the event sources are drawn as interfaces of this figure.
+digraph scoria_ocelus_taps {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.8, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>mc_ocelus_plane in scoria_core (u_ocelus_plane, HAS_MON = 1 only, aclk): the AXI taps and the core event taps scoria connects</B>>, labelloc=t, labeljust=c, fontsize=12];
+    axi  [label="Host AXI4 port\ns_axi_* (all five channels,\nobserved, not driven)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    sch  [label="Scheduler plane events\ncmd_accept and op, direction flip,\ndirection, cause, batch,\naccept-to-PRE", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    st   [label="Store and axi4-plane events\nwrite store full, read store full,\nreturn FIFO full, AW SLVERR,\nreturn orphan, read beat lost", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    mt   [label="Maintenance events\ninit_done, refresh pending,\nZQ overdue", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    tie  [label="Tied off in scoria_core\nev_cal_err_i = 0\nev_init_state_i = 0", shape=note, group=E];
+    { rank=same; axi; sch; st; mt; tie; }
+    axi -> sch -> st -> mt -> tie [style=invis];
+    oc   [label="Ocelus plane\nmc_ocelus_plane - u_ocelus_plane\nread and write port monitors, core event encoder,\npacket arbiter; configured by the MON_* registers", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", width=9, group=C];
+    bar  [label="Monitor packets out on m_axil_mon_* and counts back to the MON_* status registers", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=10, group=C];
+    axi -> oc [style=dashed, color="#777777", xlabel="AXI taps   "];
+    sch -> oc [style=dashed, color="#777777", xlabel="pick events   "];
+    st -> oc [style=dashed, color="#777777", xlabel="   stall and error events"];
+    mt -> oc [style=dashed, color="#777777", xlabel="   maintenance events"];
+    oc -> bar [penwidth=1.8, xlabel="   packets, counts"];
+}

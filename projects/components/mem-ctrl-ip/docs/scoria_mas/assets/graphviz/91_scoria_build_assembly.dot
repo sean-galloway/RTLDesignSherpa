@@ -1,0 +1,29 @@
+// How a scoria build is assembled: filelists and wrappers, component to board rig. scoria MAS, configuration chapter.
+// This .dot is the source. Classes: every node is a source collection or a wrapper module -> Combinational box
+//   (no clocked meaning in this figure); the board top -> Interface.
+digraph scoria_build_assembly {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>scoria build assembly: common-ip filelists into scoria_core.f, the two tops, and the Genesys2 rig around scoria_top_geared</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cm [label="common-ip filelists\nmc_axi4_plane.f, mc_store_cam.f,\nmc_scheduler_plane.f, mc_xddr3_*.f,\nmc_dfi_3p1_plane.f, mc_ocelus_plane.f", group=A];
+    pk [label="scoria_pkg.f\nscoria_pkg (shim over mc_common_pkg,\nGenesys2 board point constants)", group=C];
+    cs [label="scoria_csr.f\ngenerated register block\n(from scoria_csr.rdl)", group=D];
+    { rank=same; cm; pk; cs; }
+    core [label="scoria_core.f\nscoria_core.sv", group=C, width=4];
+    top [label="scoria_top.f\nscoria_top.sv + reset_sync", group=C, width=4];
+    gr [label="scoria_top_geared.f\nscoria_top_geared.sv + AXI4 width converters", group=C, width=5];
+    tb [label="Component DV\ndv/filelists/scoria_core_tb.f\nscoria_core_tb (tests in dv/tests/top)", group=A];
+    rig [label="Genesys2 rig filelist\nscoria_char_board.f: scoria_char_macro,\nscoria_char_harness, UART host bridge,\ngenerated K7 DDR PHY", group=C, width=5];
+    { rank=same; tb; top; }
+    bar [label="scoria_char_top on the Genesys2 (make sim, make bitstream, make program)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=10, group=C];
+    cm -> core [xlabel="-f includes   "];
+    pk -> core [xlabel="   package first"];
+    cs -> top [constraint=false, xlabel="   CSR block"];
+    core -> top [penwidth=1.8, xlabel="   -f scoria_core.f"];
+    core -> tb [constraint=false, xlabel="core sources"];
+    top -> gr [penwidth=1.8, xlabel="   -f scoria_top.f"];
+    gr -> rig [penwidth=1.8, xlabel="   u_ctrl in scoria_char_macro"];
+    rig -> bar [penwidth=1.8, xlabel="   TOP = scoria_char_top"];
+}

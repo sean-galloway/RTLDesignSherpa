@@ -1,0 +1,48 @@
+// pumice_top: the inner top, the CSR block and its glue around pumice_core.
+// This .dot is the source. Controller: pumice only. Style base: 22_granite_top_csr_glue.dot.
+// Build drawn: the Nexys A7 board SKU (ddr2_char_top), DFI_RATE 2, one clock, commit ae51a748f with the fixes of 2026-12-27 applied.
+// Source lines, pumice_top.sv:
+//   GEAR_RATIO :174; w_mon_cfg :203-226; hwif_in assembly :232-345; u_csr :347-364;
+//   w_memtype :372-373; page policy decode :379-388; tRTW floor :417-433;
+//   u_core (pumice_core) :435-689, config connections :489-617.
+// Classes from the RTL:
+//   s_cpuif_*: port -> Interface. pumice_csr: field flops -> Registered.
+//   memtype pick, page policy decode, tRTW floor, w_mon_cfg, hwif_in: assign /
+//     always_comb only -> logic (comb).
+//   pumice_core: registered planes -> Registered.
+// Core-default differences: none in this glue; the arithmetic is the same at
+// every build. RD_EN_CYC_TOP = (DRAM_BL + DFI_RATE - 1) / DFI_RATE = 2 on the
+// board (BL 4, rate 2), 4 at the top defaults (BL 8, rate 2). GEAR_RATIO 1 at DFI_RATE 2.
+digraph pumice_top_csr_glue {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>pumice_top on the Nexys A7 board SKU: the CSR block, config decode down, status assembly back (host AXI and DFI pass port to port, not drawn)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    cpuif [label="Register port\ns_cpuif_* (PeakRDL cpuif)\n(flopped in pumice_csr)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    csr   [label="CSR block\npumice_csr - u_csr\nclk aclk, rst ~aresetn (no synchronizer)\nfield flops, read mux; hwif_out (field values) leaves on every edge below", shape=box, peripheries=2, fillcolor="#D6E4F0", width=17, height=0.9];
+
+    stat  [label="Status assembly (comb)\nhwif_in: STATUS.init_done, gear_ratio constant,\nREF_CTRL.perbank_supported = (memtype is LPDDR2),\nSTALL_*, PAGE_STATS_*, SCHED_STATS_*,\nREF_STATS_*, OBS_ROW_HIT[bank],\nSCHED_BANK_CNT_RD/WR0..3,\nSTORE_STATS_*, PERF_INFO.built = PUMICE_PERF_CNT,\nPERF_*, CAL_STATUS, CAL_MRR32 / MRR40, MON_*.\nSeven read-only fields are not driven\nand read 0 (listed in the text)", shape=box, group=S];
+    pass  [label="Straight through\nhwif_out fields wired to u_core ports:\nscheduler policy, write watermarks, streak cap,\ndirection switch, AGG, ADDR_MAP, JEDEC timings,\nrefresh, init waits, MR0..MR3, LP_MR*, restart,\nDFI phases and latencies, ZQ / cal, PERF snap.\nNo CSR: gear_i = GEAR_RATIO (1), refi_reload_i = 0", shape=box, group=C];
+    dec   [label="Enum decodes (comb)\nw_memtype = memtype == 0 ?\nMEMTYPE_DDR2 : MEMTYPE_LPDDR2;\nw_page_policy: page_policy_or\n1 OPEN, 2 CLOSE,\n0 / 3 build default (OPEN)", shape=box, group=M];
+    rtw   [label="tRTW floor (comb)\nfloor = t_rddata_en\n+ RD_EN_CYC_TOP (2) - t_phy_wrlat\n(9-bit sum, clamped to 0..255)\nw_t_rtw_eff = max(tRTW, floor)", shape=box, group=R];
+    mon   [label="Monitor config pack (comb)\nw_mon_cfg = MON_* fields\n(used only at HAS_MON 1)", shape=box, group=N];
+    { rank=same; stat; pass; dec; rtw; mon; }
+    stat -> pass -> dec -> rtw -> mon [style=invis];
+
+    core  [label="Controller core\npumice_core - u_core\nconfig ports are quasi-static; status outputs are flopped in the planes", shape=box, peripheries=2, fillcolor="#D6E4F0", width=27, height=0.9];
+
+    cpuif -> csr [dir=both, xlabel="register write / read\nack, rd_data back"];
+    csr -> pass  [xlabel="all other\nfields"];
+    csr -> dec   [xlabel="PHY_TIMING.memtype,\nREFRESH_TUNING\n.page_policy_or"];
+    csr -> rtw   [xlabel="TIMINGS_RTP_RTW.tRTW,\nPHY_TIMING.t_rddata_en,\n.t_phy_wrlat"];
+    csr -> mon   [xlabel="MON_* fields"];
+    pass -> core [penwidth=1.8, minlen=2, xlabel="config ports"];
+    dec  -> core [xlabel="memtype_i,\npage_policy_i"];
+    rtw  -> core [xlabel="t_rtw_i"];
+    mon  -> core [style=dashed, color="#777777", xlabel="mon_cfg_i"];
+    stat -> core [dir=back, color="#1A7A1A", minlen=2, xlabel="status out of u_core"];
+    csr -> stat  [dir=back, color="#1A7A1A", xlabel="hwif_in\n(read-only fields)"];
+}

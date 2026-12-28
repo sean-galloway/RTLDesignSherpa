@@ -7,10 +7,10 @@
 // Module: pumice_core
 // Purpose: The rearchitected pumice DDR2/LPDDR2 controller core. Wires the
 //          common-ip planes directly (no pumice-local plane or wrapper):
-//            mc_axi4_rec_plane (host AXI -> the record store: record intakes,
-//              record CAMs, exact head records, per-id read return with
-//              tickets at issue; memory-controllers MC-043, replacing
-//              mc_axi4_plane + mc_storage_plane and the per-burst path),
+//            mc_axi4_plane (the single axi4-plane: record intakes, write
+//              padder, issue-order read return; RD_RETURN_RING = 0) and
+//            mc_store_cam (record CAMs, exact head records; memory-
+//              controllers MC-043, split from mc_axi4_rec_plane 2026-12-27),
 //            mc_init_plane (JEDEC init + MR shadow + PHY handshake),
 //            mc_scheduler_plane (BANK_PICK with the record lock and the
 //            MC-037 streak cap + timers + refresh/page; external-init mode), mc_training_plane (LPDDR2 ZQ + DQ cal),
@@ -59,7 +59,7 @@ module pumice_core
     parameter int DRAM_BL             = 8,        // burst length, JEDEC device beats (MR0)
     parameter int NUM_ENTRIES    = 16,   // per direction (MC-031)
     // REC_MAX_BURSTS: the record store's longest record in DRAM bursts
-    // (mc_axi4_rec_plane; MC-043 width ruling 2026-12-11). Longer AXI bursts
+    // (mc_rec_wr_cam / mc_rec_rd_cam; MC-043 width ruling 2026-12-11). Longer AXI bursts
     // are cut into more records, so this only sizes counters. 255 = the
     // longest burst the host side issues at the shipping geometry.
     parameter int REC_MAX_BURSTS = 255,
@@ -73,7 +73,7 @@ module pumice_core
     // bypass_thresh.
     parameter int AGG_DEPTH      = 0,
     // MC-048: one pipeline stage on the read head-record lookup (the read
-    // issue registered before the record store; mc_axi4_rec_plane
+    // issue registered before the record store; mc_store_cam
     // RD_ISS_PIPE, common-ip/docs/mc_record_store.md section 13). 0 = the
     // c31 controller, cycle for cycle.
     parameter bit RD_ISS_PIPE    = 1'b0,
@@ -83,7 +83,7 @@ module pumice_core
     parameter bit RD_RET_FALLTHRU = 1'b0, // retired (MC-043): as RD_RET_BYPASS; must be 0
     // ----------------------------------------------------------------------
     // RETIRED SELECTORS (MC-043). pumice builds ONE configuration: the record
-    // store (mc_axi4_rec_plane, pooled, exact head records) under the
+    // store (mc_store_cam, pooled, exact head records) under the
     // BANK_PICK pick core. The parameters below that once chose among the
     // per-burst path (FR-FCFS core, lagged / per-bank CAM stores, combining,
     // snarf, narrow pack) stay on the port list only so existing
@@ -759,7 +759,9 @@ module pumice_core
     logic [BKW-1:0]            w_trn_bank;
     logic [ROW_WIDTH-1:0]      w_trn_row;
     logic                      w_trn_mrr;
-    logic                      w_cal_busy;
+    logic                      w_cal_busy;      // maintenance owns the bus (scheduler)
+    logic                      w_dq_cal_busy;   // the DQ calibration is running
+    assign cal_busy_o = w_dq_cal_busy;   // CAL_STATUS.cal_busy
 
     // ---- DFI plane <-> training plane calibration sideband ----
     logic                      w_cal_expect;
@@ -785,10 +787,10 @@ module pumice_core
     logic [ROW_WIDTH-1:0]      w_init_cmd_row;
 
     // ======================================================================
-    // Plane 1: the record store (memory-controllers MC-043): host AXI ->
-    // record intakes -> record CAMs -> exact head records; the per-id read
-    // return with tickets at issue; one B per AW. Replaces mc_axi4_plane +
-    // mc_storage_plane (the splitter / chopper per-burst path) outright.
+    // Plane 1: the single axi4-plane and the record CAM storage-plane
+    // (memory-controllers MC-043): host AXI -> record intakes -> record CAMs
+    // -> exact head records; the per-id read return with tickets at issue;
+    // one B per AW. No splitter / chopper per-burst path.
     // ======================================================================
     // the record lock's per-slot facts and the per-record ids for the streak cap
     logic [CAM_N-1:0][MC_HX_W-1:0] w_rd_slot_x, w_wr_slot_x;
@@ -829,7 +831,25 @@ module pumice_core
         assign stat_rd_merge_o = 32'd0;
     end endgenerate
 
-    mc_axi4_rec_plane #(
+    // ---- the single axi4-plane -> the record CAM storage-plane ------------
+    // (Micro Architect 2026-12-27: one mc_axi4_plane for every controller;
+    // the store is mc_store_cam. Pumice's issue order is AR order per id, so
+    // the plane's read return is the issue-order FIFO: RD_RETURN_RING = 0.)
+    logic                   w_aw_rec_v, w_aw_rec_rdy, w_ar_rec_v, w_ar_rec_rdy;
+    mc_rec_pkg::mc_rec_wr_t w_aw_rec;
+    mc_rec_pkg::mc_rec_rd_t w_ar_rec;
+    logic [BURST_WORDS-1:0] w_ar_rec_mlast, w_rda_mlast;
+    logic                   w_swd_v, w_swd_rdy, w_swd_last;
+    logic [DW-1:0]          w_swd_data;
+    logic [SW-1:0]          w_swd_strb;
+    logic                   w_wdone_v, w_wdone_rdy;
+    logic [IW-1:0]          w_wdone_id;
+    logic                   w_rda_v, w_rda_rdy, w_rda_last;
+    logic [IW-1:0]          w_rda_id;
+    logic [((BURST_WORDS > 1) ? $clog2(BURST_WORDS) : 1)-1:0] w_rda_skip, w_rda_keep;
+    logic [$clog2(CAM_N + 1)-1:0] w_wr_live, w_rd_live;
+
+    mc_axi4_plane #(
         .AXI_ID_WIDTH       (IW),
         .AXI_ADDR_WIDTH     (AW),
         .AXI_DATA_WIDTH     (DW),
@@ -839,28 +859,17 @@ module pumice_core
         .ROW_WIDTH          (ROW_WIDTH),
         .COL_WIDTH          (COL_WIDTH),
         .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
-        // Intake/CAM stay DFI-word granular (one AXI beat == one DFI word):
-        // a CAM burst is BURST_WORDS DFI words; N_SUBCMD > 1 (sub-DFI-word
-        // bursts) is expanded downstream in the DFI plane.
         .AXI_BEATS_PER_BURST(BURST_WORDS),
-        .COL_STRIDE         (REC_COL_STRIDE),
         .NUM_ENTRIES        (CAM_N),
         .REC_MAX_BURSTS     (REC_MAX_BURSTS),
-        .FAIR_OLD_AGE       (REC_FAIR_AGE),
-        .N_SRAM_SLOTS       (CAM_SRAM_N),
         .RD_RET_DEPTH       (RD_RET_DEPTH),
-        .AGE_WIDTH          (AGE_WIDTH),
-        .CAM_LOOKUP         (HR_LOOKUP),
-        .BANK_CNT           (1'b1),
-        .ISS_FROM_BANK      (1'b1),               // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
+        .RD_RETURN_RING     (1'b0),
         .AGG_DEPTH          (AGG_DEPTH),
-        .RD_ISS_PIPE        (RD_ISS_PIPE)
-    ) u_rec_plane (
+        .NARROW_EN          (1'b0)
+    ) u_axi_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
-        .bank_lsb_i         (bank_lsb_i),
-        .hash_en_i          (hash_en_i),
-        .hash_seed_i        (hash_seed_i),
+
         .s_axi_awid    (s_axi_awid),    .s_axi_awaddr  (s_axi_awaddr),  .s_axi_awlen   (s_axi_awlen),
         .s_axi_awsize  (s_axi_awsize),  .s_axi_awburst (s_axi_awburst), .s_axi_awlock  (s_axi_awlock),
         .s_axi_awcache (s_axi_awcache), .s_axi_awprot  (s_axi_awprot),  .s_axi_awqos   (s_axi_awqos),
@@ -878,7 +887,103 @@ module pumice_core
         .s_axi_rid     (s_axi_rid),     .s_axi_rdata   (s_axi_rdata),   .s_axi_rresp   (s_axi_rresp),
         .s_axi_rlast   (s_axi_rlast),   .s_axi_ruser   (s_axi_ruser),   .s_axi_rvalid  (s_axi_rvalid),
         .s_axi_rready  (s_axi_rready),
-        // scheduler vectors
+        .bank_lsb_i         (bank_lsb_i),
+        .hash_en_i          (hash_en_i),
+        .hash_seed_i        (hash_seed_i),
+        .rd_dfi_ret_valid_i (w_ret_v),
+        .rd_dfi_ret_ready_o (w_ret_rdy),
+        .rd_dfi_ret_data_i  (w_ret_data),
+        .rd_dfi_ret_resp_i  (w_ret_resp),
+        .rd_dfi_ret_last_i  (w_ret_last),
+        .ev_ring_full_o     (w_ev_ring_full),
+        .dbg_aw_slverr_o    (w_ev_aw_ragged),  // the ragged-AW event now means "an AW answered SLVERR" (FIXED / WRAP),
+        .dbg_ar_slverr_o    (),
+        .dbg_ret_orphan_o   (w_ev_ret_orphan),
+        .agg_enable_i       (agg_enable_i),
+        .agg_age_i          (agg_age_i),
+        .agg_bypass_thresh_i(agg_bypass_thresh_i),
+        .agg_idle_i         (agg_idle_i),
+        .agg_wr_merge_o     (w_agg_wr_merge),
+        .agg_rd_merge_o     (w_agg_rd_merge),
+        .aw_rec_valid_o     (w_aw_rec_v),
+        .aw_rec_ready_i     (w_aw_rec_rdy),
+        .aw_rec_o           (w_aw_rec),
+        .wd_valid_o         (w_swd_v),
+        .wd_ready_i         (w_swd_rdy),
+        .wd_data_o          (w_swd_data),
+        .wd_strb_o          (w_swd_strb),
+        .wd_last_o          (w_swd_last),
+        .wr_done_valid_i    (w_wdone_v),
+        .wr_done_ready_o    (w_wdone_rdy),
+        .wr_done_id_i       (w_wdone_id),
+        .ar_rec_valid_o     (w_ar_rec_v),
+        .ar_rec_ready_i     (w_ar_rec_rdy),
+        .ar_rec_o           (w_ar_rec),
+        .ar_rec_mlast_o     (w_ar_rec_mlast),
+        .rd_alloc_valid_i   (w_rda_v),
+        .rd_alloc_ready_o   (w_rda_rdy),
+        .rd_alloc_id_i      (w_rda_id),
+        .rd_alloc_skip_i    (w_rda_skip),
+        .rd_alloc_keep_i    (w_rda_keep),
+        .rd_alloc_last_i    (w_rda_last),
+        .rd_alloc_mlast_i   (w_rda_mlast),
+        .rd_alloc_ticket_o  (),
+        .rd_iss_valid_i     (1'b0),
+        .rd_iss_ready_o     (),
+        .rd_iss_ticket_i    ('0),
+        .agg_wr_live_i      (w_wr_live),
+        .agg_rd_live_i      (w_rd_live),
+        .busy_o             ()
+    );
+
+    mc_store_cam #(
+        .AXI_ID_WIDTH       (IW),
+        .AXI_DATA_WIDTH     (DW),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        // Intake/CAM stay DFI-word granular (one AXI beat == one DFI word):
+        // a CAM burst is BURST_WORDS DFI words; N_SUBCMD > 1 (sub-DFI-word
+        // bursts) is expanded downstream in the DFI plane.
+        .AXI_BEATS_PER_BURST(BURST_WORDS),
+        .COL_STRIDE         (REC_COL_STRIDE),
+        .NUM_ENTRIES        (CAM_N),
+        .REC_MAX_BURSTS     (REC_MAX_BURSTS),
+        .FAIR_OLD_AGE       (REC_FAIR_AGE),
+        .N_SRAM_SLOTS       (CAM_SRAM_N),
+        .AGE_WIDTH          (AGE_WIDTH),
+        .CAM_LOOKUP         (HR_LOOKUP),
+        .BANK_CNT           (1'b1),
+        .ISS_FROM_BANK      (1'b1),               // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
+        .AGG_DEPTH          (AGG_DEPTH),
+        .RD_ISS_PIPE        (RD_ISS_PIPE)
+    ) u_store (
+        .aclk               (aclk),
+        .aresetn            (aresetn),
+        .aw_rec_valid_i     (w_aw_rec_v),
+        .aw_rec_ready_o     (w_aw_rec_rdy),
+        .aw_rec_i           (w_aw_rec),
+        .wd_valid_i         (w_swd_v),
+        .wd_ready_o         (w_swd_rdy),
+        .wd_data_i          (w_swd_data),
+        .wd_strb_i          (w_swd_strb),
+        .wd_last_i          (w_swd_last),
+        .wr_done_valid_o    (w_wdone_v),
+        .wr_done_ready_i    (w_wdone_rdy),
+        .wr_done_id_o       (w_wdone_id),
+        .ar_rec_valid_i     (w_ar_rec_v),
+        .ar_rec_ready_o     (w_ar_rec_rdy),
+        .ar_rec_i           (w_ar_rec),
+        .ar_rec_mlast_i     (w_ar_rec_mlast),
+        .rd_alloc_valid_o   (w_rda_v),
+        .rd_alloc_ready_i   (w_rda_rdy),
+        .rd_alloc_id_o      (w_rda_id),
+        .rd_alloc_skip_o    (w_rda_skip),
+        .rd_alloc_keep_o    (w_rda_keep),
+        .rd_alloc_last_o    (w_rda_last),
+        .rd_alloc_mlast_o   (w_rda_mlast),
+        .wr_live_o          (w_wr_live),
+        .rd_live_o          (w_rd_live),
         .sched_age_thresh_i (sched_age_thresh_i),
         .wr_sch_valid_o     (w_wr_sch_v),
         .wr_sch_pend_o      (w_wr_sch_pend),
@@ -901,7 +1006,6 @@ module pumice_core
         .wr_slot_x_o        (w_wr_slot_x),
         .rd_push_id_o       (w_rd_push_id),
         .wr_push_id_o       (w_wr_push_id),
-        // per-bank head records
         .bank_row_active_i  (w_bank_row_active[0]),
         .bank_open_row_i    (w_bank_open_row[0]),
         .wr_head_o          (w_wr_head),
@@ -912,7 +1016,7 @@ module pumice_core
         .rd_lu_o            (w_rd_lu),
         .wr_bank_cnt_o      (w_wr_bcnt),
         .rd_bank_cnt_o      (w_rd_bcnt),
-        .wr_sch_blk_i       (w_wr_sch_blk),   // MC-037 streak block, applied by the exact records
+        .wr_sch_blk_i       (w_wr_sch_blk),   // MC-037 streak block, applied by the exact records,
         .rd_sch_blk_i       (w_rd_sch_blk),
         .sch_blk_act_i      (w_sch_blk_act),
         .sch_blk_chg_i      (w_sch_blk_chg),
@@ -920,8 +1024,7 @@ module pumice_core
         .sch_blk_chg_rd_bank_i (w_sch_blk_chg_rd_bank),
         .sch_blk_chg_wr_bank_i (w_sch_blk_chg_wr_bank),
         .ins_hold_o         (w_ins_hold),
-        .iss_bank_i         (w_cand_bank),        // MC-043 timing round 4: the pick core's winner bank
-        // scheduler -> CAMs
+        .iss_bank_i         (w_cand_bank),        // MC-043 timing round 4: the pick core's winner bank,
         .wr_commit_valid_i  (w_wr_commit_v),
         .wr_commit_slot_i   (w_wr_commit_slot),
         .wr_commit_ready_o  (w_wr_commit_rdy),
@@ -929,31 +1032,14 @@ module pumice_core
         .rd_issue_valid_i   (w_rd_issue_v),
         .rd_issue_slot_i    (w_rd_issue_slot),
         .rd_issue_ready_o   (w_rd_issue_rdy),
-        // DFI data
         .wr_cm_rd_valid_o   (w_cm_v),
         .wr_cm_rd_ready_i   (w_cm_rdy),
         .wr_cm_rd_data_o    (w_cm_data),
         .wr_cm_rd_strb_o    (w_cm_strb),
         .wr_cm_rd_last_o    (w_cm_last),
-        .rd_dfi_ret_valid_i (w_ret_v),
-        .rd_dfi_ret_ready_o (w_ret_rdy),
-        .rd_dfi_ret_data_i  (w_ret_data),
-        .rd_dfi_ret_resp_i  (w_ret_resp),
-        .rd_dfi_ret_last_i  (w_ret_last),
-        // observability
         .ev_aw_stall_o      (w_ev_aw_stall),
         .ev_ar_stall_o      (w_ev_ar_stall),
-        .ev_ring_full_o     (w_ev_ring_full),
-        .dbg_aw_slverr_o    (w_ev_aw_ragged),  // the ragged-AW event now means "an AW answered SLVERR" (FIXED / WRAP)
-        .dbg_ar_slverr_o    (),
-        .dbg_ret_orphan_o   (w_ev_ret_orphan),
-        .busy_o             (),
-        .agg_enable_i       (agg_enable_i),
-        .agg_age_i          (agg_age_i),
-        .agg_bypass_thresh_i(agg_bypass_thresh_i),
-        .agg_idle_i         (agg_idle_i),
-        .agg_wr_merge_o     (w_agg_wr_merge),
-        .agg_rd_merge_o     (w_agg_rd_merge)
+        .busy_o             ()
     );
 
     // ======================================================================
@@ -1047,6 +1133,7 @@ module pumice_core
         .NUM_ENTRIES   (CAM_N),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
+        .HAS_CMD_HISTORY(CMD_HISTORY_EN != 0),   // DV: build the scheduler-side scoreboard when armed
         .CMD_DELAY     (CMD_DELAY_EFF),
         // Init is owned by u_init_plane; the scheduler plane takes its
         // external-init mode (the same mode scoria's wrapper uses).
@@ -1330,6 +1417,7 @@ module pumice_core
         .cal_data_i      (w_cal_data),
         .cal_valid_i     (w_cal_valid),
         .cal_busy_o      (w_cal_busy),
+        .dq_cal_busy_o   (w_dq_cal_busy),
         .cal_done_o      (cal_done_o),
         .cal_err_o       (cal_err_o),
         .mrr32_data_o    (mrr32_data_o),

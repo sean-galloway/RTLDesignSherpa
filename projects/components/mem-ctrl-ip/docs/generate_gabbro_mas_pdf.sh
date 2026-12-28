@@ -17,6 +17,10 @@ set -euo pipefail
 # Default values
 REV="0.1"
 ASSETS="gabbro_mas/assets"
+# Chapters and figures shared by every MAS that builds the same plane with the
+# same parameter values (the Micro Architect, 2026-12-27); linked from the
+# index as ../shared_mas/...
+SHARED_ASSETS="shared_mas/assets"
 MAS_INDEX="gabbro_mas/gabbro_mas_index.md"
 
 # Detect repository root (docs -> mem-ctrl-ip -> components -> projects -> repo root)
@@ -82,6 +86,7 @@ echo "------------------------------------------------------------"
 echo "  Version:     ${REV}"
 echo "  Input:       ${MAS_INDEX}"
 echo "  Assets:      ${ASSETS}"
+echo "  Shared:      ${SHARED_ASSETS}"
 echo "  Output:      ${OUTPUT_DOCX} (and ${OUTPUT_PDF})"
 echo "  Repo Root:   ${REPO_ROOT}"
 echo "------------------------------------------------------------"
@@ -96,8 +101,29 @@ sed -e "s/^  date: .*/  date: \"$(date +'%B %-d, %Y')\"/" \
     "${STYLE_SRC}" > "${BUILD_STYLE}"
 trap 'rm -f "${BUILD_STYLE}"' EXIT
 
+# The shared chapters (shared_mas) label their figures and tables PC.n / OC.n
+# in the source; the book's own chapter numbers are substituted in a temporary
+# copy so the lists of figures and tables pick them up.
+PC_CHAPTER=14   # shared_mas/ch_perf_counters in the gabbro book
+OC_CHAPTER=15   # shared_mas/ch_ocelus_plane in the gabbro book
+AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
+BUILD_TREE=".build_gabbro_mas"
+rm -rf "${BUILD_TREE}"
+trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
+for book in granite_mas shared_mas gabbro_mas; do
+  mkdir -p "${BUILD_TREE}/${book}"
+  ln -s "../../${book}/assets" "${BUILD_TREE}/${book}/assets"
+done
+(cd gabbro_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/gabbro_mas")
+(cd shared_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
+find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
+  -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
+  -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
+  -e "s/\bAX\.\([0-9]\)/${AX_CHAPTER}.\1/g" {} +
+BUILD_INDEX="${BUILD_TREE}/${MAS_INDEX}"
+
 python3 "${REPO_ROOT}/bin/md_to_docx.py" \
-  "${MAS_INDEX}" "${OUTPUT_DOCX}" \
+  "${BUILD_INDEX}" "${OUTPUT_DOCX}" \
   --style "${BUILD_STYLE}" \
   --expand-index \
   --skip-index-content \
@@ -119,6 +145,8 @@ python3 "${REPO_ROOT}/bin/md_to_docx.py" \
   --assets-dir "${ASSETS}/graphviz" \
   --assets-dir "${ASSETS}/puml" \
   --assets-dir "${ASSETS}/wavedrom" \
+  --assets-dir "${SHARED_ASSETS}" \
+  --assets-dir "${SHARED_ASSETS}/graphviz" \
   --quiet
 
 

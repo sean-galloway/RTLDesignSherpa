@@ -1,0 +1,38 @@
+// Perf-efficient class HAS, chapter "The settled planes and interfaces":
+// the edges of a class member and the observe-only blocks. Class level.
+// Classes: host / register / DFI edges -> Interface; CSR block (PeakRDL
+// regblock, registered fields) -> Registered; counters -> Registered;
+// Ocelus plane and counters are build options -> Optional for Ocelus.
+digraph planes {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>The edges of a class member: AXI4 host port, register port, DFI to the PHY, and the observe-only counters and monitor plane</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    cpu  [label="Register port\ncpuif passthrough\n(req, addr, wr data / ack, rd data)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    axi  [label="Host AXI4\nAW, W, B, AR, R\n(flopped at skid buffers)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; cpu; axi; }
+
+    csr  [label="CSR block\ngenerated register block\nevery runtime setting,\nstatus and counter read-back", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    core [label="Data path of the member\naxi4-plane, per-bank FIFO storage-plane,\nscheduler plane\n(Figure 3.1)", shape=box, width=4.2, height=1.1, group=C];
+    cnt  [label="Performance counters\nmc_perf_counters,\nmc_age_perf_counters\n(observe only)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; csr; core; cnt; }
+
+    mon  [label="Ocelus monitor plane\nmc_ocelus_plane\nbus monitors, build option\n(observe only)", shape=box, style="filled,dashed", fillcolor="#F2F2F2", group=R];
+    dfi  [label="DFI plane\nof the member's DFI revision\ncommand formatter, write serializer,\nread aligner, optional clock crossing", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; dfi; mon; }
+    cnt -> mon [style=invis];
+
+    bar [label="DFI pin bus to the PHY (flopped): command phases, write data and enable, read enable; read data and valid back", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12.5, height=0.5, fontsize=12];
+
+    cpu -> csr [dir=both, xlabel="register\nread / write"];
+    axi -> core [dir=both, penwidth=1.8, xlabel="AW, W, AR in;\nB, R out"];
+    csr -> core [style=dashed, color="#777777", xlabel="settings"];
+    core -> cnt [style=dashed, color="#777777", xlabel="event\nstrobes\n "];
+    csr -> cnt [dir=back, style=invis];
+    core -> dfi [dir=both, penwidth=1.8, xlabel="commands, write data down;\nread data back"];
+    core -> mon [style=dashed, color="#777777", xlabel="    AXI4 and\n    DFI taps"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI"];
+}

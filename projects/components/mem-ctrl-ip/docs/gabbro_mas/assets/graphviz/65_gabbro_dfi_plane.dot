@@ -1,0 +1,83 @@
+// gabbro only (granite builds mc_dfi_2p1_plane): u_dfi_plane (mc_dfi_3p1_plane)
+// and the two gabbro_core stages behind it (static ODT, tphy_wrdata offset),
+// the overview. This .dot is the source of the figure.
+// Drawn for the Genesys2 BOARD build (gabbro_char_macro.sv:668-692:
+// DFI_CDC_EN 0, dfi_clk = mc_clk, dfi_rstn = mc_rst_n): the g_sync branch of
+// mc_dfi_cdc (mc_dfi_cdc.sv:312-408), four gaxi_fifo_sync, command 4, write
+// data 16, staged token 16, read 4 (gabbro_core.sv:130-134, 1407-1413), the
+// command fall-through (GABBRO_DFI_CMD_FALLTHRU 1, gabbro_pkg.sv:88;
+// mc_dfi_cdc.sv:339-344), two sticky init flops and no init token FIFOs
+// (mc_dfi_cdc.sv:397-405). The gabbro_core default (DFI_CDC_EN 1) is in the note.
+// The sub-blocks have their own figures: the crossing (u_cdc), the command
+// path (u_cmd) and its formatter, the write-data path (u_wr + the stages),
+// the read-data path (u_rd), the write-leveling crossing.
+// Other values checked in the working tree: DFI_RATE 4 (gabbro_pkg.sv:35),
+// DRAM_BEAT_WIDTH 64, DFI word 256 bits; BL_PUMICE 4, BURST_WORDS 1,
+// N_SUBCMD 1, RD_EN_CYC 1 (gabbro_core.sv:156-173); DUAL_ISSUE 1
+// (gabbro_core.sv:84); command word 57 bits = 35 main + 22 row lane
+// (gabbro_core.sv:395-396). HAS_CAL_CAPTURE 0, HAS_DBI 0, CMD_HISTORY_EN 0:
+// not built, not drawn. The leveling crossing has no DFI_CDC_EN branch, so
+// the board builds it; gabbro_char_macro.sv:784-792 leaves its PHY pins open.
+// Classes:
+//   u_cdc FIFOs: gaxi_fifo_sync -> Storage.
+//   u_cmd: pins come from the formatter flops (then a rotate and merge) -> Registered.
+//   u_wr, u_rd: launch / capture timing from flops, but the data passes
+//     straight through (FIFO head to pins, pins to FIFO) -> Combinational, hold in the label.
+//   write-data offset: 3-deep delay line, tap 0 bypasses it -> Registered.
+//   static ODT: one flop r_odt_on -> Registered.
+//   leveling crossing: cdc_synchronizer x4 + sync_pulse -> Registered.
+digraph gabbro_dfi_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.25, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro DFI 3.1 plane u_dfi_plane and the gabbro_core stages behind it, Genesys2 board build (DFI_CDC_EN 0, one clock mc_clk): write data left, command centre, read data back up the right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd  [label="Write data in (mc_clk)\nfrom the store's commit stream\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    p_cmd [label="DDR command in (mc_clk)\nfrom the scheduler plane\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_rd  [label="Read data out (mc_clk)\nto the axi4-plane's return ring\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    p_wl  [label="Write leveling (mc_clk)\nfrom / to the training plane\n(flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    { rank=same; p_wd; p_cmd; p_rd; p_wl; }
+    p_wd -> p_cmd -> p_rd -> p_wl [style=invis];
+
+    f_wd  [label="Write-data FIFO\nmc_dfi_cdc - u_cdc.u_wd_fifo\ngaxi_fifo_sync, 16 x {last, strb 32, data 256}\n+ staged-burst token FIFO (16)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    f_cmd [label="Command FIFO\nmc_dfi_cdc - u_cdc.u_cmd_fifo\ngaxi_fifo_sync, 4 x 57-bit command word\nempty: the command falls through (no flop)\n+ sticky dfi_init start / complete flops", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    f_rd  [label="Read-return FIFO\nmc_dfi_cdc - u_cdc.u_rd_fifo\ngaxi_fifo_sync, 4 x {last, resp, data 256}", shape=cylinder, fillcolor="#E8DFF5", group=R];
+    wls   [label="Leveling crossing\ncdc_synchronizer x4 (3 flops)\n+ sync_pulse (strobe)\nbuilt on one clock too", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; f_wd; f_cmd; f_rd; wls; }
+
+    wr    [label="Write serializer\nmc_dfi_wr_serializer - u_wr\nlaunch t_phy_wrlat after the write fire;\ndata straight from the FIFO head", shape=box, group=W];
+    cmd   [label="Command path\nmc_dfi_3p1_cmd_path - u_cmd\nmain formatter + row-lane formatter (flops),\nrotate onto the phase, merge", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    rd    [label="Read aligner\nmc_dfi_rd_aligner - u_rd\nenable t_rddata_en after the read fire;\ndata straight into the FIFO", shape=box, group=R];
+    { rank=same; wr; cmd; rd; }
+
+    wro   [label="Write-data offset (gabbro_core)\n3-deep delay line, tap t_phy_wrdata 0..3\n(tap 0: no flop)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    odt   [label="Static ODT (gabbro_core)\nodt_static AND init_done,\none flop (r_odt_on), ORed onto all 4 phases", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dflt  [label="gabbro_core default (DFI_CDC_EN 1, two clocks)\l  FIFOs are gaxi_fifo_async: command 32,\l    write data 16, token 32, read 32\l  no command fall-through\l  init start / complete cross as token FIFOs\l  static ODT through a 3-flop synchronizer\l  lost-beat pulse through a sync_pulse\l", shape=note];
+    { rank=same; wro; odt; dflt; }
+    wro -> odt -> dflt [style=invis];
+
+    bar [label="DDR PHY (k7ddrphy): DFI 3.1 pin bus on dfi_clk = mc_clk, 4 phases per cycle. RESET# and CKE come straight from u_init; dfi_wrdata_cs_n and dfi_rddata_cs_n are tied 0",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=19.3, height=0.5, fontsize=12];
+
+    // write data, down the left
+    p_wd -> f_wd [xlabel="write data\n+ strb + last"];
+    f_wd -> wr   [xlabel="DFI words"];
+    wr   -> wro  [xlabel="dfi_wrdata,\nmask"];
+    wro  -> bar  [xlabel="Write to DDR\n(data, mask; the enable\ngoes undelayed)"];
+    // command, down the centre
+    p_cmd -> f_cmd [penwidth=1.8, xlabel="DDR Command\n+ row lane"];
+    f_cmd -> cmd   [penwidth=1.8, xlabel="command word"];
+    cmd   -> odt   [penwidth=1.8, xlabel="command pins\n(odt = 0)"];
+    odt   -> bar   [penwidth=1.8, xlabel="DDR Command\n(one 4-phase word)\n+ ODT"];
+    cmd -> wr [style=dashed, color="#777777", constraint=false, xlabel="write fire"];
+    cmd -> rd [style=dashed, color="#777777", constraint=false, xlabel="read fire"];
+    // read data, back up the right
+    rd   -> bar  [dir=back, color="#1A7A1A", xlabel="Read from DDR\n(enable down,\ndata + valid up)"];
+    f_rd -> rd   [dir=back, color="#1A7A1A", xlabel="DFI words"];
+    p_rd -> f_rd [dir=back, color="#1A7A1A", xlabel="read data\n+ resp + last"];
+    // leveling
+    p_wl -> wls [dir=both, style=dashed, color="#777777", xlabel="request, mode,\nstrobe /\nack, prime DQ"];
+    wls  -> bar [dir=both, style=dashed, color="#777777", xlabel="dfi_phylvl_req / ack,\nwrlvl mode, strobe,\nprime DQ (left open\non this board)"];
+}

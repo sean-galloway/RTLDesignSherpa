@@ -546,6 +546,9 @@ module granite_char_top #(
 `ifdef GRANITE_STORE_BACKEND
         .STORE_BACKEND      (`GRANITE_STORE_BACKEND),
 `endif
+`ifdef GRANITE_STORE_QUEUES
+        .STORE_QUEUES       (`GRANITE_STORE_QUEUES),
+`endif
 `ifdef GRANITE_BANK_FIFO_DEPTH
         .BANK_FIFO_DEPTH    (`GRANITE_BANK_FIFO_DEPTH),
 `endif
@@ -585,11 +588,12 @@ module granite_char_top #(
         // pack off (the board never issues a narrow burst); snarf was already
         // 0. The pool age is ON (HAS_AGE 1, memory-controllers MC-058,
         // 2026-12-25). GRANITE_RESEARCH_CFG (create_project.tcl env
-        // GRANITE_RESEARCH_CFG=1) builds the research configuration with both
-        // on; it wins over the per-knob GRANITE_STORE_MERGE_EN define.
+        // GRANITE_RESEARCH_CFG=1) builds the research configuration: the
+        // narrow pack on. The combiner is no longer buildable (the single
+        // mc_axi4_plane builds none, Micro Architect 2026-12-27; granite_core
+        // stops elaboration on STORE_MERGE_EN = 1).
         // GRANITE_FPGA_SKU=1 is accepted and does nothing.
 `ifdef GRANITE_RESEARCH_CFG
-        .STORE_MERGE_EN     (1'b1),
         .NARROW_EN          (1'b1),
 `elsif GRANITE_STORE_MERGE_EN
         .STORE_MERGE_EN     (`GRANITE_STORE_MERGE_EN),

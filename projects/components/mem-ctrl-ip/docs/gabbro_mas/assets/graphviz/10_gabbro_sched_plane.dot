@@ -1,0 +1,70 @@
+// gabbro scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as gabbro_core builds it.
+// Parameters assumed (gabbro_core.sv:1145-1177): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 1,
+// RESTART_QUIESCE 1, HAS_INIT_SEQUENCER 0, HAS_MODE_REGISTER 0, HAS_REFRESH_CTRL 0,
+// HAS_PAGE_POLICY 1, BANK_AP_SIBLING_HOLD 0 (default), HAS_STREAK_CAP 0, HAS_CMD_HISTORY 0,
+// NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, CMD_FIFO_DEPTH 16. maint_req_i tied 0.
+// This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
+// Classes (from the RTL):
+//   store / init / refresh (gabbro) / training ports, the plane-edge bar -> Interface.
+//   demand vector + r_open_row_demand: comb OR then a flop            -> Registered.
+//   mc_page_policy, mc_bank_timers, mc_global_timers,
+//   mc_xddr2_refresh_ctrl (granite): outputs are flops                 -> Registered.
+//   mc_cmd_arb_bank (with mc_row_lane inside): the many-to-one pick   -> pick.
+//   command word pack: wires                                           -> Combinational.
+//   mc_cmd_release: gaxi_fifo_sync u_cmd_fifo, 16 words               -> Storage.
+digraph gabbro_sched_plane {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.9, fontname="Helvetica",
+           label=<<B>gabbro scheduler plane, Genesys2 board build (u_sched_plane, on aclk): head records in, one DDR3 command word out; refresh outside the plane, ZQCS port, restart quiesce</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- sources (top row)
+    store [label="Per-bank FIFO store (flopped records)\nmc_store_bank_fifo - u_fifo_store\nwr head, wr head2, rd head, rd head2 x 8 banks;\nslot tables (row, col by slot); sink ready", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    init [label="Init sequencer (flopped)\nmc_xddr3_init_sequencer - u_init\ninit commands, init_done", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    refc [label="Elastic refresh controller (flopped)\nmc_xddr3_refresh_ctrl - u_refresh\n(outside the plane, in gabbro_core)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    train [label="Training plane (flopped)\nmc_xddr3_training_plane - u_train_plane\nperiodic ZQCS", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; store; init; refc; train; }
+    store -> init -> refc -> train [style=invis];
+
+    // ---- plane logic above the pick
+    dem [label="Open-row demand, per bank\n(head vld AND hit, rd OR wr)\nr_open_row_demand", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    
+    pp  [label="Page policy\nmc_page_policy - g_page_policy.u_page_policy\nmode decode, drain-close predictor,\nper-bank idle timers (timeout close)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    // ---- the pick
+    sched [label="Command pick core: mc_cmd_arb_bank - g_bank_pick.u_bank_pick  (16 pairs = 8 banks x {rd, wr})\ndecode -> arbiter -> fire; override: INIT, else restart-quiesce PREs while\ninit_done is low; then REF (drain PREs first); then ZQCS;\nrow lane inside: mc_row_lane - g_lane2.u_row_lane (a demand ACT / PRE to another bank, beside a main-lane column)",
+           shape=polygon, sides=4, distortion=0.08, width=13.5, height=0.9, fillcolor="#FFF2CC"];
+
+    // ---- shared state the fires feed
+    btim [label="Bank timers and row image\nmc_bank_timers - u_bank_timers\n8 x mc_bank_timer: tRCD, tRAS, tRC, tRP,\ntRTP / tWR, AP self-close, open row [15 bits]", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    gtim [label="Global timers\nmc_global_timers - u_global_timers\ntFAW (4 slots), tRRD, tWTR, tRTW", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pack [label="Command word pack (57 bits)\n{row lane: act, pre, bank, row;\nmain lane: ap, col, row, bg, bank,\nrank, extra, op}", shape=box];
+    { rank=same; btim; gtim; pack; }
+    btim -> gtim -> pack [style=invis];
+
+    fifo [label="Command release line\nmc_cmd_release - u_cmd_release\ngaxi_fifo_sync u_cmd_fifo: 16 words, in order\nCMD_DELAY tokens; fast read release\n(span re-arm); hold: tied 0", shape=cylinder, fillcolor="#E8DFF5"];
+    nb   [label="Not built in gabbro (no node): init sequencer, mode-register shadow,\lrefresh controller (all three are in gabbro_core), generic maintenance\lport (tied 0), streak cap, knob latch, FR-FCFS core, row-hit tracker,\lcommand-history checker\l", shape=note];
+    { rank=same; fifo; nb; }
+    fifo -> nb [style=invis];
+
+    bar [label="Plane edge (flopped: command FIFO)  -  to mc_dfi_3p1_plane u_dfi_plane: DDR3 command word (main lane + row lane {ACT, PRE, bank, row}); row image to the store, the init sequencer (quiesce) and the observers",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15.5, height=0.5, fontsize=12];
+
+    // ---- request flow into the pick (contenders on the wide edge)
+    store -> sched [dir=both, penwidth=1.4, xlabel="WR / RD head records\n(commit / issue slot back,\ncomb from the fire)"];
+    store -> dem   [xlabel="head vld, hit"];
+    dem   -> pp    [xlabel="demand veto\n(1 cycle old)"];
+    pp    -> sched [dir=both, style=dashed, color="#777777", xlabel="timeout PRE request, AP mode,\ndrain-close ok (registered)\n(fired commands back)"];
+    init  -> sched [xlabel="INIT commands,\ninit_done"];
+    refc -> sched [dir=both, xlabel="REF request, drain\n(grant back)"];
+    train -> sched [dir=both, xlabel="ZQCS request\n(grant back)"];
+
+    // ---- out of the pick
+    sched -> pack [minlen=2, penwidth=1.8, xlabel="main lane: any op (a_cmd_*)\nrow lane: ACT / PRE (a2_*)\n(comb; push_ready back)"];
+    sched -> btim [minlen=2, dir=both, style=dashed, color="#777777", xlabel="fires: evt (main), evt2 (row lane)\n(ready live + lookahead,\nrow image back)"];
+    sched -> gtim [minlen=2, dir=both, style=dashed, color="#777777", xlabel="ACT, RD, WR fires\n(tFAW, tRRD, tWTR,\ntRTW ok back)"];
+    pack  -> fifo [penwidth=1.8, xlabel="push when the\nmain lane fires"];
+    fifo  -> bar  [penwidth=1.8, xlabel="DDR command\n(cmd_*, cmd2_*)"];
+    btim  -> bar  [style=dashed, color="#777777", xlabel="row image\n(bank_row_active,\nbank_open_row)"];
+}

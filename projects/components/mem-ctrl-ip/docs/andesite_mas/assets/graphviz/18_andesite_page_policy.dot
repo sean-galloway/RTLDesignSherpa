@@ -1,0 +1,29 @@
+// andesite_page_policy as andesite_scheduler_plane uses it: telemetry counters; its close decisions reach a port the core does not read.
+// This .dot is the source.
+// Classes from the RTL (andesite_page_policy.sv): op decodes (:146-153) -> Combinational; r_idle / r_expired (:187-208) -> Registered;
+//   mode decode and close request (:130-141, :213-224) -> Combinational, unused by u_core (HAS_PAGE_POLICY 1) -> Optional;
+//   counters and marks (:244-295) -> Registered.
+digraph andesite_page_policy {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_page_policy in andesite: counts hits, misses and empties from the issued command stream; the close decisions are not consumed (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cmd  [label="Issued command (observed)\ncmd_valid_o and cmd_ready_i,\nop, bank, row", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    img  [label="Row image and mode ports\nbank_row_active_i, bank_open_row_i (rank 0),\npolicy_mode_i, tr_init_i, demand_i", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; cmd; img; }
+    dec  [label="Op decode (comb)\ncolumn, ACT, PRE or PREA,\nsingle-bank PRE, refresh", group=C];
+    tmr  [label="Per-bank idle timers\nr_idle, r_expired\n(mode 3, fixed open, only)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; dec; tmr; }
+    cntr [label="Counters and marks\nr_conflict_mark, r_act_pending per bank;\npage hit, miss, empty, ACT, PRE, REF,\nREF with demand, row hits per bank (32 bits each)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    cls  [label="Close decisions (comb)\nap_mode_en_o, ap_close_o,\ntimeout_pre_req_o / _bank_o\nwired to u_core inputs that are read only\nwhen HAS_PAGE_POLICY = 0: not used", style="filled,dashed", group=R];
+    { rank=same; cntr; cls; }
+    bar  [label="Telemetry outputs of andesite_core: stat_page_hit_o, stat_page_miss_o, stat_page_empty_o, stat_act_o, stat_pre_o, stat_ref_o, stat_ref_busy_o, stat_row_hit_o[bank]", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=12, group=C];
+    cmd -> dec [penwidth=1.8, xlabel="op, bank   "];
+    img -> tmr [xlabel="   row open, mode, timeout"];
+    dec -> cntr [penwidth=1.8, xlabel="class of each   \ncommand   "];
+    dec -> tmr [style=dashed, color="#777777", constraint=false, xlabel="any command to the bank"];
+    tmr -> cls [xlabel="   expired banks"];
+    tmr -> cntr [style=dashed, color="#777777", constraint=false, xlabel="timeout close\n(no conflict mark)"];
+    cntr -> bar [penwidth=1.8, xlabel="counts   "];
+}

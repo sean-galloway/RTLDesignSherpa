@@ -1,0 +1,58 @@
+// gabbro board build: how the Genesys2 bitstream is assembled, and the rig around the controller.
+// This .dot is the source. Controller: gabbro only.
+// Build drawn: the Genesys2 board build at 100 MHz (build-gabbro, top gabbro_char_top),
+// every make variable at its default: SYS_CLK_HZ 100000000, GABBRO_PERF_CNT 1.
+// Source lines (HEAD ae51a748f): build-gabbro/Makefile:22-24, :42-49;
+//   fpga/tcl/create_project.tcl:12-13, :43-55, :67-81; gabbro_char_top.sv:58-73, :112-153, :476-491;
+//   gabbro_char_harness.sv:76-100, :521-540, :594; gabbro_char_macro.sv:75-95, :623, :668-692;
+//   gabbro_top_geared.sv:585-602, :656-703; fpga/constraints/timing.xdc:19-53.
+// Classes from the RTL:
+//   make variables, constraints: build inputs -> note.
+//   create_project.tcl: turns the environment into two generics, no state -> logic (comb).
+//   gabbro_char_top (MMCM, reset hold), gabbro_char_harness (UART bridge, harness_csr, DFI
+//   alignment stages), gabbro_char_macro (engines), gabbro_top_geared (gabbro_csr field flops,
+//   reset synchronizers), gabbro_core: registered outputs -> Registered.
+//   Host PC and the DDR3 pads: outside the FPGA design -> Interface; the pads are the bar.
+digraph gabbro_build_assembly {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>gabbro board build on the Genesys2 at 100 MHz: build inputs down to the controller core, and the rig around the controller</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    env   [label="make variables (environment)\lSYS_CLK_HZ (default 100000000; 80000000 = first silicon)\lGABBRO_PERF_CNT (default 1)\l", shape=note, group=C];
+    xdc   [label="Constraints\lboard_pins.xdc, the DDR3 pin file, idelay_group.xdc\ltiming.xdc: 0.2 ns setup uncertainty on the controller clock,\l  false paths from the configuration CSRs\l", shape=note, group=R];
+
+    tcl   [label="Project script\ncreate_project.tcl\nexpands gabbro_char_board.f, drops the simulation stubs,\nsets the generics CLK_HZ and GABBRO_PERF_CNT on the top", shape=box, group=C];
+
+    top   [label="Board top\ngabbro_char_top\nMMCM: 200 MHz board clock to sys4x 400 MHz, sys 100 MHz, 200 MHz delay reference;\nresets held until MMCM lock and IDELAYCTRL ready", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    har   [label="Characterization harness\ngabbro_char_harness - u_harness\nUART to AXI4-Lite bridge, 1x4 configuration bridge, harness_csr;\ndfi_init_complete tied high", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    mac   [label="Engines and controller socket\ngabbro_char_macro - u_macro\ncharacterization engines, APB to PeakRDL adapter u_csr_shim;\ndfi_clk and dfi_rstn fed from the controller clock and reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    gear  [label="Controller top\ngabbro_top_geared - u_ctrl\nhost 256 = DFI word 256: width converters bypassed;\ngabbro_csr u_csr field flops, reset synchronizers", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    core  [label="Controller core\ngabbro_core - u_ctrl.u_core\naxi4-plane, per-bank FIFO storage-plane, scheduler plane, DDR3 init, refresh and training,\nDFI 3.1 plane, performance counters; Ocelus plane not built (HAS_MON 0)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    aln   [label="DFI alignment stages in the harness\ndfi_cmd_delay, dfi_rddata_delay\n(host-set delays, 0 / 0 at the board point)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    phy   [label="PHY in the board top\nflat-to-phase DFI adapter, generated k7ddrphy (4 phases, per clock), IDELAYCTRL", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    host  [label="Host PC\ngabbro_char_profiles.py, gabbro_device.py\n(UART 115200, flopped at the bridge in u_harness)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+
+    bar   [label="DDR3 pads: two MT41J256M16, 32-bit DQ, 1 GiB, DDR3-800 (400 MHz CK)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, group=C];
+
+    env  -> tcl  [xlabel="exported   \nvariables   "];
+    { rank=same; tcl; xdc; }
+    tcl  -> xdc  [dir=back, style=dashed, color="#777777", minlen=3, xlabel="added to the project"];
+    tcl  -> top  [penwidth=1.8, xlabel="generics   \nCLK_HZ 100000000,   \nGABBRO_PERF_CNT 1   "];
+    top  -> har  [penwidth=1.8, xlabel="parameters: 1 rank, 8 banks, row 15, column 10,   \nDFI_RATE 4, DRAM_BL 8, beat 64, device 32,   \nhost AXI 256, NARROW_EN 1, GABBRO_PERF_CNT 1   "];
+    har  -> mac  [penwidth=1.8, xlabel="the same, plus harness defaults   \nDUAL_ISSUE 1, FIXED_TIMINGS 0,   \nAXI id 8, user 8, address 32   "];
+    mac  -> gear [penwidth=1.8, xlabel="the same, plus   \nDFI_CDC_EN 0, HAS_MON 0,   \nCSR_ADDR_W 12   "];
+    gear -> core [penwidth=1.8, xlabel="every top parameter; the rest at   \ntheir defaults: HAS_AGE 1, STORE_BACKEND 1,   \nNUM_ENTRIES 16, RD_RET_DEPTH 32   "];
+    core -> aln  [penwidth=1.8, xlabel="DDR Command,   \nWrite to DDR   \n(DFI 3.1, one clock)   "];
+    aln  -> phy  [penwidth=1.8, xlabel="aligned DFI   "];
+    phy  -> bar  [penwidth=1.8, xlabel="DDR3 command,   \nwrite data   "];
+    bar  -> phy  [color="#1A7A1A", xlabel="Read from DDR    "];
+    phy  -> aln  [color="#1A7A1A", xlabel="read data,    \nper phase    "];
+    aln  -> core [color="#1A7A1A", xlabel="read data,   \naligned   "];
+
+    { rank=same; gear; host; }
+    gear -> host [dir=back, style=dashed, color="#777777", minlen=5, xlabel="run-time settings\n(UART, harness bridges, APB)"];
+}

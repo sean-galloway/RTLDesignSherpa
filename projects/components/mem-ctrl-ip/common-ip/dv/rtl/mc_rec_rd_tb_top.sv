@@ -29,6 +29,7 @@ module mc_rec_rd_tb_top
     parameter int RD_RET_DEPTH        = 32,
     parameter bit ISS_REG             = 1'b0,   // MC-048: the CAM's registered issue
     parameter bit TOT_SPLIT           = 1'b0,   // MC-049: the same-id total as ahead + left
+    parameter int AGE_WIDTH           = 16,     // the CAM's age counter (narrow = a short wrap for the aging test)
     parameter int IW   = AXI_ID_WIDTH,
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = $clog2(NUM_ENTRIES),
@@ -63,6 +64,8 @@ module mc_rec_rd_tb_top
     output logic [NUM_ENTRIES*IW-1:0]           sch_id,
     output logic [NUM_ENTRIES*LW-1:0]           sch_left,
     output logic [NUM_ENTRIES*NUM_ENTRIES-1:0]  sch_older,
+    input  logic [7:0]                          age_thresh,
+    output logic [NUM_ENTRIES-1:0]              sch_age_exceed,
 
     // ---- the scheduler's column issue ----
     input  logic                                issue_valid,
@@ -133,7 +136,8 @@ module mc_rec_rd_tb_top
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
         .COL_STRIDE         (COL_STRIDE),
         .ISS_REG            (ISS_REG),
-        .TOT_SPLIT          (TOT_SPLIT)
+        .TOT_SPLIT          (TOT_SPLIT),
+        .AGE_WIDTH          (AGE_WIDTH)
     ) u_cam (
         .aclk             (aclk),
         .aresetn          (aresetn),
@@ -150,8 +154,8 @@ module mc_rec_rd_tb_top
         .sch_id_o         (sch_id),
         .sch_left_o       (sch_left),
         .sch_older_o      (sch_older),
-        .age_thresh_i     (8'd0),
-        .sch_age_exceed_o (), .sch_old_o (),
+        .age_thresh_i     (age_thresh),
+        .sch_age_exceed_o (sch_age_exceed), .sch_old_o (),
         .sch_qos_o        (),
         .issue_valid_i    (issue_valid),
         .issue_ready_o    (issue_ready),

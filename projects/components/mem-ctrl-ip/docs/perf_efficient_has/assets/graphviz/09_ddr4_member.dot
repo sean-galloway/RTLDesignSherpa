@@ -1,0 +1,32 @@
+// Perf-efficient class HAS, chapter "DDR4 and LPDDR4: diorite". PLANNED:
+// diorite has no RTL at HEAD. Solid = exists in common-ip today; dashed
+// (optional class) = not written. mc_dfi_4p0_plane and the NUM_BG timing in
+// mc_scheduler_plane exist; the BANK_PICK branch ties the bank group to 0
+// (mc_scheduler_plane.sv:1667).
+digraph ddr4 {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>diorite (DDR4 / LPDDR4), planned: what exists in the shared tree today and what is not written</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+
+    init [label="DDR4 init, mode registers,\ntraining\nnot written for this class", shape=box, style="filled,dashed", fillcolor="#F2F2F2", group=L];
+    core [label="Class core, exists\naxi4-plane, per-bank FIFO storage-plane\n(as granite and gabbro build it)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    note [label="No diorite RTL, test or board\nexists at the documented commit.\nDashed blocks are plans.", shape=note, group=R];
+    { rank=same; init; core; note; }
+
+    sch  [label="Scheduler plane, exists\nbank-group timers exist (NUM_BG);\nthe BANK_PICK pick does not\ncarry a bank group yet", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=7.0, height=1.2, group=C];
+    comp [label="diorite composition core,\npackage, CSR block\nnot written", shape=box, style="filled,dashed", fillcolor="#F2F2F2", group=R];
+    { rank=same; sch; comp; }
+
+    dfi  [label="DFI 4.0 plane, exists\nmc_dfi_4p0_plane\nbuilt today only by the\nresearch DDR4 controller", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+
+    bar [label="DFI 4.0 pin bus to a DDR4 PHY: no board rig for this member is in the tree", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.5, fontsize=12];
+
+    core -> sch [penwidth=1.8, xlabel="head records"];
+    init -> sch [style=dashed, color="#777777", xlabel="INIT, ZQ,\nleveling requests\n(planned)"];
+    sch -> dfi [penwidth=1.8, xlabel="commands\n(connection planned)"];
+    dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 4.0"];
+    note -> comp [style=invis];
+}

@@ -78,7 +78,7 @@ module scoria_char_macro
     parameter int DRAM_BL          = SCORIA_G2_DRAM_BL,
     // ---- controller build knobs (scoria_top_geared's defaults) ----
     parameter bit HAS_MON          = 1'b0,
-    parameter bit NARROW_EN        = 1'b1,
+    parameter bit NARROW_EN        = 1'b0,   // must be 0 (MC-060: no narrow pack in scoria_core)
     // the pick core's row lane (scoria TASK-001 / scoria TASK-010); 1 = the FPGA SKU. Runtime
     // enable SCHED_POLICY.dual_issue + DFI_PHASE.row_phase (the host's).
     parameter bit DUAL_ISSUE       = 1'b1,

@@ -1,0 +1,49 @@
+// mc_axi4_narrow_pack as gabbro builds it (g_narrow.u_narrow inside mc_axi4_plane).
+// This .dot is the source: edit it directly (the script that first emitted it is not kept).
+// Controller: gabbro only. NARROW_EN = 1 on the gabbro board (gabbro_char_top.sv:71); granite builds
+// NARROW_EN = 0 (g_no_narrow: wires), so granite has no figure for this block.
+// Build drawn: DW 256, REC_DEPTH = RD_RET_DEPTH + 8 = 40, AWQ_DEPTH 8.
+// Classes from the RTL (mc_axi4_narrow_pack.sv), FSM-free:
+//   host channels -> Interface, comb crossing (AW passes combinationally when u_awq is empty; AR and B are comb).
+//   AW / AR rewrite -> Combinational.
+//   u_awq, u_wrec, u_rrec (gaxi_fifo_sync) -> Storage.
+//   W packer (r_w_*), R replay (r_r_*) -> Registered.
+digraph gabbro_narrow_pack {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.15, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_narrow_pack on the gabbro Genesys2 board build (g_narrow.u_narrow): narrow-AxSIZE bursts packed to full-width beats and replayed</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    haw [label="Host AW\ns_axi_aw*", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    hw  [label="Host W\ns_axi_w*", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=W];
+    har [label="Host AR\ns_axi_ar*", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=R];
+    hr  [label="Host R\ns_axi_r*", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=D];
+    { rank=same; haw; hw; har; hr; }
+    haw -> hw -> har -> hr [style=invis];
+    awr [label="AW rewrite (comb)\nnarrow INCR to full-width\nburst over the same words", shape=box, group=A];
+    wrec [label="W record FIFO\ngaxi_fifo_sync - u_wrec\n{conv, off, size}, depth 40", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    arr [label="AR rewrite (comb)\ngated by R record room", shape=box, group=R];
+    rrec [label="R record FIFO\ngaxi_fifo_sync - u_rrec\n{conv, off, size, len}, depth 40", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    { rank=same; awr; wrec; arr; rrec; }
+    awq [label="AW queue\ngaxi_fifo_sync - u_awq, depth 8\n(comb pass when empty)", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    wpk [label="W packer\nr_w_acc, r_w_acc_strb, r_w_off,\nr_w_first, r_w_ahead", shape=box, peripheries=2, fillcolor="#D6E4F0", group=W];
+    rrp [label="R replay\nr_r_off, r_r_cnt, r_r_first;\none word shown per narrow beat", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; awq; wpk; rrp; }
+    bar [label="To the plane (na_* nets, full-width beats): na_aw*, na_w*, na_ar* down; na_r* up; B passes straight through (na_b* = s_axi_b*)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5, fontsize=12];
+    haw -> awr [xlabel="AW {addr, len, size}"];
+    awr -> awq [xlabel="rewritten AW"];
+    awr -> wrec [style=dashed, color="#777777", constraint=false, xlabel="record per AW"];
+    awq -> bar [xlabel="na_aw*"];
+    hw -> wrec [style=invis];
+    hw -> wpk [xlabel="narrow W beats"];
+    wrec -> wpk [style=dashed, color="#777777", xlabel="head record"];
+    wpk -> bar [xlabel="na_w*: one full-width\nbeat per word"];
+    har -> arr [xlabel="AR {addr, len, size}"];
+    arr -> bar [minlen=2, xlabel="na_ar*\n(rewritten, comb)"];
+    arr -> rrec [style=dashed, color="#777777", constraint=false, xlabel="record per AR"];
+    hr -> rrec [style=invis];
+    hr -> rrp [dir=back, color="#1A7A1A", xlabel="narrow R beats\n(lane selected by offset)"];
+    rrec -> rrp [style=dashed, color="#777777", xlabel="head record\n(AR-order R assumed)"];
+    rrp -> bar [dir=back, color="#1A7A1A", xlabel="na_r*: full-width beats"];
+}

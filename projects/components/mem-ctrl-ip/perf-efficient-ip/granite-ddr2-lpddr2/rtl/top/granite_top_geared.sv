@@ -73,6 +73,7 @@ module granite_top_geared
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO, same-clock builds only (DFI_CDC_EN = 0); with the crossing on
                                             // granite_core uses the whole window, RD_RET_DEPTH x BURST_WORDS (pumice ISSUE-026)
     parameter int STORE_BACKEND   = 1,    // granite_core storage backend (1 = per-bank FIFO store, 0 = entry store)
+    parameter int STORE_QUEUES    = 0,    // mc_bank_fifo_store NUM_QUEUES: 0 = one queue per bank, N = N tag-bound queues per direction
     parameter bit DUAL_ISSUE      = 1'b1, // the pick core's row lane (granite_core; memory-controllers MC-014); 1 = the FPGA SKU since 2026-11-16 (MC-017 board cells)
     parameter int DIR_BATCH_MAX   = GRANITE_DIR_BATCH_MAX, // the direction register's column batch cap (0 = none); the package value, overridable for a sweep (memory-controllers MC-017)
     parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
@@ -492,10 +493,19 @@ module granite_top_geared
 
     // ---- tRTW FLOOR: same protection as pumice_top (BUG-014) ----
     localparam int RD_EN_CYC_TOP = (DRAM_BL + DFI_RATE - 1) / DFI_RATE;
+    // 9-bit sum, clamped to [0, 255]: a t_phy_wrlat above the read window
+    // gives floor 0 (it used to wrap to a floor near 255).
+    logic [8:0] w_t_rtw_floor_raw;
     logic [7:0] w_t_rtw_floor, w_t_rtw_eff;
-    assign w_t_rtw_floor = 8'(hwif_out.PHY_TIMING.t_rddata_en.value)
-                         + 8'(RD_EN_CYC_TOP)
-                         - 8'(hwif_out.PHY_TIMING.t_phy_wrlat.value);
+    always_comb begin
+        w_t_rtw_floor_raw = 9'(hwif_out.PHY_TIMING.t_rddata_en.value) + 9'(RD_EN_CYC_TOP);
+        if (w_t_rtw_floor_raw <= 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value))
+            w_t_rtw_floor = 8'd0;
+        else if ((w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value)) > 9'd255)
+            w_t_rtw_floor = 8'd255;
+        else
+            w_t_rtw_floor = 8'(w_t_rtw_floor_raw - 9'(hwif_out.PHY_TIMING.t_phy_wrlat.value));
+    end
     assign w_t_rtw_eff   = (8'(hwif_out.TIMINGS_RTP_RTW.tRTW.value) > w_t_rtw_floor)
                          ?  8'(hwif_out.TIMINGS_RTP_RTW.tRTW.value)
                          :  w_t_rtw_floor;
@@ -542,6 +552,7 @@ module granite_top_geared
         .DFI_WD_FIFO_DEPTH (DFI_WD_FIFO_DEPTH),
         .DFI_RD_FIFO_DEPTH (DFI_RD_FIFO_DEPTH),
         .STORE_BACKEND    (STORE_BACKEND),
+        .STORE_QUEUES     (STORE_QUEUES),
         .DUAL_ISSUE       (DUAL_ISSUE),
         .BANK_FIFO_DEPTH  (BANK_FIFO_DEPTH),
         .HEAD2_EN         (HEAD2_EN),

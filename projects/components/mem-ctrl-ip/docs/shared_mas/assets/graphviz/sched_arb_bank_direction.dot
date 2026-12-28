@@ -1,0 +1,54 @@
+// granite and gabbro (shared): the direction register of mc_cmd_arb_bank
+// (u_sched_plane.g_bank_pick.u_bank_pick), common-ip/rtl/fub/mc_cmd_arb_bank.sv:2484-2764.
+// Parameters assumed, identical on both controllers: DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8,
+// HAS_RD_PRIO 1, DIR_ADAPT 0 (default, neither core passes it), RUNTIME_POLICY_KNOBS 0,
+// dir_batch_max_i = 255 (GRANITE_DIR_BATCH_MAX granite_pkg.sv:60, GABBRO_DIR_BATCH_MAX
+// gabbro_pkg.sv:68), NUM_BANKS 8. This .dot is the source of the figure (no generator script is kept).
+// Classes (from the RTL):
+//   CSR inputs, request / fire inputs, the output bar        -> Interface.
+//   r_wr_wait / r_wr_starved; r_dir_idle; r_dir, r_dir_batch,
+//   r_dir_flip, r_batch_done                                 -> Registered.
+//   pending / queued reduction, the uses (w_xdir_ok, ...)    -> Combinational.
+//   w_dir_nxt priority chain                                 -> pick.
+digraph sched_arb_bank_direction {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.9, fontname="Helvetica",
+           label=<<B>granite and gabbro mc_cmd_arb_bank, the direction register (on aclk): which of reads or writes holds the bus, and when it turns</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    csr  [label="CSRs (flopped)\nrd_prio_en_i (SCHED_POLICY.dir_mode),\nwr_starve_i [12], wr_burst_i [8];\ndir_batch_max_i = 255 (build constant)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    reqs [label="Arbiter stage (flopped)\nr_req, r_is_col per pair;\nhead vld per bank and direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    fire [label="Fire stage (comb from flops)\ncolumn fire and its direction,\nany demand fire, the winner", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; csr; reqs; fire; }
+    csr -> fire -> reqs [style=invis];
+
+    starve [label="Write starvation\nr_wr_wait [12]: cycles a write head is queued,\ncleared by a write column fire (from the fire stage);\nr_wr_starved = wait >= wr_starve_i\n(read-priority mode only)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    pend [label="Reduction per direction (comb)\ncolumn pending, column ready, row request live,\ncurrent direction has a head queued", shape=box];
+    idle [label="Idle hold\nr_dir_idle [8]: cycles since the current\ndirection last fired; hold while one of its\nheads is queued and the count is below 8", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; starve; pend; idle; }
+    starve -> idle -> pend [style=invis];
+
+    nxt [label="Next direction, first match wins\n1. a column of the other direction fires: turn to it (not for a leftover fire the cycle after a turn)\n2. read priority, reads hold, writes starved: turn to writes\n3. drained: no own column pending, the other has one ready, no idle hold, no own row command in flight: turn\n4. batch cap reached and the other has a column ready: turn\n5. else stay; count this column fire into the batch",
+         shape=polygon, sides=4, distortion=0.03, width=10, height=1.0, fillcolor="#FFF2CC"];
+
+    dreg [label="Direction register\nr_dir (0 reads, 1 writes), r_dir_batch [8],\nr_dir_flip (turned last cycle),\nr_batch_done: batch >= 255, or in read-priority\nmode a write hold >= wr_burst_i (reads: no cap)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    use [label="What the direction gates (comb)\nw_xdir_ok: the other direction's columns may be taken = no own column pending and no idle hold, or batch done\nrow order: the holder's row commands first, the other's once batch done (w_row_yield)\nPRE courtesy: the holder may close a row the other direction still hits, until batch done (DIR_OWNS_ROWS 1)\nrow lane: PRE candidates of the holder's direction only (ride_wr_i = r_dir)", shape=box];
+
+    bar [label="To the decode, the arbiter stage and the row lane of the same module", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+
+    csr  -> starve [style=dashed, color="#777777", xlabel="mode,\nwr_starve"];
+    reqs -> pend   [xlabel="requests, heads\nx 16 pairs"];
+    fire -> idle   [xlabel="demand fire\nof the held\ndirection"];
+    starve -> nxt  [style=dashed, color="#777777", xlabel="writes\nstarved"];
+    pend -> nxt    [penwidth=1.4, xlabel="pending / ready\nper direction"];
+    idle -> nxt    [style=dashed, color="#777777", xlabel="idle hold"];
+    fire -> nxt    [xlabel="column fire\n+ direction"];
+    nxt  -> dreg   [penwidth=1.8, dir=both, xlabel="w_dir_nxt, batch next\n(r_dir, flip, batch done back)"];
+    csr  -> dreg   [style=dashed, color="#777777", xlabel="cap: 255 /\nwr_burst"];
+    dreg -> use    [penwidth=1.4, xlabel="r_dir,\nr_batch_done"];
+    idle -> use    [style=dashed, color="#777777", xlabel="idle hold"];
+    pend -> use    [style=dashed, color="#777777", xlabel="own column\npending"];
+    use  -> bar    [penwidth=1.4, xlabel="column gate, row order,\nPRE courtesy, lane direction"];
+}

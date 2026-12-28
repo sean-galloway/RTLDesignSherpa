@@ -1,0 +1,36 @@
+// gabbro_top_geared: the three pieces of configuration decode between the CSR block and
+// the core (gabbro MAS, chapter "The Top", sections "Page policy decode", "The tRTW floor",
+// "The phase clamp"). This .dot is the source.
+// Controller: gabbro only (granite's top has the same clamped floor and no phase clamp).
+// Build drawn: the Genesys2 board build. DFI_RATE 4 (PHMAX 3: the clamp passes every
+// value), RD_EN_CYC_TOP 1, PAGE_POLICY_BUILD_DEFAULT open page. Same in every build but
+// for those values (gabbro_top_geared.sv:604-651).
+// Classes: hwif_out fields (flops in u_csr) -> Interface (flopped); the three decodes are
+// always_comb -> Combinational; the core's config ports -> Interface (boundary bar).
+digraph gabbro_top_cfg_glue {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", penwidth=1.2, margin="0.14,0.07"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, fontname="Helvetica",
+           label=<<B>gabbro_top_geared configuration decode on the Genesys2 board build (combinational): page-policy override, tRTW floor, DFI phase clamp</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    f1 [label="REFRESH_TUNING.page_policy_or\n(2 bits, flopped in u_csr)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    f2 [label="PHY_TIMING.t_rddata_en, t_phy_wrlat;\nTIMINGS_RTP_RTW.tRTW\n(flopped in u_csr)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    f3 [label="DFI_PHASE.rd_phase, wr_phase, row_phase\n(2 bits each, flopped in u_csr)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; f1; f2; f3; }
+    f1 -> f2 -> f3 [style=invis];
+    d1 [label="Page-policy override (comb)\n1 = open page, 2 = close page,\n0 or 3 = the build default (open page)", group=A];
+    d2a [label="Read-window floor (comb)\nraw = t_rddata_en + RD_EN_CYC_TOP (1), 9 bits;\nfloor = raw - t_phy_wrlat, clamped to 0 .. 255", group=B];
+    d3 [label="Phase clamp (comb)\nwiden to 3 bits, limit to DFI_RATE - 1 (3),\ntruncate to the core's phase width;\nat DFI_RATE 4 every value passes", group=C];
+    { rank=same; d1; d2a; d3; }
+    d2b [label="Larger of the two (comb)\nw_t_rtw_eff = max(tRTW, floor)", group=B];
+    bar [label="gabbro_core u_core configuration ports (levels, read by registers inside the core):  page_policy_i   |   t_rtw_i   |   rd_phase_i, wr_phase_i, row_phase_i",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11.5];
+    f1 -> d1 [xlabel="override code  "];
+    f2 -> d2a [xlabel="read enable delay,  \nwrite latency,  \nprogrammed tRTW  "];
+    f3 -> d3 [xlabel="programmed  \nphases  "];
+    d2a -> d2b [xlabel="floor (8 bits)  \n+ programmed tRTW  "];
+    d1 -> bar [xlabel="w_page_policy  "];
+    d2b -> bar [penwidth=1.8, xlabel="w_t_rtw_eff  \n(read-to-write spacing,  \nnever below the floor)  "];
+    d3 -> bar [xlabel="w_rd_phase, w_wr_phase,  \nw_row_phase  "];
+}

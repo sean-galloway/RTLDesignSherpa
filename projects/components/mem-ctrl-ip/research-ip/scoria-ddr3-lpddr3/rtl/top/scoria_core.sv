@@ -6,20 +6,26 @@
 //
 // Module: scoria_core
 // Purpose: The scoria DDR3/LPDDR3 research controller core: pumice_core's
-//          pre-record-store plane stack (pumice before MC-043 moved it to
-//          mc_axi4_rec_plane) with gabbro_core's DDR3 blocks (scoria TASK-010).
-//          Wires the common-ip planes directly, no scoria-local plane:
-//            1. mc_axi4_plane            (host AXI; intakes + return ring)   = pumice
-//            2. mc_storage_plane         (the wr / rd CAM store; per-entry
-//                                         vectors for FR-FCFS, per-bank head
-//                                         records for BANK_PICK)              = pumice
+//          record-store plane stack (the single axi4-plane + the record CAM
+//          storage-plane, MC-060) with gabbro_core's DDR3 blocks (scoria
+//          TASK-010). Wires the common-ip planes directly, no scoria-local
+//          plane:
+//            1. mc_axi4_plane            (host AXI -> page-split records,
+//                                         partial-burst padding, the read
+//                                         return FIFO: RD_RETURN_RING = 0)   = pumice
+//            2. mc_store_cam             (the record CAMs: one record per
+//                                         page chunk of an AR / AW, exact
+//                                         per-bank head records, the row-hit
+//                                         lookup lane, per-bank counts)      = pumice
 //            3. mc_xddr3_init_sequencer  (JESD79-3 power-up: RESET#, CKE,
 //               + mc_xddr3_mode_register  tXPR, MR2/3/1/0, ZQCL; MR shadow) = gabbro
 //            4. mc_xddr3_refresh_ctrl    (elastic DDR3 refresh, LPDDR3
 //                                         REFpb; outside the scheduler)      = gabbro
-//            5. mc_scheduler_plane       (SCHED_CORE: BANK_PICK by default,
-//                                         FR-FCFS selectable; external init
-//                                         and refresh; HAS_ZQ = 1)           = pumice knobs
+//            5. mc_scheduler_plane       (BANK_PICK on the exact records with
+//                                         the record lock, the streak cap and
+//                                         the adaptive read / write switch;
+//                                         external init and refresh;
+//                                         HAS_ZQ = 1; runtime policy knobs)  = pumice records
 //            6. mc_xddr3_training_plane  (ZQCS scheduling + write leveling)  = gabbro
 //            7. mc_dfi_3p1_plane         (DFI 3.1 datapath + write-leveling
 //                                         CDC; the DUAL_ISSUE row lane)      = gabbro
@@ -38,32 +44,36 @@
 //   - NUM_RANKS, NUM_CS = NUM_RANKS, NUM_BANKS, ROW_WIDTH, COL_WIDTH: geometry
 //   - DFI_RATE (must equal the PHY's nphases), DRAM_BEAT_WIDTH (DFI data per
 //     phase), DRAM_DEVICE_WIDTH (the DQ bus), DRAM_BL (JEDEC MR0 BL)
-//   - NUM_ENTRIES: CAM entries per direction; RD_RET_DEPTH: reads in flight
-//   - SCHED_CORE: mc_common_pkg MC_SCHED_BANK_PICK (default since scoria
-//     TASK-013: the family core on the head-record CAM store) or
-//     MC_SCHED_FRFCFS (the research core on the per-entry vectors, as pumice). The FR_* / BANK_* / AP_* policy knobs of pumice_core are
-//     RUNTIME here (scoria TASK-012): ports driven by the SCHED_KNOBS /
-//     SCHED_FR_DIR / SCHED_BANK_DIR CSRs, reset = pumice_core's values, taken
-//     by mc_scheduler_plane (RUNTIME_POLICY_KNOBS) at a quiescent point
-//   - HEAD_REC_STORE (scoria TASK-013, default 1): the head-record CAM store --
-//     the pooled CAM store with EXACT per-bank head / head2 records (no
-//     one-cycle lag), a registered per-bank oldest-row-hit record, and the
-//     per-bank allocated-entry counts (SCHED_BANK_CNT_* CSRs, stat_bank_cnt_*).
-//     On BANK_PICK the core takes the exact records (no pop shadow), the hit
-//     record (FR-FCFS inside the bank) and the streak block inside the store.
-//     The records need the pooled CAM store (BANK_CAM_DEPTH 0) and age order
-//     (HEAD_HIT_FIRST 0); otherwise only the counts are built.
-//   - HAS_STREAK_CAP: MC-037 row-hit streak cap + AXI-id batch fairness
-//     (runtime SCHED_FAIR_CFG; reset on, cap 16)
+//   - NUM_ENTRIES: CAM records per direction; RD_RET_DEPTH: read bursts in
+//     flight, issue to R (the return FIFO)
+//   - REC_MAX_BURSTS: the longest record in DRAM bursts (longer AXI bursts
+//     are cut into more records; sizes counters only). REC_FAIR_AGE: the
+//     streak cap triggers only once a waiting other-id record has been in the
+//     store this many cycles (a power of 2; 1 = effectively no gate; 0 = the
+//     record-streak trigger never fires, only the scheduler plane's
+//     STREAK_COL_N column backstop remains)
+//   - SCHED_CORE: must be mc_common_pkg MC_SCHED_BANK_PICK (elaboration error
+//     otherwise): the record store's pick core. The BANK_* / CLOSE_ON_DRAIN /
+//     PP_OPEN_DRAIN_ARM policy knobs are RUNTIME (scoria TASK-012): ports
+//     driven by the SCHED_KNOBS / SCHED_BANK_DIR CSRs, taken by
+//     mc_scheduler_plane (RUNTIME_POLICY_KNOBS) at a quiescent point. The
+//     FR_* knob ports (SCHED_KNOBS FR fields, SCHED_FR_DIR) are still latched
+//     but read only by the FR-FCFS core, which is not built: inert.
+//   - HEAD_REC_STORE / BANK_CAM_DEPTH / BANK_CAM_WR_POOL / HEAD_HIT_FIRST:
+//     must be 1 / 0 / 0 / 0: mc_store_cam is the pooled exact head-record
+//     store (per-bank counts on stat_bank_cnt_*, the SCHED_BANK_CNT_* CSRs)
+//   - HAS_STREAK_CAP: must be 1. MC-037 streak cap + AXI-id batch fairness,
+//     counting serviced records under the record lock (runtime
+//     SCHED_FAIR_CFG; reset on, cap 16)
 //   - RESTART_QUIESCE: a runtime init restart quiesces first (runtime
 //     CTRL.restart_quiesce_en, reset 0 = the old unquiesced restart)
 //   - DUAL_ISSUE: build the row lane (runtime SCHED_POLICY.dual_issue, reset
 //     off; DDR3 only, row_phase off both column phases, one column per word)
 //   - FAST_RD_RELEASE: build the scheduler's fast read release (runtime
 //     SCHED_POLICY.fast_rd_release)
-//   - HAS_SNARF / NARROW_EN / WR_MERGE_EN / RD_MERGE_EN / WR_B_AW_ORDER:
-//     AXI-plane and store features; scoria's research defaults keep snarf and
-//     the narrow pack on (the old scoria build), combining off, Bs in AW order
+//   - HAS_SNARF / NARROW_EN / WR_MERGE_EN / RD_MERGE_EN: must be 0 (not
+//     built on the single axi4-plane + mc_store_cam; elaboration error
+//     otherwise). WR_B_AW_ORDER is unread: one B per AW, in AW order, always
 //   - DFI_CDC_EN: 0 = aclk and dfi_clk are one clock (the board)
 //   - HAS_MON + MON_*: Ocelus observability; 0 = not built
 //   - CMD_HISTORY_EN / HIST_T_*_CORE: DV command-history scoreboards
@@ -108,13 +118,19 @@ module scoria_core
     // DFI phase packs DRAM_BEAT_WIDTH/DRAM_DEVICE_WIDTH device beats.
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,
     parameter int DRAM_BL        = 8,        // burst length, JEDEC device beats (MR0)
-    parameter int NUM_ENTRIES    = 8,        // CAM entries per direction
+    parameter int NUM_ENTRIES    = 8,        // CAM records per direction
+    parameter int REC_MAX_BURSTS = 255,      // longest record, in DRAM bursts (sizes counters)
+    parameter int REC_FAIR_AGE   = 2048,     // streak-cap age gate, cycles (power of 2; 1 = no gate; 0 = cap never triggers)
     parameter int N_SRAM_SLOTS   = NUM_ENTRIES,
-    parameter int RD_RET_DEPTH   = 32,       // reads in flight (return ring), power of 2
+    parameter int RD_RET_DEPTH   = 32,       // read bursts in flight (return FIFO), power of 2
     parameter int CMD_DELAY      = 0,        // command release delay (aclk); 0 = auto: 5 + 2*BURST_WORDS
     parameter int AGE_WIDTH      = 16,
 
     // ---- scheduler pick core: STRUCTURAL build knobs only ----
+    // RETIRED SELECTORS (MC-060): SCHED_CORE, HEAD_HIT_FIRST, BANK_CAM_DEPTH,
+    // BANK_CAM_WR_POOL, HEAD_REC_STORE, HAS_STREAK_CAP, HAS_SNARF, NARROW_EN,
+    // WR_MERGE_EN, RD_MERGE_EN stay so instantiations elaborate; the guards
+    // after the port list reject any value but the one shown here.
     // The behavioural pick knobs (CLOSE_ON_DRAIN, PREPICK_AP_LAST, AP_*,
     // PRE_EARLY, FR_*, PP_OPEN_DRAIN_ARM, BANK_AP_*, BANK_ROW_FIRE_STALE,
     // BANK_DIR_*, BANK_RD_PRIO / WR_STARVE / WR_BURST) are runtime inputs
@@ -124,27 +140,25 @@ module scoria_core
     parameter bit DUAL_ISSUE     = 1'b1,
     parameter bit FAST_RD_RELEASE = 1'b1,
     parameter bit RUNTIME_PICK_MODES = 1'b1,  // research: SCHED_POLICY pick knobs live
-    parameter bit ROW_HIT_HELD      = 1'b1,   // built only with WR_MERGE_EN = 0
-    // BANK_PICK-only store build knobs (inert on FR-FCFS), pumice_core's
-    parameter bit HEAD_HIT_FIRST       = 1'b0,
-    parameter int BANK_CAM_DEPTH       = 0,   // > 0: the per-bank CAM store (BANK_PICK only)
-    parameter int BANK_CAM_WR_POOL     = 0,
-    // scoria TASK-013: the head-record CAM store (see the header)
-    parameter bit HEAD_REC_STORE       = 1'b1,
-    // MC-037: build the row-hit streak cap + AXI-id batch fairness (runtime:
-    // SCHED_FAIR_CFG). 0 = not built.
+    parameter bit ROW_HIT_HELD      = 1'b1,   // FR-FCFS only: inert
+    parameter bit HEAD_HIT_FIRST       = 1'b0,   // must be 0
+    parameter int BANK_CAM_DEPTH       = 0,      // must be 0 (the per-bank CAM store is not built)
+    parameter int BANK_CAM_WR_POOL     = 0,      // must be 0
+    parameter bit HEAD_REC_STORE       = 1'b1,   // must be 1
+    // MC-037: the streak cap + AXI-id batch fairness (runtime:
+    // SCHED_FAIR_CFG). Must be 1: the record lock needs it built.
     parameter bit HAS_STREAK_CAP       = 1'b1,
     // Runtime init restart quiesces (CTRL.restart_quiesce_en, reset 0):
     // builds the pick core's close-every-bank path, the init sequencer's
     // S_QUIESCE wait and the in-flight counters below. 0 = not built.
     parameter bit RESTART_QUIESCE      = 1'b1,
 
-    // ---- AXI plane / store features ----
-    parameter bit HAS_SNARF      = 1'b1,
-    parameter bit NARROW_EN      = 1'b1,
-    parameter bit WR_MERGE_EN    = 1'b0,
-    parameter bit RD_MERGE_EN    = 1'b0,
-    parameter bit WR_B_AW_ORDER  = 1'b1,      // pumice BUG-034: FR-FCFS commits across banks
+    // ---- AXI plane / store features (retired selectors, see above) ----
+    parameter bit HAS_SNARF      = 1'b0,      // must be 0
+    parameter bit NARROW_EN      = 1'b0,      // must be 0
+    parameter bit WR_MERGE_EN    = 1'b0,      // must be 0
+    parameter bit RD_MERGE_EN    = 1'b0,      // must be 0
+    parameter bit WR_B_AW_ORDER  = 1'b1,      // unread: one B per AW in AW order, always
 
     // ---- DFI plane ----
     parameter bit DFI_CDC_EN         = 1'b1,  // 0 = aclk and dfi_clk are one clock (the board)
@@ -448,16 +462,67 @@ module scoria_core
     input  logic                       dfi_prime_dq_i      // dfi_clk domain
 );
 
-    // With BANK_CAM_DEPTH > 0 each direction holds NUM_BANKS x BANK_CAM_DEPTH
-    // entries (the per-bank CAM store, BANK_PICK only); otherwise the pooled
-    // CAM store's NUM_ENTRIES per direction (pumice_core).
-    localparam int CAM_N      = (BANK_CAM_DEPTH > 0) ? (NUM_BANKS * BANK_CAM_DEPTH) : NUM_ENTRIES;
-    localparam int CAM_SRAM_N = (BANK_CAM_DEPTH > 0) ? ((BANK_CAM_WR_POOL > 0) ? BANK_CAM_WR_POOL : CAM_N)
-                                                     : N_SRAM_SLOTS;
-    localparam int PTRW = $clog2(CAM_N);
-    generate if ((BANK_CAM_DEPTH > 0) && (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK)) begin : g_bad_cam_core
-        $error("scoria_core: BANK_CAM_DEPTH > 0 (the per-bank CAM store) needs SCHED_CORE = BANK_PICK");
-    end endgenerate
+    // ======================================================================
+    // scoria is on the single axi4-plane and the record CAM store (MC-060),
+    // as pumice (MC-043): one CAM record per page chunk of an AR / AW,
+    // NUM_ENTRIES records per direction, exact head records, BANK_PICK with
+    // the record lock and the MC-037 streak cap. The per-burst path (splitter
+    // / chopper, the per-entry FR-FCFS arbiter, the lagged and per-bank
+    // stores, combining, snarf, the narrow pack) is not built. The parameters
+    // that selected among those stay on the port list so existing
+    // instantiations elaborate; a value that asks for the retired path is an
+    // elaboration error:
+    //   SCHED_CORE      must be BANK_PICK (1)
+    //   HEAD_REC_STORE  must be 1; BANK_CAM_DEPTH / BANK_CAM_WR_POOL 0;
+    //                   HEAD_HIT_FIRST 0
+    //   WR_MERGE_EN / RD_MERGE_EN / HAS_SNARF / NARROW_EN must be 0
+    //   HAS_STREAK_CAP  must be 1 (the record lock needs the cap built;
+    //                   SCHED_FAIR_CFG.fair_en is its runtime enable)
+    // Unread (kept for the instantiations): WR_B_AW_ORDER (the record store
+    // always releases one B per AW in AW order), ROW_HIT_HELD and
+    // RUNTIME_PICK_MODES (passed on, read only by the FR-FCFS core).
+    // ======================================================================
+    generate
+        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
+            $error("scoria_core: SCHED_CORE must be BANK_PICK (1): scoria is on the record CAM store (MC-060); mc_cmd_arb_frfcfs is not built");
+        end
+        if (!HEAD_REC_STORE || (BANK_CAM_DEPTH != 0) || (BANK_CAM_WR_POOL != 0) || HEAD_HIT_FIRST) begin : g_bad_store
+            $error("scoria_core: mc_store_cam is the pooled exact head-record CAM store: HEAD_REC_STORE 1, BANK_CAM_DEPTH 0, BANK_CAM_WR_POOL 0, HEAD_HIT_FIRST 0 (MC-060)");
+        end
+        if (WR_MERGE_EN || RD_MERGE_EN) begin : g_bad_merge
+            $error("scoria_core: WR_MERGE_EN / RD_MERGE_EN must be 0 -- mc_store_cam builds no read / write combining (MC-060)");
+        end
+        if (HAS_SNARF) begin : g_bad_snarf
+            $error("scoria_core: HAS_SNARF must be 0 -- the single mc_axi4_plane builds no snarf (MC-060)");
+        end
+        if (NARROW_EN) begin : g_bad_narrow
+            $error("scoria_core: NARROW_EN must be 0 -- mc_axi4_narrow_pack replays R in AR order and the record store's return FIFO interleaves ids (RD_RETURN_RING 0, MC-060)");
+        end
+        if (!HAS_STREAK_CAP) begin : g_bad_cap
+            $error("scoria_core: HAS_STREAK_CAP must be 1 -- the record lock (REC_LOCK) needs the MC-037 streak cap built (MC-060)");
+        end
+    endgenerate
+
+    localparam int CAM_N      = NUM_ENTRIES;
+    localparam int CAM_SRAM_N = N_SRAM_SLOTS;
+    localparam int PTRW       = $clog2(CAM_N);
+    localparam int CNTW       = $clog2(CAM_N + 1);
+    // The effective core and its record settings (pumice_core's): BANK_PICK
+    // on exact records with the row-hit lookup lane, the armed drain close
+    // in page mode 0, and the adaptive read / write switch at pumice's
+    // SCHED_DIR_ADAPT / SCHED_DIR_STARVE reset values.
+    localparam int  SCHED_CORE_EFF = mc_common_pkg::MC_SCHED_BANK_PICK;
+    localparam bit  HR_EXACT   = 1'b1;
+    localparam logic [MC_LU_N-1:0] HR_LOOKUP = MC_LU_N'(1) << MC_LU_ROW_HIT;
+    localparam bit  BP_DRAIN_CLOSE_ARMED = 1'b1;
+    localparam bit  BP_DIR_ADAPT       = 1'b1;
+    localparam logic [5:0]  BP_DIR_WR_HI  = 6'd0;
+    localparam logic [5:0]  BP_DIR_WR_LO  = 6'd4;
+    localparam logic [7:0]  BP_DIR_IDLE   = 8'd32;
+    localparam logic [11:0] BP_DIR_STARVE = 12'd128;
+    // a record's column step per DRAM burst, in mapper column units: one CAM
+    // burst is BURST_WORDS DFI words
+    localparam int  REC_COL_STRIDE = (BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH;
 
     // mc_dfi_3p1_plane command word: no MRR bit; DUAL_ISSUE adds {row_phase,
     // act, pre, bank, row} above it (gabbro_core's word).
@@ -499,34 +564,45 @@ module scoria_core
                     && (row_phase_i != rd_phase_i) && (row_phase_i != wr_phase_i)
                     && (w_n_subcmd == SUBW_MAX'(1));
 
-    // ---- scheduler <-> CAM per-entry vectors ----
+    // ---- scheduler <-> record CAM per-slot vectors ----
     logic [CAM_N-1:0]             w_wr_sch_v,     w_rd_sch_v;
     logic [CAM_N*BKW-1:0]         w_wr_sch_bank,  w_rd_sch_bank;
     logic [CAM_N*ROW_WIDTH-1:0]   w_wr_sch_row,   w_rd_sch_row;
     logic [CAM_N*COL_WIDTH-1:0]   w_wr_sch_col,   w_rd_sch_col;
     logic [CAM_N*CAM_N-1:0]       w_wr_sch_older, w_rd_sch_older;
-    logic [CAM_N-1:0]             w_wr_sch_pend;   // allocated, data not landed
+    logic [CAM_N-1:0]             w_wr_sch_pend;   // bursts left, data not landed
     logic [CAM_N-1:0]             w_wr_sch_agex,  w_rd_sch_agex;
+    logic [CAM_N-1:0]             w_wr_sch_old,   w_rd_sch_old;    // MC-043 fairness age gate
     logic [CAM_N*4-1:0]           w_wr_sch_qos,   w_rd_sch_qos;
-    logic [15:0]                  w_wr_sch_hrel,  w_rd_sch_hrel;
     logic                         w_wr_commit_v, w_wr_commit_rdy, w_wr_commit_rdy_now;
     logic [PTRW-1:0]              w_wr_commit_slot;
     logic                         w_rd_issue_v, w_rd_issue_rdy;
     logic [PTRW-1:0]              w_rd_issue_slot;
-    // storage -> scheduler per-bank head records, scheduler row image back
+    logic [CAM_N-1:0]             w_rd_opening;    // record lock: rows being opened (read slots)
+    // the record lock's per-slot facts and the per-record ids for the streak cap
+    logic [CAM_N-1:0][MC_HX_W-1:0] w_rd_slot_x, w_wr_slot_x;
+    logic [IW-1:0]                 w_rd_push_id, w_wr_push_id;
+    logic                          w_ev_aw_stall, w_ev_ar_stall, w_ev_ring_full;
+    // store -> scheduler exact per-bank head records and the lookup lanes;
+    // the scheduler's registered row image back to the store (the records'
+    // hit flag is classified there)
     mc_head_rec_t [NUM_BANKS-1:0] w_wr_head, w_wr_head2, w_rd_head, w_rd_head2;
-    // head-record CAM store (TASK-013): hit records, counts, the streak block
-    localparam bit HR_EXACT = HEAD_REC_STORE && (BANK_CAM_DEPTH == 0) && !HEAD_HIT_FIRST;
-    localparam int CNTW     = $clog2(CAM_N + 1);
-    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] w_wr_hitr, w_rd_hitr;   // CAM lookup lanes (pumice TASK-063)
+    mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] w_wr_lu, w_rd_lu;
     logic [NUM_BANKS-1:0][CNTW-1:0]  w_wr_bcnt, w_rd_bcnt;
+    // the plane's MC-037 streak-block mask, applied inside the store
     logic [CAM_N-1:0]                w_wr_sch_blk, w_rd_sch_blk;
     logic                            w_sch_blk_act, w_sch_blk_chg;
+    logic [NUM_BANKS-1:0]            w_sch_blk_chg_rd_bank, w_sch_blk_chg_wr_bank, w_ins_hold;
+    logic [BKW-1:0]                  w_cand_bank;   // the pick core's winner bank -> the store's head records
     always_comb
         for (int b = 0; b < NUM_BANKS; b++) begin
             stat_bank_cnt_wr_o[b] = 8'(w_wr_bcnt[b]);
             stat_bank_cnt_rd_o[b] = 8'(w_rd_bcnt[b]);
         end
+    // No combining in the record store and no aggregation CAM here: the merge
+    // counters (SCHED_STAT merge CSRs) read 0.
+    assign stat_merge_o    = 32'd0;
+    assign stat_rd_merge_o = 32'd0;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                w_bank_row_active;
     logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0] w_bank_open_row;
 
@@ -599,276 +675,220 @@ module scoria_core
     logic [1:0]                w_ev_dir_cause;
     logic [7:0]                w_ev_dir_batch;
 
-    // ---- AXI4 plane <-> storage plane inter-plane nets ----
-    logic                aw_push_valid, aw_push_ready;
-    logic [BKW-1:0]      aw_push_bank;  logic [ROW_WIDTH-1:0] aw_push_row;
-    logic [COL_WIDTH-1:0] aw_push_col;  logic [IW-1:0]        aw_push_id;
-    logic                aw_push_agg,   aw_push_last;
-    logic                wd_valid, wd_ready, wd_last;
-    logic [DW-1:0]       wd_data;       logic [SW-1:0]        wd_strb;
-    logic                wr_done_valid; logic [IW-1:0]        wr_done_id;
-    logic                wr_done_ready;
-
-    logic                snarf_probe_valid, snarf_hit, snarf_accept;
-    logic [BKW-1:0]      snarf_bank;    logic [ROW_WIDTH-1:0] snarf_row;
-    logic [COL_WIDTH-1:0] snarf_col;
-    logic [IW-1:0]       snarf_id;      logic [7:0]           snarf_len;
-    logic                snarf_rd_valid, snarf_rd_ready, snarf_rd_last;
-    logic [DW-1:0]       snarf_rd_data;
-    logic                ar_push_valid, ar_push_ready;
-    logic                rt_alloc_ready, rd_cam_ins_ready, rt_alloc_merge;
-    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_src;
-    logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_ticket, rd_iss_ticket;
-    logic                rd_iss_valid, rd_iss_ready;
-    logic [BKW-1:0]      ar_push_bank;  logic [ROW_WIDTH-1:0] ar_push_row;
-    logic [COL_WIDTH-1:0] ar_push_col;  logic [IW-1:0]        ar_push_id;
-    logic [3:0]          ar_push_qos;   logic [3:0]           aw_push_qos;
+    // ---- the single axi4-plane <-> the record CAM storage-plane ----------
+    logic                   w_aw_rec_v, w_aw_rec_rdy, w_ar_rec_v, w_ar_rec_rdy;
+    mc_rec_pkg::mc_rec_wr_t w_aw_rec;
+    mc_rec_pkg::mc_rec_rd_t w_ar_rec;
+    logic [BURST_WORDS-1:0] w_ar_rec_mlast, w_rda_mlast;
+    logic                   w_swd_v, w_swd_rdy, w_swd_last;
+    logic [DW-1:0]          w_swd_data;
+    logic [SW-1:0]          w_swd_strb;
+    logic                   w_wdone_v, w_wdone_rdy;
+    logic [IW-1:0]          w_wdone_id;
+    logic                   w_rda_v, w_rda_rdy, w_rda_last;
+    logic [IW-1:0]          w_rda_id;
+    logic [((BURST_WORDS > 1) ? $clog2(BURST_WORDS) : 1)-1:0] w_rda_skip, w_rda_keep;
+    logic [CNTW-1:0]        w_wr_live, w_rd_live;
 
     // ======================================================================
-    // Plane 1: AXI4 interface (splitters + intakes + return ring)
+    // Plane 1: the single AXI4 plane (Micro Architect 2026-12-27: one
+    // mc_axi4_plane for every controller). Host AXI -> page-split records,
+    // partial-burst padding, the read return. The record CAM issues one id's
+    // bursts in AR order, so the return is the issue-order FIFO
+    // (RD_RETURN_RING = 0): R interleaves across ids, AR order within an id.
+    // Plane 1b: the record CAM storage-plane (mc_store_cam): one CAM record
+    // per page chunk of an AR / AW, NUM_ENTRIES per direction, exact per-bank
+    // head / head2 records, the row-hit lookup lane, the per-bank counts.
+    // Wired pin for pin as pumice_core wires them.
     // ======================================================================
     mc_axi4_plane #(
-        .AXI_ID_WIDTH  (IW),
-        .AXI_ADDR_WIDTH(AW),
-        .AXI_DATA_WIDTH(DW),
-        .AXI_USER_WIDTH(UW),
-        // Intake / CAM stay DFI-word granular (one AXI beat == one DFI word);
-        // N_SUBCMD > 1 is expanded downstream in the DFI plane.
-        .DRAM_BEAT_WIDTH  (DW),
-        .NUM_RANKS        (NUM_RANKS),
-        .NUM_BANKS        (NUM_BANKS),
-        .ROW_WIDTH        (ROW_WIDTH),
-        .COL_WIDTH        (COL_WIDTH),
-        .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
-        .AXI_BEATS_PER_BURST   (BURST_WORDS),
-        .NUM_ENTRIES      (CAM_N),
-        .N_SRAM_SLOTS     (CAM_SRAM_N),
-        .RD_RET_DEPTH     (RD_RET_DEPTH),
-        .N_SCHED_LU       (N_LU),
-        .AGE_WIDTH        (AGE_WIDTH),
-        .HAS_SNARF        (HAS_SNARF),
-        .NARROW_EN        (NARROW_EN)
+        .AXI_ID_WIDTH       (IW),
+        .AXI_ADDR_WIDTH     (AW),
+        .AXI_DATA_WIDTH     (DW),
+        .AXI_USER_WIDTH     (UW),
+        .NUM_RANKS          (NUM_RANKS),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
+        .AXI_BEATS_PER_BURST(BURST_WORDS),
+        .NUM_ENTRIES        (CAM_N),
+        .REC_MAX_BURSTS     (REC_MAX_BURSTS),
+        .RD_RET_DEPTH       (RD_RET_DEPTH),
+        .RD_RETURN_RING     (1'b0),
+        .NARROW_EN          (1'b0)
     ) u_axi_plane (
-        .aclk          (aclk),
-        .aresetn       (aresetn),
-        .bank_lsb_i    (bank_lsb_i),
-        .hash_en_i     (hash_en_i),
-        .hash_seed_i   (hash_seed_i),
-        .s_axi_awid    (s_axi_awid),
-        .s_axi_awaddr  (s_axi_awaddr),
-        .s_axi_awlen   (s_axi_awlen),
-        .s_axi_awsize  (s_axi_awsize),
-        .s_axi_awburst (s_axi_awburst),
-        .s_axi_awlock  (s_axi_awlock),
-        .s_axi_awcache (s_axi_awcache),
-        .s_axi_awprot  (s_axi_awprot),
-        .s_axi_awqos   (s_axi_awqos),
-        .s_axi_awregion(s_axi_awregion),
-        .s_axi_awuser  (s_axi_awuser),
-        .s_axi_awvalid (s_axi_awvalid),
+        .aclk               (aclk),
+        .aresetn            (aresetn),
+
+        .s_axi_awid    (s_axi_awid),    .s_axi_awaddr  (s_axi_awaddr),  .s_axi_awlen   (s_axi_awlen),
+        .s_axi_awsize  (s_axi_awsize),  .s_axi_awburst (s_axi_awburst), .s_axi_awlock  (s_axi_awlock),
+        .s_axi_awcache (s_axi_awcache), .s_axi_awprot  (s_axi_awprot),  .s_axi_awqos   (s_axi_awqos),
+        .s_axi_awregion(s_axi_awregion),.s_axi_awuser  (s_axi_awuser),  .s_axi_awvalid (s_axi_awvalid),
         .s_axi_awready (s_axi_awready),
-        .s_axi_wdata   (s_axi_wdata),
-        .s_axi_wstrb   (s_axi_wstrb),
-        .s_axi_wlast   (s_axi_wlast),
-        .s_axi_wuser   (s_axi_wuser),
-        .s_axi_wvalid  (s_axi_wvalid),
-        .s_axi_wready  (s_axi_wready),
-        .s_axi_bid     (s_axi_bid),
-        .s_axi_bresp   (s_axi_bresp),
-        .s_axi_buser   (s_axi_buser),
-        .s_axi_bvalid  (s_axi_bvalid),
-        .s_axi_bready  (s_axi_bready),
-        .s_axi_arid    (s_axi_arid),
-        .s_axi_araddr  (s_axi_araddr),
-        .s_axi_arlen   (s_axi_arlen),
-        .s_axi_arsize  (s_axi_arsize),
-        .s_axi_arburst (s_axi_arburst),
-        .s_axi_arlock  (s_axi_arlock),
-        .s_axi_arcache (s_axi_arcache),
-        .s_axi_arprot  (s_axi_arprot),
-        .s_axi_arqos   (s_axi_arqos),
-        .s_axi_arregion(s_axi_arregion),
-        .s_axi_aruser  (s_axi_aruser),
-        .s_axi_arvalid (s_axi_arvalid),
+        .s_axi_wdata   (s_axi_wdata),   .s_axi_wstrb   (s_axi_wstrb),   .s_axi_wlast   (s_axi_wlast),
+        .s_axi_wuser   (s_axi_wuser),   .s_axi_wvalid  (s_axi_wvalid),  .s_axi_wready  (s_axi_wready),
+        .s_axi_bid     (s_axi_bid),     .s_axi_bresp   (s_axi_bresp),   .s_axi_buser   (s_axi_buser),
+        .s_axi_bvalid  (s_axi_bvalid),  .s_axi_bready  (s_axi_bready),
+        .s_axi_arid    (s_axi_arid),    .s_axi_araddr  (s_axi_araddr),  .s_axi_arlen   (s_axi_arlen),
+        .s_axi_arsize  (s_axi_arsize),  .s_axi_arburst (s_axi_arburst), .s_axi_arlock  (s_axi_arlock),
+        .s_axi_arcache (s_axi_arcache), .s_axi_arprot  (s_axi_arprot),  .s_axi_arqos   (s_axi_arqos),
+        .s_axi_arregion(s_axi_arregion),.s_axi_aruser  (s_axi_aruser),  .s_axi_arvalid (s_axi_arvalid),
         .s_axi_arready (s_axi_arready),
-        .s_axi_rid     (s_axi_rid),
-        .s_axi_rdata   (s_axi_rdata),
-        .s_axi_rresp   (s_axi_rresp),
-        .s_axi_rlast   (s_axi_rlast),
-        .s_axi_ruser   (s_axi_ruser),
-        .s_axi_rvalid  (s_axi_rvalid),
+        .s_axi_rid     (s_axi_rid),     .s_axi_rdata   (s_axi_rdata),   .s_axi_rresp   (s_axi_rresp),
+        .s_axi_rlast   (s_axi_rlast),   .s_axi_ruser   (s_axi_ruser),   .s_axi_rvalid  (s_axi_rvalid),
         .s_axi_rready  (s_axi_rready),
-        .aw_push_valid_o    (aw_push_valid),
-        .aw_push_ready_i    (aw_push_ready),
-        .aw_push_bank_o     (aw_push_bank),
-        .aw_push_row_o      (aw_push_row),
-        .aw_push_col_o      (aw_push_col),
-        .aw_push_id_o       (aw_push_id),
-        .aw_push_qos_o      (aw_push_qos),
-        .aw_push_agg_o      (aw_push_agg),
-        .aw_push_last_o     (aw_push_last),
-        .wd_valid_o         (wd_valid),
-        .wd_ready_i         (wd_ready),
-        .wd_data_o          (wd_data),
-        .wd_strb_o          (wd_strb),
-        .wd_last_o          (wd_last),
-        .wr_done_valid_i    (wr_done_valid),
-        .wr_done_ready_o    (wr_done_ready),
-        .wr_done_id_i       (wr_done_id),
-        .snarf_probe_valid_o(snarf_probe_valid),
-        .snarf_probe_bank_o (snarf_bank),
-        .snarf_probe_row_o  (snarf_row),
-        .snarf_probe_col_o  (snarf_col),
-        .snarf_probe_id_o   (snarf_id),
-        .snarf_probe_len_o  (snarf_len),
-        .snarf_hit_i        (snarf_hit),
-        .snarf_accept_o     (snarf_accept),
-        .snarf_rd_valid_i   (snarf_rd_valid),
-        .snarf_rd_ready_o   (snarf_rd_ready),
-        .snarf_rd_data_i    (snarf_rd_data),
-        .snarf_rd_last_i    (snarf_rd_last),
-        .ar_push_valid_o    (ar_push_valid),
-        .ar_push_ready_i    (ar_push_ready),
-        .ar_push_bank_o     (ar_push_bank),
-        .ar_push_row_o      (ar_push_row),
-        .ar_push_col_o      (ar_push_col),
-        .ar_push_id_o       (ar_push_id),
-        .ar_push_qos_o      (ar_push_qos),
-        .rt_alloc_ready_o   (rt_alloc_ready),
-        .rt_alloc_ticket_o  (rt_alloc_ticket),
-        .rd_iss_ready_o     (rd_iss_ready),
-        .rd_iss_valid_i     (rd_iss_valid),
-        .rd_iss_ticket_i    (rd_iss_ticket),
-        .rd_cam_ins_ready_i (rd_cam_ins_ready),
-        .rt_alloc_merge_i   (rt_alloc_merge),
-        .rt_alloc_src_i     (rt_alloc_src),
+        .bank_lsb_i         (bank_lsb_i),
+        .hash_en_i          (hash_en_i),
+        .hash_seed_i        (hash_seed_i),
         .rd_dfi_ret_valid_i (w_ret_v),
         .rd_dfi_ret_ready_o (w_ret_rdy),
         .rd_dfi_ret_data_i  (w_ret_data),
         .rd_dfi_ret_resp_i  (w_ret_resp),
         .rd_dfi_ret_last_i  (w_ret_last),
-        .busy_o             (),
-        .dbg_aw_ragged_o    (w_ev_aw_ragged),
-        .dbg_ret_orphan_o   (w_ev_ret_orphan)
+        .ev_ring_full_o     (w_ev_ring_full),
+        .dbg_aw_slverr_o    (w_ev_aw_ragged),  // the ragged-AW event now means "an AW answered SLVERR" (FIXED / WRAP)
+        .dbg_ar_slverr_o    (),
+        .dbg_ret_orphan_o   (w_ev_ret_orphan),
+        // no aggregation CAM (AGG_DEPTH 0, the plane's default)
+        .agg_enable_i       (1'b0),
+        .agg_age_i          ('0),
+        .agg_bypass_thresh_i('0),
+        .agg_idle_i         ('0),
+        .agg_wr_merge_o     (),
+        .agg_rd_merge_o     (),
+        .aw_rec_valid_o     (w_aw_rec_v),
+        .aw_rec_ready_i     (w_aw_rec_rdy),
+        .aw_rec_o           (w_aw_rec),
+        .wd_valid_o         (w_swd_v),
+        .wd_ready_i         (w_swd_rdy),
+        .wd_data_o          (w_swd_data),
+        .wd_strb_o          (w_swd_strb),
+        .wd_last_o          (w_swd_last),
+        .wr_done_valid_i    (w_wdone_v),
+        .wr_done_ready_o    (w_wdone_rdy),
+        .wr_done_id_i       (w_wdone_id),
+        .ar_rec_valid_o     (w_ar_rec_v),
+        .ar_rec_ready_i     (w_ar_rec_rdy),
+        .ar_rec_o           (w_ar_rec),
+        .ar_rec_mlast_o     (w_ar_rec_mlast),
+        .rd_alloc_valid_i   (w_rda_v),
+        .rd_alloc_ready_o   (w_rda_rdy),
+        .rd_alloc_id_i      (w_rda_id),
+        .rd_alloc_skip_i    (w_rda_skip),
+        .rd_alloc_keep_i    (w_rda_keep),
+        .rd_alloc_last_i    (w_rda_last),
+        .rd_alloc_mlast_i   (w_rda_mlast),
+        .rd_alloc_ticket_o  (),
+        .rd_iss_valid_i     (1'b0),
+        .rd_iss_ready_o     (),
+        .rd_iss_ticket_i    ('0),
+        .agg_wr_live_i      (w_wr_live),
+        .agg_rd_live_i      (w_rd_live),
+        .busy_o             ()
     );
 
-    // ======================================================================
-    // Plane 1b: storage plane (WR/RD CAMs + snarf), pumice_core's
-    // ======================================================================
-    mc_storage_plane #(
-        .AXI_ID_WIDTH  (IW),
-        .AXI_DATA_WIDTH(DW),
-        .NUM_RANKS     (NUM_RANKS),
-        .NUM_BANKS     (NUM_BANKS),
-        .ROW_WIDTH     (ROW_WIDTH),
-        .COL_WIDTH     (COL_WIDTH),
-        .AXI_BEATS_PER_BURST   (BURST_WORDS),
-        .NUM_ENTRIES   (CAM_N),
-        .N_SRAM_SLOTS  (CAM_SRAM_N),
-        .N_SCHED_LU    (N_LU),
-        .AGE_WIDTH     (AGE_WIDTH),
-        .RD_RET_DEPTH  (RD_RET_DEPTH),
-        .WR_MERGE_EN   (WR_MERGE_EN),
-        .WR_B_AW_ORDER (WR_B_AW_ORDER),
-        .HEAD_HIT_FIRST(HEAD_HIT_FIRST),
-        .BANK_CAM_DEPTH(BANK_CAM_DEPTH),
-        .RD_MERGE_EN   (RD_MERGE_EN),
-        .HEAD_EXACT    (HR_EXACT),
-        .CAM_LOOKUP    (HR_EXACT ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0),
-        .BANK_CNT      (HEAD_REC_STORE)
-    ) u_store_plane (
+    mc_store_cam #(
+        .AXI_ID_WIDTH       (IW),
+        .AXI_DATA_WIDTH     (DW),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        // Intake/CAM stay DFI-word granular (one AXI beat == one DFI word):
+        // a CAM burst is BURST_WORDS DFI words; N_SUBCMD > 1 (sub-DFI-word
+        // bursts) is expanded downstream in the DFI plane.
+        .AXI_BEATS_PER_BURST(BURST_WORDS),
+        .COL_STRIDE         (REC_COL_STRIDE),
+        .NUM_ENTRIES        (CAM_N),
+        .REC_MAX_BURSTS     (REC_MAX_BURSTS),
+        .FAIR_OLD_AGE       (REC_FAIR_AGE),
+        .N_SRAM_SLOTS       (CAM_SRAM_N),
+        .AGE_WIDTH          (AGE_WIDTH),
+        .CAM_LOOKUP         (HR_LOOKUP),
+        .BANK_CNT           (1'b1),
+        .ISS_FROM_BANK      (1'b1)                // MC-043 timing round 4: BANK_PICK REC_LOCK drives it
+    ) u_store (
         .aclk               (aclk),
         .aresetn            (aresetn),
-        .aw_push_valid_i    (aw_push_valid),
-        .aw_push_ready_o    (aw_push_ready),
-        .aw_push_bank_i     (aw_push_bank),
-        .aw_push_row_i      (aw_push_row),
-        .aw_push_col_i      (aw_push_col),
-        .aw_push_id_i       (aw_push_id),
-        .aw_push_qos_i      (aw_push_qos),
-        .aw_push_agg_i      (aw_push_agg),
-        .aw_push_last_i     (aw_push_last),
-        .wd_valid_i         (wd_valid),
-        .wd_ready_o         (wd_ready),
-        .wd_data_i          (wd_data),
-        .wd_strb_i          (wd_strb),
-        .wd_last_i          (wd_last),
-        .wr_done_valid_o    (wr_done_valid),
-        .wr_done_ready_i    (wr_done_ready),
-        .wr_done_id_o       (wr_done_id),
-        .stat_merge_o       (stat_merge_o),
-        .stat_rd_merge_o    (stat_rd_merge_o),
-        .snarf_probe_valid_i(snarf_probe_valid),
-        .snarf_probe_bank_i (snarf_bank),
-        .snarf_probe_row_i  (snarf_row),
-        .snarf_probe_col_i  (snarf_col),
-        .snarf_probe_id_i   (snarf_id),
-        .snarf_probe_len_i  (snarf_len),
-        .snarf_hit_o        (snarf_hit),
-        .snarf_accept_i     (snarf_accept),
-        .snarf_rd_valid_o   (snarf_rd_valid),
-        .snarf_rd_ready_i   (snarf_rd_ready),
-        .snarf_rd_data_o    (snarf_rd_data),
-        .snarf_rd_last_o    (snarf_rd_last),
-        .ar_push_valid_i    (ar_push_valid),
-        .ar_push_ready_o    (ar_push_ready),
-        .ar_push_bank_i     (ar_push_bank),
-        .ar_push_row_i      (ar_push_row),
-        .ar_push_col_i      (ar_push_col),
-        .ar_push_id_i       (ar_push_id),
-        .ar_push_qos_i      (ar_push_qos),
-        .rt_alloc_ready_i   (rt_alloc_ready),
-        .rt_alloc_ticket_i  (rt_alloc_ticket),
-        .rd_iss_ready_i     (rd_iss_ready),
-        .rd_iss_valid_o     (rd_iss_valid),
-        .rd_iss_ticket_o    (rd_iss_ticket),
-        .rd_cam_ins_ready_o (rd_cam_ins_ready),
-        .rd_ins_merge_o     (rt_alloc_merge),
-        .rd_ins_merge_ticket_o(rt_alloc_src),
+        .aw_rec_valid_i     (w_aw_rec_v),
+        .aw_rec_ready_o     (w_aw_rec_rdy),
+        .aw_rec_i           (w_aw_rec),
+        .wd_valid_i         (w_swd_v),
+        .wd_ready_o         (w_swd_rdy),
+        .wd_data_i          (w_swd_data),
+        .wd_strb_i          (w_swd_strb),
+        .wd_last_i          (w_swd_last),
+        .wr_done_valid_o    (w_wdone_v),
+        .wr_done_ready_i    (w_wdone_rdy),
+        .wr_done_id_o       (w_wdone_id),
+        .ar_rec_valid_i     (w_ar_rec_v),
+        .ar_rec_ready_o     (w_ar_rec_rdy),
+        .ar_rec_i           (w_ar_rec),
+        .ar_rec_mlast_i     (w_ar_rec_mlast),
+        .rd_alloc_valid_o   (w_rda_v),
+        .rd_alloc_ready_i   (w_rda_rdy),
+        .rd_alloc_id_o      (w_rda_id),
+        .rd_alloc_skip_o    (w_rda_skip),
+        .rd_alloc_keep_o    (w_rda_keep),
+        .rd_alloc_last_o    (w_rda_last),
+        .rd_alloc_mlast_o   (w_rda_mlast),
+        .wr_live_o          (w_wr_live),
+        .rd_live_o          (w_rd_live),
         .sched_age_thresh_i (sched_age_thresh_i),
-        .wr_commit_valid_i  (w_wr_commit_v),
-        .wr_commit_ready_o  (w_wr_commit_rdy),
-        .wr_commit_ready_now_o (w_wr_commit_rdy_now),
-        .wr_commit_slot_i   (w_wr_commit_slot),
-        .rd_issue_valid_i   (w_rd_issue_v),
-        .rd_issue_ready_o   (w_rd_issue_rdy),
-        .rd_issue_slot_i    (w_rd_issue_slot),
         .wr_sch_valid_o     (w_wr_sch_v),
+        .wr_sch_pend_o      (w_wr_sch_pend),
         .wr_sch_bank_o      (w_wr_sch_bank),
         .wr_sch_row_o       (w_wr_sch_row),
         .wr_sch_col_o       (w_wr_sch_col),
         .wr_sch_older_o     (w_wr_sch_older),
-        .wr_sch_pend_o      (w_wr_sch_pend),
         .wr_sch_age_exceed_o(w_wr_sch_agex),
+        .wr_sch_old_o       (w_wr_sch_old),
         .wr_sch_qos_o       (w_wr_sch_qos),
-        .wr_sch_head_rel_o  (w_wr_sch_hrel),
         .rd_sch_valid_o     (w_rd_sch_v),
         .rd_sch_bank_o      (w_rd_sch_bank),
         .rd_sch_row_o       (w_rd_sch_row),
         .rd_sch_col_o       (w_rd_sch_col),
         .rd_sch_older_o     (w_rd_sch_older),
         .rd_sch_age_exceed_o(w_rd_sch_agex),
+        .rd_sch_old_o       (w_rd_sch_old),
         .rd_sch_qos_o       (w_rd_sch_qos),
-        .rd_sch_head_rel_o  (w_rd_sch_hrel),
-        .wr_cm_rd_valid_o   (w_cm_v),
-        .wr_cm_rd_ready_i   (w_cm_rdy),
-        .wr_cm_rd_data_o    (w_cm_data),
-        .wr_cm_rd_strb_o    (w_cm_strb),
-        .wr_cm_rd_last_o    (w_cm_last),
+        .rd_slot_x_o        (w_rd_slot_x),
+        .wr_slot_x_o        (w_wr_slot_x),
+        .rd_push_id_o       (w_rd_push_id),
+        .wr_push_id_o       (w_wr_push_id),
         .bank_row_active_i  (w_bank_row_active[0]),
         .bank_open_row_i    (w_bank_open_row[0]),
         .wr_head_o          (w_wr_head),
         .wr_head2_o         (w_wr_head2),
         .rd_head_o          (w_rd_head),
         .rd_head2_o         (w_rd_head2),
-        .wr_lu_o            (w_wr_hitr),
-        .rd_lu_o            (w_rd_hitr),
+        .wr_lu_o            (w_wr_lu),
+        .rd_lu_o            (w_rd_lu),
         .wr_bank_cnt_o      (w_wr_bcnt),
         .rd_bank_cnt_o      (w_rd_bcnt),
-        .wr_sch_blk_i       (HR_EXACT ? w_wr_sch_blk : '0),
-        .rd_sch_blk_i       (HR_EXACT ? w_rd_sch_blk : '0),
-        .sch_blk_act_i      (HR_EXACT && w_sch_blk_act),
-        .sch_blk_chg_i      (HR_EXACT && w_sch_blk_chg),
+        .wr_sch_blk_i       (w_wr_sch_blk),   // MC-037 streak block, applied by the exact records
+        .rd_sch_blk_i       (w_rd_sch_blk),
+        .sch_blk_act_i      (w_sch_blk_act),
+        .sch_blk_chg_i      (w_sch_blk_chg),
+        .rd_opening_i       (w_rd_opening),
+        .sch_blk_chg_rd_bank_i (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_i (w_sch_blk_chg_wr_bank),
+        .ins_hold_o         (w_ins_hold),
+        .iss_bank_i         (w_cand_bank),        // MC-043 timing round 4: the pick core's winner bank
+        .wr_commit_valid_i  (w_wr_commit_v),
+        .wr_commit_slot_i   (w_wr_commit_slot),
+        .wr_commit_ready_o  (w_wr_commit_rdy),
+        .wr_commit_ready_now_o(w_wr_commit_rdy_now),
+        .rd_issue_valid_i   (w_rd_issue_v),
+        .rd_issue_slot_i    (w_rd_issue_slot),
+        .rd_issue_ready_o   (w_rd_issue_rdy),
+        .wr_cm_rd_valid_o   (w_cm_v),
+        .wr_cm_rd_ready_i   (w_cm_rdy),
+        .wr_cm_rd_data_o    (w_cm_data),
+        .wr_cm_rd_strb_o    (w_cm_strb),
+        .wr_cm_rd_last_o    (w_cm_last),
+        .ev_aw_stall_o      (w_ev_aw_stall),
+        .ev_ar_stall_o      (w_ev_ar_stall),
         .busy_o             ()
     );
 
@@ -909,18 +929,31 @@ module scoria_core
     // demand stops, the pick core closes every open bank through its normal
     // PRE path, and RESET# waits for no bank open in the timers' image, every
     // read issued returned to the AXI plane and every write committed handed
-    // to the DFI plane (gabbro_core's counters and reasoning). The enable is
+    // to the DFI plane (gabbro_core's counters and reasoning), and for every
+    // command the pick core accepted handed to the DFI plane (r_cmd_infl,
+    // MC-060): the quiesce PREs clear the timers' bank image at the pick but
+    // reach the DFI plane CMD_DELAY cycles later, behind any write in the
+    // release line, so "no bank open" alone let RESET# fall on the last PRE
+    // whenever INIT_WAIT (the sequencer's drain window) was shorter than the
+    // release delay. The record store leaves rows open where the old store's
+    // drain close had shut them, which is what exposed it. INIT_WAIT still
+    // has to cover the DFI plane's own command latency. The enable is
     // sampled at the restart edge for the core (r_rq_en) as the sequencer
     // samples it, so a CSR write mid-restart cannot split them.
     localparam int INFLW = $clog2(((RD_RET_DEPTH > CAM_N) ? RD_RET_DEPTH : CAM_N) + 1) + 1;
+    // commands between the pick and the DFI plane: the scheduler plane's
+    // command FIFO (CMD_FIFO_DEPTH 16, its default) plus the release stage
+    localparam int CMDQW = 6;
     logic             w_quiesce_done, r_rq_en;
     generate if (RESTART_QUIESCE) begin : g_rq
         logic [INFLW-1:0] r_rd_infl, r_wr_infl;
+        logic [CMDQW-1:0] r_cmd_infl;
         logic             r_restart_d;
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) begin
                 r_rd_infl   <= '0;
                 r_wr_infl   <= '0;
+                r_cmd_infl  <= '0;
                 r_restart_d <= 1'b0;
                 r_rq_en     <= 1'b0;
             end else begin
@@ -928,12 +961,14 @@ module scoria_core
                                        - INFLW'(w_ret_v && w_ret_rdy && w_ret_last);
                 r_wr_infl <= r_wr_infl + INFLW'(w_wr_commit_v && w_wr_commit_rdy)
                                        - INFLW'(w_cm_v && w_cm_rdy && w_cm_last);
+                r_cmd_infl <= r_cmd_infl + CMDQW'(w_ev_accept)
+                                         - CMDQW'(w_cmd_v && w_cmd_rdy);
                 r_restart_d <= init_restart_i;
                 if (init_restart_i && !r_restart_d) r_rq_en <= restart_quiesce_en_i;
             end
         )
         assign w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == '0)
-                             && (r_wr_infl == '0);
+                             && (r_wr_infl == '0) && (r_cmd_infl == '0);
     end else begin : g_no_rq
         assign w_quiesce_done = 1'b1;
         assign r_rq_en        = 1'b0;
@@ -1013,9 +1048,8 @@ module scoria_core
     // Plane 2b: elastic DDR3 refresh (LPDDR3 REFpb), outside the scheduler
     // plane (HAS_REFRESH_CTRL = 0 below).
     // ======================================================================
-    // Demand = any queued entry in either direction: the CAMs' per-entry
-    // valids, which both pick cores see (the head records are derived from
-    // them).
+    // Demand = any live record in either direction: the record CAMs'
+    // per-slot valids (the head records are derived from them).
     assign w_demand = (|w_wr_sch_v) || (|w_rd_sch_v);
     // The kind of the command being GRANTED: the core pulses refresh_grant in
     // the cycle it pushes the REF / REFpb into its command FIFO, so this must
@@ -1060,8 +1094,13 @@ module scoria_core
     );
 
     // ======================================================================
-    // Plane 2: command scheduler (external init and refresh; ZQ port on;
-    // pumice_core's pick-core knobs)
+    // Plane 2: command scheduler (external init and refresh; ZQ port on).
+    // The pick core is pumice_core's record configuration: BANK_PICK on the
+    // exact head records with the record lock (REC_LOCK), the MC-037 streak
+    // cap, the adaptive read / write switch (DIR_ADAPT) and the armed
+    // drain close. The behavioural knobs stay runtime (RUNTIME_POLICY_KNOBS,
+    // the SCHED_KNOBS / SCHED_BANK_DIR CSRs); the FR_* knobs and the
+    // SCHED_FR_DIR CSR feed only mc_cmd_arb_frfcfs, which is not built.
     // ======================================================================
     mc_scheduler_plane #(
         .NUM_RANKS     (NUM_RANKS),
@@ -1085,9 +1124,12 @@ module scoria_core
         .BANK_AP_DRAIN_ARMED(1'b0),
         .BANK_AP_SIBLING_HOLD(1'b0),
         .BANK_ROW_FIRE_STALE(1'b0),
+        .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
         .HAS_RD_PRIO       (1'b1),        // built; SCHED_KNOBS.bank_rd_prio (reset 0) selects it
         .DIR_OWNS_ROWS     (1'b0),
         .DIR_HOLD_IDLE     (0),
+        .DIR_ADAPT         (BP_DIR_ADAPT),
+        .DEMAND_PIPE       (1'b1),        // as pumice: the open-row demand veto one stage later
         .PREPICK_AP_LAST   (1'b0),
         .AP_NEXT_ROW_EARLY (1'b1),
         .AP_GUARD_SAME_ROW (1'b1),
@@ -1104,17 +1146,17 @@ module scoria_core
         .FR_WR_BURST       (128),
         .FR_DIR_IDLE       (32),
         .RUNTIME_POLICY_KNOBS(1'b1),
-        .HAS_STREAK_CAP    (HAS_STREAK_CAP),
+        .HAS_STREAK_CAP    (1'b1),        // always built under records (g_bad_cap rejects 0)
         .RESTART_QUIESCE   (RESTART_QUIESCE),
-        .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
+        .ROW_HIT_HELD      (ROW_HIT_HELD),   // FR-FCFS only: inert on BANK_PICK
         .FAST_RD_RELEASE   (FAST_RD_RELEASE),
         .DUAL_ISSUE        (DUAL_ISSUE),
-        .SCHED_CORE        (SCHED_CORE),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
+        .SCHED_CORE        (SCHED_CORE_EFF),
+        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),   // FR-FCFS only: inert on BANK_PICK
         .HEAD_EXACT        (HR_EXACT),
-        .CAM_LOOKUP        (HR_EXACT ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0)
+        .REC_LOCK          (1'b1),        // MC-043: the record lock
+        .CAM_LOOKUP        (HR_LOOKUP)
     ) u_sched_plane (
-        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
@@ -1125,8 +1167,8 @@ module scoria_core
         // MC-037: SCHED_FAIR_CFG.bc4_otf = 1 turns the cap off (BC4 not built)
         .fair_en_i          (fair_en_i && !fair_bc4_otf_i),
         .fair_cap_i         (fair_cap_i),
-        .rd_push_id_i       (ar_push_id),
-        .wr_push_id_i       (aw_push_id),
+        .rd_push_id_i       (w_rd_push_id),
+        .wr_push_id_i       (w_wr_push_id),
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),
@@ -1214,8 +1256,9 @@ module scoria_core
         .wr_sch_pend_i      (w_wr_sch_pend),
         .rd_sch_pend_i      ('0),
         .wr_sch_age_exceed_i(w_wr_sch_agex),
+        .wr_sch_old_i       (w_wr_sch_old),
         .wr_sch_qos_i       (w_wr_sch_qos),
-        .wr_sch_head_rel_i  (w_wr_sch_hrel),
+        .wr_sch_head_rel_i  (16'd0),           // the FR-FCFS core's input; unread on BANK_PICK
         .wr_commit_ready_i  (w_wr_commit_rdy),
         .wr_commit_ready_now_i (w_wr_commit_rdy_now),
         .wr_commit_valid_o  (w_wr_commit_v),
@@ -1227,32 +1270,46 @@ module scoria_core
         .rd_sch_col_i       (w_rd_sch_col),
         .rd_sch_older_i     (w_rd_sch_older),
         .rd_sch_age_exceed_i(w_rd_sch_agex),
+        .rd_sch_old_i       (w_rd_sch_old),
         .rd_sch_qos_i       (w_rd_sch_qos),
-        .rd_sch_head_rel_i  (w_rd_sch_hrel),
-        // ROW_HIT_HELD: the slot's row from the intake push
-        .rd_push_bank_i     (ar_push_bank),
-        .rd_push_row_i      (ar_push_row),
-        .wr_push_bank_i     (aw_push_bank),
-        .wr_push_row_i      (aw_push_row),
-        // per-bank head records (BANK_PICK)
+        .rd_sch_head_rel_i  (16'd0),
+        .rd_push_bank_i     ('0),              // ROW_HIT_HELD (FR-FCFS only): unread
+        .rd_push_row_i      ('0),
+        .wr_push_bank_i     ('0),
+        .wr_push_row_i      ('0),
+        // the record lock: the CAMs' per-slot facts
+        .rd_slot_x_i        (w_rd_slot_x),
+        .wr_slot_x_i        (w_wr_slot_x),
+        // per-bank exact head records + the row-hit lookup lane
         .wr_head_i          (w_wr_head),
         .wr_head2_i         (w_wr_head2),
         .rd_head_i          (w_rd_head),
         .rd_head2_i         (w_rd_head2),
-        .wr_lu_i            (w_wr_hitr),
-        .rd_lu_i            (w_rd_hitr),
+        .wr_lu_i            (w_wr_lu),
+        .rd_lu_i            (w_rd_lu),
+        // the adaptive read / write switch: pumice's CSR resets, constants
+        // here (scoria has no SCHED_DIR_ADAPT / SCHED_DIR_STARVE CSRs)
+        .dir_adapt_en_i     (BP_DIR_ADAPT),
+        .dir_wr_hi_i        (BP_DIR_WR_HI),
+        .dir_wr_lo_i        (BP_DIR_WR_LO),
+        .dir_idle_i         (BP_DIR_IDLE),
+        .dir_starve_i       (BP_DIR_STARVE),
+        .dir_close_i        (4'd0),
+        .dir_close_excl_i   (1'b0),
         .wr_sch_blk_o       (w_wr_sch_blk),
         .rd_sch_blk_o       (w_rd_sch_blk),
         .sch_blk_act_o      (w_sch_blk_act),
         .sch_blk_chg_o      (w_sch_blk_chg),
-        .sch_blk_chg_rd_bank_o (),
-        .sch_blk_chg_wr_bank_o (),
+        .sch_blk_chg_rd_bank_o (w_sch_blk_chg_rd_bank),
+        .sch_blk_chg_wr_bank_o (w_sch_blk_chg_wr_bank),
+        .ins_hold_i         (w_ins_hold),
         .rd_issue_ready_i   (w_rd_issue_rdy),
         .rd_issue_valid_o   (w_rd_issue_v),
         .rd_issue_slot_o    (w_rd_issue_slot),
+        .rd_opening_o       (w_rd_opening),
         .wr_commit_cand_o   (),
         .rd_issue_cand_o    (),
-        .cand_bank_o        (),
+        .cand_bank_o        (w_cand_bank),
         .cand_second_o      (),
         .rd_ret_busy_i      (w_rd_ret_busy),
         // scheduling knobs
@@ -1567,9 +1624,9 @@ module scoria_core
         .ev_cmd_accept_i         (w_ev_accept),
         .ev_cmd_accept_op_i      (w_ev_accept_op),
         .ev_accept_to_pre_i      (w_ev_to_pre),
-        .ev_store_wr_full_i      (aw_push_valid && !aw_push_ready),
-        .ev_store_rd_full_i      (ar_push_valid && !ar_push_ready),
-        .ev_ring_full_i          (!rt_alloc_ready),
+        .ev_store_wr_full_i      (w_ev_aw_stall),
+        .ev_store_rd_full_i      (w_ev_ar_stall),
+        .ev_ring_full_i          (w_ev_ring_full),
         .cfg_rd_enable           (mon_cfg_i.rd_enable),
         .cfg_wr_enable           (mon_cfg_i.wr_enable),
         .cfg_core_enable         (mon_cfg_i.core_enable),

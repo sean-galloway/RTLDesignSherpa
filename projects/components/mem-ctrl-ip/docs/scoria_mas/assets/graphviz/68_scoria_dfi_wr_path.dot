@@ -1,0 +1,55 @@
+// scoria: the write-data path: u_cdc write-data and token FIFOs
+// (mc_dfi_cdc.sv:346-379), u_wr (mc_dfi_wr_serializer.sv:75-129), then
+// scoria_core's offset stage (scoria_core.sv:1548-1571) and static ODT
+// (:1525-1546). DFI_CDC_EN 0, SCORIA_G2 values. This .dot is the source.
+digraph scoria_dfi_wr_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.3, ranksep=0.85, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>scoria DFI write-data path, drawn at the Genesys2 point with DFI_CDC_EN 0 (dfi_clk): staged burst, launch t_phy_wrlat after the write fire, tphy_wrdata offset; static ODT on the right</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_wd  [label="Write data in (aclk, flopped)\nfrom the record store's commit stream\n{last, strb 32, data 256} per DFI word", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    p_fire [label="Write fire (flopped)\nfrom u_cmd: a WR / WRA was\nissued in the last cycle", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    p_odt [label="CSR odt_static, init_done\n(aclk levels)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=O];
+    { rank=same; p_wd; p_fire; p_odt; }
+    p_wd -> p_fire -> p_odt [style=invis];
+
+    wdf   [label="Write-data FIFO\nmc_dfi_cdc - u_cdc.u_wd_fifo\ngaxi_fifo_sync, 32 x 289 bits\nmux read: the head is not flopped", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    age   [label="Launch delay line (u_wr)\nr_age: 32-bit shift register of fires\ntap t_phy_wrlat = the burst is due", shape=box, peripheries=2, fillcolor="#D6E4F0", group=T];
+    odtf  [label="Static ODT flop (scoria_core)\nodt_static AND init_done\nr_odt_on, 1 flop", shape=box, peripheries=2, fillcolor="#D6E4F0", group=O];
+    { rank=same; wdf; age; odtf; }
+
+    tok   [label="Staged-burst token FIFO\nmc_dfi_cdc - u_cdc.u_wtok_fifo\ngaxi_fifo_sync, 32 x 1 bit; one token per\nburst whose last word is in the FIFO", shape=cylinder, fillcolor="#E8DFF5"];
+    owed  [label="Owed-burst counter (u_wr)\nr_owed (3 bits): +1 when a burst is due,\n-1 when its last word is driven", shape=box, peripheries=2, fillcolor="#D6E4F0", group=T];
+    { rank=same; tok; owed; }
+    tok -> owed [style=invis];
+
+    drv   [label="Drive (u_wr, no flop)\ndrive = a burst is owed AND the FIFO has a word\npops the FIFO; data = the FIFO head, mask = NOT strb\nenable = all 4 phases, ANDed with the gear mask (plane)", shape=box, group=D];
+    odto  [label="ODT OR (scoria_core)\nplane ODT (constant 0)\nOR the static level,\non all 4 phases", shape=box, group=O];
+    { rank=same; drv; odto; }
+
+    dly   [label="Write-data offset (scoria_core)\nr_wrdata_dly, r_wrmask_dly: 3 stages, no reset\ntap t_phy_wrdata: 0 = no flop, 1..3 = that many cycles\nthe enable is not delayed", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
+
+    dflt  [label="scoria_core default (DFI_CDC_EN 1):\l  both FIFOs are gaxi_fifo_async\l    (push on aclk, pop on dfi_clk),\l    write data 32, token 64\l  static ODT through u_odt_sync,\l    a 3-flop synchronizer\l", shape=note];
+    { rank=same; owed; dflt; }
+    owed -> dflt [style=invis];
+
+    bar [label="DDR PHY write pins (dfi_clk): dfi_wrdata 256, dfi_wrdata_mask 32, dfi_wrdata_en 4, dfi_odt 4; dfi_wrdata_cs_n tied 0",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=18.6, height=0.5, fontsize=12];
+
+    p_wd   -> wdf  [penwidth=1.8, xlabel="DFI word\n+ strb + last"];
+    p_wd   -> tok  [style=dashed, color="#777777", xlabel="last word\naccepted"];
+    tok    -> bar  [style=dashed, color="#777777", xlabel="burst staged: to u_cmd's\nissue gate; popped by\nthe write accept"];
+    p_fire -> age  [xlabel="write fire"];
+    age    -> owed [xlabel="due"];
+    owed   -> drv  [xlabel="owed != 0"];
+    wdf    -> drv  [penwidth=1.8, xlabel="head word,\nvalid"];
+    drv    -> dly  [penwidth=1.8, xlabel="data, mask"];
+    dly    -> bar  [penwidth=1.8, xlabel="Write to DDR: data, mask\n(tap 0: comb from the FIFO head)"];
+    drv    -> bar  [xlabel="write-data\nenable\n(comb)"];
+    p_odt  -> odtf [style=dashed, color="#777777", xlabel="ODT level"];
+    odtf   -> odto [style=dashed, color="#777777", xlabel="static ODT\non dfi_clk"];
+    odto   -> bar  [style=dashed, color="#777777", xlabel="ODT (high from init\ndone, low again on\na restart)"];
+}

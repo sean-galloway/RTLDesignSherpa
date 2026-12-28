@@ -1,0 +1,36 @@
+// mc_agg_rd (g_agg.u_agg_rd inside mc_axi4_rec_plane). NOT BUILT on the pumice board SKU (AGG_DEPTH 0).
+// This .dot is the source of the figure (hand-maintained; render with bin/render_block_diagram.py).
+// Controller: pumice only. Build drawn: the optional build PUMICE_AGG_DEPTH=4 with PUMICE_DRAM_BL=8
+// (NUM_ENTRIES 4, 2 AXI beats per DRAM burst, AGEW 6, MW 3).
+// Classes from the RTL (mc_agg_rd.sv, mc_agg_cam.sv):
+//   s_axi_ar* / m_axi_ar* -> Interface, comb (zero-cycle pass-through). classify, AR select -> Combinational.
+//   r_idle, u_cam slot core, per-slot payload (r_sb0, r_mlast, attributes), r_hold offer hold -> Registered.
+digraph pumice_agg_rd {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>mc_agg_rd (g_agg.u_agg_rd): NOT BUILT on the pumice board SKU (AGG_DEPTH 0).<BR/>Drawn for the optional build AGG_DEPTH 4, 2 AXI beats per DRAM burst</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    ar [label="Host AR\ns_axi_ar* (comb)", shape=box, style="rounded,filled,dashed", fillcolor="#E2EFDA", group=A];
+    idle [label="Idle count\nr_idle (0..15)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; idle; cls; }
+    idle -> cls [style=invis];
+    cls [label="Classify (comb)\naggregable: INCR, inside one burst, ends before\nthe burst's last beat, more than 1 beat per burst;\nwait only with AGG on and a read backlog", shape=box, group=A];
+    cam [label="Slot core\nmc_agg_cam - u_cam\n4 slots: id, burst address, members (max 7),\nage countdown, age order", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
+    pay [label="Slot payload\nr_sb0 (first beat), r_mlast (RLAST mask),\nqos and other AR attributes", shape=box, peripheries=2, fillcolor="#D6E4F0", group=I];
+    { rank=same; cam; pay; }
+    sel [label="Downstream AR select (comb)\nan eligible entry first, else the pass-through AR", shape=box, group=A];
+    hold [label="Offer hold\nr_hold, r_hold_ev, r_hold_slot\n(a stalled offer does not change)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=I];
+    { rank=same; sel; hold; }
+    bar [label="To u_rd_intake (comb): h_axi_ar* and h_ar_mlast (a bit per beat of the burst, set at each member's last beat)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, fontsize=12];
+    ar -> cls [xlabel="   AR   "];
+    ar -> idle [style=dashed, color="#777777", xlabel="   arvalid   \n   clears   \n "];
+    cls -> cam [xlabel="   hit: join a slot;   \n   miss: take a free slot   "];
+    idle -> cam [style=dashed, color="#777777", xlabel="evict when               \nidle >= AGG.idle               \n \n "];
+    cam -> pay [dir=both, xlabel=" \n   slot write / read   "];
+    cam -> sel [xlabel="   eligible entry   \n   (aged, full, closed)   "];
+    pay -> hold [style=invis];
+    sel -> hold [dir=both, style=dashed, color="#777777", xlabel=" \n   offer / held   "];
+    sel -> bar [penwidth=1.8, xlabel="   one AR per entry with its mask,   \n   or the host AR unchanged (mask 0)   "];
+}

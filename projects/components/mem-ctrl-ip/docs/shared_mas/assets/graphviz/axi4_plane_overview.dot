@@ -1,0 +1,71 @@
+// mc_axi4_plane as built (common-ip/rtl/macro/mc_axi4_plane.sv), the single axi4-plane of granite, gabbro and
+// pumice (Micro Architect rulings 2026-12-27). ONE figure for the three books; per-controller values are in
+// each book's own chapter. This .dot is the source (render with bin/render_block_diagram.py).
+// One column per AXI channel. The two intakes are drawn by path (AW / W / B and AR / R) so that each column is
+// one flow; each intake is one module and has its own figure.
+// Classes from the RTL:
+//   host channels -> Interface.
+//   host-edge options (mc_axi4_narrow_pack, mc_agg_wr / mc_agg_rd): generate branches -> Optional (dashed);
+//     both end in gaxi_fifo_sync queues / flops -> Registered.
+//   intake AW / AR paths: skid head -> page split -> address map, remainder latch r_rm_* -> Registered
+//     (everything they emit starts at a gaxi_skid_buffer inside axi4_slave_wr / axi4_slave_rd).
+//   intake W path (W skid, u_winfo_fifo, r_wcnt), B path (B skid, r_out), R path (R skid, r_rbeat) -> Registered.
+//   mc_rec_wr_pad: window queue u_win_q + r_beat / r_burst counters -> Registered.
+//   read return: ring (block RAM + ticket FIFOs) or FIFO (gaxi_fifo_sync x3) -> Storage.
+digraph axi4_plane_overview {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_plane as built: host AXI4 in, records and whole-burst W beats out, read data back (one module for granite, gabbro and pumice; on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    w  [label="Host AXI W\ns_axi_w*", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    aw [label="Host AXI AW\ns_axi_aw*", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    b  [label="Host AXI B\ns_axi_b*", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    ar [label="Host AXI AR\ns_axi_ar*", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    r  [label="Host AXI R\ns_axi_r*", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; w; aw; b; ar; r; }
+    w -> aw -> b -> ar -> r [style=invis];
+
+    edgeopt [label="Optional host-edge blocks, in this order; each is wires when not built\n1. Narrow pack: mc_axi4_narrow_pack - g_narrow.u_narrow (NARROW_EN = 1; needs RD_RETURN_RING = 1)\n2. Aggregation CAM: mc_agg_wr - g_agg.u_agg_wr on AW / W / B, mc_agg_rd - g_agg.u_agg_rd on AR (AGG_DEPTH > 0; needs RD_RETURN_RING = 0). R does not pass through it",
+             style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", width=15.5, height=0.9];
+
+    wiw [label="Write intake, W path\nmc_rec_wr_intake - u_wr_intake\nW skid; beats of an error AW dropped", peripheries=2, fillcolor="#D6E4F0", group=W];
+    wia [label="Write intake, AW path\nmc_rec_wr_intake - u_wr_intake\nAW skid, mc_rec_page_split,\nmc_addr_mapper: one record\nper page chunk", peripheries=2, fillcolor="#D6E4F0", group=A];
+    wib [label="Write intake, B path\nmc_rec_wr_intake - u_wr_intake\nB skid; SLVERR for\nFIXED / WRAP", peripheries=2, fillcolor="#D6E4F0", group=B];
+    ria [label="Read intake, AR path\nmc_rec_rd_intake - u_rd_intake\nAR skid, mc_rec_page_split,\nmc_addr_mapper: one record\nper page chunk", peripheries=2, fillcolor="#D6E4F0", group=R];
+    rir [label="Read intake, R path\nmc_rec_rd_intake - u_rd_intake\nR skid; SLVERR beats for\nFIXED / WRAP", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; wiw; wia; wib; ria; rir; }
+
+    pad [label="Write padder\nmc_rec_wr_pad - u_wr_pad\nzero-strobe beats before skip\nand after keep; last per burst", peripheries=2, fillcolor="#D6E4F0", group=W];
+    ret [label="Read return, one of two\nRD_RETURN_RING = 1: mc_rd_return_ring -\ng_ring.u_rd_ring + window queue, AR order\nRD_RETURN_RING = 0: mc_rec_rd_return -\ng_fifo.u_rd_ret, issue order", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    alp [label="Return entry port\none entry per\nDRAM burst", fontsize=9, group=P];
+    { rank=same; pad; ret; alp; }
+
+    bar [label="Record interface to the storage-plane (mc_store_bank_fifo or mc_store_cam), and the DFI read return. Crossings are combinational from the skid and queue heads",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=20, height=0.5, fontsize=12];
+
+    w  -> edgeopt [xlabel="  W beats  "];
+    aw -> edgeopt [xlabel="  AW  "];
+    b  -> edgeopt [dir=back, color="#1A7A1A", xlabel="  B  "];
+    ar -> edgeopt [xlabel="  AR  "];
+    r  -> edgeopt [dir=back, color="#1A7A1A", xlabel="  R  "];
+
+    edgeopt -> wiw [xlabel="  W, full-width  \n  beats  "];
+    edgeopt -> wia [xlabel="  whole AW  "];
+    edgeopt -> wib [dir=back, color="#1A7A1A", xlabel="  B, one  \n  per AW  "];
+    edgeopt -> ria [xlabel="  whole AR  \n  (+ member mask)  "];
+    edgeopt -> rir [dir=back, color="#1A7A1A", xlabel="  R beats  \n  {id, data, resp, last}  "];
+
+    wiw -> pad [xlabel="  host beats,  \n  unpadded  "];
+    wia -> pad [style=dashed, color="#777777", constraint=false, xlabel=" \n \n \n  window {left, skip, keep}  \n  at the record handshake  "];
+    pad -> bar [xlabel="  wd_*: whole DRAM bursts  \n  {data, strb, last}  "];
+    wia -> bar [penwidth=1.8, minlen=2, xlabel="  aw_rec_*: write record  \n  {bank, row, col, id, qos, left,  \n  skip, keep, first, last}  "];
+    wib -> bar [dir=back, color="#1A7A1A", minlen=2, xlabel="  wr_done_* {id}  \n  one per AW  "];
+    ria -> bar [penwidth=1.8, minlen=2, xlabel="  ar_rec_*: read record  \n  {bank, row, col, id, qos, left,  \n  skip, keep, rlast}  "];
+    rir -> ret [dir=back, color="#1A7A1A", xlabel="  beats in return order  \n  + {id, window, last}  "];
+    ret -> bar [dir=back, color="#1A7A1A", xlabel="  rd_dfi_ret_*  \n  {data, resp, last}  "];
+    ret -> alp [dir=back, style=dashed, color="#777777"];
+    alp -> bar [dir=back, style=dashed, color="#777777", xlabel="  rd_alloc_* {id, skip, keep, last};  \n  ring only: ticket back, rd_iss_*  "];
+}

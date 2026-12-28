@@ -1,0 +1,78 @@
+// granite: the CSR block, granite_csr u_csr (PeakRDL regblock, generated from
+// perf-efficient-ip/.../regs/granite_csr.rdl) and its wiring in granite_top_geared.
+// granite ONLY: the register sets of granite_csr and gabbro_csr differ.
+// Built as: passthrough cpuif, CSR_ADDR_W 12, 32-bit registers, no stall, no
+// readback retiming (read and write answered in the request cycle).
+// The last column is the board constraint class, from
+// projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/fpga/constraints/ddr2_char_top.xdc
+// (set_false_path -from u_csr/field_storage_reg[<register>]).
+// Classes:
+//   host bus, u_core ports (bar) -> Interface.
+//   address decode, readback mux, top-level glue, status mapping -> Combinational.
+//   the register map: field storage, drawn as an address-map HTML-table node
+//   (a layout, not a block); its stored fields are flops.
+// This .dot is the source. gabbro_mas/assets/graphviz/85_gabbro_csr.dot uses the
+// same layout; keep the two comparable when editing either.
+// PERF_QDEPTH_CFG is in the false-path pattern (XDC line 355).
+digraph granite_csr {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>granite CSR block (granite_csr u_csr, clock aclk): host register bus in, register groups, configuration out to the core, status back, and which groups are false paths on the board</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="Host register bus s_cpuif_* (comb)\nPeakRDL passthrough: req, req_is_wr, 12-bit address,\n32-bit write data + bit enables; never stalls", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    dec  [label="Address decode and write strobes\none strobe per register; a write is acked\nin its request cycle; writes never error", shape=box, group=C];
+    rdmux [label="Readback mux\nread data and ack in the request cycle\n(PERF_* read the shadows loaded by the last snap)", shape=box, group=R];
+    { rank=same; dec; rdmux; }
+    dec -> rdmux [style=invis];
+
+    tbl [shape=plain, group=C, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3">
+<TR><TD COLSPAN="5"><B>Register map of granite_csr: RW fields are field storage (flops) driving hwif_out; RO fields have no storage and read hwif_in</B></TD></TR>
+<TR><TD><B>offset</B></TD><TD><B>registers</B></TD><TD><B>software access</B></TD><TD><B>goes to / comes from</B></TD><TD><B>board constraint</B></TD></TR>
+<TR><TD ALIGN="LEFT">0x000</TD><TD ALIGN="LEFT">CTRL.init_force_restart</TD><TD>RW level</TD><TD ALIGN="LEFT">init plane restart (on the rising edge)</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x004</TD><TD ALIGN="LEFT">STATUS</TD><TD>RO</TD><TD ALIGN="LEFT">init_done (the other fields read 0)</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x010-0x01C, 0x050, 0x054</TD><TD ALIGN="LEFT">TIMINGS_* (6 registers: tRC, tRCD, tRP, tRAS, tRFC, tREFI,<BR ALIGN="LEFT"/>tRRD, tFAW, tWTR, tCCD, tWR, tRP_AP_RD / WR, tRTP, tRTW)</TD><TD>RW</TD><TD ALIGN="LEFT">scheduler plane timers, refresh;<BR ALIGN="LEFT"/>tRTW through the tRTW floor</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x020-0x02C</TD><TD ALIGN="LEFT">MR0, MR1, MR2, MR3</TD><TD>RW</TD><TD ALIGN="LEFT">init plane mode-register writes</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x048</TD><TD ALIGN="LEFT">REFRESH_TUNING.page_policy_or</TD><TD>RW</TD><TD ALIGN="LEFT">page-policy override decode</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x04C</TD><TD ALIGN="LEFT">ADDR_MAP (bank_lsb, hash_en, hash_seed)</TD><TD>RW</TD><TD ALIGN="LEFT">address mapper in the axi4-plane</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x058, 0x05C</TD><TD ALIGN="LEFT">INIT_TIMING0, INIT_TIMING1</TD><TD>RW</TD><TD ALIGN="LEFT">init plane waits</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x060</TD><TD ALIGN="LEFT">DFI_PHASE (rd / wr / row phase, bl; gear_ratio RO from the build)</TD><TD>RW + RO</TD><TD ALIGN="LEFT">DFI plane phases, burst length</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x064</TD><TD ALIGN="LEFT">PHY_TIMING (t_phy_wrlat, t_rddata_en, memtype, refresh_burst)</TD><TD>RW</TD><TD ALIGN="LEFT">DFI plane, memtype decode, refresh</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x068-0x074, 0x194</TD><TD ALIGN="LEFT">SCHED_POLICY, SCHED_WR_WM, PAGE_POLICY_CFG,<BR ALIGN="LEFT"/>PAGE_TIMEOUT_CFG, SCHED_DIR_RP</TD><TD>RW</TD><TD ALIGN="LEFT">scheduler plane, page policy,<BR ALIGN="LEFT"/>store age threshold</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x0A0</TD><TD ALIGN="LEFT">CAL_CTRL (zq_en, zq_defer_en, zq_overdue_max; cal_start, cal_abort)</TD><TD>RW + 2 pulses</TD><TD ALIGN="LEFT">LPDDR2 training plane</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x0A4-0x0AC</TD><TD ALIGN="LEFT">CAL_ZQ_INTERVAL, CAL_ZQ_TIMING, CAL_TRAIN_TIMING</TD><TD>RW</TD><TD ALIGN="LEFT">LPDDR2 training plane</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x0B0-0x0BC, 0x0E0-0x0EC, 0x0F0</TD><TD ALIGN="LEFT">CAL_MRR32_DATA[4], CAL_MRR40_DATA[4], CAL_STATUS</TD><TD>RO</TD><TD ALIGN="LEFT">from the LPDDR2 training plane</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x180-0x188</TD><TD ALIGN="LEFT">LP_MR1_OP, LP_MR2_OP, LP_MR3_OP</TD><TD>RW</TD><TD ALIGN="LEFT">init plane, LPDDR2 mode registers</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x18C, 0x190</TD><TD ALIGN="LEFT">STORE_STATS_MERGE, STORE_STATS_RD_MERGE</TD><TD>RO</TD><TD ALIGN="LEFT">constant 0 (no combining built)</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x200</TD><TD ALIGN="LEFT">MON_CTRL (enables, timeout, freq_sel)</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x204-0x21C</TD><TD ALIGN="LEFT">MON_LATENCY_THRESH, MON_ROUTE, MON_CORE_EV,<BR ALIGN="LEFT"/>MON_BASE / LIMIT / ERR_BASE / ERR_LIMIT_ADDR</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x220</TD><TD ALIGN="LEFT">MON_WATERMARK (FLUSH, ERR_FLUSH)</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x224-0x230</TD><TD ALIGN="LEFT">MON_ERR_STATUS, MON_RD_STATS, MON_WR_STATS, MON_CORE_STATS</TD><TD>RO</TD><TD ALIGN="LEFT">from the Ocelus plane</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x300</TD><TD ALIGN="LEFT">PERF_CTRL.snap</TD><TD>WO, one-cycle pulse</TD><TD ALIGN="LEFT">performance counters</TD><TD>timed</TD></TR>
+<TR><TD ALIGN="LEFT">0x374</TD><TD ALIGN="LEFT">PERF_QDEPTH_CFG (wr_thresh, rd_thresh)</TD><TD>RW</TD><TD ALIGN="LEFT">performance counters (depth compare)</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
+<TR><TD ALIGN="LEFT">0x304-0x370, 0x378-0x384</TD><TD ALIGN="LEFT">PERF_INFO, PERF_* and PERF_AGE_* / PERF_QDEPTH_* counters (32 registers)</TD><TD>RO</TD><TD ALIGN="LEFT">from the performance counters</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0xFF0, 0xFF4</TD><TD ALIGN="LEFT">ID, BUILD</TD><TD>RO constants</TD><TD ALIGN="LEFT">no hardware connection</TD><TD>no path</TD></TR>
+</TABLE>>];
+
+    glue [label="Top-level glue in granite_top_geared\nmemtype decode (PHY_TIMING.memtype: DDR2 / LPDDR2)\npage-policy override decode (build default: open page)\ntRTW floor: max(tRTW, t_rddata_en + read-enable cycles - t_phy_wrlat)\nOcelus configuration packed into mc_mon_cfg_t\neverything else: field value wired straight to its u_core port", shape=box, group=C];
+    hwin [label="Status mapping in the top (hwif_in)\ndefault 0, then by name: init_done, gear_ratio (build),\ncalibration and ZQ status, 2 x 4 MRR data words,\nstore merge counts (constant 0), Ocelus counts,\nperf shadows (48-bit split _LO / _HI),\nPERF_INFO.built = GRANITE_PERF_CNT", shape=box, group=R];
+    { rank=same; glue; hwin; }
+    glue -> hwin [style=invis];
+
+    bar [label="granite_core u_core: configuration inputs (levels and one-cycle pulses, all aclk) and status outputs",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13.5, height=0.5, fontsize=12, group=C];
+
+    // ---- request / configuration flow, top-down
+    host -> dec [penwidth=1.8, xlabel="request: address,   \nwrite data,   \nbit enables   "];
+    dec -> tbl [penwidth=1.8, xlabel="write strobes   "];
+    tbl -> glue [penwidth=1.8, xlabel="hwif_out: stored   \nfield values (flopped)   "];
+    glue -> bar [penwidth=1.8, xlabel="configuration   \nand pulses   "];
+
+    // ---- status / read return, back up the right side (drawn down, dir=back)
+    hwin -> bar [dir=back, color="#1A7A1A", xlabel="status,\ncounters"];
+    rdmux -> hwin [dir=back, color="#1A7A1A", xlabel="hwif_in:   \nread-only   \nfields   "];
+    rdmux -> tbl [dir=back, color="#1A7A1A", xlabel="stored fields   \nread back   "];
+    host -> rdmux [dir=back, color="#1A7A1A", xlabel="read data,\nread ack"];
+}

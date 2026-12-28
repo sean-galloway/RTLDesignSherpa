@@ -1,0 +1,53 @@
+// mc_ocelus_plane (u_ocelus_plane), figure 2 of 2: the MON_* configuration
+// in (mon_cfg_i, mc_mon_cfg_t) and the status counts out (mon_stat_o,
+// mc_mon_stat_t). Figure 1 is the packet path (ocelus_plane_packet_path.dot).
+// ONE figure for granite and gabbro: same plane parameters (see figure 1) and
+// the same MON_* registers at 0x200 to 0x230 in granite_csr and gabbro_csr.
+// Every edge here is sideband (configuration or status), so every edge is dashed.
+// Classes:
+//   MON_* fields in, MON_* status registers out (bar) -> Interface.
+//   the monitors and the group -> Registered (as in figure 1).
+//   timeout zero-map, drop sum: assign -> Combinational.
+digraph ocelus_plane_cfg_status {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, compound=true, newrank=true, fontname="Helvetica",
+           label=<<B>Ocelus plane configuration and status (HAS_MON = 1): which MON_* field reaches which block, and which counts come back</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#777777", style=dashed, arrowsize=0.8];
+
+    // ---- configuration in ------------------------------------------------------
+    c_port [label="Port monitor configuration (flopped in u_csr)\nMON_CTRL: RD_EN, WR_EN, ERROR_EN, COMPL_EN, TIMEOUT_EN,\nTHRESH_EN, TIMEOUT_US, FREQ_SEL\nMON_CORE_EV.ACTIVE_THRESH, MON_LATENCY_THRESH,\nMON_ROUTE.PKT_MASK", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    c_core [label="Core monitor configuration (flopped in u_csr)\nMON_CTRL.CORE_EN\nMON_CORE_EV.EV_EN: one enable bit per event code", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    c_grp  [label="Router and writer configuration (flopped in u_csr)\nMON_ROUTE.ERR_SELECT: packet types to the error window\nMON_BASE_ADDR / MON_LIMIT_ADDR: trace window\nMON_ERR_BASE_ADDR / MON_ERR_LIMIT_ADDR: error window\nMON_WATERMARK.FLUSH, ERR_FLUSH", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; c_port; c_core; c_grp; }
+    c_port -> c_core [style=invis];
+    c_core -> c_grp [style=invis];
+
+    tmo [label="Timeout zero-map\nTIMEOUT_US = 0 means never:\npassed on as 0xFFFF", shape=box, group=L];
+
+    // ---- the blocks ---------------------------------------------------------------
+    mons [label="Port monitors\naxi_monitor_lite - u_rd_mon, u_wr_mon\nRD_EN / WR_EN = 0: that monitor's table is cleared\nand its valids are gated off\nPKT_MASK bit[packet type] = 1 drops that type", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    core_mon [label="Core event monitor\nmc_monlite - u_core_mon\nCORE_EN = 0 clears every pending bit\nEV_EN masks events one by one;\nedge detectors keep running", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    grp [label="Packet router and writer\nmonbus_axil4_group_1wr - u_group\nits own packet masks are tied to 0:\nfiltering is done in the monitors,\nthe group only routes by ERR_SELECT", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; mons; core_mon; grp; }
+
+    dsum [label="Drop sum\nw_drop_rd + w_drop_wr + w_drop_core,\nsaturating at 0xFFFF", shape=box, group=C];
+
+    bar [label="mon_stat_o to the read-only status registers: MON_ERR_STATUS (0x224), MON_RD_STATS (0x228), MON_WR_STATS (0x22C), MON_CORE_STATS (0x230) (flopped counts)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14.0, height=0.5, fontsize=12, group=C];
+
+    // ---- configuration edges ---------------------------------------------------------
+    c_port -> tmo [xlabel="enables, thresholds,\npacket mask, timeout"];
+    tmo -> mons [xlabel="the same to\nboth monitors"];
+    c_core -> core_mon [minlen=2, xlabel="enable,\nevent enables"];
+    c_grp -> grp [minlen=2, xlabel="error select,\ntwo address windows,\nflush watermarks"];
+
+    // ---- status edges -------------------------------------------------------------------
+    mons -> dsum [xlabel="events lost\n(read, write)"];
+    core_mon -> dsum [xlabel="events lost\n(core)"];
+    mons -> bar [minlen=2, xlabel="rd / wr completion counts,\nrd / wr error counts"];
+    dsum -> bar [xlabel="DROPPED"];
+    core_mon -> bar [xlabel="core error\npacket count"];
+    grp -> bar [minlen=2, xlabel="error records\nlanded (REC_COUNT)"];
+}

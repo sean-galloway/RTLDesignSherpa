@@ -1,0 +1,43 @@
+// The read return of mc_axi4_plane with RD_RETURN_RING = 1 (generate g_ring): mc_rd_return_ring u_rd_ring plus
+// the window queue u_win_q. ONE figure for every book that includes the shared axi4-plane chapter (granite and
+// gabbro build this form). This .dot is the source. The ring's shadow / merge fields (r_shadow, r_src) exist
+// but are inert: the plane ties alloc_merge_i to 0; not drawn.
+// Classes from the RTL (mc_axi4_plane.sv g_ring; mc_rd_return_ring.sv):
+//   rd_alloc_* / rd_iss_* / rd_dfi_ret_* -> Interface.
+//   ring pointers and slot flags (r_head, r_tail, r_occ, r_ready, r_resp), fetch (r_fptr, r_credits) -> Registered.
+//   u_issue_q, u_win_q (gaxi_fifo_sync), r_mem block RAM, r_sk_* prefetch skid -> Storage.
+//   the pairing of a drained beat with the window head -> Combinational.
+digraph axi4_plane_rd_return_ring {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.7, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>Read return with RD_RETURN_RING = 1 (g_ring): a ticket per DRAM burst in AR order, data filled in issue order,<BR/>drained in AR order with each burst's beat window, on aclk</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    al [label="Allocate at admission (AR order)\nrd_alloc_valid_i / rd_alloc_ready_o\n{id, skip, keep, last} from the store;\nrd_alloc_ticket_o back", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    iss [label="Issue notify\nrd_iss_valid_i / rd_iss_ready_o\n{ticket} from the store when\nthe burst's read command issues", style="rounded,filled", fillcolor="#E2EFDA", group=I];
+    ret [label="DFI read return (issue order)\nrd_dfi_ret_valid_i / ready_o\n{data, resp, last}", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; al; iss; ret; }
+    al -> iss -> ret [style=invis];
+    wq [label="Window queue\ngaxi_fifo_sync - g_ring.u_win_q\n{id, skip, keep, last} per ticket,\ndepth RD_RET_DEPTH", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    ptr [label="Ring pointers and slot flags\nmc_rd_return_ring - g_ring.u_rd_ring\nr_tail (next ticket), r_head, r_occ;\nper slot r_ready, r_resp", peripheries=2, fillcolor="#D6E4F0", group=A];
+    iq [label="Issue queue\ngaxi_fifo_sync - u_issue_q\ntickets in issue order, depth RD_RET_DEPTH;\nthe head ticket is the slot being filled", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    mem [label="Beat memory\nr_mem block RAM, RD_RET_DEPTH x\nAXI_BEATS_PER_BURST beats,\none slot per ticket", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    { rank=same; wq; ptr; iq; mem; }
+    wq -> ptr -> iq -> mem [style=invis];
+    fet [label="Fetch in ring (AR) order and prefetch skid\nr_fptr, r_credits; r_sk_* 2 deep\nRET_BYPASS / RET_FALLTHRU: the next beat in\nAR order goes from the DFI return to the drain", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    pair [label="Pair a drained beat with the window head (comb)\nvalid only when both are valid;\nwindow popped at the burst's last drained beat", group=W];
+    { rank=same; pair; fet; }
+    bar [label="To u_rd_intake (comb): ret_valid / ready {data, resp} with {id, lo = skip, hi = keep, rlast = last}; the intake drops the beats outside lo .. hi. dbg_ret_orphan_o, busy",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=16, height=0.5, fontsize=12];
+    al -> ptr [dir=both, xlabel="  allocate: tail advances  \n  back: ticket = r_tail  "];
+    al -> wq [xlabel="  push the  \n  window  "];
+    iss -> iq [xlabel="  push ticket  "];
+    ret -> mem [color="#1A7A1A", xlabel="  write beat  "];
+    iq -> mem [style=dashed, color="#777777", xlabel="ticket\n \n "];
+    ptr -> fet [style=dashed, color="#777777", minlen=1, xlabel="  slot at r_fptr  \n  complete  "];
+    mem -> fet [color="#1A7A1A", xlabel="  read beats  \n \n \n "];
+    wq -> pair [xlabel="  head window  "];
+    fet -> bar [color="#1A7A1A", penwidth=1.8, xlabel="  drain beat {data, resp, burst last};  \n  slot freed at its last beat  "];
+    pair -> bar [xlabel="  {id, lo, hi, rlast}  \n  of the draining burst  "];
+}

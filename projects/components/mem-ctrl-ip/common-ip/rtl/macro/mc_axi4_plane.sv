@@ -1,96 +1,96 @@
 // SPDX-License-Identifier: MIT
-// SPDX-FileCopyrightText: 2024-2026 sean galloway
+// SPDX-FileCopyrightText: 2026 sean galloway
 //
 // RTL Design Sherpa - Industry-Standard RTL Design and Verification
 // https://github.com/sean-galloway/RTLDesignSherpa
 //
 // Module: mc_axi4_plane
-// Purpose: The family AXI4 host interface. Bolts the common AXI burst
-//          splitters onto the front of the wr/rd intakes. The write-data CAM
-//          and rd-cmd CAM now live in mc_storage_plane; this module exposes
-//          the raw intake pushes and the snarf probe/hit/data stream as
-//          inter-plane ports, and keeps the in-flight read return ring.
+// Description: THE axi4-plane: one AXI4 front end for every memory
+//          controller and every storage-plane (Micro Architect rulings
+//          2026-12-27). Host AXI4 in; records, whole-burst W beats and the
+//          read return out. It has no per-store mode: a storage-plane
+//          (mc_store_cam, mc_store_bank_fifo) sees the same interface.
 //
-//   host AXI4 -> [wr/rd splitter] -> mc_wr_intake -> mc_storage_plane (wr CAM)
-//                                 -> mc_rd_intake -> mc_storage_plane (rd CAM)
-//   snarf: rd_intake probe goes to storage; hit + data stream return here.
-//   external: inter-plane ports to mc_storage_plane on both sides.
+//   host -> [mc_axi4_narrow_pack] -> [mc_agg_wr / mc_agg_rd] ->
+//     AW/W -> mc_rec_wr_intake -> write records             -> storage-plane
+//                              -> W beats -> mc_rec_wr_pad  -> storage-plane
+//                              <- B (one per AW)            <- wr_done_*
+//     AR   -> mc_rec_rd_intake -> read records              -> storage-plane
+//     R    <- mc_rec_rd_intake <- read return               <- DFI
 //
-// Documentation: docs/uarch/PUMICE_AXI4_PLANE_UARCH.md
+//          One record per page chunk of an AW / AR (mc_rec_page_split in the
+//          intakes). A partial DRAM burst is padded HERE for every store: the
+//          write padder adds the zero-strobe beats, the read return drops the
+//          beats outside each burst's window.
+//
+//          The read return is the one parameter that follows the store:
+//          RD_RETURN_RING = 1  mc_rd_return_ring: a ticket per DRAM burst,
+//                              allocated in AR order (rd_alloc_*), filled in
+//                              issue order (rd_iss_*), drained in AR order.
+//                              For a store that issues reads of one id out of
+//                              AR order (mc_store_bank_fifo).
+//          RD_RETURN_RING = 0  mc_rec_rd_return: a plain FIFO, the entry
+//                              taken at issue (rd_alloc_*). For a store whose
+//                              issue order is already AR order per id
+//                              (mc_store_cam). rd_iss_* is unused.
+//
+// Parameters:
+//   - AXI_*: host port widths (INCR; FIXED / WRAP answer SLVERR)
+//   - NUM_RANKS / NUM_BANKS / ROW_WIDTH / COL_WIDTH / BYTE_OFFSET_WIDTH /
+//     BG_WIDTH / HAS_BG: the address map, as mc_addr_mapper
+//   - AXI_BEATS_PER_BURST: AXI beats per DRAM burst (power of 2)
+//   - NUM_ENTRIES: the storage-plane's records per direction (sizes the
+//     padder's window queue and the aggregation backlog compare)
+//   - REC_MAX_BURSTS: the longest record, in DRAM bursts
+//   - RD_RET_DEPTH: read bursts in flight (ring tickets / FIFO entries)
+//   - RD_RETURN_RING, RD_RET_BYPASS, RD_RET_FALLTHRU: the read return
+//   - AGG_DEPTH: aggregation CAM entries per direction (0 = not built)
+//   - NARROW_EN: mc_axi4_narrow_pack behind the host edge (needs the ring)
+// Notes:
+//   - Not built: snarf, read / write combining, the shared address mapper.
+//   - The former per-burst plane (splitter, chopper, per-burst intakes) is
+//     in macro/archive/; no controller builds it (MC-060, 2026-12-27).
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
 
-module mc_axi4_plane #(
-    parameter int AXI_ID_WIDTH      = 8,
-    parameter int AXI_ADDR_WIDTH    = 32,
-    parameter int AXI_DATA_WIDTH    = 64,
-    parameter int AXI_USER_WIDTH    = 1,
-    // NOTE pumice_core instantiates this with .DRAM_BEAT_WIDTH(DW) -- the AXI
-    // data width, NOT the DRAM beat width. The front end is deliberately
-    // DFI-word granular (one AXI beat == one DFI word), so the two coincide
-    // here and the name misleads. Kept only to size DRAM_BURST_BYTES below;
-    // it is no longer passed down, because the intakes were reading it as a
-    // DRAM quantity when it is an AXI one.
-    parameter int DRAM_BEAT_WIDTH   = 64,
-    parameter int NUM_RANKS         = 1,
-    parameter int NUM_BANKS         = 8,
-    parameter int ROW_WIDTH         = 14,
-    parameter int COL_WIDTH         = 10,
-    parameter int BYTE_OFFSET_WIDTH = 3,
-    // ANDESITE BG DELTA: bank-group intake mapping (DDR4). HAS_BG=0 keeps
-    // generations 2/3 bit-identical; andesite passes 1/2.
-    parameter int BG_WIDTH = 1,
-    parameter bit HAS_BG   = 0,
-    // AXI beats in one DRAM burst. This is what pumice_core passes as
-    // BURST_WORDS -- NOT the JEDEC burst length, despite having been called
-    // AXI_BEATS_PER_BURST here and documented as "DRAM beats" downstream. Same identifier,
-    // three different quantities across the design (JEDEC device beats in
-    // pumice_core, pumice beats in pumice_dfi_plane, AXI beats here), which
-    // is how a ragged-burst check got derived against the wrong units.
+module mc_axi4_plane
+    import mc_common_pkg::*;
+    import mc_rec_pkg::*;
+#(
+    parameter int AXI_ID_WIDTH        = 8,
+    parameter int AXI_ADDR_WIDTH      = 32,
+    parameter int AXI_DATA_WIDTH      = 64,
+    parameter int AXI_USER_WIDTH      = 1,
+    parameter int NUM_RANKS           = 1,
+    parameter int NUM_BANKS           = 8,
+    parameter int ROW_WIDTH           = 14,
+    parameter int COL_WIDTH           = 10,
+    parameter int BYTE_OFFSET_WIDTH   = 3,
+    parameter int BG_WIDTH            = 1,
+    parameter bit HAS_BG              = 0,
     parameter int AXI_BEATS_PER_BURST = 4,
-    parameter int NUM_ENTRIES     = 8,
-    parameter int N_SRAM_SLOTS    = NUM_ENTRIES,
-    parameter int N_SCHED_LU      = 4,
-    parameter int AGE_WIDTH       = 16,
-    // Reads the controller can hold IN FLIGHT (mc_rd_return_ring DEPTH).
-    parameter int RD_RET_DEPTH    = 32,
-    // RD_PER_ID (pumice TASK-063 round 5): the read return ring releases in
-    // order PER AXI ID (mc_rd_return_ring_id) instead of in global AR order;
-    // the intake frames R from the metadata the ring drains. Needs HAS_SNARF
-    // = 0. 0 = mc_rd_return_ring and the AR-order FIFO, bit-identical.
-    parameter bit RD_PER_ID       = 1'b0,
-    // RD_RET_FIFO (MC-051, aplite only): mc_rd_return_ring RET_FIFO, a plain
-    // data FIFO for a store that issues reads in AR order (mc_dir_fifo_store).
-    parameter bit RD_RET_FIFO     = 1'b0,
-    // Lean-intake knobs (granite; the defaults are the pumice form):
-    parameter bit HAS_SNARF        = 1'b1, // 0 = no snarf probe / stage / source arbiter in mc_rd_intake
-    parameter bit RD_AR_STAGE_REG  = HAS_SNARF, // registered AR decode stage in mc_rd_intake (see AR_STAGE_REG)
-    parameter bit RD_MERGE_MARK_REG = 1'b0,    // mc_rd_return_ring MERGE_MARK_REG
-    parameter bit RD_RET_BYPASS     = 1'b0,    // mc_rd_return_ring RET_BYPASS
-    parameter bit RD_RET_FALLTHRU   = 1'b0,    // mc_rd_return_ring RET_FALLTHRU
-    parameter int RD_FIFO_DEPTH    = 16,   // 0 = no rd-data FIFO (the ring feeds the R skid directly)
-    parameter int WDATA_FIFO_DEPTH = 16,   // 0 = no wr-data FIFO (the W skid feeds the store directly)
-    parameter int SKID_DEPTH_R     = 4,    // axi4_slave_rd R skid
-    parameter int SKID_DEPTH_W     = 4,    // axi4_slave_wr W skid
-    parameter bit SHARED_ADDR_MAP  = 1'b0, // 1 = one address mapper for both intakes, reads first
-    parameter bit NARROW_EN        = 1'b1, // 1 = mc_axi4_narrow_pack behind the host edge: narrow INCR bursts (AxSIZE below the bus) are
-                                           //     rewritten to the full-width burst over the same words, W packed and R replayed by beat
-                                           //     (granite TASK-007). Full-width traffic passes combinationally. 0 = full-width hosts only
-    parameter int NARROW_DEPTH     = RD_RET_DEPTH + 8, // its side-queue depth: the ring's in-flight reads plus the AR skid/stage ahead of it
-    parameter int NARROW_AWQ_DEPTH = 8,    // its AW queue: AWs held while the controller back-pressures AW, so W runs ahead as it would without the block
-
+    parameter int NUM_ENTRIES         = 16,
+    parameter int REC_MAX_BURSTS      = 255,
+    parameter int RD_RET_DEPTH        = 32,
+    parameter bit RD_RETURN_RING      = 1'b1,
+    parameter bit RD_RET_BYPASS       = 1'b0,   // mc_rd_return_ring RET_BYPASS
+    parameter bit RD_RET_FALLTHRU     = 1'b0,   // mc_rd_return_ring RET_FALLTHRU
+    parameter int AGG_DEPTH           = 0,
+    parameter bit NARROW_EN           = 1'b0,
+    parameter int NARROW_DEPTH        = RD_RET_DEPTH + 8,
+    parameter int NARROW_AWQ_DEPTH    = 8,
+    parameter int SKID_DEPTH_R        = 4,
+    parameter int SKID_DEPTH_W        = 4,
     // Derived
     parameter int IW   = AXI_ID_WIDTH,
     parameter int AW   = AXI_ADDR_WIDTH,
     parameter int DW   = AXI_DATA_WIDTH,
     parameter int UW   = AXI_USER_WIDTH,
     parameter int SW   = AXI_DATA_WIDTH / 8,
-    parameter int BKW  = $clog2(NUM_BANKS),
-    parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1,
-    parameter int RKW  = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
-    // Split each host burst at DRAM-burst-byte boundaries -> 1 DRAM burst each.
-    parameter int DRAM_BURST_BYTES = AXI_BEATS_PER_BURST * (DRAM_BEAT_WIDTH / 8)
+    parameter int CNTW = $clog2(NUM_ENTRIES + 1),
+    parameter int RTW  = $clog2(RD_RET_DEPTH),
+    parameter int BCW  = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1
 ) (
     input  logic                     aclk,
     input  logic                     aresetn,
@@ -100,7 +100,7 @@ module mc_axi4_plane #(
     input  logic [7:0]               hash_seed_i,
 
     //=========================================================================
-    // Host AXI4 (pre-split)
+    // Host AXI4 (whole bursts)
     //=========================================================================
     input  logic [IW-1:0]  s_axi_awid,   input logic [AW-1:0] s_axi_awaddr,
     input  logic [7:0]     s_axi_awlen,  input logic [2:0]    s_axi_awsize,
@@ -127,119 +127,85 @@ module mc_axi4_plane #(
     output logic [UW-1:0]  s_axi_ruser,  output logic          s_axi_rvalid,
     input  logic           s_axi_rready,
 
-    //=========================================================================
-    // WR intake -> storage plane (WR data CAM) push interface
-    //=========================================================================
-    output logic                aw_push_valid_o,
-    input  logic                aw_push_ready_i,
-    output logic [BKW-1:0]      aw_push_bank_o,
-    output logic [ROW_WIDTH-1:0]aw_push_row_o,
-    output logic [COL_WIDTH-1:0]aw_push_col_o,
-    output logic [IW-1:0]       aw_push_id_o,
-    output logic [3:0]          aw_push_qos_o,
-    output logic                aw_push_agg_o,
-    output logic                aw_push_last_o,
-
-    output logic                wd_valid_o,
-    input  logic                wd_ready_i,
-    output logic [DW-1:0]       wd_data_o,
-    output logic [SW-1:0]       wd_strb_o,
-    output logic                wd_last_o,
-
-    // commit-done notification from storage WR CAM -> WR intake; ready is
-    // the intake's B FIFO room (memory-controllers BUG-001)
-    input  logic                wr_done_valid_i,
-    output logic                wr_done_ready_o,
-    input  logic [IW-1:0]       wr_done_id_i,
 
     //=========================================================================
-    // RD intake <-> storage plane (WR data CAM snarf)
+    // Record interface to the storage-plane (the same for every store)
     //=========================================================================
-    output logic                snarf_probe_valid_o,
-    output logic [BKW-1:0]      snarf_probe_bank_o,
-    output logic [ROW_WIDTH-1:0]snarf_probe_row_o,
-    output logic [COL_WIDTH-1:0]snarf_probe_col_o,
-    output logic [IW-1:0]       snarf_probe_id_o,
-    output logic [7:0]          snarf_probe_len_o,
-    input  logic                snarf_hit_i,
-    output logic                snarf_accept_o,
-    input  logic                snarf_rd_valid_i,
-    output logic                snarf_rd_ready_o,
-    input  logic [DW-1:0]       snarf_rd_data_i,
-    input  logic                snarf_rd_last_i,
+    output logic                     aw_rec_valid_o,
+    input  logic                     aw_rec_ready_i,
+    output mc_rec_wr_t               aw_rec_o,
+    output logic                     wd_valid_o,      // whole DRAM bursts, padded here
+    input  logic                     wd_ready_i,
+    output logic [DW-1:0]            wd_data_o,
+    output logic [SW-1:0]            wd_strb_o,
+    output logic                     wd_last_o,       // last beat of a DRAM burst
+    input  logic                     wr_done_valid_i, // one per AW, AW order
+    output logic                     wr_done_ready_o,
+    input  logic [IW-1:0]            wr_done_id_i,
+    output logic                     ar_rec_valid_o,
+    input  logic                     ar_rec_ready_i,
+    output mc_rec_rd_t               ar_rec_o,
+    output logic [AXI_BEATS_PER_BURST-1:0] ar_rec_mlast_o,   // AGG_DEPTH > 0: member mask
+    // read return entry, one per DRAM burst: ring = at the burst's admission
+    // (AR order); FIFO = at its issue
+    input  logic                     rd_alloc_valid_i,
+    output logic                     rd_alloc_ready_o,
+    input  logic [IW-1:0]            rd_alloc_id_i,
+    input  logic [BCW-1:0]           rd_alloc_skip_i,   // leading beats dropped
+    input  logic [BCW-1:0]           rd_alloc_keep_i,   // index of the last beat kept
+    input  logic                     rd_alloc_last_i,   // RLAST rides beat keep
+    input  wire logic [AXI_BEATS_PER_BURST-1:0] rd_alloc_mlast_i = '0,
+    output logic [RTW-1:0]           rd_alloc_ticket_o, // ring only
+    // ring only: the burst's read command issued
+    input  wire logic                rd_iss_valid_i  = 1'b0,
+    output logic                     rd_iss_ready_o,
+    input  wire logic [RTW-1:0]      rd_iss_ticket_i = '0,
+    // live records per direction, from the store (aggregation backlog)
+    input  wire logic [CNTW-1:0]     agg_wr_live_i = '0,
+    input  wire logic [CNTW-1:0]     agg_rd_live_i = '0,
 
     //=========================================================================
-    // RD intake -> storage plane (RD cmd CAM) push interface
+    // Read return <- DFI
     //=========================================================================
-    output logic                ar_push_valid_o,
-    input  logic                ar_push_ready_i,
-    output logic [BKW-1:0]      ar_push_bank_o,
-    output logic [ROW_WIDTH-1:0]ar_push_row_o,
-    output logic [COL_WIDTH-1:0]ar_push_col_o,
-    output logic [IW-1:0]       ar_push_id_o,
-    output logic [3:0]          ar_push_qos_o,
+    input  logic                     rd_dfi_ret_valid_i,
+    output logic                     rd_dfi_ret_ready_o,
+    input  logic [DW-1:0]            rd_dfi_ret_data_i,
+    input  logic [1:0]               rd_dfi_ret_resp_i,
+    input  logic                     rd_dfi_ret_last_i,
 
     //=========================================================================
-    // Return ring <-> storage plane (RD cmd CAM)
+    // Observability
     //=========================================================================
-    output logic                rt_alloc_ready_o,
-    output logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_ticket_o,
-    output logic                rd_iss_ready_o,
-    input  logic                rd_iss_valid_i,
-    input  logic [$clog2(RD_RET_DEPTH)-1:0] rd_iss_ticket_i,
-    input  logic                rd_cam_ins_ready_i,
-    // read combining: the CAM's insert this cycle shadows an older ticket
-    // (tie 0 on a store without a read combiner)
-    input  logic                rt_alloc_merge_i,
-    input  logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_src_i,
+    output logic                     ev_ring_full_o,    // no free return entry
+    output logic                     dbg_aw_slverr_o,   // an AW answered SLVERR (FIXED / WRAP)
+    output logic                     dbg_ar_slverr_o,   // an AR answered SLVERR (FIXED / WRAP)
+    output logic                     dbg_ret_orphan_o,  // a DFI return with no burst issued
+    output logic                     busy_o,
 
     //=========================================================================
-    // DFI return stream -> return ring
+    // MC-044 aggregation CAM (AGG_DEPTH > 0): the AGG CSR fields, and a pulse
+    // per member that joins an entry (perf counters)
     //=========================================================================
-    input  logic                rd_dfi_ret_valid_i,
-    output logic                rd_dfi_ret_ready_o,
-    input  logic [DW-1:0]       rd_dfi_ret_data_i,
-    input  logic [1:0]          rd_dfi_ret_resp_i,
-    input  logic                rd_dfi_ret_last_i,
-
-    output logic                busy_o,
-
-    // Debug taps for mc_monlite (unconnected = pruned)
-    output logic                dbg_aw_ragged_o,   // an AW was not a whole DRAM burst (answered SLVERR)
-    output logic                dbg_ret_orphan_o   // return-ring contract break (mc_rd_return_ring err_orphan_o)
+    input  wire logic                           agg_enable_i        = 1'b0,
+    input  wire logic [5:0]                     agg_age_i           = '0,
+    input  wire logic [4:0]                     agg_bypass_thresh_i = '0,
+    input  wire logic [3:0]                     agg_idle_i          = '0,
+    output logic                                agg_wr_merge_o,
+    output logic                                agg_rd_merge_o
 );
 
-    import mc_common_pkg::*;
+    generate if (NARROW_EN && !RD_RETURN_RING) begin : g_bad_narrow
+        $error("mc_axi4_plane: NARROW_EN = 1 needs RD_RETURN_RING = 1 -- mc_axi4_narrow_pack replays R in AR order and the return FIFO interleaves ids in issue order");
+    end endgenerate
+    generate if ((REC_MAX_BURSTS < 1) || (REC_MAX_BURSTS > 256)) begin : g_bad_cap
+        $error("mc_axi4_plane: REC_MAX_BURSTS must be 1..256");
+    end endgenerate
+    generate if ((AGG_DEPTH > 0) && RD_RETURN_RING) begin : g_bad_agg
+        $error("mc_axi4_plane: AGG_DEPTH > 0 needs RD_RETURN_RING = 0 -- the ring's window carries no member mask");
+    end endgenerate
 
     // ======================================================================
-    // Split -> intake AXI nets
-    // ======================================================================
-    logic [IW-1:0] sw_awid;   logic [AW-1:0] sw_awaddr;  logic [7:0] sw_awlen;
-    logic [2:0]    sw_awsize; logic [1:0]    sw_awburst; logic       sw_awlock;
-    logic [3:0]    sw_awcache;logic [2:0]    sw_awprot;  logic [3:0] sw_awqos;
-    logic [3:0]    sw_awregion;logic [UW-1:0] sw_awuser; logic       sw_awvalid, sw_awready;
-    logic [DW-1:0] sw_wdata;  logic [SW-1:0] sw_wstrb;   logic sw_wlast;
-    logic [UW-1:0] sw_wuser;  logic          sw_wvalid,  sw_wready;
-
-    // Return ring -> rd_intake drain nets (declared early for decl-order lint).
-    logic                drain_valid, drain_ready, drain_last;
-    logic [3+16+IW-1:0]  drain_meta, w_ar_meta;   // RD_PER_ID: the intake's order-FIFO word, per read
-    logic [DW-1:0]       drain_data;
-    logic [1:0]          drain_resp;
-
-    logic [IW-1:0] sr_arid;   logic [AW-1:0] sr_araddr;  logic [7:0] sr_arlen;
-    logic [2:0]    sr_arsize; logic [1:0]    sr_arburst; logic       sr_arlock;
-    logic [3:0]    sr_arcache;logic [2:0]    sr_arprot;  logic [3:0] sr_arqos;
-    logic [3:0]    sr_arregion;logic [UW-1:0] sr_aruser; logic       sr_arvalid, sr_arready;
-
-    // aggregation sideband: chopper/splitter -> intake -> CAM. agg/last ride
-    // with each sub-command so the return path collapses B/RLAST from stored
-    // bits, with no separate snoop-and-count aggregator module.
-    logic sw_aw_agg, sw_aw_last;   // wr_split -> wr_intake
-    logic sr_ar_agg, sr_ar_last;   // rd chopper -> rd_intake
-
-    // ======================================================================
-    // host edge: the narrow-transfer pack (NARROW_EN) or straight wires (B passes through either way)
+    // The narrow pack behind the host edge (NARROW_EN)
     // ======================================================================
     logic [IW-1:0] na_awid;   logic [AW-1:0] na_awaddr;  logic [7:0] na_awlen;  logic [2:0] na_awsize;
     logic [1:0]    na_awburst; logic na_awlock; logic [3:0] na_awcache; logic [2:0] na_awprot;
@@ -250,14 +216,6 @@ module mc_axi4_plane #(
     logic [1:0]    na_arburst; logic na_arlock; logic [3:0] na_arcache; logic [2:0] na_arprot;
     logic [3:0]    na_arqos;  logic [3:0] na_arregion; logic [UW-1:0] na_aruser; logic na_arvalid, na_arready;
     logic [IW-1:0] na_rid;    logic [DW-1:0] na_rdata; logic [1:0] na_rresp; logic na_rlast; logic [UW-1:0] na_ruser; logic na_rvalid, na_rready;
-
-    // mc_axi4_narrow_pack replays R in AR order (it re-frames each narrow
-    // burst from an AR-order queue), so it cannot sit in front of the per-id
-    // return ring, whose R interleaves the sub-reads of different ids
-    // (Micro Architect 2026-12-08: make it an elaboration error).
-    generate if (NARROW_EN && RD_PER_ID) begin : g_bad_narrow_per_id
-        $error("mc_axi4_plane: NARROW_EN = 1 needs RD_PER_ID = 0 -- mc_axi4_narrow_pack replays R in AR order and the per-id return ring interleaves ids on R (pumice: RD_PER_ID defaults to !HAS_SNARF, so the research configuration with NARROW_EN = 1 also sets HAS_SNARF = 1)");
-    end endgenerate
 
     generate
     if (NARROW_EN) begin : g_narrow
@@ -327,367 +285,430 @@ module mc_axi4_plane #(
     end
     endgenerate
 
-    // ---- WR request side: chop AW into DFI-burst sub-commands + reframe W ---
-    mc_wr_splitter #(
-        .AXI_ID_WIDTH  (IW),
-        .AXI_ADDR_WIDTH(AW),
-        .AXI_DATA_WIDTH(DW),
-        .AXI_USER_WIDTH(UW),
-        .AXI_BEATS_PER_BURST   (AXI_BEATS_PER_BURST)
-    ) u_wr_split (
-        .aclk        (aclk),
-        .aresetn     (aresetn),
-        .fub_awid    (na_awid),
-        .fub_awaddr  (na_awaddr),
-        .fub_awlen   (na_awlen),
-        .fub_awsize  (na_awsize),
-        .fub_awburst (na_awburst),
-        .fub_awlock  (na_awlock),
-        .fub_awcache (na_awcache),
-        .fub_awprot  (na_awprot),
-        .fub_awqos   (na_awqos),
-        .fub_awregion(na_awregion),
-        .fub_awuser  (na_awuser),
-        .fub_awvalid (na_awvalid),
-        .fub_awready (na_awready),
-        .fub_wdata   (na_wdata),
-        .fub_wstrb   (na_wstrb),
-        .fub_wlast   (na_wlast),
-        .fub_wuser   (na_wuser),
-        .fub_wvalid  (na_wvalid),
-        .fub_wready  (na_wready),
-        .m_awid      (sw_awid),
-        .m_awaddr    (sw_awaddr),
-        .m_awlen     (sw_awlen),
-        .m_awsize    (sw_awsize),
-        .m_awburst   (sw_awburst),
-        .m_awlock    (sw_awlock),
-        .m_awcache   (sw_awcache),
-        .m_awprot    (sw_awprot),
-        .m_awqos     (sw_awqos),
-        .m_awregion  (sw_awregion),
-        .m_awuser    (sw_awuser),
-        .m_awvalid   (sw_awvalid),
-        .m_awready   (sw_awready),
-        .m_wdata     (sw_wdata),
-        .m_wstrb     (sw_wstrb),
-        .m_wlast     (sw_wlast),
-        .m_wuser     (sw_wuser),
-        .m_wvalid    (sw_wvalid),
-        .m_wready    (sw_wready),
-        .m_aw_agg    (sw_aw_agg),
-        .m_aw_last   (sw_aw_last)
-    );
-
-    // ---- RD request side: chop AR into DFI-burst sub-commands ---------------
-    mc_axi_burst_chopper #(
-        .AXI_ID_WIDTH  (IW),
-        .AXI_ADDR_WIDTH(AW),
-        .AXI_USER_WIDTH(UW),
-        .STRB_BYTES    (SW),
-        .AXI_BEATS_PER_BURST   (AXI_BEATS_PER_BURST)
-    ) u_rd_split (
-        .aclk        (aclk),
-        .aresetn     (aresetn),
-        .fub_axid    (na_arid),
-        .fub_axaddr  (na_araddr),
-        .fub_axlen   (na_arlen),
-        .fub_axsize  (na_arsize),
-        .fub_axburst (na_arburst),
-        .fub_axlock  (na_arlock),
-        .fub_axcache (na_arcache),
-        .fub_axprot  (na_arprot),
-        .fub_axqos   (na_arqos),
-        .fub_axregion(na_arregion),
-        .fub_axuser  (na_aruser),
-        .fub_axvalid (na_arvalid),
-        .fub_axready (na_arready),
-        .m_axid      (sr_arid),
-        .m_axaddr    (sr_araddr),
-        .m_axlen     (sr_arlen),
-        .m_axsize    (sr_arsize),
-        .m_axburst   (sr_arburst),
-        .m_axlock    (sr_arlock),
-        .m_axcache   (sr_arcache),
-        .m_axprot    (sr_arprot),
-        .m_axqos     (sr_arqos),
-        .m_axregion  (sr_arregion),
-        .m_axuser    (sr_aruser),
-        .m_axvalid   (sr_arvalid),
-        .m_axready   (sr_arready),
-        .m_ax_agg    (sr_ar_agg),
-        .m_ax_last   (sr_ar_last)
-    );
-
     // ======================================================================
-    // intakes
+    // MC-044: the aggregation CAM between the host port and the intakes
     // ======================================================================
-    logic w_wri_busy, w_rdi_busy;
-    // shared-mapper request / grant / decode nets (SHARED_ADDR_MAP)
-    logic                 w_map_req_rd, w_map_req_wr, w_map_grant_rd, w_map_grant_wr;
-    logic [AW-1:0]        w_map_addr_rd, w_map_addr_wr;
-    logic [RKW-1:0]       w_map_rank;
-    logic [BKW-1:0]       w_map_bank;
-    logic [ROW_WIDTH-1:0] w_map_row;
-    logic [COL_WIDTH-1:0] w_map_col;
+    // h_axi_* is what the intakes see: the host port itself (AGG_DEPTH 0), or
+    // the aggregation CAM's downstream port.
+    logic [IW-1:0] h_axi_awid;    logic [AW-1:0] h_axi_awaddr;  logic [7:0] h_axi_awlen;
+    logic [2:0]    h_axi_awsize;  logic [1:0]    h_axi_awburst; logic       h_axi_awlock;
+    logic [3:0]    h_axi_awcache; logic [2:0]    h_axi_awprot;  logic [3:0] h_axi_awqos;
+    logic [3:0]    h_axi_awregion;logic [UW-1:0] h_axi_awuser;  logic       h_axi_awvalid;
+    logic          h_axi_awready;
+    logic [DW-1:0] h_axi_wdata;   logic [SW-1:0] h_axi_wstrb;   logic       h_axi_wlast;
+    logic [UW-1:0] h_axi_wuser;   logic          h_axi_wvalid;  logic       h_axi_wready;
+    logic [IW-1:0] h_axi_bid;     logic [1:0]    h_axi_bresp;   logic [UW-1:0] h_axi_buser;
+    logic          h_axi_bvalid;  logic          h_axi_bready;
+    logic [IW-1:0] h_axi_arid;    logic [AW-1:0] h_axi_araddr;  logic [7:0] h_axi_arlen;
+    logic [2:0]    h_axi_arsize;  logic [1:0]    h_axi_arburst; logic       h_axi_arlock;
+    logic [3:0]    h_axi_arcache; logic [2:0]    h_axi_arprot;  logic [3:0] h_axi_arqos;
+    logic [3:0]    h_axi_arregion;logic [UW-1:0] h_axi_aruser;  logic       h_axi_arvalid;
+    logic          h_axi_arready;
+    logic [AXI_BEATS_PER_BURST-1:0] h_ar_mlast;
+    logic          w_agg_busy;
 
-    // ---- WR intake ----
-    // a ragged AW reports when it leaves the intake (its SLVERR B is queued then)
-    logic w_aw_push_err;
-    assign dbg_aw_ragged_o = aw_push_valid_o && aw_push_ready_i && w_aw_push_err;
-
-    mc_wr_intake #(
-        .AXI_ID_WIDTH     (IW),
-        .AXI_ADDR_WIDTH   (AW),
-        .AXI_DATA_WIDTH   (DW),
-        .AXI_USER_WIDTH   (UW),
-        .NUM_RANKS        (NUM_RANKS),
-        .NUM_BANKS        (NUM_BANKS),
-        .ROW_WIDTH        (ROW_WIDTH),
-        .COL_WIDTH        (COL_WIDTH),
-        .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
-        .BG_WIDTH        (BG_WIDTH),
-        .HAS_BG          (HAS_BG),
-        .AXI_BEATS_PER_BURST               (AXI_BEATS_PER_BURST),
-        .WDATA_FIFO_DEPTH (WDATA_FIFO_DEPTH),
-        .SKID_DEPTH_W     (SKID_DEPTH_W),
-        .HAS_ADDR_MAP     (!SHARED_ADDR_MAP)
-    ) u_wr_intake (
-        .aclk          (aclk),
-        .aresetn       (aresetn),
-        .bank_lsb_i    (bank_lsb_i),
-        .hash_en_i     (hash_en_i),
-        .hash_seed_i   (hash_seed_i),
-        .s_axi_awid    (sw_awid),
-        .s_axi_awaddr  (sw_awaddr),
-        .s_axi_awlen   (sw_awlen),
-        .s_axi_awsize  (sw_awsize),
-        .s_axi_awburst (sw_awburst),
-        .s_axi_awlock  (sw_awlock),
-        .s_axi_awcache (sw_awcache),
-        .s_axi_awprot  (sw_awprot),
-        .s_axi_awqos   (sw_awqos),
-        .s_axi_awregion(sw_awregion),
-        .s_axi_awuser  (sw_awuser),
-        .s_axi_awvalid (sw_awvalid),
-        .s_axi_awready (sw_awready),
-        .aw_agg_i      (sw_aw_agg),
-        .aw_last_i     (sw_aw_last),
-        .s_axi_wdata   (sw_wdata),
-        .s_axi_wstrb   (sw_wstrb),
-        .s_axi_wlast   (sw_wlast),
-        .s_axi_wuser   (sw_wuser),
-        .s_axi_wvalid  (sw_wvalid),
-        .s_axi_wready  (sw_wready),
-        // consolidated B straight to the host (one B per host burst)
-        .s_axi_bid      (na_bid),
-        .s_axi_bresp    (na_bresp),
-        .s_axi_buser    (na_buser),
-        .s_axi_bvalid   (na_bvalid),
-        .s_axi_bready   (na_bready),
-        .aw_push_valid_o(aw_push_valid_o),
-        .aw_push_ready_i(aw_push_ready_i),
-        .aw_push_rank_o (),
-        .aw_push_bank_o (aw_push_bank_o),
-        .aw_push_row_o  (aw_push_row_o),
-        .aw_push_col_o  (aw_push_col_o),
-        .aw_push_id_o   (aw_push_id_o),
-        .aw_push_qos_o  (aw_push_qos_o),
-        .aw_push_err_o  (w_aw_push_err),
-        .aw_push_agg_o  (aw_push_agg_o),
-        .aw_push_last_o (aw_push_last_o),
-        .wdata_valid_o  (wd_valid_o),
-        .wdata_ready_i  (wd_ready_i),
-        .wdata_o        (wd_data_o),
-        .wstrb_o        (wd_strb_o),
-        .wlast_o        (wd_last_o),
-        .wr_done_valid_i(wr_done_valid_i),
-        .wr_done_ready_o(wr_done_ready_o),
-        .wr_done_id_i   (wr_done_id_i),
-        .wr_done_resp_i (2'b00),
-        .busy_o         (w_wri_busy),
-        .map_req_o      (w_map_req_wr),
-        .map_addr_o     (w_map_addr_wr),
-        .map_grant_i    (w_map_grant_wr),
-        .map_rank_i     (w_map_rank),
-        .map_bank_i     (w_map_bank),
-        .map_row_i      (w_map_row),
-        .map_col_i      (w_map_col)
-    );
-
-    // ---- RD intake ----
-    mc_rd_intake #(
-        .AXI_ID_WIDTH     (IW),
-        .AXI_ADDR_WIDTH   (AW),
-        .AXI_DATA_WIDTH   (DW),
-        .AXI_USER_WIDTH   (UW),
-        .NUM_RANKS        (NUM_RANKS),
-        .NUM_BANKS        (NUM_BANKS),
-        .ROW_WIDTH        (ROW_WIDTH),
-        .COL_WIDTH        (COL_WIDTH),
-        .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
-        .BG_WIDTH        (BG_WIDTH),
-        .HAS_BG          (HAS_BG),
-        .AXI_BEATS_PER_BURST               (AXI_BEATS_PER_BURST),
-        // one order-FIFO slot per read the ring can hold in flight, plus the
-        // snarf hits that never enter the ring
-        .ORDER_FIFO_DEPTH (RD_RET_DEPTH + 8),
-        .RD_FIFO_DEPTH    (RD_FIFO_DEPTH),
-        .SKID_DEPTH_R     (SKID_DEPTH_R),
-        .HAS_SNARF        (HAS_SNARF),
-        .AR_STAGE_REG     (RD_AR_STAGE_REG),
-        .HAS_ADDR_MAP     (!SHARED_ADDR_MAP),
-        .RD_PER_ID        (RD_PER_ID)
-    ) u_rd_intake (
-        .aclk          (aclk),
-        .aresetn       (aresetn),
-        .bank_lsb_i    (bank_lsb_i),
-        .hash_en_i     (hash_en_i),
-        .hash_seed_i   (hash_seed_i),
-        .s_axi_arid    (sr_arid),
-        .s_axi_araddr  (sr_araddr),
-        .s_axi_arlen   (sr_arlen),
-        .s_axi_arsize  (sr_arsize),
-        .s_axi_arburst (sr_arburst),
-        .s_axi_arlock  (sr_arlock),
-        .s_axi_arcache (sr_arcache),
-        .s_axi_arprot  (sr_arprot),
-        .s_axi_arqos   (sr_arqos),
-        .s_axi_arregion(sr_arregion),
-        .s_axi_aruser  (sr_aruser),
-        .s_axi_arvalid (sr_arvalid),
-        .s_axi_arready (sr_arready),
-        .ar_agg_i      (sr_ar_agg),
-        .ar_last_i     (sr_ar_last),
-        // collapsed R straight to the host (one RLAST per host burst)
-        .s_axi_rid          (na_rid),
-        .s_axi_rdata        (na_rdata),
-        .s_axi_rresp        (na_rresp),
-        .s_axi_rlast        (na_rlast),
-        .s_axi_ruser        (na_ruser),
-        .s_axi_rvalid       (na_rvalid),
-        .s_axi_rready       (na_rready),
-        .ar_push_valid_o    (ar_push_valid_o),
-        .ar_push_ready_i    (ar_push_ready_i),
-        .ar_push_rank_o     (),
-        .ar_push_bank_o     (ar_push_bank_o),
-        .ar_push_row_o      (ar_push_row_o),
-        .ar_push_col_o      (ar_push_col_o),
-        .ar_push_id_o       (ar_push_id_o),
-        .ar_push_qos_o      (ar_push_qos_o),
-        .snarf_probe_valid_o(snarf_probe_valid_o),
-        .snarf_probe_rank_o (),
-        .snarf_probe_bank_o (snarf_probe_bank_o),
-        .snarf_probe_row_o  (snarf_probe_row_o),
-        .snarf_probe_col_o  (snarf_probe_col_o),
-        .snarf_probe_id_o   (snarf_probe_id_o),
-        .snarf_probe_len_o  (snarf_probe_len_o),
-        .snarf_hit_i        (snarf_hit_i),
-        .snarf_accept_o     (snarf_accept_o),
-        .snarf_rd_valid_i   (snarf_rd_valid_i),
-        .snarf_rd_ready_o   (snarf_rd_ready_o),
-        .snarf_rd_data_i    (snarf_rd_data_i),
-        .snarf_rd_last_i    (snarf_rd_last_i),
-        .dfi_rd_valid_i     (drain_valid),
-        .dfi_rd_ready_o     (drain_ready),
-        .dfi_rd_data_i      (drain_data),
-        .dfi_rd_last_i      (drain_last),
-        .dfi_rd_resp_i      (drain_resp),
-        .dfi_rd_meta_i      (drain_meta),
-        .ar_push_meta_o     (w_ar_meta),
-        .busy_o             (w_rdi_busy),
-        .map_req_o          (w_map_req_rd),
-        .map_addr_o         (w_map_addr_rd),
-        .map_grant_i        (w_map_grant_rd),
-        .map_rank_i         (w_map_rank),
-        .map_bank_i         (w_map_bank),
-        .map_row_i          (w_map_row),
-        .map_col_i          (w_map_col)
-    );
-
-    // ---- shared address mapper (SHARED_ADDR_MAP) -----------------------------
-    // One decoder. Each intake requests it when it has a command to decode
-    // (no ready term in the request: the decode feeds ready); when both ask,
-    // the grant alternates, so neither side starves. An intake stalls its
-    // own handshake while it does not hold the grant.
-    generate if (SHARED_ADDR_MAP) begin : g_shared_map
-        logic [AW-1:0] w_map_addr;
-        logic          r_turn_rd;   // 1 = reads win the next contended cycle
-        assign w_map_grant_rd = w_map_req_rd && (!w_map_req_wr ||  r_turn_rd);
-        assign w_map_grant_wr = w_map_req_wr && (!w_map_req_rd || !r_turn_rd);
-        assign w_map_addr     = w_map_grant_rd ? w_map_addr_rd : w_map_addr_wr;
+    generate if (AGG_DEPTH > 0) begin : g_agg
+        // backlog (ruled Q5): records of the direction queued, registered,
+        // against AGG.bypass_thresh -- an entry waits only behind older work
+        localparam int BLW = (CNTW > 5) ? CNTW : 5;   // backlog compare width (agg_bypass_thresh_i is 5 bits)
+        logic [CNTW-1:0] r_wr_live, r_rd_live;
+        logic            r_wr_backlog, r_rd_backlog;
         `ALWAYS_FF_RST(aclk, aresetn,
-            if (`RST_ASSERTED(aresetn))            r_turn_rd <= 1'b1;
-            else if (w_map_req_rd && w_map_req_wr) r_turn_rd <= !r_turn_rd;
+            if (`RST_ASSERTED(aresetn)) begin
+                r_wr_live    <= '0;
+                r_rd_live    <= '0;
+                r_wr_backlog <= 1'b0;
+                r_rd_backlog <= 1'b0;
+            end else begin
+                r_wr_live    <= agg_wr_live_i;
+                r_rd_live    <= agg_rd_live_i;
+                // compared at the wider of the two widths: the old 6-bit cast
+                // truncated a 64-record count (CNTW 7) to 0, so a full pool
+                // read as no backlog (pumice ISSUE-030 follow-up, 2026-12-16)
+                r_wr_backlog <= (BLW'(r_wr_live) > BLW'(agg_bypass_thresh_i));
+                r_rd_backlog <= (BLW'(r_rd_live) > BLW'(agg_bypass_thresh_i));
+            end
         )
-        mc_addr_mapper #(
-            .AXI_ADDR_WIDTH   (AW),
-            .NUM_RANKS        (NUM_RANKS),
-            .NUM_BANKS        (NUM_BANKS),
-            .ROW_WIDTH        (ROW_WIDTH),
-            .COL_WIDTH        (COL_WIDTH),
-            .BYTE_OFFSET_WIDTH(BYTE_OFFSET_WIDTH),
-            .BG_WIDTH        (BG_WIDTH),
-            .HAS_BG          (HAS_BG)
-        ) u_addr_mapper (
-            .axi_addr_i (w_map_addr),
-            .bank_lsb_i (bank_lsb_i),
-            .hash_en_i  (hash_en_i),
-            .hash_seed_i(hash_seed_i),
-            .rank_o     (w_map_rank),
-            .bg_o       (),
-            .bank_o     (w_map_bank),
-            .row_o      (w_map_row),
-            .col_o      (w_map_col)
+        logic w_wr_busy, w_rd_busy;
+        mc_agg_wr #(
+            .NUM_ENTRIES        (AGG_DEPTH),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_ADDR_WIDTH     (AW),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_USER_WIDTH     (UW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST)
+        ) u_agg_wr (
+            .aclk(aclk), .aresetn(aresetn),
+            .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_wr_backlog),
+            .cfg_idle_i(agg_idle_i),
+            .s_axi_awid(na_awid), .s_axi_awaddr(na_awaddr), .s_axi_awlen(na_awlen),
+            .s_axi_awsize(na_awsize), .s_axi_awburst(na_awburst), .s_axi_awlock(na_awlock),
+            .s_axi_awcache(na_awcache), .s_axi_awprot(na_awprot), .s_axi_awqos(na_awqos),
+            .s_axi_awregion(na_awregion), .s_axi_awuser(na_awuser), .s_axi_awvalid(na_awvalid),
+            .s_axi_awready(na_awready),
+            .s_axi_wdata(na_wdata), .s_axi_wstrb(na_wstrb), .s_axi_wlast(na_wlast),
+            .s_axi_wuser(na_wuser), .s_axi_wvalid(na_wvalid), .s_axi_wready(na_wready),
+            .s_axi_bid(na_bid), .s_axi_bresp(na_bresp), .s_axi_buser(na_buser),
+            .s_axi_bvalid(na_bvalid), .s_axi_bready(na_bready),
+            .m_axi_awid(h_axi_awid), .m_axi_awaddr(h_axi_awaddr), .m_axi_awlen(h_axi_awlen),
+            .m_axi_awsize(h_axi_awsize), .m_axi_awburst(h_axi_awburst), .m_axi_awlock(h_axi_awlock),
+            .m_axi_awcache(h_axi_awcache), .m_axi_awprot(h_axi_awprot), .m_axi_awqos(h_axi_awqos),
+            .m_axi_awregion(h_axi_awregion), .m_axi_awuser(h_axi_awuser), .m_axi_awvalid(h_axi_awvalid),
+            .m_axi_awready(h_axi_awready),
+            .m_axi_wdata(h_axi_wdata), .m_axi_wstrb(h_axi_wstrb), .m_axi_wlast(h_axi_wlast),
+            .m_axi_wuser(h_axi_wuser), .m_axi_wvalid(h_axi_wvalid), .m_axi_wready(h_axi_wready),
+            .m_axi_bid(h_axi_bid), .m_axi_bresp(h_axi_bresp), .m_axi_buser(h_axi_buser),
+            .m_axi_bvalid(h_axi_bvalid), .m_axi_bready(h_axi_bready),
+            .dbg_merge_o(agg_wr_merge_o), .busy_o(w_wr_busy)
         );
-    end else begin : g_own_maps
-        assign w_map_grant_rd = 1'b0;
-        assign w_map_grant_wr = 1'b0;
-        assign w_map_rank = '0; assign w_map_bank = '0; assign w_map_row = '0; assign w_map_col = '0;
-        wire _unused_shared = &{1'b0, w_map_req_rd, w_map_req_wr, w_map_addr_rd, w_map_addr_wr};
+        mc_agg_rd #(
+            .NUM_ENTRIES        (AGG_DEPTH),
+            .AXI_ID_WIDTH       (IW),
+            .AXI_ADDR_WIDTH     (AW),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_USER_WIDTH     (UW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST)
+        ) u_agg_rd (
+            .aclk(aclk), .aresetn(aresetn),
+            .cfg_enable_i(agg_enable_i), .cfg_age_i(agg_age_i), .backlog_i(r_rd_backlog),
+            .cfg_idle_i(agg_idle_i),
+            .s_axi_arid(na_arid), .s_axi_araddr(na_araddr), .s_axi_arlen(na_arlen),
+            .s_axi_arsize(na_arsize), .s_axi_arburst(na_arburst), .s_axi_arlock(na_arlock),
+            .s_axi_arcache(na_arcache), .s_axi_arprot(na_arprot), .s_axi_arqos(na_arqos),
+            .s_axi_arregion(na_arregion), .s_axi_aruser(na_aruser), .s_axi_arvalid(na_arvalid),
+            .s_axi_arready(na_arready),
+            .m_axi_arid(h_axi_arid), .m_axi_araddr(h_axi_araddr), .m_axi_arlen(h_axi_arlen),
+            .m_axi_arsize(h_axi_arsize), .m_axi_arburst(h_axi_arburst), .m_axi_arlock(h_axi_arlock),
+            .m_axi_arcache(h_axi_arcache), .m_axi_arprot(h_axi_arprot), .m_axi_arqos(h_axi_arqos),
+            .m_axi_arregion(h_axi_arregion), .m_axi_aruser(h_axi_aruser), .m_axi_arvalid(h_axi_arvalid),
+            .m_axi_arready(h_axi_arready), .m_ar_mlast_o(h_ar_mlast),
+            .dbg_merge_o(agg_rd_merge_o), .busy_o(w_rd_busy)
+        );
+        assign w_agg_busy = w_wr_busy || w_rd_busy;
+    end else begin : g_noagg
+        assign h_axi_awid = na_awid;       assign h_axi_awaddr = na_awaddr;
+        assign h_axi_awlen = na_awlen;     assign h_axi_awsize = na_awsize;
+        assign h_axi_awburst = na_awburst; assign h_axi_awlock = na_awlock;
+        assign h_axi_awcache = na_awcache; assign h_axi_awprot = na_awprot;
+        assign h_axi_awqos = na_awqos;     assign h_axi_awregion = na_awregion;
+        assign h_axi_awuser = na_awuser;   assign h_axi_awvalid = na_awvalid;
+        assign na_awready = h_axi_awready;
+        assign h_axi_wdata = na_wdata;     assign h_axi_wstrb = na_wstrb;
+        assign h_axi_wlast = na_wlast;     assign h_axi_wuser = na_wuser;
+        assign h_axi_wvalid = na_wvalid;   assign na_wready = h_axi_wready;
+        assign na_bid = h_axi_bid;         assign na_bresp = h_axi_bresp;
+        assign na_buser = h_axi_buser;     assign na_bvalid = h_axi_bvalid;
+        assign h_axi_bready = na_bready;
+        assign h_axi_arid = na_arid;       assign h_axi_araddr = na_araddr;
+        assign h_axi_arlen = na_arlen;     assign h_axi_arsize = na_arsize;
+        assign h_axi_arburst = na_arburst; assign h_axi_arlock = na_arlock;
+        assign h_axi_arcache = na_arcache; assign h_axi_arprot = na_arprot;
+        assign h_axi_arqos = na_arqos;     assign h_axi_arregion = na_arregion;
+        assign h_axi_aruser = na_aruser;   assign h_axi_arvalid = na_arvalid;
+        assign na_arready = h_axi_arready;
+        assign h_ar_mlast = '0;
+        assign w_agg_busy = 1'b0;
+        assign agg_wr_merge_o = 1'b0;
+        assign agg_rd_merge_o = 1'b0;
+        wire _unused_agg = &{1'b0, agg_enable_i, agg_age_i, agg_bypass_thresh_i, agg_idle_i, agg_wr_live_i, agg_rd_live_i};
     end endgenerate
 
-    // ---- RD return ring (in-flight reads) ----
-    logic w_rdr_busy;
+    // ======================================================================
+    // Write side: intake -> records, W beats -> padder, B back
+    // ======================================================================
+    logic          w_wi_rec_valid, w_wi_rec_ready;
+    logic          w_wi_wd_valid, w_wi_wd_ready;
+    logic [DW-1:0] w_wi_wd_data;
+    logic [SW-1:0] w_wi_wd_strb;
+    logic          w_wri_busy, w_pad_busy, w_pad_room;
 
-    mc_rd_return_ring #(
-        .DEPTH              (RD_RET_DEPTH),
+    mc_rec_wr_intake #(
+        .AXI_ID_WIDTH       (IW),
+        .AXI_ADDR_WIDTH     (AW),
         .AXI_DATA_WIDTH     (DW),
+        .AXI_USER_WIDTH     (UW),
+        .NUM_RANKS          (NUM_RANKS),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
         .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
-        .MERGE_MARK_REG     (RD_MERGE_MARK_REG),
-        .RET_BYPASS         (RD_RET_BYPASS),
-        .RET_FALLTHRU       (RD_RET_FALLTHRU),
-        .PER_ID             (RD_PER_ID),
-        .RET_FIFO           (RD_RET_FIFO),
-        .AXI_ID_WIDTH       (IW)
-    ) u_rd_ring (
-        .aclk            (aclk),
-        .aresetn         (aresetn),
-        .alloc_valid_i   (ar_push_valid_o && rd_cam_ins_ready_i),
-        .alloc_ready_o   (rt_alloc_ready_o),
-        .alloc_ticket_o  (rt_alloc_ticket_o),
-        .alloc_merge_i   (rt_alloc_merge_i),
-        .alloc_src_i     (rt_alloc_src_i),
-        .alloc_meta_i    (w_ar_meta),
-        .issue_valid_i   (rd_iss_valid_i),
-        .issue_ready_o   (rd_iss_ready_o),
-        .issue_ticket_i  (rd_iss_ticket_i),
-        .dfi_ret_valid_i (rd_dfi_ret_valid_i),
-        .dfi_ret_ready_o (rd_dfi_ret_ready_o),
-        .dfi_ret_data_i  (rd_dfi_ret_data_i),
-        .dfi_ret_resp_i  (rd_dfi_ret_resp_i),
-        .dfi_ret_last_i  (rd_dfi_ret_last_i),
-        .drain_valid_o   (drain_valid),
-        .drain_ready_i   (drain_ready),
-        .drain_data_o    (drain_data),
-        .drain_resp_o    (drain_resp),
-        .drain_last_o    (drain_last),
-        .drain_meta_o    (drain_meta),
-        .occ_o           (),
-        .busy_o          (w_rdr_busy),
-        .err_orphan_o    (dbg_ret_orphan_o)
+        .MAX_BURSTS         (REC_MAX_BURSTS),
+        .SKID_DEPTH_W       (SKID_DEPTH_W),
+        .BG_WIDTH           (BG_WIDTH),
+        .HAS_BG             (HAS_BG),
+        .HAS_ADDR_MAP       (1'b1)
+    ) u_wr_intake (
+        .aclk           (aclk),
+        .aresetn        (aresetn),
+        .bank_lsb_i     (bank_lsb_i),
+        .hash_en_i      (hash_en_i),
+        .hash_seed_i    (hash_seed_i),
+        .s_axi_awid     (h_axi_awid),
+        .s_axi_awaddr   (h_axi_awaddr),
+        .s_axi_awlen    (h_axi_awlen),
+        .s_axi_awsize   (h_axi_awsize),
+        .s_axi_awburst  (h_axi_awburst),
+        .s_axi_awlock   (h_axi_awlock),
+        .s_axi_awcache  (h_axi_awcache),
+        .s_axi_awprot   (h_axi_awprot),
+        .s_axi_awqos    (h_axi_awqos),
+        .s_axi_awregion (h_axi_awregion),
+        .s_axi_awuser   (h_axi_awuser),
+        .s_axi_awvalid  (h_axi_awvalid),
+        .s_axi_awready  (h_axi_awready),
+        .s_axi_wdata    (h_axi_wdata),
+        .s_axi_wstrb    (h_axi_wstrb),
+        .s_axi_wlast    (h_axi_wlast),
+        .s_axi_wuser    (h_axi_wuser),
+        .s_axi_wvalid   (h_axi_wvalid),
+        .s_axi_wready   (h_axi_wready),
+        .s_axi_bid      (h_axi_bid),
+        .s_axi_bresp    (h_axi_bresp),
+        .s_axi_buser    (h_axi_buser),
+        .s_axi_bvalid   (h_axi_bvalid),
+        .s_axi_bready   (h_axi_bready),
+        .rec_valid_o    (w_wi_rec_valid),
+        .rec_ready_i    (w_wi_rec_ready),
+        .rec_o          (aw_rec_o),
+        .rec_rank_o     (),
+        .wd_valid_o     (w_wi_wd_valid),
+        .wd_ready_i     (w_wi_wd_ready),
+        .wd_data_o      (w_wi_wd_data),
+        .wd_strb_o      (w_wi_wd_strb),
+        .done_valid_i   (wr_done_valid_i),
+        .done_ready_o   (wr_done_ready_o),
+        .done_id_i      (wr_done_id_i),
+        .done_resp_i    (2'b00),
+        .dbg_aw_slverr_o(dbg_aw_slverr_o),
+        .busy_o         (w_wri_busy),
+        .map_req_o      (),
+        .map_addr_o     (),
+        .map_grant_i    (1'b0),
+        .map_rank_i     ('0),
+        .map_bank_i     ('0),
+        .map_row_i      ('0),
+        .map_col_i      ('0)
     );
 
-    assign busy_o = w_wri_busy || w_rdi_busy || w_rdr_busy;
+    // The record leaves for the store only while the padder has room for its
+    // beat window (sized so the store's own limits bind first).
+    assign aw_rec_valid_o = w_wi_rec_valid && w_pad_room;
+    assign w_wi_rec_ready = aw_rec_ready_i && w_pad_room;
+
+    localparam int PAD_Q = 2 * (1 << $clog2(NUM_ENTRIES));
+    mc_rec_wr_pad #(
+        .AXI_DATA_WIDTH     (DW),
+        .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+        .Q_DEPTH            (PAD_Q)
+    ) u_wr_pad (
+        .aclk       (aclk),
+        .aresetn    (aresetn),
+        .rec_push_i (aw_rec_valid_o && aw_rec_ready_i),
+        .rec_room_o (w_pad_room),
+        .rec_left_i (aw_rec_o.left),
+        .rec_skip_i (BCW'(aw_rec_o.skip)),
+        .rec_keep_i (BCW'(aw_rec_o.keep)),
+        .wd_valid_i (w_wi_wd_valid),
+        .wd_ready_o (w_wi_wd_ready),
+        .wd_data_i  (w_wi_wd_data),
+        .wd_strb_i  (w_wi_wd_strb),
+        .wd_valid_o (wd_valid_o),
+        .wd_ready_i (wd_ready_i),
+        .wd_data_o  (wd_data_o),
+        .wd_strb_o  (wd_strb_o),
+        .wd_last_o  (wd_last_o),
+        .busy_o     (w_pad_busy)
+    );
+
+    // ======================================================================
+    // Read side: intake -> records; the return -> intake R
+    // ======================================================================
+    logic          w_r_valid, w_r_ready, w_r_last;
+    logic [DW-1:0] w_r_data;
+    logic [1:0]    w_r_resp;
+    logic [IW-1:0] w_r_id;
+    logic [BCW-1:0] w_r_lo, w_r_hi;
+    logic          w_rdi_busy, w_rdr_busy;
+
+    mc_rec_rd_intake #(
+        .AXI_ID_WIDTH       (IW),
+        .AXI_ADDR_WIDTH     (AW),
+        .AXI_DATA_WIDTH     (DW),
+        .AXI_USER_WIDTH     (UW),
+        .NUM_RANKS          (NUM_RANKS),
+        .NUM_BANKS          (NUM_BANKS),
+        .ROW_WIDTH          (ROW_WIDTH),
+        .COL_WIDTH          (COL_WIDTH),
+        .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
+        .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+        .MAX_BURSTS         (REC_MAX_BURSTS),
+        .SKID_DEPTH_R       (SKID_DEPTH_R),
+        .BG_WIDTH           (BG_WIDTH),
+        .HAS_BG             (HAS_BG),
+        .HAS_ADDR_MAP       (1'b1),
+        .RET_FRAMED         (!RD_RETURN_RING),
+        .HAS_MLAST          (AGG_DEPTH > 0)
+    ) u_rd_intake (
+        .aclk           (aclk),
+        .aresetn        (aresetn),
+        .bank_lsb_i     (bank_lsb_i),
+        .hash_en_i      (hash_en_i),
+        .hash_seed_i    (hash_seed_i),
+        .s_axi_arid     (h_axi_arid),
+        .s_axi_araddr   (h_axi_araddr),
+        .s_axi_arlen    (h_axi_arlen),
+        .s_axi_arsize   (h_axi_arsize),
+        .s_axi_arburst  (h_axi_arburst),
+        .s_axi_arlock   (h_axi_arlock),
+        .s_axi_arcache  (h_axi_arcache),
+        .s_axi_arprot   (h_axi_arprot),
+        .s_axi_arqos    (h_axi_arqos),
+        .s_axi_arregion (h_axi_arregion),
+        .s_axi_aruser   (h_axi_aruser),
+        .s_axi_arvalid  (h_axi_arvalid),
+        .s_axi_arready  (h_axi_arready),
+        .s_axi_ar_mlast (h_ar_mlast),
+        .s_axi_rid      (na_rid),
+        .s_axi_rdata    (na_rdata),
+        .s_axi_rresp    (na_rresp),
+        .s_axi_rlast    (na_rlast),
+        .s_axi_ruser    (na_ruser),
+        .s_axi_rvalid   (na_rvalid),
+        .s_axi_rready   (na_rready),
+        .rec_valid_o    (ar_rec_valid_o),
+        .rec_ready_i    (ar_rec_ready_i),
+        .rec_o          (ar_rec_o),
+        .rec_rank_o     (),
+        .rec_first_o    (),
+        .rec_mlast_o    (ar_rec_mlast_o),
+        .ret_valid_i    (w_r_valid),
+        .ret_ready_o    (w_r_ready),
+        .ret_data_i     (w_r_data),
+        .ret_resp_i     (w_r_resp),
+        .ret_id_i       (w_r_id),
+        .ret_lo_i       (w_r_lo),
+        .ret_hi_i       (w_r_hi),
+        .ret_rlast_i    (w_r_last),
+        .dbg_ar_slverr_o(dbg_ar_slverr_o),
+        .busy_o         (w_rdi_busy),
+        .map_req_o      (),
+        .map_addr_o     (),
+        .map_grant_i    (1'b0),
+        .map_rank_i     ('0),
+        .map_bank_i     ('0),
+        .map_row_i      ('0),
+        .map_col_i      ('0)
+    );
+
+    generate if (RD_RETURN_RING) begin : g_ring
+        // AR-order ring. Each ticket's window (id, first / last kept beat,
+        // RLAST) is queued at the allocation and read at the drain: both run
+        // in ticket order.
+        localparam int WQW = IW + 2 * BCW + 1;
+        logic            w_dr_valid, w_dr_ready, w_dr_last;
+        logic            w_wq_valid, w_wq_room, w_ring_room;
+        logic [WQW-1:0]  w_wq_data;
+        logic            w_wq_last;
+
+        assign rd_alloc_ready_o = w_ring_room && w_wq_room;
+
+        mc_rd_return_ring #(
+            .DEPTH              (RD_RET_DEPTH),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+            .MERGE_MARK_REG     (1'b0),
+            .RET_BYPASS         (RD_RET_BYPASS),
+            .RET_FALLTHRU       (RD_RET_FALLTHRU),
+            .PER_ID             (1'b0),
+            .RET_FIFO           (1'b0),
+            .AXI_ID_WIDTH       (IW)
+        ) u_rd_ring (
+            .aclk            (aclk),
+            .aresetn         (aresetn),
+            .alloc_valid_i   (rd_alloc_valid_i && w_wq_room),
+            .alloc_ready_o   (w_ring_room),
+            .alloc_ticket_o  (rd_alloc_ticket_o),
+            .alloc_merge_i   (1'b0),
+            .alloc_src_i     ('0),
+            .alloc_meta_i    ('0),
+            .issue_valid_i   (rd_iss_valid_i),
+            .issue_ready_o   (rd_iss_ready_o),
+            .issue_ticket_i  (rd_iss_ticket_i),
+            .dfi_ret_valid_i (rd_dfi_ret_valid_i),
+            .dfi_ret_ready_o (rd_dfi_ret_ready_o),
+            .dfi_ret_data_i  (rd_dfi_ret_data_i),
+            .dfi_ret_resp_i  (rd_dfi_ret_resp_i),
+            .dfi_ret_last_i  (rd_dfi_ret_last_i),
+            .drain_valid_o   (w_dr_valid),
+            .drain_ready_i   (w_dr_ready),
+            .drain_data_o    (w_r_data),
+            .drain_resp_o    (w_r_resp),
+            .drain_last_o    (w_dr_last),
+            .drain_meta_o    (),
+            .occ_o           (),
+            .busy_o          (w_rdr_busy),
+            .err_orphan_o    (dbg_ret_orphan_o)
+        );
+
+        gaxi_fifo_sync #(.DATA_WIDTH(WQW), .DEPTH(RD_RET_DEPTH)) u_win_q (
+            .axi_aclk   (aclk),
+            .axi_aresetn(aresetn),
+            .wr_valid   (rd_alloc_valid_i && w_ring_room),
+            .wr_ready   (w_wq_room),
+            .wr_data    ({rd_alloc_id_i, rd_alloc_skip_i, rd_alloc_keep_i, rd_alloc_last_i}),
+            .rd_ready   (w_dr_valid && w_dr_ready && w_dr_last),
+            .count      (),
+            .rd_valid   (w_wq_valid),
+            .rd_data    (w_wq_data)
+        );
+        assign {w_r_id, w_r_lo, w_r_hi, w_wq_last} = w_wq_data;
+        assign w_r_last   = w_wq_last;
+        assign w_r_valid  = w_dr_valid && w_wq_valid;
+        assign w_dr_ready = w_r_ready && w_wq_valid;
+        wire _unused_ring = &{1'b0, rd_alloc_mlast_i};
+    end else begin : g_fifo
+        // Issue-order FIFO: the store takes the entry at issue; the R beats
+        // come out already framed.
+        mc_rec_rd_return #(
+            .DEPTH              (RD_RET_DEPTH),
+            .AXI_DATA_WIDTH     (DW),
+            .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST),
+            .AXI_ID_WIDTH       (IW),
+            .HAS_MLAST          (AGG_DEPTH > 0)
+        ) u_rd_ret (
+            .aclk           (aclk),
+            .aresetn        (aresetn),
+            .alloc_valid_i  (rd_alloc_valid_i),
+            .alloc_ready_o  (rd_alloc_ready_o),
+            .alloc_id_i     (rd_alloc_id_i),
+            .alloc_skip_i   (rd_alloc_skip_i),
+            .alloc_keep_i   (rd_alloc_keep_i),
+            .alloc_last_i   (rd_alloc_last_i),
+            .alloc_mlast_i  (rd_alloc_mlast_i),
+            .dfi_ret_valid_i(rd_dfi_ret_valid_i),
+            .dfi_ret_ready_o(rd_dfi_ret_ready_o),
+            .dfi_ret_data_i (rd_dfi_ret_data_i),
+            .dfi_ret_resp_i (rd_dfi_ret_resp_i),
+            .dfi_ret_last_i (rd_dfi_ret_last_i),
+            .r_valid_o      (w_r_valid),
+            .r_ready_i      (w_r_ready),
+            .r_data_o       (w_r_data),
+            .r_resp_o       (w_r_resp),
+            .r_id_o         (w_r_id),
+            .r_last_o       (w_r_last),
+            .occ_o          (),
+            .busy_o         (w_rdr_busy),
+            .err_orphan_o   (dbg_ret_orphan_o)
+        );
+        assign w_r_lo            = '0;
+        assign w_r_hi            = '0;
+        assign rd_alloc_ticket_o = '0;
+        assign rd_iss_ready_o    = 1'b1;
+        wire _unused_fifo = &{1'b0, rd_iss_valid_i, rd_iss_ticket_i};
+    end endgenerate
+
+    assign ev_ring_full_o = !rd_alloc_ready_o;
+    assign busy_o = w_wri_busy || w_pad_busy || w_rdi_busy || w_rdr_busy || w_agg_busy;
 
 endmodule : mc_axi4_plane

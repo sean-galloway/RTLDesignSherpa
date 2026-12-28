@@ -303,7 +303,7 @@ async def _dump_probes(dut, phase):
             except Exception:
                 snap[f"sched.{s}"] = None
         try:
-            snap["ring.occ"] = int(dut.u_axi_plane.u_rd_ring.r_occ.value)
+            snap["ring.occ"] = int(dut.u_axi_plane.g_ring.u_rd_ring.r_occ.value)
         except Exception:
             snap["ring.occ"] = None
         dut._log.info("HANG[%s] %s", phase, snap)
@@ -710,13 +710,16 @@ def test_granite_core_narrow(request, size):
         keep_files=True, timescale="1ns/1ps")
 
 
-@pytest.mark.parametrize("merge_en", [0, 1])
+# merge_en 1 is no longer buildable: the single mc_axi4_plane builds no
+# combining and granite_core stops elaboration (Micro Architect 2026-12-27)
+@pytest.mark.parametrize("merge_en", [0])
 def test_granite_core_merge(request, merge_en):
     """TASK-006 store combining, both parameter states (FUNC level)."""
-    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") == "2":
-        # aplite's in-order store has no combining (MC-051); granite_core
-        # refuses the build (g_bad_merge), so the ON state does not apply
-        pytest.skip("STORE_BACKEND=2 has no combining (STORE_MERGE_EN must be 0)")
+    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") in ("2", "3"):
+        # aplite's stores (MC-051: the in-order store, 2, and the tag-bound
+        # queues, 3) have no combining; granite_core refuses the build
+        # (g_bad_merge), so the ON state does not apply
+        pytest.skip("STORE_BACKEND 2 and 3 have no combining (STORE_MERGE_EN must be 0)")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_merge_{merge_en}"
@@ -744,13 +747,16 @@ def test_granite_core_merge(request, merge_en):
         keep_files=True, timescale="1ns/1ps")
 
 
-@pytest.mark.parametrize("merge_en", [0, 1])
+# merge_en 1 is no longer buildable: the single mc_axi4_plane builds no
+# combining and granite_core stops elaboration (Micro Architect 2026-12-27)
+@pytest.mark.parametrize("merge_en", [0])
 def test_granite_core_merge_fill_lag(request, merge_en):
     """TASK-006 store combining with the write data lagging the addresses, both parameter states (FUNC level)."""
-    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") == "2":
-        # aplite's in-order store has no combining (MC-051); granite_core
-        # refuses the build (g_bad_merge), so the ON state does not apply
-        pytest.skip("STORE_BACKEND=2 has no combining (STORE_MERGE_EN must be 0)")
+    if merge_en and os.environ.get("GRANITE_STORE_BACKEND", "1") in ("2", "3"):
+        # aplite's stores (MC-051: the in-order store, 2, and the tag-bound
+        # queues, 3) have no combining; granite_core refuses the build
+        # (g_bad_merge), so the ON state does not apply
+        pytest.skip("STORE_BACKEND 2 and 3 have no combining (STORE_MERGE_EN must be 0)")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_merge_fill_lag_{merge_en}"
@@ -1140,7 +1146,7 @@ async def _axi_b_pending_tracker(dut, stat):
     difference, and the cycles the intake's B FIFO was FULL -- the condition
     under which, before the fix, a store done was dropped on the floor."""
     aw, b, full = 0, 0, 0
-    fifo_ready = dut.u_axi_plane.u_wr_intake.w_b_wr_ready
+    fifo_ready = dut.u_axi_plane.wr_done_ready_o   # the plane can take a store done (B goes straight out)
     while True:
         await RisingEdge(dut.aclk)
         if int(dut.s_axi_awvalid.value) and int(dut.s_axi_awready.value):

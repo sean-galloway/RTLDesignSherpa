@@ -61,6 +61,16 @@ struct BankFifoStoreConfig {
   //   read in another queue is shown gated (ACT / PRE free, no column), so same-id reads issue in AR order and the
   //   return path may release in issue order (ret_mode 3, aplite's plain read FIFO)
   bool sid_gate = false;
+  // sid_soon (MC-059): with the gate, a gated column head is REQUESTED only when at most this many older reads of
+  //   its id are still queued in other banks; 0 = every gated head requests (the gate as first modelled)
+  int sid_soon = 0;
+  // sid_soon_all: the sid_soon hide covers the head's ACT / PRE too (the bank is not opened for a read whose column
+  //   is more than sid_soon reads from its turn), not only its column
+  bool sid_soon_all = false;
+  // sid_soon_col (after pumice's gate-soon rule, mc_rec_rd_cam r_gsoon): the gated column head requests only while,
+  //   as well, the FRONT read of its id (the oldest still queued) is the head of its own bank queue and at its
+  //   column; a front still waiting on a PRE / ACT keeps the gated columns unrequested, so its row command wins
+  bool sid_soon_col = false;
   // ar_gate (MC-051 RTL, 2026-12-24): the read column gate counts EVERY older read in another queue, whatever its id:
   //   read columns issue in AR order across the queues (ACT / PRE free), so R leaves in AR order and the AR-order
   //   intake FIFO and the narrow pack stay as they are. Implies the gate (sid_gate need not be set)
@@ -81,6 +91,29 @@ struct BankFifoStoreConfig {
   //   the open row) on the same age_exceed flag the tie-break reads (0 = that, the RTL). N > 0 = lifted only once
   //   the age-0 head has waited N - 1 slots there; -1 = never lifted (no starvation bound).
   int starve_thresh = 0;
+  // rec_entries (the one-AXI4-plane question, 2026-12-27): a queue entry is a RECORD -- one page chunk of an AR / AW
+  //   carrying a count of DRAM bursts, as mc_axi4_rec_plane makes them -- in place of one entry per DRAM burst
+  //   (mc_axi4_plane). Needs the AXI identity in the trace. What changes, and nothing else:
+  //     * the pool (read_buffer_size / write_buffer_size) and bank_cap_mixed count RECORDS; a pool slot and its
+  //       bank-cap room are freed (after the same gate lags) when the record's LAST burst issues, and both are
+  //       checked only where a record opens (a burst that moves to another bank or row opens a new one);
+  //     * a record's later bursts need no pool slot. A WRITE burst needs a write-data slot (rec_wr_slots, freed
+  //       pool_gate_lag slots after its column); a READ burst needs nothing here (the record counts; the read
+  //       return ring's tickets, taken at the AR, are the bound);
+  //     * the head record knows its own count: behind_same_row is true while it has a burst left (rec_more),
+  //       whether or not that burst has landed and with no behind_lag; once it is on its last burst the entry
+  //       behind is the next record's, as before;
+  //     * the pool age is per record: stamped when the record's first burst lands, every live age steps toward 0
+  //       when a record RETIRES (a queue pop), and the age-0 wait counter runs across the record's bursts.
+  //   The queue order, the per-burst landing (admit_lag), the write fill (wr_fill_lag) and the issue of one burst
+  //   per column from the head are as before. Not modelled with num_queues, peek_depth > 1 or the read gates.
+  bool rec_entries = false;
+  // rec_wait_burst: with rec_entries, the age-0 wait counter restarts at every burst the head record issues (the
+  //   record's update counts as a head change, so age_thresh waits per burst as in the entry-per-burst store);
+  //   false = it runs across the record's bursts (a record at age 0 for age_thresh - 1 slots stays aged to its end)
+  bool rec_wait_burst = false;
+  int rec_wr_slots = 0;    // write-data burst slots per direction with rec_entries (0 = write_buffer_size, the data
+                           //   storage of the entry-per-burst store)
 };
 
 class BankFifoStore final : public McStore {
@@ -92,6 +125,7 @@ class BankFifoStore final : public McStore {
   size_t staged(int dir) const override { return m_staged[dir].size(); }
   void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) override;
   void note_pop(int dir, int bank, const Request& req) override {
+    if (m_cfg.rec_entries) { rec_note_pop(dir, req); return; }
     m_pops[dir].push_back({m_env.clk, bank});
     if (dir == 0) m_axi.erase(req.id);
     age_retire(dir, req);
@@ -101,6 +135,9 @@ class BankFifoStore final : public McStore {
     stats.add("sku_q_refused", s_q_refused);
     stats.add("sku_sid_gated", s_sid_gated);
     stats.add("sku_aged_heads", s_aged_heads);
+    stats.add("sku_rec_opened", s_rec_opened);
+    stats.add("sku_rec_pool_refused", s_rec_pool_refused);
+    stats.add("sku_rec_wslot_refused", s_rec_wslot_refused);
   }
 
  private:
@@ -130,6 +167,36 @@ class BankFifoStore final : public McStore {
   static int64_t age_key(int dir, int64_t id) { return 2 * id + dir; }
   void age_stamp(int dir, const Request& req);
   void age_retire(int dir, const Request& req);
+  // ---- the record entries (rec_entries) ----
+  struct Rec {
+    int key = -1;         // unique over both directions, increasing in opening order
+    int bank = -1;
+    int row = -1;
+    int accepted = 0;     // bursts accepted so far
+    int done = 0;         // bursts whose column issued
+    int beats = 0;        // its burst count, final once closed
+    bool closed = false;  // its AXI burst has moved past it or ended
+    bool landed = false;  // its first burst is in the queue (the age is stamped then)
+  };
+  struct Txn { int beats; int accepted; int key; };   // an AXI burst still arriving and its open record (-1 none)
+  std::unordered_map<int, Rec> m_recs[2];
+  std::unordered_map<int, Txn> m_txns[2];
+  int m_next_key = 0;
+  size_t m_pool[2] = {0, 0};                  // records per direction (the buffer sizes as configured)
+  std::deque<Clk_t> m_beat_pops[2];           // burst pops the write-data gate has not seen yet
+  size_t s_rec_opened = 0;
+  size_t s_rec_pool_refused = 0;              // record openings refused for want of a pool slot
+  size_t s_rec_wslot_refused = 0;             // write bursts refused for want of a write-data slot
+  bool rec_offer(Request& req, int64_t id);
+  void rec_note_pop(int dir, const Request& req);
+  void rec_close(int d, int key);
+  void rec_retire(int d, int key);
+  void rec_land(int d, const Request& req);
+  int beat_pops_hidden(int d) const;
+  // the pool age's key of an entry: the record with rec_entries, else the burst
+  int64_t age_key_of(int dir, const Request& req) const {
+    return m_cfg.rec_entries ? static_cast<int64_t>(req.ingress_id) : age_key(dir, req.id);
+  }
 };
 
 }  // namespace Ramulator

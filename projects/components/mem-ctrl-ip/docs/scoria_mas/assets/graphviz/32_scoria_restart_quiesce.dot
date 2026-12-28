@@ -1,0 +1,35 @@
+// scoria_core restart-quiesce logic (g_rq). scoria MAS, chapter "The Core".
+// This .dot is the source.
+// Classes from the RTL (scoria_core.sv :943-976): r_rd_infl, r_wr_infl, r_cmd_infl -> Registered (counters);
+//   r_restart_d / r_rq_en -> Registered; w_quiesce_done -> Combinational (AND of four terms).
+digraph scoria_restart_quiesce {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>Restart quiesce in scoria_core (RESTART_QUIESCE = 1, aclk): three in-flight counters and the bank image decide when RESET# may fall</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    e_rd  [label="Read events\nissue: w_rd_issue_v and ready\nreturn: last beat taken\nby the axi4-plane", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    e_wr  [label="Write events\ncommit: w_wr_commit_v and ready\ndrain: last beat taken\nby the DFI plane", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    e_cmd [label="Command events\naccept: w_ev_accept (the pick)\nhand-off: w_cmd_v and w_cmd_rdy\n(to the DFI plane)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    e_img [label="Bank image\nw_bank_row_active[0]\n(scheduler plane timers)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    e_csr [label="Restart controls\ninit_restart_i,\nrestart_quiesce_en_i", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    { rank=same; e_rd; e_wr; e_cmd; e_img; e_csr; }
+    c_rd  [label="Reads in flight\nr_rd_infl\n+1 issue, -1 return", peripheries=2, fillcolor="#D6E4F0", group=A];
+    c_wr  [label="Writes in flight\nr_wr_infl\n+1 commit, -1 drain", peripheries=2, fillcolor="#D6E4F0", group=B];
+    c_cmd [label="Commands in the release line\nr_cmd_infl (6 bits)\n+1 accept, -1 hand-off", peripheries=2, fillcolor="#D6E4F0", group=C];
+    c_en  [label="Enable sample\nr_restart_d, r_rq_en\nloaded on the rising edge\nof init_restart_i", peripheries=2, fillcolor="#D6E4F0", group=E];
+    { rank=same; c_rd; c_wr; c_cmd; c_en; }
+    done  [label="Quiesce done (comb)\nw_quiesce_done = no bank open and\nall three counters are 0", width=5, group=C];
+    bar   [label="To u_init (quiesce_done_i) and to u_sched_plane (restart_quiesce_en_i)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11, height=0.45, fontsize=12, group=C];
+    e_rd -> c_rd [xlabel="issue, return   "];
+    e_wr -> c_wr [xlabel="commit, drain   "];
+    e_cmd -> c_cmd [xlabel="accept, hand-off   "];
+    e_csr -> c_en [xlabel="   restart edge,\n   enable"];
+    c_rd -> done [xlabel="== 0   "];
+    c_wr -> done [xlabel="== 0   "];
+    c_cmd -> done [xlabel="   == 0"];
+    e_img -> done [xlabel="   no bit set"];
+    done -> bar [penwidth=1.8, xlabel="   w_quiesce_done"];
+    c_en -> bar [style=dashed, color="#777777", xlabel="   r_rq_en"];
+}

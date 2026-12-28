@@ -1,0 +1,77 @@
+// pumice board build: how a bitstream is assembled, and the rig around the controller.
+// This .dot is the source. Controller: pumice only.
+// Build drawn: the Nexys A7 board SKU at 75 MHz (build-perf, top ddr2_char_top), every
+// make variable unset. Values assumed: host AXI 64, DRAM beat 32, device x16, DFI_RATE 2,
+// DRAM_BL 4, ROW 13, COL 10, 8 banks, NUM_ENTRIES 16, N_SRAM_SLOTS 16, RD_RET_DEPTH 64,
+// NUM_GEN 4, HAS_LPDDR2 0, DFI_CDC_EN 0, DUAL_ISSUE 1, HAS_MON 0, PUMICE_PERF_CNT 0.
+// Source lines: create_project.tcl:139-312; ddr2_char_top.sv:118-153, :239-264, :297-399;
+//   ddr2_char_harness.sv:736-782; ddr2_char_macro.sv:508-532, :545-588;
+//   pumice_top_geared.sv:396-446; pumice_top.sv:435-484; pumice_core.sv:603-645, :852-1595;
+//   ddr2_char_top.xdc:307-308, :332.
+// Classes from the RTL:
+//   make variables, packages, XDC: build inputs -> note.
+//   create_project.tcl: turns environment into defines, no state -> logic (comb).
+//   ddr2_char_top (reset synchronizer flops, MMCM), ddr2_char_harness (UART bridge, harness
+//   CSR), ddr2_char_macro (engines), pumice_top_geared, pumice_top (pumice_csr field flops),
+//   pumice_core, the five built planes: registered outputs -> Registered.
+//   mc_ocelus_plane, mc_perf_counters: generate-gated off in this build -> Registered, dashed.
+//   Host, UART pins, DDR2 pads: outside the FPGA design -> Interface; the pads are the bar.
+digraph pumice_build_assembly {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.9, ranksep=1.2, newrank=true, fontname="Helvetica",
+           label=<<B>pumice board build on the Nexys A7 at 75 MHz: build inputs down to the planes, and the rig around the controller</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- build inputs ----
+    env   [label="make variables (environment)\lPUMICE_SYS_75 (default 1), PUMICE_SYS_100, PUMICE_SYS_50\lPUMICE_DUAL_ISSUE, PUMICE_RD_RET_DEPTH, PUMICE_DRAM_BL\lPUMICE_AGG_DEPTH, PUMICE_RD_ISS_PIPE, CHAR_NUM_GEN\lPUMICE_RD_DBG_FIFO, PLACE_DIRECTIVE, ROUTE_DIRECTIVE\l", shape=note, group=C];
+    pkg   [label="Packages (compiled first)\lmc_common_pkg: family types, MC_SCHED_*, MC_LU_*\lpumice_pkg: two enums, no constants\l", shape=note, group=L];
+    xdc   [label="Constraints\lddr2_char_top.xdc: pins, 0.2 ns setup\l  uncertainty on the system clock,\l  false paths from the config CSRs\lddr2_char_harness_area.xdc (synthesis only)\l", shape=note, group=R];
+    { rank=same; pkg; env; xdc; }
+    pkg -> env -> xdc [style=invis];
+
+    tcl   [label="Project script\ncreate_project.tcl\nexpands ddr2_char_harness.f, drops the simulation stubs,\nadds the a7ddrphy netlist, turns each set variable into a Verilog define;\nstops with an error on a knob value pumice_core rejects", shape=box, group=C];
+
+    host  [label="Host PC\npumice_char.py, cell_tuning.py\n(flopped at the UART bridge in u_harness)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=R];
+
+    top   [label="Board top\nddr2_char_top\nMMCM clock plan by define (75 MHz system, 150 MHz DDR2 clock),\nreset synchronizer, defines turned into harness parameters", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    har   [label="Characterization harness\nddr2_char_harness - u_harness\nUART to AXI-Lite bridge, harness CSR, displays, DFI command delay", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    mac   [label="Engines and controller socket\nddr2_char_macro - u_dut\n4 write and 4 read engines, APB to CSR shim,\nDFI clock tied to the controller clock", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    gear  [label="Width wrapper\npumice_top_geared - u_ctrl\nhost 64 = core 64: converters bypassed", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    ptop  [label="CSR block and glue\npumice_top - u_ctrl.u_core\npumice_csr field flops; fields wired to core ports", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    core  [label="Controller core\npumice_core - u_ctrl.u_core.u_core\nelaboration guards reject the retired paths;\nBANK_PICK knobs forced by localparam", shape=box, peripheries=2, fillcolor="#D6E4F0", width=7.5, group=C];
+
+    // ---- planes ----
+    rec   [label="axi4-plane + storage-plane\nmc_axi4_plane + mc_store_cam\n16 records per direction", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    sch   [label="Scheduler plane\nmc_scheduler_plane\nBANK_PICK, row lane", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ini   [label="Init plane\nmc_init_plane", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    trn   [label="Training plane\nmc_training_plane\nHAS_LPDDR2 0: tied off", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dfi   [label="DFI 2.1 plane\nmc_dfi_2p1_plane\nsame clock, no crossing", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    obs   [label="Not built\nmc_ocelus_plane (HAS_MON 0)\nmc_perf_counters (PUMICE_PERF_CNT 0)", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    { rank=same; rec; sch; ini; trn; dfi; obs; }
+    rec -> sch -> ini -> dfi -> trn -> obs [style=invis];
+
+    bar   [label="DDR2 pads through the a7ddrphy (1:2, generated netlist): MT47H64M16, DDR2-300", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=13, height=0.5, group=C];
+
+    env  -> tcl  [xlabel="   variables that are set   "];
+    pkg  -> tcl  [style=dashed, color="#777777", xlabel="   in the filelist   \n "];
+    xdc  -> tcl  [style=dashed, color="#777777", xlabel="   added to the project   \n "];
+    tcl  -> top  [penwidth=1.8, xlabel="   Verilog defines   \n   USE_ASYNC_RESET, DDR2_CHAR_SYNTH,   \n   PUMICE_SYS_75, others as set   "];
+    top  -> har  [penwidth=1.8, xlabel="   parameters: AXI 64, beat 32, device 16,   \n   DFI_RATE 2, DRAM_BL 4, RD_RET_DEPTH 64,   \n   NUM_GEN 4, HAS_LPDDR2 0, 75 MHz   "];
+    har  -> mac  [penwidth=1.8, xlabel="   parameters passed on, plus harness defaults   \n   WR_CAM_DEPTH 16, N_SRAM_SLOTS 16,   \n   DUAL_ISSUE 1, CLOSE_ON_DRAIN 1   "];
+    mac  -> gear [penwidth=1.8, xlabel="   NUM_ENTRIES 16, 8 banks, COL 10,   \n   ROW 13, DFI_CDC_EN 0, CSR_ADDR_W 12   "];
+    gear -> ptop [penwidth=1.8, xlabel="   same parameters,   \n   core width 64   "];
+    ptop -> core [penwidth=1.8, xlabel="   same parameters;   \n   CSR fields on ports   "];
+    core -> rec  [xlabel="   record sizes   \n "];
+    core -> sch  [headlabel="pick knobs", labeldistance=7, labelangle=-35, labelfontsize=10, labelfontname="Helvetica"];
+    core -> ini  [xlabel="   geometry   "];
+    core -> dfi  [xlabel="   FIFO depths   \n   32 / 32 / 64   "];
+    core -> trn  [xlabel="   HAS_LPDDR2   "];
+    core -> obs  [style=dashed, color="#777777", xlabel="   gates   \n "];
+    dfi  -> bar  [penwidth=1.8, xlabel="   DDR Command, Write to DDR   "];
+    bar  -> dfi  [color="#1A7A1A", label="  Read from DDR"];
+
+    { rank=same; ptop; host; }
+    ptop -> host [dir=back, style=dashed, color="#777777", minlen=2, xlabel=" \n   run-time settings over UART,   \n   the harness bridge and APB:   \n   JEDEC timings, presets, per-cell hash   "];
+}

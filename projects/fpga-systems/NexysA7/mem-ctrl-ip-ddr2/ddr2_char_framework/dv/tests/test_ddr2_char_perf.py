@@ -567,13 +567,13 @@ def _calibrated_checker(dut, slave):
 # RTL snapshot paths for a stalled engine (logged, never asserted).
 _SNAP = [
     # memory-controllers MC-043: pumice's AXI side is the record plane
-    # (mc_axi4_rec_plane, u_rec_plane), replacing u_axi_plane + u_store_plane
-    ("rec.wr_sch_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "wr_sch_valid_o")),
-    ("rec.rd_sch_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "rd_sch_valid_o")),
-    ("rec.wr_commit_ready", _SCHED_PATH[:-1] + ("u_rec_plane", "wr_commit_ready_o")),
-    ("rec.wd_valid", _SCHED_PATH[:-1] + ("u_rec_plane", "w_wd_valid")),
-    ("rec.wd_ready", _SCHED_PATH[:-1] + ("u_rec_plane", "w_wd_ready")),
-    ("rec.busy", _SCHED_PATH[:-1] + ("u_rec_plane", "busy_o")),
+    # (mc_store_cam, u_store) behind the single mc_axi4_plane (u_axi_plane)
+    ("rec.wr_sch_valid", _SCHED_PATH[:-1] + ("u_store", "wr_sch_valid_o")),
+    ("rec.rd_sch_valid", _SCHED_PATH[:-1] + ("u_store", "rd_sch_valid_o")),
+    ("rec.wr_commit_ready", _SCHED_PATH[:-1] + ("u_store", "wr_commit_ready_o")),
+    ("rec.wd_valid", _SCHED_PATH[:-1] + ("u_store", "wd_valid_i")),
+    ("rec.wd_ready", _SCHED_PATH[:-1] + ("u_store", "wd_ready_o")),
+    ("rec.busy", _SCHED_PATH[:-1] + ("u_store", "busy_o")),
     ("sched.refresh_req", _SCHED_PATH + ("refresh_req",)),
     ("sched.refresh_drain", _SCHED_PATH + ("refresh_drain",)),
     ("sched.a_cmd_valid", _SCHED_PATH + ("a_cmd_valid",)),
@@ -619,11 +619,11 @@ _SNAP = [
     # read return path: the record plane's return FIFO (mc_rec_rd_return,
     # issue order; ruling 2026-12-10): burst entries held, bursts owing DFI
     # beats, the block RAM's skid credit and the window's beat counter
-    ("ret.r_occ", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_occ")),
-    ("ret.r_owe", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_owe")),
-    ("ret.r_cred", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_cred")),
-    ("ret.r_pend", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_pend")),
-    ("ret.r_beat", _SCHED_PATH[:-1] + ("u_rec_plane", "u_rd_ret", "r_beat")),
+    ("ret.r_occ", _SCHED_PATH[:-1] + ("u_axi_plane", "g_fifo", "u_rd_ret", "r_occ")),
+    ("ret.r_owe", _SCHED_PATH[:-1] + ("u_axi_plane", "g_fifo", "u_rd_ret", "r_owe")),
+    ("ret.r_cred", _SCHED_PATH[:-1] + ("u_axi_plane", "g_fifo", "u_rd_ret", "r_cred")),
+    ("ret.r_pend", _SCHED_PATH[:-1] + ("u_axi_plane", "g_fifo", "u_rd_ret", "r_pend")),
+    ("ret.r_beat", _SCHED_PATH[:-1] + ("u_axi_plane", "g_fifo", "u_rd_ret", "r_beat")),
     ("aligner.r_outstanding", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_outstanding")),
     ("aligner.r_credit", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_credit")),
     ("aligner.r_rcnt", _SCHED_PATH[:-1] + ("u_dfi_plane", "u_rd", "r_rcnt")),
@@ -1291,9 +1291,6 @@ def _run_pumice_perf(request, over=None):
               **{p: os.environ[k] for k, p in (("TEST_RD_PER_ID", "RD_PER_ID"), ("TEST_RD_RET_BYPASS", "RD_RET_BYPASS"),
                                                ("TEST_RD_RET_FALLTHRU", "RD_RET_FALLTHRU"), ("TEST_RD_RET_ORDER", "RD_RET_ORDER"))
                  if os.environ.get(k)},
-              # CHAR_RESEARCH_CFG=1: the research configuration (combiners, snarf, narrow pack, pick modes on); the FPGA SKU is the default
-              **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}
-                 if os.environ.get("CHAR_RESEARCH_CFG", "0") == "1" else {}),
               # injectors per direction: the macro default (4) unless the run
               # asks for more (eight per direction is the Micro Architect's load point)
               "NUM_GEN": str(n_gen_build),

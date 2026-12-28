@@ -1,0 +1,80 @@
+// granite: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), FIRE stage.
+// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 13 (board; core default 14), NUM_ENTRIES 16, LA 2, HAS_ZQ 0, AP_SIBLING_HOLD 1, CLOSE_ON_DRAIN 1,
+// DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8, HAS_RD_PRIO 1, DUAL_ISSUE 1, RESTART_QUIESCE 0, EXACT_REC 0, CAM_LOOKUP 0,
+// DIR_ADAPT 0, REC_LOCK 0, GATED_ROW 0, LANE_AGED 0, PRE_COURTESY_AGED 0, HAS_STALL_STATS 0
+// (granite_core.sv:1054-1091 at HEAD ae51a748f through mc_scheduler_plane.sv:1512-1539).
+// Build drawn: the granite board SKU (Nexys A7, granite_char_top): ROW_WIDTH 13, DFI_RATE 2, DRAM_BL 4,
+// DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
+// granite_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
+// This .dot is the source of the figure (no generator script is kept).
+// Classes (from the RTL, common-ip/rtl/fub/mc_cmd_arb_bank.sv):
+//   winner, records, slot tables, timers, maintenance sources, page policy,
+//   the output bar                                                    -> Interface.
+//   r_rfc_cnt / r_zqcs_cnt / r_maint_gap / r_row_act / r_pre_rdy;
+//   r_tccd_fwd / r_rdfire0 / r_wrfire0 / r_actfire0; mc_row_lane       -> Registered.
+//   override select (g_ovr_now: not registered), live gate, AP rule,
+//   command mux                                                        -> Combinational.
+//   fire select (override, demand winner, timeout PRE -> one command)  -> pick.
+digraph granite_sched_arb_fire {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=0.8, ranksep=0.9, fontname="Helvetica",
+           label=<<B>granite (board SKU) mc_cmd_arb_bank, stage 3, the fire (combinational from flops, on aclk): maintenance override, the live JEDEC gate, auto-precharge, the command out</B>>, labelloc=t, labeljust=c, fontsize=13];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    // ---- inputs
+    msrc [label="Maintenance sources (flopped)\ninit commands, init_done (u_init_plane)\nREF request (u_refresh, in the plane)\ntraining command, busy, hold (u_train_plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    live [label="Bank and global timers, live (flopped)\nact / rdwr / pre ready, row image,\ntFAW, tRRD, tWTR, tRTW ok", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    win  [label="Winner register (flopped)\nr_win {valid, pair, class}\nfrom the arbiter stage", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    rec  [label="Winner's candidate record (flopped)\nvld, hit, slot, behind_same_row,\nbehind_empty; other direction's hit", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    pp   [label="Page policy (flopped)\ntimeout PRE request + bank,\nAP mode, AP close, drain-close ok", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    slot [label="Store slot tables (flopped)\nrow [13 bits], col [10 bits]\nby slot, per direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; msrc; live; win; rec; pp; slot; }
+    msrc -> live -> win -> rec -> pp -> slot [style=invis];
+
+    // ---- stage logic
+    rcnt [label="Recovery state\nr_rfc_cnt: tRFC, loaded at the REF grant\nr_maint_gap: 2 quiet cycles after a\nmaintenance grant\nr_row_act, r_pre_rdy: copies for the PRE scan", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    ovr  [label="Maintenance override (comb), in priority order\n1. init_done low: the init command\n2. refresh requested: PRE each open bank (lowest first),\nthen REF once every bank is ACT-ready, tRFC idle,\nno ACT last cycle, no maintenance quiet window\n3. maintenance requested: PRE each open bank, then the\ntraining command once all banks are ACT-ready, tRFC idle\nand the column spacing has run out", shape=box];
+    gate [label="Live gate for the winner (comb): the JEDEC authority\nCOL: record valid and still a hit, write sink room; bank rdwr ready,\ntCCD counter 0, tRTW ok and no read last cycle (write) /\ntWTR ok and no write last cycle (read)\nACT: bank closed, ACT ready, tFAW and tRRD ok, no tRFC, no calibration busy\nPRE: row open, not a hit, PRE ready\nall: bank not demand-blocked, init_done", shape=box];
+    hist [label="Column history\nr_tccd_fwd: tCCD - 1 countdown,\nloaded by a column fire\nr_rdfire0, r_wrfire0, r_actfire0:\nlast cycle's fires", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; rcnt; hist; }
+    rcnt -> hist [style=invis];
+    { rank=same; ovr; gate; ap; }
+    ovr -> gate -> ap [style=invis];
+
+    fire [label="Fire select: needs the command FIFO ready\noverride valid: fire it when safe;  else the demand winner when its gate is open;  else the page policy's timeout PRE",
+          shape=polygon, sides=4, distortion=0.03, width=10.5, height=0.7, fillcolor="#FFF2CC"];
+    ap   [label="Auto-precharge rule (comb)\npolicy on (page modes 1 to 3): AP if the policy closes\nthe bank (mode 2) AND no sibling is live\npolicy off (modes 0, 4): AP if page_policy is CLOSE AND\nno sibling is live, OR close-on-drain: no same-row entry\nbehind (mode 4: an empty queue behind closes only\nwhere the predictor armed the bank)\nsibling = same-row entry behind, or the other\ndirection's candidate hits (AP_SIBLING_HOLD 1)", shape=box];
+
+    mux  [label="Command mux (comb)\noverride {op, bank, row, col} | timeout PRE {bank} |\nwinner: ACT, PRE, RD / RDA, WR / WRA; bank = pair / 2", shape=box];
+    lane [label="Row lane\nmc_row_lane - g_lane2.u_row_lane\nfires its held ACT / PRE beside a\nmain-lane column, to another bank", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; lane; mux; }
+    lane -> mux [style=invis];
+
+    bar [label="Out of the pick core (comb from flops): command to the word pack and command FIFO; commit / issue {valid, slot} and candidate coordinates to the store; evt_* to the timers;\nREF grant to u_refresh, maintenance grant to the training plane; hold, column fire and hint back to the arbiter stage",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17, height=0.6, fontsize=12];
+
+    // ---- maintenance column
+    msrc -> ovr  [minlen=2, xlabel="INIT / REF /\nmaintenance requests"];
+    live -> ovr  [style=dashed, color="#777777", xlabel="bank ready\n(all banks)"];
+    rcnt -> ovr  [style=dashed, color="#777777", xlabel="tRFC busy,\nopen banks"];
+    ovr  -> fire [xlabel="override\n{valid, safe, op}"];
+
+    // ---- demand column
+    win  -> gate [penwidth=1.4, xlabel="winner\n{pair, class}"];
+    rec  -> gate [xlabel="vld, hit"];
+    live -> gate [style=dashed, color="#777777", xlabel="live ready,\nwindows"];
+    hist -> gate [style=dashed, color="#777777", xlabel="tCCD,\nturnaround"];
+    gate -> fire [penwidth=1.4, xlabel="demand ok\n(ACT / PRE / COL)"];
+    pp   -> fire [style=dashed, color="#777777", xlabel="timeout PRE\nrequest"];
+
+    // ---- auto-precharge and the command
+    rec  -> ap   [xlabel="behind_same_row,\nbehind_empty,\nother side hit"];
+    pp   -> ap   [style=dashed, color="#777777", xlabel="AP mode, close,\ndrain-close ok"];
+    fire -> mux  [penwidth=1.8, xlabel="fire + source"];
+    ap   -> mux  [xlabel="AP bit\n(RDA / WRA)"];
+    slot -> mux  [xlabel="row, col of the\nrecord's slot"];
+    fire -> lane [style=dashed, color="#777777", xlabel="main-lane\ncolumn fire"];
+    mux  -> bar  [penwidth=1.8, xlabel="DRAM command\n{op, bank, row, col, ap}"];
+    lane -> bar  [xlabel="row lane ACT / PRE\n{bank, row}"];
+}

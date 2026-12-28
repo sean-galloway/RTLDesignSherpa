@@ -11,6 +11,23 @@
 //          training-command slot and DDR4 bank-group L/S timing onto the
 //          common core's generic ports.
 //
+//          REC_STORE selects the storage contract the common core runs on:
+//            0  the per-entry vectors (*_sch_*_i) on the FR-FCFS pick core
+//               (mc_cmd_arb_frfcfs), with the DDR4 bank-group L/S admission.
+//            1  the record store (mc_store_cam, memory-controllers MC-060):
+//               the BANK_PICK core (mc_cmd_arb_bank) on exact head records
+//               with the record lock and the streak cap, as pumice_core
+//               configures mc_scheduler_plane.
+//          BANK_PICK has no bank-group view (mc_scheduler_plane ties its
+//          a_cmd_bg to 0 and leaves the tCCD_L / tRRD_L windows unread on
+//          that core), so with REC_STORE = 1 this wrapper
+//            - derives cmd_bg_o from cmd_bank_o's upper bits (the slice the
+//              FR-FCFS core's pick_group_o is), and
+//            - programs the core's single tCCD / tRRD with the larger of the
+//              plain and the _L value: every column / ACT pair keeps the
+//              same-group spacing. JEDEC-legal for any pair; the shorter
+//              different-group spacing (tCCD_S / tRRD_S) is NOT used.
+//
 // Documentation:
 //   projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_mas/
 `timescale 1ns / 1ps
@@ -40,6 +57,7 @@ module andesite_scheduler_plane
     parameter int AGE_WIDTH   = 16,
     parameter int CMD_FIFO_DEPTH = 16,
     parameter int CMD_DELAY      = 6,
+    parameter bit REC_STORE      = 1'b0,   // 1 = the record store contract (see the header)
     parameter int N_LU  = NUM_BANKS,
     parameter int RKW   = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int NUM_CS = NUM_RANKS,
@@ -200,6 +218,34 @@ module andesite_scheduler_plane
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
 
+    // ---- REC_STORE = 1: the record store's contract (mc_store_cam). Unread,
+    // and the outputs idle, with REC_STORE = 0 ---------------------------------
+    input  wire logic                                wr_commit_ready_now_i = 1'b0,
+    input  wire logic [NUM_ENTRIES-1:0]              wr_sch_old_i = '1,   // the record lock's age gate
+    input  wire logic [NUM_ENTRIES-1:0]              rd_sch_old_i = '1,
+    input  wire mc_head_rec_t [NUM_BANKS-1:0]        wr_head_i  = '0,     // exact per-bank head records
+    input  wire mc_head_rec_t [NUM_BANKS-1:0]        wr_head2_i = '0,
+    input  wire mc_head_rec_t [NUM_BANKS-1:0]        rd_head_i  = '0,
+    input  wire mc_head_rec_t [NUM_BANKS-1:0]        rd_head2_i = '0,
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] wr_lu_i = '0,  // the store's CAM lookup lanes
+    input  wire mc_head_rec_t [MC_LU_N-1:0][NUM_BANKS-1:0] rd_lu_i = '0,
+    input  wire logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] rd_slot_x_i = '0,    // the record CAMs' per-slot facts
+    input  wire logic [NUM_ENTRIES-1:0][MC_HX_W-1:0] wr_slot_x_i = '0,
+    input  wire logic [IW-1:0]                       rd_push_id_i = '0,   // per-record ids (streak cap)
+    input  wire logic [IW-1:0]                       wr_push_id_i = '0,
+    input  wire logic [NUM_BANKS-1:0]                ins_hold_i = '0,     // a request for the open row waits at the insert
+    output logic [NUM_ENTRIES-1:0]                   wr_sch_blk_o,        // the streak block, for the exact records
+    output logic [NUM_ENTRIES-1:0]                   rd_sch_blk_o,
+    output logic                                     sch_blk_act_o,
+    output logic                                     sch_blk_chg_o,
+    output logic [NUM_BANKS-1:0]                     sch_blk_chg_rd_bank_o,
+    output logic [NUM_BANKS-1:0]                     sch_blk_chg_wr_bank_o,
+    output logic [NUM_ENTRIES-1:0]                   rd_opening_o,        // the pick core's rows-being-opened
+    output logic [BKW-1:0]                           cand_bank_o,         // the pick core's winner bank
+    // the registered bank-state image (the store classifies the records' hit against it)
+    output logic [NUM_RANKS-1:0][NUM_BANKS-1:0]                 bank_row_active_o,
+    output logic [NUM_RANKS-1:0][NUM_BANKS-1:0][ROW_WIDTH-1:0]  bank_open_row_o,
+
     output logic                      cmd_valid_o,
     input  logic                      cmd_ready_i,
     output dram_op_e                  cmd_op_o,
@@ -251,6 +297,8 @@ module andesite_scheduler_plane
     dram_op_e   w_cmd_accept_op;
 
     assign init_done_o    = init_done;
+    assign bank_row_active_o = w_bank_row_active;
+    assign bank_open_row_o   = w_bank_open_row;
     assign zq_cal_start_o = w_init_zq_start;
     assign trn_cmd_ack_o  = w_trn_cmd_grant;
 
@@ -266,10 +314,49 @@ module andesite_scheduler_plane
     // pick, so w_init_accept is loop-free. The in-flight accept is unaffected --
     // it rides the register, not the request. Legal init spacing (tMRD/tMOD >= 3
     // cycles) tolerates the one-cycle request drop.
+    //
+    // REC_STORE (the BANK_PICK core): the init command is a combinational
+    // override there -- it fires in the cycle it is presented and the accept
+    // IS that fire, so the P1 FSM clocks the ack and drops the request for the
+    // next cycle on its own. The request goes in ungated (gating it on the
+    // accept would close a combinational loop through the core's fire).
     assign w_init_accept = w_cmd_accept && ((w_cmd_accept_op == OP_MRS) || (w_cmd_accept_op == OP_ZQCL));
     assign w_init_cmd_ack = w_init_accept;
-    assign init_cmd_valid_gated = init_cmd_valid && !w_init_accept;
+    generate if (REC_STORE) begin : g_init_req_rec
+        assign init_cmd_valid_gated = init_cmd_valid;
+    end else begin : g_init_req_vec
+        assign init_cmd_valid_gated = init_cmd_valid && !w_init_accept;
+    end endgenerate
     assign init_cmd_row = w_init_cmd_addr[ROW_WIDTH-1:0];
+
+    // ---- demand (refresh postpone / ZQ placement / page-policy telemetry):
+    // from whichever storage view the core consumes, as mc_scheduler_plane ----
+    logic w_demand;
+    always_comb begin
+        w_demand = |rd_sch_valid_i || |wr_sch_valid_i;
+        if (REC_STORE) begin
+            w_demand = 1'b0;
+            for (int b = 0; b < NUM_BANKS; b++)
+                if (wr_head_i[b].vld || rd_head_i[b].vld) w_demand = 1'b1;
+        end
+    end
+
+    // ---- DDR4 bank groups on the record contract (see the header) ----------
+    // BANK_PICK enforces one tCCD and one tRRD: give it the same-group (_L)
+    // value when that is the larger, so no pair is closer than JEDEC allows.
+    localparam bit REC_BG = REC_STORE && (NUM_BG > 1);
+    logic [7:0]         w_t_ccd_core, w_t_rrd_core;
+    logic [BGW_EFF-1:0] w_core_cmd_bg;
+    assign w_t_ccd_core = (REC_BG && (t_ccd_l_i > t_ccd_i)) ? t_ccd_l_i : t_ccd_i;
+    assign w_t_rrd_core = (REC_BG && (t_rrd_l_i > t_rrd_i)) ? t_rrd_l_i : t_rrd_i;
+    generate if (REC_BG) begin : g_bg_rec
+        // the bank group is the bank index's upper bits (mc_cmd_arb_frfcfs
+        // pick_group_o takes the same slice of the picked bank)
+        assign cmd_bg_o = cmd_bank_o[BKW-1 -: BGW_EFF];
+        wire _unused_bg = &{1'b0, w_core_cmd_bg};
+    end else begin : g_bg_core
+        assign cmd_bg_o = w_core_cmd_bg;
+    end endgenerate
 
     // ======================================================================
     // Rock-specific children.
@@ -368,7 +455,7 @@ module andesite_scheduler_plane
         .enable_i        (init_done),
         .postpone_limit_i(ref_postpone_i),
         .pullin_limit_i  (ref_pullin_i),
-        .demand_i        (|rd_sch_valid_i || |wr_sch_valid_i),
+        .demand_i        (w_demand),
         .elastic_en_i            (ref_elastic_en_i),
         .pullin_idle_streak_i    (ref_pullin_idle_streak_i),
         .postpone_demand_streak_i(ref_postpone_demand_streak_i),
@@ -401,7 +488,7 @@ module andesite_scheduler_plane
         .enable_i           (w_zq_run),
         .t_zqcs_interval_i  (zq_interval_i),
         .t_zqcs_i           (t_zqcs_i),
-        .demand_i           (|rd_sch_valid_i || |wr_sch_valid_i),
+        .demand_i           (w_demand),
         .placement_i        (zq_placement_i),
         .overdue_max_i      (zq_overdue_max_i),
         .zq_req_o           (w_zq_req),
@@ -443,7 +530,7 @@ module andesite_scheduler_plane
         .stat_act_o        (stat_act_o),
         .stat_pre_o        (stat_pre_o),
         .stat_ref_o        (stat_ref_o),
-        .demand_i          (|rd_sch_valid_i || |wr_sch_valid_i),
+        .demand_i          (w_demand),
         .stat_ref_busy_o   (stat_ref_busy_o)
     );
 
@@ -451,7 +538,21 @@ module andesite_scheduler_plane
     // Common scheduler-plane core.
     // ======================================================================
     mc_scheduler_plane #(
-        .SCHED_CORE    (mc_common_pkg::MC_SCHED_FRFCFS),
+        // REC_STORE: BANK_PICK on the exact head records with the record
+        // lock and the streak cap, the store's CAM lookup consumed, and the
+        // head-record store's BANK_PICK knobs on (as pumice_core). Page mode 0
+        // stays open page: the drain close needs the predictor's arm, and
+        // PP_OPEN_DRAIN_ARM is left at 0 here. 0: the FR-FCFS core on the
+        // per-entry vectors.
+        .SCHED_CORE    (REC_STORE ? mc_common_pkg::MC_SCHED_BANK_PICK : mc_common_pkg::MC_SCHED_FRFCFS),
+        .HEAD_EXACT    (REC_STORE),
+        .HAS_STREAK_CAP(REC_STORE),
+        .REC_LOCK      (REC_STORE),
+        .CAM_LOOKUP    (REC_STORE ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0),
+        .BANK_AP_DRAIN_ARMED (REC_STORE),
+        .BANK_DRAIN_CLOSE_ARMED(REC_STORE),
+        .BANK_AP_SIBLING_HOLD(REC_STORE),
+        .BANK_ROW_FIRE_STALE (REC_STORE),
         .NUM_RANKS   (NUM_RANKS),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HIST_T_RCD  (HIST_T_RCD),
@@ -472,9 +573,32 @@ module andesite_scheduler_plane
         .CMD_FIFO_DEPTH(CMD_FIFO_DEPTH),
         .CMD_DELAY   (CMD_DELAY),
         .HAS_ZQ      (1'b1),
+        // The rock-specific children above own init, the mode registers and
+        // refresh: the common plane takes its pass-through ports for them
+        // (left at the plane's defaults it built its own xDDR2 sequencer,
+        // which waits on a DFI init handshake this wrapper ties off, so
+        // init_done never rose). The page POLICY stays the common plane's
+        // mc_page_policy -- its drain-close predictor is what the pick cores
+        // gate close-on-drain with; the wrapper's andesite_page_policy
+        // supplies the telemetry counters only.
+        .HAS_INIT_SEQUENCER(1'b0),
+        .HAS_MODE_REGISTER (1'b0),
+        .HAS_REFRESH_CTRL  (1'b0),
+        .HAS_PAGE_POLICY   (1'b1),
         .MAINT_EXTRA_WIDTH(6)
     ) u_core (
-        .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
+        .rd_opening_o       (rd_opening_o),
+        // the streak cap's enable / cap keep mc_scheduler_plane's defaults
+        // (on / 32 under the record lock): no andesite CSR for them yet
+        .rd_push_id_i       (rd_push_id_i),
+        .wr_push_id_i       (wr_push_id_i),
+        .rd_sch_old_i       (rd_sch_old_i),
+        .wr_sch_old_i       (wr_sch_old_i),
+        .wr_lu_i            (wr_lu_i),
+        .rd_lu_i            (rd_lu_i),
+        .rd_slot_x_i        (rd_slot_x_i),
+        .wr_slot_x_i        (wr_slot_x_i),
+        .ins_hold_i         (ins_hold_i),
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
@@ -520,10 +644,10 @@ module andesite_scheduler_plane
         .t_wr_i             (t_wr_i),
         .t_rtp_i            (t_rtp_i),
         .t_faw_i            (t_faw_i),
-        .t_rrd_i            (t_rrd_i),
+        .t_rrd_i            (w_t_rrd_core),
         .t_wtr_i            (t_wtr_i),
         .t_rtw_i            (t_rtw_i),
-        .t_ccd_i            (t_ccd_i),
+        .t_ccd_i            (w_t_ccd_core),
         .t_ccd_l_i          (t_ccd_l_i),
         .t_ccd_s_i          (t_ccd_s_i),
         .t_rrd_l_i          (t_rrd_l_i),
@@ -594,7 +718,7 @@ module andesite_scheduler_plane
         .wr_sch_qos_i       (wr_sch_qos_i),
         .wr_sch_head_rel_i  (wr_sch_head_rel_i),
         .wr_commit_ready_i  (wr_commit_ready_i),
-        .wr_commit_ready_now_i  (1'b0),
+        .wr_commit_ready_now_i  (wr_commit_ready_now_i),
         .wr_commit_valid_o  (wr_commit_valid_o),
         .wr_commit_slot_o   (wr_commit_slot_o),
         .rd_sch_valid_i     (rd_sch_valid_i),
@@ -605,24 +729,24 @@ module andesite_scheduler_plane
         .rd_sch_age_exceed_i(rd_sch_age_exceed_i),
         .rd_sch_qos_i       (rd_sch_qos_i),
         .rd_sch_head_rel_i  (rd_sch_head_rel_i),
-        // per-bank head records: not produced by this research storage; the
-        // FRFCFS core is selected below and ignores them
-        .wr_head_i          ('0),
-        .wr_head2_i         ('0),
-        .rd_head_i          ('0),
-        .rd_head2_i         ('0),
-        .wr_sch_blk_o       (),   // streak-block export for a HEAD_EXACT store (scoria TASK-013), unused here
-        .rd_sch_blk_o       (),
-        .sch_blk_act_o      (),
-        .sch_blk_chg_o      (),
-        .sch_blk_chg_rd_bank_o (),
-        .sch_blk_chg_wr_bank_o (),
+        // per-bank head records: the record store's (REC_STORE); the FR-FCFS
+        // core ignores them
+        .wr_head_i          (wr_head_i),
+        .wr_head2_i         (wr_head2_i),
+        .rd_head_i          (rd_head_i),
+        .rd_head2_i         (rd_head2_i),
+        .wr_sch_blk_o       (wr_sch_blk_o),   // the streak block, applied inside the exact records
+        .rd_sch_blk_o       (rd_sch_blk_o),
+        .sch_blk_act_o      (sch_blk_act_o),
+        .sch_blk_chg_o      (sch_blk_chg_o),
+        .sch_blk_chg_rd_bank_o (sch_blk_chg_rd_bank_o),
+        .sch_blk_chg_wr_bank_o (sch_blk_chg_wr_bank_o),
         .rd_issue_ready_i   (rd_issue_ready_i),
         .rd_issue_valid_o   (rd_issue_valid_o),
         .rd_issue_slot_o    (rd_issue_slot_o),
         .wr_commit_cand_o   (),
         .rd_issue_cand_o    (),
-        .cand_bank_o        (),
+        .cand_bank_o        (cand_bank_o),
         .cand_second_o      (),
         .rd_ret_busy_i      (1'b0),
         .cmd_valid_o        (cmd_valid_o),
@@ -630,7 +754,7 @@ module andesite_scheduler_plane
         .cmd_op_o           (cmd_op_o),
         .cmd_rank_o         (cmd_rank_o),
         .cmd_bank_o         (cmd_bank_o),
-        .cmd_bg_o           (cmd_bg_o),
+        .cmd_bg_o           (w_core_cmd_bg),
         .cmd_row_o          (cmd_row_o),
         .cmd_col_o          (cmd_col_o),
         .cmd_ap_o           (cmd_ap_o),
