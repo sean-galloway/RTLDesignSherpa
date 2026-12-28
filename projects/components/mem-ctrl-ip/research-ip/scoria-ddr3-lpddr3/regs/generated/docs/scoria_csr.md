@@ -2131,9 +2131,9 @@ measurement. Applied at the next quiescent point.</p>
 |  10 |     fr_rd_prio     |  rw  | 0x1 |  — |
 |  11 |  pp_open_drain_arm |  rw  | 0x1 |  — |
 |15:12|     RSVD_15_12     |   r  | 0x0 |  — |
-|  16 | bank_ap_drain_armed|  rw  | 0x0 |  — |
-|  17 |bank_ap_sibling_hold|  rw  | 0x0 |  — |
-|  18 | bank_row_fire_stale|  rw  | 0x0 |  — |
+|  16 | bank_ap_drain_armed|  rw  | 0x1 |  — |
+|  17 |bank_ap_sibling_hold|  rw  | 0x1 |  — |
+|  18 | bank_row_fire_stale|  rw  | 0x1 |  — |
 |  19 | bank_dir_owns_rows |  rw  | 0x0 |  — |
 |  20 |    bank_rd_prio    |  rw  | 0x0 |  — |
 |23:21|     RSVD_23_21     |   r  | 0x0 |  — |

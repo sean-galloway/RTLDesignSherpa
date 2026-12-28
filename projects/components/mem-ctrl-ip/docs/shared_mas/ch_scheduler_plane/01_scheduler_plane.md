@@ -108,10 +108,10 @@ Values are the ones each core resolves to at its defaults. granite: `perf-effici
 | `HAS_RD_PRIO` | 0 | 1 | 1 | 1 | 1 | def |
 | `DIR_ADAPT` | 0 | def | def | 1 | 1 | def |
 | `CLOSE_ON_DRAIN` | 1 | 1 | 1 | 1 | 1 | def |
-| `BANK_AP_DRAIN_ARMED` | 0 | def | def | 1 | 0 | 1 |
+| `BANK_AP_DRAIN_ARMED` | 0 | def | def | 1 | 1 | 1 |
 | `BANK_DRAIN_CLOSE_ARMED` | 0 | def | def | 1 | 1 | 1 |
-| `BANK_AP_SIBLING_HOLD` | 0 | 1 | def | 1 | 0 | 1 |
-| `BANK_ROW_FIRE_STALE` | 0 | def | def | 1 | 0 | 1 |
+| `BANK_AP_SIBLING_HOLD` | 0 | 1 | def | 1 | 1 | 1 |
+| `BANK_ROW_FIRE_STALE` | 0 | def | def | 1 | 1 | 1 |
 | `PP_OPEN_DRAIN_ARM` | 0 | def | def | 1 | 1 | def |
 | `RUNTIME_POLICY_KNOBS` | 0 | def | def | def | 1 | def |
 | `RESTART_QUIESCE` | 0 | def | 1 | 0 | 1 | def |

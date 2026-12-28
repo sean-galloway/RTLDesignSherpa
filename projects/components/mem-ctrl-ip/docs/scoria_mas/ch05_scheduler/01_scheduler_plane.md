@@ -70,7 +70,7 @@ restart-quiesce command counter.
 | `RUNTIME_POLICY_KNOBS` | 1 (`:1148`) | the knob latch |
 | `CLOSE_ON_DRAIN` | 1 (`:1123`) | knob-latch reset of `close_on_drain` |
 | `BANK_DRAIN_CLOSE_ARMED` | 1 (`:1127`) | fixed at build |
-| `BANK_AP_DRAIN_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE` | 0, 0, 0 (`:1124-1126`) | knob-latch resets, equal to scoria's CSR resets |
+| `BANK_AP_DRAIN_ARMED`, `BANK_AP_SIBLING_HOLD`, `BANK_ROW_FIRE_STALE` | 1, 1, 1 (`:1124-1126`) | knob-latch resets, equal to scoria's CSR resets and to pumice's build values (changed from 0 on 2026-12-28) |
 | `DIR_OWNS_ROWS`, `DIR_HOLD_IDLE` | 0, 0 | knob-latch resets |
 | `PP_OPEN_DRAIN_ARM` | 1 (`:1143`) | knob-latch reset of `pp_open_drain_arm` |
 | `PREPICK_AP_LAST`, `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW`, `PRE_EARLY`, `AP_ON_CONFLICT`, `FR_RD_PRIO`, `FR_REF_EARLY`, `FR_ANRE_LANE`, `FR_PRE_HOLD_HIT`, `FR_AP_DRAIN_OPEN`, `FR_WR_STARVE`, `FR_WR_BURST`, `FR_DIR_IDLE` | 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 512, 128, 32 | knob-latch resets only. Read by the FR-FCFS core, which scoria does not build: inert |
@@ -92,10 +92,15 @@ restart-quiesce command counter.
   postpone, pull-in and per-bank interval values at 0 (`:1210-1218`).
 - **ZQ.** `HAS_ZQ` is 1; the ZQCS request comes from the training plane.
 - **Knob-latch resets.** scoria passes `BANK_AP_DRAIN_ARMED`,
-  `BANK_AP_SIBLING_HOLD` and `BANK_ROW_FIRE_STALE` as 0, the reset values of
+  `BANK_AP_SIBLING_HOLD` and `BANK_ROW_FIRE_STALE` as 1, the reset values of
   its own `SCHED_KNOBS` fields. The latch therefore resets to what the CSR
   block resets to, and a host that never writes `SCHED_KNOBS` sees no
-  change when the latch first takes the CSR values.
+  change when the latch first takes the CSR values. The three were 0 until
+  2026-12-28; they now equal pumice's build values. The board comparison
+  behind the change is in "Area and timing" and in memory-controllers
+  ISSUE-031. `SCHED_KNOBS.bank_rd_prio` stays at reset 0, where pumice
+  builds read priority at 1: on the board it raises four multi-generator
+  column-major cells and lowers three mixed cells, and is left to a ruling.
 - **The adaptive read / write switch is constant.** scoria has no CSR for
   it. The enable and the thresholds are the core's constants
   (`:1292-1298`): enable 1, write-high 0, write-low 4, idle 32, starve 128,

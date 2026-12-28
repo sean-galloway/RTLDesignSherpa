@@ -1115,9 +1115,9 @@ addrmap scoria_csr {
         field { sw = rw; hw = r; desc = "FR-FCFS RD_PRIO: read-priority direction register in place of the write watermarks (gap 4); thresholds in SCHED_FR_DIR"; } fr_rd_prio[10:10] = 1'b1;
         field { sw = rw; hw = r; desc = "mc_page_policy OPEN_DRAIN_ARM: the drain-close predictor also arms in page mode 0 (MC-035)"; } pp_open_drain_arm[11:11] = 1'b1;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
-        field { sw = rw; hw = r; desc = "BANK_PICK AP_DRAIN_ARMED (MC-034)"; } bank_ap_drain_armed[16:16] = 1'b0;
-        field { sw = rw; hw = r; desc = "BANK_PICK AP_SIBLING_HOLD (MC-034)"; } bank_ap_sibling_hold[17:17] = 1'b0;
-        field { sw = rw; hw = r; desc = "BANK_PICK ROW_FIRE_STALE (MC-034)"; } bank_row_fire_stale[18:18] = 1'b0;
+        field { sw = rw; hw = r; desc = "BANK_PICK AP_DRAIN_ARMED (MC-034)"; } bank_ap_drain_armed[16:16] = 1'b1;
+        field { sw = rw; hw = r; desc = "BANK_PICK AP_SIBLING_HOLD (MC-034)"; } bank_ap_sibling_hold[17:17] = 1'b1;
+        field { sw = rw; hw = r; desc = "BANK_PICK ROW_FIRE_STALE (MC-034)"; } bank_row_fire_stale[18:18] = 1'b1;
         field { sw = rw; hw = r; desc = "BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row"; } bank_dir_owns_rows[19:19] = 1'b0;
         field { sw = rw; hw = r; desc = "BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR"; } bank_rd_prio[20:20] = 1'b0;
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_23_21[23:21] = 3'h0;

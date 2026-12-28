@@ -329,10 +329,16 @@ the BANK_PICK core fit the clock, on DDR3 as on DDR2.
   PRE was still in the command release line. Fixed in scoria by counting
   commands between the pick and the DFI plane (`SC:947-973`). gabbro has
   the same counters without the fix and is suspected, not confirmed.
-- **Knob reset values, to rule.** pumice builds `bank_ap_drain_armed`,
-  `bank_ap_sibling_hold`, `bank_row_fire_stale` and `bank_rd_prio` at 1;
-  scoria's registers reset them to 0 and the port kept scoria's values
-  (`SC:1120-1128`; MC-060).
+- **Knob reset values.** pumice builds `bank_ap_drain_armed`,
+  `bank_ap_sibling_hold`, `bank_row_fire_stale` and `bank_rd_prio` at 1.
+  scoria's registers reset the first three to 1 since 2026-12-28
+  (`SC:1120-1128`; they were 0). A register A/B on the board at 100 MHz
+  took the mean total over 189 cells from 2,934.7 to 3,571.8 MB/s and the
+  mean read latency from 171.3 to 134.9 cycles, with 79 cells up and none
+  down (memory-controllers ISSUE-031). `bank_rd_prio` stays at 0, to
+  rule: with it on, four multi-generator column-major cells rise (1,391.9
+  to 1,741.2 MB/s on `multigen/open_page/col_major_bl8`) and three mixed
+  cells fall (4,305.3 to 3,622.6 MB/s on `windows/open_page/mixed_bl8`).
 - **`REC_FAIR_AGE` 2048, to rule.** The streak cap acts only on a record
   that has waited 2048 cycles; scoria's top does not expose the
   parameter (`SC:123`; MC-060).

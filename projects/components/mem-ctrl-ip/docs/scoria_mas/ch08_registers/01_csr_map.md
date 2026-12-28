@@ -187,7 +187,7 @@ latch also resets to, so the first load of the latch changes nothing.
 |---|---|
 | `SCHED_KNOBS.close_on_drain` | 1 |
 | `SCHED_KNOBS.pp_open_drain_arm` | 1 |
-| `SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale` | 0, 0, 0 |
+| `SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale` | 1, 1, 1 (0 until 2026-12-28) |
 | `SCHED_KNOBS.bank_dir_owns_rows`, `bank_rd_prio`, `bank_dir_hold_idle` | 0, 0, 0 |
 | `SCHED_KNOBS.fr_ap_next_row_early`, `fr_ap_guard_same_row`, `fr_pre_early`, `fr_ap_on_conflict`, `fr_anre_lane`, `fr_ref_early`, `fr_pre_hold_hit`, `fr_rd_prio` | 1 each (inert) |
 | `SCHED_KNOBS.fr_prepick_ap_last`, `fr_ap_drain_open` | 0, 0 (inert) |
@@ -363,9 +363,9 @@ reset column marks a field driven by hardware. The last column says whether
 | `SCHED_KNOBS` | `fr_pre_hold_hit` | [9] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `fr_rd_prio` | [10] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `pp_open_drain_arm` | [11] | read / write | `0x1` | yes |
-| `SCHED_KNOBS` | `bank_ap_drain_armed` | [16] | read / write | `0x0` | yes |
-| `SCHED_KNOBS` | `bank_ap_sibling_hold` | [17] | read / write | `0x0` | yes |
-| `SCHED_KNOBS` | `bank_row_fire_stale` | [18] | read / write | `0x0` | yes |
+| `SCHED_KNOBS` | `bank_ap_drain_armed` | [16] | read / write | `0x1` | yes |
+| `SCHED_KNOBS` | `bank_ap_sibling_hold` | [17] | read / write | `0x1` | yes |
+| `SCHED_KNOBS` | `bank_row_fire_stale` | [18] | read / write | `0x1` | yes |
 | `SCHED_KNOBS` | `bank_dir_owns_rows` | [19] | read / write | `0x0` | yes |
 | `SCHED_KNOBS` | `bank_rd_prio` | [20] | read / write | `0x0` | yes |
 | `SCHED_KNOBS` | `bank_dir_hold_idle` | [31:24] | read / write | `0x0` | yes |

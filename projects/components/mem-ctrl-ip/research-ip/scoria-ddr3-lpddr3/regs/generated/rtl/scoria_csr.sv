@@ -3748,7 +3748,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_KNOBS.bank_ap_drain_armed.value <= 1'h0;
+            field_storage.SCHED_KNOBS.bank_ap_drain_armed.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_KNOBS.bank_ap_drain_armed.load_next) begin
                 field_storage.SCHED_KNOBS.bank_ap_drain_armed.value <= field_combo.SCHED_KNOBS.bank_ap_drain_armed.next;
@@ -3771,7 +3771,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_KNOBS.bank_ap_sibling_hold.value <= 1'h0;
+            field_storage.SCHED_KNOBS.bank_ap_sibling_hold.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_KNOBS.bank_ap_sibling_hold.load_next) begin
                 field_storage.SCHED_KNOBS.bank_ap_sibling_hold.value <= field_combo.SCHED_KNOBS.bank_ap_sibling_hold.next;
@@ -3794,7 +3794,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_KNOBS.bank_row_fire_stale.value <= 1'h0;
+            field_storage.SCHED_KNOBS.bank_row_fire_stale.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_KNOBS.bank_row_fire_stale.load_next) begin
                 field_storage.SCHED_KNOBS.bank_row_fire_stale.value <= field_combo.SCHED_KNOBS.bank_row_fire_stale.next;

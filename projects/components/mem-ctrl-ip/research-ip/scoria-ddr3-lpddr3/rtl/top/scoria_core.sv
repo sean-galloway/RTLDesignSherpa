@@ -1121,9 +1121,9 @@ module scoria_core
         // SCHED_FR_DIR / SCHED_BANK_DIR), i.e. scoria's build values before
         // TASK-012. The CSRs take over at the first quiescent point.
         .CLOSE_ON_DRAIN    (1'b1),
-        .BANK_AP_DRAIN_ARMED(1'b0),
-        .BANK_AP_SIBLING_HOLD(1'b0),
-        .BANK_ROW_FIRE_STALE(1'b0),
+        .BANK_AP_DRAIN_ARMED(1'b1),
+        .BANK_AP_SIBLING_HOLD(1'b1),
+        .BANK_ROW_FIRE_STALE(1'b1),
         .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
         .HAS_RD_PRIO       (1'b1),        // built; SCHED_KNOBS.bank_rd_prio (reset 0) selects it
         .DIR_OWNS_ROWS     (1'b0),
