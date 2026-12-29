@@ -26,7 +26,6 @@ module pumice_top_csr_tb_top
     parameter bit RESTART_QUIESCE = 1'b0, // -G from DV: the quiescing runtime restart (MC-041)
     parameter int SCHED_CORE     = 1,     // -G from DV: 1 = BANK_PICK (pumice's default since 2026-12-08), 0 = the per-entry arbiter
     parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),  // -G from DV: the head-record CAM store (pumice TASK-063; follows SCHED_CORE)
-    parameter bit HEAD_REC_EXACT = 1'b0,  // -G from DV: exact (1) or lagged (0) head records (pumice TASK-063)
     parameter bit RD_MERGE_EN    = 1'b0,  // -G from DV: read combining (pumice TASK-060)
     parameter bit RD_PER_ID      = 1'b1,  // -G from DV: read return released per AXI id (pumice's default since TASK-063 round 7; 0 = the AR-order ring)
     parameter bit PUMICE_PERF_CNT = 1'b0, // -G from DV: the PERF_* counters (mc_perf_counters)
@@ -117,7 +116,6 @@ module pumice_top_csr_tb_top
         .RESTART_QUIESCE(RESTART_QUIESCE),
         .SCHED_CORE(SCHED_CORE),
         .HEAD_REC_STORE(HEAD_REC_STORE),
-        .HEAD_REC_EXACT(HEAD_REC_EXACT),
         .RD_MERGE_EN(RD_MERGE_EN),
         .RD_PER_ID(RD_PER_ID),
         .PUMICE_PERF_CNT(PUMICE_PERF_CNT),

@@ -62,7 +62,7 @@ Chapters marked "shared" live under `../shared_mas/` and are included by every b
 
 ### Chapter 5: The Scheduler
 
-- [`andesite_scheduler_plane`: init, mode register, refresh, ZQ, page policy, the bank-group adapter and the common core](ch05_scheduler/01_scheduler_plane.md)
+- [`andesite_scheduler_plane`: init, mode register, refresh, ZQ, page policy and the common core with its bank-group stand-in](ch05_scheduler/01_scheduler_plane.md)
 
 ### Chapter 6: Training and DFI
 

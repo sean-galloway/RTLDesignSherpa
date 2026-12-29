@@ -379,6 +379,11 @@ class GabbroCoreTB:
         # the DUAL_ISSUE row lane (gabbro TASK-001): off unless the cell asks
         d.row_phase_i.value = int(k.get("row_phase", 0))
         d.dual_issue_en_i.value = int(k.get("dual_issue", 0))
+        # SCHED_POLICY.fast_rd_release / fast_rearm_span (MC-063): gabbro_core
+        # ports since the fields exist; at their resets (gabbro_sched_cfg.svh
+        # CFG_FAST_RD_RELEASE / CFG_FAST_REARM_SPAN), what the core tied before
+        d.fast_rd_en_i.value = int(k.get("fast_rd_release", 1))
+        d.fast_rearm_span_i.value = int(k.get("fast_rearm_span", 1))
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
         d.t_phy_wrdata_i.value = 0              # data with its enable (the BFM's point)

@@ -11,22 +11,28 @@
 //          training-command slot and DDR4 bank-group L/S timing onto the
 //          common core's generic ports.
 //
-//          REC_STORE selects the storage contract the common core runs on:
-//            0  the per-entry vectors (*_sch_*_i) on the FR-FCFS pick core
-//               (mc_cmd_arb_frfcfs), with the DDR4 bank-group L/S admission.
-//            1  the record store (mc_store_cam, memory-controllers MC-060):
-//               the BANK_PICK core (mc_cmd_arb_bank) on exact head records
-//               with the record lock and the streak cap, as pumice_core
-//               configures mc_scheduler_plane.
-//          BANK_PICK has no bank-group view (mc_scheduler_plane ties its
-//          a_cmd_bg to 0 and leaves the tCCD_L / tRRD_L windows unread on
-//          that core), so with REC_STORE = 1 this wrapper
-//            - derives cmd_bg_o from cmd_bank_o's upper bits (the slice the
-//              FR-FCFS core's pick_group_o is), and
-//            - programs the core's single tCCD / tRRD with the larger of the
-//              plain and the _L value: every column / ACT pair keeps the
-//              same-group spacing. JEDEC-legal for any pair; the shorter
-//              different-group spacing (tCCD_S / tRRD_S) is NOT used.
+//          The common core runs on the record store's contract
+//          (mc_store_cam, memory-controllers MC-060): the BANK_PICK core
+//          (mc_cmd_arb_bank) on exact head records with the record lock and
+//          the streak cap. Every policy parameter of mc_scheduler_plane is
+//          bound from andesite_sched_cfg.svh as .X(CFG_X), and the knob
+//          latch is built (CFG_RUNTIME_POLICY_KNOBS 1) with its inputs tied
+//          to the same settings: andesite has no register map yet, so the
+//          latch reloads the values it reset to (memory-controllers MC-063).
+//          The per-entry branch (REC_STORE = 0, the FR-FCFS core on the
+//          *_sch_*_i vectors) was removed in MC-063; the per-entry ports
+//          remain because the record store drives the valid / pending
+//          vectors and the streak cap reads them.
+//          BANK_PICK has no bank-group view (memory-controllers ISSUE-030,
+//          open). The stand-in for it lives in mc_scheduler_plane since
+//          MC-063 (g_bg_standin, built for BANK_PICK with NUM_BG > 1; it was
+//          in this wrapper before): cmd_bg_o is cmd_bank_o's upper bits (the
+//          slice the FR-FCFS core's pick_group_o is), and the core's single
+//          tCCD / tRRD is the larger of the plain and the _L value, so every
+//          column / ACT pair keeps the same-group spacing. JEDEC-legal for
+//          any pair; the shorter different-group spacing (tCCD_S / tRRD_S)
+//          is NOT used. This wrapper passes t_ccd_i / t_rrd_i straight
+//          through and takes cmd_bg_o from the plane.
 //
 // Documentation:
 //   projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_mas/
@@ -59,7 +65,6 @@ module andesite_scheduler_plane
     parameter int AGE_WIDTH   = 16,
     parameter int CMD_FIFO_DEPTH = 16,
     parameter int CMD_DELAY      = 6,
-    parameter bit REC_STORE      = 1'b0,   // 1 = the record store contract (see the header)
     parameter int N_LU  = NUM_BANKS,
     parameter int RKW   = (NUM_RANKS > 1) ? $clog2(NUM_RANKS) : 1,
     parameter int NUM_CS = NUM_RANKS,
@@ -220,8 +225,7 @@ module andesite_scheduler_plane
     output logic                                rd_issue_valid_o,
     output logic [PTRW-1:0]                     rd_issue_slot_o,
 
-    // ---- REC_STORE = 1: the record store's contract (mc_store_cam). Unread,
-    // and the outputs idle, with REC_STORE = 0 ---------------------------------
+    // ---- the record store's contract (mc_store_cam) ---------------------------
     input  wire logic                                wr_commit_ready_now_i = 1'b0,
     input  wire logic [NUM_ENTRIES-1:0]              wr_sch_old_i = '1,   // the record lock's age gate
     input  wire logic [NUM_ENTRIES-1:0]              rd_sch_old_i = '1,
@@ -317,48 +321,56 @@ module andesite_scheduler_plane
     // it rides the register, not the request. Legal init spacing (tMRD/tMOD >= 3
     // cycles) tolerates the one-cycle request drop.
     //
-    // REC_STORE (the BANK_PICK core): the init command is a combinational
+    // The BANK_PICK core: the init command is a combinational
     // override there -- it fires in the cycle it is presented and the accept
     // IS that fire, so the P1 FSM clocks the ack and drops the request for the
     // next cycle on its own. The request goes in ungated (gating it on the
     // accept would close a combinational loop through the core's fire).
     assign w_init_accept = w_cmd_accept && ((w_cmd_accept_op == OP_MRS) || (w_cmd_accept_op == OP_ZQCL));
     assign w_init_cmd_ack = w_init_accept;
-    generate if (REC_STORE) begin : g_init_req_rec
-        assign init_cmd_valid_gated = init_cmd_valid;
-    end else begin : g_init_req_vec
-        assign init_cmd_valid_gated = init_cmd_valid && !w_init_accept;
-    end endgenerate
+    assign init_cmd_valid_gated = init_cmd_valid;
     assign init_cmd_row = w_init_cmd_addr[ROW_WIDTH-1:0];
 
     // ---- demand (refresh postpone / ZQ placement / page-policy telemetry):
-    // from whichever storage view the core consumes, as mc_scheduler_plane ----
+    // from the head records the core consumes, as mc_scheduler_plane ----
     logic w_demand;
     always_comb begin
-        w_demand = |rd_sch_valid_i || |wr_sch_valid_i;
-        if (REC_STORE) begin
-            w_demand = 1'b0;
-            for (int b = 0; b < NUM_BANKS; b++)
-                if (wr_head_i[b].vld || rd_head_i[b].vld) w_demand = 1'b1;
-        end
+        w_demand = 1'b0;
+        for (int b = 0; b < NUM_BANKS; b++)
+            if (wr_head_i[b].vld || rd_head_i[b].vld) w_demand = 1'b1;
     end
 
-    // ---- DDR4 bank groups on the record contract (see the header) ----------
-    // BANK_PICK enforces one tCCD and one tRRD: give it the same-group (_L)
-    // value when that is the larger, so no pair is closer than JEDEC allows.
-    localparam bit REC_BG = REC_STORE && (NUM_BG > 1);
-    logic [7:0]         w_t_ccd_core, w_t_rrd_core;
-    logic [BGW_EFF-1:0] w_core_cmd_bg;
-    assign w_t_ccd_core = (REC_BG && (t_ccd_l_i > t_ccd_i)) ? t_ccd_l_i : t_ccd_i;
-    assign w_t_rrd_core = (REC_BG && (t_rrd_l_i > t_rrd_i)) ? t_rrd_l_i : t_rrd_i;
-    generate if (REC_BG) begin : g_bg_rec
-        // the bank group is the bank index's upper bits (mc_cmd_arb_frfcfs
-        // pick_group_o takes the same slice of the picked bank)
-        assign cmd_bg_o = cmd_bank_o[BKW-1 -: BGW_EFF];
-        wire _unused_bg = &{1'b0, w_core_cmd_bg};
-    end else begin : g_bg_core
-        assign cmd_bg_o = w_core_cmd_bg;
-    end endgenerate
+    // ---- the knob latch's inputs: andesite has no register map, so the
+    // latch (CFG_RUNTIME_POLICY_KNOBS) is given the settings it reset to
+    // (the same mapping as mc_scheduler_plane's KNOB_RST) ----
+    mc_sched_knobs_t w_knobs;
+    always_comb begin
+        w_knobs                   = '0;
+        w_knobs.close_on_drain    = CFG_CLOSE_ON_DRAIN;
+        w_knobs.prepick_ap_last   = CFG_PREPICK_AP_LAST;
+        w_knobs.ap_next_row_early = CFG_AP_NEXT_ROW_EARLY;
+        w_knobs.ap_guard_same_row = CFG_AP_GUARD_SAME_ROW;
+        w_knobs.pre_early         = CFG_PRE_EARLY;
+        w_knobs.ap_on_conflict    = CFG_AP_ON_CONFLICT;
+        w_knobs.ap_drain_open     = CFG_FR_AP_DRAIN_OPEN;
+        w_knobs.anre_lane         = CFG_FR_ANRE_LANE;
+        w_knobs.ref_early         = CFG_FR_REF_EARLY;
+        w_knobs.pre_hold_hit      = CFG_FR_PRE_HOLD_HIT;
+        w_knobs.rd_prio           = CFG_FR_RD_PRIO;
+        w_knobs.rd_prio_wr_starve = 12'(CFG_FR_WR_STARVE);
+        w_knobs.rd_prio_wr_burst  = 8'(CFG_FR_WR_BURST);
+        w_knobs.rd_prio_idle      = 8'(CFG_FR_DIR_IDLE);
+        w_knobs.ap_drain_armed    = CFG_BANK_AP_DRAIN_ARMED;
+        w_knobs.ap_sibling_hold   = CFG_BANK_AP_SIBLING_HOLD;
+        w_knobs.row_fire_stale    = CFG_BANK_ROW_FIRE_STALE;
+        w_knobs.dir_owns_rows     = CFG_DIR_OWNS_ROWS;
+        w_knobs.dir_hold_idle     = 8'(CFG_DIR_HOLD_IDLE);
+        w_knobs.pp_open_drain_arm = CFG_PP_OPEN_DRAIN_ARM;
+    end
+
+    // ---- DDR4 bank groups on the record contract: the BANK_PICK stand-in
+    // (the same-group spacing for every pair, the bank group from the bank's
+    // upper bits) is mc_scheduler_plane's g_bg_standin (MC-063; see the header)
 
     // ======================================================================
     // Rock-specific children.
@@ -540,40 +552,15 @@ module andesite_scheduler_plane
     // Common scheduler-plane core.
     // ======================================================================
     mc_scheduler_plane #(
-        // REC_STORE: BANK_PICK on the exact head records with the record
-        // lock and the streak cap, the store's CAM lookup consumed, and the
-        // head-record store's BANK_PICK knobs on (as pumice_core): the
-        // adaptive read / write switch on pumice's thresholds, the
-        // read-priority register, the demand veto one stage later and the
-        // drain-close predictor armed in page mode 0 (research-class
-        // convergence, 2026-12-28), and the fast read release. Not taken
-        // from pumice: the row lane (mc_dfi_4p0_plane has none). 0: the
-        // FR-FCFS core on the per-entry vectors.
-        .SCHED_CORE    (REC_STORE ? mc_common_pkg::MC_SCHED_BANK_PICK : mc_common_pkg::MC_SCHED_FRFCFS),
-        .HEAD_EXACT    (REC_STORE),
-        .HAS_STREAK_CAP(REC_STORE),
-        .REC_LOCK      (REC_STORE),
-        .CAM_LOOKUP    (REC_STORE ? (MC_LU_N'(1) << MC_LU_ROW_HIT) : '0),
-        // the pick settings: andesite_sched_cfg.svh (CFG_*), under REC_STORE
-        .CLOSE_ON_DRAIN      (CFG_CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED (REC_STORE && CFG_BANK_AP_DRAIN_ARMED),
-        .BANK_DRAIN_CLOSE_ARMED(REC_STORE && CFG_BANK_DRAIN_CLOSE_ARMED),
-        .BANK_AP_SIBLING_HOLD(REC_STORE && CFG_BANK_AP_SIBLING_HOLD),
-        .BANK_ROW_FIRE_STALE (REC_STORE && CFG_BANK_ROW_FIRE_STALE),
-        .HAS_RD_PRIO         (REC_STORE && CFG_HAS_RD_PRIO),
-        .DIR_OWNS_ROWS       (REC_STORE && CFG_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE       (REC_STORE ? CFG_DIR_HOLD_IDLE : 0),
-        .DIR_ADAPT           (REC_STORE && CFG_DIR_ADAPT),
-        .DEMAND_PIPE         (REC_STORE && CFG_DEMAND_PIPE),
-        .PP_OPEN_DRAIN_ARM   (REC_STORE && CFG_PP_OPEN_DRAIN_ARM),
-        .RESTART_QUIESCE     (CFG_RESTART_QUIESCE),
-        .DUAL_ISSUE          (CFG_DUAL_ISSUE),
-        .FAST_RD_RELEASE     (CFG_FAST_RD_RELEASE),
-        .FAST_REARM_SPAN     (CFG_FAST_REARM_SPAN),
-        .LANE_AGED           (CFG_LANE_AGED),
-        .PRE_COURTESY_AGED   (CFG_PRE_COURTESY_AGED),
-        .BANK_TW             (CFG_BANK_TW),
-        .BANK_EVT_REG        (REC_STORE && CFG_BANK_EVT_REG),
+        // geometry and wiring (bound by the core)
+        // The rock-specific children above own init, the mode registers and
+        // refresh: the common plane takes its pass-through ports for them
+        // (left at the plane's defaults it built its own xDDR2 sequencer,
+        // which waits on a DFI init handshake this wrapper ties off, so
+        // init_done never rose). The page POLICY stays the common plane's
+        // mc_page_policy (CFG_HAS_PAGE_POLICY) -- its drain-close predictor is
+        // what the pick cores gate close-on-drain with; the wrapper's
+        // andesite_page_policy supplies the telemetry counters only.
         .NUM_RANKS   (NUM_RANKS),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HIST_T_RCD  (HIST_T_RCD),
@@ -589,24 +576,84 @@ module andesite_scheduler_plane
         .ROW_WIDTH   (ROW_WIDTH),
         .COL_WIDTH   (COL_WIDTH),
         .AXI_ID_WIDTH(IW),
-        .NUM_ENTRIES (NUM_ENTRIES),
         .AGE_WIDTH   (AGE_WIDTH),
         .CMD_FIFO_DEPTH(CMD_FIFO_DEPTH),
         .CMD_DELAY   (CMD_DELAY),
         .HAS_ZQ      (1'b1),
-        // The rock-specific children above own init, the mode registers and
-        // refresh: the common plane takes its pass-through ports for them
-        // (left at the plane's defaults it built its own xDDR2 sequencer,
-        // which waits on a DFI init handshake this wrapper ties off, so
-        // init_done never rose). The page POLICY stays the common plane's
-        // mc_page_policy -- its drain-close predictor is what the pick cores
-        // gate close-on-drain with; the wrapper's andesite_page_policy
-        // supplies the telemetry counters only.
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .HAS_REFRESH_CTRL  (1'b0),
-        .HAS_PAGE_POLICY   (1'b1),
-        .MAINT_EXTRA_WIDTH(6)
+        .MAINT_EXTRA_WIDTH(6),
+        // BANK_PICK on the exact head records with the record lock and the
+        // streak cap, the store's CAM lookup consumed, and the head-record
+        // store's BANK_PICK knobs on (as pumice_core): the adaptive read /
+        // write switch on pumice's thresholds, the read-priority register,
+        // the demand veto one stage later and the drain-close predictor
+        // armed in page mode 0 (research-class convergence, 2026-12-28), and
+        // the fast read release. Not taken from pumice: the row lane
+        // (CFG_DUAL_ISSUE 0: mc_dfi_4p0_plane has none).
+        // policy: one CFG_* setting per parameter, in the settings file's order
+        // (MC-063; common-ip dv test_mc_sched_cfg_alignment holds the form)
+        // ---- store contract and pick core ----
+        .NUM_ENTRIES            (NUM_ENTRIES),
+        .SCHED_CORE             (CFG_SCHED_CORE),
+        .HEAD_EXACT             (CFG_HEAD_EXACT),
+        .CAM_LOOKUP             (CFG_CAM_LOOKUP),
+        .REC_LOCK               (CFG_REC_LOCK),
+        .GATED_ROW              (CFG_GATED_ROW),
+        // ---- row lane and command release ----
+        .DUAL_ISSUE             (CFG_DUAL_ISSUE),
+        .FAST_RD_RELEASE        (CFG_FAST_RD_RELEASE),
+        .FAST_REARM_SPAN        (CFG_FAST_REARM_SPAN),
+        // ---- pick core, BANK_PICK ----
+        .CLOSE_ON_DRAIN         (CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED    (CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED (CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_AP_SIBLING_HOLD   (CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE    (CFG_BANK_ROW_FIRE_STALE),
+        .LANE_AGED              (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED      (CFG_PRE_COURTESY_AGED),
+        .RESTART_QUIESCE        (CFG_RESTART_QUIESCE),
+        // ---- bus direction, BANK_PICK ----
+        .HAS_RD_PRIO            (CFG_HAS_RD_PRIO),
+        .RD_PRIO_EN             (CFG_RD_PRIO_EN),
+        .WR_STARVE              (CFG_WR_STARVE),
+        .WR_BURST               (CFG_WR_BURST),
+        .DIR_OWNS_ROWS          (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE          (CFG_DIR_HOLD_IDLE),
+        .DIR_ADAPT              (CFG_DIR_ADAPT),
+        // ---- streak cap and record fairness ----
+        .HAS_STREAK_CAP         (CFG_HAS_STREAK_CAP),
+        .STREAK_COL_N           (CFG_STREAK_COL_N),
+        // ---- page policy ----
+        .HAS_PAGE_POLICY        (CFG_HAS_PAGE_POLICY),
+        .PP_TIMEOUT_CLOSE       (CFG_PP_TIMEOUT_CLOSE),
+        .PP_TELEMETRY           (CFG_PP_TELEMETRY),
+        .PP_OPEN_DRAIN_ARM      (CFG_PP_OPEN_DRAIN_ARM),
+        .DEMAND_PIPE            (CFG_DEMAND_PIPE),
+        // ---- timers and statistics ----
+        .BANK_TW                (CFG_BANK_TW),
+        .BANK_EVT_REG           (CFG_BANK_EVT_REG),
+        .HAS_STALL_STATS        (CFG_HAS_STALL_STATS),
+        // ---- run-time knob latch ----
+        .RUNTIME_POLICY_KNOBS   (CFG_RUNTIME_POLICY_KNOBS),
+        // ---- per-entry core only (not built at SCHED_CORE = BANK_PICK) ----
+        .RUNTIME_PICK_MODES     (CFG_RUNTIME_PICK_MODES),
+        .PREPICK_AP_LAST        (CFG_PREPICK_AP_LAST),
+        .AP_NEXT_ROW_EARLY      (CFG_AP_NEXT_ROW_EARLY),
+        .AP_GUARD_SAME_ROW      (CFG_AP_GUARD_SAME_ROW),
+        .PRE_EARLY              (CFG_PRE_EARLY),
+        .AP_ON_CONFLICT         (CFG_AP_ON_CONFLICT),
+        .FR_AP_DRAIN_OPEN       (CFG_FR_AP_DRAIN_OPEN),
+        .FR_ANRE_LANE           (CFG_FR_ANRE_LANE),
+        .FR_REF_EARLY           (CFG_FR_REF_EARLY),
+        .FR_PRE_HOLD_HIT        (CFG_FR_PRE_HOLD_HIT),
+        .FR_FAST_CLASSIFY       (CFG_FR_FAST_CLASSIFY),
+        .FR_RD_PRIO             (CFG_FR_RD_PRIO),
+        .FR_WR_STARVE           (CFG_FR_WR_STARVE),
+        .FR_WR_BURST            (CFG_FR_WR_BURST),
+        .FR_DIR_IDLE            (CFG_FR_DIR_IDLE),
+        .ROW_HIT_HELD           (CFG_ROW_HIT_HELD)
     ) u_core (
         .rd_opening_o       (rd_opening_o),
         // the streak cap's enable keeps mc_scheduler_plane's default (on
@@ -626,7 +673,8 @@ module andesite_scheduler_plane
         .dual_issue_en_i    (CFG_DUAL_ISSUE),         // no DUAL_ISSUE row lane here (pumice TASK-047)
         .fast_rd_en_i       (CFG_FAST_RD_RELEASE),
         .fast_rearm_span_i  (CFG_FAST_REARM_SPAN),
-        .fair_cap_i         (REC_STORE ? 8'(CFG_FAIR_CAP) : 8'd0),
+        .knobs_i            (w_knobs),                // the settings again: no andesite CSR yet
+        .fair_cap_i         (8'(CFG_FAIR_CAP)),
         .sched_order_mode_i (sched_order_mode_i),
         .sched_row_sel_i    (sched_row_sel_i),
         .sched_col_sel_i    (sched_col_sel_i),
@@ -636,10 +684,10 @@ module andesite_scheduler_plane
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
         // BANK_PICK read priority and the adaptive switch: the CFG_* values
         // of andesite_sched_cfg.svh (no andesite CSR for them)
-        .sched_rd_prio_en_i (REC_STORE && CFG_RD_PRIO_EN),
-        .sched_wr_starve_i  (REC_STORE ? 12'(CFG_WR_STARVE) : 12'd0),
-        .sched_wr_burst_i   (REC_STORE ? 8'(CFG_WR_BURST) : 8'd0),
-        .dir_adapt_en_i     (REC_STORE && CFG_DIR_ADAPT),
+        .sched_rd_prio_en_i (CFG_RD_PRIO_EN),
+        .sched_wr_starve_i  (12'(CFG_WR_STARVE)),
+        .sched_wr_burst_i   (8'(CFG_WR_BURST)),
+        .dir_adapt_en_i     (CFG_DIR_ADAPT),
         .dir_wr_hi_i        (6'(CFG_DIR_WR_HI)),
         .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
         .dir_idle_i         (8'(CFG_DIR_IDLE)),
@@ -676,10 +724,10 @@ module andesite_scheduler_plane
         .t_wr_i             (t_wr_i),
         .t_rtp_i            (t_rtp_i),
         .t_faw_i            (t_faw_i),
-        .t_rrd_i            (w_t_rrd_core),
+        .t_rrd_i            (t_rrd_i),
         .t_wtr_i            (t_wtr_i),
         .t_rtw_i            (t_rtw_i),
-        .t_ccd_i            (w_t_ccd_core),
+        .t_ccd_i            (t_ccd_i),
         .t_ccd_l_i          (t_ccd_l_i),
         .t_ccd_s_i          (t_ccd_s_i),
         .t_rrd_l_i          (t_rrd_l_i),
@@ -761,8 +809,7 @@ module andesite_scheduler_plane
         .rd_sch_age_exceed_i(rd_sch_age_exceed_i),
         .rd_sch_qos_i       (rd_sch_qos_i),
         .rd_sch_head_rel_i  (rd_sch_head_rel_i),
-        // per-bank head records: the record store's (REC_STORE); the FR-FCFS
-        // core ignores them
+        // per-bank head records: the record store's
         .wr_head_i          (wr_head_i),
         .wr_head2_i         (wr_head2_i),
         .rd_head_i          (rd_head_i),
@@ -786,7 +833,7 @@ module andesite_scheduler_plane
         .cmd_op_o           (cmd_op_o),
         .cmd_rank_o         (cmd_rank_o),
         .cmd_bank_o         (cmd_bank_o),
-        .cmd_bg_o           (w_core_cmd_bg),
+        .cmd_bg_o           (cmd_bg_o),
         .cmd_row_o          (cmd_row_o),
         .cmd_col_o          (cmd_col_o),
         .cmd_ap_o           (cmd_ap_o),

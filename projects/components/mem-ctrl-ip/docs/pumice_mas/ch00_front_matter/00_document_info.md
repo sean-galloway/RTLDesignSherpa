@@ -30,8 +30,8 @@ LPDDR2 memory controller of the research line. It names every block pumice
 builds, the parameter values pumice gives each block on the board, the
 sub-blocks inside each block, and the registers that drive them.
 
-The book documents git commit `ae51a748f` with the fixes of 2026-12-27
-applied (listed under "The documented tree" below). Every statement is one of
+The book documents git commit `ae51a748f` with the fixes of 2026-12-27 and
+the scheduler convergence of 2026-12-28 applied (listed under "The documented tree" below). Every statement is one of
 three things:
 
 - read from the RTL, and cited as `file:line`;
@@ -53,15 +53,16 @@ the `pumice_core` default, both are given.
 | Controller RTL | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/rtl/` (tops, package, CSR source) |
 | Shared plane RTL | `projects/components/mem-ctrl-ip/common-ip/rtl/` (`macro/` planes, `fub/` blocks, `includes/mc_common_pkg.sv`) |
 | Generated CSR RTL | `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/regs/generated/rtl/` |
-| Documented tree | git commit `ae51a748f` with the fixes of 2026-12-27 applied |
+| Documented tree | git commit `ae51a748f` with the fixes of 2026-12-27 and the scheduler convergence of 2026-12-28 (MC-063) applied |
 | File name | `MAS_ddr2-research-pumice_v<rev>.pdf` (and `.docx`), in `projects/components/mem-ctrl-ip/docs/` |
 
 : Table 2.1: Document summary
 
 ## The documented tree
 
-The documented tree is commit `ae51a748f` with the fixes of 2026-12-27
-applied. Every `file:line` in this book is a line of that tree. The six
+The documented tree is commit `ae51a748f` with the fixes of 2026-12-27 and
+the scheduler convergence of 2026-12-28 applied. Every `file:line` in this
+book is a line of that tree. The six
 fixes, and the chapters that describe each as built:
 
 1. **`CAL_STATUS.cal_busy` is driven.** `mc_training_plane` has an output
@@ -78,8 +79,8 @@ fixes, and the chapters that describe each as built:
    `ddr2_char_top.sv` has no `PUMICE_SCHED_CORE`, `PUMICE_HEAD_REC`,
    `PUMICE_RD_PER_ID`, `PUMICE_BANK_CAM_DEPTH` or `PUMICE_RESEARCH_CFG`
    block; `create_project.tcl` stops with a Tcl error that names the knob
-   when one asks for a value the core rejects. `PUMICE_CAM_LOOKUP` and
-   `PUMICE_HEAD_REC_EXACT` remain (chapter 17).
+   when one asks for a value the core rejects. `PUMICE_CAM_LOOKUP`
+   remains (chapter 17).
 4. **The record CAMs' aging flag is sticky.** `r_age_exceed` in
    `mc_rec_wr_cam` and `mc_rec_rd_cam` stays set while its record lives, so
    the wrap of the `AGE_WIDTH`-bit age difference cannot make an old record
@@ -87,16 +88,16 @@ fixes, and the chapters that describe each as built:
 5. **The tRTW floor is clamped.** The floor in `pumice_top.sv` is a 9-bit
    sum clamped to the range 0 to 255 (chapter 4).
 6. **The board false-path list matches the CSR block.**
-   `ddr2_char_top.xdc` line 308 no longer names `SCHED_TUNING` (a register
+   `ddr2_char_top.xdc` line 313 no longer names `SCHED_TUNING` (a register
    with no storage) and names `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`,
    `SCHED_DIR_STARVE` and `AGG` (chapters 16 and 17).
 
 The tree also carries the single axi4-plane of 2026-12-27 (the Micro
 Architect: one axi4-plane for every controller). `pumice_core` builds
 `mc_axi4_plane` as `u_axi_plane` with `RD_RETURN_RING` 0, the issue-order
-read return FIFO (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-939`,
-`:868`), and the storage-plane `mc_store_cam` as `u_store`
-(`:941-1045`). The plane holds the record intakes, the write padder, the
+read return FIFO (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:773-858`,
+`:787`), and the storage-plane `mc_store_cam` as `u_store`
+(`:860-964`). The plane holds the record intakes, the write padder, the
 read return and the optional aggregation CAM; the store holds the two
 record CAMs and the head-record stages. Between them runs the record
 interface of `mc_rec_pkg`. The former `mc_axi4_rec_plane`, which held both
@@ -105,9 +106,32 @@ no pumice build compiles it. Chapters 6 and 8 describe the two halves as
 pumice builds them; chapters 7 and 9 are the shared chapters on
 the two modules.
 
-Simulation of this tree, from clean: the common-ip block suite, 280 tests
+The tree also carries the scheduler convergence of 2026-12-28
+(memory-controllers MC-063). For pumice it does four things:
+
+- The scheduler plane's 51 policy parameters are bound from the settings
+  file `pumice_sched_cfg.svh`, which now holds 57 settings (29 before; no
+  value changed). The alias localparams in `pumice_core` are gone
+  (chapters 5 and 10).
+- pumice builds the plane's knob latch (`CFG_RUNTIME_POLICY_KNOBS` 1).
+  `pumice_core` has 23 new inputs for the pick knobs and the read priority
+  (chapter 5).
+- The scheduler registers are one shared block
+  (`common-ip/regs/mc_sched_csr.rdl`). pumice's map gains `SCHED_DIR_RP`
+  (0x194), `SCHED_KNOBS` (0x1A0), `SCHED_FR_DIR` (0x1A4) and the field
+  `SCHED_POLICY.dir_mode`; no register moved (chapter 16). A write to any
+  of them takes effect at the next quiet point, 512 idle cycles.
+- pumice has a macro suite beside its top suite (chapter 17).
+
+Simulation of the tree of 2026-12-27, from clean: the common-ip block suite, 280 tests
 passed; the common-ip macro suite, 81 passed, 1 skipped, 6 expected
-failures; the pumice top suite, 310 passed, 4 skipped. No Vivado build,
+failures; the pumice top suite, 310 passed, 4 skipped.
+
+Simulation of the tree with the scheduler convergence, func level, from
+clean, 2026-12-28: the common-ip macro suite, 252 passed, 1 skipped, 6
+expected failures; the pumice macro suite, 82 passed; the pumice top suite,
+311 passed, 4 skipped.
+No Vivado build,
 board run or formal run has been made on this tree: every area, timing and
 board number in this book is from an earlier tree, named where the number is
 given.
@@ -168,11 +192,9 @@ changing: edits replace text in place and do not add rows.
 
 ## How to read a citation
 
-`pumice_core.sv:854-939` means lines 854 to 939 of that file in the
-documented tree (commit `ae51a748f` with the fixes of 2026-12-27 applied;
-for `pumice_core.sv`, `pumice_top.sv` and `pumice_top_geared.sv`, the tree
-of 2026-12-28, which adds the scheduler settings file
-`pumice_sched_cfg.svh` and moves their line numbers). A
+`pumice_core.sv:773-858` means lines 794 to 879 of that file in the
+documented tree (commit `ae51a748f` with the fixes of 2026-12-27 and the
+scheduler convergence of 2026-12-28 applied). A
 file is named by its base name when the name is unique:
 
 - `pumice_core.sv`, `pumice_top.sv`, `pumice_top_geared.sv`:

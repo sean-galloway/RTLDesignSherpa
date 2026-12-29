@@ -135,9 +135,9 @@ Every configuration value is an input port. The groups, in file order:
 | `u_reset_sync_dfi` | `reset_sync`, 3 flops | `:349-359` | `dfi_clk` |
 | `u_axi_plane` | `mc_axi4_plane` | `:468-586` | `aclk` |
 | `u_store` | `mc_store_cam` | `:594-698` | `aclk` |
-| `u_sched_plane` | `andesite_scheduler_plane`, `REC_STORE` 1 (`:725`) | `:710-903` | `aclk` |
-| `u_train_plane` | `andesite_training_plane` | `:908-980` | `aclk`, pins on `dfi_clk` |
-| `u_dfi_plane` | `mc_dfi_4p0_plane` | `:993-1061` | `aclk` and `dfi_clk` |
+| `u_sched_plane` | `andesite_scheduler_plane`; the scheduler policy parameters come from the settings file inside the wrapper; the core passes one of them, `NUM_ENTRIES`, which is the same setting (`CFG_NUM_ENTRIES`) on both sides (`:64`, `:710-726`) | `:710-902` | `aclk` |
+| `u_train_plane` | `andesite_training_plane` | `:907-979` | `aclk`, pins on `dfi_clk` |
+| `u_dfi_plane` | `mc_dfi_4p0_plane` | `:992-1060` | `aclk` and `dfi_clk` |
 
 : Table 4.4: Instances in `andesite_core`
 

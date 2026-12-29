@@ -156,7 +156,6 @@ Only the differences from Table "mc_dfi_2p1_plane ports" of the DFI 2.1 chapter 
 
 | Port | Dir | Width | Clock | Difference |
 |---|---|---|---|---|
-| `row_phase_i` | - | - | - | Absent: the row phase is in the command word |
 | `cal_expect_i`, `cal_data_o`, `cal_valid_o` | - | - | - | Absent |
 | `memtype_i` | in | `memtype_e` | `dfi_clk` | Selects DDR3 or LPDDR3 |
 | `wl_req_cs_n_i`, `wl_wrlvl_cs_n_i` | in | `NUM_CS` | `ctl_clk` | Leveling request and leveling mode, active low |

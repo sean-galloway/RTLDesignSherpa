@@ -79,10 +79,10 @@ module gabbro_top_geared
     parameter int INTAKE_FIFO_DEPTH = 0,
     parameter int AXI_SKID_DEPTH   = 2,
     parameter bit SHARED_ADDR_MAP  = 1'b0,
-    parameter bit HAS_PAGE_POLICY  = 1'b1,
+    parameter bit HAS_PAGE_POLICY  = CFG_HAS_PAGE_POLICY,
     parameter int BANK_CAP_MIXED   = 6,
     parameter bit HAS_AGE          = 1'b1, // store pool age across the bank queues (granite MC-058, ported 2026-12-26); 0 compiles the ages out
-    parameter bit PP_TIMEOUT_CLOSE = 1'b1,
+    parameter bit PP_TIMEOUT_CLOSE = CFG_PP_TIMEOUT_CLOSE,
     parameter int BANK_TW          = CFG_BANK_TW,
     parameter bit BANK_EVT_REG     = CFG_BANK_EVT_REG,
     parameter bit STORE_MERGE_EN   = 1'b0,
@@ -123,8 +123,8 @@ module gabbro_top_geared
     parameter int DFI_CS_BUS_W    = NUM_RANKS * DFI_RATE,
     parameter int CSR_ADDR_W      = 12,
     parameter int PHW             = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 1,
-    // The active DFI gear is the build's DFI_RATE (DFI_PHASE.gear_ratio is a
-    // read-only constant), as on granite.
+    // The active DFI gear is the build's DFI_RATE (DFI_PHASE.gear_ratio is
+    // read-only and driven from this parameter), as on granite.
     parameter int GEAR_RATIO      = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 0
 ) (
     input  logic aclk,
@@ -535,9 +535,10 @@ module gabbro_top_geared
         hwif_in.REF_STATUS.drain_remaining.next        = w_ref_drain_remaining;
         hwif_in.REF_STATUS.pullin_credit.next          = w_ref_pullin_credit;
         hwif_in.REF_STATUS.refi_cnt.next               = w_ref_refi_cnt;
-        hwif_in.REF_STATS_REF.VAL.next                 = w_ref_grants_total;
-        hwif_in.REF_STATS_POSTPONE.VAL.next            = w_ref_postpone_events;
-        hwif_in.REF_STATS_PULLIN.VAL.next              = w_ref_pullin_events;
+        hwif_in.REF_STATS_REF.VAL.next                 = 32'(w_ref_grants_total);
+        hwif_in.REF_STATS_POSTPONE.VAL.next            = 32'(w_ref_postpone_events);
+        hwif_in.REF_STATS_PULLIN.VAL.next              = 32'(w_ref_pullin_events);
+        hwif_in.DFI_PHASE.gear_ratio.next              = 2'(GEAR_RATIO); // build-driven, read-only
         // store combining
         hwif_in.STORE_STATS_MERGE.VAL.next             = w_stat_wr_merge;
         hwif_in.STORE_STATS_RD_MERGE.VAL.next          = w_stat_rd_merge;
@@ -635,11 +636,11 @@ module gabbro_top_geared
     end
 
     // ---- DFI_PHASE.rd_phase / wr_phase -> the core's PHW-bit phase ----
-    // The fields are 2 bits, log2 of the 4 phases the map describes
-    // (DFI_PHASE.gear_ratio reads 2). A build at another DFI_RATE takes the
-    // value CLAMPED to its last phase, never wrapped: the slice this replaced
-    // took a 3-bit field's low bits, so phase 4 ran on phase 0.
-    // DFI_PHASE.row_phase (2 bits, the same rule).
+    // The fields are 3 bits (the layout of the other three maps; converged
+    // 2026-12-28) and the core's ports are PHW bits. A value above
+    // DFI_RATE-1 is not legal; it is CLAMPED to the build's last phase, never
+    // wrapped: a plain slice of the low bits would run phase 4 on phase 0.
+    // DFI_PHASE.row_phase follows the same rule.
     localparam logic [2:0] PHMAX = 3'(DFI_RATE - 1);
     logic [2:0]     w_rd_phase_x, w_wr_phase_x, w_row_phase_x;
     logic [PHW-1:0] w_rd_phase, w_wr_phase, w_row_phase;
@@ -785,6 +786,8 @@ module gabbro_top_geared
         .wr_phase_i                  (w_wr_phase),
         .row_phase_i                 (w_row_phase),
         .dual_issue_en_i             (hwif_out.SCHED_POLICY.dual_issue.value),
+        .fast_rd_en_i                (hwif_out.SCHED_POLICY.fast_rd_release.value),
+        .fast_rearm_span_i           (hwif_out.SCHED_POLICY.fast_rearm_span.value),
         .t_phy_wrlat_i               (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
         .t_phy_wrdata_i              (hwif_out.PHY_TIMING.t_phy_wrdata.value),

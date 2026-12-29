@@ -14,6 +14,14 @@
 //          matches the pumice reference wiring.
 //
 //          - NUM_BG > 1 enables DDR4 bank-group L/S timing and carries cmd_bg_o.
+//            The FR-FCFS core admits on the L/S windows and reports the
+//            picked group. The BANK_PICK core has no bank-group view yet
+//            (memory-controllers ISSUE-030), so for it the plane holds the
+//            STAND-IN (g_bg_standin, moved here from andesite_scheduler_plane
+//            by MC-063): tCCD / tRRD become the larger of the plain and the
+//            same-group (_L) value, and cmd_bg_o is cmd_bank_o's upper bits.
+//            JEDEC-legal for any pair; the shorter different-group spacing
+//            (tCCD_S / tRRD_S) is not used.
 //          - HAS_ZQ == 1 exposes the ZQ calibration request/grant/t_zqcs port.
 //          - HAS_CMD_HISTORY arms the scheduler-side JEDEC sequencing scoreboard.
 //
@@ -125,9 +133,9 @@ module mc_scheduler_plane
     // mc_bank_timers EVT_REG: the per-bank counters load one register after
     // the core's fire strobe (readiness stays exact; mc_bank_timer SET_LAG).
     // On for the pick core, whose fire cone the counters were the widest set
-    // of near-failing endpoints of (granite 100 MHz, 2026-10-28). Granite and
-    // gabbro set it explicitly; pumice and scoria take this default, so every
-    // BANK_PICK build has it on. Off only on the FR-FCFS research core.
+    // of near-failing endpoints of (granite 100 MHz, 2026-10-28). Every
+    // controller binds it from its settings file (CFG_BANK_EVT_REG, 1 in all
+    // six), so every BANK_PICK build has it on. Off only on the FR-FCFS core.
     parameter bit BANK_EVT_REG       = (SCHED_CORE == MC_SCHED_BANK_PICK),
     parameter bit HAS_STALL_STATS    = 1'b1, // 0 = the stall_*_o counters read 0 (mc_cmd_arb_bank)
     parameter bit DIR_OWNS_ROWS      = 1'b0, // mc_cmd_arb_bank: the bus direction may close the other direction's row
@@ -148,6 +156,13 @@ module mc_scheduler_plane
     // Until the first such point the parameters' values apply (the latch's
     // reset). 0 = bit-identical: knobs_i unread, the parameters as before.
     parameter bit RUNTIME_POLICY_KNOBS = 1'b0,
+    // The knob latch's reset of the BANK_PICK read priority (MC-063): enable,
+    // write starvation bound (cycles) and write hold cap (columns), the values
+    // that apply until the first quiescent point takes sched_rd_prio_en_i /
+    // sched_wr_starve_i / sched_wr_burst_i. Read only at RUNTIME_POLICY_KNOBS 1.
+    parameter bit RD_PRIO_EN         = 1'b0,
+    parameter int WR_STARVE          = 512,
+    parameter int WR_BURST           = 128,
     // HAS_STREAK_CAP (memory-controllers MC-037, Micro Architect 2026-12-06):
     // row-hit streak cap with batch fairness by AXI id, for both pick cores.
     // The plane counts consecutive column commands to one (bank, row); when
@@ -1006,6 +1021,15 @@ module mc_scheduler_plane
     // plus optional L/S pair windows (per-(rank,group) ACT, per-group column).
     // ======================================================================
     localparam bit HAS_LS_PAIRS = (NUM_BG > 1);
+    // ---- the BANK_PICK bank-group stand-in (MC-063; ISSUE-030 stays open) ----
+    // BANK_PICK enforces one tCCD and one tRRD and has no bank-group view:
+    // with bank groups built, give the plane the same-group (_L) value when
+    // that is the larger, so no column / ACT pair is closer than JEDEC allows.
+    // NUM_BG 1 or the FR-FCFS core: w_t_ccd / w_t_rrd are t_ccd_i / t_rrd_i.
+    localparam bit BP_BG_STANDIN = (SCHED_CORE == MC_SCHED_BANK_PICK) && (NUM_BG > 1);
+    logic [7:0] w_t_ccd, w_t_rrd;
+    assign w_t_ccd = (BP_BG_STANDIN && (t_ccd_l_i > t_ccd_i)) ? t_ccd_l_i : t_ccd_i;
+    assign w_t_rrd = (BP_BG_STANDIN && (t_rrd_l_i > t_rrd_i)) ? t_rrd_l_i : t_rrd_i;
     logic [BGW_EFF-1:0] w_evt_bg;
     assign w_evt_bg = HAS_LS_PAIRS ? evt_bank[BKW-1 -: BGW_EFF] : '0;
 
@@ -1019,10 +1043,10 @@ module mc_scheduler_plane
         .mc_clk          (aclk),
         .mc_rst_n        (aresetn),
         .t_faw_i         (t_faw_i),
-        .t_rrd_i         (t_rrd_i),
+        .t_rrd_i         (w_t_rrd),
         .t_wtr_global_i  (t_wtr_i),
         .t_rtw_i         (t_rtw_i),
-        .t_ccd_i         (t_ccd_i),
+        .t_ccd_i         (w_t_ccd),
         .t_ccd_l_i       (t_ccd_l_i),
         .t_ccd_s_i       (t_ccd_s_i),
         .t_rrd_l_i       (t_rrd_l_i),
@@ -1074,15 +1098,38 @@ module mc_scheduler_plane
     // ======================================================================
     // RUNTIME_POLICY_KNOBS: the knob latch (scoria TASK-012)
     // ======================================================================
-    // knobs_i is taken only at a quiescent point: nothing valid or pending in
-    // either store direction and no command offered by the core, for
-    // KNOB_QUIET consecutive cycles. Every knob changes what the core may PICK
-    // and how its fire stage HOLDS what it picked; a knob turned off under a
-    // command picked with it on can lose a hold the pick relied on (REF_EARLY's
-    // fire-stage tRFC check, CLOSE_ON_DRAIN's ACT hold behind an AP). With no
-    // demand and no command for KNOB_QUIET cycles nothing is in the pick pipe
-    // and every row-close window an 8-bit timer CSR can program (tWR / tRTP +
-    // tRP_AP, at most 510) has run out. Reset = the parameters' values.
+    // knobs_i and the read-priority inputs are taken only at a quiescent
+    // point. Every knob changes what the core may PICK and how its fire stage
+    // HOLDS what it picked; a knob turned off under a command picked with it
+    // on can lose a hold the pick relied on (REF_EARLY's fire-stage tRFC
+    // check, CLOSE_ON_DRAIN's ACT hold behind an AP).
+    //
+    // The rule (BUG-023). A cycle is busy when either store direction has an
+    // entry valid or pending, or the core offers a command that is not
+    // periodic maintenance, or the row lane fires. KNOB_QUIET consecutive
+    // cycles that are not busy fill the quiet count; any busy cycle restarts
+    // it. With no demand and no such command for KNOB_QUIET cycles nothing
+    // is in the pick pipe and every row-close window an 8-bit timer CSR can
+    // program (tWR / tRTP + tRP_AP, at most 510) has run out.
+    //
+    // Periodic maintenance is a REF, a REFPB or a ZQCS offered by the core.
+    // It neither restarts the quiet count nor stops it: a refresh comes every
+    // tREFI whether or not there is traffic, and when it restarted the count
+    // a refresh interval of KNOB_QUIET cycles or less meant the latch never
+    // took (the register read back the new value and the scheduler ran the
+    // old one). Counting through it is safe because a full count says there
+    // has been no demand, so the refresh is the only thing in the pick pipe,
+    // and the take waits that command out: it is blocked in every cycle the
+    // command is offered and, from the cycle it is accepted, for the
+    // command's own window, counted here as the core counts it, in aclk
+    // cycles from the same input (t_rfc_i behind a REF or a REFPB, the
+    // all-bank value, which is the longer of the two; t_zqcs_i behind a
+    // ZQCS). The core's tRFC / tZQCS counter is therefore zero at the take,
+    // and so is every hold that reads it.
+    //
+    // What is left for a write to be taken: one cycle outside a refresh or
+    // ZQCS window after KNOB_QUIET demand-free cycles, at any refresh
+    // interval. Reset = the parameters' values.
     localparam int KNOB_QUIET = 512;
     generate if (RUNTIME_POLICY_KNOBS) begin : g_knob_latch
         localparam mc_sched_knobs_t KNOB_RST = '{
@@ -1112,20 +1159,31 @@ module mc_scheduler_plane
         logic            r_rp_en;
         logic [11:0]     r_rp_starve;
         logic [7:0]      r_rp_burst;
-        logic            w_busy, w_take;
+        logic [15:0]     r_maint_hold;   // cycles left of the last REF / ZQCS window
+        logic            w_maint, w_busy, w_take;
+        // periodic maintenance offered by the core (accepted or not)
+        assign w_maint = a_cmd_valid && ((a_cmd_op == OP_REF) || (a_cmd_op == OP_REFPB)
+                                         || (a_cmd_op == OP_ZQCS));
         assign w_busy = (|rd_sch_valid_i) || (|rd_sch_pend_i) || (|wr_sch_valid_i)
-                     || (|wr_sch_pend_i) || a_cmd_valid || a2_act || a2_pre;
-        assign w_take = !w_busy && (r_quiet == QW'(KNOB_QUIET));
+                     || (|wr_sch_pend_i) || (a_cmd_valid && !w_maint) || a2_act || a2_pre;
+        assign w_take = !w_busy && !w_maint && (r_quiet == QW'(KNOB_QUIET))
+                     && (r_maint_hold == 16'd0);
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) begin
-                r_quiet     <= '0;
-                r_knobs     <= KNOB_RST;
-                r_rp_en     <= 1'b0;
-                r_rp_starve <= 12'd512;
-                r_rp_burst  <= 8'd128;
+                r_quiet      <= '0;
+                r_maint_hold <= '0;
+                r_knobs      <= KNOB_RST;
+                r_rp_en      <= RD_PRIO_EN;
+                r_rp_starve  <= 12'(WR_STARVE);
+                r_rp_burst   <= 8'(WR_BURST);
             end else begin
                 if (w_busy)                            r_quiet <= '0;
                 else if (r_quiet != QW'(KNOB_QUIET))   r_quiet <= r_quiet + 1'b1;
+                // the accepted command's window, as the core loads its own counter
+                if (w_maint && a_cmd_ready)
+                    r_maint_hold <= (a_cmd_op == OP_ZQCS) ? t_zqcs_i : t_rfc_i;
+                else if (r_maint_hold != 16'd0)
+                    r_maint_hold <= r_maint_hold - 16'd1;
                 if (w_take) begin
                     r_knobs     <= knobs_i;
                     r_rp_en     <= sched_rd_prio_en_i;
@@ -1143,7 +1201,7 @@ module mc_scheduler_plane
         assign w_rd_prio_en = sched_rd_prio_en_i;
         assign w_wr_starve  = sched_wr_starve_i;
         assign w_wr_burst   = sched_wr_burst_i;
-        wire _unused_knobs = &{1'b0, knobs_i};
+        wire _unused_knobs = &{1'b0, knobs_i, RD_PRIO_EN, 12'(WR_STARVE), 8'(WR_BURST)};
     end endgenerate
 
     // ======================================================================
@@ -1620,7 +1678,7 @@ module mc_scheduler_plane
             .trrd_ok_i          (w_trrd_ok),
             .twtr_ok_i          (w_twtr_ok),
             .trtw_ok_i          (w_trtw_ok),
-            .t_ccd_i            (t_ccd_i),
+            .t_ccd_i            (w_t_ccd),
             .t_rcd_i            (t_rcd_i),
             .t_rp_i             (t_rp_i),
             .t_wr_i             (t_wr_i),
@@ -1767,7 +1825,7 @@ module mc_scheduler_plane
         .tccd_l_ok_i        (w_tccd_l_ok),
         .trrd_l_ok_i        (w_trrd_l_ok),
         .pick_group_o       (a_cmd_bg),
-        .t_ccd_i            (t_ccd_i),
+        .t_ccd_i            (w_t_ccd),
         .wr_sch_valid_i     (c_wr_sch_valid),
         .wr_sch_bank_i      (wr_sch_bank_i),
         .wr_sch_row_i       (wr_sch_row_i),
@@ -1935,15 +1993,25 @@ module mc_scheduler_plane
         .t_rfc_i        (t_rfc_i),
         .t_rcd_i        (t_rcd_i),   .t_rp_i     (t_rp_i),     .t_ras_i   (t_ras_i),
         .t_rc_i         (t_rc_i),    .t_wr_i     (t_wr_i),     .t_rtp_i   (t_rtp_i),
-        .t_faw_i        (t_faw_i),   .t_rrd_i    (t_rrd_i),    .t_wtr_i   (t_wtr_i),
-        .t_rtw_i        (t_rtw_i),   .t_ccd_i    (t_ccd_i),    .t_ccd_l_i (t_ccd_l_i),
+        .t_faw_i        (t_faw_i),   .t_rrd_i    (w_t_rrd),    .t_wtr_i   (t_wtr_i),
+        .t_rtw_i        (t_rtw_i),   .t_ccd_i    (w_t_ccd),    .t_ccd_l_i (t_ccd_l_i),
         .t_ccd_s_i      (t_ccd_s_i), .t_rrd_l_i  (t_rrd_l_i),  .t_rrd_s_i (t_rrd_s_i),
         .t_rp_ap_rd_i   (t_rp_ap_rd_i), .t_rp_ap_wr_i(t_rp_ap_wr_i),
         .t_rfc_pb_i     (ref_trfc_pb_i),
         .t_zqcs_i       (t_zqcs_i)
     );
 
-    assign {cmd_ap_o, cmd_col_o, cmd_row_o, cmd_bg_o, cmd_bank_o, cmd_rank_o, w_maint_extra_out, w_rd_op} = w_cmd_rd_data[CMD_W1-1:0];
+    logic [BGW_EFF-1:0] w_cmd_bg;   // the bank group carried in the command word
+    assign {cmd_ap_o, cmd_col_o, cmd_row_o, w_cmd_bg, cmd_bank_o, cmd_rank_o, w_maint_extra_out, w_rd_op} = w_cmd_rd_data[CMD_W1-1:0];
+    generate if (BP_BG_STANDIN) begin : g_bg_standin
+        // BANK_PICK carries 0 in the word (a_cmd_bg): the bank group is the
+        // bank index's upper bits (mc_cmd_arb_frfcfs pick_group_o takes the
+        // same slice of the picked bank)
+        assign cmd_bg_o = cmd_bank_o[BKW-1 -: BGW_EFF];
+        wire _unused_bg = &{1'b0, w_cmd_bg};
+    end else begin : g_bg_word
+        assign cmd_bg_o = w_cmd_bg;
+    end endgenerate
     assign cmd_op_o    = w_rd_op;
 
     assign bank_row_active_o = w_bank_row_active;

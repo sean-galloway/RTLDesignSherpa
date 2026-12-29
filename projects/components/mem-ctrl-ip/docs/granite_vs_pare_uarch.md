@@ -1049,7 +1049,7 @@ The SRAM macros in the primary column:
 
 **Frontend notes.** Three constructs needed handling before yosys-slang
 would elaborate. The repo RTL is unchanged; the run used scratch copies.
-- `pumice_top.sv:331` reads `w_memtype` before its declaration at line 359.
+- `pumice_top.sv:330` reads `w_memtype` before its declaration at line 359.
   Run with `--allow-use-before-declare`; Verilator and Vivado accept it.
 - `mc_cmd_arb_bank.sv:826`, the `g_no_zq` branch: an `ALWAYS_FF_RST`
   with a reset arm and no else arm. yosys-slang requires the if / else
@@ -1133,13 +1133,13 @@ designs, and it gives the same area in both, within 0.5 %.
 
 1. **The DFI read FIFO is a quarter of pumice.**
    - pumice sizes the read CDC FIFO as `RD_RET_DEPTH x BURST_WORDS`, which
-     is 128 entries here (`pumice_core.sv:1354`). That one FIFO is
+     is 128 entries here (`pumice_core.sv:1324`). That one FIFO is
      12,191 um^2, 24.8 % of the design, and 16,788 flops.
    - pumice's write-data FIFO is fixed at 32 entries and its command FIFO
      at `DFI_CMD_FIFO_DEPTH` 32. They add 4,607 um^2 between them.
    - granite applies the same depths only when the crossing is present.
      With `DFI_CDC_EN` 0, `DFI_WD_FIFO_EFF` and `DFI_CMD_FIFO_EFF` take
-     the depth as given (`granite_core.sv:1006-1017`). The 2026-11-06
+     the depth as given (`granite_core.sv:1044-1055`). The 2026-11-06
      measurement found 16 cycle-identical to 32 on the same clock.
    - pumice has no such rule, so its same-clock build pays the full
      crossing depth. Of the 15,627 um^2 between the two designs, 14,584 is

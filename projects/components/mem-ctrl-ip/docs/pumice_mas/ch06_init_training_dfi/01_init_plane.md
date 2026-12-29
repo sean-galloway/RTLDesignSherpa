@@ -84,8 +84,8 @@ Short path names used in this chapter:
 - DH = `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/rtl/ddr2_char_harness.sv`
 - DM = `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/rtl/ddr2_char_macro.sv`
 
-The board builds `pumice_top_geared` (DM:545), which instantiates `pumice_top`
-(PG:398), which instantiates `pumice_core` (PT:437). The CSR block and its
+The board builds `pumice_top_geared` (DM:544), which instantiates `pumice_top`
+(PG:397), which instantiates `pumice_core` (PT:436). The CSR block and its
 wiring to the core are in `pumice_top`.
 
 ## Purpose in pumice
@@ -97,35 +97,35 @@ mode-register sets, refreshes), not just shadow writes (IS:22-29).
 
 pumice builds the scheduler plane in external-init mode: the scheduler's own
 init sequencer and mode register are not built (`HAS_INIT_SEQUENCER` 0 and
-`HAS_MODE_REGISTER` 0, PC:1142-1143). The init plane is therefore the only
+`HAS_MODE_REGISTER` 0, PC:1088-1089). The init plane is therefore the only
 source of init commands and of `init_done`. `init_done_o` from the plane is
-the core's `init_done_o` (PC:1118), and the scheduler, the training plane and
-the Ocelus plane all take it from there (PC:1256, PC:1401, PC:1632).
+the core's `init_done_o` (PC:1037), and the scheduler, the training plane and
+the Ocelus plane all take it from there (PC:1226, PC:1371, PC:1602).
 
 The plane runs entirely in the controller clock: `mc_clk` is the core's `aclk`
-(PC:1093-1094).
+(PC:1012-1013).
 
 ## Instance and parameters
 
-The instance is `pumice_core.u_init_plane` (PC:1087-1123). The module file is
+The instance is `pumice_core.u_init_plane` (PC:1006-1042). The module file is
 IP.
 
 | Parameter | Value in pumice | Board value | Core default | Source |
 |---|---|---|---|---|
-| `NUM_RANKS` | `NUM_RANKS` | 1 | 1 | PC:1088, PC:50; DM:100, DM:567 |
-| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | PC:1089, PC:51; DM:101, DM:568 |
-| `ROW_WIDTH` | `ROW_WIDTH` | 13 | 14 | PC:1090, PC:52; DT:37, DT:361, DH:764, DM:569, PG:431, PT:442 |
-| `RESTART_QUIESCE` | `RESTART_QUIESCE` | 0 | 0 | PC:1091, PC:314; PT:59, PT:466; PG:79, PG:407; not passed at DM:545-583 |
+| `NUM_RANKS` | `NUM_RANKS` | 1 | 1 | PC:1007, PC:50; DM:99, DM:565 |
+| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | PC:1008, PC:51; DM:100, DM:566 |
+| `ROW_WIDTH` | `ROW_WIDTH` | 13 | 14 | PC:1009, PC:52; DT:37, DT:361, DH:762, DM:567, PG:429, PT:441 |
+| `RESTART_QUIESCE` | `RESTART_QUIESCE` | 0 | 0 | PC:1010, PC:209; PT:58, PT:464; PG:78, PG:405; not passed at DM:544-581 |
 | `BKW` | derived, `$clog2(NUM_BANKS)` | 3 | 3 | IP:42 |
 
 : Table 11.1: Parameters of `u_init_plane`
 
 pumice passes `RESTART_QUIESCE` to the plane and connects the two quiesce
 ports, `quiesce_done_i` to the core's `w_quiesce_done` and
-`restart_quiesce_en_i` to `CTRL.restart_quiesce_en` (PC:1109-1110, PT:580).
+`restart_quiesce_en_i` to `CTRL.restart_quiesce_en` (PC:1028-1029, PT:578).
 granite does neither. The value, though, is 0 in every build that ships: the
 core, `pumice_top` and `pumice_top_geared` all default it to 0, and the board
-macro does not pass it (DM:545-583). The one build that sets it to 1 is the
+macro does not pass it (DM:544-581). The one build that sets it to 1 is the
 DV test
 `research-ip/pumice-ddr2-lpddr2/dv/tests/top/test_pumice_restart_quiesce.py`
 (line 185).
@@ -133,15 +133,15 @@ DV test
 With `RESTART_QUIESCE` 0 a restart goes straight back to the start of the
 sequence; it does not first wait for the banks to close (IS:63-72,
 IS:257-263). The sequencer does not read either quiesce port (IS:231,
-IS:448), and the core ties `w_quiesce_done` to 1 (PC:1081-1085).
+IS:448), and the core ties `w_quiesce_done` to 1 (PC:1000-1004).
 
 ## Hierarchy
 
 | Instance path | Module | File | Built in pumice |
 |---|---|---|---|
-| `u_init_plane` | `mc_init_plane` | IP | Yes, always (PC:1087) |
+| `u_init_plane` | `mc_init_plane` | IP | Yes, always (PC:1006) |
 | `u_init_plane.u_init` | `mc_xddr2_init_sequencer` | IS | Yes, always (IP:98-135) |
-| `u_init_plane.u_mode_reg` | `mc_xddr2_mode_register` | MR | Yes, but its outputs are unconnected at the top, so nothing reads it (IP:137-158; PT:593-595) |
+| `u_init_plane.u_mode_reg` | `mc_xddr2_mode_register` | MR | Yes, but its outputs are unconnected at the top, so nothing reads it (IP:137-158; PT:617-619) |
 
 : Table 11.2: Every instance in pumice's init plane
 
@@ -234,7 +234,7 @@ This is the FSM that walks the DDR2 or LPDDR2 sequence. Each command state
 lasts one cycle and drives a one-cycle `init_cmd_valid_o` pulse. The FSM then
 waits in `S_WAIT` for the CSR-programmed delay (IS:242-296). The memory type is
 read live from `memtype_i`, so one build carries both chains; `pumice_top`
-decodes it from `PHY_TIMING.memtype` (PT:374-375, PT:491). The sequencer gets
+decodes it from `PHY_TIMING.memtype` (PT:373-374, PT:489). The sequencer gets
 `ROW_WIDTH`, `NUM_BANKS` and `RESTART_QUIESCE` from the plane (IP:98-102).
 Its ZQCL request port is tied off: the ZQCL request output is open and the
 grant is tied 0 (IP:130-131).
@@ -262,40 +262,40 @@ registered, and `bl_o` resets to 4 (MR:166-182). Its hot-update request
 channel `mr_req_o` is tied to 0 inside the module (MR:187-199) and left open
 by the plane (IP:147-151). `mr_rank_i` is tied to 0 (IP:146).
 
-In pumice the `cl_o`, `cwl_o` and `bl_o` outputs leave the core (PC:1120-1122,
-PC:501) and are left unconnected by `pumice_top` (PT:593-595). Nothing in
+In pumice the `cl_o`, `cwl_o` and `bl_o` outputs leave the core (PC:1039-1041,
+PC:425) and are left unconnected by `pumice_top` (PT:617-619). Nothing in
 pumice reads the decode. The burst length the DFI plane uses comes from the
-CSR `DFI_PHASE.bl` (PT:592) instead.
+CSR `DFI_PHASE.bl` (PT:616) instead.
 
 ## The quiesce condition in `pumice_core`
 
 This section is about logic outside the plane: the generate block
-`pumice_core.g_rq` (PC:1059-1085), which forms the plane's `quiesce_done_i`. It
+`pumice_core.g_rq` (PC:978-1004), which forms the plane's `quiesce_done_i`. It
 is the dashed box at the top right of Figure 11.1 and has no figure of its own
 because no shipped build contains it.
 
 With `RESTART_QUIESCE` 1 the core builds two in-flight counters and one
-sampled enable (PC:1061-1078):
+sampled enable (PC:980-997):
 
 - `r_rd_infl` counts reads issued to the DRAM and not yet returned: up on
   `w_rd_issue_v && w_rd_issue_rdy`, down on the last word of a read return
-  (PC:1071-1072);
+  (PC:990-991);
 - `r_wr_infl` counts writes committed and not yet handed to the DFI plane: up
   on `w_wr_commit_v && w_wr_commit_rdy`, down on the last write-data word
-  (PC:1073-1074);
+  (PC:992-993);
 - `r_rq_en` samples `restart_quiesce_en_i` on the rising edge of
-  `init_restart_i` (PC:1075-1076) and is the scheduler plane's
-  `restart_quiesce_en_i` (PC:1194).
+  `init_restart_i` (PC:994-995) and is the scheduler plane's
+  `restart_quiesce_en_i` (PC:1164).
 
 `w_quiesce_done` is high when no bank of rank 0 is open in the timers' image
-and both counters are 0 (PC:1079-1080). Each counter is `INFLW` bits,
-`$clog2(max(RD_RET_DEPTH, CAM_N) + 1) + 1` (PC:1059).
+and both counters are 0 (PC:998-999). Each counter is `INFLW` bits,
+`$clog2(max(RD_RET_DEPTH, CAM_N) + 1) + 1` (PC:978).
 
 With `RESTART_QUIESCE` 0, which is every shipped build, the branch `g_no_rq`
 ties `w_quiesce_done` to 1 and `r_rq_en` to 0 and names the CSR input unused
-(PC:1081-1085). The scheduler plane takes the same parameter (PC:1182) and
+(PC:1000-1004). The scheduler plane takes the same parameter (PC:1111) and
 refuses to elaborate with it unless it is in external-init mode with one rank
-(SP:513-516).
+(SP:528-531).
 
 ## The DDR2 sequence as pumice runs it
 
@@ -325,8 +325,8 @@ branches on the memory type: DDR2 goes to `S_PREA1`, LPDDR2 to `S_L_RESET`
 The mode-register values are the CSR values, truncated to `ROW_WIDTH` when
 they go on the row field (IS:331, IS:340). With the RDL reset values the
 sequence loads `MR0` = `0x0433` (BL8, CL3, tWR3; the DLL-reset load is
-`0x0533`) and `MR1`, `MR2` and `MR3` = 0 (RDL:335, RDL:344, RDL:353,
-RDL:362). The shipped board build is a BL4 build (`DRAM_BL` 4, DT:257-261),
+`0x0533`) and `MR1`, `MR2` and `MR3` = 0 (RDL:321, RDL:330, RDL:339,
+RDL:348). The shipped board build is a BL4 build (`DRAM_BL` 4, DT:257-261),
 and the board top's comment says the host programs `MR0` to `0x0432` to match
 (DT:251-252); the reset value is not what the board runs.
 
@@ -358,7 +358,7 @@ the MR address and data in the row field packed as `{MA[5:0], OP[7:0]}`
 The LPDDR2 chain reuses the DDR2 wait CSRs: `t_init_wait` stands for tINIT4,
 `t_dll_wait` for tZQINIT and `t_mrd_wait` for tMRW (IS:287-289). The OP
 resets are `0x23` (BL8, nWR3), `0x01` (RL3, WL1) and `0x02` (40 ohm drive)
-(RDL:1212, RDL:1220, RDL:1228).
+(RDL:1092, RDL:1100, RDL:1108).
 
 The MA field needs row bit 13. On a `ROW_WIDTH` 13 build, which the Nexys A7
 board build is (DT:37), `ROW_WIDTH'(...)` drops MA bit 5 (IS:176), so
@@ -387,10 +387,10 @@ decoded outputs go nowhere (the mode-register shadow section above).
 ## The DFI init handshake
 
 `dfi_init_start_o` of the sequencer (IP:121) leaves the plane as
-`w_init_start` (PC:1111) and enters the DFI plane as `init_start_i`
-(PC:1483). The DFI plane's CDC turns it into `dfi_init_start_o` on the PHY
+`w_init_start` (PC:1030) and enters the DFI plane as `init_start_i`
+(PC:1453). The DFI plane's CDC turns it into `dfi_init_start_o` on the PHY
 side, and returns `dfi_init_complete_i` as `init_complete_o` to the init
-plane (PC:1484, PC:1112).
+plane (PC:1454, PC:1031).
 
 Both directions are sticky in the CDC. In the same-clock form
 (`DFI_CDC_EN` 0), which the board builds, the start and complete levels are
@@ -403,8 +403,8 @@ IS:266-271).
 ## `init_restart`: re-running the sequence
 
 `CTRL.init_force_restart` drives the core's `init_restart_i` directly
-(PT:579). The sequencer reacts to a rising edge only (IS:233-239), and the RDL
-field is a read-write level that holds whatever was written (RDL:39-42).
+(PT:577). The sequencer reacts to a rising edge only (IS:233-239), and the RDL
+field is a read-write level that holds whatever was written (RDL:41-44).
 Software must therefore write 1 and then 0 for each restart; a second write of
 1 with no 0 in between does nothing. The board host does this pair
 (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/host/pumice_device.py:455-456`).
@@ -421,7 +421,7 @@ issuing demand commands: demand may fire only while `init_done_i` is high
 command FIFO when the restart lands still goes out, and a bank that was open
 stays open while the init chain re-runs. The contract is therefore that
 software restarts only an idle controller with every row closed; the RDL says
-so for `restart_quiesce_en` = 0 (RDL:78-79), and the host's restart routine
+so for `restart_quiesce_en` = 0 (RDL:80-81), and the host's restart routine
 states the same rule and how to reach that state (after the last response,
 wait two refresh intervals;
 `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/host/pumice_device.py:450-454`,
@@ -438,24 +438,24 @@ IS:251-256, IS:298). Meanwhile the pick core, with `init_done_i` low, issues
 a PRE to each open bank as an override (AB:1770-1777). When every bank is
 closed and nothing is in flight the FSM goes to `S_RESET` and the chain
 re-runs. Queued transactions are kept and complete after the re-init
-(RDL:70-79).
+(RDL:72-81).
 
 ## `init_done` and the command-bus hand-off
 
 pumice's scheduler plane is built with `HAS_INIT_SEQUENCER` 0 and
-`HAS_MODE_REGISTER` 0 (PC:1142-1143). In that mode the scheduler plane's own
-`dfi_init_start_o` is 0 (SP:761-774); pumice leaves it open, ties its
+`HAS_MODE_REGISTER` 0 (PC:1088-1089). In that mode the scheduler plane's own
+`dfi_init_start_o` is 0 (SP:776-789); pumice leaves it open, ties its
 `dfi_init_complete_i` to 0 and leaves its `init_done_o`, `cl_o`, `cwl_o` and
-`bl_o` open (PC:1249-1254). The init plane's commands enter through the
+`bl_o` open (PC:1219-1224). The init plane's commands enter through the
 scheduler's external port `init_cmd_valid_i`, `init_cmd_op_i`,
-`init_cmd_bank_i`, `init_cmd_row_i` (PC:1257-1260), and its `init_done`
-enters as `init_done_i` (PC:1256).
+`init_cmd_bank_i`, `init_cmd_row_i` (PC:1227-1230), and its `init_done`
+enters as `init_done_i` (PC:1226).
 
 Inside the pick core the init command is an override. While `init_done_i` is
 low, an `init_cmd_valid_i` pulse becomes the override command (AB:1764-1769),
 and the fire stage sends an override when `cmd_ready_i` is high and the
 override passes its safety check (AB:2076). pumice builds the pick core with
-the record lock (`REC_LOCK` 1, PC:1179), which registers every other override
+the record lock (`REC_LOCK` 1, PC:1097), which registers every other override
 one cycle ahead of the fire; the init command is the exception and stays
 combinational (AB:1833-1835, AB:1855, AB:1881, AB:1892). Demand is enabled
 only by `init_done_i` (AB:1976). When the sequencer reaches `S_DONE`,
@@ -469,54 +469,54 @@ it is issued only if the fire stage takes it that cycle. See open question 1.
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Clock, reset | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn` | core | PC:1093-1094 |
-| Memory type | `memtype_i` | top, from `PHY_TIMING.memtype` | PC:1095, PT:374-375, PT:491 |
-| Waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | top CSRs | PC:1096-1100, PT:567-571 |
-| MR values | `mr0_i` to `mr3_i`, `lp_mr1_op_i` to `lp_mr3_op_i` | top CSRs | PC:1101-1107, PT:572-578 |
-| Restart | `init_restart_i` | top, `CTRL.init_force_restart` | PC:1108, PT:579 |
-| Quiesce | `quiesce_done_i` <- `w_quiesce_done`; `restart_quiesce_en_i` | core `g_rq` / `g_no_rq`; top, `CTRL.restart_quiesce_en` | PC:1109-1110, PC:1079-1083, PT:580 |
-| PHY init | `dfi_init_start_o` -> `w_init_start`; `dfi_init_complete_i` <- `w_init_complete` | DFI plane | PC:1111-1112, PC:1483-1484 |
-| Init commands | `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | scheduler plane external init port | PC:1113-1116, PC:1257-1260 |
-| Status | `init_busy_o` (open), `init_done_o`, `init_state_o` -> `w_ev_init_state` | core output; Ocelus plane | PC:1117-1119, PC:1632-1633 |
-| MR decode | `cl_o`, `cwl_o`, `bl_o` | core outputs, open at the top | PC:1120-1122, PT:593-595 |
+| Clock, reset | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn` | core | PC:1012-1013 |
+| Memory type | `memtype_i` | top, from `PHY_TIMING.memtype` | PC:1014, PT:373-374, PT:489 |
+| Waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i` | top CSRs | PC:1015-1019, PT:565-569 |
+| MR values | `mr0_i` to `mr3_i`, `lp_mr1_op_i` to `lp_mr3_op_i` | top CSRs | PC:1020-1026, PT:570-576 |
+| Restart | `init_restart_i` | top, `CTRL.init_force_restart` | PC:1027, PT:577 |
+| Quiesce | `quiesce_done_i` <- `w_quiesce_done`; `restart_quiesce_en_i` | core `g_rq` / `g_no_rq`; top, `CTRL.restart_quiesce_en` | PC:1028-1029, PC:998-1002, PT:578 |
+| PHY init | `dfi_init_start_o` -> `w_init_start`; `dfi_init_complete_i` <- `w_init_complete` | DFI plane | PC:1030-1031, PC:1453-1454 |
+| Init commands | `init_cmd_valid_o`, `_op_o`, `_bank_o`, `_row_o` | scheduler plane external init port | PC:1032-1035, PC:1227-1230 |
+| Status | `init_busy_o` (open), `init_done_o`, `init_state_o` -> `w_ev_init_state` | core output; Ocelus plane | PC:1036-1038, PC:1602-1603 |
+| MR decode | `cl_o`, `cwl_o`, `bl_o` | core outputs, open at the top | PC:1039-1041, PT:617-619 |
 
 : Table 11.5: Init plane interfaces
 
 `init_state_o` is the raw FSM enum (IS:196-219). It reaches the Ocelus plane
 as the `INIT_STATE` and `INIT_DONE` debug events when `HAS_MON` is 1
-(PC:1632-1633; chapter 15). It reaches no CSR: `STATUS.init_step_dbg`
+(PC:1602-1603; chapter 15). It reaches no CSR: `STATUS.init_step_dbg`
 is not driven (the next section).
 
 ## CSR fields that drive the plane
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `CTRL` | 0x000 | `init_force_restart` | 1 | 0 | `init_restart_i` (edge) | RDL:39-42, PT:579 |
-| `CTRL` | 0x000 | `restart_quiesce_en` | 8 | 0 | `restart_quiesce_en_i`; inert at `RESTART_QUIESCE` 0 | RDL:69-81, PT:580 |
-| `STATUS` | 0x004 | `init_done` | 0 | hw | from `init_done_o` | RDL:99-102, PT:342 |
-| `MR0` | 0x020 | `VAL` | 15:0 | `0x0433` | `mr0_i` | RDL:335, PT:572 |
-| `MR1` | 0x024 | `VAL` | 15:0 | 0 | `mr1_i` | RDL:344, PT:573 |
-| `MR2` | 0x028 | `VAL` | 15:0 | 0 | `mr2_i` | RDL:353, PT:574 |
-| `MR3` | 0x02C | `VAL` | 15:0 | 0 | `mr3_i` | RDL:362, PT:575 |
-| `INIT_TIMING0` | 0x058 | `t_init_wait` | 15:0 | 512 | `t_init_wait_i` | RDL:509, PT:567 |
-| `INIT_TIMING0` | 0x058 | `t_dll_wait` | 31:16 | 256 | `t_dll_wait_i` | RDL:510, PT:568 |
-| `INIT_TIMING1` | 0x05C | `t_mrd_wait` | 7:0 | 8 | `t_mrd_wait_i` | RDL:519, PT:569 |
-| `INIT_TIMING1` | 0x05C | `t_rp_wait` | 15:8 | 8 | `t_rp_wait_i` | RDL:520, PT:570 |
-| `INIT_TIMING1` | 0x05C | `t_rfc_wait` | 23:16 | 16 | `t_rfc_wait_i` | RDL:521, PT:571 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:313, PT:374-375 |
-| `LP_MR1_OP` | 0x180 | `VAL` | 7:0 | `0x23` | `lp_mr1_op_i` | RDL:1212, PT:576 |
-| `LP_MR2_OP` | 0x184 | `VAL` | 7:0 | `0x01` | `lp_mr2_op_i` | RDL:1220, PT:577 |
-| `LP_MR3_OP` | 0x188 | `VAL` | 7:0 | `0x02` | `lp_mr3_op_i` | RDL:1228, PT:578 |
+| `CTRL` | 0x000 | `init_force_restart` | 1 | 0 | `init_restart_i` (edge) | RDL:41-44, PT:577 |
+| `CTRL` | 0x000 | `restart_quiesce_en` | 8 | 0 | `restart_quiesce_en_i`; inert at `RESTART_QUIESCE` 0 | RDL:71-83, PT:578 |
+| `STATUS` | 0x004 | `init_done` | 0 | hw | from `init_done_o` | RDL:101-104, PT:341 |
+| `MR0` | 0x020 | `VAL` | 15:0 | `0x0433` | `mr0_i` | RDL:321, PT:570 |
+| `MR1` | 0x024 | `VAL` | 15:0 | 0 | `mr1_i` | RDL:330, PT:571 |
+| `MR2` | 0x028 | `VAL` | 15:0 | 0 | `mr2_i` | RDL:339, PT:572 |
+| `MR3` | 0x02C | `VAL` | 15:0 | 0 | `mr3_i` | RDL:348, PT:573 |
+| `INIT_TIMING0` | 0x058 | `t_init_wait` | 15:0 | 512 | `t_init_wait_i` | RDL:495, PT:565 |
+| `INIT_TIMING0` | 0x058 | `t_dll_wait` | 31:16 | 256 | `t_dll_wait_i` | RDL:496, PT:566 |
+| `INIT_TIMING1` | 0x05C | `t_mrd_wait` | 7:0 | 8 | `t_mrd_wait_i` | RDL:505, PT:567 |
+| `INIT_TIMING1` | 0x05C | `t_rp_wait` | 15:8 | 8 | `t_rp_wait_i` | RDL:506, PT:568 |
+| `INIT_TIMING1` | 0x05C | `t_rfc_wait` | 23:16 | 16 | `t_rfc_wait_i` | RDL:507, PT:569 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` | RDL:299, PT:373-374 |
+| `LP_MR1_OP` | 0x180 | `VAL` | 7:0 | `0x23` | `lp_mr1_op_i` | RDL:1092, PT:574 |
+| `LP_MR2_OP` | 0x184 | `VAL` | 7:0 | `0x01` | `lp_mr2_op_i` | RDL:1100, PT:575 |
+| `LP_MR3_OP` | 0x188 | `VAL` | 7:0 | `0x02` | `lp_mr3_op_i` | RDL:1108, PT:576 |
 
 : Table 11.6: CSR fields of the init plane
 
 Four init-related RDL fields are not wired in `pumice_top`: `CTRL.init_start`
-(RDL:34-37), `CTRL.soft_reset` (RDL:88-91), `STATUS.init_error` (RDL:104-107)
-and `STATUS.init_step_dbg` (RDL:129-132). The top assigns `hwif_in` to all
-zeros and sets only `STATUS.init_done` of these (PT:235, PT:342), so
+(RDL:36-39), `CTRL.soft_reset` (RDL:90-93), `STATUS.init_error` (RDL:106-109)
+and `STATUS.init_step_dbg` (RDL:131-134). The top assigns `hwif_in` to all
+zeros and sets only `STATUS.init_done` of these (PT:234, PT:341), so
 `init_error` and `init_step_dbg` read 0. A write to `init_start` or
 `soft_reset` does nothing; the RDL descriptions of those two fields say so
-(RDL:35, RDL:89). Init always starts at reset.
+(RDL:37, RDL:91). Init always starts at reset.
 
 ## Stale comments and open questions
 
@@ -542,13 +542,13 @@ Stale or contradicting comments (the RTL wins):
   (MR:116-120), as MR:22-23 itself says.
 - IP:26-27 says granite and pumice "instantiate this plane identically". The
   instances differ: pumice passes `RESTART_QUIESCE` and connects the two
-  quiesce ports (PC:1091, PC:1109-1110); granite does neither. The resolved
+  quiesce ports (PC:1010, PC:1028-1029); granite does neither. The resolved
   values are the same in every shipped build.
 - `pumice_core`'s header names its documentation as
   `docs/uarch/PUMICE_DFI_PLANE_UARCH.md` (PC:28); this book is the current
   description.
 - The `CTRL.init_force_restart` description reads "Write 1 to force re-init
-  even mid-sequence" (RDL:40). It does not say that the field is a level and
+  even mid-sequence" (RDL:42). It does not say that the field is a level and
   must be written back to 0 before the next restart (IS:233-239).
 
 Open questions:
@@ -559,7 +559,7 @@ Open questions:
    (IS:242-245, AB:2076). During power-up nothing else competes, so this
    should not happen. On a restart of a controller that is not idle, a full
    release FIFO could make `cmd_ready_i` low. The idle-only restart contract
-   (RDL:78-79) avoids it; nothing in the RTL enforces that contract when
+   (RDL:80-81) avoids it; nothing in the RTL enforces that contract when
    `RESTART_QUIESCE` is 0. Should the shipped builds set `RESTART_QUIESCE` 1,
    or should the sequencer hold a command until it fires?
 2. `CTRL.init_start`, `CTRL.soft_reset`, `STATUS.init_error` and
@@ -567,7 +567,7 @@ Open questions:
    they be wired, or removed from the RDL?
 3. Nothing reads the mode-register shadow. `u_mode_reg` is built
    (IP:137-158), its `cl_o`, `cwl_o` and `bl_o` leave the core
-   (PC:1120-1122) and are open at the top (PT:593-595), and its other outputs
+   (PC:1039-1041) and are open at the top (PT:617-619), and its other outputs
    are open inside the plane. Should the instance be dropped from pumice
    (`HAS_MODE_REGISTER` style parameter on `mc_init_plane`), or should the
    top expose the decode as read-only CSR fields?

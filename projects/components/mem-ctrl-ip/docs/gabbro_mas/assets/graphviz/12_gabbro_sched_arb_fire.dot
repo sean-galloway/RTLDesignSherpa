@@ -2,7 +2,7 @@
 // Parameters assumed: NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, LA 2, HAS_ZQ 1, AP_SIBLING_HOLD 1, CLOSE_ON_DRAIN 1,
 // DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8, HAS_RD_PRIO 1, DUAL_ISSUE 1, RESTART_QUIESCE 1, EXACT_REC 0, CAM_LOOKUP 0,
 // DIR_ADAPT 0, REC_LOCK 0, GATED_ROW 0, LANE_AGED 0, PRE_COURTESY_AGED 0, HAS_STALL_STATS 0
-// (gabbro_core.sv:977-1015 through mc_scheduler_plane.sv:1512-1539); maint_* inputs tied 0.
+// (gabbro_core.sv:977-1015 through mc_scheduler_plane.sv:1546-1573); maint_* inputs tied 0.
 // This .dot is the source. Its layout is kept in step with the granite twin by hand; no generator is kept.
 // Classes (from the RTL, common-ip/rtl/fub/mc_cmd_arb_bank.sv):
 //   winner, records, slot tables, timers, maintenance sources, page policy,

@@ -15,6 +15,7 @@ If this passes while the board hangs, the granite controller stack is
 exonerated and the defect lives above it (char harness or host flow).
 """
 
+import importlib.util
 import os
 import sys
 import random
@@ -109,6 +110,8 @@ async def cocotb_test_granite_top_geared(dut):
             break
     assert st & STATUS_INIT_DONE, f"init never completed (STATUS={st:#x})"
 
+    await _check_fast_release_fields(dut)
+
     # Mirror the char engines: N back-to-back host bursts, write then read.
     # A single BFM burst cannot reproduce the engines' multi-outstanding
     # pipelining (the board wedge needed ~6 bursts in flight).
@@ -169,6 +172,44 @@ async def cocotb_test_granite_top_geared(dut):
             f"round {rnd}: AXI read-back {[hex(x) for x in rd[:n_exp]]} != {[hex(x) for x in exp[:n_exp]]}"
     dut._log.info("PASS: CSR init; AXI write burst -> DFI -> read burst back == written data, x%d",
                   roundtrips)
+
+
+_REGMAP = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "regs",
+                                       "generated", "granite_csr_regmap.py"))
+
+
+def _sched_policy():
+    """SCHED_POLICY from the generated regmap: (address, reset, {field: (lsb, width)})."""
+    spec = importlib.util.spec_from_file_location("granite_csr_regmap", _REGMAP)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    reg = mod.top_block["SCHED_POLICY"]
+    fields = {}
+    for name, node in reg.items():
+        if isinstance(node, dict) and node.get("type") == "field":
+            hi, _, lo = str(node["offset"]).partition(":")
+            fields[name] = (int(lo or hi), int(hi) - int(lo or hi) + 1)
+    return int(str(reg["address"]), 0), int(str(reg["default"]), 0), fields
+
+
+async def _check_fast_release_fields(dut):
+    """SCHED_POLICY.fast_rd_release / fast_rearm_span (MC-063), by name: both
+    reset to 1, a write reads back and reaches granite_core's ports, and the
+    reset word is restored before traffic."""
+    addr, reset, fields = _sched_policy()
+    (rd_lo, _), (sp_lo, _) = fields["fast_rd_release"], fields["fast_rearm_span"]
+    for want in ((1, 1), (0, 1), (1, 0), (0, 0), (1, 1)):
+        word = (reset & ~((1 << rd_lo) | (1 << sp_lo))) | (want[0] << rd_lo) | (want[1] << sp_lo)
+        if want != (1, 1) or await _csr_read(dut, addr) != reset:
+            await _csr_write(dut, addr, word)
+        got = await _csr_read(dut, addr)
+        assert got == word, f"SCHED_POLICY read back {got:#x}, wrote {word:#x}"
+        core = (int(dut.u_core.fast_rd_en_i.value), int(dut.u_core.fast_rearm_span_i.value))
+        assert core == want, \
+            f"granite_core fast_rd_en_i / fast_rearm_span_i = {core}, SCHED_POLICY says {want}"
+    assert await _csr_read(dut, addr) == reset, "SCHED_POLICY not back at its reset before traffic"
+    dut._log.info("SCHED_POLICY fast_rd_release / fast_rearm_span: reset 1 / 1, written and "
+                  "read back, seen at granite_core's ports")
 
 
 async def _csr_write(dut, addr, data):

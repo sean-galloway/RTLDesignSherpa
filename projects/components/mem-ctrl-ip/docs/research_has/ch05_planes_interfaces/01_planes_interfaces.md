@@ -57,7 +57,7 @@ records the difference.
 | Interface | Direction | What crosses it | Where |
 |---|---|---|---|
 | Host AXI4 | Slave | INCR bursts of full width; FIXED and WRAP answer SLVERR | `common-ip/rtl/macro/mc_axi4_plane.sv:38` |
-| Register port | Slave | The PeakRDL register interface of the member's CSR block | `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top_geared.sv:150-161` |
+| Register port | Slave | The PeakRDL register interface of the member's CSR block | `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top_geared.sv:149-160` |
 | DFI | Master | DRAM commands, write data, read data, the init and training handshakes | the member's DFI plane |
 | Monitor (optional) | AXI-Lite master | Monitor packets written to memory | `common-ip/rtl/macro/mc_ocelus_plane.sv:8-12` |
 
@@ -84,10 +84,10 @@ the plane presents the same interface to whichever storage-plane follows
 The research therefore begins one step below the host edge, in the
 storage-plane. pumice builds the plane with the FIFO return and the record
 store `mc_store_cam` under it
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-871`,
-`:941-962`). scoria and andesite build the same pair since 2026-12-27
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:773-790`,
+`:860-881`). scoria and andesite build the same pair since 2026-12-27
 (memory-controllers MC-060;
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706`, `:793`;
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`;
 `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`, `:594`;
 Chapters 9 and 10). The former per-burst plane, which cut host bursts
 into DRAM bursts at the door, is archived
@@ -106,8 +106,8 @@ Two facts about the host edge hold for every member:
   not do. The axi4-plane refuses the narrow pack without the return ring,
   and pumice and scoria refuse the parameter
   (`mc_axi4_plane.sv:197-199`;
-  `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:618-620`;
-  `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:500-501`).
+  `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:542-544`;
+  `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:512-513`).
   scoria supported narrow transfers on the ring until 2026-12-27 and
   lost them with the move (Chapter 9).
 
@@ -131,7 +131,7 @@ shared
 | DDR3, LPDDR3 | 3.1 | `mc_dfi_3p1_plane` | `mc_xddr3_dfi_cmd_formatter` |
 | DDR4, LPDDR4 | 4.0 | `mc_dfi_4p0_plane` | `andesite_dfi_cmd_formatter` |
 
-: Table 7.2: The DFI plane per technology (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1439`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1449`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:993`)
+: Table 7.2: The DFI plane per technology (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1409`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1472`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:992`)
 
 ### The gear ratio
 
@@ -143,7 +143,7 @@ sides. The ratio matters to the research in two ways:
 - it sets how many DRAM bursts fit one DFI word. When a word holds more
   than one burst the core issues several consecutive-column commands per
   word (`N_SUBCMD`,
-  `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:344-354`);
+  `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:239-249`);
 - it decides whether a command word has a spare phase for the row lane
   (Chapter 5).
 
@@ -182,7 +182,7 @@ What the register block of pumice holds, by group:
 | Init | `INIT_TUNING`, `INIT_TIMING0`, `INIT_TIMING1` | The waits of the init sequence |
 | Low power and temperature | `PASR_BANK_MASK_RANK0`, `PASR_SEG_MASK_RANK0`, `TEMP_DERATE_RANK0` | LPDDR2 partial-array self-refresh masks and the temperature derating |
 | Address map | `ADDR_MAP` | `bank_lsb`, the bank hash enable and seed |
-| Scheduling policy | `SCHED_POLICY`, `SCHED_TUNING`, `SCHED_WR_WM`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`, `SCHED_FAIR_CFG` | Order mode, age threshold, row lane enable, fast release, direction thresholds, streak cap |
+| Scheduling policy | `SCHED_POLICY`, `SCHED_TUNING`, `SCHED_WR_WM`, `SCHED_DIR_RP`, `SCHED_KNOBS`, `SCHED_FR_DIR`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`, `SCHED_FAIR_CFG` | Order mode, age threshold, row lane enable, fast release, read priority and its write bounds, the pick knobs, direction thresholds, streak cap. Since memory-controllers MC-063 all but `SCHED_TUNING` are the shared scheduler register block, at the same offsets on pumice and scoria (`docs/shared_mas/ch_sched_registers/01_sched_registers.md`) |
 | Page policy | `PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG` | Page mode and idle timeout |
 | Refresh | `REFRESH_TUNING`, `REF_CTRL`, `REF_TIMING_PB` | Refresh placement, per-bank refresh |
 | Calibration | `CAL_*` | ZQ interval and timing, DQ calibration, captured data |
@@ -206,7 +206,7 @@ and precharge commands, row hits, empties and conflicts per read column,
 AR stall cycles, the read queue occupancy and the read latency sum
 (`common-ip/rtl/fub/mc_perf_counters.sv:8-27`). A member builds them
 behind its own parameter (`PUMICE_PERF_CNT`, default 0,
-`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:197`); when not
+`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:170`); when not
 built the `PERF_*` registers read 0.
 
 **The Ocelus plane** (`mc_ocelus_plane`). Two passive monitors on the host
@@ -216,8 +216,8 @@ AXI-Lite master port. It is observation only: an event it cannot deliver
 is dropped and counted (`common-ip/rtl/macro/mc_ocelus_plane.sv:8-12`,
 `:20-26`). It is built behind `HAS_MON`, default 0
 (`pumice_core.sv:43`). pumice and scoria instantiate it
-(`pumice_core.sv:1591`;
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1585`); andesite
+(`pumice_core.sv:1561`;
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1608`); andesite
 does not.
 
 The board builds in this book have both off (Chapter 8).

@@ -39,9 +39,12 @@ _REGMAP = os.path.join(
 CONST_FIELDS = (
     ("ID", "version"), ("ID", "memtype"), ("ID", "n_phases"),
     ("ID", "module_id"), ("BUILD", "VAL"),
-    ("DFI_PHASE", "gear_ratio"), ("SCHED_WR_WM", "wr_batch_max"),
+    ("SCHED_WR_WM", "wr_batch_max"),
     ("PHY_TIMING", "memtype"),
 )
+# DFI_PHASE.gear_ratio is not in that list since 2026-12-28: it is sw=r, hw=w,
+# driven from the build's GEAR_RATIO (the pumice / granite form), so it has no
+# RDL default to compare; the test checks it against log2(DFI_RATE).
 
 # The TIMINGS_* reset values must BE gabbro_core's T_* defaults: the RDL
 # claims so, and the JEDEC audit is built from the T_* parse.
@@ -275,8 +278,11 @@ class GabbroTopTB(GabbroCoreTB):
             await c.write("DFI_PHASE", rd_phase=int(k.get("rd_phase", 0)),
                           wr_phase=int(k.get("wr_phase", 0)),
                           row_phase=int(k.get("row_phase", 0)))
-        if k.get("dual_issue"):
-            await c.write("SCHED_POLICY", dual_issue=1)
+        # dual_issue resets to 1 (MC-063, granite's reset) and is inert while
+        # the three phases are equal, as they are at reset. A cell that moves
+        # the phases gets the lane only if it asks for it.
+        if "dual_issue" in k or any(x in k for x in ("rd_phase", "wr_phase", "row_phase")):
+            await c.write("SCHED_POLICY", dual_issue=1 if k.get("dual_issue") else 0)
         for i in range(4):
             await c.write(f"MR{i}", VAL=mr[i])
         self.mr = dict(mr)

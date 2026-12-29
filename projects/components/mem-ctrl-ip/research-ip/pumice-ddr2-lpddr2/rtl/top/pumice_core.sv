@@ -91,7 +91,7 @@ module pumice_core
     // snarf, narrow pack) stay on the port list only so existing
     // instantiations elaborate; the guards after the parameter list
     // ($error, "the retired path") reject any value that asks for the old
-    // path, and the rest are unread (the core uses its BP_* localparams).
+    // path, and the rest are unread (the scheduler's policy is pumice_sched_cfg.svh).
     // The per-parameter notes below record what each knob did.
     // ----------------------------------------------------------------------
     // Scheduler pick core (mc_common_pkg MC_SCHED_*). MUST be BANK_PICK (1):
@@ -118,30 +118,15 @@ module pumice_core
     // CAMs (0 = one per entry). 0 = one pooled CAM, the only value built (MC-043).
     parameter int BANK_CAM_DEPTH = 0,
     parameter int BANK_CAM_WR_POOL    = 0,
-    // memory-controllers MC-034: BANK_PICK auto-precharges on the armed
-    // drain close under the runtime page policy, as the FR-FCFS core does.
-    parameter bit BANK_AP_DRAIN_ARMED = 1'b0,
-    // memory-controllers MC-034: BANK_PICK direction ownership (mc_cmd_arb_bank
-    // DIR_OWNS_ROWS / DIR_HOLD_IDLE, granite's 1 / 8): the direction holding
-    // the bus may close the other direction's row and keeps the bus while it
-    // has a queued head for up to N idle cycles. 0 / 0 = off. FR-FCFS ignores both.
-    parameter bit BANK_DIR_OWNS_ROWS = CFG_DIR_OWNS_ROWS,
-    parameter int BANK_DIR_HOLD_IDLE = CFG_DIR_HOLD_IDLE,
-    // memory-controllers MC-034: BANK_PICK withholds a close-page auto-precharge
-    // while a same-row entry is live behind the column (FR-FCFS's !sibling).
-    parameter bit BANK_AP_SIBLING_HOLD = 1'b0,
-    // memory-controllers MC-034: a main-lane row command masks its pair one
-    // more cycle, so the row lane does not load a pair just activated.
-    parameter bit BANK_ROW_FIRE_STALE = 1'b0,
-    // memory-controllers MC-034: BANK_PICK's read-priority direction register
-    // (mc_cmd_arb_bank HAS_RD_PRIO, MC-024): reads run uncapped, a write hold
-    // is capped at BANK_WR_BURST columns (0 = no cap), and the bus leaves the
-    // reads after a write head waits BANK_WR_STARVE cycles (0 = never).
-    // Constants here: pumice has no SCHED_POLICY.dir_mode / SCHED_DIR_RP CSRs
-    // (granite carries both). 0 = the symmetric register, bit-identical.
-    parameter bit BANK_RD_PRIO   = 1'b0,
-    parameter int BANK_WR_STARVE = CFG_WR_STARVE,
-    parameter int BANK_WR_BURST  = CFG_WR_BURST,
+    // (MC-034's BANK_PICK knobs -- the armed-drain auto-precharge, the
+    // sibling hold, the stale row-fire mask, the read-priority direction
+    // register -- are not parameters of the core: the scheduler plane instance
+    // binds them from the settings file, CFG_BANK_AP_DRAIN_ARMED,
+    // CFG_BANK_AP_SIBLING_HOLD, CFG_BANK_ROW_FIRE_STALE and CFG_HAS_RD_PRIO /
+    // CFG_RD_PRIO_EN in pumice_sched_cfg.svh, and the knob ports
+    // bank_*_i / sched_rd_prio_en_i / sched_wr_starve_i / sched_wr_burst_i
+    // carry the run-time values, SCHED_KNOBS / SCHED_POLICY.dir_mode /
+    // SCHED_DIR_RP, since MC-063.)
     // pumice TASK-063 (from scoria TASK-013): the HEAD-RECORD CAM STORE
     // configuration, one switch. 1 builds:
     //   - SCHED_CORE forced to BANK_PICK (the family core);
@@ -153,33 +138,21 @@ module pumice_core
     //   - the CAM lookups CAM_LOOKUP (below) on the store and the pick core;
     //   - the per-bank allocated-entry counts (BANK_CNT), out on
     //     stat_bank_cnt_{wr,rd}_o -> SCHED_BANK_CNT_{WR,RD}0..3 CSRs;
-    //   - MC-034's BANK_PICK knobs (BANK_AP_DRAIN_ARMED, BANK_AP_SIBLING_HOLD,
-    //     BANK_ROW_FIRE_STALE, BANK_RD_PRIO) on: the configuration that took
-    //     BANK_PICK level with FR-FCFS on pumice (MC-034's "rf").
+    //   - MC-034's BANK_PICK knobs on (the settings file's CFG_BANK_* and
+    //     CFG_HAS_RD_PRIO): the configuration that took BANK_PICK level with
+    //     FR-FCFS on pumice (MC-034's "rf").
     // Since MC-043 it MUST be 1 (elaboration error otherwise): the record
     // store is the pooled exact head-record store, BANK_PICK the only core.
     parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
-    // pumice TASK-063: with HEAD_REC_STORE on the pooled CAM store, 1 = the
-    // EXACT records (the CAM's next-edge events, no lag; scoria TASK-013), 0 =
-    // the lagged records (registered from the CAM flops alone, one cycle
-    // behind; the pick core's pop shadow and lookup shadow cover the lag).
-    // The exact form puts the scheduler's fire -> CAM pop -> record next state
-    // in one cycle: 19 levels, -1.13 ns at 75 MHz on the Nexys A7 (2026-12-06).
-    // UNREAD since MC-043: the record store's head records are always exact
-    // (HR_EXACT), whatever this is set to.
-    parameter bit HEAD_REC_EXACT = 1'b0,
-    // memory-controllers MC-037 row-hit streak cap with AXI-id batch fairness
-    // (mc_scheduler_plane HAS_STREAK_CAP), as scoria builds it. pumice does
-    // not ship it (0 = not built, bit-identical); it is here so the cap can
-    // be exercised on BANK_PICK with the LAGGED head-record store and its
-    // lookup lanes, the one combination no product builds
-    // (memory-controllers BUG-009 follow-up). fair_en_i / fair_cap_i shape it.
-    parameter bit HAS_STREAK_CAP = 1'b0,
+    // (The record store's head records are always the EXACT ones,
+    // CFG_HEAD_EXACT, and the MC-037 row-hit streak cap with AXI-id batch
+    // fairness is always built, CFG_HAS_STREAK_CAP, ruled Q6; neither is a
+    // parameter of the core. fair_en_i / fair_cap_i shape the cap at run time.)
     // pumice TASK-063: the CAM lookups the head-record CAM store builds and
     // BANK_PICK consumes (mc_common_pkg MC_LU_* bit mask; MC_LU_ROW_HIT = the
     // per-bank oldest row hit, FR-FCFS inside the bank). Read only with
     // HEAD_REC_STORE = 1; '0 there = the store without lookups (ablation).
-    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
+    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(CFG_CAM_LOOKUP),
     parameter bit WR_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store) // write combining in the wr CAM: two partial writes to one DRAM burst commit once (pumice TASK-060)
     // FPGA SKU knobs (memory-controllers MC-006, ISSUE-001 rows 3, 9, 12): the
     // snarf read-your-write forward and the narrow-transfer pack are AXI4
@@ -195,7 +168,7 @@ module pumice_core
     // 1 builds them and drives perf_stat_o, the PERF_* CSRs. 0 (default) = no
     // counter logic, perf_stat_o reads 0, the core bit-identical to before.
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // passed to mc_scheduler_plane, where it feeds only the retired FR-FCFS core (SCHED_POLICY order / row / col / access knobs, MC-009 c); inert on BANK_PICK, the only pumice core since MC-043
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES, // passed to mc_scheduler_plane, where it feeds only the retired FR-FCFS core (SCHED_POLICY order / row / col / access knobs, MC-009 c); inert on BANK_PICK, the only pumice core since MC-043
     parameter bit RD_MERGE_EN = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store) // read combining in the rd CAM: two reads of one unissued DRAM burst issue once, the ring returns it twice (pumice TASK-060)
     parameter bit DFI_CDC_EN = 1'b1, // 0 = aclk and dfi_clk are one clock: no DFI crossing, synchronous FIFOs
     // DFI command CDC FIFO depth (mc_dfi_cdc CMD_DEPTH). It sits DOWNSTREAM
@@ -211,97 +184,19 @@ module pumice_core
     parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE, // build the mc_scheduler_plane fast release (commands skip the CMD_DELAY write-data lead while no write is in the line); runtime enable SCHED_POLICY.fast_rd_release (reset ON since 2026-11-07; it was reset OFF 11-04..11-07 as the pumice BUG-033 workaround)
     parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // build the span re-arm of the fast release (memory-controllers BUG-009, mc_cmd_release); runtime select SCHED_POLICY.fast_rearm_span (reset ON = the span rule since 2026-12-09; 0 = the idle-run rule)
     parameter bit CLOSE_ON_DRAIN = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge.
-    // The FR-FCFS-core knobs below (PREPICK_AP_LAST .. ROW_HIT_HELD) are still
-    // passed to mc_scheduler_plane but are read only by the FR-FCFS core,
-    // retired for pumice at MC-043: inert on this build. Notes kept as history.
-    // PREPICK_AP_LAST (memory-controllers MC-031): 0 = the FR-FCFS core decides
-    // close-on-drain at the fire stage alone (w_ap_last && !w_ap_sibling on the
-    // live pool); the pre-pick's age-order hint was the arbiter's worst path at
-    // NUM_ENTRIES 16 (-1.49 ns at 75 MHz) and adds a close only when the page
-    // policy disarms the bank in the two cycles before the fire.
-    parameter bit PREPICK_AP_LAST = 1'b0,
-    // AP_NEXT_ROW_EARLY (memory-controllers MC-032): the FR-FCFS core's read
-    // row turn behind an RDA at the JEDEC floor (tRTP + tRP_AP + tRCD): the
-    // next row's ACT classifies from the RDA as it fires (while no column
-    // waits in the arbiter's snapshot), and the new row's speculative column
-    // skips the AP column guard (the fire stage checks the live row).
-    // col_major read 353 -> 381 MB/s on the proxy at 75 MHz.
-    parameter bit AP_NEXT_ROW_EARLY = 1'b1,
-    // AP_GUARD_SAME_ROW (memory-controllers BUG-007): under an auto-precharge
-    // page mode the FR-FCFS core spaced a row's columns one pick-pipeline
-    // transit apart (4 cycles), guarding against an AP that the fire stage
-    // drops anyway while a same-row entry is live. With it, the guard holds
-    // only against a column on a different row: close_page col_major AxLEN 4
-    // 123 / 136 -> 232 / 286 MB/s on the proxy (floor 240 / 300).
-    parameter bit AP_GUARD_SAME_ROW = 1'b1,
-    // PRE_EARLY (memory-controllers BUG-007 gap 1): the FR-FCFS demand PRE
-    // classifies while its bank's last column is still in the pick pipeline
-    // and holds at the fire stage for tRTP / tWR, instead of waiting for the
-    // column to clear the pipe and walking the three pick stages behind it.
-    parameter bit PRE_EARLY = 1'b1,
-    // AP_ON_CONFLICT (memory-controllers BUG-007 gap 2): an FR-FCFS column
-    // auto-precharges when no same-row entry is live and another row's demand
-    // is queued on its bank, in every page mode (page mode 0 never arms the
-    // drain close, so it paid a demand PRE per row).
-    parameter bit AP_ON_CONFLICT = 1'b1,
-    // FR_AP_DRAIN_OPEN (memory-controllers BUG-007 gap 2): under page mode 0
-    // with the legacy policy OPEN (the board's open_page preset) an FR-FCFS
-    // column would auto-precharge whenever no same-row entry is live, as
-    // BANK_PICK's build close-on-drain does there. Measured and NOT taken:
-    // +22 MB/s on open_page random and +4 / +6 on col_ilv in the char proxy,
-    // but it chops page-hit streams whose window runs dry and breaks the
-    // fixed_open mode switch (eight pumice_core cells; BUG-007).
-    parameter bit FR_AP_DRAIN_OPEN = 1'b0,
-    // FR_RD_PRIO (memory-controllers BUG-007 gap 4): the FR-FCFS core's
-    // read-priority direction register in place of the SCHED_WR_WM watermark
-    // drain: reads own the column bus uncapped, the writes take it after
-    // FR_WR_STARVE cycles of waiting, when the reads run dry or stall
-    // FR_DIR_IDLE cycles, and hold it for at most FR_WR_BURST columns. The
-    // other direction's row commands only prepare banks the owner is not
-    // using. Constants (BANK_PICK's MC-024 values); the watermark CSRs are
-    // inert with it on.
-    parameter bit FR_RD_PRIO   = 1'b1,
-    // FR_REF_EARLY (memory-controllers BUG-007): the FR-FCFS refresh turn on
-    // the floor -- the drain PRE held at the fire stage for tWR instead of
-    // re-guarded behind the last column, the ACT behind the REF classified
-    // while tRFC counts and held for the rest.
-    parameter bit FR_REF_EARLY = 1'b1,
-    // FR_ANRE_LANE (memory-controllers BUG-007 gap 3): with the row lane on,
-    // the read auto-precharge's next-row ACT classifies in the RDA's fire
-    // cycle even beside other banks' pending columns (it rides lane 2), so
-    // bank_interleave col_major AxLEN 4 reads each bank at tRC, not tRC + 1.
-    parameter bit FR_ANRE_LANE = 1'b1,
-    // FR_PRE_HOLD_HIT (memory-controllers ISSUE-012): no FR-FCFS demand PRE
-    // on a bank whose open row still has live demand outside the pick pipe.
-    // A column's auto-precharge is demoted while a same-row entry is live, so
-    // the row stays open for it; without this a younger row-miss's PRE (on
-    // the row lane, beside another bank's column) closed the row under the
-    // waiting entry, which then re-opened it: bank_interleave col_major
-    // AxLEN 16, 568 write-phase PRE + same-row ACT pairs.
-    parameter bit FR_PRE_HOLD_HIT = 1'b1,
-    // PP_OPEN_DRAIN_ARM (memory-controllers MC-035): page mode 0 (the board's
-    // open_page preset) closes a bank on drain where the page policy's
-    // predictor has armed it (short rows followed by another row), as
-    // fixed_open does; streams keep their rows. The predictor's history
-    // restarts on every page-mode change.
-    parameter bit PP_OPEN_DRAIN_ARM = CFG_PP_OPEN_DRAIN_ARM,
-    parameter int FR_WR_STARVE = 512,
-    parameter int FR_WR_BURST  = 128,
-    parameter int FR_DIR_IDLE  = 32,
-    // ROW_HIT_HELD (memory-controllers MC-033 cut 1): the FR-FCFS classify
-    // reads a row-hit bit held per CAM slot (mc_row_hit_track) instead of
-    // comparing every entry's row against its bank's open row. Same pick,
-    // shorter classify cone. The held bit's load path takes the AR / AW
-    // push, which is the slot's row only without write combining, so it is
-    // built only with WR_MERGE_EN = 0 (the FPGA SKU).
-    parameter bit ROW_HIT_HELD = 1'b1,
+    // The per-entry (FR-FCFS) core's knobs (PREPICK_AP_LAST .. ROW_HIT_HELD),
+    // the page policy's OPEN_DRAIN_ARM and the BANK_PICK direction knobs are
+    // not parameters of this core (MC-063): mc_scheduler_plane takes every
+    // policy parameter from pumice_sched_cfg.svh (CFG_*). The FR-FCFS core is
+    // retired for pumice (MC-043), so its knobs are inert on this build;
+    // their mechanisms and measurements are in mc_cmd_arb_frfcfs.
     // DUAL_ISSUE (TASK-047): build the scheduler's row lane -- a demand ACT /
     // PRE in the same DFI word as a column, on DFI_PHASE.row_phase. Runtime
     // enable SCHED_POLICY.dual_issue; the lane runs only on DDR2 with row_phase
     // off both column phases and one column command per DFI word. BUILT BY
     // DEFAULT since 2026-11-27 (TASK-047 closed: board-clean at 75 MHz,
-    // mixed_bl8 +9 / +40 percent, every +19 / +25); the CSR resets OFF, so a
-    // build with the lane and the enable clear is cycle-identical to 0.
+    // mixed_bl8 +9 / +40 percent, every +19 / +25); the CSR resets ON (MC-063) and
+    // the lane stays off until row_phase is programmed off the column phases.
     parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     // RESTART_QUIESCE (memory-controllers MC-041; scoria TASK-012 parity, the
     // Micro Architect 2026-12-06): a runtime init restart (CTRL.init_force_
@@ -485,6 +380,35 @@ module pumice_core
     // under the record store (ruled Q6 / NQ3)
     input  wire logic                  fair_en_i  = 1'b1,
     input  wire logic [7:0]            fair_cap_i = 8'(CFG_FAIR_CAP),
+    // ---- runtime pick-core policy knobs (MC-063, scoria TASK-012's ports;
+    //      SCHED_KNOBS / SCHED_FR_DIR, and the BANK_PICK read priority:
+    //      SCHED_POLICY.dir_mode / SCHED_DIR_RP). Applied by
+    //      mc_scheduler_plane only at a quiescent point (512 cycles with no
+    //      demand and no command). Defaults are the registers' resets, the
+    //      settings, so a bench that leaves them open runs the build values.
+    input  wire logic                  close_on_drain_i       = CLOSE_ON_DRAIN,
+    input  wire logic                  fr_prepick_ap_last_i   = CFG_PREPICK_AP_LAST,
+    input  wire logic                  fr_ap_next_row_early_i = CFG_AP_NEXT_ROW_EARLY,
+    input  wire logic                  fr_ap_guard_same_row_i = CFG_AP_GUARD_SAME_ROW,
+    input  wire logic                  fr_pre_early_i         = CFG_PRE_EARLY,
+    input  wire logic                  fr_ap_on_conflict_i    = CFG_AP_ON_CONFLICT,
+    input  wire logic                  fr_ap_drain_open_i     = CFG_FR_AP_DRAIN_OPEN,
+    input  wire logic                  fr_anre_lane_i         = CFG_FR_ANRE_LANE,
+    input  wire logic                  fr_ref_early_i         = CFG_FR_REF_EARLY,
+    input  wire logic                  fr_pre_hold_hit_i      = CFG_FR_PRE_HOLD_HIT,
+    input  wire logic                  fr_rd_prio_i           = CFG_FR_RD_PRIO,
+    input  wire logic [11:0]           fr_wr_starve_i         = 12'(CFG_FR_WR_STARVE),
+    input  wire logic [7:0]            fr_wr_burst_i          = 8'(CFG_FR_WR_BURST),
+    input  wire logic [7:0]            fr_dir_idle_i          = 8'(CFG_FR_DIR_IDLE),
+    input  wire logic                  pp_open_drain_arm_i    = CFG_PP_OPEN_DRAIN_ARM,
+    input  wire logic                  bank_ap_drain_armed_i  = CFG_BANK_AP_DRAIN_ARMED,
+    input  wire logic                  bank_ap_sibling_hold_i = CFG_BANK_AP_SIBLING_HOLD,
+    input  wire logic                  bank_row_fire_stale_i  = CFG_BANK_ROW_FIRE_STALE,
+    input  wire logic                  bank_dir_owns_rows_i   = CFG_DIR_OWNS_ROWS,
+    input  wire logic [7:0]            bank_dir_hold_idle_i   = 8'(CFG_DIR_HOLD_IDLE),
+    input  wire logic                  sched_rd_prio_en_i     = CFG_RD_PRIO_EN,       // SCHED_POLICY.dir_mode (MC-024)
+    input  wire logic [11:0]           sched_wr_starve_i      = 12'(CFG_WR_STARVE),   // SCHED_DIR_RP.wr_starve
+    input  wire logic [7:0]            sched_wr_burst_i       = 8'(CFG_WR_BURST),     // SCHED_DIR_RP.wr_burst
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     // Active DFI gear = log2(active DFI rate). DFI_RATE is the compile-time MAX
     // that sizes all buses; gear_i selects the active phase count at runtime.
@@ -591,13 +515,13 @@ module pumice_core
     // stay on the port list only so existing instantiations elaborate; a
     // value that asks for the retired path is an elaboration error:
     //   SCHED_CORE        must be BANK_PICK (1)
-    //   HEAD_REC_STORE    must be 1; HEAD_REC_EXACT is unread (always exact)
+    //   HEAD_REC_STORE    must be 1 (its head records are always exact)
     //   BANK_CAM_DEPTH / BANK_CAM_WR_POOL must be 0; HEAD_HIT_FIRST 0
     //   WR_MERGE_EN / RD_MERGE_EN / HAS_SNARF / NARROW_EN must be 0
     //   RD_PER_ID must be 1 (R interleaves ids: the record return is a FIFO in
     //   issue order, ruling 2026-12-10); RD_RET_BYPASS / RD_RET_FALLTHRU 0
     //   (ring options; the return FIFO has neither)
-    //   HAS_STREAK_CAP is unread: the cap is always built (ruled Q6); the
+    //   The streak cap is always built (ruled Q6, CFG_HAS_STREAK_CAP); the
     //   runtime enable / cap are fair_en_i / fair_cap_i (SCHED_FAIR_CFG)
     // ======================================================================
     localparam int CAM_N      = NUM_ENTRIES;
@@ -631,20 +555,15 @@ module pumice_core
     // The effective core and knobs: BANK_PICK on exact records, with the
     // head-record store's MC-034 knobs on (the configuration that took
     // BANK_PICK level with FR-FCFS on pumice, MC-034's "rf").
-    localparam int  SCHED_CORE_EFF = mc_common_pkg::MC_SCHED_BANK_PICK;
-    localparam bit  HR_EXACT   = 1'b1;
+    // The knobs themselves are pumice_sched_cfg.svh's CFG_* values, bound at
+    // u_sched_plane (MC-063). CFG_BANK_DRAIN_CLOSE_ARMED (pumice ISSUE-029): page
+    // mode 0 keeps pumice's open-page build default -- a drained bank closes
+    // only where the page policy's predictor arms it. CFG_DIR_ADAPT: the
+    // ADAPTIVE read / write switch (mc_cmd_arb_bank DIR_ADAPT; thresholds on
+    // the dir_* ports, the SCHED_DIR_ADAPT / SCHED_DIR_STARVE CSRs; pumice
+    // TASK-063).
+    localparam int  SCHED_CORE_EFF = CFG_SCHED_CORE;
     localparam logic [MC_LU_N-1:0] HR_LOOKUP = CAM_LOOKUP;
-    localparam bit  BP_AP_DRAIN_ARMED  = CFG_BANK_AP_DRAIN_ARMED;
-    // pumice ISSUE-029: page mode 0 keeps pumice's open-page build default --
-    // a drained bank closes only where the page policy's predictor arms it
-    localparam bit  BP_DRAIN_CLOSE_ARMED = CFG_BANK_DRAIN_CLOSE_ARMED;
-    localparam bit  BP_AP_SIBLING_HOLD = CFG_BANK_AP_SIBLING_HOLD;
-    localparam bit  BP_ROW_FIRE_STALE  = CFG_BANK_ROW_FIRE_STALE;
-    localparam bit  BP_RD_PRIO         = CFG_HAS_RD_PRIO;
-    // ... and the ADAPTIVE read / write switch (mc_cmd_arb_bank DIR_ADAPT;
-    // thresholds on the dir_* ports, the SCHED_DIR_ADAPT / SCHED_DIR_STARVE
-    // CSRs; pumice TASK-063).
-    localparam bit  BP_DIR_ADAPT       = CFG_DIR_ADAPT;
     localparam int  CNTW = $clog2(CAM_N + 1);
     // a record's column step per DRAM burst, in mapper column units: one CAM
     // burst is BURST_WORDS DFI words (the sub-word regime's N_SUBCMD JEDEC
@@ -1123,63 +1042,113 @@ module pumice_core
     );
 
     // ======================================================================
+    // Runtime pick-core knobs (scoria TASK-012): the ports, packed for
+    // mc_scheduler_plane, which latches them at a quiescent point.
+    // ======================================================================
+    mc_sched_knobs_t w_knobs;
+    always_comb begin
+        w_knobs                   = '0;
+        w_knobs.close_on_drain    = close_on_drain_i;
+        w_knobs.prepick_ap_last   = fr_prepick_ap_last_i;
+        w_knobs.ap_next_row_early = fr_ap_next_row_early_i;
+        w_knobs.ap_guard_same_row = fr_ap_guard_same_row_i;
+        w_knobs.pre_early         = fr_pre_early_i;
+        w_knobs.ap_on_conflict    = fr_ap_on_conflict_i;
+        w_knobs.ap_drain_open     = fr_ap_drain_open_i;
+        w_knobs.anre_lane         = fr_anre_lane_i;
+        w_knobs.ref_early         = fr_ref_early_i;
+        w_knobs.pre_hold_hit      = fr_pre_hold_hit_i;
+        w_knobs.rd_prio           = fr_rd_prio_i;
+        w_knobs.rd_prio_wr_starve = fr_wr_starve_i;
+        w_knobs.rd_prio_wr_burst  = fr_wr_burst_i;
+        w_knobs.rd_prio_idle      = fr_dir_idle_i;
+        w_knobs.ap_drain_armed    = bank_ap_drain_armed_i;
+        w_knobs.ap_sibling_hold   = bank_ap_sibling_hold_i;
+        w_knobs.row_fire_stale    = bank_row_fire_stale_i;
+        w_knobs.dir_owns_rows     = bank_dir_owns_rows_i;
+        w_knobs.dir_hold_idle     = bank_dir_hold_idle_i;
+        w_knobs.pp_open_drain_arm = pp_open_drain_arm_i;
+    end
+
+    // ======================================================================
     // Plane 2: command scheduler (external-init mode; init lives in
     // u_init_plane)
     // ======================================================================
     mc_scheduler_plane #(
+        // geometry and wiring (bound by the core)
         .NUM_RANKS     (NUM_RANKS),
         .NUM_BANKS     (NUM_BANKS),
         .ROW_WIDTH     (ROW_WIDTH),
         .COL_WIDTH     (COL_WIDTH),
         .AXI_ID_WIDTH  (IW),
-        .NUM_ENTRIES   (CAM_N),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .HAS_CMD_HISTORY(CMD_HISTORY_EN != 0),   // DV: build the scheduler-side scoreboard when armed
         .CMD_DELAY     (CMD_DELAY_EFF),
-        // Init is owned by u_init_plane; the scheduler plane takes its
-        // external-init mode (the same mode scoria's wrapper uses).
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
-        .CLOSE_ON_DRAIN    (CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED(BP_AP_DRAIN_ARMED),
-        .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
-        .BANK_AP_SIBLING_HOLD(BP_AP_SIBLING_HOLD),
-        .BANK_ROW_FIRE_STALE(BP_ROW_FIRE_STALE),
-        .HAS_RD_PRIO       (BP_RD_PRIO),
-        .DIR_OWNS_ROWS     (BANK_DIR_OWNS_ROWS),   // not taken: the adaptive switch's blocked-owner close replaces it
-        .DIR_HOLD_IDLE     (BANK_DIR_HOLD_IDLE),
-        .DIR_ADAPT         (BP_DIR_ADAPT),     // pumice TASK-063
-        .DEMAND_PIPE       (CFG_DEMAND_PIPE),             // pumice TASK-063 round 7: the open-row demand veto one stage later (75 MHz)
-        .LANE_AGED         (CFG_LANE_AGED),
-        .PRE_COURTESY_AGED (CFG_PRE_COURTESY_AGED),
-        .BANK_TW           (CFG_BANK_TW),
-        .BANK_EVT_REG      (CFG_BANK_EVT_REG),
-        .PREPICK_AP_LAST   (PREPICK_AP_LAST),
-        .AP_NEXT_ROW_EARLY (AP_NEXT_ROW_EARLY),
-        .AP_GUARD_SAME_ROW (AP_GUARD_SAME_ROW),
-        .PRE_EARLY         (PRE_EARLY),
-        .AP_ON_CONFLICT    (AP_ON_CONFLICT),
-        .FR_RD_PRIO        (FR_RD_PRIO),
-        .FR_REF_EARLY      (FR_REF_EARLY),
-        .FR_ANRE_LANE      (FR_ANRE_LANE),
-        .FR_PRE_HOLD_HIT   (FR_PRE_HOLD_HIT),
-        .PP_OPEN_DRAIN_ARM (PP_OPEN_DRAIN_ARM),
-        .FR_AP_DRAIN_OPEN  (FR_AP_DRAIN_OPEN),
-        .FR_WR_STARVE      (FR_WR_STARVE),
-        .FR_WR_BURST       (FR_WR_BURST),
-        .FR_DIR_IDLE       (FR_DIR_IDLE),
-        .ROW_HIT_HELD      (ROW_HIT_HELD && !WR_MERGE_EN),
-        .FAST_RD_RELEASE   (FAST_RD_RELEASE),
-        .FAST_REARM_SPAN   (FAST_REARM_SPAN),
-        .DUAL_ISSUE        (DUAL_ISSUE),
-        .SCHED_CORE        (SCHED_CORE_EFF),
-        .HEAD_EXACT        (HR_EXACT),        // pumice TASK-063
-        .HAS_STREAK_CAP    (1'b1),            // MC-043: always on under records (ruled Q6)
-        .REC_LOCK          (1'b1),            // MC-043: the record lock
-        .CAM_LOOKUP        (HR_LOOKUP),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),
-        .RESTART_QUIESCE   (RESTART_QUIESCE)
+        // policy: one CFG_* setting per parameter, in the settings file's order
+        // (MC-063; common-ip dv test_mc_sched_cfg_alignment holds the form)
+        // ---- store contract and pick core ----
+        .NUM_ENTRIES            (NUM_ENTRIES),
+        .SCHED_CORE             (CFG_SCHED_CORE),
+        .HEAD_EXACT             (CFG_HEAD_EXACT),
+        .CAM_LOOKUP             (CAM_LOOKUP),
+        .REC_LOCK               (CFG_REC_LOCK),
+        .GATED_ROW              (CFG_GATED_ROW),
+        // ---- row lane and command release ----
+        .DUAL_ISSUE             (DUAL_ISSUE),
+        .FAST_RD_RELEASE        (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN        (FAST_REARM_SPAN),
+        // ---- pick core, BANK_PICK ----
+        .CLOSE_ON_DRAIN         (CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED    (CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED (CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_AP_SIBLING_HOLD   (CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE    (CFG_BANK_ROW_FIRE_STALE),
+        .LANE_AGED              (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED      (CFG_PRE_COURTESY_AGED),
+        .RESTART_QUIESCE        (RESTART_QUIESCE),
+        // ---- bus direction, BANK_PICK ----
+        .HAS_RD_PRIO            (CFG_HAS_RD_PRIO),
+        .RD_PRIO_EN             (CFG_RD_PRIO_EN),
+        .WR_STARVE              (CFG_WR_STARVE),
+        .WR_BURST               (CFG_WR_BURST),
+        .DIR_OWNS_ROWS          (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE          (CFG_DIR_HOLD_IDLE),
+        .DIR_ADAPT              (CFG_DIR_ADAPT),
+        // ---- streak cap and record fairness ----
+        .HAS_STREAK_CAP         (CFG_HAS_STREAK_CAP),
+        .STREAK_COL_N           (CFG_STREAK_COL_N),
+        // ---- page policy ----
+        .HAS_PAGE_POLICY        (CFG_HAS_PAGE_POLICY),
+        .PP_TIMEOUT_CLOSE       (CFG_PP_TIMEOUT_CLOSE),
+        .PP_TELEMETRY           (CFG_PP_TELEMETRY),
+        .PP_OPEN_DRAIN_ARM      (CFG_PP_OPEN_DRAIN_ARM),
+        .DEMAND_PIPE            (CFG_DEMAND_PIPE),
+        // ---- timers and statistics ----
+        .BANK_TW                (CFG_BANK_TW),
+        .BANK_EVT_REG           (CFG_BANK_EVT_REG),
+        .HAS_STALL_STATS        (CFG_HAS_STALL_STATS),
+        // ---- run-time knob latch ----
+        .RUNTIME_POLICY_KNOBS   (CFG_RUNTIME_POLICY_KNOBS),
+        // ---- per-entry core only (not built at SCHED_CORE = BANK_PICK) ----
+        .RUNTIME_PICK_MODES     (RUNTIME_PICK_MODES),
+        .PREPICK_AP_LAST        (CFG_PREPICK_AP_LAST),
+        .AP_NEXT_ROW_EARLY      (CFG_AP_NEXT_ROW_EARLY),
+        .AP_GUARD_SAME_ROW      (CFG_AP_GUARD_SAME_ROW),
+        .PRE_EARLY              (CFG_PRE_EARLY),
+        .AP_ON_CONFLICT         (CFG_AP_ON_CONFLICT),
+        .FR_AP_DRAIN_OPEN       (CFG_FR_AP_DRAIN_OPEN),
+        .FR_ANRE_LANE           (CFG_FR_ANRE_LANE),
+        .FR_REF_EARLY           (CFG_FR_REF_EARLY),
+        .FR_PRE_HOLD_HIT        (CFG_FR_PRE_HOLD_HIT),
+        .FR_FAST_CLASSIFY       (CFG_FR_FAST_CLASSIFY),
+        .FR_RD_PRIO             (CFG_FR_RD_PRIO),
+        .FR_WR_STARVE           (CFG_FR_WR_STARVE),
+        .FR_WR_BURST            (CFG_FR_WR_BURST),
+        .FR_DIR_IDLE            (CFG_FR_DIR_IDLE),
+        .ROW_HIT_HELD           (CFG_ROW_HIT_HELD)
     ) u_sched_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
@@ -1187,6 +1156,7 @@ module pumice_core
         .dual_issue_en_i    (w_dual_en),
         .fast_rd_en_i       (fast_rd_en_i),
         .fast_rearm_span_i  (fast_rearm_span_i),
+        .knobs_i            (w_knobs),
         .fair_en_i          (fair_en_i),
         .fair_cap_i         (fair_cap_i),
         .rd_push_id_i       (w_rd_push_id),
@@ -1311,7 +1281,7 @@ module pumice_core
         .dir_starve_i       (dir_starve_i),
         .dir_close_i        (dir_close_i),
         .dir_close_excl_i   (dir_close_excl_i),
-        .wr_sch_blk_o       (w_wr_sch_blk),   // streak-block export (HAS_STREAK_CAP; all 0 without it)
+        .wr_sch_blk_o       (w_wr_sch_blk),   // streak-block export (the plane's HAS_STREAK_CAP, always built here)
         .rd_sch_blk_o       (w_rd_sch_blk),
         .sch_blk_act_o      (w_sch_blk_act),
         .sch_blk_chg_o      (w_sch_blk_chg),
@@ -1335,9 +1305,9 @@ module pumice_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (BP_RD_PRIO && CFG_RD_PRIO_EN),  // CFG_RD_PRIO_EN, no CSR (memory-controllers MC-034)
-        .sched_wr_starve_i  (12'(BANK_WR_STARVE)),
-        .sched_wr_burst_i   (8'(BANK_WR_BURST)),
+        .sched_rd_prio_en_i (sched_rd_prio_en_i),   // SCHED_POLICY.dir_mode / SCHED_DIR_RP, through the knob latch
+        .sched_wr_starve_i  (sched_wr_starve_i),
+        .sched_wr_burst_i   (sched_wr_burst_i),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         // command stream out

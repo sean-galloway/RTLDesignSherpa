@@ -1,5 +1,5 @@
 // gabbro scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as gabbro_core builds it.
-// Parameters assumed (gabbro_core.sv:977-1016): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 1,
+// Parameters assumed (gabbro_core.sv:978-1055): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 1,
 // RESTART_QUIESCE 1, HAS_INIT_SEQUENCER 0, HAS_MODE_REGISTER 0, HAS_REFRESH_CTRL 0,
 // HAS_PAGE_POLICY 1, BANK_AP_SIBLING_HOLD 1 (gabbro_sched_cfg.svh, since 2026-12-28), HAS_STREAK_CAP 0, HAS_CMD_HISTORY 0,
 // NUM_BANKS 8, ROW_WIDTH 15, NUM_ENTRIES 16, CMD_FIFO_DEPTH 16. maint_req_i tied 0.

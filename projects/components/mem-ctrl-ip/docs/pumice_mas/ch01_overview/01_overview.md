@@ -58,15 +58,20 @@ counters (`PUMICE_PERF_CNT` 0) and the Ocelus monitors (`HAS_MON` 0).
 pumice is a single-clock AXI4-to-DFI controller. Its host side stores each
 AXI4 burst as **records**: one CAM record per page chunk of an AR or an AW,
 16 records per direction on the board (`NUM_ENTRIES`, `pumice_core.sv:62`,
-passed as `CAM_N` at `pumice_core.sv:603`, `:865`, `:952`). The axi4-plane
-`mc_axi4_plane` (`u_axi_plane`, `pumice_core.sv:854-939`) cuts the bursts
+passed as `CAM_N` at `pumice_core.sv:527`, `:784`, `:871`). The axi4-plane
+`mc_axi4_plane` (`u_axi_plane`, `pumice_core.sv:773-858`) cuts the bursts
 into records and pads partial DRAM bursts; the storage-plane `mc_store_cam`
-(`u_store`, `pumice_core.sv:941-1045`) holds the records. The axi4-plane is
+(`u_store`, `pumice_core.sv:860-964`) holds the records. The axi4-plane is
 the one plane every controller builds; pumice sets `RD_RETURN_RING` 0, so
-its read return is a FIFO in issue order (`pumice_core.sv:868`). Its scheduler is the
+its read return is a FIFO in issue order (`pumice_core.sv:787`). Its scheduler is the
 BANK_PICK core, `mc_cmd_arb_bank`, inside `mc_scheduler_plane`
-(`pumice_core.sv:1129-1385`), reading registered per-bank head records and
-holding a bank on the record it started (`REC_LOCK` 1, `pumice_core.sv:1130-1182`).
+(`pumice_core.sv:1077-1355`), reading registered per-bank head records and
+holding a bank on the record it started (`REC_LOCK` 1, `pumice_core.sv:1097`).
+Every policy parameter of the scheduler plane is bound from one settings
+file, `pumice_sched_cfg.svh` (57 settings, `pumice_core.sv:1093-1151`), and
+the pick knobs and the read priority are registers taken through the
+plane's knob latch at a quiet point (memory-controllers MC-063, 2026-12-28;
+chapters 10 and 16).
 
 Only pumice builds the record CAM store. granite and gabbro build the
 per-bank FIFO store `mc_store_bank_fifo` behind the same axi4-plane; the other controllers will be taken one at a time.
@@ -86,8 +91,10 @@ to three shared files pumice builds, `mc_cmd_arb_bank.sv`,
 2026-12-23, and `018d6c6ce`, 2026-12-26), and older than the fixes of
 2026-12-27 (listed in chapter 2), which change `pumice_core.sv`,
 `pumice_top.sv`, `mc_scheduler_plane.sv`, `mc_training_plane.sv`, the two
-record CAMs, the board top, its project script and its constraints. No
-Vivado build, board run or formal run has been made with those fixes.
+record CAMs, the board top, its project script and its constraints, and
+older than the scheduler convergence of 2026-12-28 (MC-063), which adds
+the knob latch and three registers to pumice. No
+Vivado build, board run or formal run has been made with those changes.
 Tables 3.1 and 3.2 are those older builds.
 
 Area, measured on the same board and harness at 75 MHz (three-way
@@ -131,9 +138,9 @@ status.
 ## Every block pumice builds
 
 The hierarchy on the board is `u_ctrl` (`pumice_top_geared`,
-`ddr2_char_macro.sv:545`) -> `u_core` (`pumice_top`,
-`pumice_top_geared.sv:398-447`) -> `u_core` (`pumice_core`,
-`pumice_top.sv:437`). Instances below are relative to `pumice_core` unless
+`ddr2_char_macro.sv:544`) -> `u_core` (`pumice_top`,
+`pumice_top_geared.sv:397-445`) -> `u_core` (`pumice_core`,
+`pumice_top.sv:436`). Instances below are relative to `pumice_core` unless
 a path is given.
 
 | Block | Instance | Module | Built on the board | Chapter |
@@ -159,7 +166,8 @@ a path is given.
 | Refresh timer | `u_sched_plane.g_refresh.u_refresh` | `mc_xddr2_refresh_ctrl` | yes | 10 |
 | Page policy | `u_sched_plane.g_page_policy.u_page_policy` | `mc_page_policy` | yes | 10 |
 | Bank timers, global timers | `u_sched_plane.u_bank_timers`, `u_global_timers` | `mc_bank_timers`, `mc_global_timers` | yes | 10 |
-| Row-hit tracker | `u_sched_plane.g_hit_track.u_hit_track` | `mc_row_hit_track` | yes | 10 |
+| Row-hit tracker | `u_sched_plane.g_hit_track.u_hit_track` | `mc_row_hit_track` | no (`g_no_hit_track`: built only for the per-entry core) | 10 |
+| Policy knob latch | `u_sched_plane.g_knob_latch` | logic in `mc_scheduler_plane` | yes | 10 |
 | Streak cap block mask | `u_sched_plane.g_streak_cap.u_blk_mask` | `mc_sched_blk_mask` | yes | 10 |
 | Command release | `u_sched_plane.u_cmd_release` | `mc_cmd_release` | yes | 10 |
 | Init plane | `u_init_plane` | `mc_init_plane` | yes | 11 |
@@ -177,13 +185,13 @@ Instance lines: `mc_axi4_plane.sv:310-414` (aggregation), `:425-492`
 (write intake), `:500-522` (write padder), `:534-602` (read intake),
 `:673-703` (read return); `mc_store_cam.sv:308-365` (write CAM), `:390-453`
 (read CAM), `:508-577`, `:579-633` (head records);
-`mc_scheduler_plane.sv:809-816`, `:862-875`, `:958-966`, `:1012-1018`,
-`:610-614`, `:1481-1483`, `:1910-1916`, `:1511-1540`;
+`mc_scheduler_plane.sv:824-831`, `:877-890`, `:973-981`, `:1036-1042`,
+`:625-629`, `:1539-1541`, `:1968-1974`, `:1569-1598`;
 `mc_training_plane.sv:290-296`;
 `mc_init_plane.sv:98-102`, `:137-139`; `mc_dfi_2p1_plane.sv:243-254`,
-`:291-312`, `:344-347`, `:368-376`; `pumice_core.sv:1087-1123`,
-`:1390-1434`, `:1439-1516`, `:1535-1585`, `:1591-1683`; the axi4-plane and
-the store at `pumice_core.sv:854-939` and `:941-1045`.
+`:291-312`, `:344-347`, `:368-376`; `pumice_core.sv:1006-1042`,
+`:1360-1404`, `:1409-1486`, `:1505-1555`, `:1561-1653`; the axi4-plane and
+the store at `pumice_core.sv:773-858` and `:860-964`.
 
 Where the area goes, from the same comparison (section 5.1, commit
 `b1a0f1b84`): the
@@ -196,7 +204,7 @@ block 668.
 
 1. **AW and W arrive.** The host drives `s_axi_aw*` and `s_axi_w*`. On the
    board the outer top wires them to the core unchanged
-   (`pumice_top_geared.sv:260-278`). The first register is in the write
+   (`pumice_top_geared.sv:259-277`). The first register is in the write
    intake's AXI slave shell (`mc_rec_wr_intake.sv:201`).
 2. **The burst becomes records.** The write intake splits the burst at page
    boundaries and maps each chunk's address to bank, row and column
@@ -205,26 +213,26 @@ block 668.
    through the write padder (`mc_rec_wr_pad`, `mc_axi4_plane.sv:500-522`),
    which adds zero-strobe beats so that every DRAM burst is whole, and go
    into the store's write data pool (16 burst slots, `N_SRAM_SLOTS`,
-   `pumice_core.sv:82`, `:955`). The store never pads.
+   `pumice_core.sv:82`, `:874`). The store never pads.
 3. **The head records expose it.** The write head records present, per bank,
    the next record's summary to the scheduler (`w_wr_head`, `w_wr_head2`,
-   `pumice_core.sv:798-813`).
+   `pumice_core.sv:717-732`).
 4. **The scheduler picks.** `mc_scheduler_plane` issues PRE and ACT as the
    bank needs them, then one WRITE per DRAM burst when the bank and global
    timers allow. Each column fire is reported back as a commit with the slot
-   (`pumice_core.sv:717-722`).
+   (`pumice_core.sv:636-641`).
 5. **The command and its data leave together.** The command word goes to the
-   DFI plane's command FIFO (`pumice_core.sv:750-756`). At the commit the
+   DFI plane's command FIFO (`pumice_core.sv:669-675`). At the commit the
    store presents the burst's beats `{last, strb, data}` to the DFI
-   write-data FIFO (`pumice_core.sv:1478`). The command release line delays
+   write-data FIFO (`pumice_core.sv:1448`). The command release line delays
    the command so the data is in place (`CMD_DELAY_EFF`,
-   `pumice_core.sv:672`).
+   `pumice_core.sv:591`).
 6. **The DFI plane drives the pins.** The command path places the command in
    its phase; the write serializer drives `dfi_wrdata`, the mask and
    `dfi_wrdata_en` (chapter 13).
 7. **B returns.** When the last burst of the last record of an AW has
    committed, the write record CAM reports one write-done for that AW
-   (`w_wdone_*`, `pumice_core.sv:973-975`) and the axi4-plane's write intake
+   (`w_wdone_*`, `pumice_core.sv:892-894`) and the axi4-plane's write intake
    answers B. Chapter 8 gives the release rule and the order.
 
 ## The life of a read
@@ -244,10 +252,10 @@ block 668.
    core default is 32, `pumice_core.sv:83`) and is in DRAM issue order
    (`mc_rec_rd_return`, `mc_axi4_plane.sv:673-703`). The store hands the
    entry to the axi4-plane on `w_rda_*` with the burst's window: the beats
-   to skip, the last beat to keep and RLAST (`pumice_core.sv:980-986`).
+   to skip, the last beat to keep and RLAST (`pumice_core.sv:899-905`).
 6. **Data comes back.** The DFI plane's read aligner captures `dfi_rddata`
    and hands `{last, resp, data}` to the axi4-plane
-   (`pumice_core.sv:1481`, `:895-899`), which queues it, drops the beats
+   (`pumice_core.sv:1451`, `:814-818`), which queues it, drops the beats
    outside each burst's window and drives R.
 7. **R leaves in issue order.** Bursts of different ids can interleave on R,
    which AXI4 allows; a host must match R to its request by id.
@@ -256,8 +264,8 @@ block 668.
 
 pumice has two clock ports, `aclk` (host, CSR, axi4-plane, store, scheduler) and
 `dfi_clk` (the PHY side of the DFI plane), each with its own active-low
-reset (`pumice_top_geared.sv:147`). `DFI_CDC_EN` selects whether the DFI
-plane builds a crossing between them (`pumice_core.sv:200`).
+reset (`pumice_top_geared.sv:146`). `DFI_CDC_EN` selects whether the DFI
+plane builds a crossing between them (`pumice_core.sv:173`).
 
 On the board there is one clock:
 
@@ -266,29 +274,29 @@ On the board there is one clock:
   (`ddr2_char_top.sv:118-152`). The board figures in this book are the
   75 MHz build.
 - The macro connects `aclk` and `dfi_clk` to the same net, and `aresetn` and
-  `dfi_rstn` to the same net (`ddr2_char_macro.sv:585-588`), and builds with
+  `dfi_rstn` to the same net (`ddr2_char_macro.sv:583-586`), and builds with
   `DFI_CDC_EN` 0 (the macro's default; the harness does not override it).
 - The reset is made outside pumice: `aresetn = r_rst_sync & w_clk_locked &
   w_idelay_rdy` at the board top (`ddr2_char_top.sv:199`), synchronized in
-  the harness (`ddr2_char_harness.sv:203-216`), gated by the harness's
-  soft-reset counter (`:700-708`) and connected to the controller at
-  `:787`.
+  the harness (`ddr2_char_harness.sv:202-215`), gated by the harness's
+  soft-reset counter (`:699-707`) and connected to the controller at
+  `:785`.
 - Neither top synchronizes a reset. `pumice_csr` takes `rst = ~aresetn`
-  (`pumice_top.sv:349-366`).
+  (`pumice_top.sv:348-365`).
 - Timing is constrained with 0.200 ns of setup uncertainty on the system
   clock, and the config CSR fields are false paths
-  (`build-perf/fpga/constraints/ddr2_char_top.xdc:332`, `:262`, `:307`,
-  `:317`).
+  (`build-perf/fpga/constraints/ddr2_char_top.xdc:337`, `:262`, `:312`,
+  `:322`).
 
 ## What pumice leaves out
 
 - **The per-entry FR-FCFS arbiter and the older stores.** The parameters
   that selected them remain so instantiations elaborate, and a value that
   asks for a retired path is an elaboration `$error`
-  (`pumice_core.sv:605-624`, chapter 5).
+  (`pumice_core.sv:529-548`, chapter 5).
 - **Write combining, read combining, snarf, narrow transfers.**
   `WR_MERGE_EN`, `RD_MERGE_EN`, `HAS_SNARF`, `NARROW_EN` must be 0
-  (`pumice_core.sv:612-620`).
+  (`pumice_core.sv:536-544`).
 - **The read return ring.** The axi4-plane has it as a parameter
   (`RD_RETURN_RING`); pumice sets 0 because its store issues the reads of
   one id in AR order, so R is a plain FIFO in issue order. granite and
@@ -297,7 +305,7 @@ On the board there is one clock:
   system.
 - **DFI update and low-power handshakes.** The board macro ties
   `dfi_ctrlupd_req`, `dfi_phyupd_ack` and the clock-disable pins itself
-  (`ddr2_char_macro.sv:537-540`); pumice has no such ports.
+  (`ddr2_char_macro.sv:536-539`); pumice has no such ports.
 - **LPDDR2 on a board.** The RTL builds the LPDDR2 paths (`HAS_LPDDR2`, the
   `MEMTYPE_LPDDR2` decode, the training clients) and they have run in
   simulation only. The board build sets `HAS_LPDDR2` 0; board work on LPDDR
@@ -307,6 +315,9 @@ On the board there is one clock:
 
 ## Open questions and stale comments
 
-- No area, timing or board figure exists for pumice at the documented
-  tree, commit `ae51a748f` with the fixes of 2026-12-27 applied (see the statement above Table 3.1; chapter 18 holds
+- The only area, timing and board figures for pumice at the documented
+  tree, commit `ae51a748f` with the fixes of 2026-12-27 and the scheduler
+  convergence (MC-063) applied, are the whole-design build and board pass of
+  2026-12-28 on the uncommitted tree (chapter 18, "The scheduler convergence
+  build, 2026-12-28 (MC-063)"); no per-block figure exists for it (see the statement above Table 3.1; chapter 18 holds
   every measurement and its commit).

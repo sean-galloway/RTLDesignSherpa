@@ -100,13 +100,13 @@ module scoria_top_geared
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,   // scoria TASK-013
     parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE,
-    parameter bit RUNTIME_PICK_MODES = 1'b1,
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES,
     // ---- structural build knobs kept as parameters (scoria TASK-012) ----
     // The behavioural pick knobs are CSRs now (SCHED_KNOBS / SCHED_FR_DIR /
-    // SCHED_BANK_DIR / SCHED_FAIR_CFG, CTRL.restart_quiesce_en); these change
+    // SCHED_DIR_RP / SCHED_FAIR_CFG, CTRL.restart_quiesce_en); these change
     // a structure, so a board build sets them here.
     parameter int AGE_WIDTH      = 16,
-    parameter bit ROW_HIT_HELD   = 1'b1,
+    parameter bit ROW_HIT_HELD   = CFG_ROW_HIT_HELD,
     parameter bit HEAD_HIT_FIRST = 1'b0,
     parameter bit HEAD_REC_STORE = 1'b1,     // scoria TASK-013: the head-record CAM store
     parameter int BANK_CAM_DEPTH = 0,

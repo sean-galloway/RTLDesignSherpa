@@ -2,7 +2,7 @@
 // Tree: commit ae51a748f with the fixes of 2026-12-27 applied (mc_cmd_arb_bank.sv read from the commit). Build drawn: the pumice board build (Nexys A7,
 // ddr2_char_top -> ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8,
 // NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4, BURST_WORDS 1. pumice_core defaults differ only in geometry (ROW_WIDTH 14).
-// Parameters assumed (pumice_core.sv:1129-1182 through mc_scheduler_plane.sv:1513-1539): LA 2, EXACT_REC 1,
+// Parameters assumed (pumice_core.sv:1129-1182 through mc_scheduler_plane.sv:1547-1573): LA 2, EXACT_REC 1,
 // REC_LOCK 1, CAM_LOOKUP = row-hit lane, GATED_ROW 0, DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0,
 // DUAL_ISSUE 1, LANE_AGED 1, PRE_COURTESY_AGED 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1, AP_SIBLING_HOLD 1,
 // ROW_FIRE_STALE 1, CLOSE_ON_DRAIN 1, HAS_ZQ 0, RESTART_QUIESCE 0, REF_WAIT_RD_RETURN 0, HAS_STALL_STATS 1.

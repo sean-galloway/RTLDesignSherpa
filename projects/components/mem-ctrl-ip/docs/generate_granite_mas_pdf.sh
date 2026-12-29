@@ -118,6 +118,7 @@ OC_CHAPTER=14   # shared_mas/ch_ocelus_plane in the granite book
 AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
 SB_CHAPTER=8    # shared_mas/ch_store_bank_fifo
 TR_CHAPTER=11   # shared_mas/ch_training_plane_ddr2 in the granite book
+SR_CHAPTER=18   # shared_mas/ch_sched_registers, the last chapter of the granite book
 BUILD_TREE=".build_granite_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -128,6 +129,7 @@ done
 (cd granite_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/granite_mas")
 (cd shared_mas  && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
 find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
+  -e "s/\bSR\.\([0-9]\)/${SR_CHAPTER}.\1/g" \
   -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
   -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
   -e "s/\bTR\.\([0-9]\)/${TR_CHAPTER}.\1/g" \

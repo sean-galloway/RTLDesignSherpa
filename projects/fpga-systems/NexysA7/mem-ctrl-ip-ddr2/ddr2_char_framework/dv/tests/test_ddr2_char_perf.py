@@ -1142,7 +1142,7 @@ _DIR_FLIP_CELL = {"PERF_PROFILE": "concurrent", "CHAR_CONFIGS": "defaults",
 # memory-controllers MC-043: pumice is on the record store outright, so the
 # three store cells (frfcfs / head_rec / head_rec_lag) collapse to one. The
 # frfcfs cell's TEST_SCHED_CORE=0 never reached the build (the parameter read
-# the environment, not the cell) and HEAD_REC_EXACT is unread on records:
+# the environment, not the cell) and the records are always exact:
 # all three built the same netlist. SCHED_CORE != 1 is now an elaboration
 # error in pumice_core.
 def test_ddr2_char_perf_dir_flip(request):
@@ -1189,8 +1189,7 @@ def _run_pumice_perf(request, over=None):
     # pumice TASK-063: the head-record CAM store and its knobs, each its own netlist
     _ev = lambda k: over.get(k, os.environ.get(k))     # a named cell's knob wins
     for k, sfx in (("TEST_SCHED_CORE", "_sc"), ("TEST_HEAD_REC", "_hr"),
-                   ("TEST_CAM_LOOKUP", "_lu"), ("TEST_BANK_CAM_DEPTH", "_bc"),
-                   ("TEST_HEAD_REC_EXACT", "_ex")):
+                   ("TEST_CAM_LOOKUP", "_lu"), ("TEST_BANK_CAM_DEPTH", "_bc")):
         if _ev(k):
             tag += sfx + _ev(k)
     sim_build = sim_build_path(tests_dir, tag)
@@ -1276,12 +1275,10 @@ def _run_pumice_perf(request, over=None):
               "DUAL_ISSUE": "1" if os.environ.get("TEST_DUAL", "1") == "1" else "0",
               # pumice TASK-063: TEST_HEAD_REC=0/1 the head-record CAM store (BANK_PICK
               # forced; default: follows SCHED_CORE), TEST_CAM_LOOKUP its lookup mask,
-              # TEST_BANK_CAM_DEPTH the per-bank CAM store, TEST_HEAD_REC_EXACT the
-              # exact records (default 0, lagged); unset = the RTL defaults
+              # TEST_BANK_CAM_DEPTH the per-bank CAM store; unset = the RTL defaults
               **({"HEAD_REC_STORE": _ev("TEST_HEAD_REC")} if _ev("TEST_HEAD_REC") else {}),
               **({"CAM_LOOKUP": _ev("TEST_CAM_LOOKUP")} if _ev("TEST_CAM_LOOKUP") else {}),
               **({"BANK_CAM_DEPTH": _ev("TEST_BANK_CAM_DEPTH")} if _ev("TEST_BANK_CAM_DEPTH") else {}),
-              **({"HEAD_REC_EXACT": _ev("TEST_HEAD_REC_EXACT")} if _ev("TEST_HEAD_REC_EXACT") else {}),
               # TEST_WR_CAM_DEPTH: the pool (memory-controllers MC-015); unset = the macro default (16 since MC-031)
               **({"WR_CAM_DEPTH": os.environ["TEST_WR_CAM_DEPTH"]} if os.environ.get("TEST_WR_CAM_DEPTH") else {}),
               # TEST_RD_RET_DEPTH: the return ring; unset = the TB default, 64 = the board build

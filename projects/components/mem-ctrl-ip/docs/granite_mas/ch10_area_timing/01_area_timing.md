@@ -235,4 +235,33 @@ Component suites on this tree, each from `make clean-all` with `make run-all-fun
 
 With the scheduler settings file of 2026-12-28 (no granite value changed), from clean on the final RTL, 2026-12-28: granite top 47 passed, 5 skipped, 1 expected failure, the same counts as on 2026-12-27; `common-ip/dv/tests/macro` 111 passed, 1 skipped, 6 expected failures (81 passed on 2026-12-27; the suite now includes `test_mc_sched_cfg_alignment.py`); gabbro top 39 passed; pumice top 310 passed, 4 skipped. Lint reports 0 errors on `granite_core` and `granite_top_geared`. The granite board build was not rebuilt for the settings file.
 
+With the scheduler convergence of 2026-12-28 (memory-controllers MC-063; no granite setting changed value), func level, from clean, 2026-12-28: granite macro (a new suite) 4 passed; granite top 47 passed, 5 skipped, 1 expected failure, the same counts as before the change; `common-ip/dv/tests/macro` 252 passed, 1 skipped, 6 expected failures (111 passed before; the suite now includes `test_mc_store_sched_planes_faults.py`). The suites are listed in [Chapter 16](../ch09_configuration/01_builds.md), section "Verification suites". Every area, timing and board number above this paragraph is from before this change; the area, timing and board results with it are in the next section.
+
 Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_granite_board_axi1_old_vs_new_2026-12-27.csv`.
+
+## The scheduler convergence build, 2026-12-28 (MC-063)
+
+This section repeats the builds and the board passes with the scheduler convergence (memory-controllers MC-063) applied. The bitstreams were built from the MC-063 working tree, which is not committed. Old is the last build before it, the single axi4-plane builds of 2026-12-27 (`sku75axi1`, `sku100axi1`); new is `sku75mc063` and `sku100mc063`. All four board runs used `--txn-scale 4000` and the same eight profiles. Total bandwidth is the mean over the cells of write plus read MB/s.
+
+| Measure | 75 MHz, old | 75 MHz, new | 100 MHz, old | 100 MHz, new |
+|---|---|---|---|---|
+| Routed worst setup slack | +0.818 ns | +0.538 ns | +0.003 ns | +0.014 ns |
+| Whole design, LUT | 43,443 | 43,478 | 44,071 | 44,144 |
+| Whole design, FF | 38,132 | 38,169 | 38,146 | 38,178 |
+| Cells run, mismatched | 285, 0 | 285, 0 | 285, 0 | 285, 0 |
+| Write bandwidth, mean of 285 cells | 303.3 MB/s | 303.3 MB/s | 406.7 MB/s | 406.7 MB/s |
+| Read bandwidth, mean of 285 cells | 315.9 MB/s | 315.9 MB/s | 423.4 MB/s | 423.3 MB/s |
+| Total bandwidth, mean of 285 cells | 619.2 MB/s | 619.2 MB/s | 830.1 MB/s | 830.1 MB/s |
+| Cells whose total moved 2 percent or more | | 0 | | 0 |
+| Read latency, mean of the per-cell means | 67.3 cycles | 67.2 cycles | 67.3 cycles | 67.2 cycles |
+| Read latency, mean of the per-cell worst | 97.7 cycles | 98.3 cycles | 101.1 cycles | 101.9 cycles |
+
+: Table 17.8: granite routed timing, whole-design area and board passes before (`sku75axi1`, `sku100axi1`, 2026-12-27) and after (`sku75mc063`, `sku100mc063`, 2026-12-28) the scheduler convergence
+
+The 100 MHz build met timing on the third placement directive tried, `Explore`, at +0.014 ns. `ExtraTimingOpt` gave -0.208 ns and `AltSpreadLogic_high` gave -0.169 ns; every failing path was inside the pick core, which the change did not edit. The 100 MHz slack is under the 0.2 ns budget before and after the change: met, not margin.
+
+One cell changed its read latency without changing its bandwidth. `half_gap/defaults/half_pair_gap3` at 75 MHz kept its bandwidth (134.3 to 133.9 MB/s) while its mean read latency went from 83.1 to 106.9 cycles and its worst from 84 to 113. The same scenario under `open_page` went the other way in the same pair of runs: 102.6 to 83.1 cycles mean, 104 to 84 worst. The other ten `half_pair_gap3` cells read 83.1 cycles in both runs. The scenario has two latency states, and each build landed in the slow one once. This is not explained.
+
+A second build of the tree followed the same day for pumice, scoria and gabbro (the fix of memory-controllers BUG-023 to the knob latch, and register changes on gabbro and scoria). granite was not rebuilt: it does not build the knob latch and none of its registers changed. Its suites were rerun on that tree from clean: granite macro 4 passed; granite top 47 passed, 5 skipped, 1 expected failure. A third build (`sku75mc063c`, `sku100mc063c`) changes only the board constraints: the two fast-release bits of `SCHED_POLICY` are timed paths (memory-controllers ISSUE-033). Routed at 75 MHz: LUT 43,478 to 43,480, FF 38,169 to 38,169, worst setup slack +0.538 to +0.292 ns. At 100 MHz (`Explore`): LUT 44,144 to 44,155, FF 38,178 to 38,184, slack +0.014 to +0.008 ns, under the 0.2 ns budget as before. Board, the `every`, `windows` and `concurrent` profiles (85 cells) against the same cells of the first build: 75 MHz 0 mismatches, 1,030.9 to 1,031.2 MB/s, mean read latency 84.0 to 83.9 cycles; 100 MHz 0 mismatches, 1,383.2 to 1,383.2 MB/s, 83.6 to 83.7 cycles; 0 cells moved 2 percent or more at either clock.
+
+Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_granite_board_mc063_old_vs_new_2026-12-28.csv`.

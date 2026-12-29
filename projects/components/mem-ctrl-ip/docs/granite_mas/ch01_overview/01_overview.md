@@ -196,8 +196,8 @@ writer are not built and its outputs are idle.
 - **No snarf, no read / write combining, no shared address mapper.** The
   single axi4-plane does not carry them. `granite_core` stops elaboration
   if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set
-  (`granite_core.sv:486-488`), and the two merge statistics outputs read 0
-  (`granite_core.sv:696-697`). Chapter 16 has what that means for the
+  (`granite_core.sv:487-489`), and the two merge statistics outputs read 0
+  (`granite_core.sv:697-698`). Chapter 16 has what that means for the
   builds.
 - **No RAS plane.** No ECC transform, no scrub; only reserved CSR decode.
 - **No DDR3-and-later features**: no bank groups, no fine-granularity

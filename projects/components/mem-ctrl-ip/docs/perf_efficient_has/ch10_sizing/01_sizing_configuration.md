@@ -58,7 +58,7 @@ date not recorded).
 | `DFI_CDC_EN` | Clock crossing between controller and PHY clock | 0 or 1 | 0 on the board (core default 1, GC:84) | 0 on the board (BC:100) |
 | Row width | Row address bits | set by the DRAM | 13 (GCT:29) | 15 (`gabbro_pkg.sv:33`) |
 | `NARROW_EN` | Narrow-transfer packing in the axi4-plane | 0 or 1; 1 needs the read return ring (`common-ip/rtl/macro/mc_axi4_plane.sv:197-199`) | 0 | 1 (`gabbro_char_top.sv:71`) |
-| `RD_RETURN_RING` | The axi4-plane's read return: the ring, or an issue-order FIFO | fixed at 1 for this class | 1 (GC:503) | 1 (BC:597) |
+| `RD_RETURN_RING` | The axi4-plane's read return: the ring, or an issue-order FIFO | fixed at 1 for this class | 1 (GC:504) | 1 (BC:598) |
 | Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | built or not (`GRANITE_PERF_CNT`, `GABBRO_PERF_CNT`) | not built (rig default 0, `granite_char_harness.sv:71`) | built (`build-gabbro/Makefile:48`) |
 | Monitor plane | `mc_ocelus_plane` | built or not (`HAS_MON`) | not built (rig default 0, `granite_char_harness.sv:75`) | not built (rig default 0) |
 
@@ -72,7 +72,7 @@ GC:32, BC:60). granite's file is the class reference; gabbro's differs in
 `CFG_RESTART_QUIESCE` only (Chapter 3, "One settings file per member").
 The values per controller are in the shared scheduler chapter,
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2); this chapter does not repeat them.
+"Which controller sets what" (Tables 8.2a, 8.2b and 8.2 of the common-ip MAS); this chapter does not repeat them.
 
 Three notes on the table.
 
@@ -100,7 +100,7 @@ The register fields fall into the same groups for every member:
 | JEDEC timings | every spacing the scheduler enforces, in controller cycles | the register description's reset values; the host program writes the values for the clock and speed grade |
 | Init control | the waits between init steps; force a re-init | - |
 | Refresh | interval; on gabbro, postpone and pull-in | strict refresh |
-| Scheduler policy | age threshold; direction rules and caps; row lane enable; page-policy mode | age threshold 4; hybrid page policy; row lane on (granite), off until the host program sets it (gabbro) |
+| Scheduler policy | age threshold; direction rules and caps; row lane enable; page-policy mode | age threshold 4; hybrid page policy; row lane enable 1 on both members since memory-controllers MC-063 (gabbro's was 0), running once the host has programmed the DFI phases; fast read release and span re-arm on (register fields on both members since MC-063). The scheduler registers are one shared block at the same offsets in both maps (`docs/shared_mas/ch_sched_registers/01_sched_registers.md`) |
 | Address map | which address bits select bank, row, column | the default map |
 | PHY timing | write latency, read-enable delay, phase selects | per build |
 | Maintenance | ZQ interval and placement | gabbro: ZQCS off |
@@ -123,7 +123,7 @@ board constraints treat the paths from those fields as false paths
 - **Combining, snarf and the shared address mapper.** The single axi4-plane
   does not carry them. The core parameters `STORE_MERGE_EN`, `HAS_SNARF`
   and `SHARED_ADDR_MAP` still exist and must be 0: either core stops
-  elaboration when one is set (GC:486-488, BC:580-582).
+  elaboration when one is set (GC:487-489, BC:581-583).
 - **The pick core.** BANK_PICK; with the class's store any other value
   stops elaboration.
 - **The gear ratio and burst length at run time.** They change bus widths

@@ -100,19 +100,19 @@ other (`mc_perf_counters.sv:28-42`).
 ## Instance and build switch
 
 The block is `g_perf.u_perf` in `pumice_core`, built only when the parameter
-`PUMICE_PERF_CNT` is 1 (`pumice_core.sv:1535-1581`). The parameter defaults
-to 0 at all three levels (`pumice_core.sv:197`, `pumice_top.sv:74`,
-`pumice_top_geared.sv:91`) and is passed down unchanged
-(`pumice_top_geared.sv:416`, `pumice_top.sv:475`).
+`PUMICE_PERF_CNT` is 1 (`pumice_core.sv:1505-1551`). The parameter defaults
+to 0 at all three levels (`pumice_core.sv:170`, `pumice_top.sv:73`,
+`pumice_top_geared.sv:90`) and is passed down unchanged
+(`pumice_top_geared.sv:414`, `pumice_top.sv:473`).
 
 With the parameter 0 the core drives `perf_stat_o` to 0 and does not read
-the snap pulse (`pumice_core.sv:1582-1585`). Every `PERF_*` counter register
-then reads 0 and `PERF_INFO.built` reads 0 (`pumice_top.sv:247`).
+the snap pulse (`pumice_core.sv:1552-1555`). Every `PERF_*` counter register
+then reads 0 and `PERF_INFO.built` reads 0 (`pumice_top.sv:246`).
 
 **The Nexys A7 board build does not carry the counters.** The board chain is
 `ddr2_char_top` to `ddr2_char_harness` to `ddr2_char_macro` to
 `pumice_top_geared`. The macro's instance of `pumice_top_geared` passes no
-`PUMICE_PERF_CNT` (`ddr2_char_macro.sv:545-583`), and the board's project
+`PUMICE_PERF_CNT` (`ddr2_char_macro.sv:544-581`), and the board's project
 script has no knob for it (`create_project.tcl`; a search of the repository
 finds the parameter set to 1 only at `test_pumice_top_perf.py:284`). On the
 board every `PERF_*` register reads 0.
@@ -127,13 +127,13 @@ the block; the "board chain" column is what the block would get if
 
 | Parameter | Module default | pumice passes | Board chain | pumice_core default | Effect |
 |---|---|---|---|---|---|
-| `NUM_BANKS` | 8 (`mc_perf_counters.sv:131`) | `NUM_BANKS` (`pumice_core.sv:1537`) | 8 (`ddr2_char_macro.sv:101`) | 8 (`pumice_core.sv:51`) | banks in the row-outcome pipeline; increment width 4 bits (`mc_perf_counters.sv:194`) |
-| `ROW_WIDTH` | 14 (`:132`) | `ROW_WIDTH` (`pumice_core.sv:1538`) | 13 (`ddr2_char_top.sv:37`, `ddr2_char_macro.sv:106`) | 14 (`pumice_core.sv:52`) | width of the two row compares in stage 1 |
-| `NUM_ENTRIES` | 8 (`:133`) | `NUM_ENTRIES` (`pumice_core.sv:1539`) | 16 (`ddr2_char_macro.sv:115`, `:575`) | 16 (`pumice_core.sv:62`) | read slots: 16 "classified" bits |
-| `AXI_ID_WIDTH` | 8 (`:134`) | `IW` (`pumice_core.sv:1540`) | 8 (`ddr2_char_macro.sv:88`) | 8 (`pumice_core.sv:39`) | with `R_PER_ID` 1: 256 mid-burst bits |
-| `HEAD_LAG` | 1 (`:137`) | `1'b0` (`pumice_core.sv:1541`) | 0 | 0 | the record of a bank is always its head record |
-| `R_PER_ID` | 0 (`:135`) | `RD_PER_ID` (`pumice_core.sv:1542`) | 1 | 1 (`pumice_core.sv:192`) | first R beat tracked per AXI id |
-| `ROW_CLASS_EN` | 1 (`:136`) | `SCHED_CORE_EFF == MC_SCHED_BANK_PICK` (`pumice_core.sv:1543`) | 1 | 1 (`pumice_core.sv:634`) | the three row-outcome counters count |
+| `NUM_BANKS` | 8 (`mc_perf_counters.sv:131`) | `NUM_BANKS` (`pumice_core.sv:1507`) | 8 (`ddr2_char_macro.sv:100`) | 8 (`pumice_core.sv:51`) | banks in the row-outcome pipeline; increment width 4 bits (`mc_perf_counters.sv:194`) |
+| `ROW_WIDTH` | 14 (`:132`) | `ROW_WIDTH` (`pumice_core.sv:1508`) | 13 (`ddr2_char_top.sv:37`, `ddr2_char_macro.sv:105`) | 14 (`pumice_core.sv:52`) | width of the two row compares in stage 1 |
+| `NUM_ENTRIES` | 8 (`:133`) | `NUM_ENTRIES` (`pumice_core.sv:1509`) | 16 (`ddr2_char_macro.sv:114`, `:573`) | 16 (`pumice_core.sv:62`) | read slots: 16 "classified" bits |
+| `AXI_ID_WIDTH` | 8 (`:134`) | `IW` (`pumice_core.sv:1510`) | 8 (`ddr2_char_macro.sv:87`) | 8 (`pumice_core.sv:39`) | with `R_PER_ID` 1: 256 mid-burst bits |
+| `HEAD_LAG` | 1 (`:137`) | `1'b0` (`pumice_core.sv:1511`) | 0 | 0 | the record of a bank is always its head record |
+| `R_PER_ID` | 0 (`:135`) | `RD_PER_ID` (`pumice_core.sv:1512`) | 1 | 1 (`pumice_core.sv:165`) | first R beat tracked per AXI id |
+| `ROW_CLASS_EN` | 1 (`:136`) | `SCHED_CORE_EFF == MC_SCHED_BANK_PICK` (`pumice_core.sv:1513`) | 1 | 1 (`pumice_core.sv:565`) | the three row-outcome counters count |
 | `CNT_W` | 32 (`:138`) | not passed | 32 | 32 | width of the 11 event counters |
 | `WIDE_W` | 48 (`:139`) | not passed | 48 | 48 | width of the cycle counter and the two sums |
 | `OCC_W` | 16 (`:140`) | not passed | 16 | 16 | width of the occupancy states and the maximum |
@@ -144,16 +144,17 @@ Three of these values are fixed by pumice, not chosen per build:
 
 - `HEAD_LAG` is the literal 0. pumice's record store (`mc_store_cam`) keeps exact head
   records, so the head record already shows the next read in the cycle
-  after a read column (`pumice_core.sv:1541`, `mc_perf_counters.sv:62-67`).
+  after a read column (`pumice_core.sv:1511`, `mc_perf_counters.sv:62-67`).
   granite and gabbro pass 1.
 - `R_PER_ID` is `RD_PER_ID`, which is `!HAS_SNARF` and must be 1: the core
-  refuses to elaborate with `RD_PER_ID` 0 (`pumice_core.sv:192`,
-  `pumice_core.sv:621-623`). pumice's read return answers in issue order, so
-  bursts of different ids interleave on R (`pumice_core.sv:1532-1534`).
+  refuses to elaborate with `RD_PER_ID` 0 (`pumice_core.sv:165`,
+  `pumice_core.sv:545-547`). pumice's read return answers in issue order, so
+  bursts of different ids interleave on R (`pumice_core.sv:1502-1504`).
   granite and gabbro pass 0.
-- `ROW_CLASS_EN` is 1 because `SCHED_CORE_EFF` is the constant
-  `MC_SCHED_BANK_PICK` (`pumice_core.sv:634`), and the core refuses any
-  other scheduler core (`pumice_core.sv:606-608`).
+- `ROW_CLASS_EN` is 1 because `SCHED_CORE_EFF` is the scheduler setting
+  `CFG_SCHED_CORE`, which is `MC_SCHED_BANK_PICK` in pumice's settings file
+  (`pumice_core.sv:565`), and the core refuses any
+  other scheduler core (`pumice_core.sv:530-532`).
 
 The module checks its ranges at elaboration: `NUM_BANKS` 2 to 16,
 `ROW_WIDTH` 1 to 18, `NUM_ENTRIES` 1 to 256, `CNT_W` 16 to 32, `WIDE_W` 33
@@ -162,8 +163,8 @@ to 63, `OCC_W` 4 to 16 (`mc_perf_counters.sv:197-216`,
 
 | Generate block | Built in pumice | What it holds | Source |
 |---|---|---|---|
-| `g_perf` (in `pumice_core`) | when `PUMICE_PERF_CNT` is 1 | the instance `u_perf` | `pumice_core.sv:1535` |
-| `g_no_perf` (in `pumice_core`) | when `PUMICE_PERF_CNT` is 0 | `perf_stat_o` tied to 0 | `pumice_core.sv:1582-1585` |
+| `g_perf` (in `pumice_core`) | when `PUMICE_PERF_CNT` is 1 | the instance `u_perf` | `pumice_core.sv:1505` |
+| `g_no_perf` (in `pumice_core`) | when `PUMICE_PERF_CNT` is 0 | `perf_stat_o` tied to 0 | `pumice_core.sv:1552-1555` |
 | `g_mid_per_id` (in `u_perf`) | yes (`R_PER_ID` 1) | `r_mid`, 256 bits, one per AXI id | `mc_perf_counters.sv:433-439` |
 | `g_mid_one` (in `u_perf`) | no | one `r_mid` bit; `rid_i` unread | `mc_perf_counters.sv:440-448` |
 
@@ -176,30 +177,30 @@ and where that net is driven. Every tap is in the `aclk` domain.
 
 | Block input | Connected in pumice_core | Driven by |
 |---|---|---|
-| `snap_i` | `perf_snap_i` (`pumice_core.sv:1547`) | `PERF_CTRL.snap`, a one-cycle pulse from the register block (`pumice_top.sv:526`, `pumice_csr.rdl:1252`) |
-| `cmd_fire_i` | `w_cmd_v && w_cmd_rdy` (`:1548`) | the scheduler plane's command stream accepted by the DFI plane (`pumice_core.sv:734`, `:1473-1474`) |
-| `cmd_op_i`, `cmd_ap_i` | `w_cmd_op`, `w_cmd_ap` (`:1549-1550`) | the same command word (`pumice_core.sv:735`, `:740`) |
-| `cmd2_act_i`, `cmd2_pre_i` | `DUAL_ISSUE && w_cmd2_act`, `DUAL_ISSUE && w_cmd2_pre` (`:1551-1552`) | the row lane that rides the same command word (`pumice_core.sv:743`); `DUAL_ISSUE` defaults to 1 (`pumice_core.sv:305`) |
-| `pick_i` | `w_pick_evt` (`:1553`) | `u_sched_plane.pick_evt_o` (`pumice_core.sv:1377`), the command at the pick, before the release delay (`mc_scheduler_plane.sv:1958-1966`) |
-| `rd_head_i` | `w_rd_head` (`:1554`) | the store's read head record per bank (`u_store.rd_head_o`, `pumice_core.sv:1015`, `mc_store_cam.sv:176`) |
-| `rd_head2_i` | `w_rd_head2` (`:1555`) | the store's second read record per bank (`u_store.rd_head2_o`, `pumice_core.sv:1016`); never selected with `HEAD_LAG` 0 |
-| `rd_slot_row_i` | `w_rd_sch_row` (`:1556`) | the row address of each of the 16 read slots (`pumice_core.sv:710`, `:1001`) |
-| `rd_issue_i` | `w_rd_issue_v && w_rd_issue_rdy` (`:1557`) | the scheduler's read issue accepted by the store (`pumice_core.sv:720`, `:1034`, `:1036`) |
-| `rd_issue_slot_i` | `w_rd_issue_slot` (`:1558`) | the slot of that read (`pumice_core.sv:721`, `:1035`) |
-| `bank_open_i` | `w_bank_row_active[0]` (`:1559`) | `u_sched_plane.bank_row_active_o`, rank 0 (`pumice_core.sv:1374`) |
-| `arvalid_i`, `arready_i` | `s_axi_arvalid`, `s_axi_arready` (`:1560-1561`) | the core's AXI AR channel |
-| `rvalid_i`, `rready_i`, `rlast_i`, `rid_i` | `s_axi_rvalid`, `s_axi_rready`, `s_axi_rlast`, `s_axi_rid` (`:1562-1565`) | the core's AXI R channel |
+| `snap_i` | `perf_snap_i` (`pumice_core.sv:1517`) | `PERF_CTRL.snap`, a one-cycle pulse from the register block (`pumice_top.sv:524`, `pumice_csr.rdl:1132`) |
+| `cmd_fire_i` | `w_cmd_v && w_cmd_rdy` (`:1527`) | the scheduler plane's command stream accepted by the DFI plane (`pumice_core.sv:653`, `:1443-1444`) |
+| `cmd_op_i`, `cmd_ap_i` | `w_cmd_op`, `w_cmd_ap` (`:1528-1529`) | the same command word (`pumice_core.sv:654`, `:659`) |
+| `cmd2_act_i`, `cmd2_pre_i` | `DUAL_ISSUE && w_cmd2_act`, `DUAL_ISSUE && w_cmd2_pre` (`:1530-1531`) | the row lane that rides the same command word (`pumice_core.sv:662`); `DUAL_ISSUE` defaults to 1 (`pumice_core.sv:200`) |
+| `pick_i` | `w_pick_evt` (`:1532`) | `u_sched_plane.pick_evt_o` (`pumice_core.sv:1347`), the command at the pick, before the release delay (`mc_scheduler_plane.sv:2026-2034`) |
+| `rd_head_i` | `w_rd_head` (`:1533`) | the store's read head record per bank (`u_store.rd_head_o`, `pumice_core.sv:934`, `mc_store_cam.sv:176`) |
+| `rd_head2_i` | `w_rd_head2` (`:1534`) | the store's second read record per bank (`u_store.rd_head2_o`, `pumice_core.sv:935`); never selected with `HEAD_LAG` 0 |
+| `rd_slot_row_i` | `w_rd_sch_row` (`:1535`) | the row address of each of the 16 read slots (`pumice_core.sv:629`, `:920`) |
+| `rd_issue_i` | `w_rd_issue_v && w_rd_issue_rdy` (`:1536`) | the scheduler's read issue accepted by the store (`pumice_core.sv:639`, `:953`, `:955`) |
+| `rd_issue_slot_i` | `w_rd_issue_slot` (`:1537`) | the slot of that read (`pumice_core.sv:640`, `:954`) |
+| `bank_open_i` | `w_bank_row_active[0]` (`:1538`) | `u_sched_plane.bank_row_active_o`, rank 0 (`pumice_core.sv:1344`) |
+| `arvalid_i`, `arready_i` | `s_axi_arvalid`, `s_axi_arready` (`:1539-1540`) | the core's AXI AR channel |
+| `rvalid_i`, `rready_i`, `rlast_i`, `rid_i` | `s_axi_rvalid`, `s_axi_rready`, `s_axi_rlast`, `s_axi_rid` (`:1541-1544`) | the core's AXI R channel |
 
 : Table 14.4: Event taps of g_perf.u_perf in pumice_core
 
 The AXI taps are the ports of `pumice_core`, not the host port of
 `pumice_top_geared`. When the host data width differs from the core width,
 the geared top puts data-width converters between them
-(`pumice_top_geared.sv:279-281`), and the counters then see the core side.
+(`pumice_top_geared.sv:278-280`), and the counters then see the core side.
 On the board chain the two widths are equal (host 64 bits, DRAM beat 32
 bits times DFI rate 2; `ddr2_char_top.sv:239-245`,
-`pumice_top_geared.sv:132`), so the direct connection is built
-(`pumice_top_geared.sv:260`) and the two ports are the same nets.
+`pumice_top_geared.sv:131`), so the direct connection is built
+(`pumice_top_geared.sv:259`) and the two ports are the same nets.
 
 ## The counters
 
@@ -244,7 +245,7 @@ loads the shadows in the same cycle.
 ### Commands
 
 Commands are counted where the scheduler plane's command stream is accepted
-by the DFI plane: `w_cmd_v && w_cmd_rdy` (`pumice_core.sv:1548`). That point
+by the DFI plane: `w_cmd_v && w_cmd_rdy` (`pumice_core.sv:1518`). That point
 is after the scheduler's release delay, so a command is counted when it is
 handed to the DFI plane, not when it is picked
 (`mc_perf_counters.sv:44-50`). The row lane's ACT and PRE ride in the same
@@ -320,7 +321,7 @@ it either (`mc_perf_counters.sv:76-80`).
 The classification uses the pick event `w_pick_evt`, not the command stream
 the command counters use. The pick event is the command as the pick core
 fires it, before the release delay, so it lines up with the head records of
-the same cycle (`pumice_core.sv:746-749`, `mc_common_pkg.sv:434-449`).
+the same cycle (`pumice_core.sv:665-668`, `mc_common_pkg.sv:434-449`).
 
 ### Which record: pumice reads the head record only
 
@@ -331,7 +332,7 @@ this cycle. The selection is one line:
 (`mc_perf_counters.sv:284`).
 
 With pumice's `HEAD_LAG` 0 the selection is always `rd_head_i`. The second
-record input `rd_head2_i` is connected (`pumice_core.sv:1555`) and never
+record input `rd_head2_i` is connected (`pumice_core.sv:1525`) and never
 selected, and the register `r_rdcol_q` is still assigned every cycle
 (`mc_perf_counters.sv:402`) while nothing reads it. A synthesis tool removes
 both. From the record the block reads three fields: `vld`, `hit` and `slot`
@@ -383,8 +384,8 @@ sum in its storm phase (`test_pumice_top_perf.py:23-25`).
 ## PERF_CTRL.snap and reading a window
 
 `PERF_CTRL.snap` is a write-only single-pulse field: a write of 1 drives
-`perf_snap_i` high for one cycle (`pumice_csr.rdl:1252`,
-`pumice_top.sv:526`). In that cycle:
+`perf_snap_i` high for one cycle (`pumice_csr.rdl:1132`,
+`pumice_top.sv:524`). In that cycle:
 
 - the 12 shadows of Figure 14.2 take their live values
   (`mc_perf_counters.sv:516-529`);
@@ -395,43 +396,43 @@ sum in its storm phase (`test_pumice_top_perf.py:23-25`).
 
 Software procedure: write snap once to start a window and discard what it
 returns; run traffic; write snap again; read the registers
-(`pumice_csr.rdl:1237-1242`). A read of a row-outcome register must come 4
+(`pumice_csr.rdl:1117-1122`). A read of a row-outcome register must come 4
 or more `aclk` cycles after the snap write, because the register block
 answers a read in its request cycle (`mc_perf_counters.sv:38-42`). A 48-bit
 value is split into a `_LO` and a `_HI` register; both come from the same
-shadow, so the pair cannot tear (`pumice_top.sv:250-251`, `:262-263`,
-`:265-266`).
+shadow, so the pair cannot tear (`pumice_top.sv:249-250`, `:261-262`,
+`:264-265`).
 
 ## Registers
 
 The 20 registers are at the same offsets as in granite and gabbro
-(`pumice_csr.rdl:1232-1236`). pumice's map ends the block at 0x34C: there
+(`pumice_csr.rdl:1112-1116`). pumice's map ends the block at 0x34C: there
 are no `PERF_AGE_*` or `PERF_QDEPTH_*` registers (`pumice_csr.md:112-133`).
 The field-level reference is in
 [the register chapter](../ch08_registers/01_csr_map.md).
 
 | Offset | Register | Access | Reads | RDL | Mapped at |
 |---|---|---|---|---|---|
-| 0x300 | PERF_CTRL.snap [0] | write-only pulse | none | `pumice_csr.rdl:1252` | `pumice_top.sv:526` |
-| 0x304 | PERF_INFO.built [0] | read-only | the `PUMICE_PERF_CNT` parameter | `pumice_csr.rdl:1259` | `pumice_top.sv:247` |
-| 0x308 | PERF_CYCLES_LO | read-only | `cycles[31:0]` | `pumice_csr.rdl:1266` | `pumice_top.sv:250` |
-| 0x30C | PERF_CYCLES_HI [15:0] | read-only | `cycles[47:32]` | `pumice_csr.rdl:1272` | `pumice_top.sv:251` |
-| 0x310 | PERF_CMD_RD | read-only | `cmd_rd` | `pumice_csr.rdl:1279` | `pumice_top.sv:252` |
-| 0x314 | PERF_CMD_RDA | read-only | `cmd_rda` | `pumice_csr.rdl:1285` | `pumice_top.sv:253` |
-| 0x318 | PERF_CMD_WR | read-only | `cmd_wr` | `pumice_csr.rdl:1291` | `pumice_top.sv:254` |
-| 0x31C | PERF_CMD_WRA | read-only | `cmd_wra` | `pumice_csr.rdl:1297` | `pumice_top.sv:255` |
-| 0x320 | PERF_CMD_ACT | read-only | `cmd_act` | `pumice_csr.rdl:1303` | `pumice_top.sv:256` |
-| 0x324 | PERF_CMD_PRE | read-only | `cmd_pre` | `pumice_csr.rdl:1309` | `pumice_top.sv:257` |
-| 0x328 | PERF_ROW_HIT | read-only | `row_hit` | `pumice_csr.rdl:1315` | `pumice_top.sv:258` |
-| 0x32C | PERF_ROW_EMPTY | read-only | `row_empty` | `pumice_csr.rdl:1321` | `pumice_top.sv:259` |
-| 0x330 | PERF_ROW_CONFLICT | read-only | `row_conflict` | `pumice_csr.rdl:1327` | `pumice_top.sv:260` |
-| 0x334 | PERF_AR_STALL | read-only | `ar_stall` | `pumice_csr.rdl:1333` | `pumice_top.sv:261` |
-| 0x338 | PERF_RDQ_OCC_SUM_LO | read-only | `rdq_occ_sum[31:0]` | `pumice_csr.rdl:1339` | `pumice_top.sv:262` |
-| 0x33C | PERF_RDQ_OCC_SUM_HI [15:0] | read-only | `rdq_occ_sum[47:32]` | `pumice_csr.rdl:1345` | `pumice_top.sv:263` |
-| 0x340 | PERF_RDQ_OCC_MAX [15:0] | read-only | `rdq_occ_max` | `pumice_csr.rdl:1352` | `pumice_top.sv:264` |
-| 0x344 | PERF_RD_LAT_SUM_LO | read-only | `rd_lat_sum[31:0]` | `pumice_csr.rdl:1359` | `pumice_top.sv:265` |
-| 0x348 | PERF_RD_LAT_SUM_HI [15:0] | read-only | `rd_lat_sum[47:32]` | `pumice_csr.rdl:1365` | `pumice_top.sv:266` |
-| 0x34C | PERF_RD_LAT_CNT | read-only | `rd_lat_cnt` | `pumice_csr.rdl:1372` | `pumice_top.sv:267` |
+| 0x300 | PERF_CTRL.snap [0] | write-only pulse | none | `pumice_csr.rdl:1132` | `pumice_top.sv:524` |
+| 0x304 | PERF_INFO.built [0] | read-only | the `PUMICE_PERF_CNT` parameter | `pumice_csr.rdl:1139` | `pumice_top.sv:246` |
+| 0x308 | PERF_CYCLES_LO | read-only | `cycles[31:0]` | `pumice_csr.rdl:1146` | `pumice_top.sv:249` |
+| 0x30C | PERF_CYCLES_HI [15:0] | read-only | `cycles[47:32]` | `pumice_csr.rdl:1152` | `pumice_top.sv:250` |
+| 0x310 | PERF_CMD_RD | read-only | `cmd_rd` | `pumice_csr.rdl:1159` | `pumice_top.sv:251` |
+| 0x314 | PERF_CMD_RDA | read-only | `cmd_rda` | `pumice_csr.rdl:1165` | `pumice_top.sv:252` |
+| 0x318 | PERF_CMD_WR | read-only | `cmd_wr` | `pumice_csr.rdl:1171` | `pumice_top.sv:253` |
+| 0x31C | PERF_CMD_WRA | read-only | `cmd_wra` | `pumice_csr.rdl:1177` | `pumice_top.sv:254` |
+| 0x320 | PERF_CMD_ACT | read-only | `cmd_act` | `pumice_csr.rdl:1183` | `pumice_top.sv:255` |
+| 0x324 | PERF_CMD_PRE | read-only | `cmd_pre` | `pumice_csr.rdl:1189` | `pumice_top.sv:256` |
+| 0x328 | PERF_ROW_HIT | read-only | `row_hit` | `pumice_csr.rdl:1195` | `pumice_top.sv:257` |
+| 0x32C | PERF_ROW_EMPTY | read-only | `row_empty` | `pumice_csr.rdl:1201` | `pumice_top.sv:258` |
+| 0x330 | PERF_ROW_CONFLICT | read-only | `row_conflict` | `pumice_csr.rdl:1207` | `pumice_top.sv:259` |
+| 0x334 | PERF_AR_STALL | read-only | `ar_stall` | `pumice_csr.rdl:1213` | `pumice_top.sv:260` |
+| 0x338 | PERF_RDQ_OCC_SUM_LO | read-only | `rdq_occ_sum[31:0]` | `pumice_csr.rdl:1219` | `pumice_top.sv:261` |
+| 0x33C | PERF_RDQ_OCC_SUM_HI [15:0] | read-only | `rdq_occ_sum[47:32]` | `pumice_csr.rdl:1225` | `pumice_top.sv:262` |
+| 0x340 | PERF_RDQ_OCC_MAX [15:0] | read-only | `rdq_occ_max` | `pumice_csr.rdl:1232` | `pumice_top.sv:263` |
+| 0x344 | PERF_RD_LAT_SUM_LO | read-only | `rd_lat_sum[31:0]` | `pumice_csr.rdl:1239` | `pumice_top.sv:264` |
+| 0x348 | PERF_RD_LAT_SUM_HI [15:0] | read-only | `rd_lat_sum[47:32]` | `pumice_csr.rdl:1245` | `pumice_top.sv:265` |
+| 0x34C | PERF_RD_LAT_CNT | read-only | `rd_lat_cnt` | `pumice_csr.rdl:1252` | `pumice_top.sv:266` |
 
 : Table 14.7: PERF_* registers of pumice_csr (offsets from pumice_csr.md:112-131)
 
@@ -443,11 +444,11 @@ board does not build the counters.
 
 | Build or test | PUMICE_PERF_CNT | Geometry | What it checks | Source |
 |---|---|---|---|---|
-| Nexys A7 board build | 0, no knob | 8 banks, 16 entries, `ROW_WIDTH` 13 | nothing: the counters are not built | `ddr2_char_macro.sv:545-583` |
+| Nexys A7 board build | 0, no knob | 8 banks, 16 entries, `ROW_WIDTH` 13 | nothing: the counters are not built | `ddr2_char_macro.sv:544-581` |
 | `test_pumice_top_perf`, cell `perf` | 1 | `pumice_top`, `NUM_ENTRIES` 8, DRAM beat 64, BL8, DFI rate 2 | `PERF_INFO.built` reads 1; then four windows (serial, storm, mixed, idle) in which every counter equals a reference probe that decodes commands from the DFI pins and watches AR / R at the core | `test_pumice_top_perf.py:4-43`, `:262`, `:284` |
 | `test_mc_perf_counters`, cell `per_id` | (block alone) | `R_PER_ID` 1, `AXI_ID_WIDTH` 4, interleaved R bursts | the per-id first-beat tracking pumice uses | `test_mc_perf_counters.py:42`, `:76` |
 | `test_mc_perf_counters`, cell `exact` | (block alone) | `HEAD_LAG` 0 | the record selection pumice uses | `test_mc_perf_counters.py:43`, `:78` |
-| `pumice_core_tb_top` | 0 | core bench | nothing: `perf_snap_i` tied 0 | `research-ip/pumice-ddr2-lpddr2/dv/tb/pumice_core_tb_top.sv:264` |
+| `pumice_core_tb_top` | 0 | core bench | nothing: `perf_snap_i` tied 0 | `research-ip/pumice-ddr2-lpddr2/dv/tb/pumice_core_tb_top.sv:258` |
 
 : Table 14.8: Builds and tests that concern the pumice performance counters
 
@@ -462,7 +463,7 @@ reading of any `PERF_*` register.
 ## Open questions and stale comments
 
 1. No pumice board build can turn the counters on: `ddr2_char_macro` does
-   not pass `PUMICE_PERF_CNT` (`ddr2_char_macro.sv:545-583`) and the project
+   not pass `PUMICE_PERF_CNT` (`ddr2_char_macro.sv:544-581`) and the project
    script has no knob. granite's board macro carries the equivalent
    parameter (`GRANITE_PERF_CNT`,
    `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_macro.sv:62`,
@@ -473,11 +474,11 @@ reading of any `PERF_*` register.
    (`mc_perf_counters.sv:434-438`). The board's traffic generators use far
    fewer ids. The area cost has not been measured, because no synthesis run
    has built the block for pumice.
-3. `pumice_core.sv:1528` is a garbled comment: "the bank image, and
+3. `pumice_core.sv:1498` is a garbled comment: "the bank image, and
    (w_rd_head) and the store's per-slot rows". The intended list is the
    read issue, the bank image, the head records (`w_rd_head`) and the
    per-slot rows.
-4. `pumice_core.sv:195-196` ends "the core bit-identical to before". The
+4. `pumice_core.sv:168-169` ends "the core bit-identical to before". The
    first half of the comment ("no counter logic, perf_stat_o reads 0") is
    the checkable fact; "before" names a past state of the code and should
    go.
@@ -487,7 +488,7 @@ reading of any `PERF_*` register.
    `r_rdcol_q` or the unread `rd_head2_i` fields `vld` and `hit` for this
    case. Whether the lint run is clean for the pumice parameter set was not
    checked.
-6. `pumice_core.sv:1521` says the taps are "as gabbro_core's and
+6. `pumice_core.sv:1491` says the taps are "as gabbro_core's and
    granite_core's". They are not the same in two respects, both stated two
    lines below in the instance: `HEAD_LAG` and `R_PER_ID`. The comment
    should say so.

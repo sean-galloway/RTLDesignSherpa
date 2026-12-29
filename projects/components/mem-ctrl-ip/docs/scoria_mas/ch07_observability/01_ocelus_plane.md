@@ -24,7 +24,7 @@
 
 When `HAS_MON` is 1, `scoria_core` builds the family's monitor plane,
 `mc_ocelus_plane`, as `u_ocelus_plane`
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1585-1677`). The
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1608-1700`). The
 module is described once in the shared chapter that follows this one, "The
 Ocelus Plane, `u_ocelus_plane` (`mc_ocelus_plane`)". The shared chapter's
 per-controller tap tables do not cover scoria; scoria's taps are here.
@@ -48,20 +48,20 @@ packed as `mon_cfg_i` (`mc_mon_cfg_t`).
 
 | Plane input | Source in scoria_core | Meaning on scoria | Line |
 |---|---|---|---|
-| `ev_cal_err_i` | 0 | DDR3 has no DQ calibration block | `:1620` |
-| `ev_zq_overdue_i` | `zq_overdue_o` (training plane) | a ZQCS is overdue | `:1621` |
-| `ev_ref_pending_i` | `w_ref_pending` (refresh control) | refresh backlog | `:1622` |
-| `ev_aw_ragged_i` | `w_ev_aw_ragged` = the axi4-plane's `dbg_aw_slverr_o` (`:752`) | an AW was answered SLVERR | `:1623` |
-| `ev_rd_beat_lost_i` | `w_ev_rd_beat_lost` | a read beat was lost | `:1624` |
-| `ev_ret_orphan_i` | `w_ev_ret_orphan` = the axi4-plane's `dbg_ret_orphan_o` (`:754`) | a returned beat with no return entry | `:1625` |
-| `ev_init_done_i` | `init_done_o` | initialization complete | `:1626` |
-| `ev_init_state_i` | 0 | the DDR3 init sequencer exports no state | `:1627` |
-| `ev_dir_flip_i`, `ev_dir_i`, `ev_dir_cause_i`, `ev_dir_batch_i` | the scheduler plane's direction debug outputs (`:1366-1369`) | direction flips of the pick | `:1628-1631` |
-| `ev_cmd_accept_i`, `ev_cmd_accept_op_i` | `w_ev_accept`, `w_ev_accept_op` | a command accepted at the pick | `:1632-1633` |
-| `ev_accept_to_pre_i` | `w_ev_to_pre` | | `:1634` |
-| `ev_store_wr_full_i` | `w_ev_aw_stall` (store) | write store full | `:1635` |
-| `ev_store_rd_full_i` | `w_ev_ar_stall` (store) | read store full | `:1636` |
-| `ev_ring_full_i` | `w_ev_ring_full` (`:751`) | no free return FIFO entry | `:1637` |
+| `ev_cal_err_i` | 0 | DDR3 has no DQ calibration block | `:1643` |
+| `ev_zq_overdue_i` | `zq_overdue_o` (training plane) | a ZQCS is overdue | `:1644` |
+| `ev_ref_pending_i` | `w_ref_pending` (refresh control) | refresh backlog | `:1645` |
+| `ev_aw_ragged_i` | `w_ev_aw_ragged` = the axi4-plane's `dbg_aw_slverr_o` (`:758`) | an AW was answered SLVERR | `:1646` |
+| `ev_rd_beat_lost_i` | `w_ev_rd_beat_lost` | a read beat was lost | `:1647` |
+| `ev_ret_orphan_i` | `w_ev_ret_orphan` = the axi4-plane's `dbg_ret_orphan_o` (`:760`) | a returned beat with no return entry | `:1648` |
+| `ev_init_done_i` | `init_done_o` | initialization complete | `:1649` |
+| `ev_init_state_i` | 0 | the DDR3 init sequencer exports no state | `:1650` |
+| `ev_dir_flip_i`, `ev_dir_i`, `ev_dir_cause_i`, `ev_dir_batch_i` | the scheduler plane's direction debug outputs (`:1389-1392`) | direction flips of the pick | `:1651-1654` |
+| `ev_cmd_accept_i`, `ev_cmd_accept_op_i` | `w_ev_accept`, `w_ev_accept_op` | a command accepted at the pick | `:1655-1656` |
+| `ev_accept_to_pre_i` | `w_ev_to_pre` | | `:1657` |
+| `ev_store_wr_full_i` | `w_ev_aw_stall` (store) | write store full | `:1658` |
+| `ev_store_rd_full_i` | `w_ev_ar_stall` (store) | read store full | `:1659` |
+| `ev_ring_full_i` | `w_ev_ring_full` (`:757`) | no free return FIFO entry | `:1660` |
 
 : Table 15.1: Core event taps of the Ocelus plane on scoria
 

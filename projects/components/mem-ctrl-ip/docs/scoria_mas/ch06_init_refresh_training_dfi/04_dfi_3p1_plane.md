@@ -24,7 +24,7 @@
 
 scoria builds the DFI 3.1 plane `mc_dfi_3p1_plane` as `u_dfi_plane` in
 `scoria_core`
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1449-1527`). The
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1472-1550`). The
 plane carries the scheduler's command stream, the store's write data and the
 DRAM's read data between the controller clock `aclk` and the PHY clock
 `dfi_clk`, and turns each command into DFI pins. Behind the plane,
@@ -81,27 +81,27 @@ parameters at their defaults (CM:357-377).
 
 | Plane parameter | Expression in scoria_core | Core defaults | Genesys2 values | Source |
 |---|---|---|---|---|
-| `NUM_RANKS`, `NUM_CS` | `NUM_RANKS`, `NUM_CS` | 1, 1 | 1, 1 | SC:1450-1451 |
-| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | SC:1452 |
-| `ROW_WIDTH` | `ROW_WIDTH` | 14 | 15 | SC:1453 |
-| `COL_WIDTH` | `COL_WIDTH` | 10 | 10 | SC:1454 |
-| `DFI_RATE` | `DFI_RATE` | 2 | 4 | SC:1455, SC:117 |
-| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 | 64 | SC:1456, SC:118 |
-| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 | 4 | SC:1457, SC:187-189 |
-| `N_SUBCMD` | `(DFI_RATE > BL_PUMICE) ? DFI_RATE / BL_PUMICE : 1` | 1 | 1 | SC:1458, SC:194 |
-| `SUB_COL_STRIDE` | `DRAM_BL` | 8 | 8 | SC:1459, SC:195 |
-| `SUB_PHASE_STRIDE` | `(N_SUBCMD > 1) ? DFI_RATE / N_SUBCMD : 1` | 1 | 1 | SC:1460, SC:196 |
-| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | 1 | SC:1461, SC:534 |
-| `BURST_WORDS` | `(BL_PUMICE >= DFI_RATE) ? BL_PUMICE / DFI_RATE : 1` | 4 | 1 | SC:1462, SC:193 |
-| `RD_EN_CYC` | `(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` | 4 | 1 | SC:1463, SC:199 |
-| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 | 32 | SC:1464, SC:127 |
-| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | 128 | 4 | SC:1465, SC:1430-1431 |
-| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | 32 | 32 | SC:1466, SC:1432-1434 |
-| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | 32 | 32 | SC:1467, SC:1435-1436 |
-| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 | 0 | SC:1468, SC:166, CM:370 |
-| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | 1 | SC:1469, SC:142 |
-| `CMD_HISTORY_EN` | `CMD_HISTORY_EN` | 0 | 0 | SC:1470, ST:83 |
-| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | the core's `HIST_T_*_CORE` | used only with `CMD_HISTORY_EN` | the same | SC:1471-1473 |
+| `NUM_RANKS`, `NUM_CS` | `NUM_RANKS`, `NUM_CS` | 1, 1 | 1, 1 | SC:1473-1474 |
+| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | SC:1475 |
+| `ROW_WIDTH` | `ROW_WIDTH` | 14 | 15 | SC:1476 |
+| `COL_WIDTH` | `COL_WIDTH` | 10 | 10 | SC:1477 |
+| `DFI_RATE` | `DFI_RATE` | 2 | 4 | SC:1478, SC:117 |
+| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 | 64 | SC:1479, SC:118 |
+| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 | 4 | SC:1480, SC:187-189 |
+| `N_SUBCMD` | `(DFI_RATE > BL_PUMICE) ? DFI_RATE / BL_PUMICE : 1` | 1 | 1 | SC:1481, SC:194 |
+| `SUB_COL_STRIDE` | `DRAM_BL` | 8 | 8 | SC:1482, SC:195 |
+| `SUB_PHASE_STRIDE` | `(N_SUBCMD > 1) ? DFI_RATE / N_SUBCMD : 1` | 1 | 1 | SC:1483, SC:196 |
+| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | 1 | SC:1484, SC:540 |
+| `BURST_WORDS` | `(BL_PUMICE >= DFI_RATE) ? BL_PUMICE / DFI_RATE : 1` | 4 | 1 | SC:1485, SC:193 |
+| `RD_EN_CYC` | `(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` | 4 | 1 | SC:1486, SC:199 |
+| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 | 32 | SC:1487, SC:127 |
+| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | 128 | 4 | SC:1488, SC:1453-1454 |
+| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | 32 | 32 | SC:1489, SC:1455-1457 |
+| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | 32 | 32 | SC:1490, SC:1458-1459 |
+| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 | 0 | SC:1491, SC:166, CM:370 |
+| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | 1 | SC:1492, SC:142 |
+| `CMD_HISTORY_EN` | `CMD_HISTORY_EN` | 0 | 0 | SC:1493, ST:83 |
+| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | the core's `HIST_T_*_CORE` | used only with `CMD_HISTORY_EN` | the same | SC:1494-1496 |
 
 : Table 14.1: Parameters of `u_dfi_plane`
 
@@ -124,7 +124,7 @@ therefore always passes through the command FIFO.
 | `DFI_ADDR_BUS_W` | `ROW_WIDTH * DFI_RATE` | 28 | 60 | SC:214 |
 | `DFI_BANK_BUS_W` | `BKW * DFI_RATE` | 6 | 12 | SC:215 |
 | `DFI_CTRL_BUS_W`, `DFI_CS_BUS_W` | `DFI_RATE`, `NUM_RANKS * DFI_RATE` | 2, 2 | 4, 4 | SC:216-217 |
-| Command word `CMD_DW` | op 5 + rank 1 + bank 3 + row + col + AP 1, plus the row lane `PHW` + 2 + bank 3 + row | 34 + 20 = 54 | 35 + 22 = 57 | SC:531-532, `common-ip/rtl/includes/mc_common_pkg.sv:59` |
+| Command word `CMD_DW` | op 5 + rank 1 + bank 3 + row + col + AP 1, plus the row lane `PHW` + 2 + bank 3 + row | 34 + 20 = 54 | 35 + 22 = 57 | SC:537-538, `common-ip/rtl/includes/mc_common_pkg.sv:59` |
 | Write-data word `WD_DW` | data + strobes + last | 145 | 289 | DP:125 |
 | Read-data word `RD_DW` | data + resp 2 + last | 131 | 259 | DP:126 |
 
@@ -132,7 +132,7 @@ therefore always passes through the command FIFO.
 
 | Instance path | Module | Built |
 |---|---|---|
-| `u_dfi_plane` | `mc_dfi_3p1_plane` | always (SC:1449) |
+| `u_dfi_plane` | `mc_dfi_3p1_plane` | always (SC:1472) |
 | `u_dfi_plane.u_cdc` | `mc_dfi_cdc` | always (DP:268-309); `g_async` or `g_sync` by `DFI_CDC_EN` |
 | `u_dfi_plane.u_cmd` | `mc_dfi_3p1_cmd_path` | always (DP:316-362) |
 | `u_dfi_plane.u_cmd.g_sub[0].u_fmt` | `mc_xddr3_dfi_cmd_formatter` | always; one per `N_SUBCMD`, which is 1 (CP:281-339) |
@@ -200,7 +200,7 @@ FIFO head.
 
 ## FIFO depths
 
-`scoria_core` derives the three depths from its parameters (SC:1430-1436).
+`scoria_core` derives the three depths from its parameters (SC:1453-1459).
 
 | FIFO | Rule | Core defaults (`DFI_CDC_EN` 1) | Genesys2 values (`DFI_CDC_EN` 0) |
 |---|---|---|---|
@@ -212,10 +212,10 @@ FIFO head.
 
 : Table 14.4: FIFO depths
 
-`CMD_DELAY_EFF` is `5 + 2 * BURST_WORDS` when `CMD_DELAY` is 0 (SC:535): 13
+`CMD_DELAY_EFF` is `5 + 2 * BURST_WORDS` when `CMD_DELAY` is 0 (SC:541): 13
 at the core defaults and 7 at the Genesys2 values. It is the number of
 cycles the scheduler plane holds a write command behind its data, so the
-write-data FIFO has to hold that lead plus one burst (SC:1428-1429).
+write-data FIFO has to hold that lead plus one burst (SC:1451-1452).
 
 In the two-clock form the read-return FIFO holds every read the aligner can
 have outstanding (`RD_RET_DEPTH` reads of `BURST_WORDS` words). In the
@@ -239,7 +239,7 @@ note gives the LPDDR3 behaviour.
 
 ### The command word
 
-The scheduler plane's command is packed into one word (SC:633-640). With
+The scheduler plane's command is packed into one word (SC:639-646). With
 `DUAL_ISSUE` 1 it is, from the top bit down: `row_phase`, the lane's ACT
 flag, the lane's PRE flag, the lane bank, the lane row, then the main
 command's auto-precharge flag, column, row, bank, rank and operation. The
@@ -293,18 +293,18 @@ pins.
 ### The row lane enable
 
 The lane carries a command only when the scheduler plane's row lane is
-enabled. `scoria_core` enables it with `w_dual_en` (SC:564-567, SC:1170),
+enabled. `scoria_core` enables it with `w_dual_en` (SC:570-573, SC:1194),
 which needs all of:
 
 - the build has the lane (`DUAL_ISSUE` 1);
-- `SCHED_POLICY.dual_issue` is set (RDL:734, ST:534; reset 0);
+- `SCHED_POLICY.dual_issue` is set (`common-ip/regs/mc_sched_csr.rdl:107`, instance RDL:711-717, ST:539; reset 1 since memory-controllers MC-063, 0 before);
 - the memory type is DDR3;
 - `row_phase` differs from both `rd_phase` and `wr_phase`;
 - one column command per DFI word (`w_n_subcmd` is 1).
 
 The phase condition is load bearing: an ACT merged onto the write's phase
 would AND its control pins with the write's and decode as a different
-command (SC:560-563). The path also asserts at elaboration that `DUAL_ISSUE`
+command (SC:566-569). The path also asserts at elaboration that `DUAL_ISSUE`
 needs `DFI_RATE` above 1 (CP:607-619).
 
 ### LPDDR3
@@ -399,7 +399,7 @@ timing comes from flops. The plane ANDs the enable with the gear mask
 
 The write fire is aligned with the command at the pins, so `dfi_wrdata_en`
 rises `PHY_TIMING.t_phy_wrlat` cycles after the write command's DFI word
-(reset 1, RDL:296, ST:667).
+(reset 1, RDL:301, ST:680).
 
 ### Figure 14.6: scoria write-data offset stage in scoria_core: a 3-stage delay line and the t_phy_wrdata tap, with the enable undelayed
 
@@ -412,13 +412,13 @@ the tap select picks the plane's own output or one of the three stages. The
 enable on the left bypasses the stage.
 
 This stage is in `scoria_core`, on `dfi_clk`, after the plane
-(SC:1556-1579). The plane's `dfi_wrdata` and `dfi_wrdata_mask` shift through
+(SC:1579-1602). The plane's `dfi_wrdata` and `dfi_wrdata_mask` shift through
 `r_wrdata_dly` and `r_wrmask_dly`, three stages deep, every cycle
-(SC:1560-1570). The flops have no reset: only cycles that an enable marked
-are used by the PHY (SC:1559). `PHY_TIMING.t_phy_wrdata` (2 bits, reset 0;
-RDL:304, ST:669) selects the tap: 0 is the plane's output with no flop, and
-1, 2 or 3 is that many cycles late (SC:1571-1579). `dfi_wrdata_en_o` is
-connected straight from the plane (SC:1509), so the data trails its enable
+(SC:1583-1593). The flops have no reset: only cycles that an enable marked
+are used by the PHY (SC:1582). `PHY_TIMING.t_phy_wrdata` (2 bits, reset 0;
+RDL:309, ST:682) selects the tap: 0 is the plane's output with no flop, and
+1, 2 or 3 is that many cycles late (SC:1594-1602). `dfi_wrdata_en_o` is
+connected straight from the plane (SC:1532), so the data trails its enable
 by `t_phy_wrdata` cycles, which is the DFI 3.1 `tphy_wrdata` parameter.
 
 ## `u_rd`, the read path
@@ -459,21 +459,21 @@ axi4-plane. The status outputs are in the centre.
   assertion fails (RA:350-355).
 
 The read-enable window opens `PHY_TIMING.t_rddata_en` cycles after the read
-command's DFI word (reset 6, RDL:297, ST:668). `scoria_top` floors the
+command's DFI word (reset 6, RDL:302, ST:681). `scoria_top` floors the
 read-to-write gap it gives the scheduler on the same window width
-(`RD_EN_CYC_TOP`, ST:193-196, ST:437-448).
+(`RD_EN_CYC_TOP`, ST:193-196, ST:442-453).
 
 The plane ties the aligner's calibration and MRR inputs off (DP:418-419).
 
 ### The two status outputs
 
-`rd_beat_lost_o` goes to the Ocelus plane's `ev_rd_beat_lost_i` (SC:1489,
-SC:1624). With `DFI_CDC_EN` 1 the pulse crosses to `aclk` through a
+`rd_beat_lost_o` goes to the Ocelus plane's `ev_rd_beat_lost_i` (SC:1512,
+SC:1647). With `DFI_CDC_EN` 1 the pulse crosses to `aclk` through a
 `sync_pulse`; with 0 it is a wire (DP:426-437).
 
 `rd_ret_busy_o` is the aligner's "a read is outstanding", a combinational
 decode of a `dfi_clk` counter (RA:183). It goes to the scheduler plane
-(SC:1488, SC:1322), which synchronizes it through two flops (SP:1061-1070)
+(SC:1511, SC:1345), which synchronizes it through two flops (SP:1085-1094)
 and passes it to the pick core. There it is read only under
 `REF_WAIT_RD_RETURN` (AB:1712-1719, AB:1735), a pick-core parameter that
 defaults to 0 (AB:213) and that the scheduler plane does not set. So the
@@ -519,17 +519,17 @@ The CSR level and `init_done` meet in the gate at the top; the result is
 registered into `dfi_clk` and ORed with the plane's ODT, which is constant 0.
 The figure shows the one-flop form; the note gives the synchronizer form.
 
-The stage is in `scoria_core` (SC:1533-1554).
+The stage is in `scoria_core` (SC:1556-1577).
 
-1. `w_odt_on_src` is `odt_static_i & init_done_o` (SC:1538).
-   `PHY_TIMING.odt_static` resets to 1 (RDL:306, ST:670). ODT is therefore
+1. `w_odt_on_src` is `odt_static_i & init_done_o` (SC:1561).
+   `PHY_TIMING.odt_static` resets to 1 (RDL:311, ST:683). ODT is therefore
    low through power-up and the init MRS chain, and low again from the cycle
    an init restart drops `init_done`.
 2. With `DFI_CDC_EN` 1 the level passes a 3-flop `cdc_synchronizer` on
-   `dfi_clk` (SC:1539-1545). With 0 it passes one flop, `r_odt_on`, reset 0
-   (SC:1546-1553).
+   `dfi_clk` (SC:1562-1568). With 0 it passes one flop, `r_odt_on`, reset 0
+   (SC:1569-1576).
 3. `dfi_odt_o` is the plane's ODT ORed with the level on every rank and
-   phase (SC:1554).
+   phase (SC:1577).
 
 The ODT is a level, not a per-write window: once init is done it stays high
 through reads, writes and idle cycles.
@@ -538,33 +538,39 @@ through reads, writes and idle cycles.
 
 | Pin | Driven from | Clock domain | Source |
 |---|---|---|---|
-| `dfi_cke_o` | the init sequencer's `cke_o`, copied to every rank and phase | `aclk` | SC:654, SC:994 |
-| `dfi_reset_n_o` | the init sequencer's `dram_reset_n_o` | `aclk` | SC:993 |
-| `dfi_wrdata_cs_n_o` | constant 0 | none | SC:1440 |
-| `dfi_rddata_cs_n_o` | constant 0 | none | SC:1441 |
+| `dfi_cke_o` | the init sequencer's `cke_o`, copied to every rank and phase | `aclk` | SC:660, SC:1000 |
+| `dfi_reset_n_o` | the init sequencer's `dram_reset_n_o` | `aclk` | SC:999 |
+| `dfi_wrdata_cs_n_o` | constant 0 | none | SC:1463 |
+| `dfi_rddata_cs_n_o` | constant 0 | none | SC:1464 |
 
 : Table 14.6: DFI pins driven outside the plane
 
 CKE and RESET# are `aclk` levels presented on a bus that is otherwise on
 `dfi_clk`. They change only during init (SC:81-83). The two data chip
 selects are constant 0, which selects rank 0; a multi-rank build would have
-to drive them from the granted command's rank (SC:1438-1439).
+to drive them from the granted command's rank (SC:1461-1462).
 
 `dfi_init_start_o` is the plane's sticky start flop (DP:311) and
-`dfi_init_complete_i` enters the plane's crossing (SC:1514-1515). The init
-sequencer raises `w_init_start` and waits for `w_init_complete` (SC:1009-1010,
-SC:1486-1487). On the Genesys2 rig the PHY has no init handshake:
+`dfi_init_complete_i` enters the plane's crossing (SC:1537-1538). The init
+sequencer raises `w_init_start` and waits for `w_init_complete` (SC:1015-1016,
+SC:1509-1510). On the Genesys2 rig the PHY has no init handshake:
 `dfi_init_complete_i` is tied high and `dfi_init_start_o` is open
 (`projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/rtl/scoria_char_harness.sv:445-447`,
 a repository-root path).
 
 ## Gear and burst length: the runtime framing inputs
 
-Two CSR fields describe the PHY's framing at run time: `DFI_PHASE.gear_ratio`
-(log2 of the active phases per DFI cycle, reset 2; RDL:259, ST:671) and
-`DFI_PHASE.bl` (the JEDEC burst length, reset 8; RDL:270, ST:672).
+Two values describe the PHY's framing: the gear (log2 of the active phases
+per DFI cycle) and `DFI_PHASE.bl` (the JEDEC burst length, reset 8; RDL:275,
+ST:685). The gear is the build's: `scoria_top` drives `gear_i` with the
+constant `GEAR_RATIO` = log2(`DFI_RATE`) (ST:197-199, ST:684), and the
+read-only field `DFI_PHASE.gear_ratio` reports the same constant (RDL:255-264,
+ST:307-308). Until the register convergence of 2026-12-28 the field was
+read / write with reset 2 and drove `gear_i` itself; no host or test wrote
+it, and the PHY's gear is fixed by the build, so it took the form pumice and
+granite have.
 
-`scoria_core` derives three values from them (SC:543-558):
+`scoria_core` derives three values from them (SC:549-564):
 
 - `w_bl_pumice` = `bl_i >> BL_SHIFT`, the burst in per-phase beats;
 - `w_active_rate` = `1 << gear_i`;
@@ -578,12 +584,13 @@ exists, so the two strides select nothing.
 
 The plane uses `gear_i` once more: it masks the two enable buses to the
 active phases, `phase p active when p < (1 << gear_i)` (DP:236-252). With
-`gear_ratio` equal to log2 of the build's `DFI_RATE` the mask is all ones.
-The mask's width is `$clog2(DFI_RATE) + 1` bits (DP:239-241); see open
-question 1 for a `DFI_RATE` 2 build at the reset value.
+`gear_i` equal to log2 of the build's `DFI_RATE`, which `scoria_top` now
+guarantees, the mask is all ones. The mask's width is
+`$clog2(DFI_RATE) + 1` bits (DP:239-241); open question 1 records what that
+did to a `DFI_RATE` 2 build while the gear came from the register.
 
 `scoria_top` clamps the three phase fields to the build's last phase before
-they reach the core (ST:450-462).
+they reach the core (ST:455-467).
 
 ## Registered and combinational boundaries
 
@@ -593,12 +600,12 @@ they reach the core (ST:450-462).
 | Command FIFO to formatter | combinational: unpack and gate | CP:185-241 |
 | Formatter to pins | flops, then the combinational rotate and merge | CF:414-434, CP:443-513 |
 | Store to write-data FIFO | FIFO write | DC:194-210, DC:351-364 |
-| Write-data FIFO to `dfi_wrdata` | combinational from the FIFO head at `t_phy_wrdata` 0; 1 to 3 flops otherwise | WS:112-113, SC:1571-1579 |
+| Write-data FIFO to `dfi_wrdata` | combinational from the FIFO head at `t_phy_wrdata` 0; 1 to 3 flops otherwise | WS:112-113, SC:1594-1602 |
 | `dfi_wrdata_en` | combinational from the owed count and the FIFO's valid | WS:97-101 |
 | `dfi_rddata_en` | combinational from the delay-line flops | RA:126-135 |
 | `dfi_rddata` to read-return FIFO | combinational from the pins | RA:178-181 |
 | Read-return FIFO to the axi4-plane | FIFO read | DC:381-395 |
-| `dfi_odt` | one flop or a 3-flop synchronizer, then an OR | SC:1539-1554 |
+| `dfi_odt` | one flop or a 3-flop synchronizer, then an OR | SC:1562-1577 |
 | Leveling pins | 3-flop synchronizers, pulse synchronizer | DP:460-505 |
 
 : Table 14.7: Boundaries of the DFI plane and the two stages
@@ -607,20 +614,20 @@ they reach the core (ST:450-462).
 
 | Group | Signals | Neighbour | Source |
 |---|---|---|---|
-| Controller clock, reset | `ctl_clk` = `aclk`, `ctl_rstn` = `aresetn` | core | SC:1475-1476 |
-| PHY clock, reset | `dfi_clk`, `dfi_rstn` | core ports; `scoria_top` synchronizes the reset per domain | SC:1490-1491, ST:243-267 |
-| Command | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` [`CMD_DW`] | scheduler plane | SC:1477-1479, SC:1337-1338 |
-| Write data | `wd_valid_i`, `wd_ready_o`, `wd_data_i` {last, strobes, data} | record store commit stream | SC:1480-1482, SC:887-888 |
-| Read data | `rd_valid_o`, `rd_ready_i`, `rd_data_o` {last, resp, data} | axi4-plane | SC:1483-1485, SC:746-747 |
-| Init handshake | `init_start_i`, `init_complete_o` | init sequencer | SC:1486-1487 |
-| Status | `rd_ret_busy_o`, `rd_beat_lost_o` | scheduler plane; Ocelus plane | SC:1488-1489 |
-| Configuration | `memtype_i`, `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | CSR block, core framing logic | SC:1492-1500 |
-| DFI command pins | `dfi_address_o`, `dfi_bank_o`, `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o`, `dfi_cs_n_o`; `dfi_odt_o` through the static ODT stage | PHY | SC:1501-1507, SC:1554 |
-| DFI write pins | `dfi_wrdata_en_o`; `dfi_wrdata_o`, `dfi_wrdata_mask_o` through the offset stage | PHY | SC:1508-1510, SC:1571-1579 |
-| DFI read pins | `dfi_rddata_en_o`, `dfi_rddata_i`, `dfi_rddata_valid_i` | PHY | SC:1511-1513 |
-| DFI init pins | `dfi_init_start_o`, `dfi_init_complete_i` | PHY | SC:1514-1515 |
-| Leveling, controller side | `wl_req_cs_n_i`, `wl_wrlvl_cs_n_i`, `wl_strobe_i`, `wl_ack_cs_n_o`, `wl_prime_dq_o` | training plane | SC:1517-1521 |
-| Leveling pins | `dfi_phylvl_req_cs_n_o`, `dfi_phylvl_ack_cs_n_i`, `dfi_phy_wrlvl_cs_n_o`, `dfi_wrlvl_strobe_o`, `dfi_prime_dq_i` | PHY | SC:1522-1526 |
+| Controller clock, reset | `ctl_clk` = `aclk`, `ctl_rstn` = `aresetn` | core | SC:1498-1499 |
+| PHY clock, reset | `dfi_clk`, `dfi_rstn` | core ports; `scoria_top` synchronizes the reset per domain | SC:1513-1514, ST:246-270 |
+| Command | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` [`CMD_DW`] | scheduler plane | SC:1500-1502, SC:1360-1361 |
+| Write data | `wd_valid_i`, `wd_ready_o`, `wd_data_i` {last, strobes, data} | record store commit stream | SC:1503-1505, SC:893-894 |
+| Read data | `rd_valid_o`, `rd_ready_i`, `rd_data_o` {last, resp, data} | axi4-plane | SC:1506-1508, SC:752-753 |
+| Init handshake | `init_start_i`, `init_complete_o` | init sequencer | SC:1509-1510 |
+| Status | `rd_ret_busy_o`, `rd_beat_lost_o` | scheduler plane; Ocelus plane | SC:1511-1512 |
+| Configuration | `memtype_i`, `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | CSR block, core framing logic | SC:1515-1523 |
+| DFI command pins | `dfi_address_o`, `dfi_bank_o`, `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o`, `dfi_cs_n_o`; `dfi_odt_o` through the static ODT stage | PHY | SC:1524-1530, SC:1577 |
+| DFI write pins | `dfi_wrdata_en_o`; `dfi_wrdata_o`, `dfi_wrdata_mask_o` through the offset stage | PHY | SC:1531-1533, SC:1594-1602 |
+| DFI read pins | `dfi_rddata_en_o`, `dfi_rddata_i`, `dfi_rddata_valid_i` | PHY | SC:1534-1536 |
+| DFI init pins | `dfi_init_start_o`, `dfi_init_complete_i` | PHY | SC:1537-1538 |
+| Leveling, controller side | `wl_req_cs_n_i`, `wl_wrlvl_cs_n_i`, `wl_strobe_i`, `wl_ack_cs_n_o`, `wl_prime_dq_o` | training plane | SC:1540-1544 |
+| Leveling pins | `dfi_phylvl_req_cs_n_o`, `dfi_phylvl_ack_cs_n_i`, `dfi_phy_wrlvl_cs_n_o`, `dfi_wrlvl_strobe_o`, `dfi_prime_dq_i` | PHY | SC:1545-1549 |
 
 : Table 14.8: Interfaces of `u_dfi_plane`
 
@@ -631,23 +638,25 @@ no synchronizer (open question 3).
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `DFI_PHASE` | 0x060 | `rd_phase` | 2:0 | 0 | `rd_phase_i`, clamped | RDL:251, ST:664 |
-| `DFI_PHASE` | 0x060 | `wr_phase` | 6:4 | 0 | `wr_phase_i`, clamped | RDL:252, ST:665 |
-| `DFI_PHASE` | 0x060 | `gear_ratio` | 8:7 | 2 | `gear_i` | RDL:259, ST:671 |
-| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i`, the framing | RDL:270, ST:672 |
-| `DFI_PHASE` | 0x060 | `row_phase` | 15:13 | 0 | `row_phase_i`, clamped; rides in the command word | RDL:272, ST:666 |
-| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i` | RDL:296, ST:667 |
-| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i` | RDL:297, ST:668 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 | `memtype_i` | RDL:298, ST:421 |
-| `PHY_TIMING` | 0x064 | `t_phy_wrdata` | 25:24 | 0 | the offset stage's tap | RDL:304, ST:669 |
-| `PHY_TIMING` | 0x064 | `odt_static` | 28 | 1 | the static ODT stage | RDL:306, ST:670 |
-| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 0 | `dual_issue_en_i`, one term of `w_dual_en` | RDL:734, ST:534 |
+| `DFI_PHASE` | 0x060 | `rd_phase` | 2:0 | 0 | `rd_phase_i`, clamped | RDL:253, ST:677 |
+| `DFI_PHASE` | 0x060 | `wr_phase` | 6:4 | 0 | `wr_phase_i`, clamped | RDL:254, ST:678 |
+| `DFI_PHASE` | 0x060 | `gear_ratio` | 8:7 | read-only, driven by the build: 2 at `DFI_RATE` 4 | nothing: it reports `GEAR_RATIO`, the constant `gear_i` takes | RDL:264, ST:199, ST:308, ST:684 |
+| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i`, the framing | RDL:275, ST:685 |
+| `DFI_PHASE` | 0x060 | `row_phase` | 15:13 | 0 | `row_phase_i`, clamped; rides in the command word | RDL:277, ST:679 |
+| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i` | RDL:301, ST:680 |
+| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i` | RDL:302, ST:681 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 | `memtype_i` | RDL:303, ST:426 |
+| `PHY_TIMING` | 0x064 | `t_phy_wrdata` | 25:24 | 0 | the offset stage's tap | RDL:309, ST:682 |
+| `PHY_TIMING` | 0x064 | `odt_static` | 28 | 1 | the static ODT stage | RDL:311, ST:683 |
+| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 1 | `dual_issue_en_i`, one term of `w_dual_en` | `mc_sched_csr.rdl:107`, RDL:711-717, ST:539 |
 
 : Table 14.9: CSR fields of the DFI plane and the two stages
 
 With the reset values the two column phases and the row phase are all 0, so
-`w_dual_en` is false until software moves `row_phase` off the column phases
-and sets `SCHED_POLICY.dual_issue`.
+`w_dual_en` is false until software moves `row_phase` off the column phases.
+`SCHED_POLICY.dual_issue` resets to 1 since memory-controllers MC-063 (0
+before), so the phase condition is the only thing that keeps the lane off
+at reset.
 
 ## Verification
 
@@ -663,18 +672,20 @@ The command path and the formatter have unit tests in the common-ip suite
 
 Found by reading the RTL; none is confirmed by a simulation.
 
-1. **A `DFI_RATE` 2 build at the reset `gear_ratio` masks both enables
-   off.** The plane computes the active rate as `RATEW'(1) << gear_i` with
-   `RATEW` = `$clog2(DFI_RATE) + 1` (DP:239-241). With `DFI_RATE` 2 that is 2
-   bits, and the reset `gear_ratio` of 2 (RDL:259) shifts the 1 out, so the
-   active rate reads 0, no phase is active (DP:243-247), and
-   `dfi_wrdata_en_o` and `dfi_rddata_en_o` are 0 (DP:250-252) until software
-   writes `gear_ratio` 1. `DFI_RATE` 2 is the default of `scoria_core`,
-   `scoria_top` and `scoria_top_geared` (SC:117, ST:43). The reset value
-   matches a `DFI_RATE` 4 build only, and the RDL comment at RDL:253-258
-   says so ("this build = 4").
+1. **Closed 2026-12-28: a `DFI_RATE` 2 build at the reset `gear_ratio`
+   masked both enables off.** The plane computes the active rate as
+   `RATEW'(1) << gear_i` with `RATEW` = `$clog2(DFI_RATE) + 1` (DP:239-241).
+   With `DFI_RATE` 2 that is 2 bits, and the register's reset of 2 shifted
+   the 1 out, so the active rate read 0, no phase was active (DP:243-247),
+   and `dfi_wrdata_en_o` and `dfi_rddata_en_o` were 0 (DP:250-252) until
+   software wrote `gear_ratio` 1. `DFI_RATE` 2 is the default of
+   `scoria_core`, `scoria_top` and `scoria_top_geared` (SC:117, ST:43).
+   `gear_i` is now the build's log2(`DFI_RATE`) (ST:197-199, ST:684) and the
+   field is read-only (RDL:255-264), so the case cannot arise through
+   `scoria_top`. A direct instance of `scoria_core` still takes `gear_i`
+   from its parent.
 2. **`w_sub_phase_stride` truncates.** It is `PHW'(w_bl_pumice)`
-   (SC:557): 4 cast to 2 bits is 0 at the Genesys2 values, and 8 cast to 1
+   (SC:563): 4 cast to 2 bits is 0 at the Genesys2 values, and 8 cast to 1
    bit is 0 at the core defaults. It has no effect while `N_SUBCMD` is 1,
    since only sub-command 0 is built. A build with `N_SUBCMD` above 1 would
    need the stride `DFI_RATE / N_SUBCMD` (SC:196), which the runtime
@@ -682,15 +693,15 @@ Found by reading the RTL; none is confirmed by a simulation.
 3. **`aclk` CSR values are read on `dfi_clk` with no synchronizer.**
    `memtype_i`, `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`,
    `t_rddata_en_i`, `gear_i`, `n_subcmd_i` and the strides enter the plane's
-   `dfi_clk` logic directly (SC:1492-1500), and `t_phy_wrdata_i` the offset
-   stage (SC:1572). In a two-clock build they are safe only if software
+   `dfi_clk` logic directly (SC:1515-1523), and `t_phy_wrdata_i` the offset
+   stage (SC:1595). In a two-clock build they are safe only if software
    changes them while no command is in flight. Nothing in the RTL enforces
    that. `dfi_cke_o` and `dfi_reset_n_o` are `aclk` levels on the DFI bus in
    the same way (SC:81-83).
 4. **Same-clock read-return FIFO of 4 against 32 outstanding reads.** With
    `DFI_CDC_EN` 0 the read-return FIFO is `DFI_RD_FIFO_DEPTH`, 4
-   (SC:1430-1431), while the aligner admits `RD_RET_DEPTH` 32 reads
-   (SC:1464). A full FIFO loses a beat (RA:266-272, RA:358). The depth is
+   (SC:1453-1454), while the aligner admits `RD_RET_DEPTH` 32 reads
+   (SC:1487). A full FIFO loses a beat (RA:266-272, RA:358). The depth is
    safe only if the axi4-plane always drains the FIFO at least as fast as
    the PHY fills it; that argument is not in the files read for this
    chapter. The aligner's own comment gives the sizing contract as "return
@@ -703,11 +714,11 @@ Found by reading the RTL; none is confirmed by a simulation.
    monotonic (once); leveling re-runs are future work"). Is a restart that
    does not re-handshake with the PHY the intended behaviour?
 6. **`rd_ret_busy` has no reader.** The aligner's busy level is synchronized
-   in the scheduler plane (SP:1061-1070) and used in the pick core only
+   in the scheduler plane (SP:1085-1094) and used in the pick core only
    under `REF_WAIT_RD_RETURN`, which is 0 (AB:213, AB:1735). The two
    synchronizer flops and the wire carry nothing in scoria.
 7. **The data chip selects are constant 0.** `dfi_wrdata_cs_n_o` and
-   `dfi_rddata_cs_n_o` (SC:1440-1441) are correct for one rank only; the
+   `dfi_rddata_cs_n_o` (SC:1463-1464) are correct for one rank only; the
    core has `NUM_RANKS` and `NUM_CS` parameters that allow more.
 8. **The write-leveling synchronizers ignore `DFI_CDC_EN`.** A same-clock
    build keeps all five cells (DP:460-505), which add three or four cycles
@@ -724,7 +735,7 @@ Found by reading the RTL; none is confirmed by a simulation.
 10. **Stale comments.** DP:110-115 says scoria sets `RD_EN_CYC` to
     `ceil(DRAM_BL / DFI_RATE)`; the core passes `(BL_PUMICE + DFI_RATE - 1) /
     DFI_RATE` (SC:199). DP:117-121 describes `DUAL_ISSUE` 0 as scoria's
-    setting; scoria passes its own `DUAL_ISSUE`, default 1 (SC:1469). DC:8-12
+    setting; scoria passes its own `DUAL_ISSUE`, default 1 (SC:1492). DC:8-12
     says all traffic crosses "ONLY through gaxi_fifo_async"; the same-clock
     form and the leveling synchronizers do not. DC:48-49 and DC:14-15 name
     other boards and `pumice_dfi_cdc`. CP:573 prints the tag
@@ -732,5 +743,5 @@ Found by reading the RTL; none is confirmed by a simulation.
     "LPDDR2" in a module that decodes DDR3 and is selected by
     `MEMTYPE_LPDDR3`. RA:58 names `pumice_dfi_cmd_path` and RA:269 names
     `pumice_rd_return_ring`. The RDL text for `PHY_TIMING` and `DFI_PHASE`
-    (RDL:244-250, RDL:279-294) describes an a7ddrphy board and an older host
+    (RDL:246-252, RDL:284-299) describes an a7ddrphy board and an older host
     program.

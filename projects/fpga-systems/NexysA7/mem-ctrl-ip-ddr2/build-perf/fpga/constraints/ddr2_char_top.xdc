@@ -303,9 +303,27 @@ set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
 ## CAL_CTRL (calibration kick), MON_CTRL (enables that also clear tables),
 ## MON_WATERMARK (flush pulses), and every status / statistics register.
 ## A field that software toggles while traffic runs must be timed.
+##
+## MC-063 (the shared scheduler register block): SCHED_DIR_RP, SCHED_KNOBS and
+## SCHED_FR_DIR are pumice registers now. mc_scheduler_plane's knob latch takes
+## them (and SCHED_POLICY.dir_mode) only at a 512-cycle quiet point. They are
+## NOT in this list: see the SCHED_POLICY note below (ISSUE-033).
 ##==============================================================================
 set_false_path -from [get_cells -hierarchical -regexp \
-    {.*u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TUNING|INIT_TIMING[01]|CAL_ZQ_INTERVAL|CAL_ZQ_TIMING|CAL_TRAIN_TIMING|SCHED_POLICY|SCHED_WR_WM|SCHED_FAIR_CFG|SCHED_DIR_ADAPT|SCHED_DIR_STARVE|AGG|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|REF_TIMING_PB|MR[0-3]|LP_MR[123]_OP|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
+    {.*u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TUNING|INIT_TIMING[01]|CAL_ZQ_INTERVAL|CAL_ZQ_TIMING|CAL_TRAIN_TIMING|SCHED_WR_WM|SCHED_FAIR_CFG|SCHED_DIR_ADAPT|SCHED_DIR_STARVE|AGG|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|REF_TIMING_PB|MR[0-3]|LP_MR[123]_OP|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
+
+## SCHED_POLICY, by field (memory-controllers ISSUE-033). The two fast-release
+## bits (fast_rd_release, fast_rearm_span) feed mc_cmd_release's arm term
+## combinationally, and that term drives the token shift register, the token
+## count and the fast flag in one cycle: an untimed change under traffic could
+## let them disagree. They are TIMED, so a write is seen by all three in the
+## same cycle.
+## dir_mode, SCHED_DIR_RP, SCHED_KNOBS and SCHED_FR_DIR are TIMED too: their only
+## load is mc_scheduler_plane's knob latch, which copies them in any idle cycle
+## once it is quiet, so an untimed write could be frozen half-changed when
+## demand arrives. The path is register to register and one level deep.
+set_false_path -from [get_cells -hierarchical -regexp \
+    {.*u_csr/field_storage_reg\[SCHED_POLICY\]\[(access_pref|age_thresh|col_sel|dual_issue|order_mode|prio_sub|qos_en|row_sel)\].*}]
 
 ## The harness CSR's own configuration into the controller and the PHY: the
 ## controller cfg word (memory variant, PHY write latency, read-data enable,

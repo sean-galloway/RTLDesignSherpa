@@ -369,9 +369,6 @@ module ddr2_char_top #(
         // ablation). The per-bank CAM store (BANK_CAM_DEPTH > 0), RD_PER_ID 0
         // and the research configuration are not offered: pumice_core
         // rejects them on the record store (MC-043).
-`ifdef PUMICE_HEAD_REC_EXACT
-        .HEAD_REC_EXACT  (`PUMICE_HEAD_REC_EXACT),
-`endif
 `ifdef PUMICE_CAM_LOOKUP
         .CAM_LOOKUP      (`PUMICE_CAM_LOOKUP),
 `endif

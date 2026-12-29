@@ -26,7 +26,7 @@ the default since scoria TASK-013, and FR-FCFS):
   2026-12-06).
 
 * ``knobs_alt`` -- the runtime policy knobs (SCHED_KNOBS / SCHED_FR_DIR /
-  SCHED_BANK_DIR) driven to the OPPOSITE of every reset value before init, so
+  SCHED_DIR_RP and SCHED_POLICY.dir_mode) driven to the OPPOSITE of every reset value before init, so
   the scheduler plane's quiescent-point latch takes them, then mixed traffic:
   every word must land and return. Proves the knob path is live and that no
   combination of the flipped knobs breaks the datapath.
@@ -364,8 +364,9 @@ async def cocotb_test_scoria_core_modes(dut):
             getattr(dut, name).value = (0 if val else 1) if width == 1 else (8 if val != 8 else 4)
     if tt.startswith("multigen_"):
         # scoria_csr's resets for the page policy (PAGE_POLICY_CFG.policy_mode
-        # 3 = fixed_open, PAGE_TIMEOUT.tr_init 2) and the streak cap as the
-        # cell asks (SCHED_FAIR_CFG: reset is enable 1, cap 16)
+        # 3 = fixed_open, PAGE_TIMEOUT_CFG.tr_init 0 since MC-063, pumice's
+        # reset; 2 before) and the streak cap as the cell asks (SCHED_FAIR_CFG:
+        # reset is enable 1, cap 32; the cell runs 16)
         dut.page_mode_i.value = int(os.environ["MG_PAGE_MODE"])
         dut.page_tr_init_i.value = int(os.environ["MG_TR_INIT"])
         dut.fair_en_i.value = int(os.environ["MG_FAIR_EN"])
@@ -636,7 +637,7 @@ def test_scoria_core_modes(request, test_type, core):
                      "MG_OUTSTANDING": "32", "MG_BURSTS": "3000,2000,2000",
                      "MG_MAX_CYCLES": "120000", "MG_MIN_COLS_PER_K": "800",
                      "MG_FAIR_EN": "1", "MG_FAIR_CAP": "16",
-                     "MG_PAGE_MODE": "3", "MG_TR_INIT": "2", "MG_DUAL_ISSUE": "1",
+                     "MG_PAGE_MODE": "3", "MG_TR_INIT": "0", "MG_DUAL_ISSUE": "1",
                      "MG_WR_HIGH_WM": "2", "MG_WR_LOW_WM": "1",
                      "MG_WR_BATCH_MAX": "16"}
     run(python_search=[tests_dir], verilog_sources=verilog_sources,

@@ -104,7 +104,7 @@ not reach the DRAM address. Two host addresses that differ only in those
 two bits map to the same rank, bank, row and column. The bank group that
 andesite drives on `dfi_bg_o` is taken from the upper bits of the 3-bit
 bank instead (the scheduler plane chapter, section "The bank-group
-adapter"), and `dfi_bank_o` carries all 3 bank bits. This is listed in the
+stand-in"), and `dfi_bank_o` carries all 3 bank bits. This is listed in the
 last chapter.
 
 ## Open questions

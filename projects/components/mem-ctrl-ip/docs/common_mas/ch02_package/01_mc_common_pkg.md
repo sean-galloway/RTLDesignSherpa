@@ -91,9 +91,9 @@ Three bits: bit 2 is the low-power axis and bits 1:0 are the generation
 reaches the planes as a port: the init plane, the DDR2 training plane and
 its two clients, the scheduler plane and the three DFI planes with their
 command paths take a `memtype_e` input. Each controller derives it once, at
-a cast or a constant: `pumice_top.sv:371-373`, `scoria_top.sv:419`,
-`granite_top_geared.sv:483`, and the constant `MEMTYPE_DDR3` at
-`gabbro_core.sv:394`.
+a cast or a constant: `pumice_top.sv:372-374`, `scoria_top.sv:426`,
+`granite_top_geared.sv:485`, and the constant `MEMTYPE_DDR3` at
+`gabbro_core.sv:397`.
 
 The last column is where the name appears in a controller's RTL. It does
 not say that a build of that memory type exists or was run.
@@ -258,7 +258,7 @@ The field name is the same and the meaning is not; the chapter on
 `mc_store_bank_fifo` describes how the pick core uses it.
 
 **Who reads a head record.** `mc_scheduler_plane` takes the four records and
-the two lookup lanes (`mc_scheduler_plane.sv:419-425`). `mc_sched_blk_mask`
+the two lookup lanes (`mc_scheduler_plane.sv:434-440`). `mc_sched_blk_mask`
 clears `vld` of a record whose slot the streak cap blocks and passes the
 rest through (`mc_sched_blk_mask.sv:50-64`). `mc_cmd_arb_bank` reads the
 masked records (`mc_cmd_arb_bank.sv:405-411`). `mc_perf_counters` reads the
@@ -294,7 +294,7 @@ drives the lanes.
 The `MC_HX_*` facts are a per-slot vector, `rd_slot_x` and `wr_slot_x`, that
 only `mc_store_cam` drives (`mc_store_cam.sv:163-164`, `:463`, `:469`). The
 scheduler plane's streak cap reads `MC_HX_COLOK` per entry
-(`mc_scheduler_plane.sv:1273`), and the pick core reads `MC_HX_OLDEST` by
+(`mc_scheduler_plane.sv:1331`), and the pick core reads `MC_HX_OLDEST` by
 slot (`mc_cmd_arb_bank.sv:993`). The pick core takes the other three facts
 from the head record's `more`, `more2` and `gsoon` fields, not from the
 vector (`mc_common_pkg.sv:231-234`).
@@ -345,9 +345,9 @@ package's two configuration structs are `mc_sched_knobs_t`, here, and
 
 `mc_sched_knobs_t` is 52 bits (`mc_common_pkg.sv:285-310`). Each field has
 the name of a build parameter of a pick core. `mc_scheduler_plane` takes it
-on `knobs_i` (`mc_scheduler_plane.sv:239`) and reads it only when its
-parameter `RUNTIME_POLICY_KNOBS` is 1 (`mc_scheduler_plane.sv:150`); it then
-latches the struct at a quiescent point (`mc_scheduler_plane.sv:1075-1146`).
+on `knobs_i` (`mc_scheduler_plane.sv:254`) and reads it only when its
+parameter `RUNTIME_POLICY_KNOBS` is 1 (`mc_scheduler_plane.sv:158`); it then
+latches the struct at a quiescent point (`mc_scheduler_plane.sv:1099-1205`).
 With the parameter 0 the pick core uses its build parameters
 (`mc_cmd_arb_bank.sv:599-603`).
 
@@ -359,15 +359,32 @@ With the parameter 0 the pick core uses its build parameters
 | `rd_prio_wr_burst`, `rd_prio_idle` | 8 each | only `mc_cmd_arb_frfcfs` |
 | `ap_drain_armed`, `ap_sibling_hold`, `row_fire_stale`, `dir_owns_rows` | 1 each | `mc_cmd_arb_bank` (`:600-603`) |
 | `dir_hold_idle` | 8 | `mc_cmd_arb_bank` (`:1328-1329`) |
-| `pp_open_drain_arm` | 1 | `mc_page_policy`, through `mc_scheduler_plane.sv:870-879` |
+| `pp_open_drain_arm` | 1 | `mc_page_policy`, through `mc_scheduler_plane.sv:885-894` |
 
 : Table 4.9: The fields of mc_sched_knobs_t
 
-Only scoria sets `RUNTIME_POLICY_KNOBS` to 1 (`scoria_core.sv:1148`) and
-drives the struct, from its ports (`scoria_core.sv:899-921`, `:1165`). It drives all
-of the fields, the 13 that only `mc_cmd_arb_frfcfs` reads included
-(`scoria_core.sv:903-915`); in scoria's build those 13 reach no logic. In
-the other four controllers the struct input is left at its default of 0.
+Since memory-controllers MC-063 pumice, scoria and andesite set
+`RUNTIME_POLICY_KNOBS` to 1, each from its scheduler settings file
+(`CFG_RUNTIME_POLICY_KNOBS`, line 63 of `pumice_sched_cfg.svh`,
+`scoria_sched_cfg.svh` and `andesite_sched_cfg.svh`; bound at
+`pumice_core.sv:1134`, `scoria_core.sv:1172` and
+`andesite_scheduler_plane.sv:639`). Before MC-063 only scoria did.
+
+- pumice and scoria drive the struct from their ports, which their
+  register blocks drive (`pumice_core.sv:1048-1070`, `:1159`;
+  `scoria_core.sv:907-929`, `:1197`). They drive all of the fields, the
+  13 that only `mc_cmd_arb_frfcfs` reads included; in a BANK_PICK build
+  those 13 reach no logic.
+- andesite has no register block and drives every field with the
+  setting of the same name (`andesite_scheduler_plane.sv:346-368`,
+  `:676`), so its latch reloads the values it reset to.
+- granite and gabbro set the parameter to 0 and leave the struct input
+  at its default of 0.
+
+The latch resets to the plane's parameters, not to 0, so a controller
+runs its settings from reset until the first quiescent point after a
+register write (scheduler plane chapter, "The policy knob latch"; the registers
+are in the chapter "Registers").
 
 ## The Ocelus types
 
@@ -416,14 +433,14 @@ status: seven 16-bit counts, `err_rec_count`, `rd_error_count`,
 and `dropped_count`.
 
 Both structs appear only on core and top-level ports (for example
-`granite_core.sv:245-253`). `mc_ocelus_plane` itself takes the fields as
+`granite_core.sv:248-256`). `mc_ocelus_plane` itself takes the fields as
 separate ports.
 
 ## The performance counter types
 
 | Type | Bits | Lines | Written by | Read by |
 |---|---|---|---|---|
-| `mc_pick_evt_t` | 53 | `:439-449` | `mc_scheduler_plane`, `pick_evt_o` (`mc_scheduler_plane.sv:500`, `:1958-1966`) | `mc_perf_counters` (`mc_perf_counters.sv:159`) |
+| `mc_pick_evt_t` | 53 | `:439-449` | `mc_scheduler_plane`, `pick_evt_o` (`mc_scheduler_plane.sv:515`, `:2026-2034`) | `mc_perf_counters` (`mc_perf_counters.sv:159`) |
 | `mc_perf_stat_t` | 512 | `:379-395` | the core, from `mc_perf_counters`' snapped outputs | the controller's `PERF_*` CSRs |
 | `mc_age_evt_t` | 36 | `:400-414` | `mc_bank_fifo_store`, `age_evt_o` (`mc_bank_fifo_store.sv:318`) | `mc_age_perf_counters` (`mc_age_perf_counters.sv:92`) |
 | `mc_age_perf_stat_t` | 344 | `:418-432` | `mc_age_perf_counters`, `stat_o` (`mc_age_perf_counters.sv:95`) | the controller's `PERF_AGE_*` CSRs |

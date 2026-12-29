@@ -717,22 +717,28 @@ class Pumice(Device):
         if kw:
             self._wr("SCHED_POLICY", **kw)
 
-    def set_dir_mode(self, *, read_priority: bool,
+    def set_dir_mode(self, *, read_priority: Optional[bool],
                      wr_starve: Optional[int] = None,
                      wr_burst: Optional[int] = None) -> None:
-        """The direction register's mode (granite SCHED_POLICY.dir_mode and
-        SCHED_DIR_RP; memory-controllers MC-024). read_priority False = the
-        symmetric register (the reset); True = read priority, tuned by
-        wr_starve (MC cycles a write head may wait, 0 = never) and wr_burst
+        """The direction register's mode (SCHED_POLICY.dir_mode and
+        SCHED_DIR_RP; memory-controllers MC-024, in every controller's map
+        since MC-063). read_priority None = the controller's RDL reset (the
+        symmetric register on granite / gabbro, read priority on pumice /
+        scoria); False = the symmetric register; True = read priority, tuned
+        by wr_starve (MC cycles a write head may wait, 0 = never) and wr_burst
         (write hold cap in columns, 0 = none); None leaves a knob as it is.
-        A map without the field (pumice) has only the symmetric register:
-        False is a no-op there, True raises rather than measuring the wrong
-        mode under the right name."""
+        A map without the field has only the symmetric register: None and
+        False are no-ops there, True raises rather than measuring the wrong
+        mode under the right name. On a controller with the knob latch
+        (pumice, scoria) the write is taken at the next quiescent point (512
+        idle controller cycles)."""
         if not self._has_field("SCHED_POLICY", "dir_mode"):
             if read_priority:
-                raise ValueError("read_priority needs SCHED_POLICY.dir_mode (granite, MC-024); "
+                raise ValueError("read_priority needs SCHED_POLICY.dir_mode (MC-024); "
                                  "this controller's map has no such field")
             return
+        if read_priority is None:
+            read_priority = bool(self.field_default("SCHED_POLICY", "dir_mode"))
         kw: Dict[str, int] = {}
         if wr_starve is not None:
             kw["wr_starve"] = wr_starve & 0xFFF

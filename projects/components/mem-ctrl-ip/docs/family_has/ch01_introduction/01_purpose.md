@@ -43,7 +43,7 @@ Since 2026-12-27 every core builds the same four-stage stack
    (`common-ip/rtl/macro/mc_store_bank_fifo.sv:7-10`).
 3. **One scheduler plane**, `mc_scheduler_plane`, with the BANK_PICK pick
    core `mc_cmd_arb_bank`
-   (`common-ip/rtl/macro/mc_scheduler_plane.sv:1511-1512`).
+   (`common-ip/rtl/macro/mc_scheduler_plane.sv:1569-1570`).
 4. **One DFI plane**, chosen by DRAM generation: `mc_dfi_2p1_plane`,
    `mc_dfi_3p1_plane` or `mc_dfi_4p0_plane`.
 

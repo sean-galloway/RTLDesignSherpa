@@ -1,7 +1,7 @@
 // mc_scheduler_plane as scoria_core builds it. scoria MAS, scheduler chapter. This .dot is the source.
-// Classes from the RTL (mc_scheduler_plane.sv): g_knob_latch :1075-1140 -> Registered; g_streak_cap :1152 -> Registered;
-//   g_bank_pick.u_bank_pick (mc_cmd_arb_bank) :1511-1665 -> pick; u_bank_timers :958, u_global_timers :1012 -> Registered;
-//   g_page_policy :862 -> Registered; command FIFO + u_cmd_release :1863-1941 -> Storage / Registered.
+// Classes from the RTL (mc_scheduler_plane.sv): g_knob_latch :1075-1167 -> Registered; g_streak_cap :1181 -> Registered;
+//   g_bank_pick.u_bank_pick (mc_cmd_arb_bank) :1545-1699 -> pick; u_bank_timers :958, u_global_timers :1012 -> Registered;
+//   g_page_policy :862 -> Registered; command FIFO + u_cmd_release :1897-1975 -> Storage / Registered.
 //   Init, mode register, refresh are outside the plane on scoria (g_no_init :761, g_no_mode_reg :801, g_no_refresh :849).
 digraph scoria_sched_plane {
     rankdir=TB;
@@ -9,7 +9,7 @@ digraph scoria_sched_plane {
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
     graph [splines=ortho, nodesep=0.9, ranksep=1.1, newrank=true, fontname="Helvetica",
            label=<<B>mc_scheduler_plane as scoria builds it (u_sched_plane, aclk): BANK_PICK on exact head records, with init, refresh and ZQ requests from outside the plane</B>>, labelloc=t, labeljust=c, fontsize=12];
-    csr   [label="Policy knobs from the CSR block\nknobs_i (mc_sched_knobs_t),\nbank_rd_prio, wr_starve, wr_burst\n(streak_en, streak_cap go straight\nto the streak cap)", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    csr   [label="Policy knobs from the CSR block\nknobs_i (mc_sched_knobs_t),\nSCHED_POLICY.dir_mode, SCHED_DIR_RP\nwr_starve, wr_burst\n(streak_en, streak_cap go straight\nto the streak cap)", style="rounded,filled", fillcolor="#E2EFDA", group=K];
     init  [label="From u_init\ninit_cmd_* (MRS, ZQCL),\ninit_done", style="rounded,filled", fillcolor="#E2EFDA", group=I];
     store [label="From mc_store_cam (u_store)\nhead and lookup records,\nslot facts, ins_hold (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
     ref   [label="From u_refresh\nref_req, drain, kind, bank", style="rounded,filled", fillcolor="#E2EFDA", group=R];

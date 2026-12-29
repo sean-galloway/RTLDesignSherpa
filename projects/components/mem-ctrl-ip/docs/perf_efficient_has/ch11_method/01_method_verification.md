@@ -89,6 +89,8 @@ By that rule granite's 100 MHz build (+0.006 ns) is a measurement point and
 | Shared macro suite, 2026-12-26 | 70 passed, 6 expected failures | same suite | - |
 | Simulation, 2026-12-28, with the scheduler settings files | top suite 47 passed, 5 skipped, 1 expected failure; lint 0 errors | top suite 39 passed; lint 0 errors | none; its settings file is checked by the alignment test |
 | Shared macro suite, 2026-12-28 | 111 passed, 1 skipped, 6 expected failures, `test_mc_sched_cfg_alignment.py` among them | same suite | same suite |
+| Simulation, 2026-12-28, with the scheduler convergence (memory-controllers MC-063), func level from clean | macro suite 4 passed; top suite 47 passed, 5 skipped, 1 expected failure | macro suite 4 passed; top suite 39 passed | none; its settings file is checked by the alignment test |
+| Shared macro suite, 2026-12-28, with MC-063 | 252 passed, 1 skipped, 6 expected failures | same suite | same suite |
 | Board, 2026-12-28 | none with the single axi4-plane | Genesys2, 100 MHz, 189 cells, 0 mismatched, `sku100align` (Chapter 10) | none |
 | Board | Nexys A7, 75 and 100 MHz, 285 cells each, 0 mismatched, 2026-12-26 | Genesys2, 100 MHz, 189 cells, 0 mismatched, 2026-12-26 | none |
 | Formal | end-of-updates pass not run since the pool age; no property covers the pool age | same; the restart property fails at its base case (ISSUE-015, open) | none |

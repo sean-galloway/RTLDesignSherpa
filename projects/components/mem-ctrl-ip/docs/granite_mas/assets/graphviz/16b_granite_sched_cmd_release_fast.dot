@@ -5,7 +5,7 @@
 // granite_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
 // This .dot is the source of the figure (no generator script is kept).
 // Parameters assumed: CMD_DELAY 7 (board: DFI_RATE 2, DRAM_BL 4, beat 32 over device 16: BURST_WORDS 1), FAST_RD_RELEASE 1, FAST_REARM_SPAN 1;
-// fast_rd_en_i = 1 and fast_rearm_span_i = 1 (tied in granite_core), so w_span_sel = 1:
+// fast_rd_en_i = 1 and fast_rearm_span_i = 1 (SCHED_POLICY.fast_rd_release / fast_rearm_span at their reset, MC-063), so w_span_sel = 1:
 // r_fast is set by the span re-arm (w_arm), and the idle-run rule (r_idle >= r_smax)
 // is built but never selected -- drawn dashed.
 // Classes (common-ip/rtl/fub/mc_cmd_release.sv):
@@ -36,12 +36,12 @@ digraph granite_sched_cmd_release_fast {
 
     spans [group=A, label="Per-op span registers, 17 bits each\nr_sp_act, r_sp_rd, r_sp_rda, r_sp_wr, r_sp_wra,\nr_sp_pre, r_sp_ref, r_sp_zq: the longest spacing\na command of that op starts\nr_sp_oth (any other op): the largest of all\nand r_gm, + CMD_DELAY + 1", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     popr  [group=B, label="r_pop_d, r_pop_span [16:0]\nthe pop and its span,\none cycle late", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    idle  [group=C, label="Idle-run rule (built, not selected:\nfast_rearm_span_i = 1)\nr_idle >= r_smax = r_gm + CMD_DELAY", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
+    idle  [group=C, label="Idle-run rule (built, not selected at reset:\nSCHED_POLICY.fast_rearm_span = 1)\nr_idle >= r_smax = r_gm + CMD_DELAY", shape=box, peripheries=2, style="filled,dashed", fillcolor="#D6E4F0"];
     { rank=same; spans; popr; idle; }
 
     wait  [group=C, label="Span wait r_wait [16:0], r_wait_z\nnext = max(r_wait - 1, r_pop_span) after a pop,\nelse r_wait - 1; r_wait_z = next is 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
-    arm   [group=D, label="Re-arm w_arm (comb)\nr_wait_z AND no pop last cycle AND FIFO empty\nAND no token in the delay line AND no hold\nAND init_done (fast_rd_en, span select tied 1)", shape=box];
+    arm   [group=D, label="Re-arm w_arm (comb)\nr_wait_z AND no pop last cycle AND FIFO empty\nAND no token in the delay line AND no hold\nAND init_done (SCHED_POLICY.fast_rd_release\nand fast_rearm_span at reset, both 1)", shape=box];
 
     rfast [group=E, label="r_fast (registered)\nset by w_arm; cleared by a write push", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 

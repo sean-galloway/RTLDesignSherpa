@@ -1,11 +1,11 @@
 # memory-controllers — task lane
 
-**Next ID: MC-063** — never recycle a number.
+**Next ID: MC-065** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 10 | accepted, not started |
-| [active/](active/) | 8 | in progress right now |
+| [open/](open/) | 11 | accepted, not started |
+| [active/](active/) | 9 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 4 | parked pending a named condition |
@@ -28,6 +28,8 @@
 
 - **MC-057** -- one MAS per controller in `mem-ctrl-ip/docs` (`MAS_ddr2-perf-efficient-granite_v0.1`
   drafted 2026-12-24; gabbro, pumice, scoria, aplite, rhyolite to follow). [active/MC-057.md](active/MC-057.md).
+- **MC-063** -- converge the scheduler plane binding, the scheduler register block and the DV
+  suite shape across all controllers. Proposal written 2026-12-28. [active/MC-063.md](active/MC-063.md).
 - **MC-062** -- one axi4-plane for every controller, two storage-planes (`mc_store_bank_fifo`,
   `mc_store_cam`). Built, simulated, run on every board 2026-12-27; awaiting review.
   [active/MC-062.md](active/MC-062.md).
@@ -42,6 +44,8 @@
 
 - **MC-055** -- explore row reuse: log PRE-to-ACT interval and activations per row in the
   model; feeds MC-039 and MC-040. [open/MC-055.md](open/MC-055.md).
+- **MC-064** -- port andesite's wrapper-level scheduler cases (archived by MC-063) to the
+  shared bench, when andesite is taken up. [open/MC-064.md](open/MC-064.md).
 - **MC-061** -- run the per-bank FIFO store with its queues 8 deep (16 today) and measure the
   full effect: sim, area, timing, both boards. A future task. [open/MC-061.md](open/MC-061.md).
 - **MC-056** -- explore an Impulse-style gather window in front of the controller; consumer

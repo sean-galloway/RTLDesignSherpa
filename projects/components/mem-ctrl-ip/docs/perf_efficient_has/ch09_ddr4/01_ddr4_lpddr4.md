@@ -79,15 +79,18 @@ no edit to the working DDR2 or DDR3 controller (Chapter 13).
 | Item | Where | State |
 |---|---|---|
 | DFI 4.0 plane | `common-ip/rtl/macro/mc_dfi_4p0_plane.sv` | Exists. Carries parity, a gear select and data-bus inversion (`:17-18`, `:43`, `:118-119`). Built only by the research DDR4 controller, andesite |
-| Bank-group timers | `mc_scheduler_plane` `NUM_BG` (SP:39), timers at SP:1008-1044 | Exist. Separate long and short spacings for commands within and across bank groups |
-| Bank group out of the pick | SP:1667 | **Missing for this class.** The BANK_PICK branch ties the command's bank group to 0; only the research pick core supplies it (SP:1769) |
+| Bank-group timers | `mc_scheduler_plane` `NUM_BG` (SP:47), timers at SP:1023-1068 | Exist. Separate long and short spacings for commands within and across bank groups |
+| Bank group out of the pick | SP:1691, SP:1029-1032, SP:1972-1980 | **A stand-in since memory-controllers MC-063 (2026-12-28).** The BANK_PICK branch still ties the bank group in the command word to 0; only the research pick core supplies it (SP:1793). For a BANK_PICK build with `NUM_BG` above 1 the plane drives `cmd_bg_o` from the upper bits of the command's bank and spaces every column pair and every activate pair at the larger of the plain and the same-group value. Still missing: the pick itself has no bank-group view, so the shorter different-group spacings are not used |
 | Memory-type codes | PK:41-47 | Exist |
 
 : Table 11.1: Shared RTL a DDR4 member of this class would use, at commit ae51a748f with the fixes of 2026-12-27 applied
 
 The third row is the known gap between the class and DDR4: BANK_PICK does
 not tell the timers which bank group a command is for, so the long and
-short column and activate spacings cannot be applied. Closing it is part of
+short column and activate spacings cannot be applied separately. The
+stand-in keeps every pair legal by using the long value for all of them and
+gives the DFI plane a bank group; it is not built by granite or gabbro,
+which have one bank group. Closing the gap is part of
 the diorite work and is not open for a decision now.
 
 ## What DDR4 and LPDDR4 change (from the research member's README)

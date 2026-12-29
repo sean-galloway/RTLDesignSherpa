@@ -91,3 +91,7 @@ Chapters marked "shared" live under `../shared_mas/` and are included by every b
 ### Chapter 10: Area, Timing and Status
 
 - [Per-block area, timing closure, tests and board status](ch10_area_timing/01_area_timing.md)
+
+### Chapter 11: The Scheduler Register Block (shared)
+
+- [The scheduler register block: one definition for every controller with a register map](../shared_mas/ch_sched_registers/01_sched_registers.md)

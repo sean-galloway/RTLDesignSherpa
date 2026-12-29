@@ -27,14 +27,14 @@
 
 gabbro is the class on DDR3. The class core is the same blocks with the same
 values as granite: the same store, 16 slots per direction, the same queues,
-the pool age, BANK_PICK and the row lane (BC:74, BC:88, BC:112, BC:705,
-BC:709-729). The scheduler settings are granite's too: gabbro reads them
+the pool age, BANK_PICK and the row lane (BC:74, BC:88, BC:112, BC:706,
+BC:710-730). The scheduler settings are granite's too: gabbro reads them
 from its own file,
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
 (BC:60), which equals granite's in every value but the restart quiesce
 below (Chapter 3, "One settings file per member"; the values are in
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2)). Since 2026-12-28 that includes the close-page sibling hold,
+"Which controller sets what" (Tables 8.2a, 8.2b, 8.2c and 8.2 of the common-ip MAS)). Since 2026-12-28 that includes the close-page sibling hold,
 which gabbro did not build before (BC:1010; "Measured results" below).
 That is why the two MAS books share their store, counter and
 monitor chapters. What changes is everything DDR3 itself changes: the init
@@ -60,20 +60,20 @@ ODT held from a register field.
 
 ## Init sequence
 
-`mc_xddr3_init_sequencer` (BC:860) runs the DDR3 power-up sequence once
+`mc_xddr3_init_sequencer` (BC:861) runs the DDR3 power-up sequence once
 after reset and again when software asks. Unlike DDR2 it drives two device
 pins itself, RESET# and CKE, and it issues four mode-register sets and one
-ZQCL. `mc_xddr3_mode_register` (BC:896) records each value as it is issued
+ZQCL. `mc_xddr3_mode_register` (BC:897) records each value as it is issued
 so software can read the set back; no datapath timing is taken from it. The
 scheduler plane is built in external-init mode, as in granite.
 
 Re-running init while the scheduler holds state needs care that DDR2 did not:
 gabbro builds the scheduler plane's restart quiesce, which quiets the plane
-for the re-init (`RESTART_QUIESCE`, BC:859, BC:997); granite does not
+for the re-init (`RESTART_QUIESCE`, BC:860, BC:1014); granite does not
 build it. This is the one scheduler setting in which gabbro differs from
 granite, and gabbro's settings file states the reason: a DDR3 restart
 drops RESET#, so the banks must be closed first
-(`gabbro_sched_cfg.svh:35`). A formal property on that restart fails
+(`gabbro_sched_cfg.svh:34`). A formal property on that restart fails
 at its base case and is open (memory-controllers ISSUE-015,
 `TRK/memory-controllers/issue/open/ISSUE-015.md`).
 
@@ -87,9 +87,9 @@ plane.
 
 DDR3 lets a controller run up to eight refreshes late or early
 (`common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv:10`, `:31`).
-`mc_xddr3_refresh_ctrl` (BC:937) keeps that account and raises a request to
+`mc_xddr3_refresh_ctrl` (BC:938) keeps that account and raises a request to
 the scheduler; the plane's internal refresh controller is not built
-(BC:1001). With the reset register values it behaves strictly: every
+(BC:990). With the reset register values it behaves strictly: every
 interval is requested at once. Postponing under demand, pulling in when idle
 and the temperature derate are runtime options.
 
@@ -97,9 +97,9 @@ and the temperature derate are runtime options.
 
 The long calibration at power-up (ZQCL) is an init command. The periodic
 short calibration (ZQCS) is a client in the training plane
-(`mc_xddr3_training_plane`, BC:1209) that asks the scheduler once per
+(`mc_xddr3_training_plane`, BC:1247) that asks the scheduler once per
 interval and waits; the scheduler plane is built with the ZQ client on
-(BC:998). ZQCS is off at reset. One defect is open: the training plane ties
+(BC:987). ZQCS is off at reset. One defect is open: the training plane ties
 the ZQ controller's demand input to 0, so the "defer under demand" placement
 behaves as the plain placement (memory-controllers BUG-008,
 `TRK/memory-controllers/bug/open/BUG-008.md`).
@@ -115,7 +115,7 @@ the leveling pins, so this path is simulated only.
 ## ODT
 
 gabbro holds ODT static from a register field once init is done
-(BC:1362-1378). It is not switched per write.
+(BC:1400-1416). It is not switched per write.
 
 ## Gear ratio, PHY and burst length
 
@@ -127,7 +127,7 @@ build option (`DFI_CDC_EN`, BC:100).
 ## LPDDR3
 
 gabbro does not build LPDDR3. The core has no memory-type port; the type is
-the constant `MEMTYPE_DDR3` (BC:396), and the package states LPDDR3 is out of
+the constant `MEMTYPE_DDR3` (BC:397), and the package states LPDDR3 is out of
 scope (`gabbro_pkg.sv:100`). The shared init sequencer contains LPDDR3 states
 (`common-ip/rtl/fub/mc_xddr3_init_sequencer.sv:251-255`, branch at `:311`),
 but gabbro can never enter them. The directory name
@@ -145,7 +145,7 @@ not an open question of this book.
 | DDR3 at 80 MHz | Board-proven, first silicon only, 2026-12-03 | write / read 1,209.4 / 1,209.6 MB/s at burst 64 |
 | Periodic ZQCS | Simulated only | off at reset; no board measurement on record |
 | Write leveling | Simulated only | rig does not connect the leveling pins |
-| LPDDR3 | Not built. Waits for an LPDDR board (ruling of 2026-12-27) | BC:396, `gabbro_pkg.sv:100` |
+| LPDDR3 | Not built. Waits for an LPDDR board (ruling of 2026-12-27) | BC:397, `gabbro_pkg.sv:100` |
 
 : Table 10.1: gabbro status by technology and feature at commit ae51a748f with the fixes of 2026-12-27 and the scheduler settings file of 2026-12-28 applied
 

@@ -182,12 +182,18 @@ def _lane_drv(env=None):
 
 def test_row_lane_fields_exist_where_granite_has_them():
     c = _ctrl()
-    # granite's names; dual_issue at granite's bit, row_phase at granite's bit 13
-    assert c.field_default("SCHED_POLICY", "dual_issue") == 0
+    # granite's names; dual_issue at granite's bit, row_phase at granite's
+    # [15:13] (3 bits since the 2026-12-28 register convergence)
+    # reset 1 since MC-063 (granite's, CFG_DUAL_ISSUE); the lane stays inert
+    # at reset because all three DFI_PHASE phases reset equal
+    assert c.field_default("SCHED_POLICY", "dual_issue") == 1
+    assert c.field_default("DFI_PHASE", "rd_phase") == c.field_default("DFI_PHASE", "wr_phase") == 0
     assert c.field_default("DFI_PHASE", "row_phase") == 0
     rm = c.regs
     assert tuple(rm._field_lo_width("SCHED_POLICY", "dual_issue"))[:2] == (12, 1)
-    assert tuple(rm._field_lo_width("DFI_PHASE", "row_phase"))[:2] == (13, 2)
+    assert tuple(rm._field_lo_width("DFI_PHASE", "row_phase"))[:2] == (13, 3)
+    assert tuple(rm._field_lo_width("DFI_PHASE", "rd_phase"))[:2] == (0, 3)
+    assert tuple(rm._field_lo_width("DFI_PHASE", "wr_phase"))[:2] == (4, 3)
 
 
 def test_row_lane_is_the_gabbro_sku():

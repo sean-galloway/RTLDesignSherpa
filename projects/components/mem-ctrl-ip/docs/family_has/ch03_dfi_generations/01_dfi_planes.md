@@ -59,7 +59,7 @@ packaging. So each revision is its own named plane.
 | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | scoria | gabbro |
 | DDR4 / LPDDR4 | `mc_dfi_4p0_plane` | andesite | diorite (no RTL) |
 
-: Table 6.1: One DFI plane per DRAM generation (`pumice_core.sv:1433`, `granite_core.sv:1053`, `scoria_core.sv:1441`, `gabbro_core.sv:1255`, `andesite_core.sv:991`)
+: Table 6.1: One DFI plane per DRAM generation (`pumice_core.sv:1409`, `granite_core.sv:1106`, `scoria_core.sv:1472`, `gabbro_core.sv:1308`, `andesite_core.sv:992`)
 
 Within one revision the usual sizes are parameters: widths, the number of
 DFI phases, FIFO depths. The DFI gear ratio must be the same on the

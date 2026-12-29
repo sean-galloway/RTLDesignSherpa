@@ -74,7 +74,7 @@ queues are the class's rules:
   it comes. Combining and snarf are not built: the core is instantiated with
   `MERGE_EN` 0 and its snarf probe tied off (SB:250, SB:285-296), and both
   member cores stop elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or
-  `SHARED_ADDR_MAP` is set (GC:486-488, BC:580-582).
+  `SHARED_ADDR_MAP` is set (GC:487-489, BC:581-583).
 
 What the class gives up is the research class's freedom to pick any waiting
 request. What it keeps is the freedom that matters most: the pick ranges

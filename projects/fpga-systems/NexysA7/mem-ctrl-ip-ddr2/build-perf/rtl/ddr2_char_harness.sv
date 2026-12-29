@@ -35,7 +35,6 @@ module ddr2_char_harness
     parameter int CMD_HISTORY_EN  = 0,
     parameter int SCHED_CORE      = 1,    // pumice pick core: 1 = BANK_PICK, 0 = FRFCFS
     parameter bit HEAD_REC_STORE  = (SCHED_CORE == 1),  // pumice TASK-063: the head-record CAM store (pumice_core; forces BANK_PICK)
-    parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
     parameter int CAM_LOOKUP      = 1,     // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = 1'b1, // pumice: last same-row column carries auto-precharge (TASK-044; 0 = the BUG-027-era A/B)
@@ -737,7 +736,6 @@ module ddr2_char_harness
         .CMD_HISTORY_EN   (CMD_HISTORY_EN),
         .SCHED_CORE       (SCHED_CORE),
         .HEAD_REC_STORE   (HEAD_REC_STORE),
-        .HEAD_REC_EXACT   (HEAD_REC_EXACT),
         .CAM_LOOKUP       (CAM_LOOKUP),
         .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),

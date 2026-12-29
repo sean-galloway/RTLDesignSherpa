@@ -48,6 +48,11 @@ BL_WORDS = BL // DFI_RATE
 
 
 def _idle(dut):
+    # SCHED_POLICY.fast_rd_release / fast_rearm_span (MC-063): granite_core
+    # ports, at their resets (what the core tied before); with granite_core as
+    # the toplevel a port default is not applied.
+    dut.fast_rd_en_i.value = 1
+    dut.fast_rearm_span_i.value = 1
     dut.memtype_i.value = 0
     dut.page_policy_i.value = 0          # OPEN
     dut.page_mode_i.value = 0

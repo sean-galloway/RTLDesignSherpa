@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-033** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-034** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -17,7 +17,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 9 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 23 | done (kept for history) |
+| [closed/](closed/) | 24 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -56,6 +56,9 @@ None.
 
 ## Closed
 
+- **ISSUE-033** -- scheduler register fields that were false paths and could be written under
+  traffic. CLOSED 2026-12-28: the two fast-release bits (all four boards) and the knob latch
+  inputs (pumice, scoria) are timed paths. [closed/ISSUE-033.md](closed/ISSUE-033.md).
 - **ISSUE-027** -- the DDR2 comparison doc tells no story. CLOSED 2026-12-22: seventh edition
   restructured headline-first, one section per knob with a "why", tables to appendices.
   [closed/ISSUE-027.md](closed/ISSUE-027.md).

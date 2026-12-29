@@ -58,14 +58,16 @@ shared RTL and the board build files do not differ between b8c1131c8 and
 ae51a748f; only host scripts and results do. The fixes of 2026-12-27 change
 no gabbro file; the one changed file that gabbro compiles,
 `common-ip/rtl/macro/mc_scheduler_plane.sv`, changed only inside the
-command-history scoreboard (`:1972-1998`), which gabbro does not build
-(`HAS_CMD_HISTORY` 0, `gabbro_core.sv:1013`). Two builds and board passes
+command-history scoreboard (`:2040-2066`), which gabbro does not build
+(`HAS_CMD_HISTORY` 0, `gabbro_core.sv:992`). Two builds and board passes
 are later than that tree and have sections of their own at the end of this
 chapter: the single axi4-plane build of 2026-12-27 (`sku100axi1`) and the
 scheduler-settings build of 2026-12-28 (`sku100align`), which turns the
 close-page sibling hold on. Every area, timing and board number above those
 two sections is from a tree before them. No formal run has been made on
-either. For the pool
+either. The scheduler convergence of 2026-12-28 (memory-controllers
+MC-063) is later still and has one build and one board pass, `sku100mc063`, from the uncommitted tree; its section
+is the last before "Status". For the pool
 age:
 
 - area: measured for the controller and the store as totals (Table 18.3).
@@ -171,7 +173,7 @@ Reading the table:
   logic is folded into the core's own 38 LUT / 879 FF line or optimized
   away. The report does not say which.
 - The DFI-side static-ODT register and the write-data offset delay line
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1354-1407`)
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:1392-1445`)
   are core-level logic and are part of the 879 FF line.
 - The whole board top in the same build is 45,260 LUT, 41,803 FF, 8 BRAM36
   and 32 DSP (`BOARD/build-gabbro/fpga/reports/utilization_impl.txt:35`, `:40`, `:106`;
@@ -505,6 +507,27 @@ included. Lint reports 0 errors on `gabbro_core` and `gabbro_top_geared`.
 
 Per-cell table: `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/char_gabbro_board_aligned_old_vs_new_2026-12-28.csv`.
 
+## The scheduler convergence, 2026-12-28 (MC-063)
+
+After the scheduler settings build the scheduler plane was converged across
+the controllers (memory-controllers MC-063; working tree of 2026-12-28, not
+yet committed). In gabbro it changes the binding of `u_sched_plane` (every
+policy parameter bound from the settings file, Chapter 9), the register map
+(six registers moved, `SCHED_POLICY` gains `fast_rd_release` and
+`fast_rearm_span` and resets to 0x00047000 where it reset to 0x00040000,
+Chapter 16, Table 16.36) and the DV layout (a macro suite beside the top
+suite, Chapter 17, "Verification suites"). Every setting keeps the value
+the scheduler settings build had, and out of reset the two new register
+fields carry the values the core tied before.
+
+One bitstream has been built from this tree and run on the board: gabbro on the Genesys2 at 100 MHz, old `sku100align`, new `sku100mc063`, uncommitted tree: 189 cells, 0 mismatches; mean total bandwidth 3,501.4 to 3,500.2 MB/s; routed LUT 54,052 to 54,075, FF 50,609 to 50,643, worst setup slack +0.615 to +0.847 ns. Two cells moved 2 percent or more, both `half_burst8` sweep cells: 2,522.1 to 2,417.1 and 2,518.5 to 2,434.2 MB/s, worst read latency 80 to 183 and 86 to 183 cycles. An A/B of five runs per bitstream showed the dips in both builds: old, 12 of 30 sweep cells with a worst latency of 128 cycles or more, mean 2,493.2 MB/s; new, 5 of 30, mean 2,510.2 MB/s. A second build the same day (`sku100mc063b`: the phase fields at 3 bits, the three `REF_STATS_*` fields at 32 bits, `DFI_PHASE.gear_ratio` driven from the build) ran all eight profiles against `sku100mc063`: 189 cells, 0 mismatches, 3,500.2 to 3,501.0 MB/s; the two sweep cells returned to 2,522.1 and 2,501.7 MB/s (worst read latency 77 and 157 cycles) and no other cell moved 2 percent or more; routed LUT 54,075 to 54,098, FF 50,643 to 50,645, worst setup slack +0.847 to +0.587 ns. A third build (`sku100mc063c`) changes only the board constraints (the two fast-release bits of `SCHED_POLICY` are timed paths, memory-controllers ISSUE-033): 189 cells, 0 mismatches, 3,501.0 to 3,501.1 MB/s, 0 cells moved 2 percent or more; LUT and FF unchanged, slack +0.587 to +0.533 ns. Every other area, timing and board number in this chapter is from a tree before
+it. A host that reads the map by offset and not by name must be rebuilt
+against the new offsets before the next board pass.
+
+Component suites on this tree, at func level from clean, 2026-12-28:
+gabbro macro 4 passed; gabbro top 39 passed; `common-ip/dv/tests/macro`
+252 passed, 1 skipped, 6 expected failures.
+
 ## Status
 
 | Item | State |
@@ -514,7 +537,7 @@ Per-cell table: `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/c
 | Timing | Every recorded 100 MHz build met. Before the pool age the latest is +0.577 ns (2026-12-21); with the pool age +0.676 ns setup, +0.031 ns hold (2026-12-26, Table 18.4); the single axi4-plane build +0.690 / +0.032 ns (2026-12-27, Table 18.11); the scheduler settings build +0.615 / +0.015 ns (2026-12-28, Table 18.12) |
 | Area | Before the pool age: Table 18.2 and Table 18.3. With the pool age: controller 15,721 LUT / 11,827 FF, store 6,433 / 4,042 (Table 18.3); no per-block report. Latest build, 2026-12-28: controller 15,479 LUT / 11,867 FF, store 6,270 / 4,114, scheduler plane 3,323 / 1,403 (Table 18.12) |
 | Simulation performance | No gabbro simulation performance result for the pool age is in the repository |
-| Component tests | Last recorded full run: 48 passed, 0 reruns, at FULL from clean, 2026-12-21 (memory-controllers BUG-010, `memory-controllers/bug/open/BUG-010.md:159-160`). With the pool age, from clean builds on 2026-12-26: gabbro top 39 passed, the `perf` cell's pool-age checks (Chapter 16) included (`memory-controllers/task/active/MC-058.md:633-634`). On the final RTL of 2026-12-28, from clean: gabbro top 39 passed |
+| Component tests | Last recorded full run: 48 passed, 0 reruns, at FULL from clean, 2026-12-21 (memory-controllers BUG-010, `memory-controllers/bug/open/BUG-010.md:159-160`). With the pool age, from clean builds on 2026-12-26: gabbro top 39 passed, the `perf` cell's pool-age checks (Chapter 16) included (`memory-controllers/task/active/MC-058.md:633-634`). On the scheduler settings RTL of 2026-12-28, from clean: gabbro top 39 passed. On the MC-063 tree of 2026-12-28, at func level from clean: gabbro macro 4 passed, gabbro top 39 passed |
 | Board gate (`make sim`) | Last recorded: 21 passed, 2026-12-04 (gabbro TASK-001 `:353-354`); 8 passed for the characterization simulation on 2026-12-21 (BUG-010 `:101`). With the pool age, 2026-12-26: the harness suite 8 passed and the gate 24 passed (MC-058 `:634`, `:647`) |
 | Formal | No property covers the pool age on gabbro. The restart property of `mc_cmd_arb_bank` fails at the base case (memory-controllers ISSUE-015, open; gabbro is the only build with the restart quiesce) |
 | Tracker | gabbro TASK-001 closed 2026-12-21; no open gabbro item (`perf-efficient-ip/gabbro-ddr3-lpddr3/INDEX.md`). The pool-age work is memory-controllers MC-058, active |

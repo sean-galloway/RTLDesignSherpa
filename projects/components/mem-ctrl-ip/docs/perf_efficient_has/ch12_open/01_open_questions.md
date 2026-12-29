@@ -62,9 +62,9 @@ record. They are listed for correction at their source.
 |---|---|---|---|
 | 1 | Common HAS, plane stack (`docs/family_has/ch02_architecture/01_plane_stack.md:87`) | the FIFO store's queues are `mc_bank_queue` | With the pool age built they are `gaxi_age_fifo_sync` (ST:54-56, ST:1327-1377) |
 | 2 | `mc_bank_fifo_store.sv` header, lines 57-72 | an earlier form of the age, in which the size of the age threshold is not read | The body implements the pool age of Chapter 5 (ST:1268-1316) and compares the wait counter with the threshold (ST:1536-1537) |
-| 3 | `granite_core.sv`, the comment at GC:462 | "AXI4 plane <-> entry store inter-plane nets" | The core instantiates `mc_store_bank_fifo` (GC:617), with `mc_bank_fifo_store` inside it; the entry store is archived |
+| 3 | `granite_core.sv`, the comment at GC:463 | "AXI4 plane <-> entry store inter-plane nets" | The core instantiates `mc_store_bank_fifo` (GC:618), with `mc_bank_fifo_store` inside it; the entry store is archived |
 | 4 | gabbro `README.md:35` | "Scaffold (2026-10-11), not built" | gabbro is built and board-proven (Chapter 10) |
-| 5 | gabbro register description (`gabbro_csr.rdl`) | quotes granite measurements in field descriptions, and says of the row lane enable "Reset 0, as granite" (`:510`) | The measurements are not gabbro's; granite's field resets to 1 (`granite_csr.rdl:672`) |
+| 5 | gabbro register description (`gabbro_csr.rdl`) | quoted granite measurements in field descriptions, and said of the row lane enable "Reset 0, as granite" | The row lane sentence is gone: with memory-controllers MC-063 the scheduler registers are the shared `common-ip/regs/mc_sched_csr.rdl`, and the enable resets to 1 on both members (`gabbro_csr.rdl:508`, `granite_csr.rdl:621`). Whether granite measurements are still quoted in the shared descriptions was not re-checked |
 | 6 | diorite `README.md` | configuration intent "Full storage plane; RAS plane" | The class holds requests in per-bank FIFO queues (Chapter 4); the README predates that rule |
 | 7 | Family doctrine 3 | host side is AXI4 plus APB | See question 2 |
 | 8 | `common-ip/docs/03_dfi_boundary_lineage.md`, `04_jedec_generation_deltas.md` | stubs | The per-technology material in Chapters 9 to 11 is taken from the RTL and the member MAS books, not from these |
@@ -80,7 +80,7 @@ comment records it.
 |---|---|---|
 | The class holds requests in per-bank FIFO queues; no CAM store | granite 2026-12-18; gabbro 2026-12-20 | commit 959490acf; `TRK/memory-controllers/task/dropped/MC-046.md` |
 | Only pumice builds the CAM store; the other controllers are taken one at a time | 2026-12-27 | this book; not found in the tracker |
-| One axi4-plane for every controller; two storage-planes, `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane; a partial burst is padded in the axi4-plane | 2026-12-27 | `common-ip/rtl/macro/mc_axi4_plane.sv:8-12`, `:22-25`; SB:8-15; GC:463-468 |
+| One axi4-plane for every controller; two storage-planes, `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane; a partial burst is padded in the axi4-plane | 2026-12-27 | `common-ip/rtl/macro/mc_axi4_plane.sv:8-12`, `:22-25`; SB:8-15; GC:464-469 |
 | DDR4 is not built in either class; each controller is worked one at a time | 2026-12-27 | this book; not found in the tracker |
 | LPDDR is worked only once there is a board for it | 2026-11-02, restated 2026-12-27 | `TRK/memory-controllers/INDEX.md:36` |
 | The age comes out of the FIFO | 2026-12-25 | ST:1269-1270; `TRK/memory-controllers/task/active/MC-058.md` |

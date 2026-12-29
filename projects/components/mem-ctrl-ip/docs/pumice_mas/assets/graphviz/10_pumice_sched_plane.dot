@@ -1,5 +1,6 @@
 // pumice scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as pumice_core builds it.
-// Tree: commit ae51a748f with the fixes of 2026-12-27 applied. Instance: research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1129-1385.
+// Tree: commit ae51a748f with the fixes of 2026-12-27 and the scheduler convergence of 2026-12-28 (MC-063) applied.
+// Instance: research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1098-1376.
 // Build drawn: the pumice board build (Nexys A7, ddr2_char_top -> ddr2_char_macro -> pumice_top_geared ->
 // pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8, NUM_RANKS 1, NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4,
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
@@ -7,7 +8,8 @@
 // Parameters assumed: SCHED_CORE BANK_PICK, HEAD_EXACT 1, REC_LOCK 1, HAS_STREAK_CAP 1, CAM_LOOKUP row-hit lane,
 // DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0, DUAL_ISSUE 1, HAS_ZQ 0, HAS_INIT_SEQUENCER 0,
 // HAS_MODE_REGISTER 0, HAS_REFRESH_CTRL 1 (REF_HAS_* all 1), HAS_PAGE_POLICY 1, RESTART_QUIESCE 0,
-// HAS_CMD_HISTORY = (CMD_HISTORY_EN != 0) = 0, CMD_FIFO_DEPTH 16, BANK_TW 8.
+// HAS_CMD_HISTORY = (CMD_HISTORY_EN != 0) = 0, CMD_FIFO_DEPTH 16, BANK_TW 8, RUNTIME_POLICY_KNOBS 1 (g_knob_latch built).
+// g_knob_latch: registers r_knobs, r_rp_en, r_rp_starve, r_rp_burst, r_quiet (mc_scheduler_plane.sv:1134-1198) -> Registered.
 // This .dot is the source of the figure (no generator script is kept).
 // Classes (from the RTL):
 //   record store / init / training ports, the plane-edge bar          -> Interface
@@ -18,7 +20,7 @@
 //   mc_cmd_release: gaxi_fifo_sync u_cmd_fifo, 16 words               -> Storage
 digraph pumice_sched_plane {
     rankdir=TB;
-    graph [splines=ortho, nodesep=1.0, ranksep=0.95, fontname="Helvetica",
+    graph [splines=ortho, nodesep=1.6, ranksep=0.95, fontname="Helvetica",
            label=<<B>pumice scheduler plane, board build (u_sched_plane, on aclk): exact head records in, one DDR2 command word out; refresh and the streak cap inside the plane</B>>, labelloc=t, labeljust=c, fontsize=13];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -39,6 +41,10 @@ digraph pumice_sched_plane {
     dem -> refc [style=invis];
     pp  [label="Page policy\nmc_page_policy - g_page_policy.u_page_policy\nmode decode, drain-close predictor,\nidle timers (timeout close), telemetry counters", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
+    knob [label="Policy knob latch\ng_knob_latch, in the plane\nSCHED_KNOBS, SCHED_FR_DIR, SCHED_POLICY.dir_mode,\nSCHED_DIR_RP from the config ports: copied\nafter 512 cycles with no demand and no command\nbut a refresh, outside the refresh's tRFC", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; pp; knob; }
+    pp -> knob [style=invis, minlen=3];
+
     // ---- the pick
     sched [label="Command pick core: mc_cmd_arb_bank - g_bank_pick.u_bank_pick  (16 pairs = 8 banks x {rd, wr})\ndecode -> arbiter -> fire, with the record lock and the adaptive direction switch; override: INIT, then REF (drain PREs first),\nthen maintenance (drain PREs first), registered\nrow lane inside: mc_row_lane - g_lane2.u_row_lane (a demand ACT / PRE to another bank, beside a main-lane column)",
            shape=polygon, sides=4, distortion=0.08, width=14.5, height=0.9, fillcolor="#FFF2CC"];
@@ -51,7 +57,7 @@ digraph pumice_sched_plane {
     btim -> gtim -> pack [style=invis];
 
     fifo [label="Command release line\nmc_cmd_release - u_cmd_release\ngaxi_fifo_sync u_cmd_fifo: 16 words, in order\nCMD_DELAY tokens (7 cycles); fast read release\n(span re-arm), both CSR-selected; hold: zq_busy_o", shape=cylinder, fillcolor="#E8DFF5"];
-    nb   [label="Not built in pumice (no node): init sequencer, mode-register shadow,\lZQCS port (HAS_ZQ 0), restart quiesce, knob latch, FR-FCFS core,\lrow-hit tracker, command-history scoreboard (CMD_HISTORY_EN 0)\lBoard build (Nexys A7): ROW_WIDTH 13, 53-bit word, CMD_DELAY 7.\lpumice_core defaults: ROW_WIDTH 14, 55-bit word, CMD_DELAY 13\l", shape=note];
+    nb   [label="Not built in pumice (no node): init sequencer, mode-register shadow,\lZQCS port (HAS_ZQ 0), restart quiesce, FR-FCFS core,\lrow-hit tracker, command-history scoreboard (CMD_HISTORY_EN 0)\lBoard build (Nexys A7): ROW_WIDTH 13, 53-bit word, CMD_DELAY 7.\lpumice_core defaults: ROW_WIDTH 14, 55-bit word, CMD_DELAY 13\l", shape=note];
     { rank=same; fifo; nb; }
     fifo -> nb [style=invis];
 
@@ -61,10 +67,11 @@ digraph pumice_sched_plane {
     // ---- request flow into the pick
     store -> sched [dir=both, penwidth=1.4, xlabel="head, head2, lane\nrecords x 16 pairs\n(commit / issue slot,\nwinner bank, rows\nbeing opened back)"];
     store -> fair  [dir=both, xlabel="push id, slot valid / old / facts\n(block masks, change strobes back)"];
-    fair  -> sched [dir=both, style=dashed, color="#777777", xlabel="lock break, drain hold\n(issue / commit fire back)"];
+    fair  -> sched [dir=both, style=dashed, color="#777777", taillabel="lock break,\ndrain hold\n(issue / commit\nfire back)", labeldistance=8, labelangle=-25];
     store -> dem   [xlabel="head vld, hit"];
     dem   -> pp    [xlabel="demand veto\n(1 cycle old)"];
-    pp    -> sched [dir=both, style=dashed, color="#777777", xlabel="timeout PRE request, AP mode,\ndrain-close ok (registered)\n(fired commands back)"];
+    pp    -> sched [dir=both, style=dashed, color="#777777", headlabel="timeout PRE request,\nAP mode, drain-close ok\n(registered; fired\ncommands back)", labeldistance=10, labelangle=50];
+    knob  -> sched [style=dashed, color="#777777", xlabel="latched pick knobs,\nread priority mode\nand bounds"];
     init  -> sched [xlabel="INIT commands,\ninit_done"];
     refc -> sched [dir=both, xlabel="REF request, drain,\nkind, REFpb bank\n(grant back)"];
     train -> sched [dir=both, xlabel="maintenance command\n{op, bank, row, MRR flag},\nbusy, hold (grant back)"];

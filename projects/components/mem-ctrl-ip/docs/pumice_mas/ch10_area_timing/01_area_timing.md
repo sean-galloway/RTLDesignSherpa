@@ -55,16 +55,21 @@ the controller as a whole, so the boxes carry LUT only.
 | FPGA timing | Routed timing summary with 0.2 ns setup uncertainty on the system clock | Tracker items named in Table 18.4 |
 | Standard-cell area | yosys 0.62 with yosys-slang, ASAP7 RVT, typical corner, 1 ns target, cell area only | Same document section 5.3; `<rig>/ddr2-characterization/char_results/csv/asap7_area_2026-12-22.csv` lines 44-57; memory-controllers ISSUE-026 |
 | Board throughput | Host characterization run on the Nexys A7, `--txn-scale 4000` | `<rig>/ddr2-characterization/char_results/csv/char_pumice_sku75b21_*_2026-12-21.csv` |
-| Simulation and formal | Suite totals as recorded when run | Tracker items named in Table 18.7 |
+| Simulation and formal | Suite totals as recorded when run | Tracker items named in Table 18.9 |
 
 : Table 18.1: How each kind of figure was taken
 
-The documented tree is commit ae51a748f with the fixes of 2026-12-27 applied
-([Document information](../ch00_front_matter/00_document_info.md)). No Vivado
-build, board run or formal run has been made on it, or on ae51a748f itself;
-every area, timing, board and formal number in this chapter was measured on
-an older tree, and each table names that tree by commit. Two simulation
-suites have been run on the documented tree (Table 18.6). The newest commit with a pumice
+The documented tree is commit ae51a748f with the fixes of 2026-12-27 and the
+scheduler convergence of 2026-12-28 (MC-063) applied
+([Document information](../ch00_front_matter/00_document_info.md)). No formal
+run has been made on it, or on ae51a748f itself. It has one Vivado build and
+one board pass, from the uncommitted working tree: "The scheduler
+convergence build, 2026-12-28 (MC-063)" below (Table 18.7); the section
+before it holds the build and board pass of the single axi4-plane tree of
+2026-12-27. Every other area, timing, board and formal number in this
+chapter was measured on an older tree, and each table names that tree by
+commit. The simulation suites run on the documented tree are in Table 18.8.
+The newest commit with a pumice
 build and board run is 1dd9527ec (2026-12-21). Between it and commit
 ae51a748f no RTL file under the pumice directory changed in content (the
 directory was moved by commit acdf31cdd on 2026-12-24, and two DV scripts and
@@ -166,8 +171,8 @@ All rows are the 75 MHz board SKU, routed, with the 0.2 ns setup uncertainty.
 : Table 18.4: Routed timing of the pumice 75 MHz board SKU
 
 MC, BUG and ISSUE numbers in this chapter are memory-controllers items; the files are under `<trk>/memory-controllers/` (`task/`, `bug/`, `issue/`). Every row
-is older than the documented tree. Timing at the documented tree: not
-measured.
+is older than the documented tree. Timing at the documented tree is in
+Table 18.7: +0.070 ns, met.
 
 100 MHz: there is no pumice board point. The only 100 MHz report in the tree
 is dated 2026-10-27 and fails, worst setup slack -9.005 ns with 22,755
@@ -219,7 +224,8 @@ The per-cell hash passes of memory-controllers MC-054 on the same commit
 (MC-054.md:239), and the two harness builds that followed, `b13` and `b14`,
 ran 288 and 216 cells, all ok (MC-054.md:336-337).
 
-Board run at the documented tree: not measured. Board run with performance
+Board run at the documented tree: run `sku75mc063`, 2026-12-28, in "The
+scheduler convergence build, 2026-12-28 (MC-063)" below. Board run with performance
 counters: not possible, since no board build carries them
 ([Configuration and Builds](../ch09_configuration/01_builds.md)).
 
@@ -241,13 +247,34 @@ Simulation, the 285-cell performance suite at seed 0, old tree against new tree 
 | Board read latency, mean of the per-cell means | 114.1 cycles | 113.3 cycles |
 | Board read latency, mean of the per-cell worst | 142.7 cycles | 143.4 cycles |
 
-: Table 18.8: pumice on the single axi4-plane, Nexys A7, 75 MHz
+: Table 18.6: pumice on the single axi4-plane, Nexys A7, 75 MHz
 
 The board comparison is not a pure before and after: the old pass is the 2026-12-21 one, and controller RTL changed between it and the tree the plane was split from. The simulation pair above is the pure comparison, and it shows no difference. On the board, 273 of the 285 cells moved by less than 2 percent in total bandwidth and no cell fell by 2 percent or more; the largest fall is `half_gap/close_page/half_pair_gap0`, 566.1 to 561.9 MB/s. Twelve cells rose by 2 percent or more, all in the `every` profile (`col_major_bl4` and `col_major_bl8_multiid` under each paging preset among them: 524.1 to 1,115.6 MB/s and 718.5 to 1,143.2 MB/s). The simulation already shows those cells at the higher value on both trees, so the 2026-12-21 board numbers for them belong to the older RTL, not to this change. The worst setup slack of +0.090 ns is inside the 0.2 ns placement spread; it is met, not margin.
 
 Component suites on this tree, each from `make clean-all` with `make run-all-func-parallel`, 2026-12-27: `common-ip/dv/tests/fub` 280 passed; `common-ip/dv/tests/macro` 81 passed, 1 skipped, 6 expected failures; granite top 47 passed, 5 skipped, 1 expected failure; gabbro top 39 passed; pumice top 310 passed, 4 skipped.
 
 Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_pumice_board_axi1_old_vs_new_2026-12-27.csv`.
+
+## The scheduler convergence build, 2026-12-28 (MC-063)
+
+This section repeats the build and the board pass with the scheduler convergence (memory-controllers MC-063) applied. The bitstream was built from the MC-063 working tree, which is not committed. Old is the last build before it, `sku75axi1` of 2026-12-27 (the section above); new is `sku75mc063`. Both board runs used `--txn-scale 4000` and the same eight profiles. Bandwidth is the mean over the cells of write plus read MB/s.
+
+| Measure | Old, `sku75axi1` (2026-12-27) | New, `sku75mc063` (2026-12-28) |
+|---|---|---|
+| Routed worst setup slack, 75 MHz | +0.090 ns | +0.070 ns |
+| Whole design, LUT | 53,325 | 53,568 |
+| Whole design, FF | 37,894 | 38,017 |
+| Board cells run, mismatched | 285, 0 | 285, 0 |
+| Board total bandwidth, mean of 285 cells | 623.1 MB/s | 623.1 MB/s |
+| Cells whose total moved 2 percent or more | | 0 |
+
+: Table 18.7: pumice with the scheduler convergence (MC-063), Nexys A7, 75 MHz, against the single axi4-plane build
+
+The board bandwidth did not move: the mean is the same and no cell moved by 2 percent or more. The design grew by 243 LUT and 123 FF. The worst setup slack is met in both builds and is under the 0.2 ns budget in both; it is met, not margin.
+
+A second build followed the same day (`sku75mc063b`, uncommitted). It carries the fix of memory-controllers BUG-023 to the knob latch and the removal of six unread `pumice_core` parameters, and makes no register change. Routed: LUT 53,568 to 53,501, FF 38,017 to 38,029, worst setup slack +0.070 to +0.091 ns, still under the 0.2 ns budget. Board, by ruling a subset: the `every`, `windows` and `concurrent` profiles, 85 cells, 0 mismatches, mean total bandwidth 1,039.5 to 1,039.5 MB/s against the same cells of `sku75mc063`, 0 cells moved 2 percent or more. Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_pumice_board_mc063b_subset_old_vs_new_2026-12-28.csv`. The latch fix itself has no board evidence (the latched value cannot be read back); its evidence is `test_mc_sched_knob_latch.py`. A third build (`sku75mc063c`) changes only the board constraints: the two fast-release bits of `SCHED_POLICY` and the knob latch inputs are timed paths (memory-controllers ISSUE-033). Routed: LUT 53,501 to 53,545, FF 38,029 to 38,029, worst setup slack +0.091 to +0.031 ns, under the 0.2 ns budget and accepted by the Micro Architect on 2026-12-28. Board, the same 85 cells: 0 mismatches, 1,039.5 to 1,039.5 MB/s, mean read latency 205.2 to 205.2 cycles, 0 cells moved 2 percent or more.
+
+Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_pumice_board_mc063_old_vs_new_2026-12-28.csv`.
 
 ## Status
 
@@ -264,13 +291,18 @@ Per-cell table: `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characteriz
 | Shared macro suite (`common-ip` macro) at the documented tree | 70 passed, 6 expected failures | 2026-12-27 | same |
 | Board, 75 MHz | 289 rows, 285 distinct cells, all ok, 0 mismatches, at 1dd9527ec | 2026-12-21 | `char_pumice_sku75b21_*` |
 | Timing, 75 MHz | Met, +0.014 ns at 1dd9527ec | 2026-12-21 | BUG-021.md:51-52 |
+| pumice macro suite with the scheduler convergence (MC-063), func level, from clean | 82 passed | 2026-12-28 | chapter 17, Table 17.13 |
+| Shared macro suite (`common-ip` macro) with the scheduler convergence, func level, from clean | 252 passed, 1 skipped, 6 expected failures | 2026-12-28 | chapter 17 |
+| pumice top suite with the scheduler convergence | 311 passed, 4 skipped, 0 failed | 2026-12-28 | from clean, func level |
+| Board, 75 MHz, with the scheduler convergence (uncommitted tree) | 285 cells, 0 mismatches, run `sku75mc063` | 2026-12-28 | Table 18.7 |
+| Timing, 75 MHz, with the scheduler convergence (uncommitted tree) | Met, +0.070 ns | 2026-12-28 | Table 18.7 |
 | pumice tracker | No open or active item; TASK-033, TASK-042, TASK-043 deferred | 2026-12-27 | `<trk>/research-ip/pumice-ddr2-lpddr2` |
 
-: Table 18.6: Test, board and tracker status
+: Table 18.8: Test, board and tracker status
 
 Formal proofs are on the shared blocks under `formal/mc_common/`; the
 directory `formal/pumice/` is empty, so there is no proof at the pumice top.
-Table 18.7 is the last recorded pass, at commit f55330a16 on 2026-12-22
+Table 18.9 is the last recorded pass, at commit f55330a16 on 2026-12-22
 (bounded model checking, bitwuzla, 3 hour limit per task).
 
 | Block | Task | Depth | Result | Time (s) |
@@ -288,7 +320,7 @@ Table 18.7 is the last recorded pass, at commit f55330a16 on 2026-12-22
 | `mc_rec_pick` | noap | 20 asked; clean through step 14, did not finish | open | 3 hour limit |
 | `mc_rec_pick` | noap_hr | 20 asked; clean through step 15, did not finish | open | 3 hour limit |
 
-: Table 18.7: Formal pass of 2026-12-22 on the shared blocks (BUG-021.md:75-97)
+: Table 18.9: Formal pass of 2026-12-22 on the shared blocks (BUG-021.md:75-97)
 
 The two unfinished tasks are the standing depth gap of memory-controllers
 ISSUE-016. The 2026-12-21 pass before it covered the other 16
@@ -298,13 +330,16 @@ mutants failing as they should (BUG-021.md:59-68).
 
 `mc_cmd_arb_bank.sv` changed after this pass (memory-controllers MC-058).
 Formal on it at the documented tree: not measured. No formal run has been
-made with the fixes of 2026-12-27.
+made with the fixes of 2026-12-27 or with the scheduler convergence of
+2026-12-28. The board result for MC-063 is in "The scheduler convergence
+build, 2026-12-28 (MC-063)" above (Table 18.7).
 
 ## Not measured
 
-- Any build, timing, board run or formal result at the documented tree
-  (commit ae51a748f with the fixes of 2026-12-27 applied). Of simulation,
-  only the two suites in Table 18.6 have been run on it.
+- Any formal result, per-block area or hold slack at the documented tree
+  (commit ae51a748f with the fixes of 2026-12-27 and the scheduler
+  convergence applied). Its one build and board pass are in Table 18.7; of
+  simulation, only the suites in Table 18.8 have been run on it.
 - Per-block flop counts on the FPGA.
 - The LUT count of the training plane and of the performance counters.
 - A pumice board point at 100 MHz.
@@ -321,8 +356,8 @@ made with the fixes of 2026-12-27.
   ISSUE-026 calls clock-crossing FIFOs, and the memories it quotes are a
   128 x 131 read return memory and a 32 x 144 write CAM memory. With the host
   width equal to the DFI word, `pumice_top_geared` builds no converter
-  (`pumice_top_geared.sv:260`), and its defaults are a 128-bit host and
-  `DFI_CDC_EN = 1` (`pumice_top_geared.sv:84`, `:103`). The command line of
+  (`pumice_top_geared.sv:259`), and its defaults are a 128-bit host and
+  `DFI_CDC_EN = 1` (`pumice_top_geared.sv:83`, `:102`). The command line of
   the run is not recorded (`asap7_area.py` takes the parameters as `-G`
   arguments), so which parameters were in fact applied is not known.
 - `<rig>/build-perf/fpga/reports/` holds the 2026-12-09 report set and no
@@ -334,5 +369,5 @@ made with the fixes of 2026-12-27.
 - `projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/reports/area/pumice_baseline_area.csv` (2026-10-09) predates the
   record store and does not describe the documented design.
 - The constraint file comment gives the pumice 75 MHz slack band as +0.083 to
-  +0.230 ns (`<rig>/build-perf/fpga/constraints/ddr2_char_top.xdc:321-331`); the builds in Table 18.4 are
+  +0.230 ns (`<rig>/build-perf/fpga/constraints/ddr2_char_top.xdc:326-336`); the builds in Table 18.4 are
   outside it.

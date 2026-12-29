@@ -45,7 +45,7 @@ needs those internals, it points at the common MAS section by name.
 | DRAM | DDR2 and LPDDR2, selected by `memtype_i`. LPDDR2 is simulated only; board work waits for an LPDDR board |
 | Board | Nexys A7 (DDR2), 75 MHz and 100 MHz builds |
 | RTL | `perf-efficient-ip/granite-ddr2-lpddr2/` and `common-ip/rtl/` |
-| Documented tree | commit ae51a748f (2026-12-26) with the fixes of 2026-12-27, the single axi4-plane of 2026-12-27 and the scheduler settings file of 2026-12-28 applied |
+| Documented tree | commit ae51a748f (2026-12-26) with the fixes of 2026-12-27, the single axi4-plane of 2026-12-27, the scheduler settings file of 2026-12-28 and the scheduler convergence of 2026-12-28 (memory-controllers MC-063) applied |
 | File name | `MAS_ddr2-perf-efficient-granite_v<rev>.pdf` |
 
 : Table 2.1: Document summary
@@ -89,7 +89,8 @@ wiring.
 granite's scheduler settings moved into one file,
 `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,
 included at the head of the parameter lists of `granite_core` and
-`granite_top_geared`. It declares 29 `CFG_*` constants. Six of them were
+`granite_top_geared`. It declared 29 `CFG_*` constants on that day (57 since the
+scheduler convergence below). Six of them were
 `granite_pkg` constants until then (`GRANITE_FAST_RD_RELEASE`,
 `GRANITE_FAST_REARM_SPAN`, `GRANITE_SCHED_DIR_OWNS_ROWS`,
 `GRANITE_SCHED_DIR_HOLD_IDLE`, `GRANITE_SCHED_RD_PRIO`,
@@ -102,6 +103,38 @@ the controllers are compared in the shared scheduler chapter, section
 ["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md).
 Every line number in this book was re-read against the files after the
 move.
+
+## Scheduler convergence of 2026-12-28 (memory-controllers MC-063)
+
+The scheduler plane has one binding in every controller and the scheduler
+registers are one shared block. What changed for granite, with the old and
+the new value of each item:
+
+| Item | Before | After |
+|---|---|---|
+| `CFG_*` constants in `granite_sched_cfg.svh` | 29 | 57: one for each of the 51 policy parameters of `mc_scheduler_plane`, and 6 run-time ties |
+| Plane instance in `granite_core` | policy parameters bound from a mix of literals, core parameters, `CFG_*` constants and plane defaults | every policy parameter `X` bound `.X(CFG_X)`, or `.X(X)` from a core parameter whose default is `CFG_X` |
+| `granite_core` parameters | `SCHED_CORE`, `LANE_AGED`, `PRE_COURTESY_AGED` present | removed: settings only (`CFG_SCHED_CORE`, `CFG_LANE_AGED`, `CFG_PRE_COURTESY_AGED`) |
+| Defaults of `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE` (core and top) | the literal 1 | `CFG_HAS_PAGE_POLICY`, `CFG_PP_TIMEOUT_CLOSE` (both 1) |
+| `granite_core` ports | no `fast_rd_en_i`, no `fast_rearm_span_i`; the plane's inputs tied to `CFG_FAST_RD_RELEASE` and `CFG_FAST_REARM_SPAN` | two input ports, wired from two new register fields |
+| `SCHED_POLICY` (0x068) | 9 fields, reset 0x00041000 | 11 fields: `fast_rd_release` (bit 13) and `fast_rearm_span` (bit 14) added, both reset 1; reset 0x00047000 |
+| `TIMINGS_RP_AP` offset | 0x050 | 0x078 |
+| Scheduler register definitions | in `granite_csr.rdl` | the shared block `common-ip/regs/mc_sched_csr.rdl`, instanced by `granite_csr.rdl` with granite's resets |
+| granite macro suite | none | `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/macro/`, three test files |
+
+: Table 2.5: What memory-controllers MC-063 changed in granite
+
+No setting value changed, so granite's behaviour out of reset is the same.
+granite builds no knob latch; the research-class registers `SCHED_KNOBS`,
+`SCHED_FR_DIR`, `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`
+are holes in its map. The holes rule (an offset means the same register in
+every controller's map; the Micro Architect, 2026-12-28) and granite's holes
+are in [Chapter 15](../ch08_registers/01_csr_map.md); the binding and the
+settings are in [Chapter 9](../ch05_scheduler/01_scheduler_plane.md) and
+[Chapter 16](../ch09_configuration/01_builds.md), which also lists the
+suites. Every line number in this book was mapped to the tree after the
+change, and each citation that landed in a changed line was re-read. No
+board result for this change is in this book.
 
 ## Fixes of 2026-12-27
 
@@ -146,20 +179,20 @@ The documented tree also carries the refactor the Micro Architect ruled on
 1. `granite_core` builds `mc_axi4_plane` (`u_axi_plane`) with
    `RD_RETURN_RING` 1 and `AGG_DEPTH` 0. The plane hands records (one per
    page chunk of an AW or AR) to the storage-plane and pads partial write
-   bursts itself (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:490-604`;
+   bursts itself (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:491-605`;
    chapters 6 and 7).
 2. The storage-plane is `mc_store_bank_fifo`
    (`g_fifo_store.u_fifo_store`): two record expanders in front of the
    unchanged store core `mc_bank_fifo_store` (`u_store` inside it). The
    queues still hold one entry per DRAM burst and the age still comes out
-   of the FIFO (`granite_core.sv:617-695`; chapter 8).
+   of the FIFO (`granite_core.sv:618-696`; chapter 8).
 3. The read return ring is kept; it is the `RD_RETURN_RING` 1 branch of the
    axi4-plane.
 4. Snarf, read / write combining and the shared address mapper are not
    carried by the single plane. `granite_core` stops elaboration if
    `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set
-   (`granite_core.sv:486-488`); `STORE_STATS_MERGE` and
-   `STORE_STATS_RD_MERGE` read 0 (`granite_core.sv:696-697`). The research
+   (`granite_core.sv:487-489`); `STORE_STATS_MERGE` and
+   `STORE_STATS_RD_MERGE` read 0 (`granite_core.sv:697-698`). The research
    configuration, which set `STORE_MERGE_EN` 1, no longer builds with
    combining (chapter 16).
 5. The former per-burst plane and `mc_axi4_rec_plane` are archived under
@@ -181,7 +214,8 @@ failures. Chapter 17 holds the area, timing and board status.
 ## Chapter conventions
 
 - The documented tree is commit ae51a748f with the fixes of 2026-12-27
-  and the scheduler settings file of 2026-12-28 applied. A `file:line`
+  , the scheduler settings file of 2026-12-28 and the scheduler convergence
+  of 2026-12-28 (memory-controllers MC-063) applied. A `file:line`
   citation is a line of that tree. The fixes are
   listed in "Fixes of 2026-12-27" below.
 - Every claim is read from the RTL of the documented tree and cited as

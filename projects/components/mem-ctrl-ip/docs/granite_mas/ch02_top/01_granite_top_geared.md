@@ -26,7 +26,8 @@
 `granite_top_geared` wraps the controller core with the register block and,
 when the host width differs from the core width, a pair of AXI4 width
 converters. Line numbers in this chapter are of commit ae51a748f with the
-fixes of 2026-12-27 and the scheduler settings file of 2026-12-28 applied; a bare
+fixes of 2026-12-27, the scheduler settings file of 2026-12-28 and the scheduler
+convergence of 2026-12-28 (memory-controllers MC-063) applied; a bare
 `:NNN` is a line of
 `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv`.
 
@@ -73,7 +74,7 @@ holds three things and nothing else
   core's status into its read-only fields
   (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:364-513`);
 - the controller core `granite_core`
-  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:516-740`),
+  (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:516-742`),
   described in [Chapter 5](../ch03_core/01_granite_core.md).
 
 The top has one clock domain of its own, `aclk`. The CSR block and both
@@ -114,17 +115,17 @@ lists each parameter's top default and what the Nexys A7 board build passes
 | `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | 16 | core (`:47`) |
 | `HAS_LPDDR2` | 1 | 0 | core (`:48`) |
 | `DFI_CDC_EN` | 1 | 0 | core (`:49`) |
-| `HAS_SNARF` | 0 | 0 | core (`:51`); must be 0: the core stops elaboration at 1 (`granite_core.sv:486-488`) |
+| `HAS_SNARF` | 0 | 0 | core (`:51`); must be 0: the core stops elaboration at 1 (`granite_core.sv:487-489`) |
 | `INTAKE_FIFO_DEPTH` | 0 | 0 | core (`:52`); the core no longer connects it to any block (`granite_core.sv:87` is its only use) |
 | `AXI_SKID_DEPTH` | 2 | 2 | core (`:53`) |
-| `SHARED_ADDR_MAP` | 0 | 0 | core (`:54`); must be 0: the core stops elaboration at 1 (`granite_core.sv:486-488`) |
-| `HAS_PAGE_POLICY` | 1 | 1 | core (`:56`) |
+| `SHARED_ADDR_MAP` | 0 | 0 | core (`:54`); must be 0: the core stops elaboration at 1 (`granite_core.sv:487-489`) |
+| `HAS_PAGE_POLICY` | `CFG_HAS_PAGE_POLICY` (1) | 1 | core (`:56`) |
 | `BANK_CAP_MIXED` | 6 | 6 | core (`:57`) |
 | `HAS_AGE` | 1 | 1 | core (`:58`); store pool age, memory-controllers MC-058 |
-| `PP_TIMEOUT_CLOSE` | 1 | 1 | core (`:59`) |
+| `PP_TIMEOUT_CLOSE` | `CFG_PP_TIMEOUT_CLOSE` (1) | 1 | core (`:59`) |
 | `BANK_TW` | `CFG_BANK_TW` (5) | 5 | core (`:60`) |
 | `BANK_EVT_REG` | `CFG_BANK_EVT_REG` (1) | 1 (not overridden) | core (`:61`) |
-| `STORE_MERGE_EN` | 0 | 0 | core (`:62`); must be 0: the core stops elaboration at 1 (`granite_core.sv:486-488`) |
+| `STORE_MERGE_EN` | 0 | 0 | core (`:62`); must be 0: the core stops elaboration at 1 (`granite_core.sv:487-489`) |
 | `NARROW_EN` | 0 | 0 | core (`:63`) |
 | `GRANITE_PERF_CNT` | 0 | 0 | core; also `PERF_INFO.built` (`:65`, `:415`) |
 | `HAS_MON` | 0 | 0 | core (`:67`) |
@@ -146,11 +147,11 @@ lists each parameter's top default and what the Nexys A7 board build passes
 | `CMD_DELAY` | 0 | 0 (not overridden) | core (`:90`) |
 | `AGE_WIDTH` | 16 | 16 (not overridden) | core (`:91`) |
 | `CSR_ADDR_W` | 12 | 12 | `s_cpuif_addr` width (`:107`) |
-| `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | 1 | core `gear_i`, `DFI_PHASE.gear_ratio` (`:115`, `:405`, `:633`) |
+| `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | 1 | core `gear_i`, `DFI_PHASE.gear_ratio` (`:115`, `:405`, `:635`) |
 
 : Table 4.1: `granite_top_geared` parameters, defaults and board values
 
-The four scheduler defaults in Table 4.1 (`NUM_ENTRIES`, `BANK_TW`, `BANK_EVT_REG`, `DUAL_ISSUE`) are not literals in the top. They come from granite's scheduler settings file, `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`, which is included at the head of the parameter lists of `granite_core` (`granite_core.sv:31-32`) and `granite_top_geared` (`granite_top_geared.sv:30-31`). It declares 29 `CFG_*` constants, the same names in the same order as every other controller's file. It is the perf-efficient class reference: gabbro's and diorite's files are compared against it, and `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds that a differing value carries a `DRIFT` comment and that `SCHED_POLICY.dir_mode` and `SCHED_DIR_RP` reset to the file's values. Who sets what across the controllers is in the shared scheduler chapter, section ["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md) (Tables SP.2a, SP.2b and SP.2).
+The six scheduler defaults in Table 4.1 (`NUM_ENTRIES`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG`, `DUAL_ISSUE`) are not literals in the top. They come from granite's scheduler settings file, `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`, which is included at the head of the parameter lists of `granite_core` (`granite_core.sv:31-32`) and `granite_top_geared` (`granite_top_geared.sv:30-31`). It declares 57 `CFG_*` constants (29 before memory-controllers MC-063), the same names in the same order as every other controller's file. It is the perf-efficient class reference: gabbro's and diorite's files are compared against it, and `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds that a differing value carries a `DRIFT` comment and that the scheduler register resets equal the file's values; granite, the reference, has no drift. Who sets what across the controllers is in the shared scheduler chapter, section ["Which controller sets what"](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md) (Tables 8.2a to 8.2e of the common-ip MAS).
 
 Line numbers in Table 4.1 are in
 `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv`. The
@@ -249,7 +250,7 @@ A full AXI4 slave at `HOST_AXI_DATA_WIDTH`
 ### DFI 2.1 pin bus
 
 The DFI bus passes straight from the core
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:182-194`, `:725-739`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:182-194`, `:727-741`).
 Widths are per Table 4.1's derived widths; the board values are for the 1:2
 build.
 
@@ -359,31 +360,31 @@ The full register map is [Chapter 15](../ch08_registers/01_csr_map.md).
 
 All configuration is read from `hwif_out` by field name and wired
 combinationally to a core input
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:570-667`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:570-669`).
 
 | Group | Registers | Core inputs |
 |---|---|---|
 | Memory type | `PHY_TIMING.memtype` (0 = DDR2, 1 = LPDDR2, `:484-485`) | `memtype_i` |
 | Page policy | `REFRESH_TUNING.page_policy_or` (see "Page policy decode" below), `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init` | `page_policy_i`, `page_mode_i`, `page_tr_init_i` |
-| Scheduler | `SCHED_POLICY.{order_mode, row_sel, col_sel, access_pref, dir_mode, prio_sub, qos_en, age_thresh, dual_issue}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`, `SCHED_DIR_RP.{wr_starve, wr_burst}` | `sched_*_i`, `dual_issue_en_i` |
+| Scheduler | `SCHED_POLICY.{order_mode, row_sel, col_sel, access_pref, dir_mode, prio_sub, qos_en, age_thresh, dual_issue, fast_rd_release, fast_rearm_span}`, `SCHED_WR_WM.{wr_high_wm, wr_low_wm}`, `SCHED_DIR_RP.{wr_starve, wr_burst}` | `sched_*_i`, `dual_issue_en_i`, `fast_rd_en_i`, `fast_rearm_span_i` (`:630-632`; the last two are new with MC-063) |
 | Direction batch cap | none: the constant `DIR_BATCH_MAX` (`:582`) | `sched_wr_batch_max_i` |
 | Address map | `ADDR_MAP.{bank_lsb, hash_en, hash_seed}` | `bank_lsb_i`, `hash_en_i`, `hash_seed_i` |
 | JEDEC timings | `TIMINGS_RC_RCD_RP_RAS`, `TIMINGS_RP_AP`, `TIMINGS_CL_CWL_WR.tWR`, `TIMINGS_RTP_RTW.tRTP`, `TIMINGS_RRD_FAW_WTR_CCD`, `TIMINGS_RFC_REFI` | `t_rcd_i` .. `t_rfc_i` |
 | tRTW | `TIMINGS_RTP_RTW.tRTW` through the floor (see "The tRTW floor" below) | `t_rtw_i` |
 | Refresh | `PHY_TIMING.refresh_burst`; per-bank refresh windows tied `'0` (`:612-613`) | `refresh_burst_i`, `ref_trefi_pb_i`, `ref_trfc_pb_i` |
 | Init | `INIT_TIMING0.{t_init_wait, t_dll_wait}`, `INIT_TIMING1.{t_mrd_wait, t_rp_wait, t_rfc_wait}`, `MR0`..`MR3`, `LP_MR1_OP`..`LP_MR3_OP`, `CTRL.init_force_restart` | `t_*_wait_i`, `mr*_i`, `lp_mr*_op_i`, `init_restart_i` |
-| DFI phase and PHY | `DFI_PHASE.{rd_phase, wr_phase, row_phase}` (low `PHW` bits), `DFI_PHASE.bl`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en}`; `gear_i` = constant `GEAR_RATIO` (`:633`) | `rd_phase_i`, `wr_phase_i`, `row_phase_i`, `bl_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i` |
+| DFI phase and PHY | `DFI_PHASE.{rd_phase, wr_phase, row_phase}` (low `PHW` bits), `DFI_PHASE.bl`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en}`; `gear_i` = constant `GEAR_RATIO` (`:635`) | `rd_phase_i`, `wr_phase_i`, `row_phase_i`, `bl_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i` |
 | Training (LPDDR2) | `CAL_CTRL.{zq_en, zq_defer_en, zq_overdue_max, cal_start, cal_abort}`, `CAL_ZQ_INTERVAL`, `CAL_ZQ_TIMING.{t_zqcs, t_zqcl}`, `CAL_TRAIN_TIMING.{t_mrr, t_readout}` | `zq_*_i`, `t_zqc*_i`, `cal_start_i`, `cal_abort_i`, `t_mrr_i`, `t_readout_i` |
-| Performance counters | `PERF_CTRL.snap`, `PERF_QDEPTH_CFG.{wr_thresh, rd_thresh}` (`:660-662`) | `perf_snap_i`, `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` |
+| Performance counters | `PERF_CTRL.snap`, `PERF_QDEPTH_CFG.{wr_thresh, rd_thresh}` (`:662-664`) | `perf_snap_i`, `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` |
 | Ocelus | `MON_CTRL`, `MON_CORE_EV`, `MON_LATENCY_THRESH`, `MON_ROUTE`, `MON_BASE_ADDR`, `MON_LIMIT_ADDR`, `MON_WATERMARK`, `MON_ERR_BASE_ADDR`, `MON_ERR_LIMIT_ADDR`, packed into `w_mon_cfg` (`:378-399`) | `mon_cfg_i` |
 
 : Table 4.9: CSR-to-core wiring by group
 
 `CAL_CTRL.cal_start` and `cal_abort` are single-pulse fields: the field
 value is a one-cycle pulse after a write of 1
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:645-649`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:647-651`).
 The core outputs `cl_o`, `cwl_o` and `bl_o` are left open
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:635-637`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:637-639`).
 
 ### Page policy decode
 
@@ -413,7 +414,7 @@ floor the same way.
 The floor applies only to the CSR path. Under `FIXED_TIMINGS` = 1 the core
 ignores `t_rtw_i` and uses `T_RTW`
 (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:604`;
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:338`).
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:339`).
 
 ### Core status to the CSR
 
@@ -427,12 +428,12 @@ page statistics that the granite core does not export
 |---|---|
 | `STATUS.init_done` | `init_done_o` |
 | `DFI_PHASE.gear_ratio` | constant `GEAR_RATIO` (read-only, build-driven) |
-| `CAL_STATUS.{zq_busy, cal_busy, cal_done, cal_err, zq_overdue, zqcs_total}` | training plane status (`:406-411`); `cal_busy` is the core's `cal_busy_o` (`:654`), high while a DQ calibration runs |
+| `CAL_STATUS.{zq_busy, cal_busy, cal_done, cal_err, zq_overdue, zqcs_total}` | training plane status (`:406-411`); `cal_busy` is the core's `cal_busy_o` (`:656`), high while a DQ calibration runs |
 | `CAL_MRR32_DATA[b]`, `CAL_MRR40_DATA[b]`, `b < DW/32` | `mrr32_data_o`, `mrr40_data_o` in 32-bit slices |
-| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; both are tied to 0 in the core (`granite_core.sv:696-697`): the single axi4-plane builds no combining, so the two registers always read 0 |
+| `STORE_STATS_MERGE`, `STORE_STATS_RD_MERGE` | `stat_wr_merge_o`, `stat_rd_merge_o`; both are tied to 0 in the core (`granite_core.sv:697-698`): the single axi4-plane builds no combining, so the two registers always read 0 |
 | `PERF_INFO.built` | constant `GRANITE_PERF_CNT` |
 | `PERF_CYCLES_LO/HI`, `PERF_CMD_{RD, RDA, WR, WRA, ACT, PRE}`, `PERF_ROW_{HIT, EMPTY, CONFLICT}`, `PERF_AR_STALL`, `PERF_RDQ_OCC_SUM_LO/HI`, `PERF_RDQ_OCC_MAX`, `PERF_RD_LAT_SUM_LO/HI`, `PERF_RD_LAT_CNT` | `perf_stat_o` (all 0 at `GRANITE_PERF_CNT` 0) |
-| `PERF_AGE_RET`, `PERF_AGE_RET_OOO`, `PERF_AGE_RET_TIE`, `PERF_AGE_CYC_ANY0`, `PERF_AGE_CYC_MULTI0`, `PERF_AGE_HEADS0_MAX`, `PERF_AGE_RET_NONE0`, `PERF_AGE_RET_H2_0`, `PERF_AGE_CYC_H2_0` | `perf_age_stat_o` (`:434-442`, `:664`; all 0 at `GRANITE_PERF_CNT` 0) |
+| `PERF_AGE_RET`, `PERF_AGE_RET_OOO`, `PERF_AGE_RET_TIE`, `PERF_AGE_CYC_ANY0`, `PERF_AGE_CYC_MULTI0`, `PERF_AGE_HEADS0_MAX`, `PERF_AGE_RET_NONE0`, `PERF_AGE_RET_H2_0`, `PERF_AGE_CYC_H2_0` | `perf_age_stat_o` (`:434-442`, `:666`; all 0 at `GRANITE_PERF_CNT` 0) |
 | `PERF_QDEPTH_WR_MAX`, `PERF_QDEPTH_RD_MAX`, `PERF_QDEPTH_WR_OVER`, `PERF_QDEPTH_RD_OVER` | `perf_age_stat_o` queue-depth fields (`:443-446`; all 0 at `GRANITE_PERF_CNT` 0) |
 | `MON_ERR_STATUS.{REC_COUNT, DROPPED}`, `MON_RD_STATS`, `MON_WR_STATS`, `MON_CORE_STATS.ERRORS` | `mon_stat_o` |
 
@@ -441,15 +442,18 @@ page statistics that the granite core does not export
 ## The `granite_core` instance
 
 `u_core` is the only core instance
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:516-740`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:516-742`).
 Every parameter it receives is listed in Table 4.11 with the expression the
 top passes. Parameters of `granite_core` that the top does not pass take the
-core default: `SCHED_CORE` (BANK_PICK), `FAST_REARM_SPAN`
-(`CFG_FAST_REARM_SPAN` = 1), `LANE_AGED` (`CFG_LANE_AGED` = 0), `PRE_COURTESY_AGED` (`CFG_PRE_COURTESY_AGED` = 0)
+core default: `FAST_REARM_SPAN` (`CFG_FAST_REARM_SPAN` = 1)
 and every derived parameter
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:47-53,94-103,145-171`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:53,145-171`).
+The pick core and the two age options of the row lane are not parameters of
+`granite_core` since MC-063: the core binds them from the settings
+`CFG_SCHED_CORE` (BANK_PICK), `CFG_LANE_AGED` (0) and `CFG_PRE_COURTESY_AGED`
+(0), so the top cannot override them.
 The core's `DW` (`DRAM_BEAT_WIDTH * DFI_RATE`,
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:155-156`)
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:154-155`)
 equals the top's `DW` by construction.
 
 | Core parameter | Value passed | Board value (1:2) |
@@ -480,7 +484,7 @@ Source: `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:517
 The core-side AXI4 nets `c_*` connect to the core's `s_axi_*` slave, the DFI
 pins pass straight through, and the Ocelus master and `mon_irq_o` connect
 port to port
-(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:669-739`).
+(`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv:671-741`).
 
 ## Open questions found in this file
 

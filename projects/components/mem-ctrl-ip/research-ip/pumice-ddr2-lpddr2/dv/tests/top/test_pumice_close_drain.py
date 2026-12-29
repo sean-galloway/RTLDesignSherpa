@@ -55,6 +55,7 @@ if _DV_DIR not in sys.path:
 
 from tbclasses.pumice_axi_bfm import PumiceAxiBfm      # noqa: E402
 from tbclasses.pumice_top_csr_tb import board_clock_periods  # noqa: E402
+from tbclasses.pumice_sched_ports import drive_sched_block_resets  # noqa: E402
 _ACLK_NS, _DFI_NS = board_clock_periods()
 
 DFI_RATE, DRAM_BEAT = 2, 64
@@ -64,6 +65,10 @@ BL_WORDS = BL // DFI_RATE
 
 
 def _idle(dut):
+    # MC-063: the scheduler-block ports (SCHED_POLICY.dir_mode, SCHED_DIR_RP,
+    # SCHED_KNOBS, SCHED_FR_DIR) at their registers' resets, by name. With
+    # pumice_core as the toplevel a port default is not applied.
+    drive_sched_block_resets(dut)
     dut.memtype_i.value = 0
     dut.page_policy_i.value = 0          # OPEN
     # fixed_open with the pumice reset timer (PAGE_POLICY_CFG 3 / tr_init 2):

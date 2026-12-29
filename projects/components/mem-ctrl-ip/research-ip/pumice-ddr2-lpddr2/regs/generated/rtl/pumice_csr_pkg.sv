@@ -857,103 +857,108 @@ package pumice_csr_pkg;
 
     typedef struct {
         logic [1:0] value;
-    } pumice_csr__SCHED_POLICY__order_mode__out_t;
+    } mc_sched_policy_r__order_mode__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } pumice_csr__SCHED_POLICY__prio_sub__out_t;
+    } mc_sched_policy_r__prio_sub__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } pumice_csr__SCHED_POLICY__row_sel__out_t;
+    } mc_sched_policy_r__row_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } pumice_csr__SCHED_POLICY__col_sel__out_t;
+    } mc_sched_policy_r__col_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } pumice_csr__SCHED_POLICY__access_pref__out_t;
+    } mc_sched_policy_r__access_pref__out_t;
 
     typedef struct {
         logic value;
-    } pumice_csr__SCHED_POLICY__qos_en__out_t;
+    } mc_sched_policy_r__qos_en__out_t;
 
     typedef struct {
         logic value;
-    } pumice_csr__SCHED_POLICY__dual_issue__out_t;
+    } mc_sched_policy_r__dual_issue__out_t;
 
     typedef struct {
         logic value;
-    } pumice_csr__SCHED_POLICY__fast_rd_release__out_t;
+    } mc_sched_policy_r__fast_rd_release__out_t;
 
     typedef struct {
         logic value;
-    } pumice_csr__SCHED_POLICY__fast_rearm_span__out_t;
+    } mc_sched_policy_r__fast_rearm_span__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__SCHED_POLICY__age_thresh__out_t;
+    } mc_sched_policy_r__age_thresh__out_t;
 
     typedef struct {
-        pumice_csr__SCHED_POLICY__order_mode__out_t order_mode;
-        pumice_csr__SCHED_POLICY__prio_sub__out_t prio_sub;
-        pumice_csr__SCHED_POLICY__row_sel__out_t row_sel;
-        pumice_csr__SCHED_POLICY__col_sel__out_t col_sel;
-        pumice_csr__SCHED_POLICY__access_pref__out_t access_pref;
-        pumice_csr__SCHED_POLICY__qos_en__out_t qos_en;
-        pumice_csr__SCHED_POLICY__dual_issue__out_t dual_issue;
-        pumice_csr__SCHED_POLICY__fast_rd_release__out_t fast_rd_release;
-        pumice_csr__SCHED_POLICY__fast_rearm_span__out_t fast_rearm_span;
-        pumice_csr__SCHED_POLICY__age_thresh__out_t age_thresh;
-    } pumice_csr__SCHED_POLICY__out_t;
+        logic value;
+    } mc_sched_policy_r__dir_mode__out_t;
 
     typedef struct {
-        logic [7:0] value;
-    } pumice_csr__SCHED_WR_WM__wr_high_wm__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } pumice_csr__SCHED_WR_WM__wr_low_wm__out_t;
+        mc_sched_policy_r__order_mode__out_t order_mode;
+        mc_sched_policy_r__prio_sub__out_t prio_sub;
+        mc_sched_policy_r__row_sel__out_t row_sel;
+        mc_sched_policy_r__col_sel__out_t col_sel;
+        mc_sched_policy_r__access_pref__out_t access_pref;
+        mc_sched_policy_r__qos_en__out_t qos_en;
+        mc_sched_policy_r__dual_issue__out_t dual_issue;
+        mc_sched_policy_r__fast_rd_release__out_t fast_rd_release;
+        mc_sched_policy_r__fast_rearm_span__out_t fast_rearm_span;
+        mc_sched_policy_r__age_thresh__out_t age_thresh;
+        mc_sched_policy_r__dir_mode__out_t dir_mode;
+    } mc_sched_policy_r__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__SCHED_WR_WM__wr_batch_max__out_t;
+    } mc_sched_wr_wm_r__wr_high_wm__out_t;
 
     typedef struct {
-        pumice_csr__SCHED_WR_WM__wr_high_wm__out_t wr_high_wm;
-        pumice_csr__SCHED_WR_WM__wr_low_wm__out_t wr_low_wm;
-        pumice_csr__SCHED_WR_WM__wr_batch_max__out_t wr_batch_max;
-    } pumice_csr__SCHED_WR_WM__out_t;
+        logic [7:0] value;
+    } mc_sched_wr_wm_r__wr_low_wm__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_wr_wm_r__wr_batch_max__out_t;
+
+    typedef struct {
+        mc_sched_wr_wm_r__wr_high_wm__out_t wr_high_wm;
+        mc_sched_wr_wm_r__wr_low_wm__out_t wr_low_wm;
+        mc_sched_wr_wm_r__wr_batch_max__out_t wr_batch_max;
+    } mc_sched_wr_wm_r__out_t;
 
     typedef struct {
         logic [2:0] value;
-    } pumice_csr__PAGE_POLICY_CFG__policy_mode__out_t;
+    } mc_page_policy_cfg_r__policy_mode__out_t;
 
     typedef struct {
-        pumice_csr__PAGE_POLICY_CFG__policy_mode__out_t policy_mode;
-    } pumice_csr__PAGE_POLICY_CFG__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } pumice_csr__PAGE_TIMEOUT_CFG__tr_init__out_t;
-
-    typedef struct {
-        pumice_csr__PAGE_TIMEOUT_CFG__tr_init__out_t tr_init;
-    } pumice_csr__PAGE_TIMEOUT_CFG__out_t;
+        mc_page_policy_cfg_r__policy_mode__out_t policy_mode;
+    } mc_page_policy_cfg_r__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t;
+    } mc_page_timeout_cfg_r__tr_init__out_t;
+
+    typedef struct {
+        mc_page_timeout_cfg_r__tr_init__out_t tr_init;
+    } mc_page_timeout_cfg_r__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t;
+    } mc_timings_rp_ap_r__tRP_AP_RD__out_t;
 
     typedef struct {
-        pumice_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t tRP_AP_RD;
-        pumice_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t tRP_AP_WR;
-    } pumice_csr__TIMINGS_RP_AP__out_t;
+        logic [7:0] value;
+    } mc_timings_rp_ap_r__tRP_AP_WR__out_t;
+
+    typedef struct {
+        mc_timings_rp_ap_r__tRP_AP_RD__out_t tRP_AP_RD;
+        mc_timings_rp_ap_r__tRP_AP_WR__out_t tRP_AP_WR;
+    } mc_timings_rp_ap_r__out_t;
 
     typedef struct {
         logic value;
@@ -1096,58 +1101,177 @@ package pumice_csr_pkg;
     } pumice_csr__LP_MR3_OP__out_t;
 
     typedef struct {
-        logic value;
-    } pumice_csr__SCHED_FAIR_CFG__streak_en__out_t;
+        logic [11:0] value;
+    } mc_sched_dir_rp_r__wr_starve__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__SCHED_FAIR_CFG__streak_cap__out_t;
+    } mc_sched_dir_rp_r__wr_burst__out_t;
 
     typedef struct {
-        pumice_csr__SCHED_FAIR_CFG__streak_en__out_t streak_en;
-        pumice_csr__SCHED_FAIR_CFG__streak_cap__out_t streak_cap;
-    } pumice_csr__SCHED_FAIR_CFG__out_t;
-
-    typedef struct {
-        logic value;
-    } pumice_csr__SCHED_DIR_ADAPT__en__out_t;
+        mc_sched_dir_rp_r__wr_starve__out_t wr_starve;
+        mc_sched_dir_rp_r__wr_burst__out_t wr_burst;
+    } mc_sched_dir_rp_r__out_t;
 
     typedef struct {
         logic value;
-    } pumice_csr__SCHED_DIR_ADAPT__close_excl__out_t;
+    } mc_sched_knobs_r__close_on_drain__out_t;
 
     typedef struct {
-        logic [3:0] value;
-    } pumice_csr__SCHED_DIR_ADAPT__close__out_t;
+        logic value;
+    } mc_sched_knobs_r__fr_prepick_ap_last__out_t;
 
     typedef struct {
-        logic [5:0] value;
-    } pumice_csr__SCHED_DIR_ADAPT__wr_hi__out_t;
+        logic value;
+    } mc_sched_knobs_r__fr_ap_next_row_early__out_t;
 
     typedef struct {
-        logic [5:0] value;
-    } pumice_csr__SCHED_DIR_ADAPT__wr_lo__out_t;
+        logic value;
+    } mc_sched_knobs_r__fr_ap_guard_same_row__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_pre_early__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_ap_on_conflict__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_ap_drain_open__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_anre_lane__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_ref_early__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_pre_hold_hit__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__fr_rd_prio__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__pp_open_drain_arm__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__bank_ap_drain_armed__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__bank_ap_sibling_hold__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__bank_row_fire_stale__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_knobs_r__bank_dir_owns_rows__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } pumice_csr__SCHED_DIR_ADAPT__idle__out_t;
+    } mc_sched_knobs_r__bank_dir_hold_idle__out_t;
 
     typedef struct {
-        pumice_csr__SCHED_DIR_ADAPT__en__out_t en;
-        pumice_csr__SCHED_DIR_ADAPT__close_excl__out_t close_excl;
-        pumice_csr__SCHED_DIR_ADAPT__close__out_t close;
-        pumice_csr__SCHED_DIR_ADAPT__wr_hi__out_t wr_hi;
-        pumice_csr__SCHED_DIR_ADAPT__wr_lo__out_t wr_lo;
-        pumice_csr__SCHED_DIR_ADAPT__idle__out_t idle;
-    } pumice_csr__SCHED_DIR_ADAPT__out_t;
+        mc_sched_knobs_r__close_on_drain__out_t close_on_drain;
+        mc_sched_knobs_r__fr_prepick_ap_last__out_t fr_prepick_ap_last;
+        mc_sched_knobs_r__fr_ap_next_row_early__out_t fr_ap_next_row_early;
+        mc_sched_knobs_r__fr_ap_guard_same_row__out_t fr_ap_guard_same_row;
+        mc_sched_knobs_r__fr_pre_early__out_t fr_pre_early;
+        mc_sched_knobs_r__fr_ap_on_conflict__out_t fr_ap_on_conflict;
+        mc_sched_knobs_r__fr_ap_drain_open__out_t fr_ap_drain_open;
+        mc_sched_knobs_r__fr_anre_lane__out_t fr_anre_lane;
+        mc_sched_knobs_r__fr_ref_early__out_t fr_ref_early;
+        mc_sched_knobs_r__fr_pre_hold_hit__out_t fr_pre_hold_hit;
+        mc_sched_knobs_r__fr_rd_prio__out_t fr_rd_prio;
+        mc_sched_knobs_r__pp_open_drain_arm__out_t pp_open_drain_arm;
+        mc_sched_knobs_r__bank_ap_drain_armed__out_t bank_ap_drain_armed;
+        mc_sched_knobs_r__bank_ap_sibling_hold__out_t bank_ap_sibling_hold;
+        mc_sched_knobs_r__bank_row_fire_stale__out_t bank_row_fire_stale;
+        mc_sched_knobs_r__bank_dir_owns_rows__out_t bank_dir_owns_rows;
+        mc_sched_knobs_r__bank_dir_hold_idle__out_t bank_dir_hold_idle;
+    } mc_sched_knobs_r__out_t;
 
     typedef struct {
         logic [11:0] value;
-    } pumice_csr__SCHED_DIR_STARVE__starve__out_t;
+    } mc_sched_fr_dir_r__wr_starve__out_t;
 
     typedef struct {
-        pumice_csr__SCHED_DIR_STARVE__starve__out_t starve;
-    } pumice_csr__SCHED_DIR_STARVE__out_t;
+        logic [7:0] value;
+    } mc_sched_fr_dir_r__wr_burst__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_fr_dir_r__dir_idle__out_t;
+
+    typedef struct {
+        mc_sched_fr_dir_r__wr_starve__out_t wr_starve;
+        mc_sched_fr_dir_r__wr_burst__out_t wr_burst;
+        mc_sched_fr_dir_r__dir_idle__out_t dir_idle;
+    } mc_sched_fr_dir_r__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_fair_cfg_r__streak_en__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_fair_cfg_r__streak_cap__out_t;
+
+    typedef struct {
+        mc_sched_fair_cfg_r__streak_en__out_t streak_en;
+        mc_sched_fair_cfg_r__streak_cap__out_t streak_cap;
+    } mc_sched_fair_cfg_r__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_dir_adapt_r__en__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_dir_adapt_r__close_excl__out_t;
+
+    typedef struct {
+        logic [3:0] value;
+    } mc_sched_dir_adapt_r__close__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } mc_sched_dir_adapt_r__wr_hi__out_t;
+
+    typedef struct {
+        logic [5:0] value;
+    } mc_sched_dir_adapt_r__wr_lo__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_dir_adapt_r__idle__out_t;
+
+    typedef struct {
+        mc_sched_dir_adapt_r__en__out_t en;
+        mc_sched_dir_adapt_r__close_excl__out_t close_excl;
+        mc_sched_dir_adapt_r__close__out_t close;
+        mc_sched_dir_adapt_r__wr_hi__out_t wr_hi;
+        mc_sched_dir_adapt_r__wr_lo__out_t wr_lo;
+        mc_sched_dir_adapt_r__idle__out_t idle;
+    } mc_sched_dir_adapt_r__out_t;
+
+    typedef struct {
+        logic [11:0] value;
+    } mc_sched_dir_starve_r__starve__out_t;
+
+    typedef struct {
+        mc_sched_dir_starve_r__starve__out_t starve;
+    } mc_sched_dir_starve_r__out_t;
 
     typedef struct {
         logic value;
@@ -1304,11 +1428,11 @@ package pumice_csr_pkg;
         pumice_csr__INIT_TIMING1__out_t INIT_TIMING1;
         pumice_csr__DFI_PHASE__out_t DFI_PHASE;
         pumice_csr__PHY_TIMING__out_t PHY_TIMING;
-        pumice_csr__SCHED_POLICY__out_t SCHED_POLICY;
-        pumice_csr__SCHED_WR_WM__out_t SCHED_WR_WM;
-        pumice_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
-        pumice_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
-        pumice_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
+        mc_sched_policy_r__out_t SCHED_POLICY;
+        mc_sched_wr_wm_r__out_t SCHED_WR_WM;
+        mc_page_policy_cfg_r__out_t PAGE_POLICY_CFG;
+        mc_page_timeout_cfg_r__out_t PAGE_TIMEOUT_CFG;
+        mc_timings_rp_ap_r__out_t TIMINGS_RP_AP;
         pumice_csr__AGG__out_t AGG;
         pumice_csr__CAL_CTRL__out_t CAL_CTRL;
         pumice_csr__CAL_ZQ_INTERVAL__out_t CAL_ZQ_INTERVAL;
@@ -1319,9 +1443,12 @@ package pumice_csr_pkg;
         pumice_csr__LP_MR1_OP__out_t LP_MR1_OP;
         pumice_csr__LP_MR2_OP__out_t LP_MR2_OP;
         pumice_csr__LP_MR3_OP__out_t LP_MR3_OP;
-        pumice_csr__SCHED_FAIR_CFG__out_t SCHED_FAIR_CFG;
-        pumice_csr__SCHED_DIR_ADAPT__out_t SCHED_DIR_ADAPT;
-        pumice_csr__SCHED_DIR_STARVE__out_t SCHED_DIR_STARVE;
+        mc_sched_dir_rp_r__out_t SCHED_DIR_RP;
+        mc_sched_knobs_r__out_t SCHED_KNOBS;
+        mc_sched_fr_dir_r__out_t SCHED_FR_DIR;
+        mc_sched_fair_cfg_r__out_t SCHED_FAIR_CFG;
+        mc_sched_dir_adapt_r__out_t SCHED_DIR_ADAPT;
+        mc_sched_dir_starve_r__out_t SCHED_DIR_STARVE;
         pumice_csr__MON_CTRL__out_t MON_CTRL;
         pumice_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         pumice_csr__MON_ROUTE__out_t MON_ROUTE;

@@ -129,8 +129,8 @@ revision only) are indexed in the [Docs Library](docs-library.md),
 
 | Book | Source index |
 | --- | --- |
-| common_has | [common_has_index.md](../projects/components/mem-ctrl-ip/common-ip/docs/common_has/common_has_index.md) |
-| common_mas | [common_mas_index.md](../projects/components/mem-ctrl-ip/common-ip/docs/common_mas/common_mas_index.md) |
+| family_has | [family_has_index.md](../projects/components/mem-ctrl-ip/docs/family_has/family_has_index.md) |
+| common_mas | [common_mas_index.md](../projects/components/mem-ctrl-ip/docs/common_mas/common_mas_index.md) |
 | andesite_has | [andesite_has_index.md](../projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_has/andesite_has_index.md) |
 | andesite_mas | [andesite_mas_index.md](../projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_mas/andesite_mas_index.md) |
 | simplified_ddr4 | [simplified_ddr4_index.md](../projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/simplified_ddr4/simplified_ddr4_index.md) |

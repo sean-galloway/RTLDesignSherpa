@@ -9,7 +9,7 @@
 // HEAD_EXACT 1 (so u_blk_mask is APPLY 0, a pass-through: the record store applies the mask),
 // NUM_ENTRIES 16, IW 8, STREAK_COL_N 2048, escape 1023 cycles; the record store's FAIR_OLD_AGE 2048 (REC_FAIR_AGE).
 // CSR: SCHED_FAIR_CFG.streak_en (reset 1), streak_cap (reset 32).
-// Classes (common-ip/rtl/macro/mc_scheduler_plane.sv:1152-1491):
+// Classes (common-ip/rtl/macro/mc_scheduler_plane.sv:1181-1525):
 //   slot vectors, push ids, fire, CSR, the bar                -> Interface
 //   waiting set, trigger, done                                -> Combinational
 //   r_rd_id / r_wr_id, r_ff_*, the streak state, r_bat_*, r_rd_blk / r_wr_blk,

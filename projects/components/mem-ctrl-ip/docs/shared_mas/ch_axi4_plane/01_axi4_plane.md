@@ -362,33 +362,33 @@ Above the intake, the write aggregator (when built) turns one B into one B per o
 
 | Parameter | granite | gabbro | pumice |
 |---|---|---|---|
-| Instance | `granite_core.sv:488-602` | `gabbro_core.sv:582-696` | `pumice_core.sv:852-937` |
-| Storage-plane behind it | `mc_store_bank_fifo` (`granite_core.sv:615`) | `mc_store_bank_fifo` (`gabbro_core.sv:707`) | `mc_store_cam` (`pumice_core.sv:939`) |
+| Instance | `granite_core.sv:491-605` | `gabbro_core.sv:585-699` | `pumice_core.sv:773-858` |
+| Storage-plane behind it | `mc_store_bank_fifo` (`granite_core.sv:618`) | `mc_store_bank_fifo` (`gabbro_core.sv:710`) | `mc_store_cam` (`pumice_core.sv:860`) |
 | `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH`, default 8 | `IW` | `IW` |
 | `AXI_ADDR_WIDTH` | `AW` = `AXI_ADDR_WIDTH`, default 32 | `AW` | `AW` |
-| `AXI_DATA_WIDTH` | `DW` = `DRAM_BEAT_WIDTH * DFI_RATE`; 128 at the core defaults (`granite_core.sv:37-38`, `:153-154`) | `DW`; 256 at the package defaults (`gabbro_pkg.sv:35`, `:39`; `gabbro_core.sv:180-181`) | `DW`; 128 at the core defaults (`pumice_core.sv:52-53`, `:362-363`) |
-| `AXI_USER_WIDTH` | `UW` = 1 (`:158`) | `UW` = 1 (`:185`) | `UW` = 1 (`:367`) |
+| `AXI_DATA_WIDTH` | `DW` = `DRAM_BEAT_WIDTH * DFI_RATE`; 128 at the core defaults (`granite_core.sv:39-40`, `:154-155`) | `DW`; 256 at the package defaults (`gabbro_pkg.sv:35`, `:39`; `gabbro_core.sv:181-182`) | `DW`; 128 at the core defaults (`pumice_core.sv:54-55`, `:259-260`) |
+| `AXI_USER_WIDTH` | `UW` = 1 (`:158`) | `UW` = 1 (`:185`) | `UW` = 1 (`:346`) |
 | `NUM_RANKS` / `NUM_BANKS` | core parameters, defaults 1 / 8 | core parameters, defaults 1 / 8 (`gabbro_pkg.sv:31-32`) | core parameters |
 | `ROW_WIDTH` / `COL_WIDTH` | core parameters, defaults 14 / 10 | core parameters, defaults 15 / 10 (`gabbro_pkg.sv:33-34`) | core parameters |
-| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults (`:39`, `:143`) | same formula; 2 at the defaults (`gabbro_pkg.sv:40`; `gabbro_core.sv:160`) | same formula; 3 at the defaults (`:58`, `:333`) |
-| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`:40`, `:144-148`) | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:161-165`) | `BURST_WORDS`; 4 at the defaults (`:59`, `:334-351`) |
+| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults (`:39`, `:143`) | same formula; 2 at the defaults (`gabbro_pkg.sv:40`; `gabbro_core.sv:161`) | same formula; 3 at the defaults (`:58`, `:312`) |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`:40`, `:144-148`) | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:162-166`) | `BURST_WORDS`; 4 at the defaults (`:59`, `:313-330`) |
 | `BG_WIDTH`, `HAS_BG` | not passed: 1, 0 | not passed: 1, 0 | not passed: 1, 0 |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`granite_core.sv:41`; `granite_pkg.sv:33`) | `NUM_ENTRIES`, default 16 (`gabbro_pkg.sv:59`) | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:60`, `:601`) |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`granite_core.sv:43`; `granite_pkg.sv:33`) | `NUM_ENTRIES`, default 16 (`gabbro_pkg.sv:59`) | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:62`, `:527`) |
 | `REC_MAX_BURSTS` | not passed: 255 | not passed: 255 | `REC_MAX_BURSTS`, default 255 (`:65`) |
-| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`:42`) | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:73`) | `RD_RET_DEPTH`, default 32 (`:81`) |
+| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`:42`) | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | `RD_RET_DEPTH`, default 32 (`:81`) |
 | `RD_RETURN_RING` | 1 | 1 | 0 |
 | `RD_RET_BYPASS` | `GRANITE_RD_RET_BYPASS` = 1 (`granite_pkg.sv:79`) | `GABBRO_RD_RET_BYPASS` = 1 (`gabbro_pkg.sv:84`) | not passed: 0 (no ring) |
 | `RD_RET_FALLTHRU` | `GRANITE_RD_RET_FALLTHRU` = 1 (`granite_pkg.sv:87`) | `GABBRO_RD_RET_FALLTHRU` = 1 (`gabbro_pkg.sv:85`) | not passed: 0 (no ring) |
 | `AGG_DEPTH` | 0 | 0 | `AGG_DEPTH`, default 0 (`:74`) |
-| `NARROW_EN` | `NARROW_EN`, default 0 (`:106`) | `NARROW_EN`, default 0 (`gabbro_core.sv:123`) | 0 |
+| `NARROW_EN` | `NARROW_EN`, default 0 (`:106`) | `NARROW_EN`, default 0 (`gabbro_core.sv:124`) | 0 |
 | `NARROW_DEPTH`, `NARROW_AWQ_DEPTH` | not passed: `RD_RET_DEPTH + 8`, 8 | not passed: `RD_RET_DEPTH + 8`, 8 | not passed (no narrow pack) |
-| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`:86`) | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:102`) | not passed: 4, 4 |
+| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`:86`) | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:104`) | not passed: 4, 4 |
 
 Bare `:n` references in a column are to that controller's core file. The values a board build overrides are in each controller's own chapter.
 
 ## What the single plane does not build
 
-The plane has no snarf (answering a read from a write still in the store), no read or write combining, and no shared address mapper; each intake has its own mapper (`mc_axi4_plane.sv:51`). granite_core and gabbro_core stop elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (`granite_core.sv:484-486`; `gabbro_core.sv:578-580`), and pumice_core does the same for its merge and snarf parameters (`pumice_core.sv:610-615`).
+The plane has no snarf (answering a read from a write still in the store), no read or write combining, and no shared address mapper; each intake has its own mapper (`mc_axi4_plane.sv:51`). granite_core and gabbro_core stop elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (`granite_core.sv:487-489`; `gabbro_core.sv:581-583`), and pumice_core does the same for its merge and snarf parameters (`pumice_core.sv:536-541`).
 
 The two planes this one replaced are archived, kept for the record and not built by granite, gabbro or pumice: the per-burst `mc_axi4_plane` and `mc_axi4_rec_plane` are in `common-ip/rtl/macro/archive/`, with their filelists in `common-ip/rtl/filelists/archive/`. No controller builds either since scoria and andesite moved to this plane on 2026-12-27 (MC-060; `mc_axi4_plane.sv:52-53`). Table AX.9 lists granite, gabbro and pumice; the scoria and andesite books give their instance values in their own chapter "`mc_axi4_plane` as <controller> builds it".
 

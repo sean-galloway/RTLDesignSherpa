@@ -1,6 +1,6 @@
 """granite core bench: the fast-read release re-arm (memory-controllers BUG-009).
 
-granite builds FAST_RD_RELEASE with the enable tied on. The release re-arms
+granite builds FAST_RD_RELEASE; SCHED_POLICY enables it (reset on). The release re-arms
 behind a write by the idle-run rule (the default) or, with the core parameter
 FAST_REARM_SPAN = 1 (granite's default since 2026-12-09, the Micro
 Architect), by the span rule. The sweep is shared with pumice and gabbro

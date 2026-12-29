@@ -49,7 +49,7 @@ instantiates the two DDR3 blocks directly in the core.
 
 Citations are `file:line`, with paths relative to
 `projects/components/mem-ctrl-ip/`. Every line number is a line of the
-documented tree, commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added
+documented tree, commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added
 ([Document information](../ch00_front_matter/00_document_info.md)). Paths
 that start `projects/` or `vault/` are repository-root paths.
 
@@ -72,23 +72,23 @@ device pins, RESET# and CKE, and issues real commands to the DRAM: four
 mode-register sets and one ZQCL (IS:5-6, IS:33-51, IS:62-69).
 
 gabbro builds the scheduler plane in external-init mode
-(`HAS_INIT_SEQUENCER` 0, `HAS_MODE_REGISTER` 0, GC:999-1000), so `u_init`
+(`HAS_INIT_SEQUENCER` 0, `HAS_MODE_REGISTER` 0, GC:988-989), so `u_init`
 is the only source of init commands and of `init_done`. The sequencer's
-`init_done_o` is the core's `init_done_o` (GC:891). The scheduler plane
-(GC:1095), the refresh control's enable (GC:945), the training plane
-(GC:1212), the static-ODT gate (GC:1362) and the Ocelus plane (GC:1537) all
+`init_done_o` is the core's `init_done_o` (GC:892). The scheduler plane
+(GC:1133), the refresh control's enable (GC:946), the training plane
+(GC:1250), the static-ODT gate (GC:1400) and the Ocelus plane (GC:1575) all
 read it from there, and the top copies it to `STATUS.init_done` (GT:513).
 
 `u_mode_reg` records each mode-register value as the sequencer issues it
 and decodes CL, CWL, BL, the write recovery and the write-leveling enable
 from the record. In gabbro the decode is used in two places only: the
-write-leveling enable gates the training plane (GC:1225), and the rest is
+write-leveling enable gates the training plane (GC:1263), and the rest is
 read back by software as a cross-check of `MR0..MR3` (GT:515-517,
 GT:531-532). No datapath timing is taken from it.
 
 Both blocks run in the controller clock: `mc_clk` is the core's `aclk` and
-`mc_rst_n` is `aresetn` (GC:861-862, GC:897-898). The memory type both
-see is the constant `MEMTYPE_DDR3` (GC:396, GC:863, GC:899); gabbro has no
+`mc_rst_n` is `aresetn` (GC:862-863, GC:898-899). The memory type both
+see is the constant `MEMTYPE_DDR3` (GC:397, GC:864, GC:900); gabbro has no
 memory-type port, so the LPDDR3 states and decodes described in IS and MR
 are never entered.
 
@@ -96,11 +96,11 @@ are never entered.
 
 | Instance | Module | Parameter | Value in gabbro | Source |
 |---|---|---|---|---|
-| `gabbro_core.u_init` | `mc_xddr3_init_sequencer` | `NUM_BANKS` | `NUM_BANKS` (8) | GC:857, GC:67 |
-| | | `ROW_WIDTH` | `ROW_WIDTH` (15) | GC:858, GC:68 |
-| | | `RESTART_QUIESCE` | `CFG_RESTART_QUIESCE` (1) | GC:859 |
+| `gabbro_core.u_init` | `mc_xddr3_init_sequencer` | `NUM_BANKS` | `NUM_BANKS` (8) | GC:858, GC:67 |
+| | | `ROW_WIDTH` | `ROW_WIDTH` (15) | GC:859, GC:68 |
+| | | `RESTART_QUIESCE` | `CFG_RESTART_QUIESCE` (1) | GC:860 |
 | | | `BKW` | derived, `$clog2(NUM_BANKS)` = 3 | IS:105 |
-| `gabbro_core.u_mode_reg` | `mc_xddr3_mode_register` | `NUM_RANKS` | `NUM_RANKS` (1) | GC:895, GC:63 |
+| `gabbro_core.u_mode_reg` | `mc_xddr3_mode_register` | `NUM_RANKS` | `NUM_RANKS` (1) | GC:896, GC:63 |
 | | | `MAX_MR_IDX` | not passed, default 17 | MR:38 |
 | | | `RKW` | derived, 1 | MR:39 |
 
@@ -110,7 +110,7 @@ Neither module has a sub-instance. Both are leaf modules.
 
 `RESTART_QUIESCE` 1 selects the quiescing restart described below. The
 sequencer also has a runtime enable for it, `restart_quiesce_en_i`, which
-gabbro leaves unconnected; its port default is 1 (IS:156; GC:860-892), so
+gabbro leaves unconnected; its port default is 1 (IS:156; GC:861-893), so
 the quiescing restart is always the one taken.
 
 ## Ports as gabbro connects them
@@ -119,28 +119,28 @@ the quiescing restart is always the one taken.
 
 | Port | Direction | Connected to | Source |
 |---|---|---|---|
-| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:861-862 |
-| `memtype_i` | in | constant `MEMTYPE_DDR3` | GC:863, GC:396 |
-| `dram_reset_n_o` | out | core port `dfi_reset_n_o` (DDR3 RESET#) | GC:864 |
-| `cke_o` | out | `w_cke`, replicated onto every rank and phase of `dfi_cke_o` | GC:865, GC:534 |
-| `t_init_wait_i` | in | `INIT_TIMING0.t_init_wait` | GC:866; GT:767 |
-| `t_dll_wait_i` | in | `INIT_TIMING0.t_dll_wait` | GC:867; GT:768 |
-| `t_xpr_wait_i` | in | `INIT_TIMING2.t_xpr_wait` | GC:868; GT:770 |
-| `t_zqinit_wait_i` | in | `INIT_TIMING2.t_zqinit_wait` | GC:869; GT:771 |
-| `t_mrd_wait_i` | in | `INIT_TIMING1.t_mrd_wait` | GC:870; GT:769 |
-| `t_rp_wait_i`, `t_rfc_wait_i` | in | tied 0 (DDR2 init waits, unused on DDR3) | GC:871-872 |
-| `mr0_i` .. `mr3_i` | in | `MR0.VAL` .. `MR3.VAL` | GC:873-876; GT:772-775 |
-| `init_restart_i` | in | `CTRL.init_force_restart` | GC:877; GT:776 |
-| `quiesce_done_i` | in | `w_quiesce_done` (the core's quiesce condition) | GC:878 |
+| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:862-863 |
+| `memtype_i` | in | constant `MEMTYPE_DDR3` | GC:864, GC:397 |
+| `dram_reset_n_o` | out | core port `dfi_reset_n_o` (DDR3 RESET#) | GC:865 |
+| `cke_o` | out | `w_cke`, replicated onto every rank and phase of `dfi_cke_o` | GC:866, GC:535 |
+| `t_init_wait_i` | in | `INIT_TIMING0.t_init_wait` | GC:867; GT:768 |
+| `t_dll_wait_i` | in | `INIT_TIMING0.t_dll_wait` | GC:868; GT:769 |
+| `t_xpr_wait_i` | in | `INIT_TIMING2.t_xpr_wait` | GC:869; GT:771 |
+| `t_zqinit_wait_i` | in | `INIT_TIMING2.t_zqinit_wait` | GC:870; GT:772 |
+| `t_mrd_wait_i` | in | `INIT_TIMING1.t_mrd_wait` | GC:871; GT:770 |
+| `t_rp_wait_i`, `t_rfc_wait_i` | in | tied 0 (DDR2 init waits, unused on DDR3) | GC:872-873 |
+| `mr0_i` .. `mr3_i` | in | `MR0.VAL` .. `MR3.VAL` | GC:874-877; GT:773-776 |
+| `init_restart_i` | in | `CTRL.init_force_restart` | GC:878; GT:777 |
+| `quiesce_done_i` | in | `w_quiesce_done` (the core's quiesce condition) | GC:879 |
 | `restart_quiesce_en_i` | in | not connected, default 1 | IS:156 |
-| `dfi_init_start_o` | out | `w_init_start`, to the DFI plane's `init_start_i` | GC:879, GC:1308 |
-| `dfi_init_complete_i` | in | `w_init_complete`, from the DFI plane's `init_complete_o` | GC:880, GC:1309 |
-| `mr_seq_we_o`, `mr_seq_index_o`, `mr_seq_data_o` | out | `u_mode_reg` write port | GC:881-883, GC:900-902 |
-| `init_cmd_valid_o`, `init_cmd_op_o`, `init_cmd_bank_o`, `init_cmd_row_o` | out | scheduler plane external-init port | GC:884-887, GC:1096-1099 |
-| `zqcl_req_o` | out | open | GC:888 |
-| `zqcl_grant_i` | in | tied 0 | GC:889 |
-| `init_busy_o` | out | open | GC:890 |
-| `init_done_o` | out | core port `init_done_o` | GC:891 |
+| `dfi_init_start_o` | out | `w_init_start`, to the DFI plane's `init_start_i` | GC:880, GC:1346 |
+| `dfi_init_complete_i` | in | `w_init_complete`, from the DFI plane's `init_complete_o` | GC:881, GC:1347 |
+| `mr_seq_we_o`, `mr_seq_index_o`, `mr_seq_data_o` | out | `u_mode_reg` write port | GC:882-884, GC:901-903 |
+| `init_cmd_valid_o`, `init_cmd_op_o`, `init_cmd_bank_o`, `init_cmd_row_o` | out | scheduler plane external-init port | GC:885-888, GC:1134-1137 |
+| `zqcl_req_o` | out | open | GC:889 |
+| `zqcl_grant_i` | in | tied 0 | GC:890 |
+| `init_busy_o` | out | open | GC:891 |
+| `init_done_o` | out | core port `init_done_o` | GC:892 |
 
 : Table 10.2: Ports of `u_init`
 
@@ -148,16 +148,16 @@ the quiescing restart is always the one taken.
 
 | Port | Direction | Connected to | Source |
 |---|---|---|---|
-| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:897-898 |
-| `memtype_i` | in | constant `MEMTYPE_DDR3` | GC:899 |
-| `mr_we_i`, `mr_index_i`, `mr_data_i` | in | the sequencer's shadow write | GC:900-902 |
-| `mr_rank_i` | in | tied 0 | GC:903 |
-| `mr_req_o`, `mr_req_index_o`, `mr_req_data_o`, `mr_req_rank_o` | out | open | GC:904, GC:906-908 |
-| `mr_grant_i` | in | tied 0 | GC:905 |
-| `cl_o`, `cwl_o`, `bl_o` | out | core ports, then `TIMINGS_CL_CWL_WR.CL` / `.CWL` / `.bl_dec` | GC:909-911; GT:777-779, GT:515-517 |
-| `wr_o` | out | core port `mr_wr_o`, then `WRLVL_STATUS1.mr_wr` | GC:915; GT:780, GT:531 |
-| `wrlvl_en_o` | out | `w_wrlvl_en`: the training plane's `wrlvl_en_i`, core port `wrlvl_en_o`, then `WRLVL_STATUS1.wrlvl_en` | GC:916, GC:533, GC:1225; GT:781, GT:532 |
-| `al_o`, `drv_strength_o`, `odt_o` | out | open | GC:912-914 |
+| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:898-899 |
+| `memtype_i` | in | constant `MEMTYPE_DDR3` | GC:900 |
+| `mr_we_i`, `mr_index_i`, `mr_data_i` | in | the sequencer's shadow write | GC:901-903 |
+| `mr_rank_i` | in | tied 0 | GC:904 |
+| `mr_req_o`, `mr_req_index_o`, `mr_req_data_o`, `mr_req_rank_o` | out | open | GC:905, GC:907-909 |
+| `mr_grant_i` | in | tied 0 | GC:906 |
+| `cl_o`, `cwl_o`, `bl_o` | out | core ports, then `TIMINGS_CL_CWL_WR.CL` / `.CWL` / `.bl_dec` | GC:910-912; GT:778-780, GT:515-517 |
+| `wr_o` | out | core port `mr_wr_o`, then `WRLVL_STATUS1.mr_wr` | GC:916; GT:781, GT:531 |
+| `wrlvl_en_o` | out | `w_wrlvl_en`: the training plane's `wrlvl_en_i`, core port `wrlvl_en_o`, then `WRLVL_STATUS1.wrlvl_en` | GC:917, GC:534, GC:1263; GT:782, GT:532 |
+| `al_o`, `drv_strength_o`, `odt_o` | out | open | GC:913-915 |
 
 : Table 10.3: Ports of `u_mode_reg`
 
@@ -253,17 +253,17 @@ Notes on the table:
   (IS:460-473).
 - **There is no precharge-all, no init refresh and no OCD step.** DDR3 does
   not need them (IS:53-56). This is why `t_rp_wait_i` and `t_rfc_wait_i`
-  are tied 0 (GC:871-872): the sequencer assigns them to `W_RP` and
+  are tied 0 (GC:872-873): the sequencer assigns them to `W_RP` and
   `W_RFC` (IS:224, IS:227) and no state loads either.
 - **The ZQCL is an init command, not a handshake.** The sequencer issues
   `OP_ZQCL` on the same command port as the MRS commands (IS:475-480). The
   separate `zqcl_req_o` / `zqcl_grant_i` pair is a legacy port: the output
   is held 0 (IS:525, IS:530) and gabbro leaves it open and ties the grant 0
-  (GC:888-889). The DDR3 command formatter sets A10 for the long
+  (GC:889-890). The DDR3 command formatter sets A10 for the long
   calibration (CF:233-239).
 - **`t_init_wait` is used three times**: after the PHY reports init
   complete, for the RESET#-low window, and for the CKE-low window after
-  RESET# rises (IS:310, IS:327, IS:343; RDL:356-364). One CSR field sets all
+  RESET# rises (IS:310, IS:327, IS:343; RDL:360-368). One CSR field sets all
   three.
 - **tDLLK and tZQinit are waited as one window** of the larger value
   (IS:360-362).
@@ -283,12 +283,12 @@ clocked registers (IS:260-261, IS:289-290):
 
 At power-up both flops are already 0, so `S_D3_RSTN` changes nothing and
 RESET# has in fact been low since the controller's own reset: the
-`S_DFI_INIT` wait adds to the RESET#-low time (IS:318-323; RDL:358-360).
+`S_DFI_INIT` wait adds to the RESET#-low time (IS:318-323; RDL:362-364).
 
 Both are levels in the `aclk` domain. `gabbro_core` puts them straight on
 the DFI command interface: `dfi_reset_n_o` is the sequencer output
-(GC:864) and `dfi_cke_o` is `w_cke` copied to every rank and phase
-(GC:534). They do not pass through the DFI plane or its clock crossing. On
+(GC:865) and `dfi_cke_o` is `w_cke` copied to every rank and phase
+(GC:535). They do not pass through the DFI plane or its clock crossing. On
 the board `aclk` and `dfi_clk` are one net; a split-clock integration has
 to treat both as quasi-static levels that move only during init
 (GC:42-46; GT:203-204).
@@ -301,7 +301,7 @@ to treat both as quasi-static levels that move only during init
 whole sequence and after it, and drops for one clock each time the machine
 passes through `S_RESET` again on a restart. The core sends it to the DFI
 plane, which drives the PHY's `dfi_init_start` and returns the PHY's
-`dfi_init_complete` (GC:879-880, GC:1308-1309, GC:1336-1337; Chapter 13).
+`dfi_init_complete` (GC:880-881, GC:1346-1347, GC:1374-1375; Chapter 13).
 The sequencer waits for the complete in `S_DFI_INIT` and looks at it nowhere
 else (IS:309).
 
@@ -325,7 +325,7 @@ for the PHY at all. A runtime restart therefore re-runs the DRAM sequence
 The sequencer has no grant on its command port. It presents
 `{valid, op, bank, row}` for one clock (IS:167-171) and relies on the
 scheduler to take it. In gabbro the scheduler plane passes the port through
-unchanged in external-init mode (SP:761-767) to the BANK_PICK core. There,
+unchanged in external-init mode (SP:776-782) to the BANK_PICK core. There,
 while `init_done_i` is low, a valid init command becomes the override
 command for that cycle (AB:1764-1769), and no demand command (ACT, column
 or demand PRE) is allowed to fire while `init_done_i` is low (AB:1976,
@@ -343,19 +343,19 @@ between the pick and the DFI pins.
 
 | Field | Reset | Meaning at 100 MHz (4 CK per cycle) | Source |
 |---|---|---|---|
-| `INIT_TIMING0.t_init_wait` | 50000 | 500 us, used three times | RDL:366 |
-| `INIT_TIMING0.t_dll_wait` | 128 | tDLLK, 512 nCK | RDL:367 |
-| `INIT_TIMING1.t_mrd_wait` | 4 | max(tMRD, tMOD): 12 nCK is 3 cycles, plus margin | RDL:373-379 |
-| `INIT_TIMING2.t_xpr_wait` | 28 | tXPR, 270 ns | RDL:387 |
-| `INIT_TIMING2.t_zqinit_wait` | 128 | tZQinit, 512 nCK | RDL:388 |
+| `INIT_TIMING0.t_init_wait` | 50000 | 500 us, used three times | RDL:370 |
+| `INIT_TIMING0.t_dll_wait` | 128 | tDLLK, 512 nCK | RDL:371 |
+| `INIT_TIMING1.t_mrd_wait` | 4 | max(tMRD, tMOD): 12 nCK is 3 cycles, plus margin | RDL:377-383 |
+| `INIT_TIMING2.t_xpr_wait` | 28 | tXPR, 270 ns | RDL:391 |
+| `INIT_TIMING2.t_zqinit_wait` | 128 | tZQinit, 512 nCK | RDL:392 |
 
 : Table 10.5: Init wait fields and their reset values
 
 `t_mrd_wait` has to cover tMOD as well as tMRD, because the sequencer uses
 the one value after every MRS, including the gap from MR0 to the ZQCL
-(IS:355-358; RDL:373-377). With these resets power-up spends about 1.5 ms
-in the three `t_init_wait` windows (RDL:362-363). The same values run on
-the 80 MHz build, where each count is longer in time (RDL:362;
+(IS:355-358; RDL:377-381). With these resets power-up spends about 1.5 ms
+in the three `t_init_wait` windows (RDL:366-367). The same values run on
+the 80 MHz build, where each count is longer in time (RDL:366;
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:49-50`).
 
 ## Mode-register reset values, decoded
@@ -368,13 +368,13 @@ JESD79-3 figure map.
 
 | Bits | Field | Value | Meaning | Source |
 |---|---|---|---|---|
-| A1:A0 | Burst length | 00 | BL8, fixed | RDL:275, RDL:281; MR:140-141 |
+| A1:A0 | Burst length | 00 | BL8, fixed | RDL:279, RDL:285; MR:140-141 |
 | A2 | CL extension | 0 | CL = A6:A4 + 4 | MR:191 |
 | A3 | Read burst type | 0 | sequential | MR:118 |
-| A6:A4 | CAS latency | 010 | CL 6 | RDL:275-276; MR:191 |
+| A6:A4 | CAS latency | 010 | CL 6 | RDL:279-280; MR:191 |
 | A7 | Test mode | 0 | normal | MR:120 |
-| A8 | DLL reset | 0 in the CSR; forced to 1 on the wire | reset at init | IS:196, IS:470; RDL:274-275 |
-| A11:A9 | Write recovery | 010 | WR 6 | RDL:276; MR:225-228 |
+| A8 | DLL reset | 0 in the CSR; forced to 1 on the wire | reset at init | IS:196, IS:470; RDL:278-279 |
+| A11:A9 | Write recovery | 010 | WR 6 | RDL:280; MR:225-228 |
 | A12 | Precharge power-down | 0 | - | MR:123 |
 
 : Table 10.6: `MR0` reset value `0x0420`
@@ -385,11 +385,11 @@ JESD79-3 figure map.
 
 | Bits | Field | Value | Meaning | Source |
 |---|---|---|---|---|
-| A0 | DLL enable | 0 | DLL enabled | RDL:289; MR:116 |
-| A5, A1 | Output drive | 01 | RZQ/7 | RDL:289; MR:120 |
-| A9, A6, A2 | RTT_nom | 001 | RZQ/4 | RDL:289-290; MR:119 |
-| A4:A3 | Additive latency | 00 | AL 0 | RDL:290; MR:211-215 |
-| A7 | Write-leveling enable | 0 | off | RDL:290; MR:243 |
+| A0 | DLL enable | 0 | DLL enabled | RDL:293; MR:116 |
+| A5, A1 | Output drive | 01 | RZQ/7 | RDL:293; MR:120 |
+| A9, A6, A2 | RTT_nom | 001 | RZQ/4 | RDL:293-294; MR:119 |
+| A4:A3 | Additive latency | 00 | AL 0 | RDL:294; MR:211-215 |
+| A7 | Write-leveling enable | 0 | off | RDL:294; MR:243 |
 
 : Table 10.7: `MR1` reset value `0x0006`
 
@@ -397,22 +397,22 @@ JESD79-3 figure map.
 
 | Register | Reset | Bits | Field | Value | Meaning | Source |
 |---|---|---|---|---|---|---|
-| MR2 | `0x0200` | A5:A3 | CWL | 000 | CWL 5 | RDL:300; MR:202 |
-| | | A10:A9 | RTT_WR | 01 | RZQ/4 | RDL:300 |
-| | | A6, A7 | ASR, SRT | 0, 0 | off | RDL:300; MR:123-124 |
-| MR3 | `0x0000` | all | MPR | 0 | off | RDL:309-311 |
+| MR2 | `0x0200` | A5:A3 | CWL | 000 | CWL 5 | RDL:304; MR:202 |
+| | | A10:A9 | RTT_WR | 01 | RZQ/4 | RDL:304 |
+| | | A6, A7 | ASR, SRT | 0, 0 | off | RDL:304; MR:123-124 |
+| MR3 | `0x0000` | all | MPR | 0 | off | RDL:313-315 |
 
 : Table 10.8: `MR2` and `MR3` reset values
 
 The RDL states that MR1, MR2 and MR3 are the values LiteDRAM's Genesys2
 DDR3 init writes, and that MR0 keeps LiteDRAM's CL 6 and BL8 with the write
-recovery re-derived from tWR for the gabbro clock (RDL:37-39, RDL:273-279).
+recovery re-derived from tWR for the gabbro clock (RDL:41-43, RDL:277-283).
 RTT_nom and RTT_WR only act when the PHY-side ODT is driven; in gabbro that
-is `PHY_TIMING.odt_static` (GC:278-281; Chapter 13).
+is `PHY_TIMING.odt_static` (GC:279-282; Chapter 13).
 
 The mode registers are runtime CSRs. A new value takes effect only when the
 sequence runs again, which is what `CTRL.init_force_restart` is for
-(IS:145-149; RDL:57-59).
+(IS:145-149; RDL:63-65).
 
 ## The mode-register shadow, `u_mode_reg`
 
@@ -424,14 +424,14 @@ sequence runs again, which is what `CTRL.init_force_restart` is for
 
 The figure is one column. The sequencer's MR write enters at the top, with no flop between the sequencer's state and the write. The shadow is a register file of 17 words of 16 bits. The decode below it is combinational and reads MR0, MR1 and MR2 only; the registered fields leave one cycle after the shadow changes.
 
-The dashed boxes on the right are built and unused in gabbro: the hot-update channel, whose flops only ever load 0 (MR:279-291) and whose outputs are open (GC:904, GC:906-908), and the decode of additive latency, drive strength and Rtt_nom, whose outputs are open (GC:912-914). The block is the same in the board build and in the `gabbro_core` default.
+The dashed boxes on the right are built and unused in gabbro: the hot-update channel, whose flops only ever load 0 (MR:279-291) and whose outputs are open (GC:905, GC:907-909), and the decode of additive latency, drive strength and Rtt_nom, whose outputs are open (GC:913-915). The block is the same in the board build and in the `gabbro_core` default.
 
 ### What it stores
 
 The shadow is an array of 17 16-bit registers per rank, reset to 0
 (MR:74-82). A write stores `mr_data_i` at `mr_index_i` for `mr_rank_i`
 (MR:84-86). In gabbro the only writer is the sequencer, the rank is tied
-0, and the indices written are 2, 3, 1 and 0 in that order (GC:900-903;
+0, and the indices written are 2, 3, 1 and 0 in that order (GC:901-904;
 Table 10.4). There is no CSR write path to the shadow.
 
 ### What it decodes
@@ -446,10 +446,10 @@ the shadow, one for the output register.
 | `cwl_o` | MR2[5:3] + 5 | 5 | `TIMINGS_CL_CWL_WR.CWL` (read-only) | MR:202; GT:516 |
 | `bl_o` | MR0[1:0]: 00 and 01 give 8, 10 gives 4 | 8 | `TIMINGS_CL_CWL_WR.bl_dec` (read-only) | MR:139-145; GT:517 |
 | `wr_o` | MR0[11:9] through a table (000 is 16) | 6 | `WRLVL_STATUS1.mr_wr` (read-only) | MR:223-234; GT:531 |
-| `wrlvl_en_o` | MR1[7] | 0 | training plane gate; `WRLVL_STATUS1.wrlvl_en` | MR:243; GC:1225; GT:532 |
-| `al_o` | MR1[4:3]: 01 is CL-1, 10 is CL-2 | 0 | open | MR:209-215; GC:912 |
-| `drv_strength_o` | {MR1[5], MR1[1]} | 01 | open | MR:248; GC:913 |
-| `odt_o` | {MR1[6], MR1[2]} | 01 | open | MR:249; GC:914 |
+| `wrlvl_en_o` | MR1[7] | 0 | training plane gate; `WRLVL_STATUS1.wrlvl_en` | MR:243; GC:1263; GT:532 |
+| `al_o` | MR1[4:3]: 01 is CL-1, 10 is CL-2 | 0 | open | MR:209-215; GC:913 |
+| `drv_strength_o` | {MR1[5], MR1[1]} | 01 | open | MR:248; GC:914 |
+| `odt_o` | {MR1[6], MR1[2]} | 01 | open | MR:249; GC:915 |
 
 : Table 10.9: Decoded outputs of `u_mode_reg`
 
@@ -463,14 +463,14 @@ the mode registers yet".
 
 The burst length the datapath uses is not this decode. The DFI plane and
 the core's sub-command arithmetic take `bl_i` from the CSR `DFI_PHASE.bl`
-(GT:793; GC:441-448). `TIMINGS_CL_CWL_WR.bl_dec` is there so software can
+(GT:796; GC:442-449). `TIMINGS_CL_CWL_WR.bl_dec` is there so software can
 compare the two.
 
 ### The hot-update channel
 
 `mr_req_o` and its index, data and rank outputs are registers that are
 always loaded with 0 (MR:279-291). gabbro leaves them open and ties
-`mr_grant_i` 0 (GC:904-908). A mode register cannot be changed while
+`mr_grant_i` 0 (GC:905-909). A mode register cannot be changed while
 traffic runs; the only path is a restart of init.
 
 ## Runtime restart and the quiesce condition
@@ -479,7 +479,7 @@ The restart is drawn in the lower grid of Figure 10.2 and in the restart arrows 
 
 ### What a restart does in gabbro
 
-`CTRL.init_force_restart` is a single-pulse field (RDL:84-85). The
+`CTRL.init_force_restart` is a single-pulse field (RDL:90-91). The
 sequencer detects its rising edge (IS:272-278). With `RESTART_QUIESCE` 1
 and the runtime enable at its default, the restart is the quiescing one
 (IS:292-296):
@@ -492,8 +492,8 @@ and the runtime enable at its default, the restart is the quiescing one
    where the sequencer presents no command the scheduler closes an open
    bank with a PRE through the normal precharge path, one bank at a time
    and at that bank's own timings (AB:117-127, AB:1770-1777). gabbro builds the scheduler plane
-   with `RESTART_QUIESCE` 1 for this (GC:997). The static ODT also drops
-   with `init_done` (GC:1362).
+   with `RESTART_QUIESCE` 1 for this (`CFG_RESTART_QUIESCE`, GC:1014). The static ODT also drops
+   with `init_done` (GC:1400).
 3. After the settle count the machine waits in `S_QUIESCE` until
    `quiesce_done_i` is high (IS:367).
 4. It then goes to `S_RESET` and `S_DFI_INIT` as at power-up. The PHY's
@@ -501,13 +501,13 @@ and the runtime enable at its default, the restart is the quiescing one
    once, and it runs with RESET# still high: whatever is left in the
    command and write-data path drains to the pins in it (IS:26-29,
    IS:318-323). The RDL requires `t_init_wait` to be at least 64 cycles for
-   that drain (RDL:73-76).
+   that drain (RDL:79-82).
 5. `S_D3_RSTN` then drops RESET# and CKE together, and the sequence
    continues exactly as in Table 10.4 (IS:324-328).
 
 Host requests are still accepted during the restart and wait in the store's
-queues; they are served after `init_done` returns (RDL:67-68, RDL:80).
-The device's contents are not guaranteed across RESET# (RDL:82-83).
+queues; they are served after `init_done` returns (RDL:73-74, RDL:86).
+The device's contents are not guaranteed across RESET# (RDL:88-89).
 
 The settle count exists because a demand command can still fire in the
 cycle of the edge, when `init_done_o` is still 1, and the bank image takes
@@ -520,30 +520,30 @@ drop on the edge (IS:297-305). It is reachable only with `RESTART_QUIESCE`
 
 ### The quiesce condition in `gabbro_core`
 
-`quiesce_done_i` is the core's `w_quiesce_done` (GC:878). It is true when
-three things hold together (GC:848-849):
+`quiesce_done_i` is the core's `w_quiesce_done` (GC:879). It is true when
+three things hold together (GC:849-850):
 
 | Term | Meaning | Source |
 |---|---|---|
-| `!(\|w_bank_row_active[0])` | No bank is open in the scheduler's bank image. A bank closed by auto precharge counts as open until its self-close. | GC:848, GC:819-820 |
-| `r_rd_infl == 0` | Every read issued has returned its last DFI word to the axi4-plane. | GC:839-840, GC:848 |
-| `r_wr_infl == 0` | Every write committed has handed its last data word to the DFI plane. | GC:841-842, GC:849 |
+| `!(\|w_bank_row_active[0])` | No bank is open in the scheduler's bank image. A bank closed by auto precharge counts as open until its self-close. | GC:849, GC:820-821 |
+| `r_rd_infl == 0` | Every read issued has returned its last DFI word to the axi4-plane. | GC:840-841, GC:849 |
+| `r_wr_infl == 0` | Every write committed has handed its last data word to the DFI plane. | GC:842-843, GC:850 |
 
 : Table 10.10: Terms of the quiesce condition
 
 The two in-flight counters are up/down counters in `aclk`. `r_rd_infl`
 counts up on `w_rd_issue_v` and down on the last accepted beat of the DFI
 read return; `r_wr_infl` counts up on an accepted write commit and down on
-the last accepted beat of the commit data (GC:834-844). Their width,
+the last accepted beat of the commit data (GC:835-845). Their width,
 `INFLW`, is one bit more than is needed to count every read ticket
 (`RD_RET_DEPTH` 32) or every store entry (`NUM_ENTRIES` 16), so a full
-count cannot wrap to 0 (GC:829-831).
+count cannot wrap to 0 (GC:830-832).
 
 The read count runs to the return of the data, not to the issue of the
 command, because a read still on the wire when RESET# falls never returns
-and the DFI read aligner would wait for it for ever (GC:824-826). The DFI
+and the DFI read aligner would wait for it for ever (GC:825-827). The DFI
 plane's own busy flag is not used: it is a `dfi_clk` count and is not
-synchronised here, and the read counter already covers it (GC:845-847).
+synchronised here, and the read counter already covers it (GC:846-848).
 On the Genesys2 board build `dfi_clk` is `aclk`, so the flag would be
 synchronous there; the core still does not use it, in either build.
 
@@ -551,25 +551,25 @@ synchronous there; the core still does not use it, in either build.
 
 | Register.field | Address | Reaches | Source |
 |---|---|---|---|
-| `CTRL.init_force_restart` | `0x000` [1] | `u_init.init_restart_i` | RDL:63-85, RDL:89; GT:776 |
-| `STATUS.init_done` | `0x004` [0] | read of `init_done_o` | RDL:95-98; GT:513 |
-| `MR0.VAL` .. `MR3.VAL` | `0x020` .. `0x02C` [15:0] | `u_init.mr0_i` .. `mr3_i` | RDL:281-314; GT:772-775 |
-| `INIT_TIMING0.t_init_wait`, `.t_dll_wait` | `0x058` [15:0], [31:16] | `u_init` waits | RDL:366-369; GT:767-768 |
-| `INIT_TIMING1.t_mrd_wait` | `0x05C` [7:0] | `u_init` wait | RDL:379-382; GT:769 |
-| `INIT_TIMING2.t_xpr_wait`, `.t_zqinit_wait` | `0x0C0` [15:0], [31:16] | `u_init` waits | RDL:387-389; GT:770-771 |
-| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | `0x01C` [7:0], [15:8], [27:24] | read of the shadow decode | RDL:161-167; GT:515-517 |
-| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` | `0x0E4` [12:8], [16] | read of the shadow decode | RDL:487-491; GT:531-532 |
+| `CTRL.init_force_restart` | `0x000` [1] | `u_init.init_restart_i` | RDL:69-91, RDL:95; GT:777 |
+| `STATUS.init_done` | `0x004` [0] | read of `init_done_o` | RDL:101-104; GT:513 |
+| `MR0.VAL` .. `MR3.VAL` | `0x020` .. `0x02C` [15:0] | `u_init.mr0_i` .. `mr3_i` | RDL:285-318; GT:773-776 |
+| `INIT_TIMING0.t_init_wait`, `.t_dll_wait` | `0x058` [15:0], [31:16] | `u_init` waits | RDL:370-373; GT:768-769 |
+| `INIT_TIMING1.t_mrd_wait` | `0x05C` [7:0] | `u_init` wait | RDL:383-386; GT:770 |
+| `INIT_TIMING2.t_xpr_wait`, `.t_zqinit_wait` | `0x0C0` [15:0], [31:16] | `u_init` waits | RDL:391-393; GT:771-772 |
+| `TIMINGS_CL_CWL_WR.CL`, `.CWL`, `.bl_dec` | `0x01C` [7:0], [15:8], [27:24] | read of the shadow decode | RDL:167-173; GT:515-517 |
+| `WRLVL_STATUS1.mr_wr`, `.wrlvl_en` | `0x0F8` [12:8], [16] (`0x0E4` until MC-063) | read of the shadow decode | RDL:491-495; GT:531-532 |
 
 : Table 10.11: CSR fields of the init blocks
 
 Init starts by itself when the PHY raises `dfi_init_complete`; there is no
-start bit (RDL:57-61; GT:35-36). Software that wants different init values
+start bit (RDL:63-67; GT:35-36). Software that wants different init values
 either writes them before the PHY is ready or writes them and then pulses
 `CTRL.init_force_restart`.
 
 The scheduler plane also receives the init waits and the MR values on its
-own ports (GC:1079-1088). They are unused there in external-init mode
-(GC:1078; SP:761-770).
+own ports (GC:1117-1126). They are unused there in external-init mode
+(GC:1116; SP:776-785).
 
 ## Not measured
 
@@ -583,21 +583,21 @@ lists it.
 ## Open questions and stale comments
 
 1. **`MR0` description disagrees with its reset value.** The register
-   description says "Reset 0x0220" (RDL:275); the field resets to
-   `16'h0420` (RDL:281). `0x0420` is the value that matches the
+   description says "Reset 0x0220" (RDL:279); the field resets to
+   `16'h0420` (RDL:285). `0x0420` is the value that matches the
    description's own decode (CL 6, WR 6, BL8); `0x0220` would decode as
    write recovery 5. The description text is wrong, the reset is right.
 2. **`CTRL.init_force_restart` description quotes the wrong
-   `t_init_wait` reset.** It says "the 40000 reset value" (RDL:76); the
-   field resets to 50000 (RDL:366).
+   `t_init_wait` reset.** It says "the 40000 reset value" (RDL:82); the
+   field resets to 50000 (RDL:370).
 3. **One CSR sets three different JEDEC windows.** `t_init_wait` is the
    post-PHY-ready wait, the RESET#-low window and the CKE-low window
    (IS:310, IS:327, IS:343). They cannot be set apart, and on a restart the
    first one is also the drain time of the command path, with a floor of 64
-   cycles that only the RDL text states (RDL:73-76); nothing in the RTL
+   cycles that only the RDL text states (RDL:79-82); nothing in the RTL
    enforces it.
 4. **`W_RP` and `W_RFC` are assigned and never read** (IS:224, IS:227), and
-   the two ports behind them are tied 0 by gabbro (GC:871-872). The
+   the two ports behind them are tied 0 by gabbro (GC:872-873). The
    ports are dead on DDR3.
 5. **The sequencer's header and comments still describe DDR2.** The MR
    comment block gives DDR2 values ("0x433", "OCD default", IS:132-143,
@@ -632,10 +632,10 @@ lists it.
    if every init command takes the same delay through the scheduler and the
    DFI plane. That equality is a property of the scheduler plane
    (Chapter 9) and is not shown in this chapter.
-10. **`init_busy_o` is left open** (GC:890) and the DDR3 sequencer exports
-    no state, so the Ocelus plane's init-state input is tied 0 (GC:1538).
+10. **`init_busy_o` is left open** (GC:891) and the DDR3 sequencer exports
+    no state, so the Ocelus plane's init-state input is tied 0 (GC:1576).
     There is no way to observe which init step the sequencer is in, from
     software or from the trace.
 11. **The core header comment for the DDR3 blocks describes the wiring by
-    reference to another controller's core** (GC:10-11, GC:852-854)
+    reference to another controller's core** (GC:10-11, GC:853-855)
     rather than stating it. The wiring itself is as described above.

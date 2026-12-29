@@ -80,6 +80,14 @@ common-ip macro suite, 81 passed, 1 skipped, 6 expected failures. Commit
 in the RTL; the suites were not run again for this book. No Vivado build,
 board run or formal run was made for this book.
 
+The scheduler plane chapter, the registers chapter and the scheduler rows
+of the chapters "Overview" and "Package" describe the tree with the
+scheduler convergence of 2026-12-28 applied (memory-controllers MC-063, on
+top of commit `28a9e041e`). With it, from clean at func level on
+2026-12-28, the common-ip macro suite ran 252 passed, 1 skipped, 6
+expected failures. Line citations into the five controller cores in those
+chapters are to that tree.
+
 ## Revision history
 
 | Revision | Date | Change |

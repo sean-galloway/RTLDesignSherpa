@@ -11,7 +11,7 @@
 //   :729 u_fifo_store, :860 u_init, :937 u_refresh, :1016 u_sched_plane,
 //   :1209 u_train_plane, :1296 u_dfi_plane. Write data: store to DFI plane (:780, :1302);
 //   read data: DFI plane to AXI plane (:682, :1305). Init, refresh and ZQ requests enter the
-//   scheduler plane and reach the bank pick (mc_scheduler_plane.sv:1540, :1588-1600).
+//   scheduler plane and reach the bank pick (mc_scheduler_plane.sv:1574, :1622-1634).
 // Classes from the RTL:
 //   host AXI4, register port: Interface. gabbro_csr (field flops), mc_axi4_plane (outputs
 //   leave through FIFOs), mc_scheduler_plane, mc_dfi_3p1_plane, mc_xddr3_refresh_ctrl

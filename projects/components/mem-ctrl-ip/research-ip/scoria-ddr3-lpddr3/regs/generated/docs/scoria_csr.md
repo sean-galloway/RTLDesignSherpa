@@ -12,104 +12,106 @@ Don't override. Generated from: $root
 
 <p>Configuration and observation registers for the DDR3/LPDDR3 controller</p>
 
-|Offset|       Identifier      |                  Name                  |
-|------|-----------------------|----------------------------------------|
-| 0x000|          CTRL         |            Control Register            |
-| 0x004|         STATUS        |             Status Register            |
-| 0x008|     STATUS_HISTORY    |             Status History             |
-| 0x010| TIMINGS_RC_RCD_RP_RAS |    Timings: tRC / tRCD / tRP / tRAS    |
-| 0x014|    TIMINGS_RFC_REFI   |          Timings: tRFC / tREFI         |
-| 0x018|TIMINGS_RRD_FAW_WTR_CCD|   Timings: tRRD / tFAW / tWTR / tCCD   |
-| 0x01C|   TIMINGS_CL_CWL_WR   |         Timings: CL / CWL / tWR        |
-| 0x020|          MR0          |             Mode Register 0            |
-| 0x024|          MR1          |             Mode Register 1            |
-| 0x028|          MR2          |             Mode Register 2            |
-| 0x02C|          MR3          |             Mode Register 3            |
-| 0x030|  PASR_BANK_MASK_RANK0 |          PASR Bank Mask Rank 0         |
-| 0x034|  PASR_SEG_MASK_RANK0  |        PASR Segment Mask Rank 0        |
-| 0x038|   TEMP_DERATE_RANK0   |        Temperature Derate Rank 0       |
-| 0x040|      SCHED_TUNING     |            Scheduler Tuning            |
-| 0x048|     REFRESH_TUNING    |             Refresh Tuning             |
-| 0x04C|        ADDR_MAP       |               Address Map              |
-| 0x050|      INIT_TUNING      |               Init Tuning              |
-| 0x054|    TIMINGS_RTP_RTW    |          Timings: tRTP / tRTW          |
-| 0x058|      INIT_TIMING0     |      Init Timing 0: tINIT / tDLLK      |
-| 0x05C|      INIT_TIMING1     | Init Timing 1: tMRD / tRP / tRFC (init)|
-| 0x060|       DFI_PHASE       |       DFI Command Phase Placement      |
-| 0x064|       PHY_TIMING      |  PHY / DFI data timing + memory config |
-| 0x068|      SCHED_POLICY     |            Scheduler Policy            |
-| 0x06C|      SCHED_WR_WM      |       Scheduler Write Watermarks       |
-| 0x070|    PAGE_POLICY_CFG    |           Page Policy Config           |
-| 0x074|    PAGE_TIMEOUT_CFG   |           Page Timeout Config          |
-| 0x078|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per path  |
-| 0x080|     OBS_ROW_HIT[0]    |      Per-Bank Row Hit Observation      |
-| 0x084|     OBS_ROW_HIT[1]    |      Per-Bank Row Hit Observation      |
-| 0x088|     OBS_ROW_HIT[2]    |      Per-Bank Row Hit Observation      |
-| 0x08C|     OBS_ROW_HIT[3]    |      Per-Bank Row Hit Observation      |
-| 0x090|     OBS_ROW_HIT[4]    |      Per-Bank Row Hit Observation      |
-| 0x094|     OBS_ROW_HIT[5]    |      Per-Bank Row Hit Observation      |
-| 0x098|     OBS_ROW_HIT[6]    |      Per-Bank Row Hit Observation      |
-| 0x09C|     OBS_ROW_HIT[7]    |      Per-Bank Row Hit Observation      |
-| 0x0C0|      INIT_TIMING2     |          Init Timings 2 (DDR3)         |
-| 0x0C4|         ZQ_CFG        |          ZQ Calibration Config         |
-| 0x0C8|      ZQ_INTERVAL      |         ZQ Calibration Interval        |
-| 0x0CC|       ZQ_STATUS       |          ZQ Calibration Status         |
-| 0x0D0|       WRLVL_CFG       |          Write Leveling Config         |
-| 0x0D4|     WRLVL_TIMING0     |        Write Leveling Timings 0        |
-| 0x0D8|     WRLVL_TIMING1     |        Write Leveling Timings 1        |
-| 0x0DC|     WRLVL_TIMING2     |        Write Leveling Timings 2        |
-| 0x0E0|     WRLVL_STATUS0     |          Write Leveling Status         |
-| 0x0E4|     WRLVL_STATUS1     |         Write Leveling Status 1        |
-| 0x0E8|    ZQ_OBS_INTERVAL    |   ZQ Calibration Interval Observation  |
-| 0x140|        REF_CTRL       |          Refresh Mode Control          |
-| 0x144|     REF_TIMING_PB     |         Per-Bank Refresh Timing        |
-| 0x148|     PAGE_STATS_HIT    |Page Stats: Column Ops (misnamed 'Hits')|
-| 0x14C|    PAGE_STATS_MISS    |           Page Stats: Misses           |
-| 0x150|    PAGE_STATS_EMPTY   |           Page Stats: Empties          |
-| 0x154|    SCHED_STATS_ACT    |         Sched Stats: Activates         |
-| 0x158|    SCHED_STATS_PRE    |         Sched Stats: Precharges        |
-| 0x15C|     REF_STATS_REF     |        Refresh Stats: Refreshes        |
-| 0x160|        STALL_BP       |         Stall: DFI backpressure        |
-| 0x164|     STALL_REFRESH     |             Stall: refresh             |
-| 0x168|    STALL_TURNAROUND   |          Stall: bus turnaround         |
-| 0x16C|       STALL_TCCD      |          Stall: column spacing         |
-| 0x170|     STALL_ACTLIMIT    |       Stall: activate rate limit       |
-| 0x174|    STALL_BANKTIMER    |          Stall: per-bank timer         |
-| 0x178|      STALL_NOREQ      |         Stall: nothing pending         |
-| 0x17C|   REF_STATS_REF_BUSY  |  Refresh Stats: Refreshes with demand  |
-| 0x180|        STALL_ZQ       |          Stall: ZQ calibration         |
-| 0x184|   REF_STATS_POSTPONE  |     Refresh Stats: Postpone Events     |
-| 0x188|    REF_STATS_PULLIN   |      Refresh Stats: Pull-In Events     |
-| 0x18C|   STORE_STATS_MERGE   |        Store Stats: Write Merges       |
-| 0x190|  STORE_STATS_RD_MERGE |        Store Stats: Read Merges        |
-| 0x198|       REF_STATUS      |             Refresh Status             |
-| 0x1A0|      SCHED_KNOBS      |             Scheduler Knobs            |
-| 0x1A4|      SCHED_FR_DIR     |       Scheduler FR-FCFS Direction      |
-| 0x1A8|     SCHED_BANK_DIR    |      Scheduler BANK_PICK Direction     |
-| 0x1AC|     SCHED_FAIR_CFG    |       Scheduler Fairness (MC-037)      |
-| 0x1B0|   SCHED_BANK_CNT_RD0  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1B4|   SCHED_BANK_CNT_RD1  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1B8|   SCHED_BANK_CNT_RD2  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1BC|   SCHED_BANK_CNT_RD3  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1C0|   SCHED_BANK_CNT_WR0  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1C4|   SCHED_BANK_CNT_WR1  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1C8|   SCHED_BANK_CNT_WR2  |     Scheduler: Per-Bank CAM Entries    |
-| 0x1CC|   SCHED_BANK_CNT_WR3  |     Scheduler: Per-Bank CAM Entries    |
-| 0x200|        MON_CTRL       |             Ocelus: Control            |
-| 0x204|   MON_LATENCY_THRESH  |        Ocelus: Latency Threshold       |
-| 0x208|       MON_ROUTE       |         Ocelus: Packet Routing         |
-| 0x20C|      MON_CORE_EV      |         Ocelus: Internal Events        |
-| 0x210|     MON_BASE_ADDR     |        Ocelus: Trace Window Base       |
-| 0x214|     MON_LIMIT_ADDR    |       Ocelus: Trace Window Limit       |
-| 0x218|   MON_ERR_BASE_ADDR   |        Ocelus: Error Window Base       |
-| 0x21C|   MON_ERR_LIMIT_ADDR  |       Ocelus: Error Window Limit       |
-| 0x220|     MON_WATERMARK     |        Ocelus: Flush Watermarks        |
-| 0x224|     MON_ERR_STATUS    |          Ocelus: Error Records         |
-| 0x228|      MON_RD_STATS     |       Ocelus: Read Monitor Stats       |
-| 0x22C|      MON_WR_STATS     |       Ocelus: Write Monitor Stats      |
-| 0x230|     MON_CORE_STATS    |      Ocelus: Internal Event Stats      |
-| 0xFF0|           ID          |                Module ID               |
-| 0xFF4|         BUILD         |               Build Hash               |
+|Offset|       Identifier      |                     Name                     |
+|------|-----------------------|----------------------------------------------|
+| 0x000|          CTRL         |               Control Register               |
+| 0x004|         STATUS        |                Status Register               |
+| 0x008|     STATUS_HISTORY    |                Status History                |
+| 0x010| TIMINGS_RC_RCD_RP_RAS |       Timings: tRC / tRCD / tRP / tRAS       |
+| 0x014|    TIMINGS_RFC_REFI   |             Timings: tRFC / tREFI            |
+| 0x018|TIMINGS_RRD_FAW_WTR_CCD|      Timings: tRRD / tFAW / tWTR / tCCD      |
+| 0x01C|   TIMINGS_CL_CWL_WR   |            Timings: CL / CWL / tWR           |
+| 0x020|          MR0          |                Mode Register 0               |
+| 0x024|          MR1          |                Mode Register 1               |
+| 0x028|          MR2          |                Mode Register 2               |
+| 0x02C|          MR3          |                Mode Register 3               |
+| 0x030|  PASR_BANK_MASK_RANK0 |             PASR Bank Mask Rank 0            |
+| 0x034|  PASR_SEG_MASK_RANK0  |           PASR Segment Mask Rank 0           |
+| 0x038|   TEMP_DERATE_RANK0   |           Temperature Derate Rank 0          |
+| 0x040|      SCHED_TUNING     |               Scheduler Tuning               |
+| 0x048|     REFRESH_TUNING    |                Refresh Tuning                |
+| 0x04C|        ADDR_MAP       |                  Address Map                 |
+| 0x050|      INIT_TUNING      |                  Init Tuning                 |
+| 0x054|    TIMINGS_RTP_RTW    |             Timings: tRTP / tRTW             |
+| 0x058|      INIT_TIMING0     |         Init Timing 0: tINIT / tDLLK         |
+| 0x05C|      INIT_TIMING1     |    Init Timing 1: tMRD / tRP / tRFC (init)   |
+| 0x060|       DFI_PHASE       |          DFI Command Phase Placement         |
+| 0x064|       PHY_TIMING      |     PHY / DFI data timing + memory config    |
+| 0x068|      SCHED_POLICY     |               Scheduler Policy               |
+| 0x06C|      SCHED_WR_WM      |          Scheduler Write Watermarks          |
+| 0x070|    PAGE_POLICY_CFG    |              Page Policy Config              |
+| 0x074|    PAGE_TIMEOUT_CFG   |              Page Timeout Config             |
+| 0x078|     TIMINGS_RP_AP     |  Timings: auto-precharge tRP per column path |
+| 0x080|     OBS_ROW_HIT[0]    |         Per-Bank Row Hit Observation         |
+| 0x084|     OBS_ROW_HIT[1]    |         Per-Bank Row Hit Observation         |
+| 0x088|     OBS_ROW_HIT[2]    |         Per-Bank Row Hit Observation         |
+| 0x08C|     OBS_ROW_HIT[3]    |         Per-Bank Row Hit Observation         |
+| 0x090|     OBS_ROW_HIT[4]    |         Per-Bank Row Hit Observation         |
+| 0x094|     OBS_ROW_HIT[5]    |         Per-Bank Row Hit Observation         |
+| 0x098|     OBS_ROW_HIT[6]    |         Per-Bank Row Hit Observation         |
+| 0x09C|     OBS_ROW_HIT[7]    |         Per-Bank Row Hit Observation         |
+| 0x0C0|      INIT_TIMING2     |             Init Timings 2 (DDR3)            |
+| 0x0C4|         ZQ_CFG        |             ZQ Calibration Config            |
+| 0x0C8|      ZQ_INTERVAL      |            ZQ Calibration Interval           |
+| 0x0CC|       ZQ_STATUS       |             ZQ Calibration Status            |
+| 0x0D0|       WRLVL_CFG       |             Write Leveling Config            |
+| 0x0D4|     WRLVL_TIMING0     |           Write Leveling Timings 0           |
+| 0x0D8|     WRLVL_TIMING1     |           Write Leveling Timings 1           |
+| 0x0DC|     WRLVL_TIMING2     |           Write Leveling Timings 2           |
+| 0x0F4|     WRLVL_STATUS0     |             Write Leveling Status            |
+| 0x0F8|     WRLVL_STATUS1     |            Write Leveling Status 1           |
+| 0x0FC|    ZQ_OBS_INTERVAL    |      ZQ Calibration Interval Observation     |
+| 0x140|        REF_CTRL       |             Refresh Mode Control             |
+| 0x144|     REF_TIMING_PB     |            Per-Bank Refresh Timing           |
+| 0x148|     PAGE_STATS_HIT    |   Page Stats: Column Ops (misnamed 'Hits')   |
+| 0x14C|    PAGE_STATS_MISS    |              Page Stats: Misses              |
+| 0x150|    PAGE_STATS_EMPTY   |              Page Stats: Empties             |
+| 0x154|    SCHED_STATS_ACT    |            Sched Stats: Activates            |
+| 0x158|    SCHED_STATS_PRE    |            Sched Stats: Precharges           |
+| 0x15C|     REF_STATS_REF     |           Refresh Stats: Refreshes           |
+| 0x160|        STALL_BP       |            Stall: DFI backpressure           |
+| 0x164|     STALL_REFRESH     |                Stall: refresh                |
+| 0x168|    STALL_TURNAROUND   |             Stall: bus turnaround            |
+| 0x16C|       STALL_TCCD      |             Stall: column spacing            |
+| 0x170|     STALL_ACTLIMIT    |          Stall: activate rate limit          |
+| 0x174|    STALL_BANKTIMER    |             Stall: per-bank timer            |
+| 0x178|      STALL_NOREQ      |            Stall: nothing pending            |
+| 0x17C|   REF_STATS_REF_BUSY  |     Refresh Stats: Refreshes with demand     |
+| 0x18C|   STORE_STATS_MERGE   |           Store Stats: Write Merges          |
+| 0x190|  STORE_STATS_RD_MERGE |           Store Stats: Read Merges           |
+| 0x194|      SCHED_DIR_RP     |  Scheduler Read-Priority Direction Register  |
+| 0x198|       REF_STATUS      |                Refresh Status                |
+| 0x1A0|      SCHED_KNOBS      |                Scheduler Knobs               |
+| 0x1A4|      SCHED_FR_DIR     |          Scheduler FR-FCFS Direction         |
+| 0x1AC|     SCHED_FAIR_CFG    |          Scheduler Fairness (MC-037)         |
+| 0x1B0|   SCHED_BANK_CNT_RD0  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1B4|   SCHED_BANK_CNT_RD1  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1B8|   SCHED_BANK_CNT_RD2  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1BC|   SCHED_BANK_CNT_RD3  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C0|   SCHED_BANK_CNT_WR0  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C4|   SCHED_BANK_CNT_WR1  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1C8|   SCHED_BANK_CNT_WR2  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1CC|   SCHED_BANK_CNT_WR3  |        Scheduler: Per-Bank CAM Entries       |
+| 0x1D0|    SCHED_DIR_ADAPT    |     Scheduler: Adaptive Direction Switch     |
+| 0x1D4|    SCHED_DIR_STARVE   |Scheduler: Adaptive Direction Starvation Bound|
+| 0x1D8|   REF_STATS_POSTPONE  |        Refresh Stats: Postpone Events        |
+| 0x1DC|    REF_STATS_PULLIN   |         Refresh Stats: Pull-In Events        |
+| 0x1E0|        STALL_ZQ       |             Stall: ZQ calibration            |
+| 0x200|        MON_CTRL       |                Ocelus: Control               |
+| 0x204|   MON_LATENCY_THRESH  |           Ocelus: Latency Threshold          |
+| 0x208|       MON_ROUTE       |            Ocelus: Packet Routing            |
+| 0x20C|      MON_CORE_EV      |            Ocelus: Internal Events           |
+| 0x210|     MON_BASE_ADDR     |           Ocelus: Trace Window Base          |
+| 0x214|     MON_LIMIT_ADDR    |          Ocelus: Trace Window Limit          |
+| 0x218|   MON_ERR_BASE_ADDR   |           Ocelus: Error Window Base          |
+| 0x21C|   MON_ERR_LIMIT_ADDR  |          Ocelus: Error Window Limit          |
+| 0x220|     MON_WATERMARK     |           Ocelus: Flush Watermarks           |
+| 0x224|     MON_ERR_STATUS    |             Ocelus: Error Records            |
+| 0x228|      MON_RD_STATS     |          Ocelus: Read Monitor Stats          |
+| 0x22C|      MON_WR_STATS     |          Ocelus: Write Monitor Stats         |
+| 0x230|     MON_CORE_STATS    |         Ocelus: Internal Event Stats         |
+| 0xFF0|           ID          |                   Module ID                  |
+| 0xFF4|         BUILD         |                  Build Hash                  |
 
 ### CTRL register
 
@@ -760,7 +762,7 @@ when DFI_RATE &lt; the field width.</p>
 |-----|----------|------|-----|----|
 | 2:0 | rd_phase |  rw  | 0x0 |  — |
 | 6:4 | wr_phase |  rw  | 0x0 |  — |
-| 8:7 |gear_ratio|  rw  | 0x2 |  — |
+| 8:7 |gear_ratio|   r  |  —  |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
 |15:13| row_phase|  rw  | 0x0 |  — |
 |31:16|   RSVD   |   r  | 0x0 |  — |
@@ -775,7 +777,7 @@ when DFI_RATE &lt; the field width.</p>
 
 #### gear_ratio field
 
-<p>gear_ratio = log2(active DFI_RATE)</p>
+<p>gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (scoria_top DFI_RATE), which the DFI plane runs at. Must equal the PHY's nphases (Genesys2 k7ddrphy: 4, reads 2). Writes are ignored.</p>
 
 #### bl field
 
@@ -866,7 +868,14 @@ request. All hw-readable so they drive the controller core.</p>
 - Base Offset: 0x68
 - Size: 0x4
 
-<p>Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.</p>
+<p>The scheduler's run-time policy bits. order_mode, prio_sub,
+row_sel, col_sel, access_pref and qos_en are the per-entry
+(FR-FCFS) core's pick modes: 0 = build default, and they are
+inert on a BANK_PICK build (every controller's pick core since
+MC-043 / MC-060). dual_issue, fast_rd_release, fast_rearm_span
+and dir_mode are live on every controller; age_thresh is read by
+the store that has an age (the per-bank FIFO store's pool age on
+the perf-efficient class).</p>
 
 | Bits|   Identifier  |Access|Reset|Name|
 |-----|---------------|------|-----|----|
@@ -877,11 +886,13 @@ request. All hw-readable so they drive the controller core.</p>
 | 9:8 |  access_pref  |  rw  | 0x0 |  — |
 |  10 |    RSVD_10    |   r  | 0x0 |  — |
 |  11 |     qos_en    |  rw  | 0x0 |  — |
-|  12 |   dual_issue  |  rw  | 0x0 |  — |
+|  12 |   dual_issue  |  rw  | 0x1 |  — |
 |  13 |fast_rd_release|  rw  | 0x1 |  — |
-|15:14|   RSVD_15_14  |   r  | 0x0 |  — |
+|  14 |fast_rearm_span|  rw  | 0x1 |  — |
+|  15 |    RSVD_15    |   r  | 0x0 |  — |
 |23:16|   age_thresh  |  rw  | 0x0 |  — |
-|31:24|   RSVD_31_24  |   r  | 0x0 |  — |
+|  24 |    dir_mode   |  rw  | 0x1 |  — |
+|31:25|   RSVD_31_25  |   r  | 0x0 |  — |
 
 #### order_mode field
 
@@ -901,33 +912,41 @@ request. All hw-readable so they drive the controller core.</p>
 
 #### access_pref field
 
-<p>Address-arbiter class preference: 0=default, 1=column_first, 2=row_first, 3=precharge_first</p>
+<p>Address-arbiter class preference. 0=default: BANK PREPARATION -- the classes alternate as mc_cmd_arb_bank's do (after a column a ready row command takes the slot: an ACT to an idle bank, the demand PRE of a drained one; after a row command, columns; with one class pending the other falls through), so the next bank's ACT rides inside the current column run and tRCD is hidden (pumice TASK-045, 2026-10-23). 1=column_first: every row command behind the column stream (identical to 0 at tCCD &gt;= 2, where the ACT already lands in the column's dead time). 2=row_first, 3=precharge_first: fixed class orders (TASK-002). Per-entry core only; BANK_PICK ignores the field.</p>
 
 #### RSVD_10 field
 
-<p>Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode -- static_close and the modes 5..7 predictors)</p>
+<p>Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode)</p>
 
 #### qos_en field
 
-<p>1 = factor AxQOS into the pick (highest ready first, age tie-break)</p>
+<p>1 = factor AxQOS into the pick (highest ready first, age tie-break). Per-entry core only.</p>
 
 #### dual_issue field
 
-<p>DUAL_ISSUE builds: the row lane (a demand ACT / PRE in the same DFI word as a column, on DFI_PHASE.row_phase). Runs only with row_phase off rd_phase and wr_phase and one column command per DFI word. Reset off.</p>
+<p>Dual issue, the row lane (pumice TASK-047, memory-controllers MC-014): a ready demand ACT or PRE rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank a column candidate holds still does). Takes effect only on a DUAL_ISSUE build, with row_phase different from rd_phase and wr_phase and one column command per DFI word (and not on LPDDR2, whose command fills the CA word). Reset = CFG_DUAL_ISSUE: on where the lane is built (the recommended setting; CSR reset ruling 2026-12-17, extended to the DDR3 controllers by MC-063). With DFI_PHASE at its reset, where row_phase equals the column phases, the lane stays inert until the host moves the column phases off row_phase. Static: change only while the controller is idle.</p>
 
 #### fast_rd_release field
 
-<p>FAST_RD_RELEASE builds: commands skip the CMD_DELAY write-data lead while no write is in the line. Reset on (pumice).</p>
+<p>Fast read release (mc_scheduler_plane FAST_RD_RELEASE): after the command line has been idle for CMD_DELAY plus the largest programmed timing, commands skip the CMD_DELAY write-data lead until the next WRITE, which takes the full delay again. 0 = the uniform delay. Reset = CFG_FAST_RD_RELEASE (on since 2026-11-07: pumice BUG-033, a lost release token in the scheduler plane, fixed e91fb524e; 6 cycles less read latency with the bit on). Takes effect only on a FAST_RD_RELEASE build; safe to change at any time (clearing only returns the stream to the uniform delay). A live register bit on the perf-efficient class since MC-063 (tied on before).</p>
 
-#### RSVD_15_14 field
+#### fast_rearm_span field
+
+<p>Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule: after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Reset = CFG_FAST_REARM_SPAN (on since 2026-12-09, the Micro Architect). Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time. A register bit on scoria, granite and gabbro since MC-063 (tied to the setting before).</p>
+
+#### RSVD_15 field
 
 <p>Reserved</p>
 
 #### age_thresh field
 
-<p>age_threshold mode: age (MC cycles/16) above which a reference is boosted</p>
+<p>Age threshold. Per-bank FIFO store (HAS_AGE builds, memory-controllers MC-058): the pool-age threshold. An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them. 0 = off: the class pick round-robins. Reset 4 on the perf-efficient class: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x; 16: 1.000x / 0.985x; 64: never fires). Per-entry core (research class, order_mode 3): age in MC cycles / 16 above which a reference is boosted; reset 0, inert on BANK_PICK.</p>
 
-#### RSVD_31_24 field
+#### dir_mode field
+
+<p>Direction register mode: the BANK_PICK read priority (memory-controllers MC-024). 0 = symmetric: both directions capped at SCHED_WR_WM.wr_batch_max, the bus turns when a direction drains or hits the cap. 1 = read priority: a read hold has no cap, a write hold is capped at SCHED_DIR_RP.wr_burst columns, and the bus also turns to the writes when a write head has waited SCHED_DIR_RP.wr_starve cycles with no write column. Reset = CFG_RD_PRIO_EN: 1 on the research class (read priority, as its build parameter and scoria's SCHED_KNOBS.bank_rd_prio were before MC-063), 0 on the perf-efficient class (the most generic setting, the Micro Architect's 2026-11-24 rule). Change it only while the controller is idle; on a controller with the knob latch (research class) it is taken at the next quiescent point, with SCHED_DIR_RP.</p>
+
+#### RSVD_31_25 field
 
 <p>Reserved</p>
 
@@ -937,25 +956,22 @@ request. All hw-readable so they drive the controller core.</p>
 - Base Offset: 0x6C
 - Size: 0x4
 
-<p>Write-batching drain hysteresis. 0/0 disables it; default
-2/1 = ON.</p>
-<p>Amortises tWTR/tRTW over a drain instead of paying it per
-direction switch. Worth +11.9%..+30.5% bus on the Nexys A7 at
-1+1 across gaps 4..15, and never below +0% -- at gap 0 and with
-2+2 generators there is no turnaround left to amortise, so it is
-a no-op there, not a cost.</p>
-<p>Shipped disabled until 2026-09-18 because it corrupted. Three
-defects, all fixed (TASK-007): tRFC compression from DFI-side
-pacing, tRTW classify-time staleness, and a one-cycle turnaround
-seam. Evidence for this default:</p>
-<pre><code>210 concurrent runs at open_page      0 failures
-4 x full 14-config matrix (1008 cells) 1 mismatched beat
-</code></pre>
-<p>That one beat was seen once and never reproduced in the 756
-cells after it; it is unattributed (BUG-001), NOT a known
-batching defect. 2/1 over 8/4 because it wins at gaps 12 and 15,
-ties at 4, and a shallower drain parks reads behind a shorter
-write run. Still a runtime CSR: this is only the reset value.</p>
+<p>Write-batching drain hysteresis and the direction batch cap.</p>
+<p>wr_high_wm / wr_low_wm are read only by the per-entry (FR-FCFS)
+core: 0/0 disables the hysteresis, 2/1 is the reset. They are
+INERT on a BANK_PICK build (mc_scheduler_plane ties both off for
+it; found 2026-11-01, granite TASK-003), where the pick's
+direction register does this job.</p>
+<p>On the per-entry core the hysteresis amortises tWTR/tRTW over a
+drain instead of paying it per direction switch: +11.9%..+30.5%
+bus on the Nexys A7 at 1+1 across gaps 4..15, and never below
++0%. 2/1 over 8/4 because it wins at gaps 12 and 15, ties at 4,
+and a shallower drain parks reads behind a shorter write run
+(pumice TASK-007).</p>
+<p>wr_batch_max is the direction batch cap of the symmetric
+direction register (SCHED_POLICY.dir_mode 0). On the
+perf-efficient class it is read-only at the build's
+DIR_BATCH_MAX.</p>
 
 | Bits| Identifier |Access|Reset|Name|
 |-----|------------|------|-----|----|
@@ -966,23 +982,15 @@ write run. Still a runtime CSR: this is only the reset value.</p>
 
 #### wr_high_wm field
 
-<p>Start back-to-back write drain when the write buffer crosses this</p>
+<p>Start back-to-back write drain when the write buffer crosses this. Per-entry core only; inert on BANK_PICK.</p>
 
 #### wr_low_wm field
 
-<p>Stop the drain when occupancy falls to this</p>
+<p>Stop the drain when occupancy falls to this. Per-entry core only; inert on BANK_PICK.</p>
 
 #### wr_batch_max field
 
-<p>Maximum consecutive write columns in one batch drain before
-the arbiter yields a slot to reads. 0 = unbounded (the
-pre-2026-09-23 behaviour, which STARVES reads under a
-continuous writer -- the drain latches at wr_high_wm and
-clears only at wr_low_wm, and a writer that refills as fast
-as it drains holds it high forever). tRTW amortises ACROSS
-the batch, so the benefit saturates: 20 cycles over 16
-writes is 1.25 cycles each, and going longer buys no
-further amortisation while costing read forward progress.</p>
+<p>Direction batch cap: consecutive column fires in one direction before the scheduler hands the bus to the other direction while it is waiting. 0 = unbounded, which starves reads under a continuous writer. Research class: read-write, reset 16 (tRTW amortises across the batch, so the benefit saturates: 20 cycles over 16 writes is 1.25 cycles each). Perf-efficient class: read-only at the build's DIR_BATCH_MAX, 255, the field maximum (measured best of 64/128/255 on concurrent read+write, 2026-10-30).</p>
 
 #### RSVD field
 
@@ -994,40 +1002,20 @@ further amortisation while costing read forward progress.</p>
 - Base Offset: 0x70
 - Size: 0x4
 
-<p>Axis 2 mode select + adapt_access counter shape. 0 = build default. Resets to 3 (fixed_open) -- see policy_mode.</p>
+<p>Page-policy mode select (mc_page_policy). 0 = build default.</p>
 
-| Bits| Identifier|Access|Reset|Name|
-|-----|-----------|------|-----|----|
-| 2:0 |policy_mode|  rw  | 0x3 |  — |
-|  3  |   RSVD_3  |   r  | 0x0 |  — |
-| 5:4 |  RSVD_5_4 |   r  | 0x0 |  — |
-| 9:6 |  RSVD_9_6 |   r  | 0x0 |  — |
-|13:10| RSVD_13_10|   r  | 0x0 |  — |
-|31:14|    RSVD   |   r  | 0x0 |  — |
+|Bits| Identifier|Access|Reset|Name|
+|----|-----------|------|-----|----|
+| 2:0|policy_mode|  rw  | 0x3 |  — |
+|31:3|    RSVD   |   r  | 0x0 |  — |
 
 #### policy_mode field
 
-<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open. 4/5 RETIRED 2026-09-27 (were adapt_time/adapt_access) and 6/7 RETIRED 2026-09-26 (were rbl_static/rbl_dyn) -- a write of 4..7 falls through to the build default. RESET IS 0. Mode 3 (fixed_open) is the RECOMMENDED default and is measured strictly dominant over open page on the board across every scenario -- +41.2% col_major_interleaved, +8.6..11.6% col_major, and EXACTLY flat on incremental/row_major, with no scenario regressing. The win is the background precharge gated on bank idle (timeout_pre_req_o), not a predictor. Mode 4 was measured to BE fixed_open(tr_min): moving only tr_min moved the result onto the matching fixed point every time, because its mistake counter is dominated by the held-too-long case so TR decayed to the floor and stayed. Mode 5 drove auto-precharge, which costs 4.9x the activations of a background precharge and double the read latency, and AP commits at the column op before it is known whether more same-row requests are coming -- it fights the FR-FCFS reordering that justifies this design. See TASK-013 and TASK-014.</p>
-
-#### RSVD_3 field
-
-<p>Reserved (was policy_scope, 0=per-bank / 1=global decision state). RETIRED 2026-09-27 with adapt_time: the mistake counter was a single GLOBAL register driving all eight per-bank TR registers from one decision, so per-bank scope could not diverge from global and the field selected between two identical behaviours.</p>
-
-#### RSVD_5_4 field
-
-<p>Reserved (was ctr_width; the adapt_access counter is the 2-bit saturating counter of the paper, not selectable)</p>
-
-#### RSVD_9_6 field
-
-<p>Reserved (was ctr_open_max, the adapt_access close threshold). RETIRED 2026-09-27 with mode 5.</p>
-
-#### RSVD_13_10 field
-
-<p>Reserved (was ctr_init, the adapt_access counter init). RETIRED 2026-09-27 with mode 5.</p>
+<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=drain_timeout (the hybrid; live since 2026-10-30, mc_page_policy MODE_DRAIN_TIMEOUT). 5..7 retired (5 adapt_access 2026-09-27; 6/7 rbl_static / rbl_dyn 2026-09-26): a write of 5..7 falls through to the build default. Mode 3, fixed_open: no auto-precharge from the policy; a row idle for PAGE_TIMEOUT_CFG.tr_init cycles is precharged in the background, and with tr_init 0 the predictor-armed close-on-drain carries the row walk. Mode 4, hybrid: auto-precharge on the column when a different row is already queued behind it in its bank; on a drained queue only where the bank's close history allows it (rows short-lived and followed by a different row, no re-open of a closed row since); the idle timeout closes everything else. RESET: 3 on the research class with tr_init 0 (pumice TASK-013 / TASK-048); 4 on the perf-efficient class with tr_init 2 (granite TASK-003: on the board 2026-10-31 at 100 MHz, 60 cells shared with LiteDRAM, the hybrid is within 1 percent of the best granite mode on all 60).</p>
 
 #### RSVD field
 
-<p>Reserved</p>
+<p>Reserved (bits 13:3 were policy_scope, ctr_width, ctr_open_max and ctr_init of the adapt_time / adapt_access modes, retired 2026-09-27)</p>
 
 ### PAGE_TIMEOUT_CFG register
 
@@ -1035,30 +1023,21 @@ further amortisation while costing read forward progress.</p>
 - Base Offset: 0x74
 - Size: 0x4
 
-<p>fixed_open idle-timeout register (MC cycles). tr_init is the only live field; the adapt_time clamps and step retired 2026-09-27 with mode 4.</p>
+<p>The page policy's idle timeout (MC cycles). tr_init is the only
+live field; the adapt_time clamps and step retired 2026-09-27.</p>
 
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 7:0 |  tr_init |  rw  | 0x2 |  — |
-| 15:8| RSVD_15_8|   r  | 0x0 |  — |
-|23:16|RSVD_23_16|   r  | 0x0 |  — |
-|31:24|RSVD_31_24|   r  | 0x0 |  — |
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+| 7:0|  tr_init |  rw  | 0x0 |  — |
+|31:8|   RSVD   |   r  | 0x0 |  — |
 
 #### tr_init field
 
-<p>TR init: idle MC cycles a row is held open before the background precharge fires. fixed_open (policy_mode=3) uses this alone. RESET IS 2, the measured optimum, changed from 0 on 2026-09-27 together with policy_mode. tr_init=0 DISABLES the timeout entirely (see f_tr/r_idle in pumice_page_policy.sv) -- it is not a build-default sentinel on this field, so a reset of 0 silently disabled mode 3 and is why these two resets must move together. MEASURED ON THE BOARD 2026-09-27 at 75 MHz BL4 x16 against a 600 MB/s peak, 24 cells over four scenario families, all integrity-clean: TR=1 and TR=2 identical, and TR=2 gives +9.1% col_major (195.2 -&gt; 212.9 MB/s) and +35.1% col_major_interleaved (262.1 -&gt; 354.1), exactly flat on incremental (561.1) and row_major (572.0), with no scenario regressing. The cliff is between 2 and 3 on col_major, which is why 2 and not 4. This change was made and REVERTED on 2026-09-26 because BUG-003 let a short timeout push a rejected pick to the DRAM; BUG-003 was fixed 2026-09-27 and the board run above is post-fix with mismatched=0 on every cell.</p>
+<p>TR init: idle MC cycles a row is held open before the background precharge fires, in policy_mode 3 (fixed_open) and for the rows mode 4 (hybrid) does not auto-precharge. 0 = no idle timer (it is not a build-default sentinel on this field). RESET 0 on the research class (pumice TASK-048, 2026-10-23; scoria since MC-063): under fixed_open the row walk is closed by the armed close-on-drain (an auto-precharge on the row's last visible column), which does what the timer did for one thread, and at two or more threads a 2-cycle timer closed banks whose generator merely had nothing in the window -- 539 vs 555 MB/s streaming writes at eight threads, never more than 8 MB/s better in any cell (perf proxy, board geometry). RESET 2 on the perf-efficient class, the measured optimum under the hybrid (board 2026-09-27 at 75 MHz: TR=1 and TR=2 identical, the cliff is between 2 and 3 on col_major).</p>
 
-#### RSVD_15_8 field
+#### RSVD field
 
-<p>Reserved (was tr_min, the adapt_time TR lower clamp). RETIRED 2026-09-27 with mode 4 -- fixed_open uses tr_init alone. Bit position held so tr_init does not move.</p>
-
-#### RSVD_23_16 field
-
-<p>Reserved (was tr_max, the adapt_time TR upper clamp). RETIRED 2026-09-27 with mode 4.</p>
-
-#### RSVD_31_24 field
-
-<p>Reserved (was tr_step, the adapt_time TR adjustment step). RETIRED 2026-09-27 with mode 4.</p>
+<p>Reserved (was tr_min, tr_max and tr_step of adapt_time, retired 2026-09-27; bit positions held so tr_init does not move)</p>
 
 ### TIMINGS_RP_AP register
 
@@ -1066,10 +1045,18 @@ further amortisation while costing read forward progress.</p>
 - Base Offset: 0x78
 - Size: 0x4
 
-<p>scoria TASK-010 (pumice's register, pumice's address; MC-020): the
-tRP the bank timers reload when a column's auto-precharge
-self-closes, split by direction. MC cycles of command spacing.
-Reset = the shared tRP of the Genesys2 board point.</p>
+<p>The tRP the bank timer's auto-precharge self-close reloads, in
+MC cycles, per column path (memory-controllers MC-020 decision
+2). The self-close fires the cycle its later counter reaches
+zero -- tRAS from the ACT, or the column's recovery (tRTP / tWR)
+-- and the DRAM starts its internal precharge at the CK that
+recovery ends, so the distance from the fire to the next ACT is
+not the explicit PRE's tRP. The host derives each field as the
+exact hop to an ACT on the row phase. Enforced as exactly N from
+the fire. Reset = the controller's tRP reset, so an unprogrammed
+register is the shared tRP. At 0x078 in every map since MC-063
+(granite and gabbro had it at 0x050, INIT_TUNING's offset in the
+research class).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -1079,11 +1066,11 @@ Reset = the shared tRP of the Genesys2 board point.</p>
 
 #### tRP_AP_RD field
 
-<p>tRP after a READ auto-precharge -- MC cycles</p>
+<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
 
 #### tRP_AP_WR field
 
-<p>tRP after a WRITE auto-precharge -- MC cycles</p>
+<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
 
 #### RSVD field
 
@@ -1600,8 +1587,8 @@ timeout precharge before its column command issues, and reopened
 
 ### WRLVL_STATUS0 register
 
-- Absolute Address: 0xE0
-- Base Offset: 0xE0
+- Absolute Address: 0xF4
+- Base Offset: 0xF4
 - Size: 0x4
 
 <p>Four outcomes must be distinguishable: never attempted, converged, timed out, swept with no flip.</p>
@@ -1621,8 +1608,8 @@ timeout precharge before its column command issues, and reopened
 
 ### WRLVL_STATUS1 register
 
-- Absolute Address: 0xE4
-- Base Offset: 0xE4
+- Absolute Address: 0xF8
+- Base Offset: 0xF8
 - Size: 0x4
 
 <p>Sampled result and the outcome bits.</p>
@@ -1667,18 +1654,17 @@ timeout precharge before its column command issues, and reopened
 
 ### ZQ_OBS_INTERVAL register
 
-- Absolute Address: 0xE8
-- Base Offset: 0xE8
+- Absolute Address: 0xFC
+- Base Offset: 0xFC
 - Size: 0x4
 
 <p>Live countdown to the next ZQCS, in MC cycles. Read twice and
 subtract to confirm the interval is actually running -- without
 it, zqcs_total advancing is the only evidence, and that says
 nothing about a controller stuck at ZQ_REQ.</p>
-<p>It sits at 0x0E8 rather than inside the ZQ block at 0x0C4-0x0CC
-because the field is 32 bits and there is no room left there.
-A hole in the middle of a contiguous block is worse than an
-appended register.</p>
+<p>It sits past the ZQ block at 0x0C4-0x0CC because the field is
+32 bits and there is no room left there (0x0FC since MC-063;
+0x0E8 before, which is CAL_MRR40_DATA[2] in the DDR2 maps).</p>
 
 |Bits|   Identifier  |Access|Reset|Name|
 |----|---------------|------|-----|----|
@@ -1973,65 +1959,6 @@ appended register.</p>
 
 <p>REF commands issued with work pending</p>
 
-### STALL_ZQ register
-
-- Absolute Address: 0x180
-- Base Offset: 0x180
-- Size: 0x4
-
-<p>ZQCS owns the bus: either waiting for the banks to close ahead of
-a calibration, or inside the tZQCS window where JESD79-3F 3.10
-allows no command at all.</p>
-<p>It needs its own counter. Without it these cycles fall through
-the stall-reason chain into STALL_BANKTIMER, whose whole claim is
-that it names a per-bank tRCD/tRP/tRAS block -- and a
-misattributed bucket is worse than a missing one, because it
-reads as a real timing problem on a part that has none.</p>
-<p>At 0x180, not 0x17C beside its six siblings: 0x17C is
-REF_STATS_REF_BUSY. Appending past the group is the lesser
-evil against renumbering registers a host program already
-reads by offset.</p>
-
-|Bits|Identifier|Access|Reset|Name|
-|----|----------|------|-----|----|
-|31:0|    VAL   |   r  |  —  |  — |
-
-#### VAL field
-
-<p>ZQCS wait or tZQCS window</p>
-
-### REF_STATS_POSTPONE register
-
-- Absolute Address: 0x184
-- Base Offset: 0x184
-- Size: 0x4
-
-<p>TASK-001 Mode A telemetry. Counts tREFI-expiry events where a refresh request was withheld solely because the sustained-demand postpone branch (postpone_demand_streak) was active.</p>
-
-|Bits|Identifier|Access|Reset|Name|
-|----|----------|------|-----|----|
-|31:0|    VAL   |   r  |  —  |  — |
-
-#### VAL field
-
-<p>refi-expiry events withheld by sustained-demand postpone</p>
-
-### REF_STATS_PULLIN register
-
-- Absolute Address: 0x188
-- Base Offset: 0x188
-- Size: 0x4
-
-<p>TASK-001 Mode A telemetry. Counts early refresh grants taken under pull-in credit after demand had been idle for at least pullin_idle_streak MC cycles.</p>
-
-|Bits|Identifier|Access|Reset|Name|
-|----|----------|------|-----|----|
-|31:0|    VAL   |   r  |  —  |  — |
-
-#### VAL field
-
-<p>early grants taken under pull-in credit</p>
-
 ### STORE_STATS_MERGE register
 
 - Absolute Address: 0x18C
@@ -2065,6 +1992,45 @@ Free-running. 0 unless WR_MERGE_EN / RD_MERGE_EN is built.</p>
 #### VAL field
 
 <p>read merges performed</p>
+
+### SCHED_DIR_RP register
+
+- Absolute Address: 0x194
+- Base Offset: 0x194
+- Size: 0x4
+
+<p>The read-priority direction register's two knobs
+(memory-controllers MC-024), read only when SCHED_POLICY.dir_mode
+= 1. Together they set the write share while reads keep the bus
+busy, and the mixed cell's union falls as that share rises.
+Reset 512 / 128, the Micro Architect's choice of 2026-11-24.
+Static configuration: change only while the controller is idle;
+on a controller with the knob latch (research class) the values
+are taken at the next quiescent point. scoria's SCHED_BANK_DIR
+(0x1A8) until MC-063.</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0| wr_starve|  rw  |0x200|  — |
+|15:12|RSVD_15_12|   r  | 0x0 |  — |
+|23:16| wr_burst |  rw  | 0x80|  — |
+|31:24|RSVD_31_24|   r  | 0x0 |  — |
+
+#### wr_starve field
+
+<p>Write-starvation bound, MC cycles: the direction register turns to the writes when a write head has been queued this long with no write column fired. 0 = never (writes wait for the reads to drain).</p>
+
+#### RSVD_15_12 field
+
+<p>Reserved</p>
+
+#### wr_burst field
+
+<p>Write hold cap, columns: a write hold turns the bus back to waiting reads after this many write columns. 0 = no cap. Longer bursts give the writes more of a contended bus with fewer turnarounds; the worst read waits about one burst (~2 cycles a column).</p>
+
+#### RSVD_31_24 field
+
+<p>Reserved</p>
 
 ### REF_STATUS register
 
@@ -2110,11 +2076,22 @@ progress, the pull-in credit held, and the tREFI countdown.</p>
 - Base Offset: 0x1A0
 - Size: 0x4
 
-<p>Pick-core policy bits. FR-FCFS fields act on SCHED_CORE =
-FR-FCFS, bank_* fields on BANK_PICK; close_on_drain and
-pp_open_drain_arm on both. See mc_cmd_arb_frfcfs /
-mc_cmd_arb_bank / mc_page_policy for each mechanism and its
-measurement. Applied at the next quiescent point.</p>
+<p>Pick-core policy bits (scoria TASK-012; Micro Architect
+2026-12-06: config bits wherever a setting is safe at run time).
+The behavioural build parameters of the two pick cores
+(mc_cmd_arb_frfcfs, mc_cmd_arb_bank) and of mc_page_policy. fr_<em>
+fields act on the per-entry (FR-FCFS) core, bank_</em> fields on
+BANK_PICK; close_on_drain and pp_open_drain_arm on both. Reset =
+the controller's settings (CFG_*), so a reset-value controller
+behaves as its build. mc_scheduler_plane's knob latch
+(RUNTIME_POLICY_KNOBS) takes a write only at a QUIESCENT point --
+no queued demand and no command for 512 consecutive controller
+cycles -- so no command picked under one setting fires under the
+other: program them, then let the controller idle about 512
+cycles before traffic. The BANK_PICK read priority enable is
+SCHED_POLICY.dir_mode (bit 20 here, scoria's bank_rd_prio, was
+removed by MC-063) with its bounds in SCHED_DIR_RP; both go
+through the same latch.</p>
 
 | Bits|     Identifier     |Access|Reset|Name|
 |-----|--------------------|------|-----|----|
@@ -2135,8 +2112,7 @@ measurement. Applied at the next quiescent point.</p>
 |  17 |bank_ap_sibling_hold|  rw  | 0x1 |  — |
 |  18 | bank_row_fire_stale|  rw  | 0x1 |  — |
 |  19 | bank_dir_owns_rows |  rw  | 0x0 |  — |
-|  20 |    bank_rd_prio    |  rw  | 0x1 |  — |
-|23:21|     RSVD_23_21     |   r  | 0x0 |  — |
+|23:20|     RSVD_23_20     |   r  | 0x0 |  — |
 |31:24| bank_dir_hold_idle |  rw  | 0x0 |  — |
 
 #### close_on_drain field
@@ -2207,13 +2183,9 @@ measurement. Applied at the next quiescent point.</p>
 
 <p>BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row</p>
 
-#### bank_rd_prio field
+#### RSVD_23_20 field
 
-<p>BANK_PICK read-priority direction register (MC-024); thresholds in SCHED_BANK_DIR</p>
-
-#### RSVD_23_21 field
-
-<p>Reserved</p>
+<p>Reserved (bit 20 was scoria's bank_rd_prio: the BANK_PICK read priority enable is SCHED_POLICY.dir_mode since MC-063)</p>
 
 #### bank_dir_hold_idle field
 
@@ -2225,7 +2197,10 @@ measurement. Applied at the next quiescent point.</p>
 - Base Offset: 0x1A4
 - Size: 0x4
 
-<p>FR-FCFS RD_PRIO thresholds (SCHED_KNOBS.fr_rd_prio). Applied at the next quiescent point.</p>
+<p>The per-entry (FR-FCFS) core's RD_PRIO thresholds
+(SCHED_KNOBS.fr_rd_prio). Applied at the next quiescent point.
+Inert on a BANK_PICK build, whose read priority is
+SCHED_POLICY.dir_mode / SCHED_DIR_RP.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -2250,70 +2225,40 @@ measurement. Applied at the next quiescent point.</p>
 
 <p>cycles without an owner column before the other side takes the bus (0 = never)</p>
 
-### SCHED_BANK_DIR register
-
-- Absolute Address: 0x1A8
-- Base Offset: 0x1A8
-- Size: 0x4
-
-<p>BANK_PICK read-priority thresholds (SCHED_KNOBS.bank_rd_prio). Applied at the next quiescent point.</p>
-
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 11:0| wr_starve|  rw  |0x200|  — |
-|15:12|RSVD_15_12|   r  | 0x0 |  — |
-|23:16| wr_burst |  rw  | 0x80|  — |
-|31:24|RSVD_31_24|   r  | 0x0 |  — |
-
-#### wr_starve field
-
-<p>write-starvation bound, cycles (0 = never)</p>
-
-#### RSVD_15_12 field
-
-<p>Reserved</p>
-
-#### wr_burst field
-
-<p>write hold cap, columns (0 = none)</p>
-
-#### RSVD_31_24 field
-
-<p>Reserved</p>
-
 ### SCHED_FAIR_CFG register
 
 - Absolute Address: 0x1AC
 - Base Offset: 0x1AC
 - Size: 0x4
 
-<p>memory-controllers MC-037 (Micro Architect 2026-12-06: a cfg bit,
-defaulting to the recommendation). bc4_otf selects the mode:
-0 (reset) = row-hit streak cap + batch fairness by AXI id --
-once one (bank, row) has taken streak_cap consecutive column
-commands while entries of other AXI ids wait, the waiting
-entries are served as a batch before the streaming id's next
-column (both pick cores; HAS_STREAK_CAP builds).
-1 = BC4 on the fly -- NOT IMPLEMENTED in this build: the
-encoding is reserved, and 1 means the streak cap OFF with BL8
-on every column (MR0 BL must stay fixed BL8; the DFI command
-formatter drives no A12). Takes effect immediately.</p>
+<p>Row-hit streak cap + batch fairness by AXI id
+(memory-controllers MC-037; always built on the record store,
+MC-043 ruled Q6: with no burst cap a record streams to the end
+of its page chunk, and this cap is the only bound inside a
+page). Once one (bank, row) has taken streak_cap consecutive
+column commands while records of other AXI ids wait, the waiting
+records are served as a batch before the stream's next column
+(the batch also ends the record lock). Reset values are the
+Micro Architect's rulings (on, cap 32, NQ3). Takes effect
+immediately. bc4_otf exists on DDR3 only. Since MC-063 the
+layout is pumice's on every controller: streak_en bit 0, bc4_otf
+bit 1 (scoria had bc4_otf at bit 0 and streak_en at bit 1).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-|  0  |  bc4_otf |  rw  | 0x0 |  — |
-|  1  | streak_en|  rw  | 0x1 |  — |
+|  0  | streak_en|  rw  | 0x1 |  — |
+|  1  |  bc4_otf |  rw  | 0x0 |  — |
 | 7:2 | RSVD_7_2 |   r  | 0x0 |  — |
 | 15:8|streak_cap|  rw  | 0x20|  — |
 |31:16|RSVD_31_16|   r  | 0x0 |  — |
 
-#### bc4_otf field
-
-<p>0 = streak cap + AXI-id fairness; 1 = BC4 on the fly (reserved: cap off, BL8 always)</p>
-
 #### streak_en field
 
-<p>streak cap enable (mode 0)</p>
+<p>streak cap enable</p>
+
+#### bc4_otf field
+
+<p>DDR3 only. 0 (reset) = streak cap + AXI-id fairness. 1 = BC4 on the fly -- NOT IMPLEMENTED: the encoding is reserved, and 1 means the streak cap OFF with BL8 on every column (MR0 BL must stay fixed BL8; the DFI command formatter drives no A12).</p>
 
 #### RSVD_7_2 field
 
@@ -2638,6 +2583,154 @@ HEAD_REC_STORE.</p>
 #### b3 field
 
 <p>entries of bank 4k+3</p>
+
+### SCHED_DIR_ADAPT register
+
+- Absolute Address: 0x1D0
+- Base Offset: 0x1D0
+- Size: 0x4
+
+<p>mc_cmd_arb_bank DIR_ADAPT (pumice TASK-063). The bus leaves the
+current direction only when the other side has work and the
+current one is dry, has fired no column of its own for max(idle,
+the turnaround the switch costs: tRTW leaving reads, tWTR leaving
+writes) cycles, the other side starves (SCHED_DIR_STARVE), or the
+write queue depth (schedulable head + head2 records over all
+banks, 0..2 x NUM_BANKS) reaches wr_hi (0 = off) -- the writes
+then keep the bus until it falls to wr_lo. Resets are the
+recommended values (the controller's settings). Read directly by
+the pick core (not through the knob latch): change only while
+the controller is idle. A register on scoria since MC-063 (tied
+to the settings before).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+|  0  |    en    |  rw  | 0x1 |  — |
+|  1  |close_excl|  rw  | 0x0 |  — |
+| 3:2 | RSVD_3_2 |   r  | 0x0 |  — |
+| 7:4 |   close  |  rw  | 0x0 |  — |
+| 13:8|   wr_hi  |  rw  | 0x0 |  — |
+|15:14|RSVD_15_14|   r  | 0x0 |  — |
+|21:16|   wr_lo  |  rw  | 0x4 |  — |
+|23:22|RSVD_23_22|   r  | 0x0 |  — |
+|31:24|   idle   |  rw  | 0x20|  — |
+
+#### en field
+
+<p>1 = the adaptive switch; 0 = BANK_PICK's register as before</p>
+
+#### close_excl field
+
+<p>1 = the owner closes the other side's row only while it has no column request in any bank</p>
+
+#### RSVD_3_2 field
+
+<p>Reserved</p>
+
+#### close field
+
+<p>own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as the per-entry arbiter's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy</p>
+
+#### wr_hi field
+
+<p>write depth that forces the writes (0 = no watermark, the reset: the research class runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)</p>
+
+#### RSVD_15_14 field
+
+<p>Reserved</p>
+
+#### wr_lo field
+
+<p>write depth that releases a watermark drain</p>
+
+#### RSVD_23_22 field
+
+<p>Reserved</p>
+
+#### idle field
+
+<p>own-column drought before a switch, cycles (raised to the turnaround)</p>
+
+### SCHED_DIR_STARVE register
+
+- Absolute Address: 0x1D4
+- Base Offset: 0x1D4
+- Size: 0x4
+
+<p>Cycles the waiting direction may hold live work with no column
+of its own before it takes the bus (0 = no bound).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 11:0|  starve  |  rw  | 0x80|  — |
+|31:12|RSVD_31_12|   r  | 0x0 |  — |
+
+#### starve field
+
+<p>starvation bound, cycles (reset 128 since 2026-12-17, ISSUE-025: the worst write wait is least near 128; a smaller bound turns the bus so often the writes get less service)</p>
+
+#### RSVD_31_12 field
+
+<p>Reserved</p>
+
+### REF_STATS_POSTPONE register
+
+- Absolute Address: 0x1D8
+- Base Offset: 0x1D8
+- Size: 0x4
+
+<p>TASK-001 Mode A telemetry. Counts tREFI-expiry events where a refresh request was withheld solely because the sustained-demand postpone branch (postpone_demand_streak) was active.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>refi-expiry events withheld by sustained-demand postpone</p>
+
+### REF_STATS_PULLIN register
+
+- Absolute Address: 0x1DC
+- Base Offset: 0x1DC
+- Size: 0x4
+
+<p>TASK-001 Mode A telemetry. Counts early refresh grants taken under pull-in credit after demand had been idle for at least pullin_idle_streak MC cycles.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>early grants taken under pull-in credit</p>
+
+### STALL_ZQ register
+
+- Absolute Address: 0x1E0
+- Base Offset: 0x1E0
+- Size: 0x4
+
+<p>ZQCS owns the bus: either waiting for the banks to close ahead of
+a calibration, or inside the tZQCS window where JESD79-3F 3.10
+allows no command at all.</p>
+<p>It needs its own counter. Without it these cycles fall through
+the stall-reason chain into STALL_BANKTIMER, whose whole claim is
+that it names a per-bank tRCD/tRP/tRAS block -- and a
+misattributed bucket is worse than a missing one, because it
+reads as a real timing problem on a part that has none.</p>
+<p>At 0x1E0 since MC-063 (the holes rule): it was at 0x180, which
+is LP_MR1_OP in the DDR2 maps. 0x180-0x188 stays empty here;
+REF_STATS_POSTPONE and REF_STATS_PULLIN moved with it, to
+0x1D8 and 0x1DC.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>ZQCS wait or tZQCS window</p>
 
 ### MON_CTRL register
 

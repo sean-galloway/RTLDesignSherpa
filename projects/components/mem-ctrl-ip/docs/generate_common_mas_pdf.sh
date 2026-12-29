@@ -121,6 +121,8 @@ DB_CHAPTER=14   # shared_mas/ch_dfi_3p1_plane
 DC_CHAPTER=15   # shared_mas/ch_dfi_4p0_plane
 PC_CHAPTER=16   # shared_mas/ch_perf_counters
 OC_CHAPTER=17   # shared_mas/ch_ocelus_plane
+SR_CHAPTER=18   # shared_mas/ch_sched_registers
+CV_CHAPTER=19   # shared_mas/ch_scheduler_plane/02_convergence_proposed.md
 BUILD_TREE=".build_common_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -131,7 +133,7 @@ done
 (cd common_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/common_mas")
 (cd shared_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
 SED_ARGS=()
-for p in AX SC SB SP IN TR TG RS DA DB DC PC OC; do
+for p in AX SC SB SP IN TR TG RS DA DB DC PC OC SR CV; do
   v="${p}_CHAPTER"
   SED_ARGS+=(-e "s/\\b${p}\\.\\([0-9]\\)/${!v}.\\1/g")
 done

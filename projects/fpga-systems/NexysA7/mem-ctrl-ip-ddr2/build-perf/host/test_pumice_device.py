@@ -119,10 +119,11 @@ def _granite_bus(bridge):
     return bus
 
 
-def test_dir_mode_programs_granite_and_refuses_read_priority_on_pumice():
+def test_dir_mode_programs_granite_and_pumice_by_name():
     """memory-controllers MC-024: SCHED_POLICY.dir_mode + SCHED_DIR_RP on granite (reset 0 and 512 / 128, the
-    Micro Architect's choices); pumice has only the symmetric register -- False is a no-op there, True raises rather than
-    measuring the wrong mode under the right name."""
+    Micro Architect's choices). MC-063: pumice's map carries the same two registers at the same offsets, reset to read
+    priority (1 and 512 / 128, what its build ran before the field existed); read_priority None writes the
+    controller's own reset."""
     gb = _MockBridge()
     g = _granite_bus(gb)["pumice"]
     assert g.field("SCHED_DIR_RP", "wr_starve") == 0     # the mock reads 0; the RDL reset is below
@@ -134,10 +135,13 @@ def test_dir_mode_programs_granite_and_refuses_read_priority_on_pumice():
     assert g.field("SCHED_DIR_RP", "wr_burst") == 128      # None leaves a knob as it is
     pb = _MockBridge()
     p = pd.build_ddr2_bus(pb)["pumice"]
-    p.set_dir_mode(read_priority=False)
-    assert pb.mem == {}
-    with pytest.raises(ValueError):
-        p.set_dir_mode(read_priority=True)
+    p.set_dir_mode(read_priority=None)
+    assert p.field("SCHED_POLICY", "dir_mode") == 1        # pumice's reset: read priority
+    p.set_dir_mode(read_priority=False, wr_starve=256, wr_burst=64)
+    assert p.field("SCHED_POLICY", "dir_mode") == 0
+    assert (p.field("SCHED_DIR_RP", "wr_starve"), p.field("SCHED_DIR_RP", "wr_burst")) == (256, 64)
+    g.set_dir_mode(read_priority=None)
+    assert g.field("SCHED_POLICY", "dir_mode") == 0        # granite's reset: the symmetric register
 
 
 def test_granite_regmap_resets_the_direction_register_generic():
@@ -150,6 +154,19 @@ def test_granite_regmap_resets_the_direction_register_generic():
     assert int(top["SCHED_DIR_RP"]["wr_starve"]["default"], 16) == 512
     assert int(top["SCHED_DIR_RP"]["wr_burst"]["default"], 16) == 128
     assert top["SCHED_DIR_RP"]["address"] == "0x194"
+
+
+def test_pumice_regmap_carries_the_shared_scheduler_block():
+    """MC-063: the research class resets to read priority (CFG_RD_PRIO_EN 1), with the same SCHED_DIR_RP as granite,
+    and SCHED_KNOBS / SCHED_FR_DIR sit at scoria's offsets."""
+    import ddr2_char as dc
+    import runpy
+    top = runpy.run_path(dc.CONTROLLER_REGMAPS["pumice"])["top_block"]
+    gra = runpy.run_path(dc.CONTROLLER_REGMAPS["granite"])["top_block"]
+    assert int(top["SCHED_POLICY"]["dir_mode"]["default"], 16) == 1
+    assert top["SCHED_POLICY"]["dir_mode"]["offset"] == gra["SCHED_POLICY"]["dir_mode"]["offset"]
+    assert top["SCHED_DIR_RP"] == gra["SCHED_DIR_RP"]
+    assert (top["SCHED_KNOBS"]["address"], top["SCHED_FR_DIR"]["address"]) == ("0x1A0", "0x1A4")
 
 
 class _GeomDriver:

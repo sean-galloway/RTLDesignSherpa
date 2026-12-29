@@ -69,7 +69,7 @@ RESET# and write-data-offset handling. Every value below is read from the
 gabbro tree; none is carried from the granite MAS.
 
 Citations are `file:line`, with paths relative to
-`projects/components/mem-ctrl-ip/`, read at commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added (the documented
+`projects/components/mem-ctrl-ip/`, read at commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added (the documented
 tree, [Document information](../ch00_front_matter/00_document_info.md)). Paths
 that start `rtl/` or `projects/` are repository-root paths.
 
@@ -117,35 +117,35 @@ stage").
 
 ## Instance and parameters
 
-The instance is `gabbro_core.u_dfi_plane` (GC:1270-1349). The module file is
+The instance is `gabbro_core.u_dfi_plane` (GC:1308-1387). The module file is
 DP. The core's parameter defaults are the Genesys2 geometry (GP:31-41); the
 rig changes only `DFI_CDC_EN` (CM:668-687).
 
 | Parameter | Value in gabbro | Evaluated | Source |
 |---|---|---|---|
-| `NUM_RANKS` | `NUM_RANKS` | 1 | GC:1271, GP:31 |
-| `NUM_CS` | `NUM_CS` = `NUM_RANKS` | 1 | GC:1272, GC:66 |
-| `NUM_BANKS` | `NUM_BANKS` | 8 | GC:1273, GP:32 |
-| `ROW_WIDTH` | `ROW_WIDTH` | 15 | GC:1274, GP:33 |
-| `COL_WIDTH` | `COL_WIDTH` | 10 | GC:1275, GP:34 |
-| `DFI_RATE` | `DFI_RATE` | 4 | GC:1276, GP:35 |
-| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 | GC:1277, GP:39 |
-| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 >> 1 = 4 | GC:1278, GC:163-165 |
-| `N_SUBCMD` | `N_SUBCMD` | 1 (`DFI_RATE` 4 is not above `BL_PUMICE` 4) | GC:1279, GC:168 |
-| `SUB_COL_STRIDE` | `SUB_COL_STRIDE` = `DRAM_BL` | 8 | GC:1280, GC:169 |
-| `SUB_PHASE_STRIDE` | `SUB_PHASE_STRIDE` | 1 | GC:1281, GC:170 |
-| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | GC:1282, GC:405 |
-| `BURST_WORDS` | `BL_PUMICE / DFI_RATE` | 4 / 4 = 1 | GC:1283, GC:167 |
-| `RD_EN_CYC` | `RD_EN_CYC_CORE` = `(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` | (4 + 3) / 4 = 1 | GC:1284, GC:180 |
-| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 | GC:1285, GC:75 |
-| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | 32 with the crossing, 4 on the rig | GC:1286, GC:1252-1253 |
-| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | 16 | GC:1287, GC:1254-1256 |
-| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | 32 with the crossing, 4 on the rig | GC:1288, GC:1257-1258 |
-| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 by default, 0 on the rig | GC:1289, GC:100, CM:681 |
-| `CMD_FALLTHRU` | `GABBRO_DFI_CMD_FALLTHRU` | 1 | GC:1290, GP:88 |
-| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | GC:1291, GC:88 |
-| `CMD_HISTORY_EN` | 0 | no command-history checker | GC:1292 |
-| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | 0 | unused with the checker off | GC:1293-1295 |
+| `NUM_RANKS` | `NUM_RANKS` | 1 | GC:1309, GP:31 |
+| `NUM_CS` | `NUM_CS` = `NUM_RANKS` | 1 | GC:1310, GC:66 |
+| `NUM_BANKS` | `NUM_BANKS` | 8 | GC:1311, GP:32 |
+| `ROW_WIDTH` | `ROW_WIDTH` | 15 | GC:1312, GP:33 |
+| `COL_WIDTH` | `COL_WIDTH` | 10 | GC:1313, GP:34 |
+| `DFI_RATE` | `DFI_RATE` | 4 | GC:1314, GP:35 |
+| `DRAM_BEAT_WIDTH` | `DRAM_BEAT_WIDTH` | 64 | GC:1315, GP:39 |
+| `DFI_BEATS_PER_BURST` | `BL_PUMICE` = `DRAM_BL >> BL_SHIFT` | 8 >> 1 = 4 | GC:1316, GC:162-164 |
+| `N_SUBCMD` | `N_SUBCMD` | 1 (`DFI_RATE` 4 is not above `BL_PUMICE` 4) | GC:1317, GC:167 |
+| `SUB_COL_STRIDE` | `SUB_COL_STRIDE` = `DRAM_BL` | 8 | GC:1318, GC:168 |
+| `SUB_PHASE_STRIDE` | `SUB_PHASE_STRIDE` | 1 | GC:1319, GC:169 |
+| `SUBW_MAX` | `$clog2(N_SUBCMD + 1)` | 1 | GC:1320, GC:406 |
+| `BURST_WORDS` | `BL_PUMICE / DFI_RATE` | 4 / 4 = 1 | GC:1321, GC:166 |
+| `RD_EN_CYC` | `RD_EN_CYC_CORE` = `(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` | (4 + 3) / 4 = 1 | GC:1322, GC:179 |
+| `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` | 32 | GC:1323, GC:75 |
+| `RD_FIFO_DEPTH` | `DFI_RD_FIFO_EFF` | 32 with the crossing, 4 on the rig | GC:1324, GC:1290-1291 |
+| `WD_FIFO_DEPTH` | `DFI_WD_FIFO_EFF` | 16 | GC:1325, GC:1292-1294 |
+| `CMD_FIFO_DEPTH` | `DFI_CMD_FIFO_EFF` | 32 with the crossing, 4 on the rig | GC:1326, GC:1295-1296 |
+| `DFI_CDC_EN` | `DFI_CDC_EN` | 1 by default, 0 on the rig | GC:1327, GC:100, CM:681 |
+| `CMD_FALLTHRU` | `GABBRO_DFI_CMD_FALLTHRU` | 1 | GC:1328, GP:88 |
+| `DUAL_ISSUE` | `DUAL_ISSUE` | 1 | GC:1329, GC:88 |
+| `CMD_HISTORY_EN` | 0 | no command-history checker | GC:1330 |
+| `HIST_T_RFC`, `HIST_T_RTW`, `HIST_T_WTR` | 0 | unused with the checker off | GC:1331-1333 |
 | `HIST_T_RCD`, `HIST_T_RP`, `HIST_T_RAS` | not set | plane default 0; unused with the checker off | DP:97-99 |
 | `N_FLOP_CROSS` | not set | plane default 2 | DP:65 |
 | `USE_JOHNSON` | not set | plane default 0 (Gray pointers) | DP:69 |
@@ -153,22 +153,22 @@ rig changes only `DFI_CDC_EN` (CM:668-687).
 : Table 13.1: Parameters of `u_dfi_plane`
 
 `BL_SHIFT` is `$clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH)` = `$clog2(64 / 32)`
-= 1 (GC:163-164): one DFI phase carries 64 bits over the 32-bit DQ bus, two
+= 1 (GC:162-163): one DFI phase carries 64 bits over the 32-bit DQ bus, two
 device beats. A BL8 burst is therefore 4 DFI phases, one DFI word.
 
 The widths that follow:
 
 | Derived value | Expression | Evaluated | Source |
 |---|---|---|---|
-| `DFI_DATA_WIDTH` | `DRAM_BEAT_WIDTH * DFI_RATE` | 256 | DP:76, GC:182 |
+| `DFI_DATA_WIDTH` | `DRAM_BEAT_WIDTH * DFI_RATE` | 256 | DP:76, GC:181 |
 | `DFI_STRB_WIDTH` | `DFI_DATA_WIDTH / 8` | 32 | DP:77 |
 | `DFI_EN_WIDTH`, `DFI_VALID_WIDTH` | `DFI_RATE` | 4 | DP:78-79 |
-| `DFI_ADDR_BUS_W` | `ROW_WIDTH * DFI_RATE` | 60 | DP:84, GC:195 |
-| `DFI_BANK_BUS_W` | `$clog2(NUM_BANKS) * DFI_RATE` | 12 | DP:85, GC:196 |
-| `DFI_CTRL_BUS_W` | `1 * DFI_RATE` | 4 | DP:86, GC:197 |
-| `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 4 | DP:87, GC:198 |
-| `PHW` | `$clog2(DFI_RATE)` | 2 | DP:90, GC:190 |
-| `CMD_DW` | op 5 + rank 1 + bank 3 + row 15 + col 10 + ap 1, plus the lane's phase 2 + act 1 + pre 1 + bank 3 + row 15 | 35 + 22 = 57 | DP:123-124, GC:402-403, `common-ip/rtl/includes/mc_common_pkg.sv:59-78` |
+| `DFI_ADDR_BUS_W` | `ROW_WIDTH * DFI_RATE` | 60 | DP:84, GC:194 |
+| `DFI_BANK_BUS_W` | `$clog2(NUM_BANKS) * DFI_RATE` | 12 | DP:85, GC:195 |
+| `DFI_CTRL_BUS_W` | `1 * DFI_RATE` | 4 | DP:86, GC:196 |
+| `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 4 | DP:87, GC:197 |
+| `PHW` | `$clog2(DFI_RATE)` | 2 | DP:90, GC:189 |
+| `CMD_DW` | op 5 + rank 1 + bank 3 + row 15 + col 10 + ap 1, plus the lane's phase 2 + act 1 + pre 1 + bank 3 + row 15 | 35 + 22 = 57 | DP:123-124, GC:403-404, `common-ip/rtl/includes/mc_common_pkg.sv:59-78` |
 | `WD_DW` | `1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH` | 289 | DP:125 |
 | `RD_DW` | `1 + 2 + DFI_DATA_WIDTH` | 259 | DP:126 |
 
@@ -178,7 +178,7 @@ The widths that follow:
 
 | Instance path | Module | File | Built in gabbro |
 |---|---|---|---|
-| `u_dfi_plane` | `mc_dfi_3p1_plane` | DP | Yes, always (GC:1270) |
+| `u_dfi_plane` | `mc_dfi_3p1_plane` | DP | Yes, always (GC:1308) |
 | `u_dfi_plane.u_cdc` | `mc_dfi_cdc` | DC | Yes, always (DP:268-309) |
 | `u_dfi_plane.u_cdc.g_async.u_cmd_fifo`, `u_wd_fifo`, `u_wtok_fifo`, `u_rd_fifo`, `u_istart_tok`, `u_icmp_tok` | `gaxi_fifo_async` | `rtl/cdc/gaxi_fifo_async.sv` | Only when `DFI_CDC_EN` = 1: the default (DC:128-310) |
 | `u_dfi_plane.u_cdc.g_sync.u_cmd_fifo`, `u_wd_fifo`, `u_wtok_fifo`, `u_rd_fifo` | `gaxi_fifo_sync` | `rtl/amba/gaxi/gaxi_fifo_sync.sv` | Only when `DFI_CDC_EN` = 0: the rig (DC:312-408) |
@@ -192,8 +192,8 @@ The widths that follow:
 | `u_dfi_plane.u_wl_req_sync`, `u_wl_mode_sync` | `cdc_synchronizer` (3 flops, `NUM_CS` bits), into `dfi_clk` | `rtl/cdc/cdc_synchronizer.sv` | Yes, always (DP:460-471) |
 | `u_dfi_plane.u_wl_ack_sync`, `u_wl_dq_sync` | `cdc_synchronizer` (3 flops), into `ctl_clk` | `rtl/cdc/cdc_synchronizer.sv` | Yes, always (DP:478-489) |
 | `u_dfi_plane.u_wl_strobe_sync` | `sync_pulse` (3 stages) | `rtl/cdc/sync_pulse.sv` | Yes, always (DP:498-505) |
-| `gabbro_core.g_odt_sync.u_odt_sync` | `cdc_synchronizer` (3 flops, 1 bit) | `rtl/cdc/cdc_synchronizer.sv` | Only when `DFI_CDC_EN` = 1 (GC:1363-1369); one flop `r_odt_on` on the rig (GC:1370-1377) |
-| `gabbro_core` write-data offset line | `r_wrdata_dly`, `r_wrmask_dly` (3 stages) | GC | Yes, always (GC:1388-1407) |
+| `gabbro_core.g_odt_sync.u_odt_sync` | `cdc_synchronizer` (3 flops, 1 bit) | `rtl/cdc/cdc_synchronizer.sv` | Only when `DFI_CDC_EN` = 1 (GC:1401-1407); one flop `r_odt_on` on the rig (GC:1408-1415) |
+| `gabbro_core` write-data offset line | `r_wrdata_dly`, `r_wrmask_dly` (3 stages) | GC | Yes, always (GC:1426-1445) |
 
 : Table 13.3: Every instance in gabbro's DFI plane and the core's DFI-side stages
 
@@ -283,7 +283,7 @@ It enforces no JEDEC timing. The only holds are structural (CP:229-241): a
 read waits for a free slot in the read aligner (`rd_op_ready_i`), and a write
 waits for its burst's staged token (`wr_op_ready_i`). Every spacing comes
 from the scheduler. This is why the core clamps tCCD to at least
-`BURST_WORDS` before the scheduler sees it (GC:430-433): the command path
+`BURST_WORDS` before the scheduler sees it (GC:431-434): the command path
 does not pace columns.
 
 On accept it pops the command FIFO, pops the staged token with a write
@@ -313,7 +313,7 @@ cycle after it is presented.
 
 The dashed box is the LPDDR3 command/address word encoder (CF:262-353). It is
 in the module, but `gabbro_core` ties `memtype_i` to the constant
-`MEMTYPE_DDR3` (GC:396), so the phase pack never selects it (CF:390-397).
+`MEMTYPE_DDR3` (GC:397), so the phase pack never selects it (CF:390-397).
 
 `mc_xddr3_dfi_cmd_formatter` decodes one command into the DDR3 truth table
 (CF:128-253) and registers the result on every phase (CF:414-434).
@@ -438,7 +438,7 @@ With the crossing on, a `sync_pulse` carries the aligner's lost-beat pulse
 from `dfi_clk` to `ctl_clk` (DP:426-434). On the rig the generate branch is
 `g_lost_same`, a wire (DP:435-437), drawn as the dashed "lost beat" line in
 Figure 13.6. The pulse leaves the plane as `rd_beat_lost_o` and feeds the
-Ocelus plane's `ev_rd_beat_lost_i` (GC:1311, GC:1535); the board does not
+Ocelus plane's `ev_rd_beat_lost_i` (GC:1349, GC:1573); the board does not
 build the Ocelus plane (`HAS_MON` 0, CM:89), so on the board the pulse has no
 reader.
 
@@ -482,27 +482,27 @@ out of reset (DP:444-457).
 
 : Table 13.5: The write-leveling crossing
 
-The `ctl_clk` side is the training plane (GC:1339-1343, chapter 12). The rig
+The `ctl_clk` side is the training plane (GC:1377-1381, chapter 12). The rig
 leaves all five pins unconnected or tied inactive (CM:788-792).
 
 ## FIFO depths and the `DFI_CDC_EN` choice
 
 gabbro derives each FIFO depth from `DFI_CDC_EN` with the same expressions as
-granite (GC:1250-1258):
+granite (GC:1288-1296):
 
 - **Read return.** `DFI_RD_FIFO_DEPTH` (4) when the crossing is off and the
   parameter is above 0; otherwise `RD_RET_DEPTH x BURST_WORDS` = 32 x 1 = 32
-  (GC:1252-1253).
+  (GC:1290-1291).
 - **Write data.** The need is `CMD_DELAY_EFF + 1 + BURST_WORDS`. With
-  `CMD_DELAY` 0, `CMD_DELAY_EFF` is `5 + 2 x BURST_WORDS` = 7 (GC:406,
+  `CMD_DELAY` 0, `CMD_DELAY_EFF` is `5 + 2 x BURST_WORDS` = 7 (GC:407,
   GC:76), so the need is 7 + 1 + 1 = 9. The given depth 16 covers it, so the
-  depth is 16 in both forms (GC:1254-1256).
+  depth is 16 in both forms (GC:1292-1294).
 - **Command.** `DFI_CMD_FIFO_DEPTH` (4) when the crossing is off; 32 with the
-  crossing on, since 4 is below 32 (GC:1257-1258).
+  crossing on, since 4 is below 32 (GC:1295-1296).
 
 | Build | `DFI_CDC_EN` | Read FIFO | Write-data FIFO | Staged-token FIFO | Command FIFO | Source |
 |---|---|---|---|---|---|---|
-| `gabbro_core` / `gabbro_top_geared` defaults | 1 | 32 | 16 (need 9) | 32 | 32 | GC:100, GC:137-141, GT:76, GT:99-101, DC:215 |
+| `gabbro_core` / `gabbro_top_geared` defaults | 1 | 32 | 16 (need 9) | 32 | 32 | GC:100, GC:136-140, GT:76, GT:99-101, DC:215 |
 | Genesys2 rig | 0 | 4 | 16 | 16 | 4 | CM:681, CM:691-692, DC:368 |
 
 : Table 13.6: DFI FIFO depths per build
@@ -511,14 +511,14 @@ The rig ties `dfi_clk` and `dfi_rstn` to the controller clock and reset
 (CM:691-692), which is what makes the same-clock form legal (DC:54-56).
 
 The core does not justify the three same-clock depths in its own text; it
-points at granite's core for the measurements behind them (GC:1250-1251).
+points at granite's core for the measurements behind them (GC:1288-1289).
 See the open questions.
 
 ## Command word and phase placement
 
 ### The command word
 
-The scheduler's command reaches the plane as one word (GC:504-511). With
+The scheduler's command reaches the plane as one word (GC:505-512). With
 `DUAL_ISSUE` 1 it is, from the top bit down:
 
 | Field | Bits | Width | Meaning |
@@ -535,7 +535,7 @@ The scheduler's command reaches the plane as one word (GC:504-511). With
 | `rank` | 5 | 1 | rank |
 | `op` | 4:0 | 5 | `dram_op_e` |
 
-: Table 13.7: The DFI command word at gabbro's geometry (GC:505-506, CP:191, CP:199)
+: Table 13.7: The DFI command word at gabbro's geometry (GC:506-507, CP:191, CP:199)
 
 The row phase travels with the command through the command FIFO, so the
 plane needs no separate row-phase port (CP:46-47).
@@ -570,21 +570,21 @@ So init MRS commands, the init ZQCL, refresh and periodic ZQCS all ride
 The merge is safe only when the lane and the main command sit on different
 phases. If an ACT (RAS low) were ANDed onto the phase that holds a WR (CAS
 and WE low), all three would be low and the DRAM would decode a mode
-register set (GC:512-516, CP:61-63).
+register set (GC:513-517, CP:61-63).
 
 The command path does not check this. `gabbro_core` does, in the enable it
-gives the scheduler (GC:517-520):
+gives the scheduler (GC:518-521):
 
 `w_dual_en = DUAL_ISSUE && dual_issue_en_i && (row_phase_i != rd_phase_i) && (row_phase_i != wr_phase_i) && (w_n_subcmd == 1)`
 
-`dual_issue_en_i` is `SCHED_POLICY.dual_issue` (GT:787). The last term keeps
+`dual_issue_en_i` is `SCHED_POLICY.dual_issue` (GT:788). The last term keeps
 the lane off when more than one column command is packed into a DFI word,
 since a packed sub-command could land on the row phase. `w_n_subcmd` is the
-run-time count derived from `DFI_PHASE.bl` and the gear (GC:440-449): with
+run-time count derived from `DFI_PHASE.bl` and the gear (GC:441-450): with
 `bl` 8 and gear 2 it is 1, because the active rate 4 is not above
 `bl >> BL_SHIFT` = 4.
 
-When `w_dual_en` is 0 the scheduler's row lane is disabled (GC:1021), so the
+When `w_dual_en` is 0 the scheduler's row lane is disabled (GC:1060), so the
 lane formatter stays idle. The row phase still applies to every
 non-column main command.
 
@@ -598,10 +598,11 @@ leaves `row_phase` 0 or 1 legal for the lane (GP:105-107).
 
 `gear_i` selects how many of the `DFI_RATE` phases are active:
 `1 << gear_i` (DP:239-247). The top drives it with the build constant
-`log2(DFI_RATE)` = 2 (GT:126-128, GT:792), so all four phases are active and
-the enable masks are all ones (DP:249-252). `DFI_PHASE.gear_ratio` is a
-read-only constant 2 in the register file (RDL:220); it does not drive the
-core.
+`log2(DFI_RATE)` = 2 (GT:126-128, GT:795), so all four phases are active and
+the enable masks are all ones (DP:249-252). `DFI_PHASE.gear_ratio` is
+read-only and reports the same build constant: since 2026-12-28 the top
+drives the field from `GEAR_RATIO` (RDL:218-221, GT:541), the form pumice
+and granite have. It does not drive the core, and a write is ignored.
 
 ## Write data: `t_phy_wrlat` and the write-data offset stage
 
@@ -640,17 +641,17 @@ pins come from a flop.
 
 DFI 3.1 allows the data to trail its enable by `tphy_wrdata`. The serializer
 drives both in the same cycle, so `gabbro_core` adds a delay line behind the
-plane, on `dfi_clk` (GC:1380-1407):
+plane, on `dfi_clk` (GC:1418-1445):
 
 - three stages of `dfi_wrdata` and `dfi_wrdata_mask`, with no reset
-  (GC:1388-1398);
+  (GC:1426-1436);
 - `t_phy_wrdata_i` selects the tap: 0 is the plane's output unregistered,
-  1 to 3 are the first to third stage (GC:1399-1407);
-- `dfi_wrdata_en_o` is not delayed (GC:1331): it leaves the plane directly.
+  1 to 3 are the first to third stage (GC:1437-1445);
+- `dfi_wrdata_en_o` is not delayed (GC:1369): it leaves the plane directly.
 
 So a burst's data lands exactly `t_phy_wrdata` cycles after each of its
 enable cycles. The field is quasi-static: it is an `aclk` CSR read by
-`dfi_clk` logic and must not change during traffic (GC:1387).
+`dfi_clk` logic and must not change during traffic (GC:1425).
 
 The Genesys2 PHY needs the data one cycle after the enable; the host
 programs `PHY_TIMING.t_phy_wrdata` 1 with `t_phy_wrlat` equal to the rig's
@@ -668,7 +669,7 @@ From the accept of a read:
 4. when the PHY returns the word with `dfi_rddata_valid`, the aligner pushes
    `{last, OKAY, data}` into the read FIFO (RA:168-181, DP:260-263).
 5. the word crosses to `aclk` and leaves on `rd_valid_o` to the axi4-plane's
-   read return ring (GC:1305-1307, chapter 6).
+   read return ring (GC:1343-1345, chapter 6).
 
 `t_rddata_en` values above 32 never open the window: the delay line is 31
 cycles plus `EN_CYC` deep (RA:119-120, RA:129-132).
@@ -676,32 +677,32 @@ cycles plus `EN_CYC` deep (RA:119-120, RA:129-132).
 `RD_EN_CYC` is set explicitly. The plane's default would be `BL_WORDS`, which
 the plane itself calls wrong when a DFI phase carries more than one device
 beat (DP:108-116). gabbro computes it from the burst length in DFI phases:
-`(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` = 1 (GC:171-180). Two cycles would
+`(BL_PUMICE + DFI_RATE - 1) / DFI_RATE` = 1 (GC:170-179). Two cycles would
 mint a second capture credit per read, and the next read's word would be
-taken a cycle early (GC:175-179). The top repeats the same derivation for
+taken a cycle early (GC:174-178). The top repeats the same derivation for
 its tRTW floor (GT:241-248).
 
 `rd_ret_busy_o` is high while any read is outstanding in the aligner. It is
 a combinational decode of the `dfi_clk` counter `r_outstanding`, not a flop
 (RA:183), and the DFI plane does not synchronize it. The scheduler plane
-passes it through two `aclk` flops (GC:1310, GC:1148, SP:1061-1070) and hands
+passes it through two `aclk` flops (GC:1348, GC:1186, SP:1085-1094) and hands
 it to the pick core, which uses it only to hold a refresh until read data has
 returned, under `REF_WAIT_RD_RETURN`
 (`common-ip/rtl/fub/mc_cmd_arb_bank.sv:1706-1713`, `:1729`). gabbro leaves
 that parameter at its default 0 (`mc_cmd_arb_bank.sv:213`; GP:74-76), so
 nothing in gabbro reads the signal. The core's restart-quiesce logic does not
 use it either and counts reads to their return on `aclk` instead
-(GC:845-849).
+(GC:846-850).
 
 The top keeps tRTW at or above `t_rddata_en + RD_EN_CYC - t_phy_wrlat`,
 clamped to 0 and 255, so a read's data has left the DQ bus before a write's
-arrives (GT:616-636).
+arrives (GT:617-637).
 
 ## The init handshake
 
 The init sequencer's `dfi_init_start` level enters the plane as
 `init_start_i`, and the PHY's `dfi_init_complete` returns as
-`init_complete_o` (GC:1308-1309, GC:1336-1337). Across the crossing each
+`init_complete_o` (GC:1346-1347, GC:1374-1375). Across the crossing each
 level travels as a one-bit token pushed on its rising edge and sets a sticky
 flop on the far side (DC:250-310); in the same-clock form each is a sticky
 flop directly (DC:397-405): the start flop sets in the first cycle
@@ -731,21 +732,21 @@ build the flop is a 3-flop synchronizer instead (the note box).
 
 The plane's `dfi_odt_o` is the formatters' ODT, which is 0 for every command
 (CF:136, CP:499). `gabbro_core` takes it as `w_plane_dfi_odt` and ORs a
-static level over it (GC:1264-1266, GC:1329, GC:1378):
+static level over it (GC:1302-1304, GC:1367, GC:1416):
 
-- the source is `odt_static_i & init_done_o` (GC:1362): ODT is low through
+- the source is `odt_static_i & init_done_o` (GC:1400): ODT is low through
   power-up and the init MRS chain, high from `init_done`, and low again from
   the cycle a run-time restart drops `init_done`;
 - with the crossing on, the level is synchronized into `dfi_clk` by a 3-flop
-  `cdc_synchronizer` (GC:1363-1369); on a same-clock build it is one
-  `dfi_clk` flop (GC:1370-1377);
+  `cdc_synchronizer` (GC:1401-1407); on a same-clock build it is one
+  `dfi_clk` flop (GC:1408-1415);
 - the result drives every rank and every phase:
-  `dfi_odt_o = w_plane_dfi_odt | {DFI_CS_BUS_W{w_odt_on}}` (GC:1378).
+  `dfi_odt_o = w_plane_dfi_odt | {DFI_CS_BUS_W{w_odt_on}}` (GC:1416).
 
-`odt_static_i` is `PHY_TIMING.odt_static`, reset 1 (RDL:262, GT:791). Static
+`odt_static_i` is `PHY_TIMING.odt_static`, reset 1 (RDL:266, GT:794). Static
 ODT is what makes the DRAM's MR1 RTT_nom and MR2 RTT_WR settings act
-(GC:278-281). gabbro has no per-command (dynamic) ODT: the OR is there so
-that a later one could take control (GC:1359-1360).
+(GC:279-282). gabbro has no per-command (dynamic) ODT: the OR is there so
+that a later one could take control (GC:1397-1398).
 
 ## CKE, RESET# and the data-phase chip selects
 
@@ -753,10 +754,10 @@ These DFI pins are driven by `gabbro_core`, outside the plane:
 
 | Pin | Driver | Clock | Source |
 |---|---|---|---|
-| `dfi_cke_o` | the init sequencer's `cke_o`, replicated to every rank and phase | `aclk` level | GC:534, GC:865 |
-| `dfi_reset_n_o` | the init sequencer's `dram_reset_n_o` | `aclk` level | GC:864 |
-| `dfi_wrdata_cs_n_o` | constant 0 (rank 0 selected) | none | GC:1260-1261 |
-| `dfi_rddata_cs_n_o` | constant 0 (rank 0 selected) | none | GC:1260-1262 |
+| `dfi_cke_o` | the init sequencer's `cke_o`, replicated to every rank and phase | `aclk` level | GC:535, GC:866 |
+| `dfi_reset_n_o` | the init sequencer's `dram_reset_n_o` | `aclk` level | GC:865 |
+| `dfi_wrdata_cs_n_o` | constant 0 (rank 0 selected) | none | GC:1298-1299 |
+| `dfi_rddata_cs_n_o` | constant 0 (rank 0 selected) | none | GC:1298-1300 |
 
 : Table 13.9: DFI pins driven outside the plane
 
@@ -772,13 +773,13 @@ group in the cycle it changes, on the Genesys2 board build.
 | Pin group | Last flop before the pin | Logic after that flop | Source |
 |---|---|---|---|
 | `dfi_address`, `dfi_bank`, `dfi_ras_n`, `dfi_cas_n`, `dfi_we_n`, `dfi_cs_n` | the formatters' output flops and the rotation flops `r_rot_main`, `r_rot_lane` | the phase rotate (a 4:1 select per phase) and the AND / OR merge of the main command and the lane | CF:414-434, CP:371-381, CP:443-474, CP:495-503 |
-| `dfi_odt` | `r_odt_on` (the formatters' ODT flops are constant 0) | one OR | GC:1370-1378 |
-| `dfi_cke`, `dfi_reset_n` | the init sequencer's flops | none (replication to every rank and phase) | GC:534, GC:864-865 |
+| `dfi_odt` | `r_odt_on` (the formatters' ODT flops are constant 0) | one OR | GC:1408-1416 |
+| `dfi_cke`, `dfi_reset_n` | the init sequencer's flops | none (replication to every rank and phase) | GC:535, GC:865-866 |
 | `dfi_wrdata_en` | the launch delay line `r_age`, the counter `r_owed`, the write-data FIFO's valid | the tap select at `t_phy_wrlat`, the owed-burst decode, the AND with the FIFO's valid, the gear mask | WS:79-101, DP:251 |
-| `dfi_wrdata`, `dfi_wrdata_mask` at `t_phy_wrdata` 0 | none: the write-data FIFO's array, read through its head mux | the strobe inversion and the drive gate on the mask | WS:112-113, GC:1400-1402 |
-| `dfi_wrdata`, `dfi_wrdata_mask` at `t_phy_wrdata` 1 to 3 (the board programs 1) | the offset stage's delay line | the tap mux | GC:1388-1407 |
+| `dfi_wrdata`, `dfi_wrdata_mask` at `t_phy_wrdata` 0 | none: the write-data FIFO's array, read through its head mux | the strobe inversion and the drive gate on the mask | WS:112-113, GC:1438-1440 |
+| `dfi_wrdata`, `dfi_wrdata_mask` at `t_phy_wrdata` 1 to 3 (the board programs 1) | the offset stage's delay line | the tap mux | GC:1426-1445 |
 | `dfi_rddata_en` | the enable delay line `r_age`, the counter `r_outstanding`, the read fire flop | the tap select at `t_rddata_en`, the admit term, the gear mask | RA:109-135, DP:252 |
-| `dfi_wrdata_cs_n`, `dfi_rddata_cs_n` | none (constants) | none | GC:1260-1262 |
+| `dfi_wrdata_cs_n`, `dfi_rddata_cs_n` | none (constants) | none | GC:1298-1300 |
 
 : Table 13.10: What drives each DFI output pin group
 
@@ -797,15 +798,15 @@ scheduler plane's command output on that path (DC:339-344).
 
 | Group | Signals | Domain | Neighbour | Source |
 |---|---|---|---|---|
-| Clocks | `ctl_clk` = `aclk`, `ctl_rstn` = `aresetn`; `dfi_clk`, `dfi_rstn` | both | core; the top synchronizes each reset (GT:322-346) | GC:1297-1298, GC:1312-1313 |
-| Command in | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` [56:0] | ctl | scheduler plane command stream | GC:1299-1301 |
-| Write data in | `wd_valid_i`, `wd_ready_o`, `wd_data_i` = `{last, strb, data}` [288:0] | ctl | store write-data drain | GC:1302-1304 |
-| Read data out | `rd_valid_o`, `rd_ready_i`, `rd_data_o` = `{last, resp, data}` [258:0] | ctl | axi4-plane read return ring | GC:1305-1307 |
-| Init | `init_start_i`, `init_complete_o` | ctl | init sequencer | GC:1308-1309 |
-| Read busy | `rd_ret_busy_o` | dfi, combinational (two flops in the scheduler plane; unread in gabbro) | scheduler plane | GC:1310 |
-| Lost beat | `rd_beat_lost_o` | ctl | Ocelus plane (not built on the board) | GC:1311 |
-| Configuration | `memtype_i` (constant DDR3), `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | static | top CSRs, core | GC:1314-1322 |
-| Write leveling, controller side | `wl_req_cs_n_i`, `wl_wrlvl_cs_n_i`, `wl_strobe_i`, `wl_ack_cs_n_o`, `wl_prime_dq_o` | ctl | training plane | GC:1339-1343 |
+| Clocks | `ctl_clk` = `aclk`, `ctl_rstn` = `aresetn`; `dfi_clk`, `dfi_rstn` | both | core; the top synchronizes each reset (GT:322-346) | GC:1335-1336, GC:1350-1351 |
+| Command in | `cmd_valid_i`, `cmd_ready_o`, `cmd_data_i` [56:0] | ctl | scheduler plane command stream | GC:1337-1339 |
+| Write data in | `wd_valid_i`, `wd_ready_o`, `wd_data_i` = `{last, strb, data}` [288:0] | ctl | store write-data drain | GC:1340-1342 |
+| Read data out | `rd_valid_o`, `rd_ready_i`, `rd_data_o` = `{last, resp, data}` [258:0] | ctl | axi4-plane read return ring | GC:1343-1345 |
+| Init | `init_start_i`, `init_complete_o` | ctl | init sequencer | GC:1346-1347 |
+| Read busy | `rd_ret_busy_o` | dfi, combinational (two flops in the scheduler plane; unread in gabbro) | scheduler plane | GC:1348 |
+| Lost beat | `rd_beat_lost_o` | ctl | Ocelus plane (not built on the board) | GC:1349 |
+| Configuration | `memtype_i` (constant DDR3), `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `n_subcmd_i`, `sub_col_stride_i`, `sub_phase_stride_i` | static | top CSRs, core | GC:1352-1360 |
+| Write leveling, controller side | `wl_req_cs_n_i`, `wl_wrlvl_cs_n_i`, `wl_strobe_i`, `wl_ack_cs_n_o`, `wl_prime_dq_o` | ctl | training plane | GC:1377-1381 |
 
 : Table 13.11: DFI plane interfaces toward the controller
 
@@ -813,27 +814,27 @@ The plane has no `row_phase` port: the row phase is in the command word.
 
 | DFI signal | Direction | Width at gabbro's geometry | Driven by | Source |
 |---|---|---|---|---|
-| `dfi_address_o` | out | 60 (15 per phase) | plane | GC:366, GC:1323 |
-| `dfi_bank_o` | out | 12 (3 per phase) | plane | GC:367, GC:1324 |
-| `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o` | out | 4 each | plane | GC:368-370, GC:1325-1327 |
-| `dfi_cs_n_o` | out | 4 | plane | GC:371, GC:1328 |
-| `dfi_odt_o` | out | 4 | plane (0) ORed with the core's static ODT | GC:372, GC:1378 |
-| `dfi_cke_o` | out | 4 | init sequencer | GC:374, GC:534 |
-| `dfi_reset_n_o` | out | 1 | init sequencer | GC:375, GC:864 |
-| `dfi_wrdata_o` | out | 256 | plane, through the core's offset stage | GC:376, GC:1399-1407 |
-| `dfi_wrdata_en_o` | out | 4 | plane | GC:377, GC:1331 |
-| `dfi_wrdata_mask_o` | out | 32 | plane, through the core's offset stage | GC:378, GC:1399-1407 |
-| `dfi_rddata_en_o` | out | 4 | plane | GC:379, GC:1333 |
-| `dfi_wrdata_cs_n_o`, `dfi_rddata_cs_n_o` | out | 4 each | constant 0 | GC:381-382, GC:1261-1262 |
-| `dfi_rddata_i` | in | 256 | PHY | GC:383, GC:1334 |
-| `dfi_rddata_valid_i` | in | 4 | PHY | GC:384, GC:1335 |
-| `dfi_init_start_o` | out | 1 | plane | GC:385, GC:1336 |
-| `dfi_init_complete_i` | in | 1 | PHY | GC:386, GC:1337 |
-| `dfi_phylvl_req_cs_n_o` | out | 1 | plane (leveling crossing) | GC:388, GC:1344 |
-| `dfi_phylvl_ack_cs_n_i` | in | 1 | PHY | GC:389, GC:1345 |
-| `dfi_phy_wrlvl_cs_n_o` | out | 1 | plane (leveling crossing) | GC:390, GC:1346 |
-| `dfi_wrlvl_strobe_o` | out | 1 | plane (leveling crossing) | GC:391, GC:1347 |
-| `dfi_prime_dq_i` | in | 1 | PHY | GC:392, GC:1348 |
+| `dfi_address_o` | out | 60 (15 per phase) | plane | GC:367, GC:1361 |
+| `dfi_bank_o` | out | 12 (3 per phase) | plane | GC:368, GC:1362 |
+| `dfi_cas_n_o`, `dfi_ras_n_o`, `dfi_we_n_o` | out | 4 each | plane | GC:369-371, GC:1363-1365 |
+| `dfi_cs_n_o` | out | 4 | plane | GC:372, GC:1366 |
+| `dfi_odt_o` | out | 4 | plane (0) ORed with the core's static ODT | GC:373, GC:1416 |
+| `dfi_cke_o` | out | 4 | init sequencer | GC:375, GC:535 |
+| `dfi_reset_n_o` | out | 1 | init sequencer | GC:376, GC:865 |
+| `dfi_wrdata_o` | out | 256 | plane, through the core's offset stage | GC:377, GC:1437-1445 |
+| `dfi_wrdata_en_o` | out | 4 | plane | GC:378, GC:1369 |
+| `dfi_wrdata_mask_o` | out | 32 | plane, through the core's offset stage | GC:379, GC:1437-1445 |
+| `dfi_rddata_en_o` | out | 4 | plane | GC:380, GC:1371 |
+| `dfi_wrdata_cs_n_o`, `dfi_rddata_cs_n_o` | out | 4 each | constant 0 | GC:382-383, GC:1299-1300 |
+| `dfi_rddata_i` | in | 256 | PHY | GC:384, GC:1372 |
+| `dfi_rddata_valid_i` | in | 4 | PHY | GC:385, GC:1373 |
+| `dfi_init_start_o` | out | 1 | plane | GC:386, GC:1374 |
+| `dfi_init_complete_i` | in | 1 | PHY | GC:387, GC:1375 |
+| `dfi_phylvl_req_cs_n_o` | out | 1 | plane (leveling crossing) | GC:389, GC:1382 |
+| `dfi_phylvl_ack_cs_n_i` | in | 1 | PHY | GC:390, GC:1383 |
+| `dfi_phy_wrlvl_cs_n_o` | out | 1 | plane (leveling crossing) | GC:391, GC:1384 |
+| `dfi_wrlvl_strobe_o` | out | 1 | plane (leveling crossing) | GC:392, GC:1385 |
+| `dfi_prime_dq_i` | in | 1 | PHY | GC:393, GC:1386 |
 
 : Table 13.12: DFI 3.1 pin list of `gabbro_core`
 
@@ -844,27 +845,30 @@ The plane has no `row_phase` port: the row phase is in the command word.
 
 | Register | Offset | Field | Bits | Reset | Drives | Source |
 |---|---|---|---|---|---|---|
-| `DFI_PHASE` | 0x060 | `rd_phase` | 1:0 | 0 | `rd_phase_i`, clamped to the build's last phase | RDL:216, GT:647-650, GT:784 |
-| `DFI_PHASE` | 0x060 | `wr_phase` | 5:4 | 0 | `wr_phase_i`, clamped | RDL:218, GT:648-651, GT:785 |
-| `DFI_PHASE` | 0x060 | `gear_ratio` | 8:7 | 2, read-only constant | nothing: `gear_i` is the build's `log2(DFI_RATE)` | RDL:220, GT:128, GT:792 |
-| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i`: the run-time sub-command count and strides | RDL:221, GT:793, GC:440-449 |
-| `DFI_PHASE` | 0x060 | `row_phase` | 14:13 | 0 | `row_phase_i`, clamped; packed into the command word | RDL:229, GT:649-652, GT:786, GC:505 |
-| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i`; also the top's tRTW floor | RDL:255, GT:788, GT:625-631 |
-| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i`; also the top's tRTW floor | RDL:256, GT:789, GT:625 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0, read-only constant | nothing: the core's memtype is the constant `MEMTYPE_DDR3` | RDL:257, GC:396 |
-| `PHY_TIMING` | 0x064 | `t_phy_wrdata` | 25:24 | 0 | `t_phy_wrdata_i`: the write-data offset tap | RDL:260, GT:790, GC:1399-1407 |
-| `PHY_TIMING` | 0x064 | `odt_static` | 28 | 1 | `odt_static_i`: static ODT after init | RDL:262, GT:791, GC:1362 |
-| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 0 | `dual_issue_en_i`: the row lane, under the phase rule above | RDL:511, GT:787, GC:517-520 |
+| `DFI_PHASE` | 0x060 | `rd_phase` | 2:0 | 0 | `rd_phase_i`, clamped to the build's last phase | RDL:216, GT:648-651, GT:785 |
+| `DFI_PHASE` | 0x060 | `wr_phase` | 6:4 | 0 | `wr_phase_i`, clamped | RDL:217, GT:649-652, GT:786 |
+| `DFI_PHASE` | 0x060 | `gear_ratio` | 8:7 | read-only, driven by the build: 2 on the board | nothing: it reports the build's `log2(DFI_RATE)`, the constant `gear_i` takes | RDL:221, GT:128, GT:541, GT:795 |
+| `DFI_PHASE` | 0x060 | `bl` | 12:9 | 8 | `bl_i`: the run-time sub-command count and strides | RDL:222, GT:796, GC:441-450 |
+| `DFI_PHASE` | 0x060 | `row_phase` | 15:13 | 0 | `row_phase_i`, clamped; packed into the command word | RDL:230, GT:650-653, GT:787, GC:506 |
+| `PHY_TIMING` | 0x064 | `t_phy_wrlat` | 7:0 | 1 | `t_phy_wrlat_i`; also the top's tRTW floor | RDL:259, GT:791, GT:626-632 |
+| `PHY_TIMING` | 0x064 | `t_rddata_en` | 15:8 | 6 | `t_rddata_en_i`; also the top's tRTW floor | RDL:260, GT:792, GT:626 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0, read-only constant | nothing: the core's memtype is the constant `MEMTYPE_DDR3` | RDL:261, GC:397 |
+| `PHY_TIMING` | 0x064 | `t_phy_wrdata` | 25:24 | 0 | `t_phy_wrdata_i`: the write-data offset tap | RDL:264, GT:793, GC:1437-1445 |
+| `PHY_TIMING` | 0x064 | `odt_static` | 28 | 1 | `odt_static_i`: static ODT after init | RDL:266, GT:794, GC:1400 |
+| `SCHED_POLICY` | 0x068 | `dual_issue` | 12 | 1 (0 until MC-063) | `dual_issue_en_i`: the row lane, under the phase rule above; inert at reset because the three phases reset equal | RDL:508, GT:788, GC:518-521 |
 | `WRLVL_*`, `MR1` bit 7 | | | | | the leveling pins, through the training plane | chapter 12 |
 
 : Table 13.13: CSR fields of the DFI plane and the core's DFI-side stages
 
-The phase fields are 2 bits. A build at another `DFI_RATE` takes a value
-past its last phase clamped to the last phase, never wrapped (GT:637-652).
+The phase fields are 3 bits since the register convergence of 2026-12-28,
+the layout of the pumice, scoria and granite maps (they were 2 bits). The
+core's phase ports are `PHW` bits, 2 on the 4-phase board build, so a value
+above `DFI_RATE` - 1 is not legal (RDL:200-205). The top clamps such a value
+to the build's last phase; it never wraps (GT:638-654).
 
 The register file states that the reset values of `rd_phase`, `wr_phase`,
 `t_phy_wrlat` and `t_rddata_en` are placeholders, not values derived for the
-Genesys2 PHY (RDL:207-210, RDL:237-241). On the rig the host programs them
+Genesys2 PHY (RDL:205-208, RDL:238-242). On the rig the host programs them
 before traffic: `rd_phase` 2, `wr_phase` 3, `t_rddata_en` 0, `t_phy_wrlat`
 equal to the rig's command delay, `t_phy_wrdata` 1, `odt_static` 1
 (HD:32, HD:136-145).
@@ -899,13 +903,13 @@ Open questions and suspected defects:
    plane and the aligner both state the sizing contract: the read FIFO must
    cover every read that can be in flight, `RD_RET_DEPTH x BL_WORDS`, because
    `dfi_rddata_valid` cannot be refused (DP:56-63, RA:266-272). With the
-   crossing off gabbro builds it 4 deep (GC:1252-1253) with
-   `RD_MAX_OUTSTANDING` 32 (GC:1285). The same-clock FIFO drains into the
+   crossing off gabbro builds it 4 deep (GC:1290-1291) with
+   `RD_MAX_OUTSTANDING` 32 (GC:1323). The same-clock FIFO drains into the
    read return ring every cycle the ring is ready, and the core's comment
    points at granite's core for the measurements behind the depth
-   (GC:1250-1251); nothing in gabbro's own files shows the bound that makes 4
+   (GC:1288-1289); nothing in gabbro's own files shows the bound that makes 4
    sufficient. The detector for a lost beat, `rd_beat_lost_o`, goes only to
-   the Ocelus plane (GC:1535), which the rig does not build (`HAS_MON` 0,
+   the Ocelus plane (GC:1573), which the rig does not build (`HAS_MON` 0,
    CM:89), so a loss on the board would not be reported. The simulation
    assertion at RA:350-355 does cover it in DV.
 2. **`CMD_FALLTHRU` is inert on the default build.** It is 1 in every gabbro
@@ -923,16 +927,16 @@ Open questions and suspected defects:
 4. **`dfi_cke_o` and `dfi_reset_n_o` are `aclk` levels on a `dfi_clk` bus.**
    The core says so and asks a split-clock integration to treat them as
    quasi-static (GC:42-46). The static ODT stage beside them is
-   synchronized (GC:1363-1369). Should CKE and RESET# be, for a
+   synchronized (GC:1401-1407). Should CKE and RESET# be, for a
    `DFI_CDC_EN` 1 build?
 5. **Quasi-static CSR inputs into `dfi_clk` logic.** `rd_phase_i`,
    `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `t_phy_wrdata_i` and the
    run-time sub-command values are `aclk` CSR values read by `dfi_clk`
-   logic with no synchronizer (GC:1315-1322, GC:1400). They are safe only if
+   logic with no synchronizer (GC:1353-1360, GC:1438). They are safe only if
    changed while the controller is idle. `row_phase_i` does not have this
    exposure: it crosses inside the command word.
 6. **`w_sub_phase_stride` truncates.** The core computes
-   `PHW'(w_bl_pumice)` (GC:448). With `bl` 8, `w_bl_pumice` is 4 and `PHW`
+   `PHW'(w_bl_pumice)` (GC:449). With `bl` 8, `w_bl_pumice` is 4 and `PHW`
    is 2 bits, so the value is 0. It is read only for sub-commands 1 and up
    (CP:298-299), and gabbro builds one (`N_SUBCMD` 1), so nothing reads it
    today.
@@ -940,7 +944,7 @@ Open questions and suspected defects:
    synchronizer, and nothing reads it.** The aligner drives it as
    `r_outstanding != 0` with no output flop (RA:183), the plane passes it out
    unsynchronized (DP:412), and the scheduler plane puts two `aclk` flops on
-   it (SP:1061-1070). On a `DFI_CDC_EN` 1 build that is a multi-bit decode
+   it (SP:1085-1094). On a `DFI_CDC_EN` 1 build that is a multi-bit decode
    into a synchronizer, which can pass a glitch. It has no effect today: the
    only reader is the refresh hold under `REF_WAIT_RD_RETURN`, which gabbro
    leaves 0 (`common-ip/rtl/fub/mc_cmd_arb_bank.sv:213`, `:1729`), although
@@ -953,7 +957,7 @@ Open questions and suspected defects:
    (CP:443-503); `dfi_wrdata_en` and `dfi_rddata_en` are decodes of counters
    and delay-line taps (WS:97-101, RA:122-135, DP:251-252); at
    `t_phy_wrdata` 0 `dfi_wrdata` is the FIFO's mux read with no flop
-   (WS:112, GC:1400-1402); and `dfi_rddata` goes from the pins into the
+   (WS:112, GC:1438-1440); and `dfi_rddata` goes from the pins into the
    read FIFO's write port unregistered (RA:179, DP:263). The board closes
    timing with these as they are and programs `t_phy_wrdata` 1, which puts a
    flop on the data pins. Is an output register per pin group wanted for a
@@ -968,7 +972,7 @@ Open questions and suspected defects:
 10. **The reset `t_wlo` does not cover this crossing.** The strobe takes 4
     cycles through the pulse synchronizer and the prime DQ bit 3 cycles
     back (DP:484-505), on top of the output flop in the training plane.
-    `WRLVL_TIMING1.t_wlo` resets to 2 cycles (RDL:458), so at reset the
+    `WRLVL_TIMING1.t_wlo` resets to 2 cycles (RDL:462), so at reset the
     training plane samples before the answer to its strobe can have
     returned. The detail and the cycle count are in chapter 12, open
     question 10. Suspected defect in the reset value; found by reading, not
@@ -994,7 +998,7 @@ Stale or contradicting comments (the RTL wins):
   the FIFOs are synchronous (DC:312-405), and the write-leveling crossing
   uses flop-chain and pulse synchronizers (DP:460-505).
 - DP:493-497 says tWLO "is orders of magnitude longer than this crossing".
-  The reset value of `WRLVL_TIMING1.t_wlo` is 2 cycles (RDL:458) and the
+  The reset value of `WRLVL_TIMING1.t_wlo` is 2 cycles (RDL:462) and the
   crossing is 4 cycles out and 3 back (open question 10).
 - HD:50-53 says the harness carries a fixed one-cycle register on the write
   data (`WRDATA_LAG` 1) and that the plane has no `tphy_wrdata` knob. The
@@ -1008,8 +1012,8 @@ Stale or contradicting comments (the RTL wins):
 - DC:31-33 gives the payload orders as `{data, strb, last}` and
   `{data, resp, last}`; the plane packs `{last, strb, data}` and
   `{last, resp, data}` (DP:125-126, DP:258, DP:263).
-- GC:1386-1387 says tap 0 is "the DFI 2.1 contract, every existing gabbro
+- GC:1424-1425 says tap 0 is "the DFI 2.1 contract, every existing gabbro
   cell". The rig's host programs tap 1 (HD:119, HD:144).
 - CM:48-50 says the CSR reset values "ARE the Genesys2 board point". The
   register file calls the `DFI_PHASE` and `PHY_TIMING` resets placeholders
-  (RDL:207-210, RDL:237-241), and the host reprograms them (HD:136-145).
+  (RDL:205-208, RDL:238-242), and the host reprograms them (HD:136-145).

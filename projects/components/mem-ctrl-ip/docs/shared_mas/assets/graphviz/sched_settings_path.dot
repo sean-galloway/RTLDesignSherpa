@@ -1,0 +1,34 @@
+// MC-063 proposal: one path from the settings file and the register block to
+// mc_scheduler_plane, the same in every controller.
+digraph sched_settings_path {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=2.6, ranksep=1.5, compound=true, fontname="Helvetica"];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    host [label="Host register bus\nAXI4-Lite", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    cfg  [label="Settings file\n<controller>_sched_cfg.svh\none CFG_X per policy parameter", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; host; cfg; }
+    host -> cfg [style=invis];
+
+    // Storage: the generated register block holds the fields.
+    csr [label="Scheduler register block\nmc_sched_csr.rdl types\nsame offsets in every map", shape=cylinder, fillcolor="#E8DFF5"];
+
+    // Registered: the latch takes the knobs at a quiet point.
+    latch [label="Policy knob latch\ng_knob_latch\n(research class)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+
+    core [label="Pick core, row lane,\ndirection register, streak cap\nmc_cmd_arb_bank and children", shape=box];
+
+    bar [label="mc_scheduler_plane boundary  (command word to the DFI plane)",
+         shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2,
+         width=11.0, height=0.5, fontsize=12];
+
+    host -> csr   [xlabel="register\nwrites"];
+    cfg  -> csr   [xlabel="field resets\n(checked by test)"];
+    cfg  -> core  [taillabel="build parameters\n.X(CFG_X)", labeldistance=7.5, labelangle=-40];
+    cfg  -> latch [taillabel="latch\nresets", labeldistance=6, labelangle=28];
+    csr  -> latch [xlabel="knobs, read\npriority fields"];
+    csr  -> core  [xlabel="other scheduler\nfields, direct"];
+    latch -> core [xlabel="knobs held\nuntil the next\nquiet point"];
+    core -> bar   [xlabel="command\n{op, bank, row, col}"];
+}

@@ -50,7 +50,7 @@ Each core instantiates exactly one DFI plane as `u_dfi_plane`. The values are th
 | Controller | Plane (instance line) | `DFI_RATE` | `DUAL_ISSUE` | `CMD_FALLTHRU` | Calibration capture | Read return |
 |---|---|---|---|---|---|---|
 | granite | `mc_dfi_2p1_plane` (`granite_core:1053`) | 2 (`granite_core:37`) | 1 (`:74`) | 1 (`granite_pkg.sv:92`, `granite_core:1072`) | `HAS_LPDDR2` = 1 (`:81`, `:1066`) | ring (`RD_RETURN_RING` 1, `:501`) |
-| pumice | `mc_dfi_2p1_plane` (`pumice_core:1433`) | 2 (`pumice_core:52`) | 1 (`:303`) | not set, 0 | `HAS_LPDDR2` = 1 (`:104`, `:1450`) | issue-order FIFO (`RD_RETURN_RING` 0, `:866`) |
+| pumice | `mc_dfi_2p1_plane` (`pumice_core:1412`) | 2 (`pumice_core:52`) | 1 (`:282`) | not set, 0 | `HAS_LPDDR2` = 1 (`:104`, `:1429`) | issue-order FIFO (`RD_RETURN_RING` 0, `:845`) |
 | gabbro | `mc_dfi_3p1_plane` (`gabbro_core:1255`) | 4 (`gabbro_pkg.sv:35`) | 1 (`gabbro_core:86`) | 1 (`gabbro_pkg.sv:88`, `gabbro_core:1275`) | none in the 3.1 plane | ring (`:595`) |
 | scoria | `mc_dfi_3p1_plane` (`scoria_core:1441`) | 2 (`scoria_core:115`) | 1 (`:140`) | not set, 0 | none in the 3.1 plane | issue-order FIFO (`:718`) |
 | andesite | `mc_dfi_4p0_plane` (`andesite_core:991`) | 2 (`andesite_core:58`) | not in the 4.0 plane | not in the 4.0 plane | none in the 4.0 plane | issue-order FIFO (`:483`) |
@@ -150,13 +150,13 @@ Every other operation is always accepted. `cmd_ready_o` and the token pop `wr_ac
 
 **Formatter `mc_xddr2_cmd_formatter`.** Each formatter encodes one command on one phase and registers every output; its `cmd_ready_o` is a constant 1 (`fmt2:395-413`). Under DDR2 it drives the RAS / CAS / WE truth table on the selected phase (`fmt2:379-388`); under LPDDR2 it drives the 20-bit CA word on `dfi_address` and the chip select on phase 0 (`fmt2:371-378`). Its ODT output is a constant 0 (`fmt2:140`), so `dfi_odt_o` of the 2.1 plane is always 0.
 
-**Row lane (`DUAL_ISSUE` = 1).** A second formatter `g_row2.u_fmt_row2` drives the lane's ACT (ACT wins over PRE) on `row_phase_i`, rank 0 (`cmd:337-386`). Its output is forced to the idle command unless the memory type is DDR2 (`cmd:387-393`). The lane merges into the same DFI word like one more sub-command. Granite and pumice both build it (Table DA.1) and enable it per command with `w_dual_en` (`granite_core:423`, `pumice_core:701`).
+**Row lane (`DUAL_ISSUE` = 1).** A second formatter `g_row2.u_fmt_row2` drives the lane's ACT (ACT wins over PRE) on `row_phase_i`, rank 0 (`cmd:337-386`). Its output is forced to the idle command unless the memory type is DDR2 (`cmd:387-393`). The lane merges into the same DFI word like one more sub-command. Granite and pumice both build it (Table DA.1) and enable it per command with `w_dual_en` (`granite_core:423`, `pumice_core:680`).
 
 **Phase merge.** The formatter outputs are merged combinationally into one multi-phase word: AND across formatters for the active-low `cs_n`, `ras_n`, `cas_n`, `we_n`; OR for address, bank and ODT (`cmd:409-427`).
 
 **Fire strobes.** `wr_fire_o`, `rd_fire_o`, `mrr_fire_o` and `fire_rank_o` are one flop after the accept, the same cycle the command is on the pins (`cmd:512-524`). `mrr_fire_o` is an MRS with the `mrr` bit set (`cmd:521`).
 
-**History checker.** With `CMD_HISTORY_EN` = 1 an `mc_cmd_history_checker` watches the accepted commands, including the row lane (`cmd:445-480`). Both 2.1 cores default it to 0 (`granite_core:1073`, `pumice_core:321`).
+**History checker.** With `CMD_HISTORY_EN` = 1 an `mc_cmd_history_checker` watches the accepted commands, including the row lane (`cmd:445-480`). Both 2.1 cores default it to 0 (`granite_core:1073`, `pumice_core:300`).
 
 **Simulation counters.** `r_wr_held_*` count cycles a WR waited for its token; they are under `ifndef SYNTHESIS` (`cmd:485-505`).
 
@@ -227,14 +227,14 @@ The plane defaults are `CMD_FIFO_DEPTH` 8, `WD_FIFO_DEPTH` 16, `RD_FIFO_DEPTH` 3
 
 | FIFO | granite, two clocks | granite, one clock | pumice (both forms) |
 |---|---|---|---|
-| Command | 32 (`granite_core:1041-1050`) | `DFI_CMD_FIFO_DEPTH` = 4 (`:120`) | `DFI_CMD_FIFO_DEPTH` = 32 (`pumice_core:208`) |
+| Command | 32 (`granite_core:1041-1050`) | `DFI_CMD_FIFO_DEPTH` = 4 (`:120`) | `DFI_CMD_FIFO_DEPTH` = 32 (`pumice_core:187`) |
 | Write data | 32: the next power of two at or above the need of 18 words (`:1039-1040`) | `DFI_WD_FIFO_DEPTH` = 16 (`:121`) | 32 |
 | Read data | `RD_RET_DEPTH x BURST_WORDS` = 32 x 4 = 128 (`:1029`) | `DFI_RD_FIFO_DEPTH` = 4 (`:122`) | `RD_RET_DEPTH x BURST_WORDS` = 128 |
 | `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` = 32 (`:42`) | 32 | `RD_RET_DEPTH` = 32 (`pumice_core:81`) |
 
 : Table DA.6: DFI FIFO depths passed by the 2.1 cores at their default parameters
 
-The granite numbers follow from its defaults: `DRAM_BL` 8 and `DFI_RATE` 2 give `BURST_WORDS` 4 (`granite_core:148`), and `CMD_DELAY_EFF = 5 + 2 x BURST_WORDS` = 13 (`:317`), so the write need is 13 + 1 + 4 = 18. Granite's one-clock depths are justified in its core comments by measurement (16 write words and 4 commands "measured cycle-identical", and 4 held cycles on a 24-write stream at depth 16 against 0 at 32 on 2026-11-06; `granite_core:1024-1048`); those measurements were not re-run for this chapter. Pumice has no one-clock relaxation: it passes the same depths whatever `DFI_CDC_EN` is (`pumice_core:1433-1464`).
+The granite numbers follow from its defaults: `DRAM_BL` 8 and `DFI_RATE` 2 give `BURST_WORDS` 4 (`granite_core:148`), and `CMD_DELAY_EFF = 5 + 2 x BURST_WORDS` = 13 (`:317`), so the write need is 13 + 1 + 4 = 18. Granite's one-clock depths are justified in its core comments by measurement (16 write words and 4 commands "measured cycle-identical", and 4 held cycles on a 24-write stream at depth 16 against 0 at 32 on 2026-11-06; `granite_core:1024-1048`); those measurements were not re-run for this chapter. Pumice has no one-clock relaxation: it passes the same depths whatever `DFI_CDC_EN` is (`pumice_core:1412-1443`).
 
 ## Parameters
 

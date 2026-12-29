@@ -32,9 +32,12 @@ set_false_path -to   [get_ports {led[*]}]
 ## u_core = scoria_top, u_csr = scoria_csr; gabbro's csr sits one level up).
 ##
 ## gabbro's list, plus scoria's own configuration registers (scoria TASK-012):
-## SCHED_KNOBS / SCHED_FR_DIR / SCHED_BANK_DIR (latched by mc_scheduler_plane
-## at a 512-cycle quiet point, so never live under traffic), SCHED_FAIR_CFG
-## (MC-037 cap / mode; the host writes it before a run like every other knob),
+## (SCHED_KNOBS / SCHED_FR_DIR / SCHED_DIR_RP are latched by mc_scheduler_plane
+## at a 512-cycle quiet point and are NOT in the list: timed, see the
+## SCHED_POLICY note below, ISSUE-033), SCHED_FAIR_CFG (MC-037 cap / mode; the host
+## writes it before a run like every other knob), SCHED_DIR_ADAPT /
+## SCHED_DIR_STARVE (the adaptive direction switch's thresholds, registers
+## since MC-063, written only with the controller idle, as on pumice),
 ## and REF_TIMING_PB (LPDDR3 per-bank refresh timings). SCHED_WR_WM and
 ## REF_CTRL are in gabbro's list already.
 ##
@@ -46,7 +49,20 @@ set_false_path -to   [get_ports {led[*]}]
 ## register goes into this list in the same change that adds it.
 ##==============================================================================
 set_false_path -from [get_cells -hierarchical -regexp \
-    {.*u_ctrl/u_core/u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TIMING[012]|MR[0-3]|ZQ_CFG|ZQ_INTERVAL|WRLVL_TIMING[012]|SCHED_POLICY|SCHED_WR_WM|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|SCHED_KNOBS|SCHED_FR_DIR|SCHED_BANK_DIR|SCHED_FAIR_CFG|REF_TIMING_PB|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
+    {.*u_ctrl/u_core/u_csr/field_storage_reg\[(TIMINGS_[A-Z_0-9]+|DFI_PHASE|PHY_TIMING|REFRESH_TUNING|ADDR_MAP|INIT_TIMING[012]|MR[0-3]|ZQ_CFG|ZQ_INTERVAL|WRLVL_TIMING[012]|SCHED_WR_WM|PAGE_POLICY_CFG|PAGE_TIMEOUT_CFG|REF_CTRL|SCHED_FAIR_CFG|SCHED_DIR_ADAPT|SCHED_DIR_STARVE|REF_TIMING_PB|MON_LATENCY_THRESH|MON_ROUTE|MON_CORE_EV|MON_BASE_ADDR|MON_LIMIT_ADDR|MON_ERR_BASE_ADDR|MON_ERR_LIMIT_ADDR)\].*}]
+
+## SCHED_POLICY, by field (memory-controllers ISSUE-033). The two fast-release
+## bits (fast_rd_release, fast_rearm_span) feed mc_cmd_release's arm term
+## combinationally, and that term drives the token shift register, the token
+## count and the fast flag in one cycle: an untimed change under traffic could
+## let them disagree. They are TIMED, so a write is seen by all three in the
+## same cycle.
+## dir_mode, SCHED_DIR_RP, SCHED_KNOBS and SCHED_FR_DIR are TIMED too: their only
+## load is mc_scheduler_plane's knob latch, which copies them in any idle cycle
+## once it is quiet, so an untimed write could be frozen half-changed when
+## demand arrives. The path is register to register and one level deep.
+set_false_path -from [get_cells -hierarchical -regexp \
+    {.*u_ctrl/u_core/u_csr/field_storage_reg\[SCHED_POLICY\]\[(access_pref|age_thresh|col_sel|dual_issue|order_mode|prio_sub|qos_en|row_sel)\].*}]
 
 ## The harness CSR's static configuration words: DFI tuning (cmd_delay and
 ## the read-data delay), the controller cfg / capability words, the

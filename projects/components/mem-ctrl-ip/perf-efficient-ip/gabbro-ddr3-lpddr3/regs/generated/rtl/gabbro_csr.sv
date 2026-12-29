@@ -78,7 +78,6 @@ module gabbro_csr (
         logic MR3;
         logic REFRESH_TUNING;
         logic ADDR_MAP;
-        logic TIMINGS_RP_AP;
         logic TIMINGS_RTP_RTW;
         logic INIT_TIMING0;
         logic INIT_TIMING1;
@@ -88,6 +87,7 @@ module gabbro_csr (
         logic SCHED_WR_WM;
         logic PAGE_POLICY_CFG;
         logic PAGE_TIMEOUT_CFG;
+        logic TIMINGS_RP_AP;
         logic INIT_TIMING2;
         logic ZQ_CFG;
         logic ZQ_INTERVAL;
@@ -101,12 +101,12 @@ module gabbro_csr (
         logic ZQ_OBS_INTERVAL;
         logic REF_CTRL;
         logic REF_STATS_REF;
-        logic REF_STATS_POSTPONE;
-        logic REF_STATS_PULLIN;
         logic STORE_STATS_MERGE;
         logic STORE_STATS_RD_MERGE;
         logic SCHED_DIR_RP;
         logic REF_STATUS;
+        logic REF_STATS_POSTPONE;
+        logic REF_STATS_PULLIN;
         logic MON_CTRL;
         logic MON_LATENCY_THRESH;
         logic MON_ROUTE;
@@ -176,7 +176,6 @@ module gabbro_csr (
         decoded_reg_strb.MR3 = cpuif_req_masked & (cpuif_addr == 12'h2c);
         decoded_reg_strb.REFRESH_TUNING = cpuif_req_masked & (cpuif_addr == 12'h48);
         decoded_reg_strb.ADDR_MAP = cpuif_req_masked & (cpuif_addr == 12'h4c);
-        decoded_reg_strb.TIMINGS_RP_AP = cpuif_req_masked & (cpuif_addr == 12'h50);
         decoded_reg_strb.TIMINGS_RTP_RTW = cpuif_req_masked & (cpuif_addr == 12'h54);
         decoded_reg_strb.INIT_TIMING0 = cpuif_req_masked & (cpuif_addr == 12'h58);
         decoded_reg_strb.INIT_TIMING1 = cpuif_req_masked & (cpuif_addr == 12'h5c);
@@ -186,6 +185,7 @@ module gabbro_csr (
         decoded_reg_strb.SCHED_WR_WM = cpuif_req_masked & (cpuif_addr == 12'h6c);
         decoded_reg_strb.PAGE_POLICY_CFG = cpuif_req_masked & (cpuif_addr == 12'h70);
         decoded_reg_strb.PAGE_TIMEOUT_CFG = cpuif_req_masked & (cpuif_addr == 12'h74);
+        decoded_reg_strb.TIMINGS_RP_AP = cpuif_req_masked & (cpuif_addr == 12'h78);
         decoded_reg_strb.INIT_TIMING2 = cpuif_req_masked & (cpuif_addr == 12'hc0);
         decoded_reg_strb.ZQ_CFG = cpuif_req_masked & (cpuif_addr == 12'hc4);
         decoded_reg_strb.ZQ_INTERVAL = cpuif_req_masked & (cpuif_addr == 12'hc8);
@@ -194,17 +194,17 @@ module gabbro_csr (
         decoded_reg_strb.WRLVL_TIMING0 = cpuif_req_masked & (cpuif_addr == 12'hd4);
         decoded_reg_strb.WRLVL_TIMING1 = cpuif_req_masked & (cpuif_addr == 12'hd8);
         decoded_reg_strb.WRLVL_TIMING2 = cpuif_req_masked & (cpuif_addr == 12'hdc);
-        decoded_reg_strb.WRLVL_STATUS0 = cpuif_req_masked & (cpuif_addr == 12'he0);
-        decoded_reg_strb.WRLVL_STATUS1 = cpuif_req_masked & (cpuif_addr == 12'he4);
-        decoded_reg_strb.ZQ_OBS_INTERVAL = cpuif_req_masked & (cpuif_addr == 12'he8);
+        decoded_reg_strb.WRLVL_STATUS0 = cpuif_req_masked & (cpuif_addr == 12'hf4);
+        decoded_reg_strb.WRLVL_STATUS1 = cpuif_req_masked & (cpuif_addr == 12'hf8);
+        decoded_reg_strb.ZQ_OBS_INTERVAL = cpuif_req_masked & (cpuif_addr == 12'hfc);
         decoded_reg_strb.REF_CTRL = cpuif_req_masked & (cpuif_addr == 12'h140);
         decoded_reg_strb.REF_STATS_REF = cpuif_req_masked & (cpuif_addr == 12'h15c);
-        decoded_reg_strb.REF_STATS_POSTPONE = cpuif_req_masked & (cpuif_addr == 12'h184);
-        decoded_reg_strb.REF_STATS_PULLIN = cpuif_req_masked & (cpuif_addr == 12'h188);
         decoded_reg_strb.STORE_STATS_MERGE = cpuif_req_masked & (cpuif_addr == 12'h18c);
         decoded_reg_strb.STORE_STATS_RD_MERGE = cpuif_req_masked & (cpuif_addr == 12'h190);
         decoded_reg_strb.SCHED_DIR_RP = cpuif_req_masked & (cpuif_addr == 12'h194);
         decoded_reg_strb.REF_STATUS = cpuif_req_masked & (cpuif_addr == 12'h198);
+        decoded_reg_strb.REF_STATS_POSTPONE = cpuif_req_masked & (cpuif_addr == 12'h1d8);
+        decoded_reg_strb.REF_STATS_PULLIN = cpuif_req_masked & (cpuif_addr == 12'h1dc);
         decoded_reg_strb.MON_CTRL = cpuif_req_masked & (cpuif_addr == 12'h200);
         decoded_reg_strb.MON_LATENCY_THRESH = cpuif_req_masked & (cpuif_addr == 12'h204);
         decoded_reg_strb.MON_ROUTE = cpuif_req_masked & (cpuif_addr == 12'h208);
@@ -372,16 +372,6 @@ module gabbro_csr (
             struct {
                 logic [7:0] next;
                 logic load_next;
-            } tRP_AP_RD;
-            struct {
-                logic [7:0] next;
-                logic load_next;
-            } tRP_AP_WR;
-        } TIMINGS_RP_AP;
-        struct {
-            struct {
-                logic [7:0] next;
-                logic load_next;
             } tRTP;
             struct {
                 logic [7:0] next;
@@ -406,11 +396,11 @@ module gabbro_csr (
         } INIT_TIMING1;
         struct {
             struct {
-                logic [1:0] next;
+                logic [2:0] next;
                 logic load_next;
             } rd_phase;
             struct {
-                logic [1:0] next;
+                logic [2:0] next;
                 logic load_next;
             } wr_phase;
             struct {
@@ -418,7 +408,7 @@ module gabbro_csr (
                 logic load_next;
             } bl;
             struct {
-                logic [1:0] next;
+                logic [2:0] next;
                 logic load_next;
             } row_phase;
         } DFI_PHASE;
@@ -474,6 +464,14 @@ module gabbro_csr (
                 logic load_next;
             } dual_issue;
             struct {
+                logic next;
+                logic load_next;
+            } fast_rd_release;
+            struct {
+                logic next;
+                logic load_next;
+            } fast_rearm_span;
+            struct {
                 logic [7:0] next;
                 logic load_next;
             } age_thresh;
@@ -504,6 +502,16 @@ module gabbro_csr (
                 logic load_next;
             } tr_init;
         } PAGE_TIMEOUT_CFG;
+        struct {
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } tRP_AP_RD;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } tRP_AP_WR;
+        } TIMINGS_RP_AP;
         struct {
             struct {
                 logic [15:0] next;
@@ -817,14 +825,6 @@ module gabbro_csr (
         struct {
             struct {
                 logic [7:0] value;
-            } tRP_AP_RD;
-            struct {
-                logic [7:0] value;
-            } tRP_AP_WR;
-        } TIMINGS_RP_AP;
-        struct {
-            struct {
-                logic [7:0] value;
             } tRTP;
             struct {
                 logic [7:0] value;
@@ -845,16 +845,16 @@ module gabbro_csr (
         } INIT_TIMING1;
         struct {
             struct {
-                logic [1:0] value;
+                logic [2:0] value;
             } rd_phase;
             struct {
-                logic [1:0] value;
+                logic [2:0] value;
             } wr_phase;
             struct {
                 logic [3:0] value;
             } bl;
             struct {
-                logic [1:0] value;
+                logic [2:0] value;
             } row_phase;
         } DFI_PHASE;
         struct {
@@ -897,6 +897,12 @@ module gabbro_csr (
                 logic value;
             } dual_issue;
             struct {
+                logic value;
+            } fast_rd_release;
+            struct {
+                logic value;
+            } fast_rearm_span;
+            struct {
                 logic [7:0] value;
             } age_thresh;
             struct {
@@ -921,6 +927,14 @@ module gabbro_csr (
                 logic [7:0] value;
             } tr_init;
         } PAGE_TIMEOUT_CFG;
+        struct {
+            struct {
+                logic [7:0] value;
+            } tRP_AP_RD;
+            struct {
+                logic [7:0] value;
+            } tRP_AP_WR;
+        } TIMINGS_RP_AP;
         struct {
             struct {
                 logic [15:0] value;
@@ -1565,52 +1579,6 @@ module gabbro_csr (
         end
     end
     assign hwif_out.ADDR_MAP.hash_seed.value = field_storage.ADDR_MAP.hash_seed.value;
-    // Field: gabbro_csr.TIMINGS_RP_AP.tRP_AP_RD
-    always_comb begin
-        automatic logic [7:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.TIMINGS_RP_AP.tRP_AP_RD.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_RD.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
-            load_next_c = '1;
-        end
-        field_combo.TIMINGS_RP_AP.tRP_AP_RD.next = next_c;
-        field_combo.TIMINGS_RP_AP.tRP_AP_RD.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= 8'h3;
-        end else begin
-            if(field_combo.TIMINGS_RP_AP.tRP_AP_RD.load_next) begin
-                field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= field_combo.TIMINGS_RP_AP.tRP_AP_RD.next;
-            end
-        end
-    end
-    assign hwif_out.TIMINGS_RP_AP.tRP_AP_RD.value = field_storage.TIMINGS_RP_AP.tRP_AP_RD.value;
-    // Field: gabbro_csr.TIMINGS_RP_AP.tRP_AP_WR
-    always_comb begin
-        automatic logic [7:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.TIMINGS_RP_AP.tRP_AP_WR.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_WR.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
-            load_next_c = '1;
-        end
-        field_combo.TIMINGS_RP_AP.tRP_AP_WR.next = next_c;
-        field_combo.TIMINGS_RP_AP.tRP_AP_WR.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= 8'h3;
-        end else begin
-            if(field_combo.TIMINGS_RP_AP.tRP_AP_WR.load_next) begin
-                field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= field_combo.TIMINGS_RP_AP.tRP_AP_WR.next;
-            end
-        end
-    end
-    assign hwif_out.TIMINGS_RP_AP.tRP_AP_WR.value = field_storage.TIMINGS_RP_AP.tRP_AP_WR.value;
     // Field: gabbro_csr.TIMINGS_RTP_RTW.tRTP
     always_comb begin
         automatic logic [7:0] next_c;
@@ -1728,12 +1696,12 @@ module gabbro_csr (
     assign hwif_out.INIT_TIMING1.t_mrd_wait.value = field_storage.INIT_TIMING1.t_mrd_wait.value;
     // Field: gabbro_csr.DFI_PHASE.rd_phase
     always_comb begin
-        automatic logic [1:0] next_c;
+        automatic logic [2:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.DFI_PHASE.rd_phase.value;
         load_next_c = '0;
         if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.rd_phase.value & ~decoded_wr_biten[1:0]) | (decoded_wr_data[1:0] & decoded_wr_biten[1:0]);
+            next_c = (field_storage.DFI_PHASE.rd_phase.value & ~decoded_wr_biten[2:0]) | (decoded_wr_data[2:0] & decoded_wr_biten[2:0]);
             load_next_c = '1;
         end
         field_combo.DFI_PHASE.rd_phase.next = next_c;
@@ -1741,7 +1709,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.DFI_PHASE.rd_phase.value <= 2'h0;
+            field_storage.DFI_PHASE.rd_phase.value <= 3'h0;
         end else begin
             if(field_combo.DFI_PHASE.rd_phase.load_next) begin
                 field_storage.DFI_PHASE.rd_phase.value <= field_combo.DFI_PHASE.rd_phase.next;
@@ -1751,12 +1719,12 @@ module gabbro_csr (
     assign hwif_out.DFI_PHASE.rd_phase.value = field_storage.DFI_PHASE.rd_phase.value;
     // Field: gabbro_csr.DFI_PHASE.wr_phase
     always_comb begin
-        automatic logic [1:0] next_c;
+        automatic logic [2:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.DFI_PHASE.wr_phase.value;
         load_next_c = '0;
         if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.wr_phase.value & ~decoded_wr_biten[5:4]) | (decoded_wr_data[5:4] & decoded_wr_biten[5:4]);
+            next_c = (field_storage.DFI_PHASE.wr_phase.value & ~decoded_wr_biten[6:4]) | (decoded_wr_data[6:4] & decoded_wr_biten[6:4]);
             load_next_c = '1;
         end
         field_combo.DFI_PHASE.wr_phase.next = next_c;
@@ -1764,7 +1732,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.DFI_PHASE.wr_phase.value <= 2'h0;
+            field_storage.DFI_PHASE.wr_phase.value <= 3'h0;
         end else begin
             if(field_combo.DFI_PHASE.wr_phase.load_next) begin
                 field_storage.DFI_PHASE.wr_phase.value <= field_combo.DFI_PHASE.wr_phase.next;
@@ -1797,12 +1765,12 @@ module gabbro_csr (
     assign hwif_out.DFI_PHASE.bl.value = field_storage.DFI_PHASE.bl.value;
     // Field: gabbro_csr.DFI_PHASE.row_phase
     always_comb begin
-        automatic logic [1:0] next_c;
+        automatic logic [2:0] next_c;
         automatic logic load_next_c;
         next_c = field_storage.DFI_PHASE.row_phase.value;
         load_next_c = '0;
         if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.row_phase.value & ~decoded_wr_biten[14:13]) | (decoded_wr_data[14:13] & decoded_wr_biten[14:13]);
+            next_c = (field_storage.DFI_PHASE.row_phase.value & ~decoded_wr_biten[15:13]) | (decoded_wr_data[15:13] & decoded_wr_biten[15:13]);
             load_next_c = '1;
         end
         field_combo.DFI_PHASE.row_phase.next = next_c;
@@ -1810,7 +1778,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.DFI_PHASE.row_phase.value <= 2'h0;
+            field_storage.DFI_PHASE.row_phase.value <= 3'h0;
         end else begin
             if(field_combo.DFI_PHASE.row_phase.load_next) begin
                 field_storage.DFI_PHASE.row_phase.value <= field_combo.DFI_PHASE.row_phase.next;
@@ -2086,7 +2054,7 @@ module gabbro_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_POLICY.dual_issue.value <= 1'h0;
+            field_storage.SCHED_POLICY.dual_issue.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_POLICY.dual_issue.load_next) begin
                 field_storage.SCHED_POLICY.dual_issue.value <= field_combo.SCHED_POLICY.dual_issue.next;
@@ -2094,6 +2062,52 @@ module gabbro_csr (
         end
     end
     assign hwif_out.SCHED_POLICY.dual_issue.value = field_storage.SCHED_POLICY.dual_issue.value;
+    // Field: gabbro_csr.SCHED_POLICY.fast_rd_release
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_POLICY.fast_rd_release.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_POLICY && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_POLICY.fast_rd_release.value & ~decoded_wr_biten[13:13]) | (decoded_wr_data[13:13] & decoded_wr_biten[13:13]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_POLICY.fast_rd_release.next = next_c;
+        field_combo.SCHED_POLICY.fast_rd_release.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_POLICY.fast_rd_release.value <= 1'h1;
+        end else begin
+            if(field_combo.SCHED_POLICY.fast_rd_release.load_next) begin
+                field_storage.SCHED_POLICY.fast_rd_release.value <= field_combo.SCHED_POLICY.fast_rd_release.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_POLICY.fast_rd_release.value = field_storage.SCHED_POLICY.fast_rd_release.value;
+    // Field: gabbro_csr.SCHED_POLICY.fast_rearm_span
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_POLICY.fast_rearm_span.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_POLICY && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_POLICY.fast_rearm_span.value & ~decoded_wr_biten[14:14]) | (decoded_wr_data[14:14] & decoded_wr_biten[14:14]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_POLICY.fast_rearm_span.next = next_c;
+        field_combo.SCHED_POLICY.fast_rearm_span.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_POLICY.fast_rearm_span.value <= 1'h1;
+        end else begin
+            if(field_combo.SCHED_POLICY.fast_rearm_span.load_next) begin
+                field_storage.SCHED_POLICY.fast_rearm_span.value <= field_combo.SCHED_POLICY.fast_rearm_span.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_POLICY.fast_rearm_span.value = field_storage.SCHED_POLICY.fast_rearm_span.value;
     // Field: gabbro_csr.SCHED_POLICY.age_thresh
     always_comb begin
         automatic logic [7:0] next_c;
@@ -2186,6 +2200,7 @@ module gabbro_csr (
         end
     end
     assign hwif_out.SCHED_WR_WM.wr_low_wm.value = field_storage.SCHED_WR_WM.wr_low_wm.value;
+    assign hwif_out.SCHED_WR_WM.wr_batch_max.value = 8'hff;
     // Field: gabbro_csr.PAGE_POLICY_CFG.policy_mode
     always_comb begin
         automatic logic [2:0] next_c;
@@ -2232,6 +2247,52 @@ module gabbro_csr (
         end
     end
     assign hwif_out.PAGE_TIMEOUT_CFG.tr_init.value = field_storage.PAGE_TIMEOUT_CFG.tr_init.value;
+    // Field: gabbro_csr.TIMINGS_RP_AP.tRP_AP_RD
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.TIMINGS_RP_AP.tRP_AP_RD.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_RD.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
+            load_next_c = '1;
+        end
+        field_combo.TIMINGS_RP_AP.tRP_AP_RD.next = next_c;
+        field_combo.TIMINGS_RP_AP.tRP_AP_RD.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= 8'h3;
+        end else begin
+            if(field_combo.TIMINGS_RP_AP.tRP_AP_RD.load_next) begin
+                field_storage.TIMINGS_RP_AP.tRP_AP_RD.value <= field_combo.TIMINGS_RP_AP.tRP_AP_RD.next;
+            end
+        end
+    end
+    assign hwif_out.TIMINGS_RP_AP.tRP_AP_RD.value = field_storage.TIMINGS_RP_AP.tRP_AP_RD.value;
+    // Field: gabbro_csr.TIMINGS_RP_AP.tRP_AP_WR
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.TIMINGS_RP_AP.tRP_AP_WR.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_WR.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
+            load_next_c = '1;
+        end
+        field_combo.TIMINGS_RP_AP.tRP_AP_WR.next = next_c;
+        field_combo.TIMINGS_RP_AP.tRP_AP_WR.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= 8'h3;
+        end else begin
+            if(field_combo.TIMINGS_RP_AP.tRP_AP_WR.load_next) begin
+                field_storage.TIMINGS_RP_AP.tRP_AP_WR.value <= field_combo.TIMINGS_RP_AP.tRP_AP_WR.next;
+            end
+        end
+    end
+    assign hwif_out.TIMINGS_RP_AP.tRP_AP_WR.value = field_storage.TIMINGS_RP_AP.tRP_AP_WR.value;
     // Field: gabbro_csr.INIT_TIMING2.t_xpr_wait
     always_comb begin
         automatic logic [15:0] next_c;
@@ -3351,53 +3412,54 @@ module gabbro_csr (
     assign readback_array[11][15:9] = (decoded_reg_strb.ADDR_MAP && !decoded_req_is_wr) ? 7'h0 : '0;
     assign readback_array[11][23:16] = (decoded_reg_strb.ADDR_MAP && !decoded_req_is_wr) ? field_storage.ADDR_MAP.hash_seed.value : '0;
     assign readback_array[11][31:24] = (decoded_reg_strb.ADDR_MAP && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[12][7:0] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_RD.value : '0;
-    assign readback_array[12][15:8] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_WR.value : '0;
-    assign readback_array[12][31:16] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[13][7:0] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? field_storage.TIMINGS_RTP_RTW.tRTP.value : '0;
-    assign readback_array[13][15:8] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? field_storage.TIMINGS_RTP_RTW.tRTW.value : '0;
-    assign readback_array[13][31:16] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[14][15:0] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_init_wait.value : '0;
-    assign readback_array[14][31:16] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_dll_wait.value : '0;
-    assign readback_array[15][7:0] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_mrd_wait.value : '0;
-    assign readback_array[15][31:8] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? 24'h0 : '0;
-    assign readback_array[16][1:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
-    assign readback_array[16][3:2] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 2'h0 : '0;
-    assign readback_array[16][5:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
-    assign readback_array[16][6:6] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[16][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 2'h2 : '0;
-    assign readback_array[16][12:9] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.bl.value : '0;
-    assign readback_array[16][14:13] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.row_phase.value : '0;
-    assign readback_array[16][31:15] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 17'h0 : '0;
-    assign readback_array[17][7:0] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_phy_wrlat.value : '0;
-    assign readback_array[17][15:8] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_rddata_en.value : '0;
-    assign readback_array[17][16:16] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[17][19:17] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
-    assign readback_array[17][23:20] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.refresh_burst.value : '0;
-    assign readback_array[17][25:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_phy_wrdata.value : '0;
-    assign readback_array[17][27:26] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 2'h0 : '0;
-    assign readback_array[17][28:28] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.odt_static.value : '0;
-    assign readback_array[17][31:29] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
-    assign readback_array[18][1:0] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.order_mode.value : '0;
-    assign readback_array[18][3:2] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.prio_sub.value : '0;
-    assign readback_array[18][5:4] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.row_sel.value : '0;
-    assign readback_array[18][7:6] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.col_sel.value : '0;
-    assign readback_array[18][9:8] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.access_pref.value : '0;
-    assign readback_array[18][10:10] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[18][11:11] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.qos_en.value : '0;
-    assign readback_array[18][12:12] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dual_issue.value : '0;
-    assign readback_array[18][15:13] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 3'h0 : '0;
-    assign readback_array[18][23:16] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.age_thresh.value : '0;
-    assign readback_array[18][24:24] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dir_mode.value : '0;
-    assign readback_array[18][31:25] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 7'h0 : '0;
-    assign readback_array[19][7:0] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_high_wm.value : '0;
-    assign readback_array[19][15:8] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_low_wm.value : '0;
-    assign readback_array[19][23:16] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? 8'hff : '0;
-    assign readback_array[19][31:24] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[20][2:0] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? field_storage.PAGE_POLICY_CFG.policy_mode.value : '0;
-    assign readback_array[20][31:3] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 29'h0 : '0;
-    assign readback_array[21][7:0] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? field_storage.PAGE_TIMEOUT_CFG.tr_init.value : '0;
-    assign readback_array[21][31:8] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 24'h0 : '0;
+    assign readback_array[12][7:0] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? field_storage.TIMINGS_RTP_RTW.tRTP.value : '0;
+    assign readback_array[12][15:8] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? field_storage.TIMINGS_RTP_RTW.tRTW.value : '0;
+    assign readback_array[12][31:16] = (decoded_reg_strb.TIMINGS_RTP_RTW && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[13][15:0] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_init_wait.value : '0;
+    assign readback_array[13][31:16] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_dll_wait.value : '0;
+    assign readback_array[14][7:0] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_mrd_wait.value : '0;
+    assign readback_array[14][31:8] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? 24'h0 : '0;
+    assign readback_array[15][2:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
+    assign readback_array[15][3:3] = '0;
+    assign readback_array[15][6:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
+    assign readback_array[15][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? hwif_in.DFI_PHASE.gear_ratio.next : '0;
+    assign readback_array[15][12:9] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.bl.value : '0;
+    assign readback_array[15][15:13] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.row_phase.value : '0;
+    assign readback_array[15][31:16] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[16][7:0] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_phy_wrlat.value : '0;
+    assign readback_array[16][15:8] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_rddata_en.value : '0;
+    assign readback_array[16][16:16] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 1'h0 : '0;
+    assign readback_array[16][19:17] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
+    assign readback_array[16][23:20] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.refresh_burst.value : '0;
+    assign readback_array[16][25:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.t_phy_wrdata.value : '0;
+    assign readback_array[16][27:26] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[16][28:28] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.odt_static.value : '0;
+    assign readback_array[16][31:29] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
+    assign readback_array[17][1:0] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.order_mode.value : '0;
+    assign readback_array[17][3:2] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.prio_sub.value : '0;
+    assign readback_array[17][5:4] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.row_sel.value : '0;
+    assign readback_array[17][7:6] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.col_sel.value : '0;
+    assign readback_array[17][9:8] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.access_pref.value : '0;
+    assign readback_array[17][10:10] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 1'h0 : '0;
+    assign readback_array[17][11:11] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.qos_en.value : '0;
+    assign readback_array[17][12:12] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dual_issue.value : '0;
+    assign readback_array[17][13:13] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.fast_rd_release.value : '0;
+    assign readback_array[17][14:14] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.fast_rearm_span.value : '0;
+    assign readback_array[17][15:15] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 1'h0 : '0;
+    assign readback_array[17][23:16] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.age_thresh.value : '0;
+    assign readback_array[17][24:24] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dir_mode.value : '0;
+    assign readback_array[17][31:25] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 7'h0 : '0;
+    assign readback_array[18][7:0] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_high_wm.value : '0;
+    assign readback_array[18][15:8] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_low_wm.value : '0;
+    assign readback_array[18][23:16] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? 8'hff : '0;
+    assign readback_array[18][31:24] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[19][2:0] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? field_storage.PAGE_POLICY_CFG.policy_mode.value : '0;
+    assign readback_array[19][31:3] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 29'h0 : '0;
+    assign readback_array[20][7:0] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? field_storage.PAGE_TIMEOUT_CFG.tr_init.value : '0;
+    assign readback_array[20][31:8] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 24'h0 : '0;
+    assign readback_array[21][7:0] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_RD.value : '0;
+    assign readback_array[21][15:8] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_WR.value : '0;
+    assign readback_array[21][31:16] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? 16'h0 : '0;
     assign readback_array[22][15:0] = (decoded_reg_strb.INIT_TIMING2 && !decoded_req_is_wr) ? field_storage.INIT_TIMING2.t_xpr_wait.value : '0;
     assign readback_array[22][31:16] = (decoded_reg_strb.INIT_TIMING2 && !decoded_req_is_wr) ? field_storage.INIT_TIMING2.t_zqinit_wait.value : '0;
     assign readback_array[23][0:0] = (decoded_reg_strb.ZQ_CFG && !decoded_req_is_wr) ? field_storage.ZQ_CFG.zq_enable.value : '0;
@@ -3441,23 +3503,20 @@ module gabbro_csr (
     assign readback_array[33][16:15] = (decoded_reg_strb.REF_CTRL && !decoded_req_is_wr) ? field_storage.REF_CTRL.trefi_derate.value : '0;
     assign readback_array[33][24:17] = (decoded_reg_strb.REF_CTRL && !decoded_req_is_wr) ? field_storage.REF_CTRL.pullin_idle_streak.value : '0;
     assign readback_array[33][31:25] = (decoded_reg_strb.REF_CTRL && !decoded_req_is_wr) ? field_storage.REF_CTRL.postpone_demand_streak.value : '0;
-    assign readback_array[34][15:0] = (decoded_reg_strb.REF_STATS_REF && !decoded_req_is_wr) ? hwif_in.REF_STATS_REF.VAL.next : '0;
-    assign readback_array[34][31:16] = (decoded_reg_strb.REF_STATS_REF && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[35][15:0] = (decoded_reg_strb.REF_STATS_POSTPONE && !decoded_req_is_wr) ? hwif_in.REF_STATS_POSTPONE.VAL.next : '0;
-    assign readback_array[35][31:16] = (decoded_reg_strb.REF_STATS_POSTPONE && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[36][15:0] = (decoded_reg_strb.REF_STATS_PULLIN && !decoded_req_is_wr) ? hwif_in.REF_STATS_PULLIN.VAL.next : '0;
-    assign readback_array[36][31:16] = (decoded_reg_strb.REF_STATS_PULLIN && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[37][31:0] = (decoded_reg_strb.STORE_STATS_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_MERGE.VAL.next : '0;
-    assign readback_array[38][31:0] = (decoded_reg_strb.STORE_STATS_RD_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_RD_MERGE.VAL.next : '0;
-    assign readback_array[39][11:0] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_starve.value : '0;
-    assign readback_array[39][15:12] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[39][23:16] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_burst.value : '0;
-    assign readback_array[39][31:24] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[40][3:0] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.ref_pending.next : '0;
-    assign readback_array[40][7:4] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.drain_remaining.next : '0;
-    assign readback_array[40][11:8] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.pullin_credit.next : '0;
-    assign readback_array[40][15:12] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[40][31:16] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.refi_cnt.next : '0;
+    assign readback_array[34][31:0] = (decoded_reg_strb.REF_STATS_REF && !decoded_req_is_wr) ? hwif_in.REF_STATS_REF.VAL.next : '0;
+    assign readback_array[35][31:0] = (decoded_reg_strb.STORE_STATS_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_MERGE.VAL.next : '0;
+    assign readback_array[36][31:0] = (decoded_reg_strb.STORE_STATS_RD_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_RD_MERGE.VAL.next : '0;
+    assign readback_array[37][11:0] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_starve.value : '0;
+    assign readback_array[37][15:12] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[37][23:16] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_burst.value : '0;
+    assign readback_array[37][31:24] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[38][3:0] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.ref_pending.next : '0;
+    assign readback_array[38][7:4] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.drain_remaining.next : '0;
+    assign readback_array[38][11:8] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.pullin_credit.next : '0;
+    assign readback_array[38][15:12] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[38][31:16] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.refi_cnt.next : '0;
+    assign readback_array[39][31:0] = (decoded_reg_strb.REF_STATS_POSTPONE && !decoded_req_is_wr) ? hwif_in.REF_STATS_POSTPONE.VAL.next : '0;
+    assign readback_array[40][31:0] = (decoded_reg_strb.REF_STATS_PULLIN && !decoded_req_is_wr) ? hwif_in.REF_STATS_PULLIN.VAL.next : '0;
     assign readback_array[41][0:0] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.RD_EN.value : '0;
     assign readback_array[41][1:1] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.WR_EN.value : '0;
     assign readback_array[41][2:2] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.CORE_EN.value : '0;

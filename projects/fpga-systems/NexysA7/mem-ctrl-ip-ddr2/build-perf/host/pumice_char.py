@@ -506,14 +506,17 @@ class ControllerConfig:
     # since 2026-12-09); TEST_FAST_REARM=0 forces the idle-run rule, =1 the span rule.
     fast_rearm:    Optional[bool] = (None if os.environ.get("TEST_FAST_REARM") in (None, "")
                                      else os.environ.get("TEST_FAST_REARM") != "0")
-    # SCHED_POLICY.dir_mode (granite, memory-controllers MC-024): False = the
-    # symmetric direction register (the reset, the Micro Architect's "power up is the
-    # most generic setting"), True = read priority with SCHED_DIR_RP's
-    # wr_starve / wr_burst (None = the reset 512 / 128). Written on every
-    # config so a matrix is not order-dependent; a pumice map has no field
-    # and takes False as a no-op. TEST_READ_PRIORITY=1 turns it on for every
-    # config of a run (an A/B), as TEST_DUAL_ISSUE does the lane.
-    read_priority: bool = os.environ.get("TEST_READ_PRIORITY", "0") == "1"
+    # SCHED_POLICY.dir_mode (memory-controllers MC-024; in every controller's
+    # map since MC-063): None = the controller's RDL reset (the symmetric
+    # direction register on granite / gabbro, the Micro Architect's "power up
+    # is the most generic setting"; read priority on pumice / scoria, as their
+    # builds ran it before the field existed), False = the symmetric register,
+    # True = read priority with SCHED_DIR_RP's wr_starve / wr_burst (None =
+    # the reset 512 / 128). Written on every config so a matrix is not
+    # order-dependent. TEST_READ_PRIORITY=1 / =0 forces it on / off for every
+    # config of a run (an A/B), as TEST_DUAL_ISSUE does the lane; unset = None.
+    read_priority: Optional[bool] = (None if os.environ.get("TEST_READ_PRIORITY") in (None, "")
+                                     else os.environ.get("TEST_READ_PRIORITY") == "1")
     # TEST_WR_STARVE / TEST_WR_BURST override SCHED_DIR_RP for every config of
     # a run (an A/B, memory-controllers ISSUE-025); unset = the 512 / 128 written below.
     # TEST_DIR_STARVE overrides SCHED_DIR_STARVE.starve (DIR_ADAPT's bound) for

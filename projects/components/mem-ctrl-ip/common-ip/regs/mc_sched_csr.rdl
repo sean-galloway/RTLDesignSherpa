@@ -1,0 +1,429 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 sean galloway
+//
+// mem-ctrl-ip: the scheduler register block (memory-controllers MC-063 Part 2)
+//
+// One definition of the scheduler registers for every controller. This file
+// holds register TYPES only; a controller's map includes it
+//
+//     `include "../../../common-ip/regs/mc_sched_csr.rdl"
+//
+// and instances each register it builds at the offset in the table below.
+// The rules (Micro Architect, 2026-12-28):
+//
+//   - A register is in a controller's map only when the controller builds
+//     what it controls. When it is there, its name, offset and fields are
+//     the same in every controller.
+//   - A register a controller does not build leaves a HOLE: its offset stays
+//     empty in that map and nothing else may be placed there, so an offset
+//     means the same register in every controller.
+//   - Every reset is a parameter of the type. A map sets it to the
+//     controller's setting in <rock>_sched_cfg.svh (CFG_*), or to the
+//     controller's own value where no setting exists. The type's default is
+//     the research reference (pumice on DDR2).
+//
+//   register          offset  pumice  scoria  granite  gabbro
+//   SCHED_POLICY      0x068   yes     yes     yes      yes
+//   SCHED_WR_WM       0x06C   yes     yes     yes      yes
+//   PAGE_POLICY_CFG   0x070   yes     yes     yes      yes
+//   PAGE_TIMEOUT_CFG  0x074   yes     yes     yes      yes
+//   TIMINGS_RP_AP     0x078   yes     yes     yes      yes
+//   SCHED_DIR_RP      0x194   yes     yes     yes      yes
+//   SCHED_KNOBS       0x1A0   yes     yes     hole     hole
+//   SCHED_FR_DIR      0x1A4   yes     yes     hole     hole
+//   (0x1A8 is empty in every map: scoria's SCHED_BANK_DIR became SCHED_DIR_RP)
+//   SCHED_FAIR_CFG    0x1AC   yes     yes     hole     hole
+//   SCHED_DIR_ADAPT   0x1D0   yes     yes     hole     hole
+//   SCHED_DIR_STARVE  0x1D4   yes     yes     hole     hole
+//
+// common-ip dv test_mc_sched_cfg_alignment holds the resets against the
+// settings files, and the offsets and field layouts across the maps.
+//
+// Regenerate every map that includes this file after any change here (delete
+// the map's regs/generated directory first):
+//     python3 bin/peakrdl_generate.py <rock>_csr.rdl -o <rock>/regs/generated --no-html
+
+//=============================================================================
+// SCHED_POLICY @ 0x068
+//=============================================================================
+reg mc_sched_policy_r #(
+    longint unsigned ORDER_MODE_RST      = 0,
+    longint unsigned PRIO_SUB_RST        = 0,
+    longint unsigned ROW_SEL_RST         = 0,
+    longint unsigned COL_SEL_RST         = 0,
+    longint unsigned ACCESS_PREF_RST     = 0,
+    longint unsigned QOS_EN_RST          = 0,
+    longint unsigned DUAL_ISSUE_RST      = 1,   // CFG_DUAL_ISSUE
+    longint unsigned FAST_RD_RELEASE_RST = 1,   // CFG_FAST_RD_RELEASE
+    longint unsigned FAST_REARM_SPAN_RST = 1,   // CFG_FAST_REARM_SPAN
+    longint unsigned AGE_THRESH_RST      = 0,   // 0 research, 4 perf-efficient
+    longint unsigned DIR_MODE_RST        = 1    // CFG_RD_PRIO_EN
+) {
+    name = "Scheduler Policy";
+    desc = "The scheduler's run-time policy bits. order_mode, prio_sub,
+            row_sel, col_sel, access_pref and qos_en are the per-entry
+            (FR-FCFS) core's pick modes: 0 = build default, and they are
+            inert on a BANK_PICK build (every controller's pick core since
+            MC-043 / MC-060). dual_issue, fast_rd_release, fast_rearm_span
+            and dir_mode are live on every controller; age_thresh is read by
+            the store that has an age (the per-bank FIFO store's pool age on
+            the perf-efficient class).";
+
+    field {
+        sw = rw; hw = r;
+        desc = "0=build default, 1=in_order, 2=fr_fcfs, 3=age_threshold";
+    } order_mode[1:0] = ORDER_MODE_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Priority sub-policy: 0=default, 1=none, 2=load_over_store, 3=age_boost";
+    } prio_sub[3:2] = PRIO_SUB_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Row-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending";
+    } row_sel[5:4] = ROW_SEL_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Column-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending";
+    } col_sel[7:6] = COL_SEL_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Address-arbiter class preference. 0=default: BANK PREPARATION -- the classes alternate as mc_cmd_arb_bank's do (after a column a ready row command takes the slot: an ACT to an idle bank, the demand PRE of a drained one; after a row command, columns; with one class pending the other falls through), so the next bank's ACT rides inside the current column run and tRCD is hidden (pumice TASK-045, 2026-10-23). 1=column_first: every row command behind the column stream (identical to 0 at tCCD >= 2, where the ACT already lands in the column's dead time). 2=row_first, 3=precharge_first: fixed class orders (TASK-002). Per-entry core only; BANK_PICK ignores the field.";
+    } access_pref[9:8] = ACCESS_PREF_RST;
+
+    field { sw = r; hw = na; desc = "Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode)"; } RSVD_10[10:10] = 1'b0;
+
+    field {
+        sw = rw; hw = r;
+        desc = "1 = factor AxQOS into the pick (highest ready first, age tie-break). Per-entry core only.";
+    } qos_en[11:11] = QOS_EN_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Dual issue, the row lane (pumice TASK-047, memory-controllers MC-014): a ready demand ACT or PRE rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank a column candidate holds still does). Takes effect only on a DUAL_ISSUE build, with row_phase different from rd_phase and wr_phase and one column command per DFI word (and not on LPDDR2, whose command fills the CA word). Reset = CFG_DUAL_ISSUE: on where the lane is built (the recommended setting; CSR reset ruling 2026-12-17, extended to the DDR3 controllers by MC-063). With DFI_PHASE at its reset, where row_phase equals the column phases, the lane stays inert until the host moves the column phases off row_phase. Static: change only while the controller is idle.";
+    } dual_issue[12:12] = DUAL_ISSUE_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Fast read release (mc_scheduler_plane FAST_RD_RELEASE): after the command line has been idle for CMD_DELAY plus the largest programmed timing, commands skip the CMD_DELAY write-data lead until the next WRITE, which takes the full delay again. 0 = the uniform delay. Reset = CFG_FAST_RD_RELEASE (on since 2026-11-07: pumice BUG-033, a lost release token in the scheduler plane, fixed e91fb524e; 6 cycles less read latency with the bit on). Takes effect only on a FAST_RD_RELEASE build; safe to change at any time (clearing only returns the stream to the uniform delay). A live register bit on the perf-efficient class since MC-063 (tied on before).";
+    } fast_rd_release[13:13] = FAST_RD_RELEASE_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule: after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Reset = CFG_FAST_REARM_SPAN (on since 2026-12-09, the Micro Architect). Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time. A register bit on scoria, granite and gabbro since MC-063 (tied to the setting before).";
+    } fast_rearm_span[14:14] = FAST_REARM_SPAN_RST;
+
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_15[15:15] = 1'b0;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Age threshold. Per-bank FIFO store (HAS_AGE builds, memory-controllers MC-058): the pool-age threshold. An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them. 0 = off: the class pick round-robins. Reset 4 on the perf-efficient class: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x; 16: 1.000x / 0.985x; 64: never fires). Per-entry core (research class, order_mode 3): age in MC cycles / 16 above which a reference is boosted; reset 0, inert on BANK_PICK.";
+    } age_thresh[23:16] = AGE_THRESH_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Direction register mode: the BANK_PICK read priority (memory-controllers MC-024). 0 = symmetric: both directions capped at SCHED_WR_WM.wr_batch_max, the bus turns when a direction drains or hits the cap. 1 = read priority: a read hold has no cap, a write hold is capped at SCHED_DIR_RP.wr_burst columns, and the bus also turns to the writes when a write head has waited SCHED_DIR_RP.wr_starve cycles with no write column. Reset = CFG_RD_PRIO_EN: 1 on the research class (read priority, as its build parameter and scoria's SCHED_KNOBS.bank_rd_prio were before MC-063), 0 on the perf-efficient class (the most generic setting, the Micro Architect's 2026-11-24 rule). Change it only while the controller is idle; on a controller with the knob latch (research class) it is taken at the next quiescent point, with SCHED_DIR_RP.";
+    } dir_mode[24:24] = DIR_MODE_RST;
+
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_25[31:25] = 7'h0;
+};
+
+//=============================================================================
+// SCHED_WR_WM @ 0x06C
+//=============================================================================
+reg mc_sched_wr_wm_r #(
+    longint unsigned WR_HIGH_WM_RST   = 2,
+    longint unsigned WR_LOW_WM_RST    = 1,
+    longint unsigned WR_BATCH_MAX_RST = 16,   // 16 research, 255 perf-efficient
+    accesstype       WR_BATCH_MAX_SW  = rw    // r on the perf-efficient class: the cap is a build constant there
+) {
+    name = "Scheduler Write Watermarks";
+    desc = "Write-batching drain hysteresis and the direction batch cap.
+
+            wr_high_wm / wr_low_wm are read only by the per-entry (FR-FCFS)
+            core: 0/0 disables the hysteresis, 2/1 is the reset. They are
+            INERT on a BANK_PICK build (mc_scheduler_plane ties both off for
+            it; found 2026-11-01, granite TASK-003), where the pick's
+            direction register does this job.
+
+            On the per-entry core the hysteresis amortises tWTR/tRTW over a
+            drain instead of paying it per direction switch: +11.9%..+30.5%
+            bus on the Nexys A7 at 1+1 across gaps 4..15, and never below
+            +0%. 2/1 over 8/4 because it wins at gaps 12 and 15, ties at 4,
+            and a shallower drain parks reads behind a shorter write run
+            (pumice TASK-007).
+
+            wr_batch_max is the direction batch cap of the symmetric
+            direction register (SCHED_POLICY.dir_mode 0). On the
+            perf-efficient class it is read-only at the build's
+            DIR_BATCH_MAX.";
+
+    field {
+        sw = rw; hw = r;
+        desc = "Start back-to-back write drain when the write buffer crosses this. Per-entry core only; inert on BANK_PICK.";
+    } wr_high_wm[7:0] = WR_HIGH_WM_RST;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Stop the drain when occupancy falls to this. Per-entry core only; inert on BANK_PICK.";
+    } wr_low_wm[15:8] = WR_LOW_WM_RST;
+
+    field {
+        sw = WR_BATCH_MAX_SW; hw = r;
+        desc = "Direction batch cap: consecutive column fires in one direction before the scheduler hands the bus to the other direction while it is waiting. 0 = unbounded, which starves reads under a continuous writer. Research class: read-write, reset 16 (tRTW amortises across the batch, so the benefit saturates: 20 cycles over 16 writes is 1.25 cycles each). Perf-efficient class: read-only at the build's DIR_BATCH_MAX, 255, the field maximum (measured best of 64/128/255 on concurrent read+write, 2026-10-30).";
+    } wr_batch_max[23:16] = WR_BATCH_MAX_RST;
+
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:24] = 8'h0;
+};
+
+//=============================================================================
+// PAGE_POLICY_CFG @ 0x070
+//=============================================================================
+reg mc_page_policy_cfg_r #(
+    longint unsigned POLICY_MODE_RST = 3      // 3 research (fixed_open), 4 perf-efficient (hybrid)
+) {
+    name = "Page Policy Config";
+    desc = "Page-policy mode select (mc_page_policy). 0 = build default.";
+
+    field {
+        sw = rw; hw = r;
+        desc = "0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=drain_timeout (the hybrid; live since 2026-10-30, mc_page_policy MODE_DRAIN_TIMEOUT). 5..7 retired (5 adapt_access 2026-09-27; 6/7 rbl_static / rbl_dyn 2026-09-26): a write of 5..7 falls through to the build default. Mode 3, fixed_open: no auto-precharge from the policy; a row idle for PAGE_TIMEOUT_CFG.tr_init cycles is precharged in the background, and with tr_init 0 the predictor-armed close-on-drain carries the row walk. Mode 4, hybrid: auto-precharge on the column when a different row is already queued behind it in its bank; on a drained queue only where the bank's close history allows it (rows short-lived and followed by a different row, no re-open of a closed row since); the idle timeout closes everything else. RESET: 3 on the research class with tr_init 0 (pumice TASK-013 / TASK-048); 4 on the perf-efficient class with tr_init 2 (granite TASK-003: on the board 2026-10-31 at 100 MHz, 60 cells shared with LiteDRAM, the hybrid is within 1 percent of the best granite mode on all 60).";
+    } policy_mode[2:0] = POLICY_MODE_RST;
+
+    field { sw = r; hw = na; desc = "Reserved (bits 13:3 were policy_scope, ctr_width, ctr_open_max and ctr_init of the adapt_time / adapt_access modes, retired 2026-09-27)"; } RSVD[31:3] = 29'h0;
+};
+
+//=============================================================================
+// PAGE_TIMEOUT_CFG @ 0x074
+//=============================================================================
+reg mc_page_timeout_cfg_r #(
+    longint unsigned TR_INIT_RST = 0          // 0 research, 2 perf-efficient
+) {
+    name = "Page Timeout Config";
+    desc = "The page policy's idle timeout (MC cycles). tr_init is the only
+            live field; the adapt_time clamps and step retired 2026-09-27.";
+
+    field {
+        sw = rw; hw = r;
+        desc = "TR init: idle MC cycles a row is held open before the background precharge fires, in policy_mode 3 (fixed_open) and for the rows mode 4 (hybrid) does not auto-precharge. 0 = no idle timer (it is not a build-default sentinel on this field). RESET 0 on the research class (pumice TASK-048, 2026-10-23; scoria since MC-063): under fixed_open the row walk is closed by the armed close-on-drain (an auto-precharge on the row's last visible column), which does what the timer did for one thread, and at two or more threads a 2-cycle timer closed banks whose generator merely had nothing in the window -- 539 vs 555 MB/s streaming writes at eight threads, never more than 8 MB/s better in any cell (perf proxy, board geometry). RESET 2 on the perf-efficient class, the measured optimum under the hybrid (board 2026-09-27 at 75 MHz: TR=1 and TR=2 identical, the cliff is between 2 and 3 on col_major).";
+    } tr_init[7:0] = TR_INIT_RST;
+
+    field { sw = r; hw = na; desc = "Reserved (was tr_min, tr_max and tr_step of adapt_time, retired 2026-09-27; bit positions held so tr_init does not move)"; } RSVD[31:8] = 24'h0;
+};
+
+//=============================================================================
+// TIMINGS_RP_AP @ 0x078
+//=============================================================================
+reg mc_timings_rp_ap_r #(
+    longint unsigned TRP_AP_RD_RST = 15,      // the controller's tRP reset
+    longint unsigned TRP_AP_WR_RST = 15
+) {
+    name = "Timings: auto-precharge tRP per column path";
+    desc = "The tRP the bank timer's auto-precharge self-close reloads, in
+            MC cycles, per column path (memory-controllers MC-020 decision
+            2). The self-close fires the cycle its later counter reaches
+            zero -- tRAS from the ACT, or the column's recovery (tRTP / tWR)
+            -- and the DRAM starts its internal precharge at the CK that
+            recovery ends, so the distance from the fire to the next ACT is
+            not the explicit PRE's tRP. The host derives each field as the
+            exact hop to an ACT on the row phase. Enforced as exactly N from
+            the fire. Reset = the controller's tRP reset, so an unprogrammed
+            register is the shared tRP. At 0x078 in every map since MC-063
+            (granite and gabbro had it at 0x050, INIT_TUNING's offset in the
+            research class).";
+
+    field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_RD[7:0]  = TRP_AP_RD_RST;
+    field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_WR[15:8] = TRP_AP_WR_RST;
+    field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+};
+
+//=============================================================================
+// SCHED_DIR_RP @ 0x194
+//=============================================================================
+reg mc_sched_dir_rp_r #(
+    longint unsigned WR_STARVE_RST = 512,     // CFG_WR_STARVE
+    longint unsigned WR_BURST_RST  = 128      // CFG_WR_BURST
+) {
+    name = "Scheduler Read-Priority Direction Register";
+    desc = "The read-priority direction register's two knobs
+            (memory-controllers MC-024), read only when SCHED_POLICY.dir_mode
+            = 1. Together they set the write share while reads keep the bus
+            busy, and the mixed cell's union falls as that share rises.
+            Reset 512 / 128, the Micro Architect's choice of 2026-11-24.
+            Static configuration: change only while the controller is idle;
+            on a controller with the knob latch (research class) the values
+            are taken at the next quiescent point. scoria's SCHED_BANK_DIR
+            (0x1A8) until MC-063.";
+
+    field {
+        sw = rw; hw = r;
+        desc = "Write-starvation bound, MC cycles: the direction register turns to the writes when a write head has been queued this long with no write column fired. 0 = never (writes wait for the reads to drain).";
+    } wr_starve[11:0] = WR_STARVE_RST;
+
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+
+    field {
+        sw = rw; hw = r;
+        desc = "Write hold cap, columns: a write hold turns the bus back to waiting reads after this many write columns. 0 = no cap. Longer bursts give the writes more of a contended bus with fewer turnarounds; the worst read waits about one burst (~2 cycles a column).";
+    } wr_burst[23:16] = WR_BURST_RST;
+
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+};
+
+//=============================================================================
+// SCHED_KNOBS @ 0x1A0 -- research class (the knob latch, RUNTIME_POLICY_KNOBS)
+//=============================================================================
+reg mc_sched_knobs_r #(
+    longint unsigned CLOSE_ON_DRAIN_RST       = 1,   // CFG_CLOSE_ON_DRAIN
+    longint unsigned FR_PREPICK_AP_LAST_RST   = 0,   // CFG_PREPICK_AP_LAST
+    longint unsigned FR_AP_NEXT_ROW_EARLY_RST = 1,   // CFG_AP_NEXT_ROW_EARLY
+    longint unsigned FR_AP_GUARD_SAME_ROW_RST = 1,   // CFG_AP_GUARD_SAME_ROW
+    longint unsigned FR_PRE_EARLY_RST         = 1,   // CFG_PRE_EARLY
+    longint unsigned FR_AP_ON_CONFLICT_RST    = 1,   // CFG_AP_ON_CONFLICT
+    longint unsigned FR_AP_DRAIN_OPEN_RST     = 0,   // CFG_FR_AP_DRAIN_OPEN
+    longint unsigned FR_ANRE_LANE_RST         = 1,   // CFG_FR_ANRE_LANE
+    longint unsigned FR_REF_EARLY_RST         = 1,   // CFG_FR_REF_EARLY
+    longint unsigned FR_PRE_HOLD_HIT_RST      = 1,   // CFG_FR_PRE_HOLD_HIT
+    longint unsigned FR_RD_PRIO_RST           = 1,   // CFG_FR_RD_PRIO
+    longint unsigned PP_OPEN_DRAIN_ARM_RST    = 1,   // CFG_PP_OPEN_DRAIN_ARM
+    longint unsigned BANK_AP_DRAIN_ARMED_RST  = 1,   // CFG_BANK_AP_DRAIN_ARMED
+    longint unsigned BANK_AP_SIBLING_HOLD_RST = 1,   // CFG_BANK_AP_SIBLING_HOLD
+    longint unsigned BANK_ROW_FIRE_STALE_RST  = 1,   // CFG_BANK_ROW_FIRE_STALE
+    longint unsigned BANK_DIR_OWNS_ROWS_RST   = 0,   // CFG_DIR_OWNS_ROWS
+    longint unsigned BANK_DIR_HOLD_IDLE_RST   = 0    // CFG_DIR_HOLD_IDLE
+) {
+    name = "Scheduler Knobs";
+    desc = "Pick-core policy bits (scoria TASK-012; Micro Architect
+            2026-12-06: config bits wherever a setting is safe at run time).
+            The behavioural build parameters of the two pick cores
+            (mc_cmd_arb_frfcfs, mc_cmd_arb_bank) and of mc_page_policy. fr_*
+            fields act on the per-entry (FR-FCFS) core, bank_* fields on
+            BANK_PICK; close_on_drain and pp_open_drain_arm on both. Reset =
+            the controller's settings (CFG_*), so a reset-value controller
+            behaves as its build. mc_scheduler_plane's knob latch
+            (RUNTIME_POLICY_KNOBS) takes a write only at a QUIESCENT point --
+            no queued demand and no command for 512 consecutive controller
+            cycles -- so no command picked under one setting fires under the
+            other: program them, then let the controller idle about 512
+            cycles before traffic. The BANK_PICK read priority enable is
+            SCHED_POLICY.dir_mode (bit 20 here, scoria's bank_rd_prio, was
+            removed by MC-063) with its bounds in SCHED_DIR_RP; both go
+            through the same latch.";
+    field { sw = rw; hw = r; desc = "CLOSE_ON_DRAIN: the last column of a row in the window auto-precharges (both cores)"; } close_on_drain[0:0] = CLOSE_ON_DRAIN_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS PREPICK_AP_LAST: the pre-pick close-on-drain hint (MC-031)"; } fr_prepick_ap_last[1:1] = FR_PREPICK_AP_LAST_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS AP_NEXT_ROW_EARLY: the read row turn behind an auto-precharge one cycle shorter (MC-032)"; } fr_ap_next_row_early[2:2] = FR_AP_NEXT_ROW_EARLY_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS AP_GUARD_SAME_ROW: the AP column guard only against a different row (BUG-007)"; } fr_ap_guard_same_row[3:3] = FR_AP_GUARD_SAME_ROW_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS PRE_EARLY: the demand PRE classifies with the bank's last column in the pipe (BUG-007 gap 1)"; } fr_pre_early[4:4] = FR_PRE_EARLY_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS AP_ON_CONFLICT: a column with no same-row sibling auto-precharges when another row waits on its bank (gap 2)"; } fr_ap_on_conflict[5:5] = FR_AP_ON_CONFLICT_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS AP_DRAIN_OPEN: close on drain under legacy open page (gap 2; measured, not taken)"; } fr_ap_drain_open[6:6] = FR_AP_DRAIN_OPEN_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS ANRE_LANE: AP_NEXT_ROW_EARLY's ACT on the row lane (gap 3)"; } fr_anre_lane[7:7] = FR_ANRE_LANE_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS REF_EARLY: the refresh drain PRE and the ACT behind a REF classify early, held at the fire stage"; } fr_ref_early[8:8] = FR_REF_EARLY_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS PRE_HOLD_HIT: no demand PRE while the open row has live demand (ISSUE-012)"; } fr_pre_hold_hit[9:9] = FR_PRE_HOLD_HIT_RST;
+    field { sw = rw; hw = r; desc = "FR-FCFS RD_PRIO: read-priority direction register in place of the write watermarks (gap 4); thresholds in SCHED_FR_DIR"; } fr_rd_prio[10:10] = FR_RD_PRIO_RST;
+    field { sw = rw; hw = r; desc = "mc_page_policy OPEN_DRAIN_ARM: the drain-close predictor also arms in page mode 0 (MC-035)"; } pp_open_drain_arm[11:11] = PP_OPEN_DRAIN_ARM_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+    field { sw = rw; hw = r; desc = "BANK_PICK AP_DRAIN_ARMED (MC-034)"; } bank_ap_drain_armed[16:16] = BANK_AP_DRAIN_ARMED_RST;
+    field { sw = rw; hw = r; desc = "BANK_PICK AP_SIBLING_HOLD (MC-034)"; } bank_ap_sibling_hold[17:17] = BANK_AP_SIBLING_HOLD_RST;
+    field { sw = rw; hw = r; desc = "BANK_PICK ROW_FIRE_STALE (MC-034)"; } bank_row_fire_stale[18:18] = BANK_ROW_FIRE_STALE_RST;
+    field { sw = rw; hw = r; desc = "BANK_PICK DIR_OWNS_ROWS: the bus direction may close the other direction's row"; } bank_dir_owns_rows[19:19] = BANK_DIR_OWNS_ROWS_RST;
+    field { sw = r; hw = na; desc = "Reserved (bit 20 was scoria's bank_rd_prio: the BANK_PICK read priority enable is SCHED_POLICY.dir_mode since MC-063)"; } RSVD_23_20[23:20] = 4'h0;
+    field { sw = rw; hw = r; desc = "BANK_PICK DIR_HOLD_IDLE: hold the direction on a queued head this many idle cycles (0 = off)"; } bank_dir_hold_idle[31:24] = BANK_DIR_HOLD_IDLE_RST;
+};
+
+//=============================================================================
+// SCHED_FR_DIR @ 0x1A4 -- research class
+//=============================================================================
+reg mc_sched_fr_dir_r #(
+    longint unsigned WR_STARVE_RST = 512,     // CFG_FR_WR_STARVE
+    longint unsigned WR_BURST_RST  = 128,     // CFG_FR_WR_BURST
+    longint unsigned DIR_IDLE_RST  = 32       // CFG_FR_DIR_IDLE
+) {
+    name = "Scheduler FR-FCFS Direction";
+    desc = "The per-entry (FR-FCFS) core's RD_PRIO thresholds
+            (SCHED_KNOBS.fr_rd_prio). Applied at the next quiescent point.
+            Inert on a BANK_PICK build, whose read priority is
+            SCHED_POLICY.dir_mode / SCHED_DIR_RP.";
+    field { sw = rw; hw = r; desc = "cycles a live write may wait with no write column before the writes take the bus (0 = never)"; } wr_starve[11:0] = WR_STARVE_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
+    field { sw = rw; hw = r; desc = "write columns per write hold with reads queued (0 = no cap)"; } wr_burst[23:16] = WR_BURST_RST;
+    field { sw = rw; hw = r; desc = "cycles without an owner column before the other side takes the bus (0 = never)"; } dir_idle[31:24] = DIR_IDLE_RST;
+};
+
+//=============================================================================
+// SCHED_FAIR_CFG @ 0x1AC -- research class
+//=============================================================================
+reg mc_sched_fair_cfg_r #(
+    longint unsigned STREAK_EN_RST  = 1,      // CFG_HAS_STREAK_CAP: on where the cap is built
+    longint unsigned STREAK_CAP_RST = 32,     // CFG_FAIR_CAP
+    boolean          HAS_BC4_OTF    = false   // DDR3 only: the bit is absent (reads 0) elsewhere
+) {
+    name = "Scheduler Fairness (MC-037)";
+    desc = "Row-hit streak cap + batch fairness by AXI id
+            (memory-controllers MC-037; always built on the record store,
+            MC-043 ruled Q6: with no burst cap a record streams to the end
+            of its page chunk, and this cap is the only bound inside a
+            page). Once one (bank, row) has taken streak_cap consecutive
+            column commands while records of other AXI ids wait, the waiting
+            records are served as a batch before the stream's next column
+            (the batch also ends the record lock). Reset values are the
+            Micro Architect's rulings (on, cap 32, NQ3). Takes effect
+            immediately. bc4_otf exists on DDR3 only. Since MC-063 the
+            layout is pumice's on every controller: streak_en bit 0, bc4_otf
+            bit 1 (scoria had bc4_otf at bit 0 and streak_en at bit 1).";
+    field { sw = rw; hw = r; desc = "streak cap enable"; } streak_en[0:0] = STREAK_EN_RST;
+    field { sw = rw; hw = r; ispresent = HAS_BC4_OTF; desc = "DDR3 only. 0 (reset) = streak cap + AXI-id fairness. 1 = BC4 on the fly -- NOT IMPLEMENTED: the encoding is reserved, and 1 means the streak cap OFF with BL8 on every column (MR0 BL must stay fixed BL8; the DFI command formatter drives no A12)."; } bc4_otf[1:1] = 1'b0;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_2[7:2] = 6'h0;
+    field { sw = rw; hw = r; desc = "row-hit streak cap, consecutive column commands to one (bank, row) (0 = off)"; } streak_cap[15:8] = STREAK_CAP_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_16[31:16] = 16'h0;
+};
+
+//=============================================================================
+// SCHED_DIR_ADAPT @ 0x1D0 -- research class
+//=============================================================================
+reg mc_sched_dir_adapt_r #(
+    longint unsigned EN_RST         = 1,      // CFG_DIR_ADAPT
+    longint unsigned CLOSE_EXCL_RST = 0,
+    longint unsigned CLOSE_RST      = 0,
+    longint unsigned WR_HI_RST      = 0,      // CFG_DIR_WR_HI
+    longint unsigned WR_LO_RST      = 4,      // CFG_DIR_WR_LO
+    longint unsigned IDLE_RST       = 32      // CFG_DIR_IDLE
+) {
+    name = "Scheduler: Adaptive Direction Switch";
+    desc = "mc_cmd_arb_bank DIR_ADAPT (pumice TASK-063). The bus leaves the
+            current direction only when the other side has work and the
+            current one is dry, has fired no column of its own for max(idle,
+            the turnaround the switch costs: tRTW leaving reads, tWTR leaving
+            writes) cycles, the other side starves (SCHED_DIR_STARVE), or the
+            write queue depth (schedulable head + head2 records over all
+            banks, 0..2 x NUM_BANKS) reaches wr_hi (0 = off) -- the writes
+            then keep the bus until it falls to wr_lo. Resets are the
+            recommended values (the controller's settings). Read directly by
+            the pick core (not through the knob latch): change only while
+            the controller is idle. A register on scoria since MC-063 (tied
+            to the settings before).";
+    field { sw = rw; hw = r; desc = "1 = the adaptive switch; 0 = BANK_PICK's register as before"; } en[0:0] = EN_RST;
+    field { sw = rw; hw = r; desc = "1 = the owner closes the other side's row only while it has no column request in any bank"; } close_excl[1:1] = CLOSE_EXCL_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'h0;
+    field { sw = rw; hw = r; desc = "own-column drought after which a BLOCKED owner may close a row the other direction holds open (the precharge courtesy otherwise parks it there until the bus turns). Reset 0: close at once, as the per-entry arbiter's owner does -- 1 / 2 / 4 cost the concurrent col_major_interleaved cell 0.89 / 0.85 / 0.81x in the proxy"; } close[7:4] = CLOSE_RST;
+    field { sw = rw; hw = r; desc = "write depth that forces the writes (0 = no watermark, the reset: the research class runs read priority, where a watermark drain turned the bus every ~100 cycles on concurrent col_major_interleaved)"; } wr_hi[13:8] = WR_HI_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_14[15:14] = 2'h0;
+    field { sw = rw; hw = r; desc = "write depth that releases a watermark drain"; } wr_lo[21:16] = WR_LO_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_23_22[23:22] = 2'h0;
+    field { sw = rw; hw = r; desc = "own-column drought before a switch, cycles (raised to the turnaround)"; } idle[31:24] = IDLE_RST;
+};
+
+//=============================================================================
+// SCHED_DIR_STARVE @ 0x1D4 -- research class
+//=============================================================================
+reg mc_sched_dir_starve_r #(
+    longint unsigned STARVE_RST = 128         // CFG_DIR_STARVE
+) {
+    name = "Scheduler: Adaptive Direction Starvation Bound";
+    desc = "Cycles the waiting direction may hold live work with no column
+            of its own before it takes the bus (0 = no bound).";
+    field { sw = rw; hw = r; desc = "starvation bound, cycles (reset 128 since 2026-12-17, ISSUE-025: the worst write wait is least near 128; a smaller bound turns the bus so often the writes get less service)"; } starve[11:0] = STARVE_RST;
+    field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_12[31:12] = 20'h0;
+};

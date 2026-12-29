@@ -53,10 +53,10 @@ module granite_top_geared
     parameter int AXI_SKID_DEPTH   = 2,    // R and W skid depth in the AXI slave shells (2..8); 2 measured cycle-identical to 4
     parameter bit SHARED_ADDR_MAP  = 1'b0, // 1 = one address mapper for both intakes with an alternating grant: -23 percent on the mixed family, so OFF
     // Scheduler / DFI knobs (pumice TASK-055), granite defaults = the measured form:
-    parameter bit HAS_PAGE_POLICY   = 1'b1, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
+    parameter bit HAS_PAGE_POLICY   = CFG_HAS_PAGE_POLICY, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store per-bank cap while the other direction holds entries (0 = off)
     parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
-    parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
+    parameter bit PP_TIMEOUT_CLOSE  = CFG_PP_TIMEOUT_CLOSE, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
     parameter int BANK_TW           = CFG_BANK_TW,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
     parameter bit BANK_EVT_REG      = CFG_BANK_EVT_REG, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; GRANITE_RESEARCH_CFG=1 builds the research value (1) // FIFO-store combining (TASK-006, default ON); 0 = none
@@ -628,6 +628,8 @@ module granite_top_geared
         .wr_phase_i         (hwif_out.DFI_PHASE.wr_phase.value[PHW-1:0]),
         .row_phase_i        (hwif_out.DFI_PHASE.row_phase.value[PHW-1:0]),
         .dual_issue_en_i    (hwif_out.SCHED_POLICY.dual_issue.value),
+        .fast_rd_en_i       (hwif_out.SCHED_POLICY.fast_rd_release.value),
+        .fast_rearm_span_i  (hwif_out.SCHED_POLICY.fast_rearm_span.value),
         .t_phy_wrlat_i      (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i      (hwif_out.PHY_TIMING.t_rddata_en.value),
         .gear_i             (2'(GEAR_RATIO)),

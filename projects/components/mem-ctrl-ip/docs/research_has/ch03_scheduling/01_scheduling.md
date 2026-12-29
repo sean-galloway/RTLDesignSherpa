@@ -78,7 +78,8 @@ On the record store the head records carry no lag. Each CAM reports what
 its next clock edge will do (one insert, one step or pop), and the records
 register the state after that edge (`mc_bank_head_records.sv:48-70`). The
 RTL calls this `HEAD_EXACT`; the record store always builds it
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:635`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1095`,
+`CFG_HEAD_EXACT`).
 
 The other form registers the records from the CAM flops alone, one cycle
 behind, and the pick core covers the lag with a pop shadow
@@ -95,10 +96,11 @@ built it two ways:
 - `mc_cmd_arb_frfcfs`, the per-entry core. It classifies and ranks every
   store entry each cycle. It was pumice's core until the record store and
   is retired for pumice
-  (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:97-101`, `:606-608`).
+  (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:97-101`, `:530-532`).
   No member of the class builds it since 2026-12-27; scoria's core
-  refuses it, and andesite's wrapper keeps it only behind `REC_STORE` 0,
-  which the core does not set (Chapters 9 and 10).
+  refuses it, and andesite's wrapper lost the branch that selected it
+  when memory-controllers MC-063 removed its `REC_STORE` parameter
+  (Chapters 9 and 10).
 - `mc_cmd_arb_bank`, the BANK_PICK core. It reads the per-bank head
   records. pumice, scoria and andesite build it.
 
@@ -134,14 +136,16 @@ DFI plane.
 The plane is `mc_scheduler_plane`, shared by the family. pumice sets it to
 BANK_PICK on exact records with the record lock, the streak cap and the
 row lane
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1129-1182`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1077-1151`).
 scoria sets it the same way
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1107-1165`).
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1113-1189`).
 andesite sets it through its wrapper, without the row lane, and with one
 tCCD and one tRRD for every command pair because BANK_PICK has no view
 of DDR4 bank groups
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:349-353`,
-`:552-576`, `:626`; memory-controllers ISSUE-030, Chapter 10).
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:598-656`,
+`:673`; the bank-group stand-in is in the common plane since
+memory-controllers MC-063, `common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032`,
+`:2006-2014`; memory-controllers ISSUE-030, Chapter 10).
 Each member takes these settings from its own scheduler settings file,
 with pumice's as the class reference (Chapter 3, "One settings file per
 member").
@@ -180,7 +184,8 @@ commands skip the delay (the fast release). The delay is a build
 parameter (`CMD_DELAY`); the fast release and its re-arm rule are runtime
 fields, both reset on
 (`common-ip/rtl/fub/mc_cmd_release.sv:8-15`;
-`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:727-735`).
+`common-ip/regs/mc_sched_csr.rdl:112-117`;
+`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:678-684`).
 
 ## The pick core: BANK_PICK
 
@@ -282,7 +287,8 @@ both set from registers:
   the other side starves; or the write queue depth passes a watermark.
 
 Every threshold is a runtime field (`SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`;
-`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1066-1091`). The
+`common-ip/regs/mc_sched_csr.rdl:386-428`;
+`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:934-945`). The
 rule it replaced, "turn the moment the current direction has no column
 pending", turned the bus 97 times in one concurrent cell where the
 per-entry core turned 10 (`mc_cmd_arb_bank.sv:294-297`).
@@ -295,7 +301,8 @@ open. `mc_page_policy` decides per bank, in one of a few runtime modes:
 always open, always close, open with an idle timeout (the reset mode), or
 the idle timeout plus an auto-precharge when the row's queue drains
 (`PAGE_POLICY_CFG.policy_mode`,
-`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:799-806`;
+`common-ip/regs/mc_sched_csr.rdl:185-195`;
+`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:693-695`;
 `common-ip/rtl/fub/mc_page_policy.sv`).
 
 The record makes "last column of the row" exact. A column carries
@@ -308,7 +315,7 @@ of that bank and row is queued or pending behind it
 A record streams to the end of its page chunk, and a row-hit stream can
 be followed by another on the same row. Something has to bound how long
 other requests wait. The streak cap does
-(`common-ip/rtl/macro/mc_scheduler_plane.sv:151-165`, `:166-172`):
+(`common-ip/rtl/macro/mc_scheduler_plane.sv:166-180`, `:181-187`):
 
 - the plane counts the stream on one (bank, row): consecutive column
   commands, or serviced records under the record lock;
@@ -320,12 +327,12 @@ other requests wait. The streak cap does
 Under the record lock a second trigger, a column backstop
 (`STREAK_COL_N`), bounds the wait whatever the record length. On the
 record store the cap is always built, on by default at 32
-(`SCHED_FAIR_CFG`, `pumice_csr.rdl:1094-1112`; `pumice_core.sv:1178`). The
+(`SCHED_FAIR_CFG`, `pumice_csr.rdl:988-992`; `pumice_core.sv:1121`). The
 batch also ends the record lock.
 
 scoria builds the same cap and resets it on at 32 since 2026-12-28; it
 was 16 before
-(`research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1159-1161`). In
+(`research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1029`). In
 simulation on the record-store tree of 2026-12-27, with the scoria
 board's multi-generator traffic and the cap on at 16, the core issued
 about 955 columns per 1,000 cycles and no fairness batch ends on the
@@ -342,4 +349,4 @@ Three mechanisms bound waiting, at three scales:
 | Between banks of one direction | The rotor and the age overlay | `SCHED_POLICY.age_thresh` |
 | Between directions | The direction register: starvation bound, write cap | `SCHED_DIR_STARVE.starve` (reset 128 cycles) |
 
-: Table 5.2: What bounds a request's wait (`pumice_csr.rdl:1088-1112`, `:740-741`; `mc_scheduler_plane.sv:166-172`)
+: Table 5.2: What bounds a request's wait (`pumice_csr.rdl:678-684`, `:943-945`, `:988-992`; `mc_scheduler_plane.sv:181-187`)

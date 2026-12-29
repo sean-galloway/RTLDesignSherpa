@@ -2,7 +2,7 @@
 // diorite has no RTL at HEAD. Solid = exists in common-ip today; dashed
 // (optional class) = not written. mc_dfi_4p0_plane and the NUM_BG timing in
 // mc_scheduler_plane exist; the BANK_PICK branch ties the bank group to 0
-// (mc_scheduler_plane.sv:1667).
+// (mc_scheduler_plane.sv:1701).
 digraph ddr4 {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];

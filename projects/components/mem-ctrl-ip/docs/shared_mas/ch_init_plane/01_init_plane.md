@@ -88,11 +88,11 @@ with that book's chapter number.
 
 | Controller | Init sequencer | Mode-register shadow | Refresh controller | Where |
 |---|---|---|---|---|
-| granite | `mc_xddr2_init_sequencer` inside `mc_init_plane` | `mc_xddr2_mode_register` inside `mc_init_plane` | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `u_init_plane`, GC:721-754 |
-| pumice | as granite | as granite | as granite | `u_init_plane`, PC:1085-1121 |
-| gabbro | `mc_xddr3_init_sequencer` in the core | `mc_xddr3_mode_register` in the core | `mc_xddr3_refresh_ctrl` in the core | `u_init`, `u_mode_reg`, `u_refresh`, BC:854-970 |
-| scoria | as gabbro | as gabbro | as gabbro | SC:983-1094 |
-| andesite | none from common-ip: `andesite_init_sequencer` | `andesite_mode_register` | `andesite_refresh_ctrl` | inside `andesite_scheduler_plane`, AS:364, 417, 445 |
+| granite | `mc_xddr2_init_sequencer` inside `mc_init_plane` | `mc_xddr2_mode_register` inside `mc_init_plane` | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `u_init_plane`, GC:724-757 |
+| pumice | as granite | as granite | as granite | `u_init_plane`, PC:1006-1042 |
+| gabbro | `mc_xddr3_init_sequencer` in the core | `mc_xddr3_mode_register` in the core | `mc_xddr3_refresh_ctrl` in the core | `u_init`, `u_mode_reg`, `u_refresh`, BC:857-973 |
+| scoria | as gabbro | as gabbro | as gabbro | SC:991-1102 |
+| andesite | none from common-ip: `andesite_init_sequencer` | `andesite_mode_register` | `andesite_refresh_ctrl` | inside `andesite_scheduler_plane`, AS:378, 431, 459 |
 
 : Table IN.1: Init, mode-register and refresh blocks per controller
 
@@ -101,32 +101,32 @@ Andesite's three blocks are andesite-local RTL and are documented in the
 andesite book.
 
 All five controllers build `mc_scheduler_plane` with `HAS_INIT_SEQUENCER = 0`
-and `HAS_MODE_REGISTER = 0` (GC:782-783, PC:1140-1141, BC:997-998,
-SC:1117-1118, AS:584-585), so the copy of `mc_xddr2_init_sequencer` and
+and `HAS_MODE_REGISTER = 0` (GC:774-775, PC:1088-1089, BC:988-989,
+SC:1125-1126, AS:583-584), so the copy of `mc_xddr2_init_sequencer` and
 `mc_xddr2_mode_register` that the scheduler plane can build for itself
-(SP:720-808) is built by no controller. Gabbro, scoria and andesite also set
-`HAS_REFRESH_CTRL = 0` (BC:999, SC:1119, AS:586); granite and pumice leave it
-at its default of 1 (SP:120) and keep the scheduler plane's internal
+(SP:735-823) is built by no controller. Gabbro, scoria and andesite also set
+`HAS_REFRESH_CTRL = 0` (BC:990, SC:1127, AS:585); granite and pumice leave it
+at its default of 1 (SP:128) and keep the scheduler plane's internal
 `mc_xddr2_refresh_ctrl`, which is described in the scheduler plane chapter.
 
 | Parameter of `mc_init_plane` | granite | pumice |
 |---|---|---|
-| `NUM_RANKS` | 1 (GC:33, 722) | 1 (PC:48, 1086) |
-| `NUM_BANKS` | 8 (GC:34, 723) | 8 (PC:49, 1087) |
-| `ROW_WIDTH` | 14 (GC:35, 724) | 14 (PC:50, 1088) |
-| `RESTART_QUIESCE` | not set: 0 | the core parameter `RESTART_QUIESCE`, default 0 (PC:312, 1089) |
+| `NUM_RANKS` | 1 (GC:35, 725) | 1 (PC:50, 1028) |
+| `NUM_BANKS` | 8 (GC:36, 726) | 8 (PC:51, 1029) |
+| `ROW_WIDTH` | 14 (GC:37, 727) | 14 (PC:52, 1030) |
+| `RESTART_QUIESCE` | not set: 0 | the core parameter `RESTART_QUIESCE`, default 0 (PC:209, 1031) |
 
 : Table IN.2: `mc_init_plane` parameters at each core's defaults
 
 | Setting on the DDR3 FUBs | gabbro | scoria |
 |---|---|---|
-| Geometry at the core defaults | 1 rank, 8 banks, `ROW_WIDTH` 15 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:31-33`, BC:61-66) | 1 rank, 8 banks, `ROW_WIDTH` 14 (SC:108-113) |
-| `memtype_i` | the constant `MEMTYPE_DDR3` (BC:394, 861, 897) | the core port `memtype_i` (SC:990, 1027) |
-| Sequencer `RESTART_QUIESCE` | 1 (BC:857) | the core parameter, default 1 (SC:154, 986) |
-| `restart_quiesce_en_i` | not connected: reads its default 1 (I3:156, BC:858-890) | the core port, from `CTRL.restart_quiesce_en` (SC:1006) |
-| Sequencer `t_rp_wait_i`, `t_rfc_wait_i` | tied 0 (BC:869-870) | CSR ports (SC:998-999); the sequencer does not read them on any path |
-| Refresh `refpb_mode_i`, `trefi_pb_i`, `grant_was_pb_i` | tied 0: all-bank refresh only (BC:939-958) | driven: REFpb for LPDDR3 (SC:1059, 1067-1082) |
-| Refresh `demand_i` | any valid head record or store entry (BC:926-931) | any live record in either CAM (SC:1053) |
+| Geometry at the core defaults | 1 rank, 8 banks, `ROW_WIDTH` 15 (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:31-33`, BC:63-68) | 1 rank, 8 banks, `ROW_WIDTH` 14 (SC:110-115) |
+| `memtype_i` | the constant `MEMTYPE_DDR3` (BC:397, 864, 900) | the core port `memtype_i` (SC:998, 1035) |
+| Sequencer `RESTART_QUIESCE` | 1 (BC:860) | the core parameter, default 1 (SC:156, 994) |
+| `restart_quiesce_en_i` | not connected: reads its default 1 (I3:156, BC:861-893) | the core port, from `CTRL.restart_quiesce_en` (SC:1014) |
+| Sequencer `t_rp_wait_i`, `t_rfc_wait_i` | tied 0 (BC:872-873) | CSR ports (SC:1006-1007); the sequencer does not read them on any path |
+| Refresh `refpb_mode_i`, `trefi_pb_i`, `grant_was_pb_i` | tied 0: all-bank refresh only (BC:942-961) | driven: REFpb for LPDDR3 (SC:1067, 1075-1090) |
+| Refresh `demand_i` | any valid head record or store entry (BC:929-934) | any live record in either CAM (SC:1061) |
 
 : Table IN.3: The DDR3 init-side FUBs at each core's defaults
 
@@ -169,7 +169,7 @@ and `odt_o` are left open (IP:146-157). With `mr_rank_i` at 0 only the rank 0
 registers are ever written, whatever `NUM_RANKS` is.
 
 Both DDR2 cores leave `init_busy_o` open and send `init_state_o` to the
-ocelus plane's `ev_init_state_i` (GC:748-750, 1251; PC:1115-1117, 1627).
+ocelus plane's `ev_init_state_i` (GC:751-753, 1304; PC:1036-1038, 1624).
 
 ## The DDR2 / LPDDR2 init sequencer: `mc_xddr2_init_sequencer`
 
@@ -263,9 +263,9 @@ Power-up is the same in both forms.
 Pumice builds the quiesce condition only when its `RESTART_QUIESCE` is 1: two
 up/down counters of reads issued but not yet returned and writes committed
 but not yet handed to the DFI plane, and the bank image; `quiesce_done` is
-"no bank open and both counters 0" (PC:1057-1083). Granite does not set the
+"no bank open and both counters 0" (PC:978-1004). Granite does not set the
 parameter and leaves both quiesce ports unconnected, so granite's restart is
-the immediate form (GC:721-754).
+the immediate form (GC:724-757).
 
 ## The DDR2 / LPDDR2 mode-register shadow: `mc_xddr2_mode_register`
 
@@ -312,17 +312,17 @@ the shadow is the init sequencer.
 
 The init command leaves on `init_cmd_*` and enters the scheduler plane's
 external-init port (`init_cmd_valid_i`, `init_cmd_op_i`, `init_cmd_bank_i`,
-`init_cmd_row_i`, with `init_done_i`; SP:330-335, 763-767). Inside the pick
+`init_cmd_row_i`, with `init_done_i`; SP:345-350, 778-782). Inside the pick
 core `mc_cmd_arb_bank`, while `init_done_i` is low the override is the init
 command whenever `init_cmd_valid_i` is high (AB:1770-1775), and demand is
 disabled (AB:1982). The init command stays combinational through the pick
 core even on a build that registers its other overrides (AB:1839-1841,
-1861). The DDR2 cores connect the port at GC:868-871 and PC:1251-1254, the
-DDR3 cores at BC:1081-1084 and SC:1237-1240.
+1861). The DDR2 cores connect the port at GC:921-924 and PC:1227-1230, the
+DDR3 cores at BC:1134-1137 and SC:1269-1272.
 
 The PHY handshake does not pass through the scheduler plane: `dfi_init_start_o`
 goes to the DFI plane's `init_start_i` and `init_complete_o` comes back
-(GC:742-743, 1091-1092; PC:1109-1110, 1477-1478).
+(GC:745-746, 1144-1145; PC:1030-1031, 1474-1475).
 
 ## The DDR3 init side
 
@@ -335,8 +335,8 @@ goes to the DFI plane's `init_start_i` and `init_complete_o` comes back
 The DDR3 cores have no init plane. The three FUBs sit in the core beside the scheduler plane, and the core supplies the quiesce
 condition. The sequencer drives the RESET# and CKE levels as well as the
 commands: `dram_reset_n_o` is the core's `dfi_reset_n_o`, and `cke_o` is
-replicated onto every bit of `dfi_cke_o` (BC:532, 862-863; SC:652, 991-992).
-`init_done_o` enables the refresh controller (BC:943, SC:1071).
+replicated onto every bit of `dfi_cke_o` (BC:535, 865-866; SC:660, 999-1000).
+`init_done_o` enables the refresh controller (BC:946, SC:1079).
 
 What each core sets is in Table IN.3. The per-controller chapters are
 [gabbro: init and mode register](../../gabbro_mas/ch06_init_refresh_training_dfi/01_init_and_mode_register.md),
@@ -348,9 +348,9 @@ and [scoria: refresh](../../scoria_mas/ch06_init_refresh_training_dfi/02_refresh
 
 Both cores count reads issued but not yet returned (`r_rd_infl`) and writes
 committed but not yet handed to the DFI plane (`r_wr_infl`), and require no
-bank open in the bank image (BC:829-847; SC:943-976). Scoria adds a third
+bank open in the bank image (BC:832-850; SC:951-984). Scoria adds a third
 count, commands accepted by the pick core but not yet taken by the DFI plane
-(`r_cmd_infl`, SC:946, 964-971), and builds the whole condition only when its
+(`r_cmd_infl`, SC:954, 972-979), and builds the whole condition only when its
 `RESTART_QUIESCE` is 1; gabbro builds it always.
 
 ## The DDR3 init sequencer: `mc_xddr3_init_sequencer`
@@ -397,8 +397,8 @@ The state encoding is `S_RESET` 0, `S_DFI_INIT` 1, `S_D3_RSTN` 2, `S_D3_CKE`
 3, `S_D3_XPR` 4, `S_D3_MR2` 5, `S_D3_MR3` 6, `S_D3_MR1` 7, `S_D3_MR0` 8,
 `S_D3_ZQCL` 9, `S_D3_LOCK` 10, `S_QUIESCE` 11, `S_WAIT` 13, `S_DONE` 14 and
 the LPDDR3 states 15 to 19 (I3:234-256). The module has no `init_state_o`
-port; both DDR3 cores tie the ocelus plane's `ev_init_state_i` to 0 (BC:1523,
-SC:1619).
+port; both DDR3 cores tie the ocelus plane's `ev_init_state_i` to 0 (BC:1576,
+SC:1650).
 
 The restart is as on DDR2, with the pins added. On an immediate restart both
 latches are cleared on the edge, so RESET# and CKE fall at once (I3:297-305).
@@ -454,7 +454,7 @@ decodes to 4 (M3:174-191).
 
 Both DDR3 cores connect `cl_o`, `cwl_o`, `bl_o` and `wr_o` to core outputs and
 `wrlvl_en_o` to the training plane's `wrlvl_en_i`, and leave `al_o`,
-`drv_strength_o` and `odt_o` open (BC:907-914, 1210; SC:1037-1044, 1392).
+`drv_strength_o` and `odt_o` open (BC:910-917, 1263; SC:1045-1052, 1423).
 Its parameters are those of Table IN.9 (M3:36-40).
 
 ## The DDR3 refresh controller: `mc_xddr3_refresh_ctrl`
@@ -558,8 +558,8 @@ Comments in the RTL that no longer match the RTL (none changes behaviour):
 - M3:4-23 is the DDR2 module's header, including the module name
   `mode_register` and the DDR2 field positions.
 - I3:8 says scoria leaves `cke_o` open and I3:11 calls `RESTART_QUIESCE = 0`
-  scoria's setting. Scoria connects `cke_o` (SC:992) and defaults the
-  parameter to 1 (SC:154).
+  scoria's setting. Scoria connects `cke_o` (SC:1000) and defaults the
+  parameter to 1 (SC:156).
 - I3:87-91 (the "History" paragraph) and I3:183-195, 216-221 are the DDR2
   sequencer's comments, describing DDR2 values.
 - R3:31-34 says the postpone limit is clamped to 7; the code clamps it to 6
@@ -574,8 +574,8 @@ Open questions for the Micro Architect:
   assigned to `W_RP` and `W_RFC` (I3:224, 227) and never read. Should the
   ports be removed?
 - **Gabbro's read in-flight count.** `r_rd_infl` increments on
-  `w_rd_issue_v` alone (BC:837) where scoria and pumice increment on valid
-  and ready (SC:960, PC:1069). If `w_rd_issue_rdy` can be low while valid is
+  `w_rd_issue_v` alone (BC:840) where scoria and pumice increment on valid
+  and ready (SC:968, PC:990). If `w_rd_issue_rdy` can be low while valid is
   high on gabbro the count would overrun and `quiesce_done` would never rise.
   Not checked whether that can happen.
 - **No command handshake.** A one-cycle `init_cmd_valid_o` is lost if the

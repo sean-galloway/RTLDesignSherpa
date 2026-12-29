@@ -114,8 +114,8 @@ The training plane does the LPDDR2 work that has to run after init:
 
 Neither client drives the DRAM itself. Each raises a request on a slot of a
 small maintenance shell. The shell sends one request at a time to the
-scheduler's maintenance port, and the scheduler issues it (GC:945-953;
-PC:1352-1360).
+scheduler's maintenance port, and the scheduler issues it (GC:998-1006;
+PC:1328-1336).
 
 The plane does nothing on DDR2. Both clients run only when `memtype_i` is
 LPDDR2 and `init_done_i` is high (ZQ:92, DQ:102). On a DDR2-only build
@@ -128,19 +128,19 @@ Board work on it waits for an LPDDR2 board.
 ## Instance and parameters
 
 The instance is `u_train_plane` in each core: `granite_core.u_train_plane`
-(GC:975-1019) and `pumice_core.u_train_plane` (PC:1384-1428). The module file
+(GC:1028-1072) and `pumice_core.u_train_plane` (PC:1360-1404). The module file
 is TP. The two instance statements are the same text, parameter list and port
 list (Section TR.10).
 
 | Parameter | Value passed | Resolved value, both cores | Source (granite; pumice) |
 |---|---|---|---|
-| `NUM_SLOTS` | 2 | 2 | GC:976; PC:1385 |
-| `BKW` | `BKW` = `$clog2(NUM_BANKS)` | 3 | GC:977, GC:160; PC:1386, PC:369 |
-| `ROW_WIDTH` | `ROW_WIDTH` | 13 on the Nexys A7 boards, 14 at the core default | GC:978, GC:35, CT:29; PC:1387, PC:50, DT:37 |
-| `EXTRA_WIDTH` | 1 (the MRR flag) | 1 | GC:979; PC:1388 |
-| `CAL_DATA_WIDTH` | `DFI_DATA_WIDTH` = `DRAM_BEAT_WIDTH * DFI_RATE` | 64 on the boards (32 x 2), 128 at the core default (64 x 2) | GC:980, GC:153; PC:1389, PC:362 |
-| `HAS_LP_ZQ` | `HAS_LPDDR2` | 0 on the boards, 1 at the core default | GC:981, GC:81; PC:1390, PC:104 |
-| `HAS_LP_DQ_CAL` | `HAS_LPDDR2` | 0 on the boards, 1 at the core default | GC:982; PC:1391 |
+| `NUM_SLOTS` | 2 | 2 | GC:1029; PC:1361 |
+| `BKW` | `BKW` = `$clog2(NUM_BANKS)` | 3 | GC:1030, GC:161; PC:1362, PC:266 |
+| `ROW_WIDTH` | `ROW_WIDTH` | 13 on the Nexys A7 boards, 14 at the core default | GC:1031, GC:37, CT:29; PC:1363, PC:52, DT:37 |
+| `EXTRA_WIDTH` | 1 (the MRR flag) | 1 | GC:1032; PC:1364 |
+| `CAL_DATA_WIDTH` | `DFI_DATA_WIDTH` = `DRAM_BEAT_WIDTH * DFI_RATE` | 64 on the boards (32 x 2), 128 at the core default (64 x 2) | GC:1033, GC:154; PC:1365, PC:259 |
+| `HAS_LP_ZQ` | `HAS_LPDDR2` | 0 on the boards, 1 at the core default | GC:1034, GC:83; PC:1366, PC:106 |
+| `HAS_LP_DQ_CAL` | `HAS_LPDDR2` | 0 on the boards, 1 at the core default | GC:1035; PC:1367 |
 
 : Table TR.1: Parameters of `u_train_plane`
 
@@ -156,7 +156,7 @@ and `research-ip/pumice-ddr2-lpddr2/dv/tests/top/test_pumice_lpddr2_dq_cal.py`.
 
 | Instance path | Module | File | Built |
 |---|---|---|---|
-| `u_train_plane` | `mc_training_plane` | TP | Yes, always (GC:975; PC:1384) |
+| `u_train_plane` | `mc_training_plane` | TP | Yes, always (GC:1028; PC:1360) |
 | `u_train_plane.g_zq.u_zq` | `mc_lpddr2_zq_ctrl` | ZQ | Only when `HAS_LPDDR2` = 1 (TP:121-143) |
 | `u_train_plane.g_no_zq` | tie-offs | TP | When `HAS_LPDDR2` = 0 (TP:144-154) |
 | `u_train_plane.g_dq_cal.u_lp_cal` | `mc_lpddr2_dq_cal` | DQ | Only when `HAS_LPDDR2` = 1 (TP:158-189) |
@@ -206,8 +206,8 @@ deferral that ends after any wait, or that reaches `zq_overdue_max`, asks for
 ZQCL instead of ZQCS (ZQ:148-165). `obs_overdue_o` and `obs_zqcs_total_o`
 report on it (ZQ:188-189). The `zq_is_zqcl_o` output is left open (TP:139).
 
-`demand_i` is `(|w_wr_sch_v) || (|w_rd_sch_v)` in both cores (GC:988;
-PC:1397); what those two vectors mean in each store is in Section TR.10. In
+`demand_i` is `(|w_wr_sch_v) || (|w_rd_sch_v)` in both cores (GC:1041;
+PC:1373); what those two vectors mean in each store is in Section TR.10. In
 granite it is constant 0, so `ZQ_DEFER` is never entered there (open
 question 4).
 
@@ -233,14 +233,14 @@ This block runs once per `CAL_CTRL.cal_start` pulse (DQ:132-140). It requests
 an MRR of MR32, arms the DFI plane's capture with a one-cycle `cal_expect`,
 waits for the captured word, waits `t_mrr` cycles, then does the same for
 MR40 (DQ:142-200). The two captured words go to `CAL_MRR32_DATA` and
-`CAL_MRR40_DATA` (GT:453-454; PT:326-327). `cal_done` and `cal_err` are sticky
+`CAL_MRR40_DATA` (GT:455-456; PT:327-328). `cal_done` and `cal_err` are sticky
 until the next `cal_start` (DQ:132-136). `cal_abort` returns the FSM to idle
 but does not clear them (DQ:123-129).
 
 Each data wait has a timeout of `t_readout` cycles. The count is loaded at
 the grant and starts two cycles after it, when the one-cycle `cal_expect`
 state is over (DQ:142-151, DQ:153-166). `CAL_TRAIN_TIMING.t_readout` resets
-to 0 in both register blocks (GR:543; PR:596), and with 0 the first wait
+to 0 in both register blocks (GR:524; PR:582), and with 0 the first wait
 cycle already sees the timeout expired. Unless the data arrives in that same
 cycle, which it cannot (the MRR has not reached the DRAM yet), calibration
 ends at once with `cal_err` = 1. Software must program `t_readout` before
@@ -324,15 +324,15 @@ are the same in both cores.
 
 | Training plane | Scheduler plane port | Meaning | Source (granite; pumice) |
 |---|---|---|---|
-| `trn_cmd_req_o` -> `w_trn_req` | `maint_req_i` | a client wants the bus | GC:999, GC:945; PC:1408, PC:1352 |
-| `trn_cmd_grant_i` <- `w_trn_grant` | `maint_grant_o` | the command fired | GC:1000, GC:946; PC:1409, PC:1353 |
-| `trn_cmd_op_o` | `maint_op_i` | `OP_MRS` (MRW or MRR) | GC:1001, GC:947; PC:1410, PC:1354 |
-| `trn_cmd_bank_o` | `maint_bank_i` | 0 | GC:1002, GC:948; PC:1411, PC:1355 |
-| `trn_cmd_row_o` | `maint_row_i` | `{MA, OP}` | GC:1003, GC:949; PC:1412, PC:1356 |
-| - | `maint_col_i` | tied `'0` | GC:950; PC:1357 |
-| `trn_cmd_mrr_o` -> `w_trn_mrr` | `maint_extra_i` | 1 = MRR | GC:1004, GC:951; PC:1413, PC:1358 |
-| `cal_busy_o` -> `w_cal_busy` | `maint_busy_i` | a client is active: ZQ busy, or the DQ calibration or its MRR flight (`zq_busy_o || w_lp_quiet`, TP:326) | GC:1010, GC:952; PC:1419, PC:1359 |
-| `zq_busy_o` | `maint_hold_i` | ZQ hold after the grant | GC:1016, GC:953; PC:1425, PC:1360 |
+| `trn_cmd_req_o` -> `w_trn_req` | `maint_req_i` | a client wants the bus | GC:1052, GC:998; PC:1384, PC:1328 |
+| `trn_cmd_grant_i` <- `w_trn_grant` | `maint_grant_o` | the command fired | GC:1053, GC:999; PC:1385, PC:1329 |
+| `trn_cmd_op_o` | `maint_op_i` | `OP_MRS` (MRW or MRR) | GC:1054, GC:1000; PC:1386, PC:1330 |
+| `trn_cmd_bank_o` | `maint_bank_i` | 0 | GC:1055, GC:1001; PC:1387, PC:1331 |
+| `trn_cmd_row_o` | `maint_row_i` | `{MA, OP}` | GC:1056, GC:1002; PC:1388, PC:1332 |
+| - | `maint_col_i` | tied `'0` | GC:1003; PC:1333 |
+| `trn_cmd_mrr_o` -> `w_trn_mrr` | `maint_extra_i` | 1 = MRR | GC:1057, GC:1004; PC:1389, PC:1334 |
+| `cal_busy_o` -> `w_cal_busy` | `maint_busy_i` | a client is active: ZQ busy, or the DQ calibration or its MRR flight (`zq_busy_o || w_lp_quiet`, TP:326) | GC:1063, GC:1005; PC:1395, PC:1335 |
+| `zq_busy_o` | `maint_hold_i` | ZQ hold after the grant | GC:1069, GC:1006; PC:1401, PC:1336 |
 
 : Table TR.3: Training plane to scheduler maintenance channel
 
@@ -354,21 +354,21 @@ two cores build the pick core's override stage differently (combinational in
 granite, registered in pumice); see Section TR.10.
 
 The scheduler's own ZQ request is not used: both cores build the scheduler
-with `HAS_ZQ` 0 and tie `zq_req_i` and `t_zqcs_i` to 0 (GC:779,
-GC:967-969; PC:1364-1366). All ZQ comes through the maintenance channel.
+with `HAS_ZQ` 0 and tie `zq_req_i` and `t_zqcs_i` to 0 (GC:773,
+GC:1020-1022; PC:1340-1342). All ZQ comes through the maintenance channel.
 
 ## The calibration sideband to the DFI plane
 
 | Signal | Direction | Domain | Connects to | Source (granite; pumice) |
 |---|---|---|---|---|
-| `cal_expect_o` -> `w_cal_expect` | training to DFI | `dfi_clk` (after `u_expect_sync`) | DFI plane `cal_expect_i`, read aligner arm | GC:1007, GC:1119; PC:1416, PC:1505 |
-| `cal_data_i` <- `w_cal_data` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_data_o` | GC:1008, GC:1120; PC:1417, PC:1506 |
-| `cal_valid_i` <- `w_cal_valid` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_valid_o` | GC:1009, GC:1121; PC:1418, PC:1507 |
+| `cal_expect_o` -> `w_cal_expect` | training to DFI | `dfi_clk` (after `u_expect_sync`) | DFI plane `cal_expect_i`, read aligner arm | GC:1060, GC:1172; PC:1392, PC:1481 |
+| `cal_data_i` <- `w_cal_data` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_data_o` | GC:1061, GC:1173; PC:1393, PC:1482 |
+| `cal_valid_i` <- `w_cal_valid` | DFI to training | `dfi_clk`, synchronized in the shell | DFI plane `cal_valid_o` | GC:1062, GC:1174; PC:1394, PC:1483 |
 
 : Table TR.4: Calibration sideband
 
 The DFI plane builds the capture only when `HAS_CAL_CAPTURE` is 1, which both
-cores set to `HAS_LPDDR2` (GC:1066; PC:1450). The aligner captures the first
+cores set to `HAS_LPDDR2` (GC:1119; PC:1426). The aligner captures the first
 valid beat inside the MRR's own enable window while no demand read is
 outstanding (RA:193-249; the DFI plane chapter of each book).
 
@@ -376,13 +376,13 @@ outstanding (RA:193-249; the DFI plane chapter of each book).
 
 | Group | Signals | Neighbour | Source (granite; pumice) |
 |---|---|---|---|
-| Clocks | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn`; `dfi_clk`, `dfi_rstn` | core | GC:984-985, GC:1005-1006; PC:1393-1394, PC:1414-1415 |
-| Enables | `init_done_i` (from the init plane), `memtype_i`, `demand_i` | init plane, top, store | GC:986-988; PC:1395-1397 |
-| ZQ controls | `zq_en_i`, `zq_defer_en_i`, `zq_interval_i`, `t_zqcs_i`, `t_zqcl_i`, `zq_overdue_max_i` | top CSRs | GC:989-994; PC:1398-1403 |
-| DQ-cal controls | `cal_start_i`, `cal_abort_i`, `t_mrr_i`, `t_readout_i` | top CSRs | GC:995-998; PC:1404-1407 |
-| Maintenance channel | Table TR.3 | scheduler plane | GC:999-1004; PC:1408-1413 |
-| Sideband | Table TR.4 | DFI plane | GC:1007-1009; PC:1416-1418 |
-| Status | `cal_busy_o` (to the scheduler only, Table TR.3), `dq_cal_busy_o`, `cal_done_o`, `cal_err_o`, `mrr32_data_o`, `mrr40_data_o`, `zq_busy_o`, `zq_overdue_o`, `zqcs_total_o` | core outputs, Ocelus plane | GC:1010-1018; PC:1419-1427 |
+| Clocks | `mc_clk` = `aclk`, `mc_rst_n` = `aresetn`; `dfi_clk`, `dfi_rstn` | core | GC:1037-1038, GC:1058-1059; PC:1369-1370, PC:1390-1391 |
+| Enables | `init_done_i` (from the init plane), `memtype_i`, `demand_i` | init plane, top, store | GC:1039-1041; PC:1371-1373 |
+| ZQ controls | `zq_en_i`, `zq_defer_en_i`, `zq_interval_i`, `t_zqcs_i`, `t_zqcl_i`, `zq_overdue_max_i` | top CSRs | GC:1042-1047; PC:1374-1379 |
+| DQ-cal controls | `cal_start_i`, `cal_abort_i`, `t_mrr_i`, `t_readout_i` | top CSRs | GC:1048-1051; PC:1380-1383 |
+| Maintenance channel | Table TR.3 | scheduler plane | GC:1052-1057; PC:1384-1389 |
+| Sideband | Table TR.4 | DFI plane | GC:1060-1062; PC:1392-1394 |
+| Status | `cal_busy_o` (to the scheduler only, Table TR.3), `dq_cal_busy_o`, `cal_done_o`, `cal_err_o`, `mrr32_data_o`, `mrr40_data_o`, `zq_busy_o`, `zq_overdue_o`, `zqcs_total_o` | core outputs, Ocelus plane | GC:1063-1071; PC:1395-1403 |
 
 : Table TR.5: Training plane interfaces
 
@@ -392,9 +392,9 @@ its MRR flight window (TP:326). It goes only to the scheduler's
 `maint_busy_i`, on the local net `w_cal_busy` of each core. `dq_cal_busy_o`
 is the DQ calibration's own busy, high from `cal_start` until the FSM is back
 in idle (TP:327; DQ:256). Each core takes it on `w_dq_cal_busy` and drives
-its output `cal_busy_o` from it (GC:434-435, GC:1011; PC:763-764, PC:1420),
-and each top connects that output to `CAL_STATUS.cal_busy` (GT:405, GT:652;
-PT:330, PT:610). So `CAL_STATUS.cal_busy` reads 1 while a DQ calibration
+its output `cal_busy_o` from it (GC:437-438, GC:1064; PC:684-685, PC:1396),
+and each top connects that output to `CAL_STATUS.cal_busy` (GT:407, GT:656;
+PT:331, PT:636). So `CAL_STATUS.cal_busy` reads 1 while a DQ calibration
 runs and does not rise for a ZQ calibration, which has its own field,
 `CAL_STATUS.zq_busy`. With `HAS_LPDDR2` 0 both busy outputs are constant 0
 (TP:149, TP:194-195).
@@ -405,7 +405,7 @@ read `CAL_STATUS.cal_busy` through the register port while a calibration
 runs and fail if it reads 0 (lines 279-280 of that file).
 
 `cal_err_o` and `zq_overdue_o` also feed the Ocelus plane as the `CAL_ERR`
-and `ZQ_OVERDUE` error events (GC:1244-1245; PC:1620-1621).
+and `ZQ_OVERDUE` error events (GC:1297-1298; PC:1596-1597).
 
 ## CSR fields that drive the plane
 
@@ -416,37 +416,37 @@ them differ: granite wires the CSRs in `granite_top_geared`, pumice in
 
 | Register | Offset | Field | Bits | Reset | Drives | Source (granite; pumice) |
 |---|---|---|---|---|---|---|
-| `CAL_CTRL` | 0x0A0 | `zq_en` | 0 | 0 | `zq_en_i` | GR:510, GT:637; PR:563, PT:595 |
-| `CAL_CTRL` | 0x0A0 | `zq_defer_en` | 1 | 0 | `zq_defer_en_i` | GR:511, GT:638; PR:564, PT:596 |
-| `CAL_CTRL` | 0x0A0 | `cal_start` | 4 | 0, single pulse | `cal_start_i` | GR:513, GT:646; PR:566, PT:604 |
-| `CAL_CTRL` | 0x0A0 | `cal_abort` | 5 | 0, single pulse | `cal_abort_i` | GR:514, GT:647; PR:567, PT:605 |
-| `CAL_CTRL` | 0x0A0 | `zq_overdue_max` | 28:16 | 0 | `zq_overdue_max_i` | GR:516, GT:642; PR:569, PT:600 |
-| `CAL_ZQ_INTERVAL` | 0x0A4 | `VAL` | 31:0 | 0 | `zq_interval_i` | GR:525, GT:639; PR:578, PT:597 |
-| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcs` | 15:0 | 0 | `t_zqcs_i` | GR:533, GT:640; PR:586, PT:598 |
-| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcl` | 31:16 | 0 | `t_zqcl_i` | GR:534, GT:641; PR:587, PT:599 |
-| `CAL_TRAIN_TIMING` | 0x0AC | `t_mrr` | 15:0 | 2 | `t_mrr_i` | GR:542, GT:648; PR:595, PT:606 |
-| `CAL_TRAIN_TIMING` | 0x0AC | `t_readout` | 31:16 | 0 | `t_readout_i` | GR:543, GT:649; PR:596, PT:607 |
-| `CAL_MRR32_DATA[4]` | 0x0B0 | `VAL` | 31:0 each | hw | from `mrr32_data_o` | GR:552, GT:453; PR:605, PT:326 |
-| `CAL_MRR40_DATA[4]` | 0x0E0 | `VAL` | 31:0 each | hw | from `mrr40_data_o` | GR:562, GT:454; PR:615, PT:327 |
-| `CAL_STATUS` | 0x0F0 | `zq_busy`, `cal_busy`, `cal_done`, `cal_err`, `zq_overdue` | 0-4 | hw | from the status outputs; `cal_busy` is the plane's `dq_cal_busy_o` | GR:571-575, GT:404-408; PR:624-628, PT:329-333 |
-| `CAL_STATUS` | 0x0F0 | `zqcs_total` | 31:16 | hw | from `zqcs_total_o` | GR:577, GT:409; PR:630, PT:334 |
-| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` (run gate) | GR:334, GT:482; PR:313, PT:372-373 |
+| `CAL_CTRL` | 0x0A0 | `zq_en` | 0 | 0 | `zq_en_i` | GR:491, GT:641; PR:549, PT:621 |
+| `CAL_CTRL` | 0x0A0 | `zq_defer_en` | 1 | 0 | `zq_defer_en_i` | GR:492, GT:642; PR:550, PT:622 |
+| `CAL_CTRL` | 0x0A0 | `cal_start` | 4 | 0, single pulse | `cal_start_i` | GR:494, GT:650; PR:552, PT:630 |
+| `CAL_CTRL` | 0x0A0 | `cal_abort` | 5 | 0, single pulse | `cal_abort_i` | GR:495, GT:651; PR:553, PT:631 |
+| `CAL_CTRL` | 0x0A0 | `zq_overdue_max` | 28:16 | 0 | `zq_overdue_max_i` | GR:497, GT:646; PR:555, PT:626 |
+| `CAL_ZQ_INTERVAL` | 0x0A4 | `VAL` | 31:0 | 0 | `zq_interval_i` | GR:506, GT:643; PR:564, PT:623 |
+| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcs` | 15:0 | 0 | `t_zqcs_i` | GR:514, GT:644; PR:572, PT:624 |
+| `CAL_ZQ_TIMING` | 0x0A8 | `t_zqcl` | 31:16 | 0 | `t_zqcl_i` | GR:515, GT:645; PR:573, PT:625 |
+| `CAL_TRAIN_TIMING` | 0x0AC | `t_mrr` | 15:0 | 2 | `t_mrr_i` | GR:523, GT:652; PR:581, PT:632 |
+| `CAL_TRAIN_TIMING` | 0x0AC | `t_readout` | 31:16 | 0 | `t_readout_i` | GR:524, GT:653; PR:582, PT:633 |
+| `CAL_MRR32_DATA[4]` | 0x0B0 | `VAL` | 31:0 each | hw | from `mrr32_data_o` | GR:533, GT:455; PR:591, PT:327 |
+| `CAL_MRR40_DATA[4]` | 0x0E0 | `VAL` | 31:0 each | hw | from `mrr40_data_o` | GR:543, GT:456; PR:601, PT:328 |
+| `CAL_STATUS` | 0x0F0 | `zq_busy`, `cal_busy`, `cal_done`, `cal_err`, `zq_overdue` | 0-4 | hw | from the status outputs; `cal_busy` is the plane's `dq_cal_busy_o` | GR:552-556, GT:406-410; PR:610-614, PT:330-334 |
+| `CAL_STATUS` | 0x0F0 | `zqcs_total` | 31:16 | hw | from `zqcs_total_o` | GR:558, GT:411; PR:616, PT:335 |
+| `PHY_TIMING` | 0x064 | `memtype` | 16 | 0 (DDR2) | `memtype_i` (run gate) | GR:315, GT:484; PR:299, PT:373-374 |
 
 : Table TR.6: CSR fields of the training plane
 
 `cal_start` and `cal_abort` are single-pulse fields: a write of 1 gives one
-cycle of 1 (GR:513-514; PR:566-567; PT:601-605). `CAL_MRR32_DATA` and
+cycle of 1 (GR:494-495; PR:552-553; PT:627-631). `CAL_MRR32_DATA` and
 `CAL_MRR40_DATA` slice the `CAL_DATA_WIDTH`-bit captured word into 32-bit
 registers; four registers cover 128 bits, and on the boards (64 bits) the
-upper two read 0 (the loop is GT:452-455; PT:325-328, over the default of 0
-at GT:400; PT:233).
+upper two read 0 (the loop is GT:454-457; PT:326-329, over the default of 0
+at GT:402; PT:234).
 
 ## Per controller
 
 The comparison behind the sharing decision, made at commit ae51a748f with
 the fixes of 2026-12-27 applied:
 
-- The two instance statements were extracted (GC:975-1019, PC:1384-1428)
+- The two instance statements were extracted (GC:1028-1072, PC:1360-1404)
   and compared as text. They are identical: the same seven
   parameter expressions and the same 35 port connections on the same net
   names.
@@ -455,12 +455,12 @@ the fixes of 2026-12-27 applied:
 
 | Parameter | granite: value and chain | pumice: value and chain |
 |---|---|---|
-| `NUM_SLOTS` | 2, constant (GC:976) | 2, constant (PC:1385) |
-| `BKW` | 3: `$clog2(NUM_BANKS)` (GC:160), `NUM_BANKS` 8 (GC:34; `granite_char_macro.sv:45`, passed at `:713`; GT:519) | 3: `$clog2(NUM_BANKS)` (PC:369), `NUM_BANKS` 8 (PC:49; DM:101, passed at DM:568) |
-| `ROW_WIDTH` | 13: CT:29, passed CT:628, `granite_char_harness.sv:698`, `granite_char_macro.sv:714`, GT:519. Core default 14 (GC:35) | 13: DT:37, passed DT:361, `ddr2_char_harness.sv:764`, DM:569, `pumice_top_geared.sv:429`, PT:440. Core default 14 (PC:50) |
-| `EXTRA_WIDTH` | 1, constant (GC:979) | 1, constant (PC:1388) |
-| `CAL_DATA_WIDTH` | 64: `DRAM_BEAT_WIDTH` 32 (CT:219) x `DFI_RATE` 2 (CT:227), GC:153. Core default 128 (GC:37-38) | 64: `DRAM_BEAT_WIDTH` 32 (DT:240) x `DFI_RATE` 2 (DT:245), PC:362. Core default 128 (PC:52-53) |
-| `HAS_LP_ZQ`, `HAS_LP_DQ_CAL` | 0: `HAS_LPDDR2` 1'b0 at CT:536, passed `granite_char_harness.sv:705`, `granite_char_macro.sv:723`, GT:529. Core default 1 (GC:81) | 0: `HAS_LPDDR2` 1'b0 at DT:351 (1 only under `CHAR_LPDDR2`, DT:348-349), passed `ddr2_char_harness.sv:750`, DM:560, `pumice_top_geared.sv:408`, PT:467. Core default 1 (PC:104) |
+| `NUM_SLOTS` | 2, constant (GC:1029) | 2, constant (PC:1361) |
+| `BKW` | 3: `$clog2(NUM_BANKS)` (GC:161), `NUM_BANKS` 8 (GC:36; `granite_char_macro.sv:45`, passed at `:713`; GT:521) | 3: `$clog2(NUM_BANKS)` (PC:266), `NUM_BANKS` 8 (PC:51; DM:100, passed at DM:566) |
+| `ROW_WIDTH` | 13: CT:29, passed CT:628, `granite_char_harness.sv:698`, `granite_char_macro.sv:714`, GT:521. Core default 14 (GC:37) | 13: DT:37, passed DT:361, `ddr2_char_harness.sv:762`, DM:567, `pumice_top_geared.sv:429`, PT:441. Core default 14 (PC:52) |
+| `EXTRA_WIDTH` | 1, constant (GC:1032) | 1, constant (PC:1364) |
+| `CAL_DATA_WIDTH` | 64: `DRAM_BEAT_WIDTH` 32 (CT:219) x `DFI_RATE` 2 (CT:227), GC:154. Core default 128 (GC:39-40) | 64: `DRAM_BEAT_WIDTH` 32 (DT:240) x `DFI_RATE` 2 (DT:245), PC:259. Core default 128 (PC:54-55) |
+| `HAS_LP_ZQ`, `HAS_LP_DQ_CAL` | 0: `HAS_LPDDR2` 1'b0 at CT:536, passed `granite_char_harness.sv:705`, `granite_char_macro.sv:723`, GT:531. Core default 1 (GC:83) | 0: `HAS_LPDDR2` 1'b0 at DT:351 (1 only under `CHAR_LPDDR2`, DT:348-349), passed `ddr2_char_harness.sv:748`, DM:558, `pumice_top_geared.sv:408`, PT:467. Core default 1 (PC:106) |
 
 : Table TR.7: The training plane's parameters resolved on each board build
 
@@ -475,14 +475,14 @@ What is specific to each core:
 
 | Item | granite | pumice |
 |---|---|---|
-| Instance | `granite_core.u_train_plane` (GC:975-1019) | `pumice_core.u_train_plane` (PC:1384-1428) |
-| File that wires the CSRs | `granite_top_geared` (GT:637-656) | `pumice_top` (PT:595-615); `pumice_top_geared` only passes parameters through |
+| Instance | `granite_core.u_train_plane` (GC:1028-1072) | `pumice_core.u_train_plane` (PC:1360-1404) |
+| File that wires the CSRs | `granite_top_geared` (GT:641-660) | `pumice_top` (PT:621-641); `pumice_top_geared` only passes parameters through |
 | Register block | `granite_csr.rdl` (GR) | `pumice_csr.rdl` (PR); same names, offsets, fields and resets |
 | Board switch for the clients | none: `HAS_LPDDR2` is the constant 0 (CT:536) | `CHAR_LPDDR2` builds them (DT:348-352) |
-| `demand_i` | `(|w_wr_sch_v) || (|w_rd_sch_v)` (GC:988): the per-bank FIFO store's schedulable vectors. Both vectors are tied to 0 on the FIFO store (GC:698, GC:705), so `demand_i` is constant 0 (open question 4) | `(|w_wr_sch_v) || (|w_rd_sch_v)` (PC:1397): the record store's schedulable vectors (the pumice record-store chapter) |
-| Pick core's override stage | combinational: granite does not set `REC_LOCK`, so a maintenance override fires in the cycle its condition holds (`common-ip/rtl/macro/mc_scheduler_plane.sv:196`, default 0; the generate is AB:1845) | registered: pumice builds `REC_LOCK` 1 (PC:1173), so the maintenance override is decided one cycle ahead and fires a cycle after its condition holds, re-checking `w_maint_safe`, `w_maint_col_ok` and `maint_req_i` live (AB:1819-1835, AB:1881-1892, AB:2061) |
-| Scheduler `HAS_ZQ` | passed as 0 (GC:779) | not passed; the scheduler plane's default is 0 (`common-ip/rtl/macro/mc_scheduler_plane.sv:57`) |
-| Board logic left with `HAS_LPDDR2` 0 | 200 FF (the granite book's area chapter) | in the pumice book's area chapter; `pumice_core` records a saving of 231 LUT / 518 FF for the whole `HAS_LPDDR2` 0 build (PC:100-103) |
+| `demand_i` | `(|w_wr_sch_v) || (|w_rd_sch_v)` (GC:1041): the per-bank FIFO store's schedulable vectors. Both vectors are tied to 0 on the FIFO store (GC:701, GC:708), so `demand_i` is constant 0 (open question 4) | `(|w_wr_sch_v) || (|w_rd_sch_v)` (PC:1373): the record store's schedulable vectors (the pumice record-store chapter) |
+| Pick core's override stage | combinational: granite builds `REC_LOCK` 0 (`CFG_REC_LOCK`, GC:789), so a maintenance override fires in the cycle its condition holds (`common-ip/rtl/macro/mc_scheduler_plane.sv:211`, default 0; the generate is AB:1845) | registered: pumice builds `REC_LOCK` 1 (PC:1097, `CFG_REC_LOCK`), so the maintenance override is decided one cycle ahead and fires a cycle after its condition holds, re-checking `w_maint_safe`, `w_maint_col_ok` and `maint_req_i` live (AB:1819-1835, AB:1881-1892, AB:2061) |
+| Scheduler `HAS_ZQ` | passed as 0 (GC:773) | not passed; the scheduler plane's default is 0 (`common-ip/rtl/macro/mc_scheduler_plane.sv:65`) |
+| Board logic left with `HAS_LPDDR2` 0 | 200 FF (the granite book's area chapter) | in the pumice book's area chapter; `pumice_core` records a saving of 231 LUT / 518 FF for the whole `HAS_LPDDR2` 0 build (PC:102-105) |
 
 : Table TR.8: What differs between the two cores around the training plane
 
@@ -496,8 +496,8 @@ Stale comment:
 
 Open questions:
 
-1. `CAL_TRAIN_TIMING.t_readout` resets to 0 in both register blocks (GR:543;
-   PR:596). The consequence is that a DQ calibration started before software
+1. `CAL_TRAIN_TIMING.t_readout` resets to 0 in both register blocks (GR:524;
+   PR:582). The consequence is that a DQ calibration started before software
    programs the field ends at once with `cal_err` = 1 (DQ:159-162; Section
    TR.5.2).
 2. LPDDR2 needs `ROW_WIDTH` of at least 14 for the MR32, MR40 and MR63
@@ -519,7 +519,7 @@ Open questions:
    the aligner's hold, or to either synchronizer's depth, can make the DQ
    calibration store a word that is part old and part new.
 4. In granite `demand_i` is constant 0, because the per-bank FIFO store ties
-   both schedulable vectors to 0 (GC:698, GC:705, GC:988). The consequence
+   both schedulable vectors to 0 (GC:701, GC:708, GC:1041). The consequence
    is that on an LPDDR2 build of granite `CAL_CTRL.zq_defer_en` has no
    effect: the ZQ controller never enters `ZQ_DEFER` (ZQ:113), never asks
    for ZQCL, and `zq_overdue` never rises (ZQ:134-135). pumice drives the

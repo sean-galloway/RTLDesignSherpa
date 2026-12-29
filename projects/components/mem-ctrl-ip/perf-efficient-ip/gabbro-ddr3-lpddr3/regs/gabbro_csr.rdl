@@ -7,14 +7,18 @@
 // map is granite_csr.rdl narrowed to what gabbro_core has a port for, plus the
 // DDR3 registers taken from scoria_csr.rdl (research-ip/scoria-ddr3-lpddr3).
 //
-// ADDRESSING RULE. A register carried from granite keeps granite's address; a
-// register carried from scoria keeps scoria's address; the one gabbro-only
-// register (REF_STATUS) takes a fresh address that is a hole in BOTH parents
-// (0x198). No carried register collides with a live register of the other
-// parent at the address it brings: scoria's INIT_TUNING (0x050, which would
-// have hit granite's TIMINGS_RP_AP) is not carried -- gabbro_core has no
-// zq_retries / init_timeout port. The host reads the map BY NAME through the
-// generated regmap; offsets are not a contract.
+// ADDRESSING RULE (Micro Architect, 2026-12-28; memory-controllers MC-063).
+// An offset means the same register in every controller's map. A register
+// gabbro shares with another controller sits at that controller's offset, and
+// an offset another map uses for a register gabbro does not build stays EMPTY
+// here (a hole): 0x050 (INIT_TUNING, research maps), 0x0A0-0x0F0 (the LPDDR2
+// calibration block of the DDR2 maps), 0x180-0x188 (LP_MR1..3_OP). MC-063
+// moved, with scoria: TIMINGS_RP_AP 0x050 -> 0x078, WRLVL_STATUS0 /
+// WRLVL_STATUS1 / ZQ_OBS_INTERVAL 0x0E0 / 0x0E4 / 0x0E8 -> 0x0F4 / 0x0F8 /
+// 0x0FC, REF_STATS_POSTPONE / REF_STATS_PULLIN 0x184 / 0x188 -> 0x1D8 / 0x1DC.
+// The scheduler registers are the shared types of
+// common-ip/regs/mc_sched_csr.rdl. The host reads the map BY NAME through the
+// generated regmap. common-ip dv test_mc_sched_cfg_alignment holds the rule.
 //
 // NOT CARRIED from granite (gabbro_core has no port for them):
 //   CTRL.init_start / pwr_req_* / soft_reset, STATUS.init_error / power_state
@@ -39,6 +43,8 @@
 // MR0's WR re-derived for 2.5 ns CK (WR 6, which also covers 3.125 ns).
 //
 // Address Space: 4 KB (12-bit address), 32-bit registers, little-endian.
+
+`include "../../../common-ip/regs/mc_sched_csr.rdl"
 
 addrmap gabbro_csr {
     name = "DDR3 Memory Controller CSR (gabbro SKU)";
@@ -166,20 +172,10 @@ addrmap gabbro_csr {
 
     } TIMINGS_CL_CWL_WR @ 0x01C;
 
-    reg {
-        name = "Timings: auto-precharge tRP per column path";
-        desc = "The tRP the bank timer's auto-precharge self-close reloads, in
-                MC cycles, per column path (memory-controllers MC-020). The
-                self-close fires when its later counter (tRAS from the ACT, or
-                the column's tRTP / tWR) reaches zero; the field is the exact
-                hop from that fire to the next ACT, enforced as exactly N.
-                Reset = tRP's reset, i.e. the shared tRP.";
-
-        field { sw = rw; hw = r; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tRP_AP_RD[7:0]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)";  } tRP_AP_WR[15:8] = 8'd3;
-        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
-
-    } TIMINGS_RP_AP @ 0x050;
+    mc_timings_rp_ap_r #(
+        .TRP_AP_RD_RST (3),
+        .TRP_AP_WR_RST (3)
+    ) TIMINGS_RP_AP @ 0x078;   // = tRP's reset
 
     reg {
         name = "Timings: tRTP / tRTW";
@@ -201,33 +197,38 @@ addrmap gabbro_csr {
     reg {
         name = "DFI Command Phase Placement";
         desc = "Which DFI sub-phase carries the READ vs WRITE command, to match
-                the PHY's rdphase/wrphase contract. The fields are 2 bits, one
-                per phase of the 4-phase gear this map describes; a build at
-                another DFI_RATE clamps a value past its last phase to the last
-                phase (never wraps). The reset 0 / 0 is a placeholder carried
+                the PHY's rdphase/wrphase contract. The phase fields are 3 bits,
+                the layout of the pumice, scoria and granite maps (converged
+                2026-12-28). A value above DFI_RATE-1 is not legal when
+                DFI_RATE < the field width (the Genesys2 build is a 4-phase
+                gear: 0..3); gabbro_top_geared clamps such a value to the
+                build's last phase, it never wraps. The reset 0 / 0 is a placeholder carried
                 from scoria (its DDR2 a7ddrphy board point), not derived for
                 the Genesys2 k7ddrphy at CL 6 / CWL 5: board measurement
-                pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
-                build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -> 2). bl is the
+                pending (gabbro TASK-001 phase 4). gear_ratio is read-only and
+                driven by the build: gabbro_top_geared drives it from its
+                GEAR_RATIO parameter, log2(DFI_RATE), the same constant the
+                DFI plane runs at (Genesys2 k7ddrphy nphases 4 -> reads 2). bl is the
                 JEDEC burst length the controller frames DFI words with; it
                 must equal MR0's (8 on DDR3). row_phase places every
                 non-column command and the DUAL_ISSUE row lane.";
 
-        field { sw = rw; hw = r; desc = "READ command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending";  } rd_phase[1:0]   = 2'd0;
-        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'b0;
-        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending"; } wr_phase[5:4]   = 2'd0;
-        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_6[6:6] = 1'b0;
-        field { sw = r;  hw = na; desc = "gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(400/100) = 2."; } gear_ratio[8:7] = 2'd2;
+        field { sw = rw; hw = r; desc = "READ command DFI sub-phase. Values above DFI_RATE-1 are not legal (clamped to the last phase). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending";  } rd_phase[2:0]   = 3'd0;
+        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase. Values above DFI_RATE-1 are not legal (clamped to the last phase). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending"; } wr_phase[6:4]   = 3'd0;
+        // gear_ratio: 0=1:1, 1=1:2, 2=1:4, 3=1:8. Read-only, driven by the
+        // build (the pumice / granite form, converged 2026-12-28): the field
+        // and the DFI plane take the same GEAR_RATIO constant.
+        field { sw = r; hw = w; desc = "gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (gabbro_top_geared GEAR_RATIO), which the DFI plane runs. The Genesys2 board build (DFI_RATE 4, 400 / 100 MHz) reads 2. Writes are ignored."; } gear_ratio[8:7];
         field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats): 8 on DDR3"; } bl[12:9] = 4'd8;
-        // granite's DFI_PHASE.row_phase at granite's bit 13 (2 bits here, as
-        // gabbro's other phase fields: a 4-phase gear). The DUAL_ISSUE row
+        // granite's DFI_PHASE.row_phase at granite's bits [15:13] (3 bits, as
+        // gabbro's other phase fields since 2026-12-28). The DUAL_ISSUE row
         // lane rides it beside a column (SCHED_POLICY.dual_issue), and so does
         // every other non-column command, so all row commands share one phase
         // (the host's phase-exact JEDEC derivation assumes that). Reset 0 is
         // the single-issue placement (every row command on phase 0) and is
         // lane-legal on the board (rd_phase 2, wr_phase 3).
-        field { sw = rw; hw = r; desc = "Non-column (row) command DFI sub-phase (0..3): every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. The lane runs only with this off rd_phase and wr_phase. Static: change only while idle."; } row_phase[14:13] = 2'd0;
-        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:15] = 17'h0;
+        field { sw = rw; hw = r; desc = "Non-column (row) command DFI sub-phase: every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. Values above DFI_RATE-1 are not legal (clamped to the last phase). The lane runs only with this off rd_phase and wr_phase. Static: change only while idle."; } row_phase[15:13] = 3'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } DFI_PHASE @ 0x060;
 
@@ -239,7 +240,10 @@ addrmap gabbro_csr {
                 not derived for the Genesys2 k7ddrphy at CL 6 / CWL 5; they are
                 what gabbro_core's T_RTW default is derived from. Board
                 measurement pending (gabbro TASK-001 phase 4).
-                memtype is a read-only constant: gabbro is DDR3-only, and the
+                memtype is a read-only constant: gabbro is DDR3-only (gabbro_core
+                has no memory-type input and builds no LPDDR3 path, so there is
+                nothing a writable bit could select; the other three maps have
+                it rw), and the
                 field reads 0 in scoria's encoding (0 = DDR3) so software that
                 reads it by name identifies the part. refresh_burst: 1..8 REFs
                 drained per refresh request.
@@ -423,7 +427,7 @@ addrmap gabbro_csr {
         desc = "Live countdown to the next ZQCS, MC cycles. Read twice and
                 subtract to confirm the interval is running.";
         field { sw = r; hw = w; desc = "cycles to the next ZQCS"; } zq_interval_cnt[31:0];
-    } ZQ_OBS_INTERVAL @ 0x0E8;
+    } ZQ_OBS_INTERVAL @ 0x0FC;
 
     //=========================================================================
     // Write leveling (scoria's registers, addresses kept). Timings in MC cycles,
@@ -472,7 +476,7 @@ addrmap gabbro_csr {
                 timed out, swept with no flip.";
         field { sw = r; hw = w; desc = "strobes emitted";         } wrlvl_attempts[15:0];
         field { sw = r; hw = w; desc = "result transitions seen"; } wrlvl_flips[31:16];
-    } WRLVL_STATUS0 @ 0x0E0;
+    } WRLVL_STATUS0 @ 0x0F4;
 
     reg {
         name = "Write Leveling Status 1";
@@ -488,65 +492,40 @@ addrmap gabbro_csr {
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_13[15:13] = 3'h0;
         field { sw = r; hw = w; desc = "MR1[7]: in leveling mode";  } wrlvl_en[16:16];
         field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_17[31:17] = 15'h0;
-    } WRLVL_STATUS1 @ 0x0E4;
+    } WRLVL_STATUS1 @ 0x0F8;
 
     //=========================================================================
     // Scheduler / page policy (granite's registers, addresses kept)
     //=========================================================================
 
-    reg {
-        name = "Scheduler Policy";
-        desc = "Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.";
+    // The scheduler register block: one definition for every controller,
+    // common-ip/regs/mc_sched_csr.rdl (memory-controllers MC-063). The types
+    // carry the fields and the descriptions; the reset parameters below are
+    // this controller's settings (gabbro_sched_cfg.svh, the CFG_ name beside
+    // each value) or its own value where no setting exists. common-ip dv
+    // test_mc_sched_cfg_alignment holds them equal.
+    mc_sched_policy_r #(
+        .DUAL_ISSUE_RST      (1),   // CFG_DUAL_ISSUE
+        .FAST_RD_RELEASE_RST (1),   // CFG_FAST_RD_RELEASE
+        .FAST_REARM_SPAN_RST (1),   // CFG_FAST_REARM_SPAN
+        .AGE_THRESH_RST      (4),
+        .DIR_MODE_RST        (0)    // CFG_RD_PRIO_EN
+    ) SCHED_POLICY @ 0x068;
 
-        field { sw = rw; hw = r; desc = "0=build default, 1=in_order, 2=fr_fcfs, 3=age_threshold"; } order_mode[1:0] = 2'h0;
-        field { sw = rw; hw = r; desc = "Priority sub-policy: 0=default, 1=none, 2=load_over_store, 3=age_boost"; } prio_sub[3:2] = 2'h0;
-        field { sw = rw; hw = r; desc = "Row-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending"; } row_sel[5:4] = 2'h0;
-        field { sw = rw; hw = r; desc = "Column-arbiter select: 0=default(oldest), 1=most_pending, 2=fewest_pending"; } col_sel[7:6] = 2'h0;
-        field { sw = rw; hw = r; desc = "Address-arbiter class preference: 0=default, 1=column_first, 2=row_first, 3=precharge_first"; } access_pref[9:8] = 2'h0;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_10[10:10] = 1'b0;
-        field { sw = rw; hw = r; desc = "1 = factor AxQOS into the pick (highest ready first, age tie-break)"; } qos_en[11:11] = 1'b0;
-        field {
-            sw = rw; hw = r;
-            desc = "Dual issue (granite's MC-014 row lane, on gabbro's DFI 3.1 plane, gabbro TASK-001): a ready demand ACT or PRE to another bank rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own. Takes effect only on a DUAL_ISSUE build (the FPGA SKU), with row_phase different from rd_phase and wr_phase and one column command per DFI word. The lever for the patterns that need an ACT per 32-byte beat (close_page, bank interleave). Reset 0, as granite: the host turns it on. Static: change only while idle.";
-        } dual_issue[12:12] = 1'b0;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_13[15:13] = 3'h0;
-        field { sw = rw; hw = r; desc = "Pool-age threshold of the FIFO store (HAS_AGE builds; granite's memory-controllers MC-058, ported to gabbro 2026-12-26). An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them (the tie-break only: the PRE courtesy and the row lane ignore it, LANE_AGED / PRE_COURTESY_AGED 0). 0 = off: the class pick round-robins. RESET 4: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x, single-direction column streams lose a cycle at each bank change; 16: 1.000x / 0.985x; 64: never fires). Inert at HAS_AGE 0"; } age_thresh[23:16] = 8'h4;
-        field { sw = rw; hw = r; desc = "Direction register mode (MC-024). 0 = symmetric (reset), 1 = read priority (SCHED_DIR_RP). Change only while idle."; } dir_mode[24:24] = 1'b0;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_25[31:25] = 7'h0;
+    mc_sched_wr_wm_r #(
+        .WR_HIGH_WM_RST   (2),
+        .WR_LOW_WM_RST    (1),
+        .WR_BATCH_MAX_RST (255),
+        .WR_BATCH_MAX_SW  (r)
+    ) SCHED_WR_WM @ 0x06C;   // wr_batch_max read-only at GABBRO_DIR_BATCH_MAX
 
-    } SCHED_POLICY @ 0x068;
+    mc_page_policy_cfg_r #(
+        .POLICY_MODE_RST (4)
+    ) PAGE_POLICY_CFG @ 0x070;   // hybrid
 
-    reg {
-        name = "Scheduler Write Watermarks";
-        desc = "wr_high_wm / wr_low_wm are read only by the FRFCFS research
-                arbiter; gabbro builds BANK_PICK, so both are INERT (as on
-                granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.";
-
-        field { sw = rw; hw = r; desc = "Write-drain start watermark. INERT on BANK_PICK."; } wr_high_wm[7:0] = 8'h2;
-        field { sw = rw; hw = r; desc = "Write-drain stop watermark. INERT on BANK_PICK."; } wr_low_wm[15:8] = 8'h1;
-        field { sw = r; hw = na; desc = "Direction batch cap (columns per direction before the bus turns to a waiting other direction). Read-only at GABBRO_DIR_BATCH_MAX = 255."; } wr_batch_max[23:16] = 8'hFF;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:24] = 8'h0;
-
-    } SCHED_WR_WM @ 0x06C;
-
-    reg {
-        name = "Page Policy Config";
-        desc = "Axis 2 mode select. Reset 4 (hybrid), granite's measured default
-                (on DDR2; not re-measured on DDR3).";
-
-        field { sw = rw; hw = r; desc = "0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=hybrid (reset). 5..7 retired: fall through to the build default."; } policy_mode[2:0] = 3'h4;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:3] = 29'h0;
-
-    } PAGE_POLICY_CFG @ 0x070;
-
-    reg {
-        name = "Page Timeout Config";
-        desc = "fixed_open / hybrid idle timeout (MC cycles).";
-
-        field { sw = rw; hw = r; desc = "TR init: idle MC cycles a row is held open before the background precharge. 0 DISABLES the timeout. Reset 2 (granite)."; } tr_init[7:0]  = 8'h2;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:8] = 24'h0;
-
-    } PAGE_TIMEOUT_CFG @ 0x074;
+    mc_page_timeout_cfg_r #(
+        .TR_INIT_RST (2)
+    ) PAGE_TIMEOUT_CFG @ 0x074;
 
     reg {
         name = "Refresh Mode Control";
@@ -570,27 +549,31 @@ addrmap gabbro_csr {
 
     reg {
         name = "Refresh Stats: Refreshes";
-        desc = "REF commands granted since reset (16-bit, wraps). Free-running;
-                read as a delta around a run.";
-        field { sw = r; hw = w; desc = "REF grants since reset"; } VAL[15:0];
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+        desc = "REF commands granted since reset. The counter is 16 bits and wraps;
+                the field is 32 bits as in the other maps, upper half 0.
+                Free-running; read as a delta around a run.";
+        field { sw = r; hw = w; desc = "REF grants since reset (16-bit counter, zero-extended)"; } VAL[31:0];
     } REF_STATS_REF @ 0x15C;
 
     reg {
         name = "Refresh Stats: Postpone Events";
         desc = "Mode A telemetry: tREFI expiries withheld by the sustained-demand
-                postpone (16-bit, wraps).";
-        field { sw = r; hw = w; desc = "refi-expiry events withheld by postpone"; } VAL[15:0];
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
-    } REF_STATS_POSTPONE @ 0x184;
+                postpone. The field is 32 bits, scoria's layout (converged
+                2026-12-28); the counter behind it (mc_xddr3_refresh_ctrl, the
+                same one scoria reads) is 16 bits and saturates at 0xFFFF, zero-
+                extended here as it is on scoria.";
+        field { sw = r; hw = w; desc = "refi-expiry events withheld by postpone"; } VAL[31:0];
+    } REF_STATS_POSTPONE @ 0x1D8;
 
     reg {
         name = "Refresh Stats: Pull-In Events";
-        desc = "Mode A telemetry: early grants taken under pull-in credit (16-bit,
-                wraps).";
-        field { sw = r; hw = w; desc = "early grants under pull-in credit"; } VAL[15:0];
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
-    } REF_STATS_PULLIN @ 0x188;
+        desc = "Mode A telemetry: early grants taken under pull-in credit. The
+                field is 32 bits, scoria's layout (converged 2026-12-28); the
+                counter behind it (mc_xddr3_refresh_ctrl, the same one scoria
+                reads) is 16 bits and saturates at 0xFFFF, zero-extended here as it
+                is on scoria.";
+        field { sw = r; hw = w; desc = "early grants under pull-in credit"; } VAL[31:0];
+    } REF_STATS_PULLIN @ 0x1DC;
 
     //=========================================================================
     // Store combining telemetry (granite's registers, addresses kept)
@@ -609,17 +592,10 @@ addrmap gabbro_csr {
         field { sw = r; hw = w; desc = "read merges performed"; } VAL[31:0];
     } STORE_STATS_RD_MERGE @ 0x190;
 
-    reg {
-        name = "Scheduler Read-Priority Direction Register";
-        desc = "Read only when SCHED_POLICY.dir_mode = 1 (MC-024). Static
-                configuration: change only while the controller is idle.";
-
-        field { sw = rw; hw = r; desc = "Write-starvation bound, MC cycles (0 = never). Reset 512."; } wr_starve[11:0] = 12'd512;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_12[15:12] = 4'h0;
-        field { sw = rw; hw = r; desc = "Write hold cap, columns (0 = no cap). Reset 128."; } wr_burst[23:16] = 8'd128;
-        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
-
-    } SCHED_DIR_RP @ 0x194;
+    mc_sched_dir_rp_r #(
+        .WR_STARVE_RST (512),   // CFG_WR_STARVE
+        .WR_BURST_RST  (128)    // CFG_WR_BURST
+    ) SCHED_DIR_RP @ 0x194;
 
     reg {
         name = "Refresh Status";

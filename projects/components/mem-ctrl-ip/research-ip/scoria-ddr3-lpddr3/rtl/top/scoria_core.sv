@@ -55,7 +55,7 @@
 //   - SCHED_CORE: must be mc_common_pkg MC_SCHED_BANK_PICK (elaboration error
 //     otherwise): the record store's pick core. The BANK_* / CLOSE_ON_DRAIN /
 //     PP_OPEN_DRAIN_ARM policy knobs are RUNTIME (scoria TASK-012): ports
-//     driven by the SCHED_KNOBS / SCHED_BANK_DIR CSRs, taken by
+//     driven by the SCHED_KNOBS / SCHED_POLICY.dir_mode / SCHED_DIR_RP CSRs, taken by
 //     mc_scheduler_plane (RUNTIME_POLICY_KNOBS) at a quiescent point. The
 //     FR_* knob ports (SCHED_KNOBS FR fields, SCHED_FR_DIR) are still latched
 //     but read only by the FR-FCFS core, which is not built: inert.
@@ -141,8 +141,8 @@ module scoria_core
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
     parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE,
-    parameter bit RUNTIME_PICK_MODES = 1'b1,  // research: SCHED_POLICY pick knobs live
-    parameter bit ROW_HIT_HELD      = 1'b1,   // FR-FCFS only: inert
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES,  // research: SCHED_POLICY pick knobs live
+    parameter bit ROW_HIT_HELD      = CFG_ROW_HIT_HELD,   // FR-FCFS only: inert
     parameter bit HEAD_HIT_FIRST       = 1'b0,   // must be 0
     parameter int BANK_CAM_DEPTH       = 0,      // must be 0 (the per-bank CAM store is not built)
     parameter int BANK_CAM_WR_POOL     = 0,      // must be 0
@@ -242,9 +242,11 @@ module scoria_core
     input  logic [7:0]                 sched_age_thresh_i,
     input  logic                       dual_issue_en_i,  // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
     input  logic                       fast_rd_en_i,     // SCHED_POLICY.fast_rd_release (FAST_RD_RELEASE builds)
+    input  wire logic                  fast_rearm_span_i = CFG_FAST_REARM_SPAN, // SCHED_POLICY.fast_rearm_span (FAST_REARM_SPAN builds; BUG-009)
     // ---- runtime pick-core policy knobs (scoria TASK-012; SCHED_KNOBS /
-    //      SCHED_FR_DIR / SCHED_BANK_DIR). Applied by mc_scheduler_plane only
-    //      at a quiescent point (512 cycles with no demand and no command).
+    //      SCHED_FR_DIR, and the BANK_PICK read priority: SCHED_POLICY.dir_mode
+    //      / SCHED_DIR_RP). Applied by mc_scheduler_plane only at a quiescent
+    //      point (512 cycles with no demand and no command).
     input  logic                       close_on_drain_i,
     input  logic                       fr_prepick_ap_last_i,
     input  logic                       fr_ap_next_row_early_i,
@@ -265,9 +267,19 @@ module scoria_core
     input  logic                       bank_row_fire_stale_i,
     input  logic                       bank_dir_owns_rows_i,
     input  logic [7:0]                 bank_dir_hold_idle_i,
-    input  logic                       bank_rd_prio_i,
-    input  logic [11:0]                bank_wr_starve_i,
-    input  logic [7:0]                 bank_wr_burst_i,
+    input  logic                       sched_rd_prio_en_i,  // SCHED_POLICY.dir_mode (MC-024)
+    input  logic [11:0]                sched_wr_starve_i,   // SCHED_DIR_RP.wr_starve
+    input  logic [7:0]                 sched_wr_burst_i,    // SCHED_DIR_RP.wr_burst
+    // ---- the adaptive read / write switch (mc_cmd_arb_bank DIR_ADAPT):
+    //      SCHED_DIR_ADAPT / SCHED_DIR_STARVE (MC-063; constants before).
+    //      Defaults are the registers' resets, the settings.
+    input  wire logic                  dir_adapt_en_i = CFG_DIR_ADAPT,
+    input  wire logic [5:0]            dir_wr_hi_i    = 6'(CFG_DIR_WR_HI),
+    input  wire logic [5:0]            dir_wr_lo_i    = 6'(CFG_DIR_WR_LO),
+    input  wire logic [7:0]            dir_idle_i     = 8'(CFG_DIR_IDLE),
+    input  wire logic [11:0]           dir_starve_i   = 12'(CFG_DIR_STARVE),
+    input  wire logic [3:0]            dir_close_i    = 4'd0,
+    input  wire logic                  dir_close_excl_i = 1'b0,
     // ---- MC-037 (SCHED_FAIR_CFG): 0 = row-hit streak cap + AXI-id batch
     //      fairness; 1 = BC4 on the fly (NOT IMPLEMENTED: BL8 always, the
     //      streak cap off). fair_en_i / fair_cap_i shape the cap.
@@ -511,17 +523,11 @@ module scoria_core
     localparam int CNTW       = $clog2(CAM_N + 1);
     // The effective core and its record settings (pumice_core's): BANK_PICK
     // on exact records with the row-hit lookup lane, the armed drain close
-    // in page mode 0, and the adaptive read / write switch at pumice's
-    // SCHED_DIR_ADAPT / SCHED_DIR_STARVE reset values.
-    localparam int  SCHED_CORE_EFF = mc_common_pkg::MC_SCHED_BANK_PICK;
-    localparam bit  HR_EXACT   = 1'b1;
-    localparam logic [MC_LU_N-1:0] HR_LOOKUP = MC_LU_N'(1) << MC_LU_ROW_HIT;
-    localparam bit  BP_DRAIN_CLOSE_ARMED = CFG_BANK_DRAIN_CLOSE_ARMED;
-    localparam bit  BP_DIR_ADAPT       = CFG_DIR_ADAPT;
-    localparam logic [5:0]  BP_DIR_WR_HI  = 6'(CFG_DIR_WR_HI);
-    localparam logic [5:0]  BP_DIR_WR_LO  = 6'(CFG_DIR_WR_LO);
-    localparam logic [7:0]  BP_DIR_IDLE   = 8'(CFG_DIR_IDLE);
-    localparam logic [11:0] BP_DIR_STARVE = 12'(CFG_DIR_STARVE);
+    // in page mode 0, and the adaptive read / write switch on the dir_*
+    // ports (the SCHED_DIR_ADAPT / SCHED_DIR_STARVE CSRs, MC-063).
+    // The plane's policy parameters are scoria_sched_cfg.svh's CFG_* values,
+    // bound at u_sched_plane (MC-063).
+    localparam logic [MC_LU_N-1:0] HR_LOOKUP = MC_LU_N'(CFG_CAM_LOOKUP);
     // a record's column step per DRAM burst, in mapper column units: one CAM
     // burst is BURST_WORDS DFI words
     localparam int  REC_COL_STRIDE = (BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH;
@@ -1101,16 +1107,16 @@ module scoria_core
     // exact head records with the record lock (REC_LOCK), the MC-037 streak
     // cap, the adaptive read / write switch (DIR_ADAPT) and the armed
     // drain close. The behavioural knobs stay runtime (RUNTIME_POLICY_KNOBS,
-    // the SCHED_KNOBS / SCHED_BANK_DIR CSRs); the FR_* knobs and the
+    // the SCHED_KNOBS / SCHED_POLICY.dir_mode / SCHED_DIR_RP CSRs); the FR_* knobs and the
     // SCHED_FR_DIR CSR feed only mc_cmd_arb_frfcfs, which is not built.
     // ======================================================================
     mc_scheduler_plane #(
+        // geometry and wiring (bound by the core)
         .NUM_RANKS     (NUM_RANKS),
         .NUM_BANKS     (NUM_BANKS),
         .ROW_WIDTH     (ROW_WIDTH),
         .COL_WIDTH     (COL_WIDTH),
         .AXI_ID_WIDTH  (IW),
-        .NUM_ENTRIES   (CAM_N),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_HISTORY_EN(CMD_HISTORY_EN),
         .CMD_DELAY     (CMD_DELAY_EFF),
@@ -1119,56 +1125,74 @@ module scoria_core
         .HAS_INIT_SEQUENCER(1'b0),        // u_init / u_mode_reg above
         .HAS_MODE_REGISTER (1'b0),
         .HAS_REFRESH_CTRL  (1'b0),        // u_refresh above
-        // The knob latch's reset values: scoria_csr's resets (SCHED_KNOBS /
-        // SCHED_FR_DIR / SCHED_BANK_DIR), which equal scoria_sched_cfg.svh
-        // (CFG_*). The CSRs take over at the first quiescent point.
-        .CLOSE_ON_DRAIN    (CFG_CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED(CFG_BANK_AP_DRAIN_ARMED),
-        .BANK_AP_SIBLING_HOLD(CFG_BANK_AP_SIBLING_HOLD),
-        .BANK_ROW_FIRE_STALE(CFG_BANK_ROW_FIRE_STALE),
-        .BANK_DRAIN_CLOSE_ARMED(BP_DRAIN_CLOSE_ARMED),
-        .HAS_RD_PRIO       (CFG_HAS_RD_PRIO),        // built; SCHED_KNOBS.bank_rd_prio (reset CFG_RD_PRIO_EN) selects it
-        .DIR_OWNS_ROWS     (CFG_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE     (CFG_DIR_HOLD_IDLE),
-        .DIR_ADAPT         (BP_DIR_ADAPT),
-        .DEMAND_PIPE       (CFG_DEMAND_PIPE),        // as pumice: the open-row demand veto one stage later
-        .PREPICK_AP_LAST   (1'b0),
-        .AP_NEXT_ROW_EARLY (1'b1),
-        .AP_GUARD_SAME_ROW (1'b1),
-        .PRE_EARLY         (1'b1),
-        .AP_ON_CONFLICT    (1'b1),
-        .FR_RD_PRIO        (1'b1),
-        .FR_REF_EARLY      (1'b1),
-        .FR_ANRE_LANE      (1'b1),
-        .FR_PRE_HOLD_HIT   (1'b1),
-        .FR_FAST_CLASSIFY  (1'b1),        // TASK-010: the 100 MHz classify (cycle-identical)
-        .PP_OPEN_DRAIN_ARM (CFG_PP_OPEN_DRAIN_ARM),
-        .FR_AP_DRAIN_OPEN  (1'b0),
-        .FR_WR_STARVE      (512),
-        .FR_WR_BURST       (128),
-        .FR_DIR_IDLE       (32),
-        .RUNTIME_POLICY_KNOBS(1'b1),
-        .HAS_STREAK_CAP    (1'b1),        // always built under records (g_bad_cap rejects 0)
-        .RESTART_QUIESCE   (RESTART_QUIESCE),
-        .ROW_HIT_HELD      (ROW_HIT_HELD),   // FR-FCFS only: inert on BANK_PICK
-        .FAST_RD_RELEASE   (FAST_RD_RELEASE),
-        .FAST_REARM_SPAN   (CFG_FAST_REARM_SPAN),
-        .LANE_AGED         (CFG_LANE_AGED),
-        .PRE_COURTESY_AGED (CFG_PRE_COURTESY_AGED),
-        .BANK_TW           (CFG_BANK_TW),
-        .BANK_EVT_REG      (CFG_BANK_EVT_REG),
-        .DUAL_ISSUE        (DUAL_ISSUE),
-        .SCHED_CORE        (SCHED_CORE_EFF),
-        .RUNTIME_PICK_MODES(RUNTIME_PICK_MODES),   // FR-FCFS only: inert on BANK_PICK
-        .HEAD_EXACT        (HR_EXACT),
-        .REC_LOCK          (1'b1),        // MC-043: the record lock
-        .CAM_LOOKUP        (HR_LOOKUP)
+        // policy: one CFG_* setting per parameter, in the settings file's order
+        // (MC-063; common-ip dv test_mc_sched_cfg_alignment holds the form)
+        // ---- store contract and pick core ----
+        .NUM_ENTRIES            (NUM_ENTRIES),
+        .SCHED_CORE             (CFG_SCHED_CORE),
+        .HEAD_EXACT             (CFG_HEAD_EXACT),
+        .CAM_LOOKUP             (CFG_CAM_LOOKUP),
+        .REC_LOCK               (CFG_REC_LOCK),
+        .GATED_ROW              (CFG_GATED_ROW),
+        // ---- row lane and command release ----
+        .DUAL_ISSUE             (DUAL_ISSUE),
+        .FAST_RD_RELEASE        (FAST_RD_RELEASE),
+        .FAST_REARM_SPAN        (CFG_FAST_REARM_SPAN),
+        // ---- pick core, BANK_PICK ----
+        .CLOSE_ON_DRAIN         (CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED    (CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED (CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_AP_SIBLING_HOLD   (CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE    (CFG_BANK_ROW_FIRE_STALE),
+        .LANE_AGED              (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED      (CFG_PRE_COURTESY_AGED),
+        .RESTART_QUIESCE        (RESTART_QUIESCE),
+        // ---- bus direction, BANK_PICK ----
+        .HAS_RD_PRIO            (CFG_HAS_RD_PRIO),
+        .RD_PRIO_EN             (CFG_RD_PRIO_EN),
+        .WR_STARVE              (CFG_WR_STARVE),
+        .WR_BURST               (CFG_WR_BURST),
+        .DIR_OWNS_ROWS          (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE          (CFG_DIR_HOLD_IDLE),
+        .DIR_ADAPT              (CFG_DIR_ADAPT),
+        // ---- streak cap and record fairness ----
+        .HAS_STREAK_CAP         (CFG_HAS_STREAK_CAP),
+        .STREAK_COL_N           (CFG_STREAK_COL_N),
+        // ---- page policy ----
+        .HAS_PAGE_POLICY        (CFG_HAS_PAGE_POLICY),
+        .PP_TIMEOUT_CLOSE       (CFG_PP_TIMEOUT_CLOSE),
+        .PP_TELEMETRY           (CFG_PP_TELEMETRY),
+        .PP_OPEN_DRAIN_ARM      (CFG_PP_OPEN_DRAIN_ARM),
+        .DEMAND_PIPE            (CFG_DEMAND_PIPE),
+        // ---- timers and statistics ----
+        .BANK_TW                (CFG_BANK_TW),
+        .BANK_EVT_REG           (CFG_BANK_EVT_REG),
+        .HAS_STALL_STATS        (CFG_HAS_STALL_STATS),
+        // ---- run-time knob latch ----
+        .RUNTIME_POLICY_KNOBS   (CFG_RUNTIME_POLICY_KNOBS),
+        // ---- per-entry core only (not built at SCHED_CORE = BANK_PICK) ----
+        .RUNTIME_PICK_MODES     (RUNTIME_PICK_MODES),
+        .PREPICK_AP_LAST        (CFG_PREPICK_AP_LAST),
+        .AP_NEXT_ROW_EARLY      (CFG_AP_NEXT_ROW_EARLY),
+        .AP_GUARD_SAME_ROW      (CFG_AP_GUARD_SAME_ROW),
+        .PRE_EARLY              (CFG_PRE_EARLY),
+        .AP_ON_CONFLICT         (CFG_AP_ON_CONFLICT),
+        .FR_AP_DRAIN_OPEN       (CFG_FR_AP_DRAIN_OPEN),
+        .FR_ANRE_LANE           (CFG_FR_ANRE_LANE),
+        .FR_REF_EARLY           (CFG_FR_REF_EARLY),
+        .FR_PRE_HOLD_HIT        (CFG_FR_PRE_HOLD_HIT),
+        .FR_FAST_CLASSIFY       (CFG_FR_FAST_CLASSIFY),
+        .FR_RD_PRIO             (CFG_FR_RD_PRIO),
+        .FR_WR_STARVE           (CFG_FR_WR_STARVE),
+        .FR_WR_BURST            (CFG_FR_WR_BURST),
+        .FR_DIR_IDLE            (CFG_FR_DIR_IDLE),
+        .ROW_HIT_HELD           (ROW_HIT_HELD)
     ) u_sched_plane (
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
         .dual_issue_en_i    (w_dual_en),
-        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN),   // no scoria register for it
+        .fast_rearm_span_i  (fast_rearm_span_i),
         .fast_rd_en_i       (fast_rd_en_i),
         .knobs_i            (w_knobs),
         .restart_quiesce_en_i(r_rq_en),
@@ -1295,15 +1319,14 @@ module scoria_core
         .rd_head2_i         (w_rd_head2),
         .wr_lu_i            (w_wr_lu),
         .rd_lu_i            (w_rd_lu),
-        // the adaptive read / write switch: pumice's CSR resets, constants
-        // here (scoria has no SCHED_DIR_ADAPT / SCHED_DIR_STARVE CSRs)
-        .dir_adapt_en_i     (BP_DIR_ADAPT),
-        .dir_wr_hi_i        (BP_DIR_WR_HI),
-        .dir_wr_lo_i        (BP_DIR_WR_LO),
-        .dir_idle_i         (BP_DIR_IDLE),
-        .dir_starve_i       (BP_DIR_STARVE),
-        .dir_close_i        (4'd0),
-        .dir_close_excl_i   (1'b0),
+        // the adaptive read / write switch (SCHED_DIR_ADAPT / SCHED_DIR_STARVE)
+        .dir_adapt_en_i     (dir_adapt_en_i),
+        .dir_wr_hi_i        (dir_wr_hi_i),
+        .dir_wr_lo_i        (dir_wr_lo_i),
+        .dir_idle_i         (dir_idle_i),
+        .dir_starve_i       (dir_starve_i),
+        .dir_close_i        (dir_close_i),
+        .dir_close_excl_i   (dir_close_excl_i),
         .wr_sch_blk_o       (w_wr_sch_blk),
         .rd_sch_blk_o       (w_rd_sch_blk),
         .sch_blk_act_o      (w_sch_blk_act),
@@ -1328,9 +1351,9 @@ module scoria_core
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        .sched_rd_prio_en_i (bank_rd_prio_i),   // SCHED_KNOBS / SCHED_BANK_DIR (TASK-012)
-        .sched_wr_starve_i  (bank_wr_starve_i),
-        .sched_wr_burst_i   (bank_wr_burst_i),
+        .sched_rd_prio_en_i (sched_rd_prio_en_i),   // SCHED_POLICY.dir_mode / SCHED_DIR_RP, through the knob latch
+        .sched_wr_starve_i  (sched_wr_starve_i),
+        .sched_wr_burst_i   (sched_wr_burst_i),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         // command stream out

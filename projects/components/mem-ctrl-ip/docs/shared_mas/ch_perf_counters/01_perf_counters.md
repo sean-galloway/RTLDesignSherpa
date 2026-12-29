@@ -142,7 +142,7 @@ declared at `WIDE_W` 48, `CNT_W` 32 and `OCC_W` 16 (PKG:376-395).
 
 `R_PER_ID` 0 is correct for both controllers because each returns R in AR
 order through its read-return ring, with no per-id release, so R bursts never
-interleave (PC:96-99; `granite_core.sv:1139-1140`, `gabbro_core.sv:1409-1412`).
+interleave (PC:96-99; `granite_core.sv:1192-1193`, `gabbro_core.sv:1462-1465`).
 
 ## The counters of `mc_perf_counters`
 
@@ -210,7 +210,7 @@ controllers resolve `N_SUBCMD` to 1 at their default geometry (Table PC.9).
 
 The stream is the scheduler plane's whole output. Initialization commands
 enter the scheduler plane through its init port
-(`granite_core.sv:868-871`, `gabbro_core.sv:1081`), and refresh commands
+(`granite_core.sv:921-924`, `gabbro_core.sv:1134`), and refresh commands
 leave on the same stream, but only the RD, WR, ACT and PRE classes have
 counters (PC:247-253).
 
@@ -342,8 +342,8 @@ passthrough interface acknowledges a read in its request cycle and never
 stalls, so a back-to-back read could return the previous window's row
 counters. Any APB, AXI-Lite or UART host path is slower than that (PC:38-42).
 
-The software sequence is (`granite_csr.rdl:1029-1033`,
-`gabbro_csr.rdl:720-724`):
+The software sequence is (`granite_csr.rdl:872-876`,
+`gabbro_csr.rdl:696-700`):
 
 1. Write `PERF_CTRL.snap` = 1 to open a window, and discard what the shadows
    now hold.
@@ -529,30 +529,30 @@ values are identical; only the RDL line numbers differ.
 
 | Item | granite | gabbro |
 |---|---|---|
-| Instance of `mc_perf_counters` | `granite_core.g_perf.u_perf` (`granite_core.sv:1142-1186`) | `gabbro_core.g_perf.u_perf` (`gabbro_core.sv:1414-1458`) |
-| Instance of `mc_age_perf_counters` | `granite_core.g_perf.u_age_perf` (`granite_core.sv:1189-1197`) | `gabbro_core.g_perf.u_age_perf` (`gabbro_core.sv:1461-1469`) |
-| Generate gate | `GRANITE_PERF_CNT`, default 0 in core and top (`granite_core.sv:110`, `:1141`; `granite_top_geared.sv:63`, passed at `:541`) | `GABBRO_PERF_CNT`, default 0 in core and top (`gabbro_core.sv:127`, `:1413`; `gabbro_top_geared.sv:89`, passed at `:690`) |
-| Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`granite_core.sv:1198-1203`) | The same (`gabbro_core.sv:1470-1475`) |
-| `NUM_BANKS` | `NUM_BANKS` = 8 (`granite_core.sv:1143`, `:34`) | `NUM_BANKS` = `GABBRO_NUM_BANKS` = 8 (`gabbro_core.sv:1415`, `:65`; `gabbro_pkg.sv:32`) |
-| `ROW_WIDTH` | `ROW_WIDTH` = 14 by default (`granite_core.sv:1144`, `:35`); 13 on the Nexys A7 rig (`granite_char_harness.sv:32`, `granite_char_macro.sv:46`) | `ROW_WIDTH` = `GABBRO_ROW_WIDTH` = 15 (`gabbro_core.sv:1416`, `:66`; `gabbro_pkg.sv:33`) |
-| `NUM_ENTRIES` | `NUM_ENTRIES` = `GRANITE_SEAM_N` = 16 (`granite_core.sv:1145`, `:41`; `granite_pkg.sv:33`) | `NUM_ENTRIES` = `GABBRO_SEAM_N` = 16 (`gabbro_core.sv:1417`, `:72`; `gabbro_pkg.sv:59`) |
-| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` = 8 (`granite_core.sv:1146`, `:156`, `:31`) | `IW` = `AXI_ID_WIDTH` = 8 (`gabbro_core.sv:1418`, `:183`, `:59`) |
-| `HEAD_LAG` | constant 1 (`granite_core.sv:1147`) | constant 1 (`gabbro_core.sv:1419`) |
-| `R_PER_ID` | constant 0 (`granite_core.sv:1148`) | constant 0 (`gabbro_core.sv:1420`) |
-| `snap_i` | `perf_snap_i` (`granite_core.sv:242`, `:1152`, `:1192`) from `PERF_CTRL.snap` (`granite_top_geared.sv:658`) | `perf_snap_i` (`gabbro_core.sv:311`, `:1424`, `:1464`) from `PERF_CTRL.snap` (`gabbro_top_geared.sv:818`) |
-| Command taps | `w_cmd_v && w_cmd_rdy`, `w_cmd_op`, `w_cmd_ap`, `DUAL_ISSUE && w_cmd2_act`, `DUAL_ISSUE && w_cmd2_pre` (`granite_core.sv:1153-1157`); `DUAL_ISSUE` default 1 (`:74`) | The same expressions (`gabbro_core.sv:1425-1429`); `DUAL_ISSUE` default 1 (`:86`) |
-| Row-outcome taps | `w_pick_evt` (declared `:411`, driven by the scheduler plane's `pick_evt_o`, `:958`), `w_rd_head`, `w_rd_head2`, `w_rd_sch_row`, `w_rd_issue_v && w_rd_issue_rdy`, `w_rd_issue_slot`, `w_bank_row_active[0]` (`granite_core.sv:1158-1164`) | The same nets: `w_pick_evt` (declared `:498`, driven `:1173`), and the rest (`gabbro_core.sv:1430-1436`) |
-| AXI read taps | The core's `s_axi_ar*` / `s_axi_r*` (`granite_core.sv:1165-1170`) | The core's `s_axi_ar*` / `s_axi_r*` (`gabbro_core.sv:1437-1442`), which are the DFI-word side of the top's width converter, not the host port (`gabbro_core.sv:1409-1410`) |
-| Thresholds | `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` (`granite_core.sv:243-244`, `:1193-1194`) from `PERF_QDEPTH_CFG` (`granite_top_geared.sv:659-660`) | The same (`gabbro_core.sv:312-313`, `:1465-1466`; `gabbro_top_geared.sv:819-820`) |
-| Event word | `w_age_evt` (`granite_core.sv:610`, `:1195`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:692`): the storage-plane passes the store core's event word straight out (SBF:144, SBF:342) | `w_age_evt` (`gabbro_core.sv:501`, `:1467`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:784`), the same pass-through |
-| Store backends that drive the event word 0 | none; every buildable value is the FIFO store (`granite_core.sv:61`) | none; the default is 1 (`gabbro_core.sv:90`) |
-| Store `HAS_AGE` | default 1 (`granite_core.sv:91`, passed `:621`) | default 1 (`gabbro_core.sv:110`, passed `:713`) |
-| Store `HEAD2_EN` | default 1 (`granite_core.sv:76`, passed `:619`) | default 1 (`gabbro_core.sv:96`, passed `:711`) |
-| Bank-queue depth | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`granite_core.sv:75`, passed `:618`) | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`gabbro_core.sv:95`, passed `:709`) |
-| Shadows to the top | `perf_stat_o` -> `w_perf`, `perf_age_stat_o` -> `w_perf_age` (`granite_core.sv:245-246`; `granite_top_geared.sv:370-371`, `:661-662`) | The same names (`gabbro_core.sv:314-315`; `gabbro_top_geared.sv:300-301`, `:821-822`) |
-| Shadows to the register block | `granite_top_geared.sv:413-444` (`PERF_INFO.built` at `:413`) | `gabbro_top_geared.sv:543-574` (`PERF_INFO.built` at `:543`) |
-| `DFI_RATE`, `N_SUBCMD` | `DFI_RATE` 2 (`granite_core.sv:37`); `N_SUBCMD` = 1 when `DFI_RATE` does not exceed the burst length (`:149`), which holds at the core defaults and on the Nexys A7 rig | `DFI_RATE` 4 (`gabbro_core.sv:68`, `gabbro_pkg.sv:35`); `N_SUBCMD` 1 (`:166`, `:1400`) |
-| What the command count precedes | The DDR2 / LPDDR2 formatter, so the count is the same for both memory types and for either `DFI_CDC_EN` setting (`granite_core.sv:1130-1134`) | The DFI plane, so the count is the same for either `DFI_CDC_EN` setting (`gabbro_core.sv:1398-1403`) |
+| Instance of `mc_perf_counters` | `granite_core.g_perf.u_perf` (`granite_core.sv:1195-1239`) | `gabbro_core.g_perf.u_perf` (`gabbro_core.sv:1467-1511`) |
+| Instance of `mc_age_perf_counters` | `granite_core.g_perf.u_age_perf` (`granite_core.sv:1242-1250`) | `gabbro_core.g_perf.u_age_perf` (`gabbro_core.sv:1514-1522`) |
+| Generate gate | `GRANITE_PERF_CNT`, default 0 in core and top (`granite_core.sv:111`, `:1194`; `granite_top_geared.sv:65`, passed at `:541`) | `GABBRO_PERF_CNT`, default 0 in core and top (`gabbro_core.sv:128`, `:1466`; `gabbro_top_geared.sv:91`, passed at `:690`) |
+| Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`granite_core.sv:1251-1256`) | The same (`gabbro_core.sv:1523-1528`) |
+| `NUM_BANKS` | `NUM_BANKS` = 8 (`granite_core.sv:1196`, `:36`) | `NUM_BANKS` = `GABBRO_NUM_BANKS` = 8 (`gabbro_core.sv:1468`, `:67`; `gabbro_pkg.sv:32`) |
+| `ROW_WIDTH` | `ROW_WIDTH` = 14 by default (`granite_core.sv:1197`, `:37`); 13 on the Nexys A7 rig (`granite_char_harness.sv:32`, `granite_char_macro.sv:46`) | `ROW_WIDTH` = `GABBRO_ROW_WIDTH` = 15 (`gabbro_core.sv:1469`, `:68`; `gabbro_pkg.sv:33`) |
+| `NUM_ENTRIES` | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 16, the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:1198`, `:43`; `granite_pkg.sv:33`) | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 16, equal to `GABBRO_SEAM_N` (`gabbro_core.sv:1470`, `:74`; `gabbro_pkg.sv:59`) |
+| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` = 8 (`granite_core.sv:1199`, `:157`, `:33`) | `IW` = `AXI_ID_WIDTH` = 8 (`gabbro_core.sv:1471`, `:184`, `:61`) |
+| `HEAD_LAG` | constant 1 (`granite_core.sv:1200`) | constant 1 (`gabbro_core.sv:1472`) |
+| `R_PER_ID` | constant 0 (`granite_core.sv:1201`) | constant 0 (`gabbro_core.sv:1473`) |
+| `snap_i` | `perf_snap_i` (`granite_core.sv:245`, `:1205`, `:1245`) from `PERF_CTRL.snap` (`granite_top_geared.sv:662`) | `perf_snap_i` (`gabbro_core.sv:314`, `:1477`, `:1517`) from `PERF_CTRL.snap` (`gabbro_top_geared.sv:823`) |
+| Command taps | `w_cmd_v && w_cmd_rdy`, `w_cmd_op`, `w_cmd_ap`, `DUAL_ISSUE && w_cmd2_act`, `DUAL_ISSUE && w_cmd2_pre` (`granite_core.sv:1206-1210`); `DUAL_ISSUE` default 1 (`:74`) | The same expressions (`gabbro_core.sv:1478-1482`); `DUAL_ISSUE` default 1 (`:86`) |
+| Row-outcome taps | `w_pick_evt` (declared `:411`, driven by the scheduler plane's `pick_evt_o`, `:958`), `w_rd_head`, `w_rd_head2`, `w_rd_sch_row`, `w_rd_issue_v && w_rd_issue_rdy`, `w_rd_issue_slot`, `w_bank_row_active[0]` (`granite_core.sv:1211-1217`) | The same nets: `w_pick_evt` (declared `:498`, driven `:1173`), and the rest (`gabbro_core.sv:1483-1489`) |
+| AXI read taps | The core's `s_axi_ar*` / `s_axi_r*` (`granite_core.sv:1218-1223`) | The core's `s_axi_ar*` / `s_axi_r*` (`gabbro_core.sv:1490-1495`), which are the DFI-word side of the top's width converter, not the host port (`gabbro_core.sv:1462-1463`) |
+| Thresholds | `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` (`granite_core.sv:246-247`, `:1246-1247`) from `PERF_QDEPTH_CFG` (`granite_top_geared.sv:663-664`) | The same (`gabbro_core.sv:315-316`, `:1518-1519`; `gabbro_top_geared.sv:824-825`) |
+| Event word | `w_age_evt` (`granite_core.sv:613`, `:1248`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:692`): the storage-plane passes the store core's event word straight out (SBF:144, SBF:342) | `w_age_evt` (`gabbro_core.sv:504`, `:1520`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:784`), the same pass-through |
+| Store backends that drive the event word 0 | none; every buildable value is the FIFO store (`granite_core.sv:63`) | none; the default is 1 (`gabbro_core.sv:92`) |
+| Store `HAS_AGE` | default 1 (`granite_core.sv:93`, passed `:621`) | default 1 (`gabbro_core.sv:112`, passed `:713`) |
+| Store `HEAD2_EN` | default 1 (`granite_core.sv:78`, passed `:619`) | default 1 (`gabbro_core.sv:98`, passed `:711`) |
+| Bank-queue depth | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`granite_core.sv:77`, passed `:618`) | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`gabbro_core.sv:97`, passed `:709`) |
+| Shadows to the top | `perf_stat_o` -> `w_perf`, `perf_age_stat_o` -> `w_perf_age` (`granite_core.sv:248-249`; `granite_top_geared.sv:372-373`, `:665-666`) | The same names (`gabbro_core.sv:317-318`; `gabbro_top_geared.sv:302-303`, `:826-827`) |
+| Shadows to the register block | `granite_top_geared.sv:415-446` (`PERF_INFO.built` at `:413`) | `gabbro_top_geared.sv:546-577` (`PERF_INFO.built` at `:543`) |
+| `DFI_RATE`, `N_SUBCMD` | `DFI_RATE` 2 (`granite_core.sv:39`); `N_SUBCMD` = 1 when `DFI_RATE` does not exceed the burst length (`:149`), which holds at the core defaults and on the Nexys A7 rig | `DFI_RATE` 4 (`gabbro_core.sv:70`, `gabbro_pkg.sv:35`); `N_SUBCMD` 1 (`:166`, `:1400`) |
+| What the command count precedes | The DDR2 / LPDDR2 formatter, so the count is the same for both memory types and for either `DFI_CDC_EN` setting (`granite_core.sv:1183-1187`) | The DFI plane, so the count is the same for either `DFI_CDC_EN` setting (`gabbro_core.sv:1451-1456`) |
 
 : Table PC.9: The two instances, parameter by parameter and tap by tap
 
@@ -628,8 +628,8 @@ there. `PERF_CTRL` is in neither list and stays timed.
 
 | Build or test | granite | gabbro |
 |---|---|---|
-| Core and top defaults | 0 (`granite_core.sv:110`, `granite_top_geared.sv:63`) | 0 (`gabbro_core.sv:127`, `gabbro_top_geared.sv:89`) |
-| Core testbench | 0: the `granite_core` tests pass no `GRANITE_PERF_CNT`, so the core default holds (`perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_core.py:623-646`) | 0: snap tied low, shadows read 0 (`perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tb/gabbro_core_tb.sv:222-225`) |
+| Core and top defaults | 0 (`granite_core.sv:111`, `granite_top_geared.sv:65`) | 0 (`gabbro_core.sv:128`, `gabbro_top_geared.sv:91`) |
+| Core testbench | 0: the `granite_core` tests pass no `GRANITE_PERF_CNT`, so the core default holds (`perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_core.py:629-652`) | 0: snap tied low, shadows read 0 (`perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tb/gabbro_core_tb.sv:225-228`) |
 | Top-level DV perf test | 1, with `DFI_CDC_EN` 0: `test_granite_top_perf` (`perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_top_perf.py:318`) | 1, with `DFI_CDC_EN` 0: `test_gabbro_top_perf` (`perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tests/top/test_gabbro_top_perf.py:286`) |
 | Char harness and macro, as modules | 0 by default (`granite_char_harness.sv:71`, `granite_char_macro.sv:62`) | 0 by default (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_harness.sv:91`, `gabbro_char_macro.sv:92` in the same directory) |
 | UART simulation top of the rig | 0 by default (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/dv/tb/granite_char_uart_tb_top.sv:78`); the 285-cell char perf proxy sets it to 1 when the tree's TB top has the parameter (`research-ip/pumice-ddr2-lpddr2/dv/tests/perf/test_pumice_char_perf.py:636-642`) | 1 by default, the board build's value (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/dv/tb/gabbro_char_uart_tb_top.sv:30-31`) |
@@ -787,13 +787,13 @@ suite, and the top-level retirement counts quoted for granite above.
 
 Stale or garbled comments, both controllers unless stated:
 
-1. `granite_core.sv:1135-1138` and `gabbro_core.sv:1404-1408` read "the read
+1. `granite_core.sv:1188-1191` and `gabbro_core.sv:1457-1461` read "the read
    issue (w_rd_issue_v / slot), the bank image, and (w_rd_head, either storage
    backend) and the store's per-slot rows". The phrase "and (w_rd_head, ...)"
    is a broken edit. The intended list is: the pick event, the read issue and
    slot, the bank image, the head records `w_rd_head` / `w_rd_head2`, and the
    per-slot rows.
-2. `granite_core.sv:107-109` and `gabbro_core.sv:124-126` say that with the
+2. `granite_core.sv:108-110` and `gabbro_core.sv:125-127` say that with the
    gate at 0 the core is "bit-identical to before". The comment predates the
    pool age: the default core now builds the store with `HAS_AGE` 1 whatever
    the gate is, and the store's event registers exist in the RTL on every
@@ -803,26 +803,26 @@ Stale or garbled comments, both controllers unless stated:
    fields are decoded from those registers" for the same reason.
 4. APC:65-66 says back-to-back columns happen because "tCCD is one controller
    cycle at DFI rate 2". That describes granite. The file is shared; gabbro
-   runs `DFI_RATE` 4 (`gabbro_core.sv:68`). The statement that back-to-back
+   runs `DFI_RATE` 4 (`gabbro_core.sv:70`). The statement that back-to-back
    columns land in `ret_none0` holds for both.
-5. `granite_csr.rdl:1163-1169` heads the second block "Pool-age counters
+5. `granite_csr.rdl:1006-1012` heads the second block "Pool-age counters
    (0x350 - 0x373) ... granite only". Both parts are out of date: the block
    now runs to 0x384 with the queue-depth registers, and gabbro has the same
-   registers at the same offsets. `gabbro_csr.rdl:854-855` has only a
+   registers at the same offsets. `gabbro_csr.rdl:830-831` has only a
    two-line comment and no address range.
-6. `granite_csr.rdl:1025-1028` and `gabbro_csr.rdl:716-719` say the block at
+6. `granite_csr.rdl:868-871` and `gabbro_csr.rdl:692-695` say the block at
    0x300 to 0x34F is "the same block, at the same addresses" across the
    family's register maps and that a build without the parameter "reads every
    PERF_* register as 0". The first is true of 0x300 to 0x34F only and does
    not mention the registers that follow; the second is not true of
    `PERF_QDEPTH_CFG`, which is read-write.
-7. `granite_core.sv:246` and `granite_core.sv:1187-1188` call the second
+7. `granite_core.sv:249` and `granite_core.sv:1240-1241` call the second
    block's output "pool-age counters" and list only the `PERF_AGE_*`
    registers. The block also carries the queue-depth counters. The gabbro
-   comments name both (`gabbro_core.sv:315`, `:1459-1460`). granite only.
+   comments name both (`gabbro_core.sv:318`, `:1512-1513`). granite only.
 8. The range of `heads0` is written three ways: "0 .. 2 * NUM_BANKS"
    (APC:26), "(0 .. 32)" (PKG:413), and "0 .. 16" in both RDLs
-   (`granite_csr.rdl:1203`, `gabbro_csr.rdl:888`). The field is 6 bits; 0 to
+   (`granite_csr.rdl:1046`, `gabbro_csr.rdl:864`). The field is 6 bits; 0 to
    16 is right for both controllers and 32 is the most the field's 16-bank
    limit allows. The wording differs, not the behaviour.
 9. PC:62-65 and PC:98-102 name the stores `HEAD_LAG` and `R_PER_ID` apply to
@@ -871,8 +871,8 @@ Open questions:
    and passed-over shares are known for granite only.
 8. Not verified: that initialization and refresh commands all leave on the
    counted command stream. The init port was traced into the scheduler plane
-   (`granite_core.sv:868-871`, `gabbro_core.sv:1081`) and from there to the
+   (`granite_core.sv:921-924`, `gabbro_core.sv:1134`) and from there to the
    init inputs of the pick core, `u_bank_pick`
-   (`common-ip/rtl/macro/mc_scheduler_plane.sv:763-765`, `:1587-1589`); the
+   (`common-ip/rtl/macro/mc_scheduler_plane.sv:778-780`, `:1645-1647`); the
    path inside the pick core to the stream's output was not. It matters only for reading `cmd_act` and `cmd_pre` over a window
    that includes initialization.

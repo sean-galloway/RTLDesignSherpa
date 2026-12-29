@@ -75,15 +75,15 @@ instantiates:
 
 | Instance | Module | Line |
 |---|---|---|
-| `u_axi_plane` | `mc_axi4_plane`, `RD_RETURN_RING` 0, `NARROW_EN` 0, no aggregation CAM | `SC:706`, `:720-721`, `:755-756` |
-| `u_store` | `mc_store_cam` | `SC:793` |
-| `u_init` | `mc_xddr3_init_sequencer` | `SC:985` |
-| `u_mode_reg` | `mc_xddr3_mode_register` | `SC:1024` |
-| `u_refresh` | `mc_xddr3_refresh_ctrl` | `SC:1063` |
-| `u_sched_plane` | `mc_scheduler_plane`, BANK_PICK, `HEAD_EXACT` 1, `REC_LOCK` 1 | `SC:1107`, `:1161-1165` |
-| `u_train_plane` | `mc_xddr3_training_plane` | `SC:1381` |
-| `u_dfi_plane` | `mc_dfi_3p1_plane` | `SC:1449` |
-| `u_ocelus_plane` | `mc_ocelus_plane` | `SC:1585` |
+| `u_axi_plane` | `mc_axi4_plane`, `RD_RETURN_RING` 0, `NARROW_EN` 0, no aggregation CAM | `SC:712`, `:726-727`, `:761-762` |
+| `u_store` | `mc_store_cam` | `SC:799` |
+| `u_init` | `mc_xddr3_init_sequencer` | `SC:991` |
+| `u_mode_reg` | `mc_xddr3_mode_register` | `SC:1030` |
+| `u_refresh` | `mc_xddr3_refresh_ctrl` | `SC:1069` |
+| `u_sched_plane` | `mc_scheduler_plane`, BANK_PICK, `HEAD_EXACT` 1, `REC_LOCK` 1 | `SC:1113`, `:1132-1135` |
+| `u_train_plane` | `mc_xddr3_training_plane` | `SC:1404` |
+| `u_dfi_plane` | `mc_dfi_3p1_plane` | `SC:1472` |
+| `u_ocelus_plane` | `mc_ocelus_plane` | `SC:1608` |
 
 : Table 9.2: The instances of `scoria_core`
 
@@ -92,7 +92,7 @@ The two host-side planes are compiled from their current filelists
 Like pumice, scoria has no RTL of its own below the top.
 
 The core stops elaboration for any configuration of the former structure
-(`SC:487-506`): `SCHED_CORE` other than BANK_PICK, `HEAD_REC_STORE` 0, a
+(`SC:499-518`): `SCHED_CORE` other than BANK_PICK, `HEAD_REC_STORE` 0, a
 non-zero `BANK_CAM_DEPTH` or `BANK_CAM_WR_POOL`, `HEAD_HIT_FIRST` 1,
 `WR_MERGE_EN`, `RD_MERGE_EN`, `HAS_SNARF`, `NARROW_EN`, and
 `HAS_STREAK_CAP` 0. The parameters stay on the port list so existing
@@ -102,19 +102,19 @@ instantiations elaborate (`SC:130-134`).
 
 | Class idea | On scoria in the documented tree | Source |
 |---|---|---|
-| Records | Built. One record per page chunk of an AR or AW | `SC:468-471`, `:793` |
-| One CAM per direction | Built: `mc_store_cam`, 16 records per direction, in the core, the tops and the board build (the core and top default was 8 before 2026-12-28) | `SC:123`, `:804`; `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_pkg.sv:50` |
-| Per-bank head records, exact | Built | `SC:517`, `:1163` |
-| BANK_PICK | Built, the only core. The per-entry FR-FCFS core cannot be built | `SC:141`, `:488-489`, `:514` |
-| Record lock | Built | `SC:1164` |
-| Row lane | Built; enabled for DDR3 only | `SC:142`, `:565-567` |
-| Streak cap | Built, required by the record lock; resets on, cap 32 (16 before 2026-12-28); acts only on a record that has waited `REC_FAIR_AGE` (2048) cycles | `SC:125`, `:152`, `:503-504`, `:806`; `research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1159-1161` |
-| Adaptive read / write switch | Built, on the settings file's constants; scoria has no CSR for it | `SC:520-524`, `:1300-1304` |
-| Read priority | Built; `SCHED_KNOBS.bank_rd_prio` resets to 1 since 2026-12-28 (it was 0) | `SC:1130`; `research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1122` |
-| Fast read release, span re-arm | Built; the span re-arm is passed to the plane and tied on since 2026-12-28; scoria has no register for the re-arm rule | `SC:143`, `:1154-1155`, `:1171` |
-| The single axi4-plane | Built | `SC:706` |
-| Read return FIFO | Built: R interleaves across ids and keeps AR order within an id | `SC:700`, `:720` |
-| Aggregation | Not built: the plane's `AGG_DEPTH` stays 0 and its enable is tied off | `SC:755-756` |
+| Records | Built. One record per page chunk of an AR or AW | `SC:480-483`, `:799` |
+| One CAM per direction | Built: `mc_store_cam`, 16 records per direction, in the core, the tops and the board build (the core and top default was 8 before 2026-12-28) | `SC:123`, `:810`; `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_pkg.sv:50` |
+| Per-bank head records, exact | Built | `SC:1133` |
+| BANK_PICK | Built, the only core. The per-entry FR-FCFS core cannot be built | `SC:141`, `:500-501`, `:526` |
+| Record lock | Built | `SC:1135` |
+| Row lane | Built; enabled for DDR3 only | `SC:142`, `:571-573` |
+| Streak cap | Built, required by the record lock; resets on, cap 32 (16 before 2026-12-28); acts only on a record that has waited `REC_FAIR_AGE` (2048) cycles | `SC:125`, `:152`, `:515-516`, `:812`; `research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl:1044-1044` |
+| Adaptive read / write switch | Built; since memory-controllers MC-063 its enable and four thresholds are registers, `SCHED_DIR_ADAPT` (0x1D0) and `SCHED_DIR_STARVE` (0x1D4), resetting to the settings file's values (before, scoria had no register for it and the constants were tied) | `SC:276-280`, `:1157`, `:1323-1327` |
+| Read priority | Built; the enable is `SCHED_POLICY.dir_mode` since MC-063 (it was `SCHED_KNOBS.bank_rd_prio`, bit 20, now reserved) and resets to 1 since 2026-12-28 (it was 0) | `SC:1151-1152`; `common-ip/regs/mc_sched_csr.rdl:129`, `:332` |
+| Fast read release, span re-arm | Built; the span re-arm is on since 2026-12-28 and since MC-063 is the register field `SCHED_POLICY.fast_rearm_span`, reset 1 (before, tied to the setting) | `SC:143`, `:245`, `:1139-1140`, `:1195` |
+| The single axi4-plane | Built | `SC:712` |
+| Read return FIFO | Built: R interleaves across ids and keeps AR order within an id | `SC:706`, `:726` |
+| Aggregation | Not built: the plane's `AGG_DEPTH` stays 0 and its enable is tied off | `SC:761-762` |
 | Settings as registers | Yes, `scoria_csr` | `research-ip/scoria-ddr3-lpddr3/rtl/macro/scoria_csr.rdl` |
 
 : Table 9.3: The class ideas on scoria
@@ -126,17 +126,17 @@ longer built (memory-controllers MC-060):
 
 - **Narrow transfers.** The narrow pack replays R in AR order, which the
   return FIFO does not keep, so the axi4-plane refuses it without the
-  ring (`common-ip/rtl/macro/mc_axi4_plane.sv:197-198`; `SC:500-501`).
+  ring (`common-ip/rtl/macro/mc_axi4_plane.sv:197-198`; `SC:512-513`).
   The board harness default of `NARROW_EN` went from 1 to 0
   (`G2/rtl/scoria_char_macro.sv:81`). The board suite's `half_burst`
   profile still runs and is in Table 9.7; the rig's `half_burst`
   char-path cell cannot run on this build (MC-060).
-- **Write and read combining.** The merge counters read 0 (`SC:604-607`).
+- **Write and read combining.** The merge counters read 0 (`SC:610-613`).
 - **Snarf.**
 - **The per-entry FR-FCFS core and every `fr_*` setting.** The `FR_*`
   knob ports and the `SCHED_FR_DIR` register are still latched and feed
-  nothing (`SC:60-61`, `:1103-1105`).
-- **R in global AR order.** R now interleaves across ids (`SC:700`).
+  nothing (`SC:60-61`, `:1109-1111`).
+- **R in global AR order.** R now interleaves across ids (`SC:706`).
 - **The per-burst plane and the pooled per-burst CAM store.** Archived;
   no controller builds them.
 
@@ -144,14 +144,14 @@ longer built (memory-controllers MC-060):
 
 | Topic | DDR3 | How scoria answers |
 |---|---|---|
-| Init sequence | RESET#, CKE, the exit wait, MR2, MR3, MR1, MR0, then a long ZQ calibration | `mc_xddr3_init_sequencer` with `mc_xddr3_mode_register` (`SC:20-21`, `:985`, `:1024`) |
+| Init sequence | RESET#, CKE, the exit wait, MR2, MR3, MR1, MR0, then a long ZQ calibration | `mc_xddr3_init_sequencer` with `mc_xddr3_mode_register` (`SC:20-21`, `:991`, `:1030`) |
 | ZQ calibration | A long calibration at init and short ones periodically | `mc_xddr3_zq_ctrl` in the training plane; periodic ZQCS runs on DDR3 only. One placement mode cannot fire because the plane ties the ZQ demand to 0 (memory-controllers BUG-008, open) |
 | Write leveling | Required by fly-by routing | `mc_xddr3_wrlvl_ifc` in the training plane; the DFI 3.1 plane carries the per-chip-select leveling handshake |
-| ODT | Needed for writes | Static only: an ODT enable from a CSR, gated by init done, ORed onto the pin. Dynamic ODT is not built (`SC:1533-1554`) |
+| ODT | Needed for writes | Static only: an ODT enable from a CSR, gated by init done, ORed onto the pin. Dynamic ODT is not built (`SC:1556-1577`) |
 | Timings | The DDR3 set adds the reset exit, ZQ and DLL lock waits | All CSRs in controller clock cycles |
-| Refresh | Auto-refresh; DDR3 allows refreshes to be postponed and pulled in | `mc_xddr3_refresh_ctrl`, outside the scheduler plane, a guest on the bus (`SC:1063`) |
-| Burst length | 8 (BC4 on the fly exists in the standard) | `DRAM_BL` 8 (`SC:122`). BC4 on the fly is not implemented; its register bit only turns the streak cap off (`SC:272-274`, `:1175-1176`) |
-| Gear ratio and PHY | DFI 3.1; the board PHY is 1:4 | `DFI_RATE` default 2, board 4 (`SC:117`; `scoria_pkg.sv:44`); `mc_dfi_3p1_plane` with a write-data offset stage (`SC:1556`) |
+| Refresh | Auto-refresh; DDR3 allows refreshes to be postponed and pulled in | `mc_xddr3_refresh_ctrl`, outside the scheduler plane, a guest on the bus (`SC:1069`) |
+| Burst length | 8 (BC4 on the fly exists in the standard) | `DRAM_BL` 8 (`SC:122`). BC4 on the fly is not implemented; its register bit only turns the streak cap off (`SC:284-286`, `:1199-1200`) |
+| Gear ratio and PHY | DFI 3.1; the board PHY is 1:4 | `DFI_RATE` default 2, board 4 (`SC:117`; `scoria_pkg.sv:44`); `mc_dfi_3p1_plane` with a write-data offset stage (`SC:1579`) |
 
 : Table 9.4: What DDR3 asks and how scoria answers
 
@@ -164,16 +164,16 @@ for a row command. That is why the row lane is worth more here than at
 ## What LPDDR3 adds
 
 LPDDR3 is selected by a one-bit register field (`PHY_TIMING.memtype`,
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:420-421`). What the
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top.sv:425-426`). What the
 RTL does for it:
 
 | Topic | In the RTL | Limit |
 |---|---|---|
 | Init | The mode-register-write chain: reset (MR63), ZQ init (MR10), MR1, MR2, MR3 (`common-ip/rtl/fub/mc_xddr3_init_sequencer.sv:200-207`) | The CKE power-up is not modelled (`:118-119`) |
 | Command bus | The formatter's LPDDR3 branch emits the CA word (`common-ip/rtl/fub/mc_xddr3_dfi_cmd_formatter.sv:390-396`) | It is the LPDDR2 CA encoding carried over (`:37-41`) |
-| Refresh | Per-bank refresh, LPDDR3 only (`SC:664-665`) | |
+| Refresh | Per-bank refresh, LPDDR3 only (`SC:670-671`) | |
 | ZQ | No periodic ZQ on LPDDR3 | The ZQ controller runs on DDR3 only |
-| Row lane | Off | The enable is DDR3 only (`SC:565-567`) |
+| Row lane | Off | The enable is DDR3 only (`SC:571-573`) |
 
 : Table 9.5: LPDDR3 in the scoria RTL
 
@@ -186,35 +186,66 @@ scoria's scheduler settings are one file,
 `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_sched_cfg.svh`,
 included at the head of the parameter list of `scoria_core` (`SC:107`),
 `scoria_top` (`scoria_top.sv:34`) and `scoria_top_geared`
-(`scoria_top_geared.sv:69`). It declares the same 29 `CFG_*` constants, in
-the same order, as pumice's file, and pumice is the reference of the
+(`scoria_top_geared.sv:69`). It declares the same 57 `CFG_*` constants
+(29 until memory-controllers MC-063), in the same order, as pumice's file, and pumice is the reference of the
 research class (Chapter 3, "One settings file per member"). The core's
-parameter defaults and its `mc_scheduler_plane` instantiation read
-`CFG_*` (`SC:123-125`, `:142-143`, `:156`, `:519-524`, `:1125-1159`). The
+parameter defaults read `CFG_*`, and its `mc_scheduler_plane` instance
+binds every policy parameter as `.X(CFG_X)`, or `.X(X)` for the six the
+core keeps as parameters (`NUM_ENTRIES`, `DUAL_ISSUE`, `FAST_RD_RELEASE`,
+`RUNTIME_PICK_MODES`, `ROW_HIT_HELD` and `RESTART_QUIESCE`; `SC:123`,
+`:142-145`, `:156`, `:1131-1189`). The
 values per controller are in the shared scheduler chapter,
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2); this chapter
-does not repeat them.
+"Which controller sets what" (Tables 8.2a, 8.2b, 8.2c and 8.2 of the common-ip MAS); this
+chapter does not repeat them.
 
-Between 2026-12-27 and 2026-12-28 scoria's values were set to pumice's:
+Between 2026-12-27 and 2026-12-28, before MC-063, scoria's values were set
+to pumice's (the register names are those of that day; MC-063 renamed two,
+see below):
 
 | Setting | Before | Now | Source |
 |---|---|---|---|
 | `NUM_ENTRIES`, core and top default | 8 | 16 | `SC:123`; `scoria_top.sv:47`; `scoria_top_geared.sv:95` |
-| `SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale`, reset | 0, 0, 0 | 1, 1, 1 (commit af9e16a18) | `scoria_csr.rdl:1118-1120`; `SC:1126-1128` |
-| `SCHED_KNOBS.bank_rd_prio`, reset | 0 | 1 | `scoria_csr.rdl:1122`; `SC:1130` |
-| `SCHED_FAIR_CFG.streak_cap`, reset | 16 | 32 | `scoria_csr.rdl:1161` |
-| `FAST_REARM_SPAN` | 0, not passed to the plane | 1, passed, and `fast_rearm_span_i` tied to it | `SC:1155`, `:1171` |
-| `RESTART_QUIESCE` | 1 | 1, a stated drift from pumice's 0: a DDR3 restart drops RESET#, so the banks must be closed first | `scoria_sched_cfg.svh:35`; `SC:156` |
+| `SCHED_KNOBS.bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale`, reset | 0, 0, 0 | 1, 1, 1 (commit af9e16a18) | `common-ip/regs/mc_sched_csr.rdl:328-330`; `SC:1143-1146` |
+| `SCHED_KNOBS.bank_rd_prio`, reset (since MC-063 `SCHED_POLICY.dir_mode`) | 0 | 1 | `common-ip/regs/mc_sched_csr.rdl:129`; `SC:1152` |
+| `SCHED_FAIR_CFG.streak_cap`, reset | 16 | 32 | `common-ip/regs/mc_sched_csr.rdl:379` |
+| `FAST_REARM_SPAN` | 0, not passed to the plane | 1, passed, and `fast_rearm_span_i` tied to it (since MC-063 driven by `SCHED_POLICY.fast_rearm_span`, reset 1) | `SC:1140`, `:1195` |
+| `RESTART_QUIESCE` | 1 | 1, a stated drift from pumice's 0: a DDR3 restart drops RESET#, so the banks must be closed first | `scoria_sched_cfg.svh:34`; `SC:156` |
 
 : Table 9.11: scoria's scheduler settings before and after the alignment to pumice
 
-`RESTART_QUIESCE` is the one value that differs from pumice, and the file
-carries the reason. The test
-`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds three
-things: the same names in every file, a stated reason on every value that
-differs from pumice's, and the register resets equal to the file
-(`SCHED_KNOBS`, `SCHED_BANK_DIR` and `SCHED_FAIR_CFG` on scoria).
+`RESTART_QUIESCE` is the one value that differs from pumice and is read
+by scoria's build, and the file carries the reason. Two more settings
+differ and are not read by a BANK_PICK build: `CFG_RUNTIME_PICK_MODES`
+and `CFG_FR_FAST_CLASSIFY` are 1 on scoria and 0 on pumice, each marked
+"not yet aligned (MC-063)" in the file (`scoria_sched_cfg.svh:65`,
+`:75`). The test
+`common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds the same
+names in every file, a stated reason on every value that differs from
+pumice's, the binding of every setting at the instance, and the reset of
+every field of the scheduler register block equal to the file.
+
+MC-063 changed scoria's scheduler registers, not its settings values:
+
+| What | Before MC-063 | With MC-063 |
+|---|---|---|
+| Scheduler register definitions | In `scoria_csr.rdl` | In `common-ip/regs/mc_sched_csr.rdl`, shared with pumice, granite and gabbro, at the same offsets |
+| Read priority enable | `SCHED_KNOBS.bank_rd_prio` (bit 20) | `SCHED_POLICY.dir_mode` (bit 24); `SCHED_KNOBS` bit 20 reserved |
+| Write starve and write burst | `SCHED_BANK_DIR`, 0x1A8 | `SCHED_DIR_RP`, 0x194; 0x1A8 empty |
+| Adaptive switch enable and thresholds | Constants tied at the core | `SCHED_DIR_ADAPT` 0x1D0, `SCHED_DIR_STARVE` 0x1D4 |
+| Span re-arm | Constant tied at the core | `SCHED_POLICY.fast_rearm_span` |
+| `SCHED_POLICY` reset | 0x00002000: `fast_rd_release` 1; `dual_issue` 0, no `fast_rearm_span` field, no `dir_mode` field | 0x01007000: `dual_issue` 1, `fast_rd_release` 1, `fast_rearm_span` 1, `dir_mode` 1 |
+
+: Table 9.14: scoria's scheduler registers before and after MC-063
+
+`SCHED_POLICY.dual_issue` resetting to 1 does not turn the row lane on at
+reset: the lane also needs a row phase different from the read and write
+phases, and every DFI phase register resets to 0 (shared register
+chapter, section "`SCHED_POLICY`, 0x068", paragraph "The row lane at
+reset").
+
+The registers are described once, for every controller, in
+`docs/shared_mas/ch_sched_registers/01_sched_registers.md`.
 
 ## The board build
 
@@ -375,7 +406,8 @@ percent or more in total bandwidth and none is down. The 33 cells of
 Table 9.9 are therefore all recovered in bandwidth.
 
 Against `sku100conv`, the aligned build has 4 cells up and 3 down. Both
-groups follow read priority (`bank_rd_prio` reset to 1):
+groups follow read priority (`bank_rd_prio` reset to 1; the field is
+`SCHED_POLICY.dir_mode` since MC-063):
 
 - **Up:** the four multi-generator `col_major_bl8` cells.
   `multigen/defaults` and `multigen/open_page` went from 1,391.9 to
@@ -449,12 +481,13 @@ the BANK_PICK core fit the clock, on DDR3 as on DDR2.
   `restart_quiesce` cell on the BANK_PICK core lost a write and saw a
   command on DFI while RESET# was low: RESET# could fall while a quiesce
   PRE was still in the command release line. Fixed in scoria by counting
-  commands between the pick and the DFI plane (`SC:949-975`). gabbro has
+  commands between the pick and the DFI plane (`SC:955-981`). gabbro has
   the same counters without the fix and is suspected, not confirmed.
 - **Knob reset values: settled 2026-12-28.** pumice builds
   `bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale`
   and `bank_rd_prio` at 1, and scoria's registers now reset all four to
-  1 (`SC:1122-1130`; `scoria_csr.rdl:1118-1122`; they were 0). The first
+  1 (`SC:1143-1152`; `common-ip/regs/mc_sched_csr.rdl:129`, `:328-330`; they were 0;
+  `bank_rd_prio` is `SCHED_POLICY.dir_mode` since MC-063). The first
   three took the mean total over 189 cells from 2,934.7 to 3,571.9 MB/s
   and the mean read latency from 171.3 to 134.9 cycles
   (memory-controllers ISSUE-031). `bank_rd_prio` then moved the mean
@@ -464,9 +497,10 @@ the BANK_PICK core fit the clock, on DDR3 as on DDR2.
 - **`REC_FAIR_AGE` 2048, to rule.** The streak cap acts only on a record
   that has waited 2048 cycles; scoria's top does not expose the
   parameter (`SC:125`; MC-060).
-- **The adaptive direction switch runs on constants.** scoria has no
-  register for it; the constants are the settings file's, equal to
-  pumice's register resets (`SC:520-524`).
+- **The adaptive direction switch: registers since MC-063.** Its enable
+  and thresholds are `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`, resetting
+  to the settings file's values, the same as pumice's (`SC:276-280`).
+  Before, scoria had no register for it and the constants were tied.
 - **Narrow transfers** are lost with the ring (above). No item restores
   them.
 - **Three failing fub soak cells** of the chopper and the splitter, not

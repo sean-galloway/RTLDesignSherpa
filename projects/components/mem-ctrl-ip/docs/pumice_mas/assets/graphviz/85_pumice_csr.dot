@@ -5,7 +5,7 @@
 // readback retiming (read and write answered in the request cycle).
 // The last column is the board constraint class, from
 // projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/fpga/constraints/ddr2_char_top.xdc
-// lines 262 and 307-308 (set_false_path -from u_csr/field_storage_reg[<register>]).
+// lines 262 and 312-313 (set_false_path -from u_csr/field_storage_reg[<register>]).
 // A register the pattern does not name is "timed", whatever it holds.
 // Classes:
 //   host bus, u_core ports (bar) -> Interface.
@@ -53,6 +53,7 @@ digraph pumice_csr {
 <TR><TD ALIGN="LEFT">0x148-0x17C</TD><TD ALIGN="LEFT">PAGE_STATS_*, SCHED_STATS_*, REF_STATS_*, STALL_* (14 registers)</TD><TD>RO</TD><TD ALIGN="LEFT">from the scheduler plane</TD><TD>timed (status)</TD></TR>
 <TR><TD ALIGN="LEFT">0x180-0x188</TD><TD ALIGN="LEFT">LP_MR1_OP, LP_MR2_OP, LP_MR3_OP</TD><TD>RW</TD><TD ALIGN="LEFT">init plane, LPDDR2 mode registers</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
 <TR><TD ALIGN="LEFT">0x18C, 0x190</TD><TD ALIGN="LEFT">STORE_STATS_MERGE, STORE_STATS_RD_MERGE</TD><TD>RO</TD><TD ALIGN="LEFT">from the aggregation counters in the core</TD><TD>timed (status)</TD></TR>
+<TR><TD ALIGN="LEFT">0x194, 0x1A0, 0x1A4</TD><TD ALIGN="LEFT">SCHED_DIR_RP, SCHED_KNOBS, SCHED_FR_DIR</TD><TD>RW</TD><TD ALIGN="LEFT">scheduler plane knob latch: read priority,<BR ALIGN="LEFT"/>pick knobs (taken at a quiet point)</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
 <TR><TD ALIGN="LEFT">0x1AC, 0x1D0, 0x1D4</TD><TD ALIGN="LEFT">SCHED_FAIR_CFG, SCHED_DIR_ADAPT, SCHED_DIR_STARVE</TD><TD>RW</TD><TD ALIGN="LEFT">scheduler plane: streak cap, direction switch</TD><TD BGCOLOR="#EEEEEE">false path</TD></TR>
 <TR><TD ALIGN="LEFT">0x1B0-0x1CC</TD><TD ALIGN="LEFT">SCHED_BANK_CNT_RD0-3, SCHED_BANK_CNT_WR0-3</TD><TD>RO</TD><TD ALIGN="LEFT">from the storage-plane (mc_store_cam)</TD><TD>timed (status)</TD></TR>
 <TR><TD ALIGN="LEFT">0x200</TD><TD ALIGN="LEFT">MON_CTRL (enables, timeout, freq_sel)</TD><TD>RW</TD><TD ALIGN="LEFT">Ocelus plane</TD><TD>timed</TD></TR>

@@ -13,7 +13,10 @@ Every cell, before anything else:
 
   reset    every register read back through the cpuif: software-writable bits
            (single pulses excepted), RSVD fields and the constant fields
-           (ID, gear_ratio, wr_batch_max, memtype) == the RDL defaults; and
+           (ID, wr_batch_max, memtype) == the RDL defaults;
+           DFI_PHASE.gear_ratio (read-only, driven by the build) reads
+           log2(DFI_RATE) and ignores a write; the DFI_PHASE phase fields
+           are 3 bits at [2:0] / [6:4] / [15:13] (the other maps' layout); and
            the TIMINGS_* resets == gabbro_core's T_* defaults (the RDL says
            they are, and the JEDEC audit is built from the T_* parse).
   init     MR2, MR3, MR1, MR0, then ZQCL, on the wire, with each MRS value ==
@@ -154,12 +157,39 @@ async def cocotb_test_gabbro_top_geared(dut):
         chk(False, m)
     chk(nregs >= 50 and nbits > 500, f"reset check compared only {nregs} "
                                      f"registers / {nbits} bits")
+    # DFI_PHASE.gear_ratio: the build's gear, read-only (written, still reads it)
+    gear = DFI_RATE.bit_length() - 1
+    got = await csr.read_field("DFI_PHASE", "gear_ratio")
+    chk(got == gear, f"DFI_PHASE.gear_ratio reads {got}, log2(DFI_RATE) = {gear}")
+    await csr._access(csr.addr("DFI_PHASE"), True, csr.default("DFI_PHASE") ^ (0x3 << 7))
+    got = await csr.read_field("DFI_PHASE", "gear_ratio")
+    chk(got == gear, f"DFI_PHASE.gear_ratio reads {got} after a write, want {gear}")
+    await csr._access(csr.addr("DFI_PHASE"), True, csr.default("DFI_PHASE"))
+    chk([csr.field("DFI_PHASE", f) for f in ("rd_phase", "wr_phase", "row_phase")]
+        == [(0, 3), (4, 3), (13, 3)], "DFI_PHASE phase fields are not 3 bits at 0 / 4 / 13")
+    for reg in ("REF_STATS_POSTPONE", "REF_STATS_PULLIN"):
+        chk(csr.field(reg, "VAL") == (0, 32), f"{reg}.VAL is not 32 bits")
     for (reg, fld), t_name in RESET_EQ_CORE_T.items():
         chk(csr.field_default(reg, fld) == tb.t[t_name],
             f"{reg}.{fld} resets to {csr.field_default(reg, fld)}, "
             f"gabbro_core {t_name} = {tb.t[t_name]}")
     chk(await csr.read_field("STATUS", "init_done") == 0,
         "STATUS.init_done set before the PHY reported init complete")
+
+    # ---- SCHED_POLICY.fast_rd_release / fast_rearm_span (MC-063): the two
+    # fields reach gabbro_core's ports, at reset and after a write ----
+    core = dut.u_top.u_core
+    for want in ((1, 1), (0, 1), (1, 0), (0, 0), (1, 1)):
+        if want != (1, 1) or await csr.read_field("SCHED_POLICY", "fast_rd_release") != 1:
+            await csr.write("SCHED_POLICY", fast_rd_release=want[0], fast_rearm_span=want[1])
+        await RisingEdge(dut.aclk)
+        got_csr = (await csr.read_field("SCHED_POLICY", "fast_rd_release"),
+                   await csr.read_field("SCHED_POLICY", "fast_rearm_span"))
+        got_core = (int(core.fast_rd_en_i.value), int(core.fast_rearm_span_i.value))
+        chk(got_csr == want, f"SCHED_POLICY fast_rd_release / fast_rearm_span read back {got_csr}, want {want}")
+        chk(got_core == want, f"gabbro_core fast_rd_en_i / fast_rearm_span_i = {got_core}, CSR says {want}")
+    chk(await csr.read_field("SCHED_POLICY", "dual_issue") == 1,
+        "the SCHED_POLICY writes above disturbed dual_issue (reset 1)")
 
     # ---- program by name, then let init run ----
     mr = {i: csr.field_default(f"MR{i}", "VAL") for i in range(4)}
@@ -292,8 +322,10 @@ async def cocotb_test_gabbro_top_geared(dut):
                           if nm not in ("RD", "WR") and p != 0})
             chk(not off, f"row commands off row_phase 0: {off[:6]}")
         else:
+            # dual_issue resets to 1 (MC-063); the lane is inert while the
+            # DFI_PHASE phases are equal, which they are at reset
             chk(lane["words"] == 0, f"{lane['words']} two-command words with "
-                                    f"SCHED_POLICY.dual_issue at reset: {lane}")
+                                    f"DFI_PHASE at reset (all phases equal): {lane}")
         if tt == "zq":
             zqcs = cnt["ZQCS"]
             total = await csr.read_field("ZQ_STATUS", "zqcs_total")

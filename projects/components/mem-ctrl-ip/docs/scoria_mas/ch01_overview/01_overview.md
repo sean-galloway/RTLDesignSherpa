@@ -58,20 +58,20 @@ when `HAS_MON` is 1.
 |---|---|---|---|
 | Host-width wrapper | `scoria_top_geared` | the top of a build (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_top_geared.sv`) | "The Tops" |
 | CSR wrapper | `scoria_top` (`u_core` in the geared top) | `scoria_top_geared.sv:416-464` | "The Tops" |
-| Register block | `scoria_csr` - `u_csr` | `scoria_top.sv:401-418` | "The CSR map" |
-| Reset synchronizers | `reset_sync` - `u_reset_sync_aclk`, `u_reset_sync_dfi_clk` | `scoria_top.sv:243-267` | "The Tops" |
-| The core | `scoria_core` - `u_core` | `scoria_top.sv:467-755` | "The Core" |
-| axi4-plane | `mc_axi4_plane` - `u_axi_plane` | `scoria_core.sv:706-791` | "`mc_axi4_plane` as scoria builds it" and the shared chapter |
-| Storage-plane | `mc_store_cam` - `u_store` | `scoria_core.sv:793-895` | "`mc_store_cam` as scoria builds it" and the shared chapter |
-| Restart-quiesce counters | `g_rq` (logic in the core) | `scoria_core.sv:950-978` | "The Core" |
-| Init sequencer | `mc_xddr3_init_sequencer` - `u_init` | `scoria_core.sv:985-1022` | "The init sequencer and the mode register" |
-| Mode register | `mc_xddr3_mode_register` - `u_mode_reg` | `scoria_core.sv:1024-1047` | same |
-| Refresh control | `mc_xddr3_refresh_ctrl` - `u_refresh` | `scoria_core.sv:1063-1096` | "Refresh control" |
-| Scheduler plane | `mc_scheduler_plane` - `u_sched_plane` | `scoria_core.sv:1107-1376` | "The scheduler plane as scoria builds it" |
-| Training plane | `mc_xddr3_training_plane` - `u_train_plane` | `scoria_core.sv:1381-1420` | "The training plane" |
-| DFI 3.1 plane | `mc_dfi_3p1_plane` - `u_dfi_plane` | `scoria_core.sv:1449-1527` | "The DFI 3.1 plane" |
-| Static ODT and write-data offset stages | logic in the core | `scoria_core.sv:1533-1579` | "The DFI 3.1 plane" |
-| Ocelus plane (`HAS_MON` = 1) | `mc_ocelus_plane` - `u_ocelus_plane` | `scoria_core.sv:1585-1677` | "The Ocelus plane as scoria connects it" and the shared chapter |
+| Register block | `scoria_csr` - `u_csr` | `scoria_top.sv:406-423` | "The CSR map" |
+| Reset synchronizers | `reset_sync` - `u_reset_sync_aclk`, `u_reset_sync_dfi_clk` | `scoria_top.sv:246-270` | "The Tops" |
+| The core | `scoria_core` - `u_core` | `scoria_top.sv:472-768` | "The Core" |
+| axi4-plane | `mc_axi4_plane` - `u_axi_plane` | `scoria_core.sv:712-797` | "`mc_axi4_plane` as scoria builds it" and the shared chapter |
+| Storage-plane | `mc_store_cam` - `u_store` | `scoria_core.sv:799-901` | "`mc_store_cam` as scoria builds it" and the shared chapter |
+| Restart-quiesce counters | `g_rq` (logic in the core) | `scoria_core.sv:956-984` | "The Core" |
+| Init sequencer | `mc_xddr3_init_sequencer` - `u_init` | `scoria_core.sv:991-1028` | "The init sequencer and the mode register" |
+| Mode register | `mc_xddr3_mode_register` - `u_mode_reg` | `scoria_core.sv:1030-1053` | same |
+| Refresh control | `mc_xddr3_refresh_ctrl` - `u_refresh` | `scoria_core.sv:1069-1102` | "Refresh control" |
+| Scheduler plane | `mc_scheduler_plane` - `u_sched_plane` | `scoria_core.sv:1113-1399` | "The scheduler plane as scoria builds it" |
+| Training plane | `mc_xddr3_training_plane` - `u_train_plane` | `scoria_core.sv:1404-1443` | "The training plane" |
+| DFI 3.1 plane | `mc_dfi_3p1_plane` - `u_dfi_plane` | `scoria_core.sv:1472-1550` | "The DFI 3.1 plane" |
+| Static ODT and write-data offset stages | logic in the core | `scoria_core.sv:1556-1602` | "The DFI 3.1 plane" |
+| Ocelus plane (`HAS_MON` = 1) | `mc_ocelus_plane` - `u_ocelus_plane` | `scoria_core.sv:1608-1700` | "The Ocelus plane as scoria connects it" and the shared chapter |
 
 : Table 3.1: Every block scoria builds
 
@@ -83,16 +83,16 @@ and the refresh control.
 ## What this build fixes at elaboration
 
 `scoria_core` stops elaboration with `$error` for any parameter setting the
-single-plane build cannot honor (`scoria_core.sv:487-506`).
+single-plane build cannot honor (`scoria_core.sv:499-518`).
 
 | Guard | Condition that stops elaboration | Line |
 |---|---|---|
-| `g_bad_core` | `SCHED_CORE` is not `BANK_PICK` | `:488-490` |
-| `g_bad_store` | `HEAD_REC_STORE` is 0, or `BANK_CAM_DEPTH` or `BANK_CAM_WR_POOL` is not 0, or `HEAD_HIT_FIRST` is 1 | `:491-493` |
-| `g_bad_merge` | `WR_MERGE_EN` or `RD_MERGE_EN` is 1 | `:494-496` |
-| `g_bad_snarf` | `HAS_SNARF` is 1 | `:497-499` |
-| `g_bad_narrow` | `NARROW_EN` is 1 | `:500-502` |
-| `g_bad_cap` | `HAS_STREAK_CAP` is 0 | `:503-505` |
+| `g_bad_core` | `SCHED_CORE` is not `BANK_PICK` | `:500-502` |
+| `g_bad_store` | `HEAD_REC_STORE` is 0, or `BANK_CAM_DEPTH` or `BANK_CAM_WR_POOL` is not 0, or `HEAD_HIT_FIRST` is 1 | `:503-505` |
+| `g_bad_merge` | `WR_MERGE_EN` or `RD_MERGE_EN` is 1 | `:506-508` |
+| `g_bad_snarf` | `HAS_SNARF` is 1 | `:509-511` |
+| `g_bad_narrow` | `NARROW_EN` is 1 | `:512-514` |
+| `g_bad_cap` | `HAS_STREAK_CAP` is 0 | `:515-517` |
 
 : Table 3.2: Elaboration guards in scoria_core
 
@@ -103,7 +103,7 @@ Five consequences follow, and the rest of the book assumes them.
   the scheduler plane, but nothing reads them. The CSR chapter lists them as
   inert.
 - **There is no merge.** The two merge statistics outputs are tied to 0
-  (`scoria_core.sv:606-607`), so `STORE_STATS_MERGE` and
+  (`scoria_core.sv:612-613`), so `STORE_STATS_MERGE` and
   `STORE_STATS_RD_MERGE` read 0.
 - **There is no narrow-transfer support.** Every AXI beat must be a full
   DW-bit beat. The guard's message gives the reason: the narrow pack replays

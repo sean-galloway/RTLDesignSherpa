@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-023** — never recycle a number, even when its item closed.
+**Next ID: BUG-024** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -16,7 +16,7 @@ exactly one state by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 3 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 19 | done (kept for history) |
+| [closed/](closed/) | 20 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -40,6 +40,10 @@ None.
 
 ## Closed
 
+- **BUG-023** -- the knob latch never took a write when the refresh interval was 512
+  controller cycles or less. CLOSED 2026-12-28: a refresh or ZQCS no longer restarts the quiet
+  count and the take waits out its window; `test_mc_sched_knob_latch.py`.
+  [closed/BUG-023.md](closed/BUG-023.md).
 - **BUG-021** -- an LPDDR2 MRR never raised `dfi_rddata_en`, and late MRR data after a timeout or abort could
   reach a read. CLOSED 2026-12-22 (fix 1dd9527ec; tests red then green; boards clean; formal pass after
   MC-054, rec_pick noap depth gap stays in ISSUE-016). [closed/BUG-021.md](closed/BUG-021.md).

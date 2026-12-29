@@ -49,7 +49,7 @@ module granite_core
     // is the research arbiter the product shipped on until then.
     // Micro Architect, 2026-10-22: granite (the product) carries the BANK_PICK core;
     // since 2026-12-27 it is the only core mc_store_bank_fifo builds on (MC-062).
-    parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,
+    // The pick core is CFG_SCHED_CORE (granite_sched_cfg.svh), not a parameter (MC-063).
     parameter bit FAST_REARM_SPAN = CFG_FAST_REARM_SPAN, // the fast release's span re-arm (BUG-009; granite's default 1 = the span rule, 0 = the idle-run rule)
     // Storage backend (recovery plan 2.4, Phase 4 -- pumice TASK-050):
     //   1 = mc_store_bank_fifo: per-bank FIFOs of slots, records read off the
@@ -88,20 +88,19 @@ module granite_core
     parameter int AXI_SKID_DEPTH   = 2,    // R and W skid depth in the AXI slave shells (2..8); 2 measured cycle-identical to 4
     parameter bit SHARED_ADDR_MAP  = 1'b0, // 1 = one address mapper for both intakes with an alternating grant: -23 percent on the mixed family, so OFF
     // Scheduler / DFI knobs (pumice TASK-055), granite defaults = the measured form:
-    parameter bit HAS_PAGE_POLICY   = 1'b1, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
+    parameter bit HAS_PAGE_POLICY   = CFG_HAS_PAGE_POLICY, // 0 = no runtime page-policy engine (close-on-drain alone): measured -8 percent on 8-thread streams, so ON
     parameter int BANK_CAP_MIXED    = 6,    // FIFO store: per-bank cap while the other direction holds entries (pumice TASK-058; 0 = off)
     parameter bit HAS_AGE           = 1'b1, // store pool age: oldest-first across the bank queues as the pick's tie-break (CSR SCHED_POLICY.age_thresh, reset 4; MC-058, the Micro Architect 2026-12-25); 0 compiles the ages out
-    // LANE_AGED (memory-controllers MC-058): the row lane reads the store's aged
-    // set. 0 for granite: the lane shares the main row select's rotor, so on
-    // the aged set both pick the same ACT and the lane never fires. Inert at
-    // HAS_AGE 0.
-    parameter bit LANE_AGED         = CFG_LANE_AGED,
-    // PRE_COURTESY_AGED (MC-058): the aged flag lifts the PRE courtesy. 0 for
-    // granite: the aged flag is the oldest-first tie-break, not a starvation
-    // signal; the direction register's batch cap bounds the wait. Inert at
-    // HAS_AGE 0.
-    parameter bit PRE_COURTESY_AGED = CFG_PRE_COURTESY_AGED,
-    parameter bit PP_TIMEOUT_CLOSE  = 1'b1, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
+    // CFG_LANE_AGED (memory-controllers MC-058): the row lane reads the store's
+    // aged set. 0 for granite: the lane shares the main row select's rotor, so
+    // on the aged set both pick the same ACT and the lane never fires. Inert
+    // at HAS_AGE 0.
+    // CFG_PRE_COURTESY_AGED (MC-058): the aged flag lifts the PRE courtesy. 0
+    // for granite: the aged flag is the oldest-first tie-break, not a
+    // starvation signal; the direction register's batch cap bounds the wait.
+    // Inert at HAS_AGE 0. Both are settings (granite_sched_cfg.svh), not
+    // parameters (MC-063).
+    parameter bit PP_TIMEOUT_CLOSE  = CFG_PP_TIMEOUT_CLOSE, // page-policy idle-timeout close; 0 compiles the timers out (inert at tr_init 0, the default)
     parameter int BANK_TW           = CFG_BANK_TW,    // per-bank timer width (pumice TASK-056): 5 covers DDR2 at <= 100 MHz (tRC 6), measured cycle-identical; 8 = the CSR field width; a CSR value above the range arms mc_bank_timers' out-of-range guard (never enforced short, memory-controllers ISSUE-010)
     parameter bit BANK_EVT_REG      = CFG_BANK_EVT_REG, // bank timer counters load one register after the pick's fire strobe (TASK-003 100 MHz; readiness exact); 0 = the live load
     parameter bit STORE_MERGE_EN    = 1'b0, // MUST be 0 since 2026-12-27 (elaboration error otherwise): the single mc_axi4_plane builds no combining. History: // FIFO-store combining (TASK-006, default ON since 2026-10-29): a write into a live uncommitted same-{bank,row,col} write entry, a read as a shadow of a live unissued same-key read ticket; 0 = every access its own entry
@@ -215,6 +214,8 @@ module granite_core
     input  logic [PHW-1:0]             rd_phase_i, wr_phase_i,
     input  logic [PHW-1:0]             row_phase_i,     // DFI_PHASE.row_phase: every non-column command (the row lane rides it)
     input  logic                       dual_issue_en_i, // SCHED_POLICY.dual_issue (DUAL_ISSUE builds)
+    input  wire logic                  fast_rd_en_i      = CFG_FAST_RD_RELEASE, // SCHED_POLICY.fast_rd_release (FAST_RD_RELEASE builds; MC-063)
+    input  wire logic                  fast_rearm_span_i = CFG_FAST_REARM_SPAN, // SCHED_POLICY.fast_rearm_span (FAST_REARM_SPAN builds; BUG-009, MC-063)
     input  logic [7:0]                 t_phy_wrlat_i, t_rddata_en_i,
     input  logic [1:0]                 gear_i,
     input  logic [3:0]                 bl_i,
@@ -611,8 +612,8 @@ module granite_core
     // '0 on every other backend
     mc_age_evt_t w_age_evt;
     generate if (STORE_BACKEND != 0) begin : g_fifo_store
-        if (SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
-            $error("granite_core: STORE_BACKEND=1 (mc_store_bank_fifo) produces head records only -- SCHED_CORE must be BANK_PICK");
+        if (CFG_SCHED_CORE != mc_common_pkg::MC_SCHED_BANK_PICK) begin : g_bad_core
+            $error("granite_core: STORE_BACKEND=1 (mc_store_bank_fifo) produces head records only -- CFG_SCHED_CORE must be BANK_PICK");
         end
         mc_store_bank_fifo #(
             .NUM_QUEUES         (STORE_QUEUES),
@@ -759,50 +760,87 @@ module granite_core
     // Plane 2: command scheduler (external-init mode; init lives in u_init_plane)
     // ======================================================================
     mc_scheduler_plane #(
-        .HAS_PAGE_POLICY    (HAS_PAGE_POLICY),
-        .PP_TIMEOUT_CLOSE   (PP_TIMEOUT_CLOSE),
-        .PP_TELEMETRY       (1'b0),   // granite wires no *_STATS CSRs (the stat_* outputs below are open)
-        .BANK_TW            (BANK_TW),
-        .BANK_EVT_REG       (BANK_EVT_REG),
-        .HAS_STALL_STATS    (1'b0),   // granite wires no STALL_* CSRs (the outputs below are open)
+        // geometry and wiring (bound by the core)
+        // Init is owned by u_init_plane; the scheduler plane takes its
+        // external-init mode (the same mode scoria's wrapper uses).
         .NUM_RANKS     (NUM_RANKS),
         .NUM_BANKS     (NUM_BANKS),
         .ROW_WIDTH     (ROW_WIDTH),
         .COL_WIDTH     (COL_WIDTH),
         .AXI_ID_WIDTH  (IW),
-        .NUM_ENTRIES   (NUM_ENTRIES),
         .AGE_WIDTH     (AGE_WIDTH),
         .CMD_DELAY     (CMD_DELAY_EFF),
-        .FAST_RD_RELEASE(CFG_FAST_RD_RELEASE),
-        .FAST_REARM_SPAN(FAST_REARM_SPAN),
-        .DIR_OWNS_ROWS (CFG_DIR_OWNS_ROWS),
-        .DIR_HOLD_IDLE (CFG_DIR_HOLD_IDLE),
-        .HAS_RD_PRIO   (CFG_HAS_RD_PRIO),
         .HAS_ZQ        (1'b0),
-        // Init is owned by u_init_plane; the scheduler plane takes its
-        // external-init mode (the same mode scoria's wrapper uses).
         .HAS_INIT_SEQUENCER(1'b0),
         .HAS_MODE_REGISTER (1'b0),
         .MAINT_EXTRA_WIDTH(1),
-        .CLOSE_ON_DRAIN(CFG_CLOSE_ON_DRAIN),
-        .BANK_AP_DRAIN_ARMED(CFG_BANK_AP_DRAIN_ARMED),
-        .BANK_DRAIN_CLOSE_ARMED(CFG_BANK_DRAIN_CLOSE_ARMED),
-        .BANK_ROW_FIRE_STALE(CFG_BANK_ROW_FIRE_STALE),
-        .PP_OPEN_DRAIN_ARM(CFG_PP_OPEN_DRAIN_ARM),
-        .DIR_ADAPT     (CFG_DIR_ADAPT),
-        .DEMAND_PIPE   (CFG_DEMAND_PIPE),
-        .BANK_AP_SIBLING_HOLD(CFG_BANK_AP_SIBLING_HOLD),   // head2 same row: hold the close-page AP
-        .RESTART_QUIESCE(CFG_RESTART_QUIESCE),
-        .DUAL_ISSUE    (DUAL_ISSUE),
-        .SCHED_CORE    (SCHED_CORE),
         .HAS_CMD_HISTORY(1'b0),
         .REF_HAS_POSTPONE(1'b0),
         .REF_HAS_PULLIN  (1'b0),
         .REF_HAS_REFPB   (1'b0),
         .REF_HAS_DRAIN_BURST(1'b0),
-        .GATED_ROW       (1'b0),
-        .LANE_AGED       (LANE_AGED),
-        .PRE_COURTESY_AGED(PRE_COURTESY_AGED)
+        // policy: one CFG_* setting per parameter, in the settings file's order
+        // (MC-063; common-ip dv test_mc_sched_cfg_alignment holds the form)
+        // ---- store contract and pick core ----
+        .NUM_ENTRIES            (NUM_ENTRIES),
+        .SCHED_CORE             (CFG_SCHED_CORE),
+        .HEAD_EXACT             (CFG_HEAD_EXACT),
+        .CAM_LOOKUP             (CFG_CAM_LOOKUP),
+        .REC_LOCK               (CFG_REC_LOCK),
+        .GATED_ROW              (CFG_GATED_ROW),
+        // ---- row lane and command release ----
+        .DUAL_ISSUE             (DUAL_ISSUE),
+        .FAST_RD_RELEASE        (CFG_FAST_RD_RELEASE),
+        .FAST_REARM_SPAN        (FAST_REARM_SPAN),
+        // ---- pick core, BANK_PICK ----
+        .CLOSE_ON_DRAIN         (CFG_CLOSE_ON_DRAIN),
+        .BANK_AP_DRAIN_ARMED    (CFG_BANK_AP_DRAIN_ARMED),
+        .BANK_DRAIN_CLOSE_ARMED (CFG_BANK_DRAIN_CLOSE_ARMED),
+        .BANK_AP_SIBLING_HOLD   (CFG_BANK_AP_SIBLING_HOLD),
+        .BANK_ROW_FIRE_STALE    (CFG_BANK_ROW_FIRE_STALE),
+        .LANE_AGED              (CFG_LANE_AGED),
+        .PRE_COURTESY_AGED      (CFG_PRE_COURTESY_AGED),
+        .RESTART_QUIESCE        (CFG_RESTART_QUIESCE),
+        // ---- bus direction, BANK_PICK ----
+        .HAS_RD_PRIO            (CFG_HAS_RD_PRIO),
+        .RD_PRIO_EN             (CFG_RD_PRIO_EN),
+        .WR_STARVE              (CFG_WR_STARVE),
+        .WR_BURST               (CFG_WR_BURST),
+        .DIR_OWNS_ROWS          (CFG_DIR_OWNS_ROWS),
+        .DIR_HOLD_IDLE          (CFG_DIR_HOLD_IDLE),
+        .DIR_ADAPT              (CFG_DIR_ADAPT),
+        // ---- streak cap and record fairness ----
+        .HAS_STREAK_CAP         (CFG_HAS_STREAK_CAP),
+        .STREAK_COL_N           (CFG_STREAK_COL_N),
+        // ---- page policy ----
+        .HAS_PAGE_POLICY        (HAS_PAGE_POLICY),
+        .PP_TIMEOUT_CLOSE       (PP_TIMEOUT_CLOSE),
+        .PP_TELEMETRY           (CFG_PP_TELEMETRY),
+        .PP_OPEN_DRAIN_ARM      (CFG_PP_OPEN_DRAIN_ARM),
+        .DEMAND_PIPE            (CFG_DEMAND_PIPE),
+        // ---- timers and statistics ----
+        .BANK_TW                (BANK_TW),
+        .BANK_EVT_REG           (BANK_EVT_REG),
+        .HAS_STALL_STATS        (CFG_HAS_STALL_STATS),
+        // ---- run-time knob latch ----
+        .RUNTIME_POLICY_KNOBS   (CFG_RUNTIME_POLICY_KNOBS),
+        // ---- per-entry core only (not built at SCHED_CORE = BANK_PICK) ----
+        .RUNTIME_PICK_MODES     (CFG_RUNTIME_PICK_MODES),
+        .PREPICK_AP_LAST        (CFG_PREPICK_AP_LAST),
+        .AP_NEXT_ROW_EARLY      (CFG_AP_NEXT_ROW_EARLY),
+        .AP_GUARD_SAME_ROW      (CFG_AP_GUARD_SAME_ROW),
+        .PRE_EARLY              (CFG_PRE_EARLY),
+        .AP_ON_CONFLICT         (CFG_AP_ON_CONFLICT),
+        .FR_AP_DRAIN_OPEN       (CFG_FR_AP_DRAIN_OPEN),
+        .FR_ANRE_LANE           (CFG_FR_ANRE_LANE),
+        .FR_REF_EARLY           (CFG_FR_REF_EARLY),
+        .FR_PRE_HOLD_HIT        (CFG_FR_PRE_HOLD_HIT),
+        .FR_FAST_CLASSIFY       (CFG_FR_FAST_CLASSIFY),
+        .FR_RD_PRIO             (CFG_FR_RD_PRIO),
+        .FR_WR_STARVE           (CFG_FR_WR_STARVE),
+        .FR_WR_BURST            (CFG_FR_WR_BURST),
+        .FR_DIR_IDLE            (CFG_FR_DIR_IDLE),
+        .ROW_HIT_HELD           (CFG_ROW_HIT_HELD)
     ) u_sched_plane (
         .rd_opening_o       (),   // MC-043: the record lock's rows-being-opened (unused here)
         .aclk               (aclk),
@@ -815,8 +853,8 @@ module granite_core
         .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
         .dir_idle_i         (8'(CFG_DIR_IDLE)),
         .dir_starve_i       (12'(CFG_DIR_STARVE)),
-        .fast_rd_en_i       (CFG_FAST_RD_RELEASE), // always on when built; granite has no runtime enable
-        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN), // selected whenever FAST_REARM_SPAN builds it
+        .fast_rd_en_i       (fast_rd_en_i),      // SCHED_POLICY.fast_rd_release, reset CFG_FAST_RD_RELEASE
+        .fast_rearm_span_i  (fast_rearm_span_i), // SCHED_POLICY.fast_rearm_span, reset CFG_FAST_REARM_SPAN
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),

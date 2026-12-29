@@ -34,6 +34,14 @@ package gabbro_csr_pkg;
     } gabbro_csr__TIMINGS_CL_CWL_WR__in_t;
 
     typedef struct {
+        logic [1:0] next;
+    } gabbro_csr__DFI_PHASE__gear_ratio__in_t;
+
+    typedef struct {
+        gabbro_csr__DFI_PHASE__gear_ratio__in_t gear_ratio;
+    } gabbro_csr__DFI_PHASE__in_t;
+
+    typedef struct {
         logic [15:0] next;
     } gabbro_csr__ZQ_STATUS__zqcs_total__in_t;
 
@@ -111,28 +119,12 @@ package gabbro_csr_pkg;
     } gabbro_csr__ZQ_OBS_INTERVAL__in_t;
 
     typedef struct {
-        logic [15:0] next;
+        logic [31:0] next;
     } gabbro_csr__REF_STATS_REF__VAL__in_t;
 
     typedef struct {
         gabbro_csr__REF_STATS_REF__VAL__in_t VAL;
     } gabbro_csr__REF_STATS_REF__in_t;
-
-    typedef struct {
-        logic [15:0] next;
-    } gabbro_csr__REF_STATS_POSTPONE__VAL__in_t;
-
-    typedef struct {
-        gabbro_csr__REF_STATS_POSTPONE__VAL__in_t VAL;
-    } gabbro_csr__REF_STATS_POSTPONE__in_t;
-
-    typedef struct {
-        logic [15:0] next;
-    } gabbro_csr__REF_STATS_PULLIN__VAL__in_t;
-
-    typedef struct {
-        gabbro_csr__REF_STATS_PULLIN__VAL__in_t VAL;
-    } gabbro_csr__REF_STATS_PULLIN__in_t;
 
     typedef struct {
         logic [31:0] next;
@@ -172,6 +164,22 @@ package gabbro_csr_pkg;
         gabbro_csr__REF_STATUS__pullin_credit__in_t pullin_credit;
         gabbro_csr__REF_STATUS__refi_cnt__in_t refi_cnt;
     } gabbro_csr__REF_STATUS__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__REF_STATS_POSTPONE__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__REF_STATS_POSTPONE__VAL__in_t VAL;
+    } gabbro_csr__REF_STATS_POSTPONE__in_t;
+
+    typedef struct {
+        logic [31:0] next;
+    } gabbro_csr__REF_STATS_PULLIN__VAL__in_t;
+
+    typedef struct {
+        gabbro_csr__REF_STATS_PULLIN__VAL__in_t VAL;
+    } gabbro_csr__REF_STATS_PULLIN__in_t;
 
     typedef struct {
         logic [15:0] next;
@@ -479,16 +487,17 @@ package gabbro_csr_pkg;
     typedef struct {
         gabbro_csr__STATUS__in_t STATUS;
         gabbro_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
+        gabbro_csr__DFI_PHASE__in_t DFI_PHASE;
         gabbro_csr__ZQ_STATUS__in_t ZQ_STATUS;
         gabbro_csr__WRLVL_STATUS0__in_t WRLVL_STATUS0;
         gabbro_csr__WRLVL_STATUS1__in_t WRLVL_STATUS1;
         gabbro_csr__ZQ_OBS_INTERVAL__in_t ZQ_OBS_INTERVAL;
         gabbro_csr__REF_STATS_REF__in_t REF_STATS_REF;
-        gabbro_csr__REF_STATS_POSTPONE__in_t REF_STATS_POSTPONE;
-        gabbro_csr__REF_STATS_PULLIN__in_t REF_STATS_PULLIN;
         gabbro_csr__STORE_STATS_MERGE__in_t STORE_STATS_MERGE;
         gabbro_csr__STORE_STATS_RD_MERGE__in_t STORE_STATS_RD_MERGE;
         gabbro_csr__REF_STATUS__in_t REF_STATUS;
+        gabbro_csr__REF_STATS_POSTPONE__in_t REF_STATS_POSTPONE;
+        gabbro_csr__REF_STATS_PULLIN__in_t REF_STATS_PULLIN;
         gabbro_csr__MON_ERR_STATUS__in_t MON_ERR_STATUS;
         gabbro_csr__MON_RD_STATS__in_t MON_RD_STATS;
         gabbro_csr__MON_WR_STATS__in_t MON_WR_STATS;
@@ -662,19 +671,6 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } gabbro_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } gabbro_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t;
-
-    typedef struct {
-        gabbro_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t tRP_AP_RD;
-        gabbro_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t tRP_AP_WR;
-    } gabbro_csr__TIMINGS_RP_AP__out_t;
-
-    typedef struct {
-        logic [7:0] value;
     } gabbro_csr__TIMINGS_RTP_RTW__tRTP__out_t;
 
     typedef struct {
@@ -708,11 +704,11 @@ package gabbro_csr_pkg;
     } gabbro_csr__INIT_TIMING1__out_t;
 
     typedef struct {
-        logic [1:0] value;
+        logic [2:0] value;
     } gabbro_csr__DFI_PHASE__rd_phase__out_t;
 
     typedef struct {
-        logic [1:0] value;
+        logic [2:0] value;
     } gabbro_csr__DFI_PHASE__wr_phase__out_t;
 
     typedef struct {
@@ -720,7 +716,7 @@ package gabbro_csr_pkg;
     } gabbro_csr__DFI_PHASE__bl__out_t;
 
     typedef struct {
-        logic [1:0] value;
+        logic [2:0] value;
     } gabbro_csr__DFI_PHASE__row_phase__out_t;
 
     typedef struct {
@@ -760,80 +756,108 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic [1:0] value;
-    } gabbro_csr__SCHED_POLICY__order_mode__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__order_mode__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } gabbro_csr__SCHED_POLICY__prio_sub__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__prio_sub__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } gabbro_csr__SCHED_POLICY__row_sel__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__row_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } gabbro_csr__SCHED_POLICY__col_sel__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__col_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } gabbro_csr__SCHED_POLICY__access_pref__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__access_pref__out_t;
 
     typedef struct {
         logic value;
-    } gabbro_csr__SCHED_POLICY__qos_en__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__qos_en__out_t;
 
     typedef struct {
         logic value;
-    } gabbro_csr__SCHED_POLICY__dual_issue__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } gabbro_csr__SCHED_POLICY__age_thresh__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dual_issue__out_t;
 
     typedef struct {
         logic value;
-    } gabbro_csr__SCHED_POLICY__dir_mode__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rd_release__out_t;
 
     typedef struct {
-        gabbro_csr__SCHED_POLICY__order_mode__out_t order_mode;
-        gabbro_csr__SCHED_POLICY__prio_sub__out_t prio_sub;
-        gabbro_csr__SCHED_POLICY__row_sel__out_t row_sel;
-        gabbro_csr__SCHED_POLICY__col_sel__out_t col_sel;
-        gabbro_csr__SCHED_POLICY__access_pref__out_t access_pref;
-        gabbro_csr__SCHED_POLICY__qos_en__out_t qos_en;
-        gabbro_csr__SCHED_POLICY__dual_issue__out_t dual_issue;
-        gabbro_csr__SCHED_POLICY__age_thresh__out_t age_thresh;
-        gabbro_csr__SCHED_POLICY__dir_mode__out_t dir_mode;
-    } gabbro_csr__SCHED_POLICY__out_t;
+        logic value;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rearm_span__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } gabbro_csr__SCHED_WR_WM__wr_high_wm__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__age_thresh__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dir_mode__out_t;
+
+    typedef struct {
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__order_mode__out_t order_mode;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__prio_sub__out_t prio_sub;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__row_sel__out_t row_sel;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__col_sel__out_t col_sel;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__access_pref__out_t access_pref;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__qos_en__out_t qos_en;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dual_issue__out_t dual_issue;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rd_release__out_t fast_rd_release;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rearm_span__out_t fast_rearm_span;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__age_thresh__out_t age_thresh;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dir_mode__out_t dir_mode;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } gabbro_csr__SCHED_WR_WM__wr_low_wm__out_t;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_high_wm__out_t;
 
     typedef struct {
-        gabbro_csr__SCHED_WR_WM__wr_high_wm__out_t wr_high_wm;
-        gabbro_csr__SCHED_WR_WM__wr_low_wm__out_t wr_low_wm;
-    } gabbro_csr__SCHED_WR_WM__out_t;
+        logic [7:0] value;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_low_wm__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_batch_max__out_t;
+
+    typedef struct {
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_high_wm__out_t wr_high_wm;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_low_wm__out_t wr_low_wm;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_batch_max__out_t wr_batch_max;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t;
 
     typedef struct {
         logic [2:0] value;
-    } gabbro_csr__PAGE_POLICY_CFG__policy_mode__out_t;
+    } mc_page_policy_cfg_r_POLICY_MODE_RST_4__policy_mode__out_t;
 
     typedef struct {
-        gabbro_csr__PAGE_POLICY_CFG__policy_mode__out_t policy_mode;
-    } gabbro_csr__PAGE_POLICY_CFG__out_t;
+        mc_page_policy_cfg_r_POLICY_MODE_RST_4__policy_mode__out_t policy_mode;
+    } mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } gabbro_csr__PAGE_TIMEOUT_CFG__tr_init__out_t;
+    } mc_page_timeout_cfg_r_TR_INIT_RST_2__tr_init__out_t;
 
     typedef struct {
-        gabbro_csr__PAGE_TIMEOUT_CFG__tr_init__out_t tr_init;
-    } gabbro_csr__PAGE_TIMEOUT_CFG__out_t;
+        mc_page_timeout_cfg_r_TR_INIT_RST_2__tr_init__out_t tr_init;
+    } mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t;
+
+    typedef struct {
+        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t tRP_AP_RD;
+        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t tRP_AP_WR;
+    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t;
 
     typedef struct {
         logic [15:0] value;
@@ -966,16 +990,16 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic [11:0] value;
-    } gabbro_csr__SCHED_DIR_RP__wr_starve__out_t;
+    } mc_sched_dir_rp_r__wr_starve__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } gabbro_csr__SCHED_DIR_RP__wr_burst__out_t;
+    } mc_sched_dir_rp_r__wr_burst__out_t;
 
     typedef struct {
-        gabbro_csr__SCHED_DIR_RP__wr_starve__out_t wr_starve;
-        gabbro_csr__SCHED_DIR_RP__wr_burst__out_t wr_burst;
-    } gabbro_csr__SCHED_DIR_RP__out_t;
+        mc_sched_dir_rp_r__wr_starve__out_t wr_starve;
+        mc_sched_dir_rp_r__wr_burst__out_t wr_burst;
+    } mc_sched_dir_rp_r__out_t;
 
     typedef struct {
         logic value;
@@ -1137,16 +1161,16 @@ package gabbro_csr_pkg;
         gabbro_csr__MR3__out_t MR3;
         gabbro_csr__REFRESH_TUNING__out_t REFRESH_TUNING;
         gabbro_csr__ADDR_MAP__out_t ADDR_MAP;
-        gabbro_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
         gabbro_csr__TIMINGS_RTP_RTW__out_t TIMINGS_RTP_RTW;
         gabbro_csr__INIT_TIMING0__out_t INIT_TIMING0;
         gabbro_csr__INIT_TIMING1__out_t INIT_TIMING1;
         gabbro_csr__DFI_PHASE__out_t DFI_PHASE;
         gabbro_csr__PHY_TIMING__out_t PHY_TIMING;
-        gabbro_csr__SCHED_POLICY__out_t SCHED_POLICY;
-        gabbro_csr__SCHED_WR_WM__out_t SCHED_WR_WM;
-        gabbro_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
-        gabbro_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__out_t SCHED_POLICY;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t SCHED_WR_WM;
+        mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t PAGE_POLICY_CFG;
+        mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t PAGE_TIMEOUT_CFG;
+        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t TIMINGS_RP_AP;
         gabbro_csr__INIT_TIMING2__out_t INIT_TIMING2;
         gabbro_csr__ZQ_CFG__out_t ZQ_CFG;
         gabbro_csr__ZQ_INTERVAL__out_t ZQ_INTERVAL;
@@ -1155,7 +1179,7 @@ package gabbro_csr_pkg;
         gabbro_csr__WRLVL_TIMING1__out_t WRLVL_TIMING1;
         gabbro_csr__WRLVL_TIMING2__out_t WRLVL_TIMING2;
         gabbro_csr__REF_CTRL__out_t REF_CTRL;
-        gabbro_csr__SCHED_DIR_RP__out_t SCHED_DIR_RP;
+        mc_sched_dir_rp_r__out_t SCHED_DIR_RP;
         gabbro_csr__MON_CTRL__out_t MON_CTRL;
         gabbro_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         gabbro_csr__MON_ROUTE__out_t MON_ROUTE;

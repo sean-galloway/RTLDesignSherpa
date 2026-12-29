@@ -1,22 +1,30 @@
-// g_knob_latch of mc_scheduler_plane. macro/mc_scheduler_plane.sv 1086-1147.
+// g_knob_latch of mc_scheduler_plane. macro/mc_scheduler_plane.sv 1099-1205 (with memory-controllers BUG-023:
+// a REF / REFPB / ZQCS does not clear the quiet counter; the take waits out its window, r_maint_hold).
 // House style: vault/handbook/authoring/block-diagrams.md.
 digraph sched_knob_latch {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.9, ranksep=0.95, bgcolor="white", fontname="Helvetica", fontsize=13, labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=11, shape=box, style=filled, fillcolor="white", color="black", penwidth=1.2, margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
-    graph [label=<<B>Policy knob latch (g_knob_latch, RUNTIME_POLICY_KNOBS): CSR knobs reach the pick only while the scheduler is quiet</B>>];
+    graph [label=<<B>Policy knob latch (g_knob_latch, RUNTIME_POLICY_KNOBS): CSR knobs reach the pick only while the scheduler is quiet and outside a refresh or ZQCS window</B>>];
 
     csr  [group=m, label="CSR values (flopped)\nknobs_i (mc_sched_knobs_t), sched_rd_prio_en_i,\nsched_wr_starve_i, sched_wr_burst_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    act  [label="Activity (flopped vectors, comb fire)\nany slot valid or pending,\na command or lane fire this cycle", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
-    { rank=same; csr; act; }
+    act  [group=a, label="Activity (flopped vectors, comb fire)\nany slot valid or pending, a lane fire,\na command other than REF, REFPB, ZQCS", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    mnt  [group=r, label="Periodic maintenance (comb fire)\nREF, REFPB or ZQCS from the pick core,\nwith its window: t_rfc_i or t_zqcs_i", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    { rank=same; act; csr; mnt; }
 
-    quiet [label="Quiet counter\nr_quiet: cleared when busy,\ncounts to KNOB_QUIET = 512", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-    lat  [group=m, label="Knob registers\nr_knobs (reset: the parameters), r_rp_en (0),\nr_rp_starve (512), r_rp_burst (128)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    quiet [group=a, label="Quiet counter\nr_quiet: cleared when busy,\ncounts to KNOB_QUIET = 512", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    hold [group=r, label="Hold-off counter\nr_maint_hold: loaded with the window\nwhen the command is accepted, counts to 0", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; quiet; hold; }
+    lat  [group=m, label="Knob registers\nr_knobs (reset: the parameters), r_rp_en (RD_PRIO_EN),\nr_rp_starve (WR_STARVE), r_rp_burst (WR_BURST)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     bar  [group=m, label="To the pick core and the page policy: w_knobs, w_rd_prio_en, w_wr_starve, w_wr_burst (flopped)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=11, height=0.5, fontsize=12];
 
     csr  -> lat   [minlen=2, xlabel="new values  "];
     act  -> quiet [xlabel="w_busy  "];
-    quiet -> lat  [style=dashed, color="#777777", xlabel="w_take: not busy and\n512 quiet cycles  "];
+    act  -> csr   [style=invis, minlen=2];
+    csr  -> mnt   [style=invis, minlen=2];
+    mnt  -> hold  [xlabel="w_maint, window   "];
+    quiet -> lat  [style=dashed, color="#777777", headlabel="w_take: not busy and\n512 quiet cycles", labeldistance=11, labelangle=-50];
+    hold -> lat   [style=dashed, color="#777777", headlabel="w_take: no maintenance\noffered and hold-off 0", labeldistance=11, labelangle=52];
     lat  -> bar   [penwidth=1.8, xlabel="latched knobs  "];
 }

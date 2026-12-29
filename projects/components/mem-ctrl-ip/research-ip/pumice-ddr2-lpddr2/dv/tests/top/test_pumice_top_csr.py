@@ -347,6 +347,134 @@ async def cocotb_test_pumice_top_rtw_floor(dut):
     dut._log.info(f"PASS: tRTW floor clamps over {len(cells)} cells")
 
 
+# SCHED_KNOBS field -> pumice_core port (the mc_sched_knobs_t packing).
+_KNOB_PORTS = {
+    "close_on_drain": "close_on_drain_i",
+    "fr_prepick_ap_last": "fr_prepick_ap_last_i",
+    "fr_ap_next_row_early": "fr_ap_next_row_early_i",
+    "fr_ap_guard_same_row": "fr_ap_guard_same_row_i",
+    "fr_pre_early": "fr_pre_early_i",
+    "fr_ap_on_conflict": "fr_ap_on_conflict_i",
+    "fr_ap_drain_open": "fr_ap_drain_open_i",
+    "fr_anre_lane": "fr_anre_lane_i",
+    "fr_ref_early": "fr_ref_early_i",
+    "fr_pre_hold_hit": "fr_pre_hold_hit_i",
+    "fr_rd_prio": "fr_rd_prio_i",
+    "pp_open_drain_arm": "pp_open_drain_arm_i",
+    "bank_ap_drain_armed": "bank_ap_drain_armed_i",
+    "bank_ap_sibling_hold": "bank_ap_sibling_hold_i",
+    "bank_row_fire_stale": "bank_row_fire_stale_i",
+    "bank_dir_owns_rows": "bank_dir_owns_rows_i",
+    "bank_dir_hold_idle": "bank_dir_hold_idle_i",
+}
+_FR_DIR_PORTS = {"wr_starve": "fr_wr_starve_i", "wr_burst": "fr_wr_burst_i", "dir_idle": "fr_dir_idle_i"}
+_DIR_RP_PORTS = {"wr_starve": "sched_wr_starve_i", "wr_burst": "sched_wr_burst_i"}
+
+
+def _live_fields(reg):
+    """{field: (lsb, width, reset)} of a regmap register, less the reserved fields."""
+    out = {}
+    for name, node in reg.items():
+        if isinstance(node, dict) and node.get("type") == "field" and not name.startswith("RSVD"):
+            hi, _, lo = str(node["offset"]).partition(":")
+            lo = int(lo or hi)
+            out[name] = (lo, int(hi) - lo + 1, int(str(node["default"]), 0))
+    return out
+
+
+@cocotb.test(timeout_time=30, timeout_unit="ms")
+async def cocotb_test_pumice_top_sched_block(dut):
+    """memory-controllers MC-063: SCHED_POLICY.dir_mode, SCHED_DIR_RP,
+    SCHED_KNOBS and SCHED_FR_DIR are pumice registers. By name: every field
+    resets to the value at pumice_core's port, a write reads back and arrives
+    at the port, mc_scheduler_plane's knob latch takes the new values at a
+    quiescent point, and traffic runs on the re-programmed direction knobs."""
+    bfm, _slave = await _setup(dut)
+    rmap = _regmap()
+    core = dut.u_top.u_core
+    latch = core.u_sched_plane.g_knob_latch
+    regs = {n: (int(rmap[n]["address"], 16), _live_fields(rmap[n]))
+            for n in ("SCHED_POLICY", "SCHED_DIR_RP", "SCHED_KNOBS", "SCHED_FR_DIR")}
+    ports = {"SCHED_DIR_RP": _DIR_RP_PORTS, "SCHED_KNOBS": _KNOB_PORTS, "SCHED_FR_DIR": _FR_DIR_PORTS,
+             "SCHED_POLICY": {"dir_mode": "sched_rd_prio_en_i"}}
+    for n in ("SCHED_KNOBS", "SCHED_FR_DIR", "SCHED_DIR_RP"):
+        assert set(ports[n]) == set(regs[n][1]), f"{n}: the regmap's fields {sorted(regs[n][1])} moved"
+
+    def at_ports(n):
+        return {f: int(getattr(core, p).value) for f, p in ports[n].items()}
+
+    # reset: the register, the port and the latch all hold the build's value
+    for n, (addr, fields) in regs.items():
+        word = await _csr_rd(dut, addr)
+        for f, p in ports[n].items():
+            lo, w, rst = fields[f]
+            assert (word >> lo) & ((1 << w) - 1) == rst, f"{n}.{f} reads {word:#x} at reset, regmap says {rst}"
+            assert int(getattr(core, p).value) == rst, f"{n}.{f}: pumice_core {p} is not the reset {rst}"
+    knobs_rst = int(core.w_knobs.value)
+    rp_rst = (int(latch.r_rp_en.value), int(latch.r_rp_starve.value), int(latch.r_rp_burst.value))
+    assert int(latch.r_knobs.value) == knobs_rst, "the knob latch does not reset to the registers' resets"
+    assert rp_rst == (regs["SCHED_POLICY"][1]["dir_mode"][2], regs["SCHED_DIR_RP"][1]["wr_starve"][2],
+                      regs["SCHED_DIR_RP"][1]["wr_burst"][2]), f"read-priority latch resets to {rp_rst}"
+
+    # write every field to a new value: 1-bit fields inverted, the others below
+    new = {"SCHED_DIR_RP": {"wr_starve": 77, "wr_burst": 9},
+           "SCHED_FR_DIR": {"wr_starve": 300, "wr_burst": 40, "dir_idle": 7},
+           "SCHED_KNOBS": {f: (5 if w > 1 else rst ^ 1) for f, (lo, w, rst) in regs["SCHED_KNOBS"][1].items()},
+           "SCHED_POLICY": {"dir_mode": regs["SCHED_POLICY"][1]["dir_mode"][2] ^ 1}}
+    quiet_before = int(latch.r_quiet.value)
+    for n, (addr, fields) in regs.items():
+        word = await _csr_rd(dut, addr)
+        for f, v in new[n].items():
+            lo, w, _ = fields[f]
+            word = (word & ~(((1 << w) - 1) << lo)) | (v << lo)
+        await _csr_wr(dut, addr, word)
+        assert await _csr_rd(dut, addr) == word, f"{n} did not read back {word:#x}"
+        assert at_ports(n) == new[n], f"{n}: pumice_core ports {at_ports(n)}, written {new[n]}"
+    other = {f: v for f, v in regs["SCHED_POLICY"][1].items() if f != "dir_mode"}
+    word = await _csr_rd(dut, regs["SCHED_POLICY"][0])
+    for f, (lo, w, rst) in other.items():
+        assert (word >> lo) & ((1 << w) - 1) == rst, f"the dir_mode write disturbed SCHED_POLICY.{f}"
+
+    # the plane takes them at a quiescent point (512 idle controller cycles)
+    knobs_new = int(core.w_knobs.value)
+    assert knobs_new != knobs_rst, "the SCHED_KNOBS / SCHED_FR_DIR writes did not move knobs_i"
+    for _ in range(700):
+        if int(latch.r_knobs.value) == knobs_new:
+            break
+        await RisingEdge(dut.aclk)
+    rp_new = (int(latch.r_rp_en.value), int(latch.r_rp_starve.value), int(latch.r_rp_burst.value))
+    assert int(latch.r_knobs.value) == knobs_new, "the knob latch never took the written knobs"
+    assert rp_new == (new["SCHED_POLICY"]["dir_mode"], 77, 9), f"read-priority latch holds {rp_new}"
+    dut._log.info("knob latch: r_quiet %d at the first write, knobs %#x -> %#x, read priority %s -> %s",
+                  quiet_before, knobs_rst, knobs_new, rp_rst, rp_new)
+
+    # traffic on the re-programmed direction knobs: the 1-bit policy knobs go
+    # back to their resets (the shipping combination), the bounds stay written
+    addr, fields = regs["SCHED_KNOBS"]
+    word = await _csr_rd(dut, addr)
+    for f, (lo, w, rst) in fields.items():
+        if w == 1:
+            word = (word & ~(1 << lo)) | (rst << lo)
+    await _csr_wr(dut, addr, word)
+    await _complete_init(dut)
+    rng = random.Random(int(os.environ.get("SEED", "1")))
+    reqs = []
+    for k in range(8):
+        w_addr = (((k + 1) << (COL_WIDTH + 3)) | ((k % NUM_BANKS) << COL_WIDTH) | (k * BL)) << 3
+        reqs.append((w_addr, [rng.randrange(1 << DW) for _ in range(BL_WORDS)]))
+    await bfm.write_many(reqs)
+    for k, (w_addr, data) in enumerate(reqs):
+        got = await bfm.read(w_addr, k & 0xF)
+        assert got[:BL_WORDS] == data, f"read {k} @ {w_addr:#x} != written, on the re-programmed knobs"
+    dut._log.info("PASS: SCHED_POLICY.dir_mode / SCHED_DIR_RP / SCHED_KNOBS / SCHED_FR_DIR by name: "
+                  "reset, write, read back, pumice_core ports, knob latch, 8 bursts read back")
+
+
+def test_pumice_top_sched_block(request):
+    """memory-controllers MC-063: the shared scheduler register block on pumice."""
+    _run_csr(request, "cocotb_test_pumice_top_sched_block", {}, "")
+
+
 def test_pumice_top_rtw_floor(request):
     _run_csr(request, "cocotb_test_pumice_top_rtw_floor", {}, "")
 

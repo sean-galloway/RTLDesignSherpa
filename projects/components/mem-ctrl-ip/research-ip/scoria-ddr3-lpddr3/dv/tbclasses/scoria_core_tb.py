@@ -89,6 +89,20 @@ PAGE_OPEN, PAGE_CLOSE = 0, 1
 
 #: scoria_core's runtime knob ports and scoria_csr's reset value for each
 #: (scoria TASK-012). A test overrides an entry before init.
+# SCHED_POLICY.fast_rearm_span, SCHED_DIR_ADAPT and SCHED_DIR_STARVE at
+# scoria_csr's resets (MC-063). Not in KNOB_RESETS: these are not taken by the
+# scheduler plane's knob latch, and knobs_alt inverts only what the latch takes.
+DIR_RESETS = {
+    'fast_rearm_span_i': 1,
+    'dir_adapt_en_i': 1,
+    'dir_wr_hi_i': 0,
+    'dir_wr_lo_i': 4,
+    'dir_idle_i': 32,
+    'dir_starve_i': 128,
+    'dir_close_i': 0,
+    'dir_close_excl_i': 0,
+}
+
 KNOB_RESETS = {
     'close_on_drain_i': 1,
     'fr_prepick_ap_last_i': 0,
@@ -110,9 +124,9 @@ KNOB_RESETS = {
     'bank_row_fire_stale_i': 1,
     'bank_dir_owns_rows_i': 0,
     'bank_dir_hold_idle_i': 0,
-    'bank_rd_prio_i': 1,
-    'bank_wr_starve_i': 512,
-    'bank_wr_burst_i': 128,
+    'sched_rd_prio_en_i': 1,
+    'sched_wr_starve_i': 512,
+    'sched_wr_burst_i': 128,
     'fair_bc4_otf_i': 0,
     'fair_en_i': 1,
     'fair_cap_i': 32,
@@ -293,12 +307,18 @@ class ScoriaCoreTB:
                   'sched_wr_batch_max_i', 'sched_wr_low_wm_i',
                   'sched_prio_sub_i', 'sched_qos_en_i', 'sched_age_thresh_i'):
             getattr(d, s).value = 0
-        # scoria TASK-010: the row lane off (SCHED_POLICY.dual_issue reset),
+        # scoria TASK-010: the row lane off (this TB's choice: SCHED_POLICY.
+        # dual_issue resets to 1 since MC-063, inert while the phases are equal),
         # the fast read release on (SCHED_POLICY.fast_rd_release reset).
         d.dual_issue_en_i.value = 0
         d.fast_rd_en_i.value = 1
+        # MC-063: SCHED_POLICY.fast_rearm_span and SCHED_DIR_ADAPT /
+        # SCHED_DIR_STARVE are registers, so scoria_core ports: at scoria_csr's
+        # resets, the values the core tied before (scoria_sched_cfg.svh).
+        for name, val in DIR_RESETS.items():
+            getattr(d, name).value = val
         # scoria TASK-012: the runtime pick-core knobs (SCHED_KNOBS /
-        # SCHED_FR_DIR / SCHED_BANK_DIR / SCHED_FAIR_CFG / CTRL.restart_
+        # SCHED_FR_DIR / SCHED_DIR_RP / SCHED_FAIR_CFG / CTRL.restart_
         # quiesce_en), at scoria_csr's reset values.
         for name, val in KNOB_RESETS.items():
             getattr(d, name).value = val

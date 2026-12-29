@@ -5,7 +5,7 @@
 // DRAM_BEAT_WIDTH 32 over DRAM_DEVICE_WIDTH 16, so BURST_WORDS 1, CMD_DELAY_EFF 7 and a 53-bit command word.
 // pumice_core defaults differ only in geometry: ROW_WIDTH 14, BURST_WORDS 4, CMD_DELAY_EFF 13, 55-bit word.
 // This .dot is the source of the figure (no generator script is kept).
-// Parameters assumed (mc_scheduler_plane.sv:1867-1916): CMD_W 53 (op 5 + extra 1 + rank 1 + bank 3 + bg 1 +
+// Parameters assumed (mc_scheduler_plane.sv:1901-1950): CMD_W 53 (op 5 + extra 1 + rank 1 + bank 3 + bg 1 +
 // row 13 + col 10 + ap 1 = CMD_W1 35; DUAL_ISSUE 1 adds act 1 + pre 1 + bank 3 + row 13 = 18),
 // CMD_FIFO_DEPTH 16, CMD_DELAY 7 = CMD_DELAY_EFF = 5 + 2 x BURST_WORDS, FAST_RD_RELEASE 1, FAST_REARM_SPAN 1.
 // Classes (common-ip/rtl/fub/mc_cmd_release.sv, common-ip/rtl/macro/mc_scheduler_plane.sv):

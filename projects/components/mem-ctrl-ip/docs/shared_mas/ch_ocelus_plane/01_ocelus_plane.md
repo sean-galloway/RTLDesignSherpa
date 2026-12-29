@@ -161,10 +161,10 @@ everything inside sits under `generate if (HAS_MON) begin : g_mon` (OP:165).
 With `HAS_MON` 0, `g_no_mon` ties every output to 0 except `m_axil_bready`,
 which is 1, and nothing else is built (OP:526-564). The module's own default
 for `HAS_MON` is 1 (OP:56); all three cores override it with their own
-`HAS_MON` parameter, whose default is 0 (GRC:114, GBC:129, PMC:41).
+`HAS_MON` parameter, whose default is 0 (GRC:115, GBC:130, PMC:43).
 
 The plane has eleven parameters (OP:56-66). All three cores pass the same
-nine (GRC:1210-1218, GBC:1482-1490, PMC:1586-1594) and leave
+nine (GRC:1263-1271, GBC:1535-1543, PMC:1562-1570) and leave
 `MAX_TRANSACTIONS` (plane default 8, OP:65) and `REF_BACKLOG_MAX` (plane
 default `4'd8`, OP:66) at the plane defaults. The values are in Table OC.7
 for granite and gabbro and Table OC.13 for pumice.
@@ -407,9 +407,9 @@ Beat layout in both windows: beat 0 = `{4'h0, source_ts[59:0]}`, beat 1 =
 Both writers are the same module, `monbus_burst_writer`, with the same window
 logic (GCO:572-611): when no whole record fits before the limit, the write
 pointer goes back to the base (`rtl/amba/ocelus/monbus_burst_writer.sv:347-359`).
-So both windows wrap. The RDL says so for the trace limit only (GRR:987,
-GBR:679, PMR:1162) and is silent for the error limit (GRR:989, GBR:681,
-PMR:1164). Each writer also flushes on a timeout: 1024 cycles for trace and
+So both windows wrap. The RDL says so for the trace limit only (GRR:830,
+GBR:655, PMR:1042) and is silent for the error limit (GRR:832, GBR:657,
+PMR:1044). Each writer also flushes on a timeout: 1024 cycles for trace and
 64 for error, the group defaults, which the plane does not override
 (GRP:35-36, OP:442-446). All four window registers reset to
 0, so software must program both windows before it enables any source.
@@ -468,9 +468,9 @@ the saturating sum of the three monitors' loss counts.
 The `MON_*` block starts at 0x200 in all three controllers. The register
 names, offsets, field names, bit positions and reset values are identical in
 the three RDL files. granite's and pumice's text for the 13 registers is the
-same line for line (GRR:949-1022, PMR:1124-1197); gabbro's differs only in
+same line for line (GRR:792-865, PMR:1004-1077); gabbro's differs only in
 shorter descriptions and in declaring the unused bits of `MON_CTRL` as
-explicit read-only reserved fields (GBR:649, GBR:651). Each top copies every
+explicit read-only reserved fields (GBR:625, GBR:627). Each top copies every
 field into `mc_mon_cfg_t` and returns `mc_mon_stat_t` into the status
 registers. The RDL and top line citations are in Table OC.12 for granite and
 gabbro and Table OC.18 for pumice.
@@ -521,15 +521,15 @@ its board build chain, are in Table OC.13 in the subsection "pumice".
 
 | Parameter | Resolved value (both) | granite: passed as, default | granite source | gabbro: passed as, default | gabbro source |
 |---|---|---|---|---|---|
-| `HAS_MON` | 0 | `HAS_MON`, `1'b0` | GRC:1210, GRC:114, GRT:65, GRT:542 | `HAS_MON`, `1'b0` | GBC:1482, GBC:129, GBT:91, GBT:691 |
-| `AXI_ID_WIDTH` | 8 | `IW` = `AXI_ID_WIDTH`, 8 | GRC:1211, GRC:156, GRC:31, GRT:35 | `IW` = `AXI_ID_WIDTH`, 8 | GBC:1483, GBC:59, GBT:52 |
-| `AXI_ADDR_WIDTH` | 32 | `AW` = `AXI_ADDR_WIDTH`, 32 | GRC:1212, GRC:157, GRC:32, GRT:36 | `AW` = `AXI_ADDR_WIDTH`, 32 | GBC:1484, GBC:60, GBT:53 |
-| `MON_ADDR_WIDTH` | 32 | literal 32 | GRC:1213 | literal 32 | GBC:1485 |
-| `ACLK_MHZ` | 100 | `MON_ACLK_MHZ`, 100 | GRC:1214, GRC:115, GRT:66, GRT:543 | `MON_ACLK_MHZ`, `GABBRO_ACLK_MHZ` = 100 | GBC:1486, GBC:130, GBT:92, GBT:692, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:52` |
-| `UNIT_ID` | `8'h20` | `MON_UNIT_ID`, `8'h20` | GRC:1215, GRC:116, GRT:67, GRT:544 | `MON_UNIT_ID`, `8'h20` | GBC:1487, GBC:131, GBT:93, GBT:693 |
-| `AGENT_RD` | `16'h0010` | `MON_AGENT_RD`, `16'h0010` | GRC:1216, GRC:117, GRT:68, GRT:545 | `MON_AGENT_RD`, `16'h0010` | GBC:1488, GBC:132, GBT:94, GBT:694 |
-| `AGENT_WR` | `16'h0011` | `MON_AGENT_WR`, `16'h0011` | GRC:1217, GRC:118, GRT:69, GRT:546 | `MON_AGENT_WR`, `16'h0011` | GBC:1489, GBC:133, GBT:95, GBT:695 |
-| `AGENT_CORE` | `16'h0012` | `MON_AGENT_CORE`, `16'h0012` | GRC:1218, GRC:119, GRT:70, GRT:547 | `MON_AGENT_CORE`, `16'h0012` | GBC:1490, GBC:134, GBT:96, GBT:696 |
+| `HAS_MON` | 0 | `HAS_MON`, `1'b0` | GRC:1263, GRC:115, GRT:67, GRT:544 | `HAS_MON`, `1'b0` | GBC:1535, GBC:130, GBT:93, GBT:694 |
+| `AXI_ID_WIDTH` | 8 | `IW` = `AXI_ID_WIDTH`, 8 | GRC:1264, GRC:157, GRC:33, GRT:37 | `IW` = `AXI_ID_WIDTH`, 8 | GBC:1536, GBC:61, GBT:54 |
+| `AXI_ADDR_WIDTH` | 32 | `AW` = `AXI_ADDR_WIDTH`, 32 | GRC:1265, GRC:158, GRC:34, GRT:38 | `AW` = `AXI_ADDR_WIDTH`, 32 | GBC:1537, GBC:62, GBT:55 |
+| `MON_ADDR_WIDTH` | 32 | literal 32 | GRC:1266 | literal 32 | GBC:1538 |
+| `ACLK_MHZ` | 100 | `MON_ACLK_MHZ`, 100 | GRC:1267, GRC:116, GRT:68, GRT:545 | `MON_ACLK_MHZ`, `GABBRO_ACLK_MHZ` = 100 | GBC:1539, GBC:131, GBT:94, GBT:695, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:52` |
+| `UNIT_ID` | `8'h20` | `MON_UNIT_ID`, `8'h20` | GRC:1268, GRC:117, GRT:69, GRT:546 | `MON_UNIT_ID`, `8'h20` | GBC:1540, GBC:132, GBT:95, GBT:696 |
+| `AGENT_RD` | `16'h0010` | `MON_AGENT_RD`, `16'h0010` | GRC:1269, GRC:118, GRT:70, GRT:547 | `MON_AGENT_RD`, `16'h0010` | GBC:1541, GBC:133, GBT:96, GBT:697 |
+| `AGENT_WR` | `16'h0011` | `MON_AGENT_WR`, `16'h0011` | GRC:1270, GRC:119, GRT:71, GRT:548 | `MON_AGENT_WR`, `16'h0011` | GBC:1542, GBC:134, GBT:97, GBT:698 |
+| `AGENT_CORE` | `16'h0012` | `MON_AGENT_CORE`, `16'h0012` | GRC:1271, GRC:120, GRT:72, GRT:549 | `MON_AGENT_CORE`, `16'h0012` | GBC:1543, GBC:135, GBT:98, GBT:699 |
 | `MAX_TRANSACTIONS` | 8 | not passed, plane default | OP:65 | not passed, plane default | OP:65 |
 | `REF_BACKLOG_MAX` | `4'd8` | not passed, plane default | OP:66 | not passed, plane default | OP:66 |
 
@@ -586,21 +586,21 @@ any event (Table OC.9).
 
 | Code | Event | granite tap | Can fire in granite | gabbro tap | Can fire in gabbro |
 |---|---|---|---|---|---|
-| 0x00 | `CAL_ERR` | `cal_err_o` from the training plane's LPDDR2 DQ calibration (GRC:1244, GRC:1013, TP2:329) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type: the calibration block is built under `HAS_LPDDR2` (GRC:81, GRC:982) and runs only for `MEMTYPE_LPDDR2` (`common-ip/rtl/fub/mc_lpddr2_dq_cal.sv:102`). Never on a DDR2 device, which is what the board carries | tied `1'b0`: no LPDDR2 DQ calibration on DDR3 (GBC:1516) | Never |
-| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (GRC:1245, GRC:1017, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type (GRC:981, `common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:92`); tied 0 otherwise (TP2:150). The controller's demand input is wired (GRC:988) | `zq_overdue_o` rising, from the DDR3 training plane (GBC:1517, GBC:1209) | Wired, but never: the ZQ controller sets its overdue flag only under `demand_i` (ZQ3:152, ZQ3:176-177, ZQ3:194), which the training plane ties to 0 (TP3:106) |
-| 0x02 | `REF_BACKLOG` | `w_ev_ref_pending`, the scheduler plane's `dbg_ref_pending_o`, the backlog of its internal refresh controller (GRC:1246, GRC:964, SP:810-839) | Yes: the backlog counter stops at `MAX_PENDING` 8, the monitor's trip level (see the notes below) | `w_ref_pending`, `u_refresh.pending_refreshes_o` of `mc_xddr3_refresh_ctrl`, outside the scheduler plane (GBC:1518, GBC:959) | Yes |
-| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o`: an AW answered with SLVERR, a FIXED or WRAP burst (GRC:1247, GRC:592, AXP:180) | Yes | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (GBC:1519, GBC:686, AXP:180) | Yes |
-| 0x04 | `RD_BEAT_LOST` | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GRC:1248, GRC:1093) | Yes | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GBC:1520, GBC:1296) | Yes |
-| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o`, from the read return ring (GRC:1249, GRC:594, AXP:651) | Yes | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o` (GBC:1521, GBC:688, AXP:651) | Yes |
+| 0x00 | `CAL_ERR` | `cal_err_o` from the training plane's LPDDR2 DQ calibration (GRC:1297, GRC:1066, TP2:329) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type: the calibration block is built under `HAS_LPDDR2` (GRC:83, GRC:1035) and runs only for `MEMTYPE_LPDDR2` (`common-ip/rtl/fub/mc_lpddr2_dq_cal.sv:102`). Never on a DDR2 device, which is what the board carries | tied `1'b0`: no LPDDR2 DQ calibration on DDR3 (GBC:1569) | Never |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (GRC:1298, GRC:1070, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type (GRC:1034, `common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:92`); tied 0 otherwise (TP2:150). The controller's demand input is wired (GRC:1041) | `zq_overdue_o` rising, from the DDR3 training plane (GBC:1570, GBC:1262) | Wired, but never: the ZQ controller sets its overdue flag only under `demand_i` (ZQ3:152, ZQ3:176-177, ZQ3:194), which the training plane ties to 0 (TP3:106) |
+| 0x02 | `REF_BACKLOG` | `w_ev_ref_pending`, the scheduler plane's `dbg_ref_pending_o`, the backlog of its internal refresh controller (GRC:1299, GRC:1017, SP:825-854) | Yes: the backlog counter stops at `MAX_PENDING` 8, the monitor's trip level (see the notes below) | `w_ref_pending`, `u_refresh.pending_refreshes_o` of `mc_xddr3_refresh_ctrl`, outside the scheduler plane (GBC:1571, GBC:962) | Yes |
+| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o`: an AW answered with SLVERR, a FIXED or WRAP burst (GRC:1300, GRC:595, AXP:180) | Yes | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (GBC:1572, GBC:689, AXP:180) | Yes |
+| 0x04 | `RD_BEAT_LOST` | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GRC:1301, GRC:1146) | Yes | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GBC:1573, GBC:1349) | Yes |
+| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o`, from the read return ring (GRC:1302, GRC:597, AXP:651) | Yes | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o` (GBC:1574, GBC:691, AXP:651) | Yes |
 | 0x06 | `DROPPED` | internal drop counter (ML:240-243) | Yes | internal drop counter (ML:240-243) | Yes |
-| 0x08 | `INIT_DONE` | `init_done_o` rising; payload is the init state (GRC:1250, GRC:749) | Yes | `init_done_o` rising; payload (init state) always 0 (GBC:1522, GBC:1523) | Yes |
-| 0x09 | `INIT_STATE` | `w_ev_init_state`, the init plane's `init_state_o` (GRC:1251, GRC:750) | Yes | tied `5'd0`: the DDR3 init sequencer exports no state (GBC:1523) | Never |
-| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (GRC:1252-1255, GRC:960-963) | Yes; seen by granite's Ocelus test | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (GBC:1524-1527, GBC:1175-1178) | Yes |
-| 0x0B | `REFRESH` | `w_ev_accept` with a refresh op (GRC:1256-1257, GRC:957, GRC:959) | Yes. The scheduler is built with `REF_HAS_REFPB` 0 (GRC:792) | `w_ev_accept` with a REF op (GBC:1528-1529, GBC:1172, GBC:1174) | Yes. DDR3 is all-bank refresh (GBC:941), so only REF ops occur; the per-bank op the event also accepts never does |
-| 0x0C | `ZQ` | `w_ev_accept` with a ZQCS or ZQCL op (GRC:1256-1257) | Never: the scheduler has `HAS_ZQ` 0 and `zq_req_i` tied 0 (GRC:779, GRC:967), and granite's ZQ goes through the maintenance channel as an MRW to MR10 with op `OP_MRS` (`common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:56`, `:190`, `:193`), so `is_zq_op` never matches (PKG:478-480) | `w_ev_accept` with a ZQCS or ZQCL op (GBC:1528-1529) | Yes, for the periodic ZQCS and for the init ZQCL (see the notes below) |
-| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre`, a page-timeout PRE (GRC:1258, GRC:965) | Yes | `w_ev_to_pre`, a page-timeout PRE (GBC:1530, GBC:1181) | Yes |
-| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`: the storage-plane's `ev_aw_stall_o` and `ev_ar_stall_o`, a DRAM burst held in the write or the read record expander because the store does not take it (GRC:1259-1260, GRC:660-661, SBF:345-346) | Yes | the same two outputs of gabbro's storage-plane (GBC:1531-1532, GBC:752-753, SBF:345-346) | Yes |
-| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` = not `rd_alloc_ready_o`: the read return ring has no free entry or its window queue has no free slot (GRC:1261, GRC:591, AXP:614, AXP:711) | Yes | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (GBC:1533, GBC:685, AXP:614, AXP:711) | Yes |
+| 0x08 | `INIT_DONE` | `init_done_o` rising; payload is the init state (GRC:1303, GRC:752) | Yes | `init_done_o` rising; payload (init state) always 0 (GBC:1575, GBC:1576) | Yes |
+| 0x09 | `INIT_STATE` | `w_ev_init_state`, the init plane's `init_state_o` (GRC:1304, GRC:753) | Yes | tied `5'd0`: the DDR3 init sequencer exports no state (GBC:1576) | Never |
+| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (GRC:1305-1308, GRC:1013-1016) | Yes; seen by granite's Ocelus test | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (GBC:1577-1580, GBC:1228-1231) | Yes |
+| 0x0B | `REFRESH` | `w_ev_accept` with a refresh op (GRC:1309-1310, GRC:1010, GRC:1012) | Yes. The scheduler is built with `REF_HAS_REFPB` 0 (GRC:780) | `w_ev_accept` with a REF op (GBC:1581-1582, GBC:1225, GBC:1227) | Yes. DDR3 is all-bank refresh (GBC:944), so only REF ops occur; the per-bank op the event also accepts never does |
+| 0x0C | `ZQ` | `w_ev_accept` with a ZQCS or ZQCL op (GRC:1309-1310) | Never: the scheduler has `HAS_ZQ` 0 and `zq_req_i` tied 0 (GRC:773, GRC:1020), and granite's ZQ goes through the maintenance channel as an MRW to MR10 with op `OP_MRS` (`common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:56`, `:190`, `:193`), so `is_zq_op` never matches (PKG:478-480) | `w_ev_accept` with a ZQCS or ZQCL op (GBC:1581-1582) | Yes, for the periodic ZQCS and for the init ZQCL (see the notes below) |
+| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre`, a page-timeout PRE (GRC:1311, GRC:1018) | Yes | `w_ev_to_pre`, a page-timeout PRE (GBC:1583, GBC:1234) | Yes |
+| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`: the storage-plane's `ev_aw_stall_o` and `ev_ar_stall_o`, a DRAM burst held in the write or the read record expander because the store does not take it (GRC:1312-1313, GRC:663-664, SBF:345-346) | Yes | the same two outputs of gabbro's storage-plane (GBC:1584-1585, GBC:755-756, SBF:345-346) | Yes |
+| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` = not `rd_alloc_ready_o`: the read return ring has no free entry or its window queue has no free slot (GRC:1314, GRC:594, AXP:614, AXP:711) | Yes | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (GBC:1586, GBC:688, AXP:614, AXP:711) | Yes |
 
 : Table OC.8: Internal-event taps in granite and gabbro
 
@@ -615,16 +615,16 @@ Notes on granite's taps:
   `:211-222`). That equals the monitor's trip level `REF_BACKLOG_MAX` 8
   (OP:66, ML:138), so the event marks a full backlog: eight intervals with
   no refresh granted. granite builds the controller without postpone and
-  pull-in (GRC:790-791).
+  pull-in (GRC:778-779).
 - `AW_RAGGED`. The event keeps its name, but since the single axi4-plane
   the net behind it is the plane's "AW answered SLVERR" flag: a FIXED or
-  WRAP write burst (GRC:592, AXP:180). The plane pads a partial burst
+  WRAP write burst (GRC:595, AXP:180). The plane pads a partial burst
   itself, so there is no ragged-write condition left to report. The
-  read-side flag `dbg_ar_slverr_o` is left open (GRC:593), so an AR answered
+  read-side flag `dbg_ar_slverr_o` is left open (GRC:596), so an AR answered
   with SLVERR raises no core event (open question 10). The same holds for
-  gabbro (GBC:686-687).
+  gabbro (GBC:689-690).
 - `STORE_FULL`. granite builds one storage-plane, `mc_store_bank_fifo`
-  (GRC:611-693); any other `STORE_BACKEND` stops elaboration (GRC:711-716).
+  (GRC:614-696); any other `STORE_BACKEND` stops elaboration (GRC:714-719).
   The two taps are that module's expander stalls: a DRAM burst is waiting
   in the write expander, or in the read expander, and the store core does
   not accept it (SBF:345-346).
@@ -634,22 +634,22 @@ Notes on granite's taps:
 Notes on gabbro's taps:
 
 - `REF_BACKLOG`. The backlog comes from `mc_xddr3_refresh_ctrl`, outside the
-  scheduler plane (GBC:933-970). The scheduler plane's own
+  scheduler plane (GBC:936-973). The scheduler plane's own
   `dbg_ref_pending_o` is 0 in gabbro, which builds the scheduler with
-  `HAS_REFRESH_CTRL` 0, and is left open (GBC:999, GBC:1179-1180, SP:854).
+  `HAS_REFRESH_CTRL` 0, and is left open (GBC:990, GBC:1232-1233, SP:869).
   The refresh controller's backlog saturates at `MAX_PENDING` 8 (RC3:136,
   RC3:265), which equals the monitor's trip level `REF_BACKLOG_MAX` 8 (OP:66,
   ML:138), so the event marks a saturated backlog.
 - `ZQ`. gabbro's periodic calibration is a ZQCS that the pick core issues on
-  the scheduler's ZQ port (GBC:996, GBC:1183-1185;
+  the scheduler's ZQ port (GBC:987, GBC:1236-1238;
   `common-ip/rtl/fub/mc_cmd_arb_bank.sv:1801-1803`, `:2274`), so `is_zq_op`
   matches it. The init sequence's ZQCL
   (`common-ip/rtl/fub/mc_xddr3_init_sequencer.sv:479`) enters through the
-  scheduler plane's external-init port (SP:764-767). The pick core sends
+  scheduler plane's external-init port (SP:779-782). The pick core sends
   every init command out on its command port as an override
   (`mc_cmd_arb_bank.sv:1764-1769`, `:1855`, `:1905-1906`, `:2224-2225`), and
-  that port is the accept point `cmd_accept_o` reports (SP:1640, SP:1643,
-  SP:1955-1956). So the init ZQCL raises a `ZQ` event too, but only if
+  that port is the accept point `cmd_accept_o` reports (SP:1698, SP:1701,
+  SP:2023-2024). So the init ZQCL raises a `ZQ` event too, but only if
   software has set `CORE_EN` and bit 12 of `EV_EN` before init reaches it.
   Neither path has been observed in a test.
 
@@ -657,13 +657,13 @@ Notes on gabbro's taps:
 
 | Controller | Build or test | `HAS_MON` | Source |
 |---|---|---|---|
-| granite | `granite_core` / `granite_top_geared` defaults | 0 | GRC:114, GRT:65 |
+| granite | `granite_core` / `granite_top_geared` defaults | 0 | GRC:115, GRT:67 |
 | granite | DV test `test_granite_ocelus`, cells `on` and `off` | 1, `MON_ACLK_MHZ` 100 | `perf-efficient-ip/granite-ddr2-lpddr2/dv/tests/top/test_granite_ocelus.py:77`, `:57` |
 | granite | Board-harness simulation `test_granite_uart_ocelus`, on `granite_char_uart_tb_top` | 1 | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/dv/tests/test_granite_char_uart.py:281-283`, `:233-236` |
 | granite | Nexys A7 rig, default | 0 | GRH:75, GRM:66 |
 | granite | Nexys A7 rig with env `GRANITE_HAS_MON=1` | 1 | GRTCL:176, GRX:600-602 |
-| gabbro | `gabbro_core` / `gabbro_top_geared` defaults | 0 | GBC:129, GBT:91 |
-| gabbro | Core testbench `gabbro_core_tb` | 0: `mon_cfg_i` all zero, writer responses tied off | GBTB:26-27, GBTB:272-276 |
+| gabbro | `gabbro_core` / `gabbro_top_geared` defaults | 0 | GBC:130, GBT:93 |
+| gabbro | Core testbench `gabbro_core_tb` | 0: `mon_cfg_i` all zero, writer responses tied off | GBTB:26-27, GBTB:275-279 |
 | gabbro | Top testbench `gabbro_top_geared_tb` | 0: writer responses held idle | `perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tb/gabbro_top_geared_tb.sv:10`, `:152` |
 | gabbro | Genesys2 board build | 0: the char macro's parameter default; no build file overrides it | GBM:51-52, GBM:89, GBM:682 |
 
@@ -714,14 +714,14 @@ through one more top, are in Table OC.17.
 
 | Group | granite core | granite top | gabbro core | gabbro top |
 |---|---|---|---|---|
-| Instance | GRC:1209-1301 | core instance parameters GRT:542-547 | GBC:1481-1573 | core instance parameters GBT:691-696 |
-| Clock, reset | GRC:1220-1221 | - | GBC:1492-1493 | - |
-| AXI taps | GRC:1222-1243 | - | GBC:1494-1515 | - |
-| Event taps | GRC:1244-1261 | - | GBC:1516-1533 | - |
-| Configuration | GRC:1262-1281, port GRC:252 | struct built GRT:376-397, connected GRT:665 | GBC:1534-1553, port GBC:322 | struct built GBT:487-506, connected GBT:826 |
-| Packet writer | GRC:1282-1292, ports GRC:255-265 | ports GRT:142-152, connected GRT:668-678 | GBC:1554-1564, ports GBC:325-335 | ports GBT:154-164, connected GBT:829-839 |
-| Interrupt | GRC:1293, port GRC:254 | port GRT:141, connected GRT:667 | GBC:1565, port GBC:324 | port GBT:153, connected GBT:828 |
-| Status | GRC:1294-1300, port GRC:253 | CSRs driven GRT:445-451, connected GRT:666 | GBC:1566-1572, port GBC:323 | CSRs driven GBT:576-582, connected GBT:827 |
+| Instance | GRC:1262-1354 | core instance parameters GRT:544-549 | GBC:1534-1626 | core instance parameters GBT:694-699 |
+| Clock, reset | GRC:1273-1274 | - | GBC:1545-1546 | - |
+| AXI taps | GRC:1275-1296 | - | GBC:1547-1568 | - |
+| Event taps | GRC:1297-1314 | - | GBC:1569-1586 | - |
+| Configuration | GRC:1315-1334, port GRC:255 | struct built GRT:378-399, connected GRT:669 | GBC:1587-1606, port GBC:325 | struct built GBT:489-508, connected GBT:831 |
+| Packet writer | GRC:1335-1345, ports GRC:258-268 | ports GRT:144-154, connected GRT:672-682 | GBC:1607-1617, ports GBC:328-338 | ports GBT:156-166, connected GBT:834-844 |
+| Interrupt | GRC:1346, port GRC:257 | port GRT:143, connected GRT:671 | GBC:1618, port GBC:327 | port GBT:155, connected GBT:833 |
+| Status | GRC:1347-1353, port GRC:256 | CSRs driven GRT:447-453, connected GRT:670 | GBC:1619-1625, port GBC:326 | CSRs driven GBT:579-585, connected GBT:832 |
 
 : Table OC.11: Where each core and top connect the plane
 
@@ -732,39 +732,39 @@ RDL files (Table OC.6). Two things differ:
 
 - line numbers, listed below;
 - gabbro's RDL declares bit 7 and bits 15:12 of `MON_CTRL` as explicit
-  read-only reserved fields, `RSVD_7` and `RSVD_15_12` (GBR:649, GBR:651).
-  granite's RDL leaves those bits undeclared (GRR:957-959). Software sees 0
+  read-only reserved fields, `RSVD_7` and `RSVD_15_12` (GBR:625, GBR:627).
+  granite's RDL leaves those bits undeclared (GRR:800-802). Software sees 0
   in both.
 
-The block header is at GRR:943-948 in granite and GBR:636-639 in gabbro.
+The block header is at GRR:786-791 in granite and GBR:612-615 in gabbro.
 
 | Register and field | granite RDL | granite top | gabbro RDL | gabbro top |
 |---|---|---|---|---|
-| `MON_CTRL.RD_EN` | GRR:951 | GRT:377 | GBR:642 | GBT:487 |
-| `MON_CTRL.WR_EN` | GRR:952 | GRT:378 | GBR:643 | GBT:488 |
-| `MON_CTRL.CORE_EN` | GRR:953 | GRT:379 | GBR:644 | GBT:489 |
-| `MON_CTRL.ERROR_EN` | GRR:954 | GRT:380 | GBR:645 | GBT:490 |
-| `MON_CTRL.COMPL_EN` | GRR:955 | GRT:381 | GBR:646 | GBT:491 |
-| `MON_CTRL.TIMEOUT_EN` | GRR:956 | GRT:382 | GBR:647 | GBT:492 |
-| `MON_CTRL.THRESH_EN` | GRR:957 | GRT:383 | GBR:648 | GBT:493 |
-| `MON_CTRL.FREQ_SEL` | GRR:958 | GRT:385 | GBR:650 | GBT:495 |
-| `MON_CTRL.TIMEOUT_US` | GRR:959 | GRT:384 | GBR:652 | GBT:494 |
-| `MON_LATENCY_THRESH.VAL` | GRR:965 | GRT:387 | GBR:658 | GBT:497 |
-| `MON_ROUTE.PKT_MASK` | GRR:973 | GRT:388 | GBR:666 | GBT:498 |
-| `MON_ROUTE.ERR_SELECT` | GRR:974 | GRT:390 | GBR:667 | GBT:500 |
-| `MON_CORE_EV.EV_EN` | GRR:982 | GRT:389 | GBR:674 | GBT:499 |
-| `MON_CORE_EV.ACTIVE_THRESH` | GRR:983 | GRT:386 | GBR:675 | GBT:496 |
-| `MON_BASE_ADDR.VAL` | GRR:986 | GRT:391 | GBR:678 | GBT:501 |
-| `MON_LIMIT_ADDR.VAL` | GRR:987 | GRT:392 | GBR:679 | GBT:502 |
-| `MON_ERR_BASE_ADDR.VAL` | GRR:988 | GRT:394 | GBR:680 | GBT:504 |
-| `MON_ERR_LIMIT_ADDR.VAL` | GRR:989 | GRT:395 | GBR:681 | GBT:505 |
-| `MON_WATERMARK.FLUSH` | GRR:994 | GRT:393 | GBR:686 | GBT:503 |
-| `MON_WATERMARK.ERR_FLUSH` | GRR:995 | GRT:396 | GBR:687 | GBT:506 |
-| `MON_ERR_STATUS.REC_COUNT` | GRR:1002 | GRT:445 | GBR:693 | GBT:576 |
-| `MON_ERR_STATUS.DROPPED` | GRR:1003 | GRT:446 | GBR:694 | GBT:577 |
-| `MON_RD_STATS.ERRORS`, `.COMPLETIONS` | GRR:1008-1009 | GRT:447-448 | GBR:699-700 | GBT:578-579 |
-| `MON_WR_STATS.ERRORS`, `.COMPLETIONS` | GRR:1014-1015 | GRT:449-450 | GBR:705-706 | GBT:580-581 |
-| `MON_CORE_STATS.ERRORS` | GRR:1020 | GRT:451 | GBR:711 | GBT:582 |
+| `MON_CTRL.RD_EN` | GRR:794 | GRT:379 | GBR:618 | GBT:489 |
+| `MON_CTRL.WR_EN` | GRR:795 | GRT:380 | GBR:619 | GBT:490 |
+| `MON_CTRL.CORE_EN` | GRR:796 | GRT:381 | GBR:620 | GBT:491 |
+| `MON_CTRL.ERROR_EN` | GRR:797 | GRT:382 | GBR:621 | GBT:492 |
+| `MON_CTRL.COMPL_EN` | GRR:798 | GRT:383 | GBR:622 | GBT:493 |
+| `MON_CTRL.TIMEOUT_EN` | GRR:799 | GRT:384 | GBR:623 | GBT:494 |
+| `MON_CTRL.THRESH_EN` | GRR:800 | GRT:385 | GBR:624 | GBT:495 |
+| `MON_CTRL.FREQ_SEL` | GRR:801 | GRT:387 | GBR:626 | GBT:497 |
+| `MON_CTRL.TIMEOUT_US` | GRR:802 | GRT:386 | GBR:628 | GBT:496 |
+| `MON_LATENCY_THRESH.VAL` | GRR:808 | GRT:389 | GBR:634 | GBT:499 |
+| `MON_ROUTE.PKT_MASK` | GRR:816 | GRT:390 | GBR:642 | GBT:500 |
+| `MON_ROUTE.ERR_SELECT` | GRR:817 | GRT:392 | GBR:643 | GBT:502 |
+| `MON_CORE_EV.EV_EN` | GRR:825 | GRT:391 | GBR:650 | GBT:501 |
+| `MON_CORE_EV.ACTIVE_THRESH` | GRR:826 | GRT:388 | GBR:651 | GBT:498 |
+| `MON_BASE_ADDR.VAL` | GRR:829 | GRT:393 | GBR:654 | GBT:503 |
+| `MON_LIMIT_ADDR.VAL` | GRR:830 | GRT:394 | GBR:655 | GBT:504 |
+| `MON_ERR_BASE_ADDR.VAL` | GRR:831 | GRT:396 | GBR:656 | GBT:506 |
+| `MON_ERR_LIMIT_ADDR.VAL` | GRR:832 | GRT:397 | GBR:657 | GBT:507 |
+| `MON_WATERMARK.FLUSH` | GRR:837 | GRT:395 | GBR:662 | GBT:505 |
+| `MON_WATERMARK.ERR_FLUSH` | GRR:838 | GRT:398 | GBR:663 | GBT:508 |
+| `MON_ERR_STATUS.REC_COUNT` | GRR:845 | GRT:447 | GBR:669 | GBT:579 |
+| `MON_ERR_STATUS.DROPPED` | GRR:846 | GRT:448 | GBR:670 | GBT:580 |
+| `MON_RD_STATS.ERRORS`, `.COMPLETIONS` | GRR:851-852 | GRT:449-450 | GBR:675-676 | GBT:581-582 |
+| `MON_WR_STATS.ERRORS`, `.COMPLETIONS` | GRR:857-858 | GRT:451-452 | GBR:681-682 | GBT:583-584 |
+| `MON_CORE_STATS.ERRORS` | GRR:863 | GRT:453 | GBR:687 | GBT:585 |
 
 : Table OC.12: `MON_*` CSR citations per controller
 
@@ -780,22 +780,22 @@ before "Per controller".
 
 The pumice board is the Nexys A7. Its build chain is `ddr2_char_top` to
 `ddr2_char_harness` to `ddr2_char_macro` to `pumice_top_geared` (instance
-`u_ctrl`, PMM:545) to `pumice_top` (PMG:396) to `pumice_core` (PMT:435).
+`u_ctrl`, PMM:544) to `pumice_top` (PMG:397) to `pumice_core` (PMT:436).
 Table OC.13 resolves each parameter through that chain. "Not passed" means
-the instance in `ddr2_char_macro` (PMM:545-583) does not name the parameter,
+the instance in `ddr2_char_macro` (PMM:544-581) does not name the parameter,
 so the default of `pumice_top_geared` applies.
 
 | Parameter | Value on the pumice board build | Same as Table OC.7 | Passed to the plane as | Default chain | Set by the board chain |
 |---|---|---|---|---|---|
-| `HAS_MON` | 0 | yes | `HAS_MON` (PMC:1586) | `1'b0` at PMC:41, PMT:79, PMG:92; passed down PMG:416, PMT:475 | not passed (PMM:545-583); no knob in the project script |
-| `AXI_ID_WIDTH` | 8 | yes | `IW` = `AXI_ID_WIDTH` (PMC:1587, PMC:365) | 8 at PMC:37 | 8 (PMM:88, PMM:565) |
-| `AXI_ADDR_WIDTH` | 32 | yes | `AW` = `AXI_ADDR_WIDTH` (PMC:1588, PMC:366) | 32 at PMC:47 | 32 (PMM:82, PMM:566) |
-| `MON_ADDR_WIDTH` | 32 | yes | literal 32 (PMC:1589) | - | - |
-| `ACLK_MHZ` | 100 | yes | `MON_ACLK_MHZ` (PMC:1590) | 100 at PMC:42, PMT:80, PMG:93; passed down PMG:417, PMT:476 | not passed |
-| `UNIT_ID` | `8'h20` | yes | `MON_UNIT_ID` (PMC:1591) | `8'h20` at PMC:43, PMT:81, PMG:94; passed down PMG:418, PMT:477 | not passed |
-| `AGENT_RD` | `16'h0010` | yes | `MON_AGENT_RD` (PMC:1592) | `16'h0010` at PMC:44, PMT:82, PMG:95; passed down PMG:419, PMT:478 | not passed |
-| `AGENT_WR` | `16'h0011` | yes | `MON_AGENT_WR` (PMC:1593) | `16'h0011` at PMC:45, PMT:83, PMG:96; passed down PMG:420, PMT:479 | not passed |
-| `AGENT_CORE` | `16'h0012` | yes | `MON_AGENT_CORE` (PMC:1594) | `16'h0012` at PMC:46, PMT:84, PMG:97; passed down PMG:421, PMT:480 | not passed |
+| `HAS_MON` | 0 | yes | `HAS_MON` (PMC:1562) | `1'b0` at PMC:43, PMT:80, PMG:93; passed down PMG:416, PMT:475 | not passed (PMM:544-581); no knob in the project script |
+| `AXI_ID_WIDTH` | 8 | yes | `IW` = `AXI_ID_WIDTH` (PMC:1563, PMC:262) | 8 at PMC:39 | 8 (PMM:87, PMM:563) |
+| `AXI_ADDR_WIDTH` | 32 | yes | `AW` = `AXI_ADDR_WIDTH` (PMC:1564, PMC:263) | 32 at PMC:49 | 32 (PMM:81, PMM:564) |
+| `MON_ADDR_WIDTH` | 32 | yes | literal 32 (PMC:1565) | - | - |
+| `ACLK_MHZ` | 100 | yes | `MON_ACLK_MHZ` (PMC:1566) | 100 at PMC:44, PMT:81, PMG:94; passed down PMG:417, PMT:476 | not passed |
+| `UNIT_ID` | `8'h20` | yes | `MON_UNIT_ID` (PMC:1567) | `8'h20` at PMC:45, PMT:82, PMG:95; passed down PMG:418, PMT:477 | not passed |
+| `AGENT_RD` | `16'h0010` | yes | `MON_AGENT_RD` (PMC:1568) | `16'h0010` at PMC:46, PMT:83, PMG:96; passed down PMG:419, PMT:478 | not passed |
+| `AGENT_WR` | `16'h0011` | yes | `MON_AGENT_WR` (PMC:1569) | `16'h0011` at PMC:47, PMT:84, PMG:97; passed down PMG:420, PMT:479 | not passed |
+| `AGENT_CORE` | `16'h0012` | yes | `MON_AGENT_CORE` (PMC:1570) | `16'h0012` at PMC:48, PMT:85, PMG:98; passed down PMG:421, PMT:480 | not passed |
 | `MAX_TRANSACTIONS` | 8 | yes | not passed, plane default | OP:65 | - |
 | `REF_BACKLOG_MAX` | `4'd8` | yes | not passed, plane default | OP:66 | - |
 
@@ -805,7 +805,7 @@ The values on the board build and the values of `pumice_core`'s defaults are
 the same for all eleven. "Not passed" has two consequences on pumice's rig.
 The pumice board build cannot turn the plane on (open question 7). And
 `ACLK_MHZ` stays 100 whatever clock plan the board builds (100 MHz, 75 MHz,
-50 MHz or 66,666,667 Hz, PMX:388-395), which matters only once the plane is
+50 MHz or 66,666,667 Hz, PMX:385-392), which matters only once the plane is
 built (open question 2).
 
 #### Internal-event taps in pumice
@@ -832,47 +832,47 @@ would apply to a board build with `HAS_MON` 1, and there is none.
 
 | Code | Event | pumice tap | Can fire in pumice |
 |---|---|---|---|
-| 0x00 | `CAL_ERR` | `cal_err_o` from the training plane's LPDDR2 DQ calibration (PMC:1620, PMC:1422, TP2:329) | Only with `HAS_LPDDR2` 1 (the core default, PMC:104, PMC:1391) and an LPDDR2 memory type, as for granite. Never on the board build: `HAS_LPDDR2` 0 (PMX:351) |
-| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (PMC:1621, PMC:1426, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type; tied 0 otherwise (PMC:1390, TP2:150). The controller's demand input is wired (PMC:1397). Never on the board build |
-| 0x02 | `REF_BACKLOG` | `w_ev_ref_pending`, the scheduler plane's `dbg_ref_pending_o`, the backlog of its internal refresh controller (PMC:1622, PMC:1377, SP:839) | Yes: the backlog counter stops at `MAX_PENDING` 8, the monitor's trip level (`common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv:124`, `:211-222`; the note on granite's tap applies). pumice leaves the scheduler's refresh parameters at the plane defaults, with postpone and pull-in built (PMC:1127-1176 names none of them; SP:120, SP:216-217) |
-| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, driven by the axi4-plane's `dbg_aw_slverr_o` (PMC:1623, PMC:899) | Yes, with granite's meaning: an AW that the axi4-plane answered with SLVERR, a FIXED or WRAP burst (AXP:180, PMC:899) |
-| 0x04 | `RD_BEAT_LOST` | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (PMC:1624, PMC:1479) | Yes |
-| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o`: a DFI return with no burst issued (PMC:1625, PMC:901, AXP:182, AXP:702) | Yes |
+| 0x00 | `CAL_ERR` | `cal_err_o` from the training plane's LPDDR2 DQ calibration (PMC:1596, PMC:1398, TP2:329) | Only with `HAS_LPDDR2` 1 (the core default, PMC:106, PMC:1367) and an LPDDR2 memory type, as for granite. Never on the board build: `HAS_LPDDR2` 0 (PMX:351) |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (PMC:1597, PMC:1402, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type; tied 0 otherwise (PMC:1366, TP2:150). The controller's demand input is wired (PMC:1373). Never on the board build |
+| 0x02 | `REF_BACKLOG` | `w_ev_ref_pending`, the scheduler plane's `dbg_ref_pending_o`, the backlog of its internal refresh controller (PMC:1598, PMC:1353, SP:854) | Yes: the backlog counter stops at `MAX_PENDING` 8, the monitor's trip level (`common-ip/rtl/fub/mc_xddr2_refresh_ctrl.sv:124`, `:211-222`; the note on granite's tap applies). pumice leaves the scheduler's refresh parameters at the plane defaults, with postpone and pull-in built (PMC:1077-1151 names none of them; SP:128, SP:231-232) |
+| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, driven by the axi4-plane's `dbg_aw_slverr_o` (PMC:1599, PMC:820) | Yes, with granite's meaning: an AW that the axi4-plane answered with SLVERR, a FIXED or WRAP burst (AXP:180, PMC:820) |
+| 0x04 | `RD_BEAT_LOST` | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (PMC:1600, PMC:1455) | Yes |
+| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o`: a DFI return with no burst issued (PMC:1601, PMC:822, AXP:182, AXP:702) | Yes |
 | 0x06 | `DROPPED` | internal drop counter (ML:240-243) | Yes |
-| 0x08 | `INIT_DONE` | `init_done_o` rising; payload is the init state (PMC:1626, PMC:1116) | Yes |
-| 0x09 | `INIT_STATE` | `w_ev_init_state`, the init plane's `init_state_o` (PMC:1627, PMC:1117) | Yes |
-| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (PMC:1628-1631, PMC:1373-1376) | Yes; seen by pumice's Ocelus test (Table OC.15) |
-| 0x0B | `REFRESH` | `w_ev_accept` with a refresh op (PMC:1632-1633, PMC:1370, PMC:1372) | Yes |
-| 0x0C | `ZQ` | `w_ev_accept` with a ZQCS or ZQCL op (PMC:1632-1633) | Never, for granite's reason: the scheduler's `HAS_ZQ` is left at its default 0 (SP:57) and `zq_req_i` is tied 0 (PMC:1364); ZQ goes through the training plane's maintenance channel (PMC:1352-1362) as an MRW with op `OP_MRS`, so `is_zq_op` never matches (PKG:478-480) |
-| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre`, a page-timeout PRE (PMC:1634, PMC:1378) | Yes |
-| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`: the storage-plane's `ev_aw_stall_o` and `ev_ar_stall_o` (PMC:1635-1636, PMC:1040-1041) | Yes. On pumice the two taps mean a write record waits for a CAM slot or a B entry, and a read record waits for a CAM slot (SCM:222-223, SCM:638-639) |
-| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (PMC:1637, PMC:898) | Yes. On pumice it means the read return FIFO has no free entry (AXP:179, AXP:683, AXP:711) |
+| 0x08 | `INIT_DONE` | `init_done_o` rising; payload is the init state (PMC:1602, PMC:1037) | Yes |
+| 0x09 | `INIT_STATE` | `w_ev_init_state`, the init plane's `init_state_o` (PMC:1603, PMC:1038) | Yes |
+| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (PMC:1604-1607, PMC:1349-1352) | Yes; seen by pumice's Ocelus test (Table OC.15) |
+| 0x0B | `REFRESH` | `w_ev_accept` with a refresh op (PMC:1608-1609, PMC:1346, PMC:1348) | Yes |
+| 0x0C | `ZQ` | `w_ev_accept` with a ZQCS or ZQCL op (PMC:1608-1609) | Never, for granite's reason: the scheduler's `HAS_ZQ` is left at its default 0 (SP:65) and `zq_req_i` is tied 0 (PMC:1340); ZQ goes through the training plane's maintenance channel (PMC:1328-1338) as an MRW with op `OP_MRS`, so `is_zq_op` never matches (PKG:478-480) |
+| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre`, a page-timeout PRE (PMC:1610, PMC:1354) | Yes |
+| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`: the storage-plane's `ev_aw_stall_o` and `ev_ar_stall_o` (PMC:1611-1612, PMC:961-962) | Yes. On pumice the two taps mean a write record waits for a CAM slot or a B entry, and a read record waits for a CAM slot (SCM:222-223, SCM:638-639) |
+| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (PMC:1613, PMC:819) | Yes. On pumice it means the read return FIFO has no free entry (AXP:179, AXP:683, AXP:711) |
 
 : Table OC.14: Internal-event taps in pumice
 
 Notes on pumice's taps:
 
 - `AW_RAGGED`. The event keeps its family name, but the net behind it is
-  the axi4-plane's "AW answered SLVERR" flag, and the comment at PMC:899
+  the axi4-plane's "AW answered SLVERR" flag, and the comment at PMC:820
   says so. A reader of a packet with code 0x03 from any of the three
   controllers needs that. The
-  matching read-side flag, `dbg_ar_slverr_o`, is left open (PMC:900), so an
+  matching read-side flag, `dbg_ar_slverr_o`, is left open (PMC:821), so an
   AR answered with SLVERR raises no core event (open question 10).
 - `CAL_ERR`, `ZQ_OVERDUE`, `ZQ`. pumice uses the same training plane module
   as granite, so the conditions are granite's. The `mc_lpddr2_*` citations
   in Table OC.8 apply unchanged. LPDDR2 is simulated only on pumice, as on
   granite.
-- The event nets are declared at PMC:773-781 and PMC:798 with the note
+- The event nets are declared at PMC:694-702 and PMC:719 with the note
   "pruned at HAS_MON 0".
 
 #### Builds and tests that turn the plane on in pumice
 
 | Build or test | `HAS_MON` | Source |
 |---|---|---|
-| `pumice_core` / `pumice_top` / `pumice_top_geared` defaults | 0 | PMC:41, PMT:79, PMG:92 |
+| `pumice_core` / `pumice_top` / `pumice_top_geared` defaults | 0 | PMC:43, PMT:80, PMG:93 |
 | DV test `test_pumice_ocelus`, cells `on` and `off`, on `pumice_top_geared_tb_top` | 1, `MON_ACLK_MHZ` 100 | `research-ip/pumice-ddr2-lpddr2/dv/tests/top/test_pumice_ocelus.py:113`, `research-ip/pumice-ddr2-lpddr2/dv/tb/pumice_top_geared_tb_top.sv:26-27`, `:120` |
-| Other pumice benches (`pumice_core_tb_top`, `pumice_top_tb_top`, `pumice_top_csr_tb_top`) | 0: writer handshakes tied idle | `research-ip/pumice-ddr2-lpddr2/dv/tb/pumice_core_tb_top.sv:314`, `pumice_top_tb_top.sv:209`, `pumice_top_csr_tb_top.sv:139` |
-| Nexys A7 board build | 0: `ddr2_char_macro` has no `HAS_MON` parameter and does not pass one | PMM:545-583, PMM:604 |
+| Other pumice benches (`pumice_core_tb_top`, `pumice_top_tb_top`, `pumice_top_csr_tb_top`) | 0: writer handshakes tied idle | `research-ip/pumice-ddr2-lpddr2/dv/tb/pumice_core_tb_top.sv:308`, `pumice_top_tb_top.sv:209`, `pumice_top_csr_tb_top.sv:137` |
+| Nexys A7 board build | 0: `ddr2_char_macro` has no `HAS_MON` parameter and does not pass one | PMM:544-581, PMM:602 |
 
 : Table OC.15: Which pumice builds carry the Ocelus plane
 
@@ -893,11 +893,11 @@ bitstream and does not apply to pumice.
 
 | Item | pumice, Nexys A7 |
 |---|---|
-| `HAS_MON` | no parameter in the macro; 0 from the default of `pumice_top_geared` (PMG:92) |
-| `MON_ACLK_MHZ` | not passed (PMM:545-583); 100 from the default (PMG:93) |
-| Writer `m_axil_mon_*` | a constant tie-off: `awready` 1, `wready` 1, `bvalid` 0, `bresp` 0 (PMM:607, PMM:611, PMM:614, PMM:616). There is no acknowledge sink |
-| Writer address, protection, data, strobe | left open (PMM:608-609, PMM:612-613) |
-| `mon_irq_o` | left open (PMM:605) |
+| `HAS_MON` | no parameter in the macro; 0 from the default of `pumice_top_geared` (PMG:93) |
+| `MON_ACLK_MHZ` | not passed (PMM:544-581); 100 from the default (PMG:94) |
+| Writer `m_axil_mon_*` | a constant tie-off: `awready` 1, `wready` 1, `bvalid` 0, `bresp` 0 (PMM:605, PMM:609, PMM:612, PMM:614). There is no acknowledge sink |
+| Writer address, protection, data, strobe | left open (PMM:606-607, PMM:610-611) |
+| `mon_irq_o` | left open (PMM:603) |
 | How the host checks the plane | not checked: the plane is not built |
 
 : Table OC.16: What the pumice board rig does with the plane
@@ -912,47 +912,47 @@ its B response (open question 7).
 
 | Group | pumice core | pumice top | pumice geared top |
 |---|---|---|---|
-| Instance | PMC:1585-1677 | core instance parameters PMT:475-480 | top instance parameters PMG:416-421 |
-| Clock, reset | PMC:1596-1597 | - | - |
-| AXI taps | PMC:1598-1619 | - | - |
-| Event taps | PMC:1620-1637 | - | - |
-| Configuration | PMC:1638-1657, port PMC:523 | struct built PMT:205-226, connected PMT:616 | - |
-| Packet writer | PMC:1658-1668, ports PMC:526-536 | ports PMT:120-130, connected PMT:619-629 | ports PMG:165-175, connected PMG:465-475 |
-| Interrupt | PMC:1669, port PMC:525 | port PMT:119, connected PMT:618 | port PMG:164, connected PMG:464 |
-| Status | PMC:1670-1676, port PMC:524 | CSRs driven PMT:301-307, connected PMT:617 | - |
+| Instance | PMC:1561-1653 | core instance parameters PMT:475-480 | top instance parameters PMG:416-421 |
+| Clock, reset | PMC:1572-1573 | - | - |
+| AXI taps | PMC:1574-1595 | - | - |
+| Event taps | PMC:1596-1613 | - | - |
+| Configuration | PMC:1614-1633, port PMC:449 | struct built PMT:206-227, connected PMT:642 | - |
+| Packet writer | PMC:1634-1644, ports PMC:452-462 | ports PMT:121-131, connected PMT:645-655 | ports PMG:166-176, connected PMG:465-475 |
+| Interrupt | PMC:1645, port PMC:451 | port PMT:120, connected PMT:644 | port PMG:165, connected PMG:464 |
+| Status | PMC:1646-1652, port PMC:450 | CSRs driven PMT:302-308, connected PMT:643 | - |
 
 : Table OC.17: Where the pumice core and tops connect the plane
 
-The block header is at PMR:1114-1122. Like granite's RDL, pumice's leaves
-bit 7 and bits 15:12 of `MON_CTRL` undeclared (PMR:1126-1134).
+The block header is at PMR:994-1002. Like granite's RDL, pumice's leaves
+bit 7 and bits 15:12 of `MON_CTRL` undeclared (PMR:1006-1014).
 
 | Register and field | pumice RDL | pumice top |
 |---|---|---|
-| `MON_CTRL.RD_EN` | PMR:1126 | PMT:206 |
-| `MON_CTRL.WR_EN` | PMR:1127 | PMT:207 |
-| `MON_CTRL.CORE_EN` | PMR:1128 | PMT:208 |
-| `MON_CTRL.ERROR_EN` | PMR:1129 | PMT:209 |
-| `MON_CTRL.COMPL_EN` | PMR:1130 | PMT:210 |
-| `MON_CTRL.TIMEOUT_EN` | PMR:1131 | PMT:211 |
-| `MON_CTRL.THRESH_EN` | PMR:1132 | PMT:212 |
-| `MON_CTRL.FREQ_SEL` | PMR:1133 | PMT:214 |
-| `MON_CTRL.TIMEOUT_US` | PMR:1134 | PMT:213 |
-| `MON_LATENCY_THRESH.VAL` | PMR:1140 | PMT:216 |
-| `MON_ROUTE.PKT_MASK` | PMR:1148 | PMT:217 |
-| `MON_ROUTE.ERR_SELECT` | PMR:1149 | PMT:219 |
-| `MON_CORE_EV.EV_EN` | PMR:1157 | PMT:218 |
-| `MON_CORE_EV.ACTIVE_THRESH` | PMR:1158 | PMT:215 |
-| `MON_BASE_ADDR.VAL` | PMR:1161 | PMT:220 |
-| `MON_LIMIT_ADDR.VAL` | PMR:1162 | PMT:221 |
-| `MON_ERR_BASE_ADDR.VAL` | PMR:1163 | PMT:223 |
-| `MON_ERR_LIMIT_ADDR.VAL` | PMR:1164 | PMT:224 |
-| `MON_WATERMARK.FLUSH` | PMR:1169 | PMT:222 |
-| `MON_WATERMARK.ERR_FLUSH` | PMR:1170 | PMT:225 |
-| `MON_ERR_STATUS.REC_COUNT` | PMR:1177 | PMT:301 |
-| `MON_ERR_STATUS.DROPPED` | PMR:1178 | PMT:302 |
-| `MON_RD_STATS.ERRORS`, `.COMPLETIONS` | PMR:1183-1184 | PMT:303-304 |
-| `MON_WR_STATS.ERRORS`, `.COMPLETIONS` | PMR:1189-1190 | PMT:305-306 |
-| `MON_CORE_STATS.ERRORS` | PMR:1195 | PMT:307 |
+| `MON_CTRL.RD_EN` | PMR:1006 | PMT:207 |
+| `MON_CTRL.WR_EN` | PMR:1007 | PMT:208 |
+| `MON_CTRL.CORE_EN` | PMR:1008 | PMT:209 |
+| `MON_CTRL.ERROR_EN` | PMR:1009 | PMT:210 |
+| `MON_CTRL.COMPL_EN` | PMR:1010 | PMT:211 |
+| `MON_CTRL.TIMEOUT_EN` | PMR:1011 | PMT:212 |
+| `MON_CTRL.THRESH_EN` | PMR:1012 | PMT:213 |
+| `MON_CTRL.FREQ_SEL` | PMR:1013 | PMT:215 |
+| `MON_CTRL.TIMEOUT_US` | PMR:1014 | PMT:214 |
+| `MON_LATENCY_THRESH.VAL` | PMR:1020 | PMT:217 |
+| `MON_ROUTE.PKT_MASK` | PMR:1028 | PMT:218 |
+| `MON_ROUTE.ERR_SELECT` | PMR:1029 | PMT:220 |
+| `MON_CORE_EV.EV_EN` | PMR:1037 | PMT:219 |
+| `MON_CORE_EV.ACTIVE_THRESH` | PMR:1038 | PMT:216 |
+| `MON_BASE_ADDR.VAL` | PMR:1041 | PMT:221 |
+| `MON_LIMIT_ADDR.VAL` | PMR:1042 | PMT:222 |
+| `MON_ERR_BASE_ADDR.VAL` | PMR:1043 | PMT:224 |
+| `MON_ERR_LIMIT_ADDR.VAL` | PMR:1044 | PMT:225 |
+| `MON_WATERMARK.FLUSH` | PMR:1049 | PMT:223 |
+| `MON_WATERMARK.ERR_FLUSH` | PMR:1050 | PMT:226 |
+| `MON_ERR_STATUS.REC_COUNT` | PMR:1057 | PMT:302 |
+| `MON_ERR_STATUS.DROPPED` | PMR:1058 | PMT:303 |
+| `MON_RD_STATS.ERRORS`, `.COMPLETIONS` | PMR:1063-1064 | PMT:304-305 |
+| `MON_WR_STATS.ERRORS`, `.COMPLETIONS` | PMR:1069-1070 | PMT:306-307 |
+| `MON_CORE_STATS.ERRORS` | PMR:1075 | PMT:308 |
 
 : Table OC.18: `MON_*` CSR citations for pumice
 
@@ -1016,15 +1016,15 @@ Stale or misleading comments:
   parameter of the macro (GBM:89); the statement holds only because no build
   file overrides it. The same comment says the tie-off "keeps it drained if
   a later build turns the plane on". It does not (open question 7).
-- pumice: PMR:1115-1116 says "The same block at the same addresses on
+- pumice: PMR:995-996 says "The same block at the same addresses on
   granite and pumice". gabbro has it at the same addresses too (Table OC.6).
 
 Open questions:
 
 1. All three controllers. The lite tables hold `MAX_TRANSACTIONS` 8 per
    direction (OP:65), but the controllers allow `RD_RET_DEPTH` reads in
-   flight: 32 by default in all three (GRC:42, GRT:87; GBC:73, GBT:64;
-   PMC:81), and 64 on granite's rig (GRX:615-619) and on pumice's
+   flight: 32 by default in all three (GRC:44, GRT:89; GBC:75, GBT:66;
+   PMC:83), and 64 on granite's rig (GRX:615-619) and on pumice's
    (PMX:320-324). A command that finds no free slot is counted as refused,
    and its beats then surface as ORPHAN error packets (AML:29-32). The
    refused count is left open (OP:304, OP:364). Under deep traffic the read
@@ -1036,7 +1036,7 @@ Open questions:
    from the clock plan (GRH:721, GRX:632-638), which is right for the 75 MHz
    and 100 MHz plans; the 66,666,667 Hz plan gives the integer 66, about 1 %
    low. A user of `granite_top_geared` outside the rig gets the 100 MHz
-   default (GRT:66, GRC:115) unless they pass it, although granite's own
+   default (GRT:68, GRC:116) unless they pass it, although granite's own
    package constant for the clock is 75
    (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:147`,
    `GRANITE_ACLK_MHZ`); gabbro's default is its package constant
@@ -1045,7 +1045,7 @@ Open questions:
    board point; a build at another clock would count microseconds wrongly.
    pumice: the macro does not pass it either, so a plane built on the pumice
    rig would count microseconds for a 100 MHz clock whichever clock plan the
-   board builds (PMX:388-395); on the 75 MHz plan a 1,000 microsecond
+   board builds (PMX:385-392); on the 75 MHz plan a 1,000 microsecond
    timeout would take 1,333 microseconds. Should the gabbro and pumice
    macros derive `MON_ACLK_MHZ` from the build clock, as granite's harness
    does?
@@ -1058,12 +1058,12 @@ Open questions:
    and ZQCL on the accept stream) have never been observed producing
    packets. Should gabbro get an Ocelus test?
 5. gabbro. `INIT_STATE` can never fire and `INIT_DONE` always carries state
-   0, because `ev_init_state_i` is tied `5'd0` (GBC:1523). The DDR3 init
-   sequencer has `init_busy_o`, left open (GBC:888), but no state output.
+   0, because `ev_init_state_i` is tied `5'd0` (GBC:1576). The DDR3 init
+   sequencer has `init_busy_o`, left open (GBC:891), but no state output.
    Should `mc_xddr3_init_sequencer` export its state so init progress is
    visible, as the event set intends?
-6. gabbro. `CAL_ERR` can never fire (GBC:1516). gabbro's training plane
-   reports a write-leveling timeout (`wrlvl_timeout_o`, GBC:306, GBC:1227)
+6. gabbro. `CAL_ERR` can never fire (GBC:1569). gabbro's training plane
+   reports a write-leveling timeout (`wrlvl_timeout_o`, GBC:309, GBC:1280)
    that reaches only a CSR. Should a write-leveling timeout raise an Ocelus
    error event?
 7. The board rigs. No rig gives the packet writer a memory, and `mon_irq_o`
@@ -1071,7 +1071,7 @@ Open questions:
    Table OC.16), so a board build with the plane on can be checked only
    through the `MON_*` status registers. Only granite's rig can build the
    plane today:
-   - pumice: `ddr2_char_macro` has no `HAS_MON` parameter (PMM:545-583), the
+   - pumice: `ddr2_char_macro` has no `HAS_MON` parameter (PMM:544-581), the
      project script has no knob, and the writer tie-off never returns a B
      response (Table OC.16).
    - gabbro, suspected RTL defect in the board macro, read from the RTL and
@@ -1093,7 +1093,7 @@ Open questions:
    (ZQ3:152, ZQ3:194-204). So the overdue telemetry and the deferral mode
    are both unreachable in gabbro. The DDR2 training plane had the same
    tie-off and it was removed (the note at TP2:41-46); granite now drives
-   demand from the store (GRC:988). Should gabbro's training plane take the
+   demand from the store (GRC:1041). Should gabbro's training plane take the
    same demand term?
 9. All three controllers. `MON_CTRL.FREQ_SEL` has no effect on the tick
    rate, because the plane builds the tick table with one frequency
@@ -1101,6 +1101,6 @@ Open questions:
    plane pass a real frequency range?
 10. All three controllers. An AW answered with SLVERR raises `AW_RAGGED`;
     an AR answered with SLVERR raises nothing, because `dbg_ar_slverr_o` is
-    left open (GRC:593, GBC:687, PMC:900). Should the read side raise an
+    left open (GRC:596, GBC:690, PMC:821). Should the read side raise an
     event too, and should the event be renamed now that it no longer marks a
     ragged write?

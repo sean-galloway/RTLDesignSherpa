@@ -141,26 +141,27 @@ picks among stored requests, and the write data needs a buffer.
 
 Every controller schedules FR-FCFS, and every controller builds the same
 pick core, BANK_PICK (`mc_cmd_arb_bank`), behind `mc_scheduler_plane`
-(`common-ip/rtl/macro/mc_scheduler_plane.sv:116`, `:1511-1512`). BANK_PICK
+(`common-ip/rtl/macro/mc_scheduler_plane.sv:124`, `:1569-1570`). BANK_PICK
 picks among the per-bank head records the storage-plane shows it and the
 maintenance requests. A per-entry pick core, `mc_cmd_arb_frfcfs`, is still
-in the scheduler plane behind `SCHED_CORE` (`mc_scheduler_plane.sv:1680-1689`);
+in the scheduler plane behind `SCHED_CORE` (`mc_scheduler_plane.sv:1738-1747`);
 no controller selects it. The pumice, scoria, granite and gabbro cores
 refuse any other value at elaboration
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:604-605`,
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:486-487`,
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:612-613`,
-`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:703-705`), and
-andesite's wrapper is built with the record contract
-(`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:723`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:530-531`,
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:500-501`,
+`perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:615-616`,
+`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:706-708`), and
+andesite's wrapper binds BANK_PICK from its scheduler settings file
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:599`;
+its `REC_STORE` parameter was removed by memory-controllers MC-063).
 
 What differs by flavor is what the pick is asked to respect, because the
 two stores hold different things:
 
 | | Record CAM store (pumice, scoria, andesite) | Per-bank FIFO store (granite, gabbro) |
 |---|---|---|
-| Staying with a multi-burst request | The record lock (`REC_LOCK`): after a column of a record with bursts left, the next search starts at the same bank and direction. It needs exact head records and the streak cap (`mc_scheduler_plane.sv:518-519`) | Not needed: each queue entry is one burst |
-| Read against write | The adaptive direction switch (pumice, scoria) | Direction ownership of open rows and the read-priority register |
+| Staying with a multi-burst request | The record lock (`REC_LOCK`): after a column of a record with bursts left, the next search starts at the same bank and direction. It needs exact head records and the streak cap (`mc_scheduler_plane.sv:533-534`) | Not needed: each queue entry is one burst |
+| Read against write | The adaptive direction switch (`CFG_DIR_ADAPT` 1 in pumice, scoria and andesite), with read priority enabled at reset (`CFG_RD_PRIO_EN` 1) | Direction ownership of open rows (`CFG_DIR_OWNS_ROWS` 1, `CFG_DIR_ADAPT` 0). The read-priority register is built in every member (`CFG_HAS_RD_PRIO` 1 in all six settings files) and is off at reset in this class (`CFG_RD_PRIO_EN` 0) |
 | Detail | [pumice MAS](../../pumice_mas/pumice_mas_index.md), [scoria MAS](../../scoria_mas/scoria_mas_index.md), [andesite MAS](../../andesite_mas/andesite_mas_index.md) | [granite MAS](../../granite_mas/granite_mas_index.md), [gabbro MAS](../../gabbro_mas/gabbro_mas_index.md) |
 
 : Table 4.4: What the pick respects, by store
@@ -186,7 +187,7 @@ Read from the composition cores at HEAD.
 | axi4-plane | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` |
 | `RD_RETURN_RING` | 0 | 0 | 0 | 1 | 1 |
 | storage-plane | `mc_store_cam` | `mc_store_cam` | `mc_store_cam` | `mc_store_bank_fifo` | `mc_store_bank_fifo` |
-| Entries per direction (core default) | 16 | 8 | 8 | 16 | 16 |
+| Entries per direction (core default, `CFG_NUM_ENTRIES` of each scheduler settings file since 2026-12-28) | 16 | 16 (8 until 2026-12-28) | 16 (8 until 2026-12-28) | 16 | 16 |
 | scheduler | `mc_scheduler_plane` | `mc_scheduler_plane` | `andesite_scheduler_plane`, a wrapper around `mc_scheduler_plane` | `mc_scheduler_plane` | `mc_scheduler_plane` |
 | Init, mode registers | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core | andesite's own, inside its wrapper | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core |
 | Refresh | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core | andesite's own | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core |
@@ -196,13 +197,12 @@ Read from the composition cores at HEAD.
 | `mc_perf_counters` (build option) | yes | no | no | yes, with `mc_age_perf_counters` | yes, with `mc_age_perf_counters` |
 | `mc_ras_plane` | no | no | no | no | no |
 
-: Table 4.5: Which controller builds which plane (`pumice_core.sv:852-866`, `:939`, `:1085`, `:1127`, `:1384`, `:1433`, `:1530`, `:1585`; `scoria_core.sv:704-718`, `:791`, `:983`, `:1022`, `:1061`, `:1105`, `:1373`, `:1441`, `:1577`; `andesite_core.sv:466-483`, `:592`, `:708`, `:906`, `:991`; `granite_core.sv:488-501`, `:615`, `:721`, `:759`, `:975`, `:1053`, `:1142`, `:1189`, `:1209`; `gabbro_core.sv:582-595`, `:707`, `:854`, `:892`, `:933`, `:975`, `:1191`, `:1255`, `:1414`, `:1461`, `:1481`)
+: Table 4.5: Which controller builds which plane (`pumice_core.sv:773-787`, `:860`, `:1006`, `:1077`, `:1360`, `:1409`, `:1506`, `:1561`; `scoria_core.sv:712-726`, `:799`, `:991`, `:1030`, `:1069`, `:1113`, `:1404`, `:1472`, `:1608`; `andesite_core.sv:468-485`, `:594`, `:710`, `:907`, `:992`; `granite_core.sv:491-504`, `:618`, `:724`, `:762`, `:1028`, `:1106`, `:1195`, `:1242`, `:1262`; `gabbro_core.sv:585-598`, `:710`, `:857`, `:895`, `:936`, `:978`, `:1244`, `:1308`, `:1467`, `:1514`, `:1534`)
 
 diorite has no RTL and is not in the table. The entries per direction are
-the core defaults (`pumice_core.sv:60`, `scoria_core.sv:121`,
-`andesite_core.sv:62`,
-`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_pkg.sv:33`,
-`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:59`); a
+the core defaults (`pumice_core.sv:62`, `scoria_core.sv:123`,
+`andesite_core.sv:64`, `granite_core.sv:43`, `gabbro_core.sv:74`, each
+`CFG_NUM_ENTRIES`, line 16 of the controller's scheduler settings file); a
 board build may set another value, and that value is in the controller's
 MAS.
 
@@ -227,5 +227,5 @@ register block and its top. andesite also owns its DDR4 generation blocks
 (init sequencer, mode register, refresh, ZQ, page policy, training
 interfaces) inside `andesite_scheduler_plane` and
 `andesite_training_plane`
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:364-511`),
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:378-549`),
 because they have one customer (doctrine 11).

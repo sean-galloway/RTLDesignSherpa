@@ -1738,7 +1738,7 @@ def _run(request, testcase, extra_env=None, params_over=None):
                  # netlist knobs a cell may set (pumice TASK-063 round 6);
                  # absent from every other cell, so their keys are unchanged
                  + "".join(f"_{k.lower()}{params[k]}" for k in
-                           ("RD_PER_ID", "SCHED_CORE", "HEAD_REC_STORE", "HEAD_REC_EXACT", "RD_MERGE_EN",
+                           ("RD_PER_ID", "SCHED_CORE", "HEAD_REC_STORE", "RD_MERGE_EN",
                             "N_SRAM_SLOTS")
                            if k in params)
                  + (f"_{_worker}" if _worker else ""))

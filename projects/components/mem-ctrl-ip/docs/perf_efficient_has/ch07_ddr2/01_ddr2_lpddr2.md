@@ -27,8 +27,8 @@
 
 granite is the first member and the one the class was worked out on. The
 class core (axi4-plane, per-bank FIFO storage-plane, BANK_PICK) is built with its
-defaults: the axi4-plane with the read return ring (GC:503) and
-`mc_store_bank_fifo` behind it (GC:617-637). DDR2 adds an init plane, a refresh controller inside the scheduler
+defaults: the axi4-plane with the read return ring (GC:504) and
+`mc_store_bank_fifo` behind it (GC:618-638). DDR2 adds an init plane, a refresh controller inside the scheduler
 plane, a training plane that only LPDDR2 uses, and the DFI 2.1 plane.
 
 ### Figure 9.1: granite (DDR2 / LPDDR2): the technology blocks placed around the class core
@@ -42,14 +42,14 @@ the scheduler plane, one command per cycle (plus the row lane) into the DFI
 2.1 plane, DFI to the PHY. The init plane on the left and the training plane
 on the right are what DDR2 and LPDDR2 add. The memory-type port at the top
 left selects between the two at the init plane; the scheduler, training and
-DFI planes read the same port (GC:730, GC:820, GC:1002, GC:1111). The init
+DFI planes read the same port (GC:731, GC:858, GC:1040, GC:1149). The init
 plane's commands enter the scheduler plane on its external-init port; the
 training plane's requests enter as maintenance. The note lists what software
 sets for the technology.
 
 ## One controller, two memory types
 
-granite takes the memory type on a port (`memtype_i`, GC:179; the encoding
+granite takes the memory type on a port (`memtype_i`, GC:178; the encoding
 is PK:41-47) and builds the LPDDR2 parts when `HAS_LPDDR2` is 1 (GC:83, the
 core default). The init sequencer branches on the type; the command
 formatter in the DFI plane drives the DDR2 command pins or the LPDDR2
@@ -63,8 +63,8 @@ them out (Table 9.2).
 
 ## Init sequence
 
-`mc_init_plane` (GC:727) holds the init sequencer and a record of the mode
-registers. The scheduler plane is built without its own sequencer (GC:784),
+`mc_init_plane` (GC:728) holds the init sequencer and a record of the mode
+registers. The scheduler plane is built without its own sequencer (GC:774),
 so the init plane is the only source of init commands.
 
 | Step | DDR2 | LPDDR2 |
@@ -98,7 +98,7 @@ register values.
 granite builds the scheduler plane's own DDR2 refresh controller
 (`mc_xddr2_refresh_ctrl`). It issues REF to all banks at the programmed
 interval and does not postpone or pull in; the options for that are built
-off (GC:799-802).
+off (GC:778-781).
 
 ## ODT, ZQ and leveling
 
@@ -108,17 +108,17 @@ off (GC:799-802).
   supplies DDR2 termination itself has not been checked; it is open question
   4 of Chapter 14.
 - **ZQ.** DDR2 has no ZQ calibration; the scheduler plane is built without
-  the ZQ client (GC:781). LPDDR2 has it: the init chain issues the ZQ init
-  calibration, and the training plane (`mc_training_plane`, GC:998) holds
+  the ZQ client (GC:773). LPDDR2 has it: the init chain issues the ZQ init
+  calibration, and the training plane (`mc_training_plane`, GC:1036) holds
   the LPDDR2 periodic ZQ controller.
 - **Write leveling.** DDR2 and LPDDR2 have none.
 - **Read calibration.** The training plane holds an LPDDR2 DQ calibration
   client that reads the calibration pattern with MRR. While it runs, the
   plane's `dq_cal_busy_o` drives the core's `cal_busy_o`, which software
-  reads as `CAL_STATUS.cal_busy` (GC:437, GC:1026). The plane's other busy
+  reads as `CAL_STATUS.cal_busy` (GC:438, GC:1064). The plane's other busy
   output, `cal_busy_o`, covers ZQ and the DQ calibration's quiet window and
-  goes only to the scheduler plane's maintenance-busy input (GC:967,
-  GC:1025).
+  goes only to the scheduler plane's maintenance-busy input (GC:1005,
+  GC:1063).
 
 ## Gear ratio, PHY and burst length
 
@@ -140,8 +140,12 @@ default 1); the board build sets it 0 and runs both on one clock
 : Table 9.2: granite status by technology at commit ae51a748f with the fixes of 2026-12-27 applied
 
 The board runs, the timing figures and the area figures below were all
-taken before the single axi4-plane of 2026-12-27; no board run or build of
-granite with it is on record in this book.
+taken before the single axi4-plane of 2026-12-27. The builds and board
+passes of granite with it (2026-12-27) and with the scheduler convergence
+(memory-controllers MC-063, 2026-12-28, uncommitted tree: 285 cells, 0
+mismatched and bandwidth unchanged at 75 and at 100 MHz) are in the granite
+MAS, chapter "Area and Timing", and in the convergence chapter of the
+common-ip MAS, "What was built and measured".
 
 The 100 MHz build closes with +0.006 ns of setup slack, which is inside the
 0.2 ns spread seen between placements of one design. The supported point is

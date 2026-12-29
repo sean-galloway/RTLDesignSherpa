@@ -55,7 +55,7 @@ that runs on the same register resets (`gabbro_pkg.sv:43-53`).
 
 The store's pool age (oldest-first across the bank queues as the pick's
 tie-break) and its counters were ported from granite on 2026-12-26
-(`gabbro_core.sv:109-118`; memory-controllers MC-058). The Genesys2 board
+(`gabbro_core.sv:109-117`; memory-controllers MC-058). The Genesys2 board
 pass of 2026-12-26 ran with it at 100 MHz: routed worst negative slack
 +0.676 ns, eight profiles, 189 cells with no data mismatch (MC-058;
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/char_gabbro_board_mc058_old_vs_new_2026-12-26.csv`;
@@ -63,7 +63,7 @@ Chapter 18). The board build has no switch for `HAS_AGE`, so that pass is
 not an age-on against age-off comparison.
 
 Since 2026-12-28 gabbro's scheduler settings are in one file,
-`rtl/includes/gabbro_sched_cfg.svh`, with the same 29 names as every other
+`rtl/includes/gabbro_sched_cfg.svh`, with the same 57 names as every other
 controller's file. They equal granite's except the restart quiesce, which
 gabbro builds because a DDR3 restart drops RESET#. One value changed on
 that date: the close-page sibling hold (`BANK_AP_SIBLING_HOLD`) went from 0
@@ -75,6 +75,21 @@ build of 2026-12-27, mean read latency 71.9 cycles against 122.3
 Chapter 18). The comparison of the settings across controllers is in the
 common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what).
 
+The scheduler plane was then converged across the controllers
+(memory-controllers MC-063, 2026-12-28). Three things follow in gabbro.
+`gabbro_core` binds every policy parameter of `mc_scheduler_plane` straight
+from the settings file, as `.X(CFG_X)` (`gabbro_core.sv:993-1054`;
+Chapter 9). The scheduler registers are one block shared by every
+controller, and an offset means the same register in every controller's
+map: six gabbro registers moved to keep that rule and the offsets of
+registers gabbro does not build are holes (Chapter 16, Tables 16.36 and
+16.37). And two run-time values the core used to tie are now register
+fields, `SCHED_POLICY.fast_rd_release` and `fast_rearm_span`, both reset 1,
+with `SCHED_POLICY.dual_issue` also reset 1; out of reset the scheduler
+behaves as before. The controller has a macro test suite beside its top
+suite (Chapter 17, "Verification suites"). The board pass on
+this tree (`sku100mc063`, 2026-12-28, 189 cells, 0 mismatches, uncommitted tree) is in Chapter 18.
+
 **The four planes.** A request passes four planes in order: the
 axi4-plane (`mc_axi4_plane`), the storage-plane (`mc_store_bank_fifo`),
 the scheduler-plane (`mc_scheduler_plane`) and the DFI plane
@@ -82,7 +97,7 @@ the scheduler-plane (`mc_scheduler_plane`) and the DFI plane
 controller in the family; it hands the storage-plane records (one per page
 chunk of an AW or AR), pads partial DRAM bursts itself and owns the read
 return. gabbro builds it with the read return ring (`RD_RETURN_RING` 1,
-`gabbro_core.sv:597`), because the bank queues issue reads of one id out
+`gabbro_core.sv:598`), because the bank queues issue reads of one id out
 of AR order across banks. The storage-plane is one of the two the family
 has; the other, `mc_store_cam`, is the research line's.
 
@@ -113,7 +128,7 @@ AR at DRAM page boundaries into records, maps each record's address to
 bank, row and column, and hands the records to the storage-plane; it pads
 a partial first or last DRAM burst of write data with zero-strobe beats, so
 the store receives write beats in whole DRAM bursts
-(`gabbro_core.sv:584-698`;
+(`gabbro_core.sv:585-699`;
 [Chapter 6](../ch04_host_and_store/01_axi4_plane.md) and the
 [shared axi4-plane chapter](../../shared_mas/ch_axi4_plane/01_axi4_plane.md)). The
 storage-plane, `mc_store_bank_fifo`, expands each record into its DRAM
@@ -123,24 +138,24 @@ expanders the core store `mc_bank_fifo_store` keeps one read queue and one
 write queue per bank and shows the scheduler the front two entries of each
 (head and head2). Each bank FIFO holds an age beside every entry, so each head
 shows, straight out of its FIFO, whether it is among the oldest of all 16
-queues (`gabbro_core.sv:704-787`;
+queues (`gabbro_core.sv:705-788`;
 [Chapter 8](../../shared_mas/ch_store_bank_fifo/01_store.md)). The scheduler picks one
 command per DFI word among the 16 queues and honors every JEDEC timing
-through its bank and global timers (`gabbro_core.sv:977-1201`; Chapter 9).
+through its bank and global timers (`gabbro_core.sv:978-1239`; Chapter 9).
 A column command pops its queue: a read is issued, a write commits and its
 beats are sent with the command. The DFI 3.1 plane carries commands and
 write data to the PHY and aligns the read data coming back, which returns
 through the axi4-plane's read return ring to R
-(`gabbro_core.sv:1270-1349`; Chapter 13).
+(`gabbro_core.sv:1308-1387`; Chapter 13).
 
 Three DDR3 blocks sit beside the scheduler and reach the DRAM only through
 it. The init sequencer owns RESET# and CKE and injects the power-up
 commands through the scheduler plane's external-init port until the DRAM is
-initialized (`gabbro_core.sv:856-892`; Chapter 10). The refresh controller
+initialized (`gabbro_core.sv:857-893`; Chapter 10). The refresh controller
 keeps the refresh interval and backlog outside the scheduler plane and asks
-it for each refresh (`gabbro_core.sv:935-972`; Chapter 11). The training
+it for each refresh (`gabbro_core.sv:936-973`; Chapter 11). The training
 plane asks for ZQCS commands on its interval and runs write leveling
-through the DFI 3.1 leveling handshake (`gabbro_core.sv:1206-1245`;
+through the DFI 3.1 leveling handshake (`gabbro_core.sv:1244-1283`;
 Chapter 12). The CSR block sets policy, timings and mode registers
 (Chapter 16).
 
@@ -170,7 +185,7 @@ measured on gabbro.
 | Refresh controller | `u_refresh` | `mc_xddr3_refresh_ctrl` | yes | 11 |
 | Training plane | `u_train_plane` | `mc_xddr3_training_plane` | yes | 12 |
 | DFI 3.1 plane | `u_dfi_plane` | `mc_dfi_3p1_plane` | yes | 13 |
-| Static ODT and write-data offset stages | in `gabbro_core` (`gabbro_core.sv:1351-1407`); `g_odt_sync.u_odt_sync` at `DFI_CDC_EN` 1 | core logic; `cdc_synchronizer` for the ODT level on a two-clock build | yes (the synchronizer is not in the one-clock board build) | 5, 13 |
+| Static ODT and write-data offset stages | in `gabbro_core` (`gabbro_core.sv:1389-1445`); `g_odt_sync.u_odt_sync` at `DFI_CDC_EN` 1 | core logic; `cdc_synchronizer` for the ODT level on a two-clock build | yes (the synchronizer is not in the one-clock board build) | 5, 13 |
 | Perf counters | `g_perf.u_perf` | `mc_perf_counters` | core default no (`GABBRO_PERF_CNT` 0); the Genesys2 build sets 1 | 14 |
 | Pool-age and queue-depth counters | `g_perf.u_age_perf` | `mc_age_perf_counters` | core default no (`GABBRO_PERF_CNT` 0); the Genesys2 build sets 1 | 14 |
 | Ocelus plane | `u_ocelus_plane` | `mc_ocelus_plane` | no (`HAS_MON` 0) | 15 |
@@ -181,12 +196,12 @@ measured on gabbro.
 
 | Area | granite | gabbro | Where |
 |---|---|---|---|
-| DRAM | DDR2, LPDDR2 by `memtype_i` | DDR3 only, a constant | `gabbro_core.sv:395-396` |
-| Init | `mc_init_plane` | `mc_xddr3_init_sequencer` + `mc_xddr3_mode_register` in the core; RESET# and CKE are the sequencer's | `gabbro_core.sv:856-917` |
-| Refresh | inside the scheduler plane | `mc_xddr3_refresh_ctrl` outside the plane (`HAS_REFRESH_CTRL` 0), elastic postpone and pull-in | `gabbro_core.sv:935-972`, `:1001` |
-| Training | LPDDR2 ZQ and DQ calibration, build-dependent | ZQCS scheduling and write leveling, always built; the scheduler's `maint_*` port is tied off | `gabbro_core.sv:1206-1245`, `:1175-1183` |
-| DFI | DFI 2.1 plane | DFI 3.1 plane, plus a static ODT stage and a `tphy_wrdata` write-data delay line in the core | `gabbro_core.sv:1270-1407` |
-| Runtime init restart | an `init_restart_i` input; `RESTART_QUIESCE` is not set in `granite_core.sv` | `CTRL.init_force_restart` re-runs the JEDEC sequence after the core's quiesce condition | `gabbro_core.sv:812-849` |
+| DRAM | DDR2, LPDDR2 by `memtype_i` | DDR3 only, a constant | `gabbro_core.sv:396-397` |
+| Init | `mc_init_plane` | `mc_xddr3_init_sequencer` + `mc_xddr3_mode_register` in the core; RESET# and CKE are the sequencer's | `gabbro_core.sv:857-918` |
+| Refresh | inside the scheduler plane | `mc_xddr3_refresh_ctrl` outside the plane (`HAS_REFRESH_CTRL` 0), elastic postpone and pull-in | `gabbro_core.sv:936-973`, `:990` |
+| Training | LPDDR2 ZQ and DQ calibration, build-dependent | ZQCS scheduling and write leveling, always built; the scheduler's `maint_*` port is tied off | `gabbro_core.sv:1244-1283`, `:1213-1221` |
+| DFI | DFI 2.1 plane | DFI 3.1 plane, plus a static ODT stage and a `tphy_wrdata` write-data delay line in the core | `gabbro_core.sv:1308-1445` |
+| Runtime init restart | an `init_restart_i` input; `RESTART_QUIESCE` is not set in `granite_core.sv` | `CTRL.init_force_restart` re-runs the JEDEC sequence after the core's quiesce condition | `gabbro_core.sv:813-850` |
 | Geometry | the DDR2 board part | 8 banks, 15 row bits, 10 column bits, 256-bit DFI word | `gabbro_pkg.sv:31-41` |
 
 : Table 3.2: gabbro against granite, block by block
@@ -202,7 +217,7 @@ granite's own MAS is the authority for it.
 - **No RAS plane.** No ECC transform, no scrub (`gabbro_core.sv:27`,
   `gabbro_pkg.sv:108`).
 - **No LPDDR3.** `gabbro_core` has no memtype port and builds DDR3 only
-  (`gabbro_pkg.sv:100-101`, `gabbro_core.sv:395-396`); the directory name
+  (`gabbro_pkg.sv:100-101`, `gabbro_core.sv:396-397`); the directory name
   `gabbro-ddr3-lpddr3` names the generation, not what is built. LPDDR work
   starts once there is an LPDDR board.
 - **No LPDDR maintenance or DQ calibration path.** DDR3 training is ZQCS
@@ -210,16 +225,16 @@ granite's own MAS is the authority for it.
   (`gabbro_pkg.sv:109-111`).
 - **No page-policy or stall statistics.** `PP_TELEMETRY` and
   `HAS_STALL_STATS` are 0 and the scheduler plane's `stat_*` and `stall_*`
-  outputs are left open (`gabbro_core.sv:980-983`, `:1034-1049`).
+  outputs are left open (`gabbro_core.sv:1029`, `gabbro_core.sv:1035`, `:1072-1087`).
 - **No per-command ODT.** The DFI plane's ODT output is constant 0; the
-  core ORs a static ODT level onto it (`gabbro_core.sv:1264-1265`,
-  `:1354-1378`).
+  core ORs a static ODT level onto it (`gabbro_core.sv:1302-1303`,
+  `:1392-1416`).
 
 - **No read / write combining, no snarf, no shared address mapper.** The
   single axi4-plane builds none of the three; `gabbro_core` stops
   elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set
-  (`gabbro_core.sv:580-582`), and the two merge statistics read 0
-  (`gabbro_core.sv:788-789`).
+  (`gabbro_core.sv:581-583`), and the two merge statistics read 0
+  (`gabbro_core.sv:789-790`).
 
 ## Open questions and stale comments
 

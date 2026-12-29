@@ -124,15 +124,12 @@ module scoria_csr (
         logic STALL_BANKTIMER;
         logic STALL_NOREQ;
         logic REF_STATS_REF_BUSY;
-        logic STALL_ZQ;
-        logic REF_STATS_POSTPONE;
-        logic REF_STATS_PULLIN;
         logic STORE_STATS_MERGE;
         logic STORE_STATS_RD_MERGE;
+        logic SCHED_DIR_RP;
         logic REF_STATUS;
         logic SCHED_KNOBS;
         logic SCHED_FR_DIR;
-        logic SCHED_BANK_DIR;
         logic SCHED_FAIR_CFG;
         logic SCHED_BANK_CNT_RD0;
         logic SCHED_BANK_CNT_RD1;
@@ -142,6 +139,11 @@ module scoria_csr (
         logic SCHED_BANK_CNT_WR1;
         logic SCHED_BANK_CNT_WR2;
         logic SCHED_BANK_CNT_WR3;
+        logic SCHED_DIR_ADAPT;
+        logic SCHED_DIR_STARVE;
+        logic REF_STATS_POSTPONE;
+        logic REF_STATS_PULLIN;
+        logic STALL_ZQ;
         logic MON_CTRL;
         logic MON_LATENCY_THRESH;
         logic MON_ROUTE;
@@ -204,9 +206,9 @@ module scoria_csr (
         decoded_reg_strb.WRLVL_TIMING0 = cpuif_req_masked & (cpuif_addr == 12'hd4);
         decoded_reg_strb.WRLVL_TIMING1 = cpuif_req_masked & (cpuif_addr == 12'hd8);
         decoded_reg_strb.WRLVL_TIMING2 = cpuif_req_masked & (cpuif_addr == 12'hdc);
-        decoded_reg_strb.WRLVL_STATUS0 = cpuif_req_masked & (cpuif_addr == 12'he0);
-        decoded_reg_strb.WRLVL_STATUS1 = cpuif_req_masked & (cpuif_addr == 12'he4);
-        decoded_reg_strb.ZQ_OBS_INTERVAL = cpuif_req_masked & (cpuif_addr == 12'he8);
+        decoded_reg_strb.WRLVL_STATUS0 = cpuif_req_masked & (cpuif_addr == 12'hf4);
+        decoded_reg_strb.WRLVL_STATUS1 = cpuif_req_masked & (cpuif_addr == 12'hf8);
+        decoded_reg_strb.ZQ_OBS_INTERVAL = cpuif_req_masked & (cpuif_addr == 12'hfc);
         decoded_reg_strb.REF_CTRL = cpuif_req_masked & (cpuif_addr == 12'h140);
         decoded_reg_strb.REF_TIMING_PB = cpuif_req_masked & (cpuif_addr == 12'h144);
         decoded_reg_strb.PAGE_STATS_HIT = cpuif_req_masked & (cpuif_addr == 12'h148);
@@ -223,15 +225,12 @@ module scoria_csr (
         decoded_reg_strb.STALL_BANKTIMER = cpuif_req_masked & (cpuif_addr == 12'h174);
         decoded_reg_strb.STALL_NOREQ = cpuif_req_masked & (cpuif_addr == 12'h178);
         decoded_reg_strb.REF_STATS_REF_BUSY = cpuif_req_masked & (cpuif_addr == 12'h17c);
-        decoded_reg_strb.STALL_ZQ = cpuif_req_masked & (cpuif_addr == 12'h180);
-        decoded_reg_strb.REF_STATS_POSTPONE = cpuif_req_masked & (cpuif_addr == 12'h184);
-        decoded_reg_strb.REF_STATS_PULLIN = cpuif_req_masked & (cpuif_addr == 12'h188);
         decoded_reg_strb.STORE_STATS_MERGE = cpuif_req_masked & (cpuif_addr == 12'h18c);
         decoded_reg_strb.STORE_STATS_RD_MERGE = cpuif_req_masked & (cpuif_addr == 12'h190);
+        decoded_reg_strb.SCHED_DIR_RP = cpuif_req_masked & (cpuif_addr == 12'h194);
         decoded_reg_strb.REF_STATUS = cpuif_req_masked & (cpuif_addr == 12'h198);
         decoded_reg_strb.SCHED_KNOBS = cpuif_req_masked & (cpuif_addr == 12'h1a0);
         decoded_reg_strb.SCHED_FR_DIR = cpuif_req_masked & (cpuif_addr == 12'h1a4);
-        decoded_reg_strb.SCHED_BANK_DIR = cpuif_req_masked & (cpuif_addr == 12'h1a8);
         decoded_reg_strb.SCHED_FAIR_CFG = cpuif_req_masked & (cpuif_addr == 12'h1ac);
         decoded_reg_strb.SCHED_BANK_CNT_RD0 = cpuif_req_masked & (cpuif_addr == 12'h1b0);
         decoded_reg_strb.SCHED_BANK_CNT_RD1 = cpuif_req_masked & (cpuif_addr == 12'h1b4);
@@ -241,6 +240,11 @@ module scoria_csr (
         decoded_reg_strb.SCHED_BANK_CNT_WR1 = cpuif_req_masked & (cpuif_addr == 12'h1c4);
         decoded_reg_strb.SCHED_BANK_CNT_WR2 = cpuif_req_masked & (cpuif_addr == 12'h1c8);
         decoded_reg_strb.SCHED_BANK_CNT_WR3 = cpuif_req_masked & (cpuif_addr == 12'h1cc);
+        decoded_reg_strb.SCHED_DIR_ADAPT = cpuif_req_masked & (cpuif_addr == 12'h1d0);
+        decoded_reg_strb.SCHED_DIR_STARVE = cpuif_req_masked & (cpuif_addr == 12'h1d4);
+        decoded_reg_strb.REF_STATS_POSTPONE = cpuif_req_masked & (cpuif_addr == 12'h1d8);
+        decoded_reg_strb.REF_STATS_PULLIN = cpuif_req_masked & (cpuif_addr == 12'h1dc);
+        decoded_reg_strb.STALL_ZQ = cpuif_req_masked & (cpuif_addr == 12'h1e0);
         decoded_reg_strb.MON_CTRL = cpuif_req_masked & (cpuif_addr == 12'h200);
         decoded_reg_strb.MON_LATENCY_THRESH = cpuif_req_masked & (cpuif_addr == 12'h204);
         decoded_reg_strb.MON_ROUTE = cpuif_req_masked & (cpuif_addr == 12'h208);
@@ -464,10 +468,6 @@ module scoria_csr (
                 logic load_next;
             } wr_phase;
             struct {
-                logic [1:0] next;
-                logic load_next;
-            } gear_ratio;
-            struct {
                 logic [3:0] next;
                 logic load_next;
             } bl;
@@ -536,9 +536,17 @@ module scoria_csr (
                 logic load_next;
             } fast_rd_release;
             struct {
+                logic next;
+                logic load_next;
+            } fast_rearm_span;
+            struct {
                 logic [7:0] next;
                 logic load_next;
             } age_thresh;
+            struct {
+                logic next;
+                logic load_next;
+            } dir_mode;
         } SCHED_POLICY;
         struct {
             struct {
@@ -692,6 +700,16 @@ module scoria_csr (
         } REF_TIMING_PB;
         struct {
             struct {
+                logic [11:0] next;
+                logic load_next;
+            } wr_starve;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } wr_burst;
+        } SCHED_DIR_RP;
+        struct {
+            struct {
                 logic next;
                 logic load_next;
             } close_on_drain;
@@ -756,10 +774,6 @@ module scoria_csr (
                 logic load_next;
             } bank_dir_owns_rows;
             struct {
-                logic next;
-                logic load_next;
-            } bank_rd_prio;
-            struct {
                 logic [7:0] next;
                 logic load_next;
             } bank_dir_hold_idle;
@@ -780,28 +794,50 @@ module scoria_csr (
         } SCHED_FR_DIR;
         struct {
             struct {
-                logic [11:0] next;
+                logic next;
                 logic load_next;
-            } wr_starve;
-            struct {
-                logic [7:0] next;
-                logic load_next;
-            } wr_burst;
-        } SCHED_BANK_DIR;
-        struct {
+            } streak_en;
             struct {
                 logic next;
                 logic load_next;
             } bc4_otf;
             struct {
-                logic next;
-                logic load_next;
-            } streak_en;
-            struct {
                 logic [7:0] next;
                 logic load_next;
             } streak_cap;
         } SCHED_FAIR_CFG;
+        struct {
+            struct {
+                logic next;
+                logic load_next;
+            } en;
+            struct {
+                logic next;
+                logic load_next;
+            } close_excl;
+            struct {
+                logic [3:0] next;
+                logic load_next;
+            } close;
+            struct {
+                logic [5:0] next;
+                logic load_next;
+            } wr_hi;
+            struct {
+                logic [5:0] next;
+                logic load_next;
+            } wr_lo;
+            struct {
+                logic [7:0] next;
+                logic load_next;
+            } idle;
+        } SCHED_DIR_ADAPT;
+        struct {
+            struct {
+                logic [11:0] next;
+                logic load_next;
+            } starve;
+        } SCHED_DIR_STARVE;
         struct {
             struct {
                 logic next;
@@ -1060,9 +1096,6 @@ module scoria_csr (
                 logic [2:0] value;
             } wr_phase;
             struct {
-                logic [1:0] value;
-            } gear_ratio;
-            struct {
                 logic [3:0] value;
             } bl;
             struct {
@@ -1115,8 +1148,14 @@ module scoria_csr (
                 logic value;
             } fast_rd_release;
             struct {
+                logic value;
+            } fast_rearm_span;
+            struct {
                 logic [7:0] value;
             } age_thresh;
+            struct {
+                logic value;
+            } dir_mode;
         } SCHED_POLICY;
         struct {
             struct {
@@ -1239,6 +1278,14 @@ module scoria_csr (
         } REF_TIMING_PB;
         struct {
             struct {
+                logic [11:0] value;
+            } wr_starve;
+            struct {
+                logic [7:0] value;
+            } wr_burst;
+        } SCHED_DIR_RP;
+        struct {
+            struct {
                 logic value;
             } close_on_drain;
             struct {
@@ -1287,9 +1334,6 @@ module scoria_csr (
                 logic value;
             } bank_dir_owns_rows;
             struct {
-                logic value;
-            } bank_rd_prio;
-            struct {
                 logic [7:0] value;
             } bank_dir_hold_idle;
         } SCHED_KNOBS;
@@ -1306,23 +1350,40 @@ module scoria_csr (
         } SCHED_FR_DIR;
         struct {
             struct {
-                logic [11:0] value;
-            } wr_starve;
-            struct {
-                logic [7:0] value;
-            } wr_burst;
-        } SCHED_BANK_DIR;
-        struct {
+                logic value;
+            } streak_en;
             struct {
                 logic value;
             } bc4_otf;
             struct {
-                logic value;
-            } streak_en;
-            struct {
                 logic [7:0] value;
             } streak_cap;
         } SCHED_FAIR_CFG;
+        struct {
+            struct {
+                logic value;
+            } en;
+            struct {
+                logic value;
+            } close_excl;
+            struct {
+                logic [3:0] value;
+            } close;
+            struct {
+                logic [5:0] value;
+            } wr_hi;
+            struct {
+                logic [5:0] value;
+            } wr_lo;
+            struct {
+                logic [7:0] value;
+            } idle;
+        } SCHED_DIR_ADAPT;
+        struct {
+            struct {
+                logic [11:0] value;
+            } starve;
+        } SCHED_DIR_STARVE;
         struct {
             struct {
                 logic value;
@@ -2327,29 +2388,6 @@ module scoria_csr (
         end
     end
     assign hwif_out.DFI_PHASE.wr_phase.value = field_storage.DFI_PHASE.wr_phase.value;
-    // Field: scoria_csr.DFI_PHASE.gear_ratio
-    always_comb begin
-        automatic logic [1:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.DFI_PHASE.gear_ratio.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.DFI_PHASE && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.DFI_PHASE.gear_ratio.value & ~decoded_wr_biten[8:7]) | (decoded_wr_data[8:7] & decoded_wr_biten[8:7]);
-            load_next_c = '1;
-        end
-        field_combo.DFI_PHASE.gear_ratio.next = next_c;
-        field_combo.DFI_PHASE.gear_ratio.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.DFI_PHASE.gear_ratio.value <= 2'h2;
-        end else begin
-            if(field_combo.DFI_PHASE.gear_ratio.load_next) begin
-                field_storage.DFI_PHASE.gear_ratio.value <= field_combo.DFI_PHASE.gear_ratio.next;
-            end
-        end
-    end
-    assign hwif_out.DFI_PHASE.gear_ratio.value = field_storage.DFI_PHASE.gear_ratio.value;
     // Field: scoria_csr.DFI_PHASE.bl
     always_comb begin
         automatic logic [3:0] next_c;
@@ -2687,7 +2725,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.SCHED_POLICY.dual_issue.value <= 1'h0;
+            field_storage.SCHED_POLICY.dual_issue.value <= 1'h1;
         end else begin
             if(field_combo.SCHED_POLICY.dual_issue.load_next) begin
                 field_storage.SCHED_POLICY.dual_issue.value <= field_combo.SCHED_POLICY.dual_issue.next;
@@ -2718,6 +2756,29 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_POLICY.fast_rd_release.value = field_storage.SCHED_POLICY.fast_rd_release.value;
+    // Field: scoria_csr.SCHED_POLICY.fast_rearm_span
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_POLICY.fast_rearm_span.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_POLICY && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_POLICY.fast_rearm_span.value & ~decoded_wr_biten[14:14]) | (decoded_wr_data[14:14] & decoded_wr_biten[14:14]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_POLICY.fast_rearm_span.next = next_c;
+        field_combo.SCHED_POLICY.fast_rearm_span.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_POLICY.fast_rearm_span.value <= 1'h1;
+        end else begin
+            if(field_combo.SCHED_POLICY.fast_rearm_span.load_next) begin
+                field_storage.SCHED_POLICY.fast_rearm_span.value <= field_combo.SCHED_POLICY.fast_rearm_span.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_POLICY.fast_rearm_span.value = field_storage.SCHED_POLICY.fast_rearm_span.value;
     // Field: scoria_csr.SCHED_POLICY.age_thresh
     always_comb begin
         automatic logic [7:0] next_c;
@@ -2741,6 +2802,29 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_POLICY.age_thresh.value = field_storage.SCHED_POLICY.age_thresh.value;
+    // Field: scoria_csr.SCHED_POLICY.dir_mode
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_POLICY.dir_mode.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_POLICY && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_POLICY.dir_mode.value & ~decoded_wr_biten[24:24]) | (decoded_wr_data[24:24] & decoded_wr_biten[24:24]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_POLICY.dir_mode.next = next_c;
+        field_combo.SCHED_POLICY.dir_mode.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_POLICY.dir_mode.value <= 1'h1;
+        end else begin
+            if(field_combo.SCHED_POLICY.dir_mode.load_next) begin
+                field_storage.SCHED_POLICY.dir_mode.value <= field_combo.SCHED_POLICY.dir_mode.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_POLICY.dir_mode.value = field_storage.SCHED_POLICY.dir_mode.value;
     // Field: scoria_csr.SCHED_WR_WM.wr_high_wm
     always_comb begin
         automatic logic [7:0] next_c;
@@ -2848,7 +2932,7 @@ module scoria_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.PAGE_TIMEOUT_CFG.tr_init.value <= 8'h2;
+            field_storage.PAGE_TIMEOUT_CFG.tr_init.value <= 8'h0;
         end else begin
             if(field_combo.PAGE_TIMEOUT_CFG.tr_init.load_next) begin
                 field_storage.PAGE_TIMEOUT_CFG.tr_init.value <= field_combo.PAGE_TIMEOUT_CFG.tr_init.next;
@@ -3457,6 +3541,52 @@ module scoria_csr (
         end
     end
     assign hwif_out.REF_TIMING_PB.trfc_pb.value = field_storage.REF_TIMING_PB.trfc_pb.value;
+    // Field: scoria_csr.SCHED_DIR_RP.wr_starve
+    always_comb begin
+        automatic logic [11:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_RP.wr_starve.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_RP && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_RP.wr_starve.value & ~decoded_wr_biten[11:0]) | (decoded_wr_data[11:0] & decoded_wr_biten[11:0]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_RP.wr_starve.next = next_c;
+        field_combo.SCHED_DIR_RP.wr_starve.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_RP.wr_starve.value <= 12'h200;
+        end else begin
+            if(field_combo.SCHED_DIR_RP.wr_starve.load_next) begin
+                field_storage.SCHED_DIR_RP.wr_starve.value <= field_combo.SCHED_DIR_RP.wr_starve.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_RP.wr_starve.value = field_storage.SCHED_DIR_RP.wr_starve.value;
+    // Field: scoria_csr.SCHED_DIR_RP.wr_burst
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_RP.wr_burst.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_RP && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_RP.wr_burst.value & ~decoded_wr_biten[23:16]) | (decoded_wr_data[23:16] & decoded_wr_biten[23:16]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_RP.wr_burst.next = next_c;
+        field_combo.SCHED_DIR_RP.wr_burst.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_RP.wr_burst.value <= 8'h80;
+        end else begin
+            if(field_combo.SCHED_DIR_RP.wr_burst.load_next) begin
+                field_storage.SCHED_DIR_RP.wr_burst.value <= field_combo.SCHED_DIR_RP.wr_burst.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_RP.wr_burst.value = field_storage.SCHED_DIR_RP.wr_burst.value;
     // Field: scoria_csr.SCHED_KNOBS.close_on_drain
     always_comb begin
         automatic logic [0:0] next_c;
@@ -3825,29 +3955,6 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_KNOBS.bank_dir_owns_rows.value = field_storage.SCHED_KNOBS.bank_dir_owns_rows.value;
-    // Field: scoria_csr.SCHED_KNOBS.bank_rd_prio
-    always_comb begin
-        automatic logic [0:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.SCHED_KNOBS.bank_rd_prio.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.SCHED_KNOBS && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.SCHED_KNOBS.bank_rd_prio.value & ~decoded_wr_biten[20:20]) | (decoded_wr_data[20:20] & decoded_wr_biten[20:20]);
-            load_next_c = '1;
-        end
-        field_combo.SCHED_KNOBS.bank_rd_prio.next = next_c;
-        field_combo.SCHED_KNOBS.bank_rd_prio.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.SCHED_KNOBS.bank_rd_prio.value <= 1'h1;
-        end else begin
-            if(field_combo.SCHED_KNOBS.bank_rd_prio.load_next) begin
-                field_storage.SCHED_KNOBS.bank_rd_prio.value <= field_combo.SCHED_KNOBS.bank_rd_prio.next;
-            end
-        end
-    end
-    assign hwif_out.SCHED_KNOBS.bank_rd_prio.value = field_storage.SCHED_KNOBS.bank_rd_prio.value;
     // Field: scoria_csr.SCHED_KNOBS.bank_dir_hold_idle
     always_comb begin
         automatic logic [7:0] next_c;
@@ -3940,75 +4047,6 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_FR_DIR.dir_idle.value = field_storage.SCHED_FR_DIR.dir_idle.value;
-    // Field: scoria_csr.SCHED_BANK_DIR.wr_starve
-    always_comb begin
-        automatic logic [11:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.SCHED_BANK_DIR.wr_starve.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.SCHED_BANK_DIR && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.SCHED_BANK_DIR.wr_starve.value & ~decoded_wr_biten[11:0]) | (decoded_wr_data[11:0] & decoded_wr_biten[11:0]);
-            load_next_c = '1;
-        end
-        field_combo.SCHED_BANK_DIR.wr_starve.next = next_c;
-        field_combo.SCHED_BANK_DIR.wr_starve.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.SCHED_BANK_DIR.wr_starve.value <= 12'h200;
-        end else begin
-            if(field_combo.SCHED_BANK_DIR.wr_starve.load_next) begin
-                field_storage.SCHED_BANK_DIR.wr_starve.value <= field_combo.SCHED_BANK_DIR.wr_starve.next;
-            end
-        end
-    end
-    assign hwif_out.SCHED_BANK_DIR.wr_starve.value = field_storage.SCHED_BANK_DIR.wr_starve.value;
-    // Field: scoria_csr.SCHED_BANK_DIR.wr_burst
-    always_comb begin
-        automatic logic [7:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.SCHED_BANK_DIR.wr_burst.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.SCHED_BANK_DIR && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.SCHED_BANK_DIR.wr_burst.value & ~decoded_wr_biten[23:16]) | (decoded_wr_data[23:16] & decoded_wr_biten[23:16]);
-            load_next_c = '1;
-        end
-        field_combo.SCHED_BANK_DIR.wr_burst.next = next_c;
-        field_combo.SCHED_BANK_DIR.wr_burst.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.SCHED_BANK_DIR.wr_burst.value <= 8'h80;
-        end else begin
-            if(field_combo.SCHED_BANK_DIR.wr_burst.load_next) begin
-                field_storage.SCHED_BANK_DIR.wr_burst.value <= field_combo.SCHED_BANK_DIR.wr_burst.next;
-            end
-        end
-    end
-    assign hwif_out.SCHED_BANK_DIR.wr_burst.value = field_storage.SCHED_BANK_DIR.wr_burst.value;
-    // Field: scoria_csr.SCHED_FAIR_CFG.bc4_otf
-    always_comb begin
-        automatic logic [0:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.SCHED_FAIR_CFG.bc4_otf.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.SCHED_FAIR_CFG && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.SCHED_FAIR_CFG.bc4_otf.value & ~decoded_wr_biten[0:0]) | (decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
-            load_next_c = '1;
-        end
-        field_combo.SCHED_FAIR_CFG.bc4_otf.next = next_c;
-        field_combo.SCHED_FAIR_CFG.bc4_otf.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.SCHED_FAIR_CFG.bc4_otf.value <= 1'h0;
-        end else begin
-            if(field_combo.SCHED_FAIR_CFG.bc4_otf.load_next) begin
-                field_storage.SCHED_FAIR_CFG.bc4_otf.value <= field_combo.SCHED_FAIR_CFG.bc4_otf.next;
-            end
-        end
-    end
-    assign hwif_out.SCHED_FAIR_CFG.bc4_otf.value = field_storage.SCHED_FAIR_CFG.bc4_otf.value;
     // Field: scoria_csr.SCHED_FAIR_CFG.streak_en
     always_comb begin
         automatic logic [0:0] next_c;
@@ -4016,7 +4054,7 @@ module scoria_csr (
         next_c = field_storage.SCHED_FAIR_CFG.streak_en.value;
         load_next_c = '0;
         if(decoded_reg_strb.SCHED_FAIR_CFG && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.SCHED_FAIR_CFG.streak_en.value & ~decoded_wr_biten[1:1]) | (decoded_wr_data[1:1] & decoded_wr_biten[1:1]);
+            next_c = (field_storage.SCHED_FAIR_CFG.streak_en.value & ~decoded_wr_biten[0:0]) | (decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
             load_next_c = '1;
         end
         field_combo.SCHED_FAIR_CFG.streak_en.next = next_c;
@@ -4032,6 +4070,29 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_FAIR_CFG.streak_en.value = field_storage.SCHED_FAIR_CFG.streak_en.value;
+    // Field: scoria_csr.SCHED_FAIR_CFG.bc4_otf
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_FAIR_CFG.bc4_otf.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_FAIR_CFG && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_FAIR_CFG.bc4_otf.value & ~decoded_wr_biten[1:1]) | (decoded_wr_data[1:1] & decoded_wr_biten[1:1]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_FAIR_CFG.bc4_otf.next = next_c;
+        field_combo.SCHED_FAIR_CFG.bc4_otf.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_FAIR_CFG.bc4_otf.value <= 1'h0;
+        end else begin
+            if(field_combo.SCHED_FAIR_CFG.bc4_otf.load_next) begin
+                field_storage.SCHED_FAIR_CFG.bc4_otf.value <= field_combo.SCHED_FAIR_CFG.bc4_otf.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_FAIR_CFG.bc4_otf.value = field_storage.SCHED_FAIR_CFG.bc4_otf.value;
     // Field: scoria_csr.SCHED_FAIR_CFG.streak_cap
     always_comb begin
         automatic logic [7:0] next_c;
@@ -4055,6 +4116,167 @@ module scoria_csr (
         end
     end
     assign hwif_out.SCHED_FAIR_CFG.streak_cap.value = field_storage.SCHED_FAIR_CFG.streak_cap.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.en
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.en.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.en.value & ~decoded_wr_biten[0:0]) | (decoded_wr_data[0:0] & decoded_wr_biten[0:0]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.en.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.en.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.en.value <= 1'h1;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.en.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.en.value <= field_combo.SCHED_DIR_ADAPT.en.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.en.value = field_storage.SCHED_DIR_ADAPT.en.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.close_excl
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.close_excl.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.close_excl.value & ~decoded_wr_biten[1:1]) | (decoded_wr_data[1:1] & decoded_wr_biten[1:1]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.close_excl.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.close_excl.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.close_excl.value <= 1'h0;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.close_excl.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.close_excl.value <= field_combo.SCHED_DIR_ADAPT.close_excl.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.close_excl.value = field_storage.SCHED_DIR_ADAPT.close_excl.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.close
+    always_comb begin
+        automatic logic [3:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.close.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.close.value & ~decoded_wr_biten[7:4]) | (decoded_wr_data[7:4] & decoded_wr_biten[7:4]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.close.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.close.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.close.value <= 4'h0;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.close.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.close.value <= field_combo.SCHED_DIR_ADAPT.close.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.close.value = field_storage.SCHED_DIR_ADAPT.close.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.wr_hi
+    always_comb begin
+        automatic logic [5:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.wr_hi.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.wr_hi.value & ~decoded_wr_biten[13:8]) | (decoded_wr_data[13:8] & decoded_wr_biten[13:8]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.wr_hi.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.wr_hi.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.wr_hi.value <= 6'h0;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.wr_hi.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.wr_hi.value <= field_combo.SCHED_DIR_ADAPT.wr_hi.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.wr_hi.value = field_storage.SCHED_DIR_ADAPT.wr_hi.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.wr_lo
+    always_comb begin
+        automatic logic [5:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.wr_lo.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.wr_lo.value & ~decoded_wr_biten[21:16]) | (decoded_wr_data[21:16] & decoded_wr_biten[21:16]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.wr_lo.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.wr_lo.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.wr_lo.value <= 6'h4;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.wr_lo.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.wr_lo.value <= field_combo.SCHED_DIR_ADAPT.wr_lo.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.wr_lo.value = field_storage.SCHED_DIR_ADAPT.wr_lo.value;
+    // Field: scoria_csr.SCHED_DIR_ADAPT.idle
+    always_comb begin
+        automatic logic [7:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_ADAPT.idle.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_ADAPT && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_ADAPT.idle.value & ~decoded_wr_biten[31:24]) | (decoded_wr_data[31:24] & decoded_wr_biten[31:24]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_ADAPT.idle.next = next_c;
+        field_combo.SCHED_DIR_ADAPT.idle.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_ADAPT.idle.value <= 8'h20;
+        end else begin
+            if(field_combo.SCHED_DIR_ADAPT.idle.load_next) begin
+                field_storage.SCHED_DIR_ADAPT.idle.value <= field_combo.SCHED_DIR_ADAPT.idle.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_ADAPT.idle.value = field_storage.SCHED_DIR_ADAPT.idle.value;
+    // Field: scoria_csr.SCHED_DIR_STARVE.starve
+    always_comb begin
+        automatic logic [11:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.SCHED_DIR_STARVE.starve.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.SCHED_DIR_STARVE && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.SCHED_DIR_STARVE.starve.value & ~decoded_wr_biten[11:0]) | (decoded_wr_data[11:0] & decoded_wr_biten[11:0]);
+            load_next_c = '1;
+        end
+        field_combo.SCHED_DIR_STARVE.starve.next = next_c;
+        field_combo.SCHED_DIR_STARVE.starve.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.SCHED_DIR_STARVE.starve.value <= 12'h80;
+        end else begin
+            if(field_combo.SCHED_DIR_STARVE.starve.load_next) begin
+                field_storage.SCHED_DIR_STARVE.starve.value <= field_combo.SCHED_DIR_STARVE.starve.next;
+            end
+        end
+    end
+    assign hwif_out.SCHED_DIR_STARVE.starve.value = field_storage.SCHED_DIR_STARVE.starve.value;
     // Field: scoria_csr.MON_CTRL.RD_EN
     always_comb begin
         automatic logic [0:0] next_c;
@@ -4532,7 +4754,7 @@ module scoria_csr (
     logic [31:0] readback_data;
 
     // Assign readback values to a flattened array
-    logic [31:0] readback_array[96];
+    logic [31:0] readback_array[98];
     assign readback_array[0][0:0] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_start.value : '0;
     assign readback_array[0][1:1] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? field_storage.CTRL.init_force_restart.value : '0;
     assign readback_array[0][3:2] = (decoded_reg_strb.CTRL && !decoded_req_is_wr) ? 2'h0 : '0;
@@ -4609,7 +4831,7 @@ module scoria_csr (
     assign readback_array[21][2:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
     assign readback_array[21][3:3] = '0;
     assign readback_array[21][6:4] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.wr_phase.value : '0;
-    assign readback_array[21][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.gear_ratio.value : '0;
+    assign readback_array[21][8:7] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? hwif_in.DFI_PHASE.gear_ratio.next : '0;
     assign readback_array[21][12:9] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.bl.value : '0;
     assign readback_array[21][15:13] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.row_phase.value : '0;
     assign readback_array[21][31:16] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? 16'h0 : '0;
@@ -4631,23 +4853,19 @@ module scoria_csr (
     assign readback_array[23][11:11] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.qos_en.value : '0;
     assign readback_array[23][12:12] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dual_issue.value : '0;
     assign readback_array[23][13:13] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.fast_rd_release.value : '0;
-    assign readback_array[23][15:14] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[23][14:14] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.fast_rearm_span.value : '0;
+    assign readback_array[23][15:15] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 1'h0 : '0;
     assign readback_array[23][23:16] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.age_thresh.value : '0;
-    assign readback_array[23][31:24] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[23][24:24] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.dir_mode.value : '0;
+    assign readback_array[23][31:25] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? 7'h0 : '0;
     assign readback_array[24][7:0] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_high_wm.value : '0;
     assign readback_array[24][15:8] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_low_wm.value : '0;
     assign readback_array[24][23:16] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? field_storage.SCHED_WR_WM.wr_batch_max.value : '0;
     assign readback_array[24][31:24] = (decoded_reg_strb.SCHED_WR_WM && !decoded_req_is_wr) ? 8'h0 : '0;
     assign readback_array[25][2:0] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? field_storage.PAGE_POLICY_CFG.policy_mode.value : '0;
-    assign readback_array[25][3:3] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[25][5:4] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 2'h0 : '0;
-    assign readback_array[25][9:6] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[25][13:10] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[25][31:14] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 18'h0 : '0;
+    assign readback_array[25][31:3] = (decoded_reg_strb.PAGE_POLICY_CFG && !decoded_req_is_wr) ? 29'h0 : '0;
     assign readback_array[26][7:0] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? field_storage.PAGE_TIMEOUT_CFG.tr_init.value : '0;
-    assign readback_array[26][15:8] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[26][23:16] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[26][31:24] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[26][31:8] = (decoded_reg_strb.PAGE_TIMEOUT_CFG && !decoded_req_is_wr) ? 24'h0 : '0;
     assign readback_array[27][7:0] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_RD.value : '0;
     assign readback_array[27][15:8] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? field_storage.TIMINGS_RP_AP.tRP_AP_WR.value : '0;
     assign readback_array[27][31:16] = (decoded_reg_strb.TIMINGS_RP_AP && !decoded_req_is_wr) ? 16'h0 : '0;
@@ -4714,116 +4932,126 @@ module scoria_csr (
     assign readback_array[60][31:0] = (decoded_reg_strb.STALL_BANKTIMER && !decoded_req_is_wr) ? hwif_in.STALL_BANKTIMER.VAL.next : '0;
     assign readback_array[61][31:0] = (decoded_reg_strb.STALL_NOREQ && !decoded_req_is_wr) ? hwif_in.STALL_NOREQ.VAL.next : '0;
     assign readback_array[62][31:0] = (decoded_reg_strb.REF_STATS_REF_BUSY && !decoded_req_is_wr) ? hwif_in.REF_STATS_REF_BUSY.VAL.next : '0;
-    assign readback_array[63][31:0] = (decoded_reg_strb.STALL_ZQ && !decoded_req_is_wr) ? hwif_in.STALL_ZQ.VAL.next : '0;
-    assign readback_array[64][31:0] = (decoded_reg_strb.REF_STATS_POSTPONE && !decoded_req_is_wr) ? hwif_in.REF_STATS_POSTPONE.VAL.next : '0;
-    assign readback_array[65][31:0] = (decoded_reg_strb.REF_STATS_PULLIN && !decoded_req_is_wr) ? hwif_in.REF_STATS_PULLIN.VAL.next : '0;
-    assign readback_array[66][31:0] = (decoded_reg_strb.STORE_STATS_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_MERGE.VAL.next : '0;
-    assign readback_array[67][31:0] = (decoded_reg_strb.STORE_STATS_RD_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_RD_MERGE.VAL.next : '0;
-    assign readback_array[68][3:0] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.ref_pending.next : '0;
-    assign readback_array[68][7:4] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.drain_remaining.next : '0;
-    assign readback_array[68][11:8] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.pullin_credit.next : '0;
-    assign readback_array[68][15:12] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[68][31:16] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.refi_cnt.next : '0;
-    assign readback_array[69][0:0] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.close_on_drain.value : '0;
-    assign readback_array[69][1:1] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_prepick_ap_last.value : '0;
-    assign readback_array[69][2:2] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_next_row_early.value : '0;
-    assign readback_array[69][3:3] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_guard_same_row.value : '0;
-    assign readback_array[69][4:4] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_pre_early.value : '0;
-    assign readback_array[69][5:5] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_on_conflict.value : '0;
-    assign readback_array[69][6:6] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_drain_open.value : '0;
-    assign readback_array[69][7:7] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_anre_lane.value : '0;
-    assign readback_array[69][8:8] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ref_early.value : '0;
-    assign readback_array[69][9:9] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_pre_hold_hit.value : '0;
-    assign readback_array[69][10:10] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_rd_prio.value : '0;
-    assign readback_array[69][11:11] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.pp_open_drain_arm.value : '0;
-    assign readback_array[69][15:12] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[69][16:16] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_ap_drain_armed.value : '0;
-    assign readback_array[69][17:17] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_ap_sibling_hold.value : '0;
-    assign readback_array[69][18:18] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_row_fire_stale.value : '0;
-    assign readback_array[69][19:19] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_dir_owns_rows.value : '0;
-    assign readback_array[69][20:20] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_rd_prio.value : '0;
-    assign readback_array[69][23:21] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? 3'h0 : '0;
-    assign readback_array[69][31:24] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_dir_hold_idle.value : '0;
-    assign readback_array[70][11:0] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.wr_starve.value : '0;
-    assign readback_array[70][15:12] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[70][23:16] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.wr_burst.value : '0;
-    assign readback_array[70][31:24] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.dir_idle.value : '0;
-    assign readback_array[71][11:0] = (decoded_reg_strb.SCHED_BANK_DIR && !decoded_req_is_wr) ? field_storage.SCHED_BANK_DIR.wr_starve.value : '0;
-    assign readback_array[71][15:12] = (decoded_reg_strb.SCHED_BANK_DIR && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[71][23:16] = (decoded_reg_strb.SCHED_BANK_DIR && !decoded_req_is_wr) ? field_storage.SCHED_BANK_DIR.wr_burst.value : '0;
-    assign readback_array[71][31:24] = (decoded_reg_strb.SCHED_BANK_DIR && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[72][0:0] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.bc4_otf.value : '0;
-    assign readback_array[72][1:1] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.streak_en.value : '0;
-    assign readback_array[72][7:2] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? 6'h0 : '0;
-    assign readback_array[72][15:8] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.streak_cap.value : '0;
-    assign readback_array[72][31:16] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[73][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b0.next : '0;
-    assign readback_array[73][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b1.next : '0;
-    assign readback_array[73][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b2.next : '0;
-    assign readback_array[73][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b3.next : '0;
-    assign readback_array[74][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b0.next : '0;
-    assign readback_array[74][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b1.next : '0;
-    assign readback_array[74][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b2.next : '0;
-    assign readback_array[74][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b3.next : '0;
-    assign readback_array[75][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b0.next : '0;
-    assign readback_array[75][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b1.next : '0;
-    assign readback_array[75][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b2.next : '0;
-    assign readback_array[75][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b3.next : '0;
-    assign readback_array[76][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b0.next : '0;
-    assign readback_array[76][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b1.next : '0;
-    assign readback_array[76][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b2.next : '0;
-    assign readback_array[76][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b3.next : '0;
-    assign readback_array[77][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b0.next : '0;
-    assign readback_array[77][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b1.next : '0;
-    assign readback_array[77][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b2.next : '0;
-    assign readback_array[77][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b3.next : '0;
-    assign readback_array[78][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b0.next : '0;
-    assign readback_array[78][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b1.next : '0;
-    assign readback_array[78][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b2.next : '0;
-    assign readback_array[78][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b3.next : '0;
-    assign readback_array[79][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b0.next : '0;
-    assign readback_array[79][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b1.next : '0;
-    assign readback_array[79][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b2.next : '0;
-    assign readback_array[79][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b3.next : '0;
-    assign readback_array[80][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b0.next : '0;
-    assign readback_array[80][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b1.next : '0;
-    assign readback_array[80][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b2.next : '0;
-    assign readback_array[80][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b3.next : '0;
-    assign readback_array[81][0:0] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.RD_EN.value : '0;
-    assign readback_array[81][1:1] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.WR_EN.value : '0;
-    assign readback_array[81][2:2] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.CORE_EN.value : '0;
-    assign readback_array[81][3:3] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.ERROR_EN.value : '0;
-    assign readback_array[81][4:4] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.COMPL_EN.value : '0;
-    assign readback_array[81][5:5] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.TIMEOUT_EN.value : '0;
-    assign readback_array[81][6:6] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.THRESH_EN.value : '0;
-    assign readback_array[81][7:7] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? 1'h0 : '0;
-    assign readback_array[81][11:8] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.FREQ_SEL.value : '0;
-    assign readback_array[81][15:12] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? 4'h0 : '0;
-    assign readback_array[81][31:16] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.TIMEOUT_US.value : '0;
-    assign readback_array[82][31:0] = (decoded_reg_strb.MON_LATENCY_THRESH && !decoded_req_is_wr) ? field_storage.MON_LATENCY_THRESH.VAL.value : '0;
-    assign readback_array[83][15:0] = (decoded_reg_strb.MON_ROUTE && !decoded_req_is_wr) ? field_storage.MON_ROUTE.PKT_MASK.value : '0;
-    assign readback_array[83][31:16] = (decoded_reg_strb.MON_ROUTE && !decoded_req_is_wr) ? field_storage.MON_ROUTE.ERR_SELECT.value : '0;
-    assign readback_array[84][15:0] = (decoded_reg_strb.MON_CORE_EV && !decoded_req_is_wr) ? field_storage.MON_CORE_EV.EV_EN.value : '0;
-    assign readback_array[84][31:16] = (decoded_reg_strb.MON_CORE_EV && !decoded_req_is_wr) ? field_storage.MON_CORE_EV.ACTIVE_THRESH.value : '0;
-    assign readback_array[85][31:0] = (decoded_reg_strb.MON_BASE_ADDR && !decoded_req_is_wr) ? field_storage.MON_BASE_ADDR.VAL.value : '0;
-    assign readback_array[86][31:0] = (decoded_reg_strb.MON_LIMIT_ADDR && !decoded_req_is_wr) ? field_storage.MON_LIMIT_ADDR.VAL.value : '0;
-    assign readback_array[87][31:0] = (decoded_reg_strb.MON_ERR_BASE_ADDR && !decoded_req_is_wr) ? field_storage.MON_ERR_BASE_ADDR.VAL.value : '0;
-    assign readback_array[88][31:0] = (decoded_reg_strb.MON_ERR_LIMIT_ADDR && !decoded_req_is_wr) ? field_storage.MON_ERR_LIMIT_ADDR.VAL.value : '0;
-    assign readback_array[89][15:0] = (decoded_reg_strb.MON_WATERMARK && !decoded_req_is_wr) ? field_storage.MON_WATERMARK.FLUSH.value : '0;
-    assign readback_array[89][31:16] = (decoded_reg_strb.MON_WATERMARK && !decoded_req_is_wr) ? field_storage.MON_WATERMARK.ERR_FLUSH.value : '0;
-    assign readback_array[90][15:0] = (decoded_reg_strb.MON_ERR_STATUS && !decoded_req_is_wr) ? hwif_in.MON_ERR_STATUS.REC_COUNT.next : '0;
-    assign readback_array[90][31:16] = (decoded_reg_strb.MON_ERR_STATUS && !decoded_req_is_wr) ? hwif_in.MON_ERR_STATUS.DROPPED.next : '0;
-    assign readback_array[91][15:0] = (decoded_reg_strb.MON_RD_STATS && !decoded_req_is_wr) ? hwif_in.MON_RD_STATS.ERRORS.next : '0;
-    assign readback_array[91][31:16] = (decoded_reg_strb.MON_RD_STATS && !decoded_req_is_wr) ? hwif_in.MON_RD_STATS.COMPLETIONS.next : '0;
-    assign readback_array[92][15:0] = (decoded_reg_strb.MON_WR_STATS && !decoded_req_is_wr) ? hwif_in.MON_WR_STATS.ERRORS.next : '0;
-    assign readback_array[92][31:16] = (decoded_reg_strb.MON_WR_STATS && !decoded_req_is_wr) ? hwif_in.MON_WR_STATS.COMPLETIONS.next : '0;
-    assign readback_array[93][15:0] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? hwif_in.MON_CORE_STATS.ERRORS.next : '0;
-    assign readback_array[93][31:16] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? 16'h0 : '0;
-    assign readback_array[94][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
-    assign readback_array[94][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
-    assign readback_array[94][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h4 : '0;
-    assign readback_array[94][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd4 : '0;
-    assign readback_array[95][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
+    assign readback_array[63][31:0] = (decoded_reg_strb.STORE_STATS_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_MERGE.VAL.next : '0;
+    assign readback_array[64][31:0] = (decoded_reg_strb.STORE_STATS_RD_MERGE && !decoded_req_is_wr) ? hwif_in.STORE_STATS_RD_MERGE.VAL.next : '0;
+    assign readback_array[65][11:0] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_starve.value : '0;
+    assign readback_array[65][15:12] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[65][23:16] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? field_storage.SCHED_DIR_RP.wr_burst.value : '0;
+    assign readback_array[65][31:24] = (decoded_reg_strb.SCHED_DIR_RP && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[66][3:0] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.ref_pending.next : '0;
+    assign readback_array[66][7:4] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.drain_remaining.next : '0;
+    assign readback_array[66][11:8] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.pullin_credit.next : '0;
+    assign readback_array[66][15:12] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[66][31:16] = (decoded_reg_strb.REF_STATUS && !decoded_req_is_wr) ? hwif_in.REF_STATUS.refi_cnt.next : '0;
+    assign readback_array[67][0:0] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.close_on_drain.value : '0;
+    assign readback_array[67][1:1] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_prepick_ap_last.value : '0;
+    assign readback_array[67][2:2] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_next_row_early.value : '0;
+    assign readback_array[67][3:3] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_guard_same_row.value : '0;
+    assign readback_array[67][4:4] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_pre_early.value : '0;
+    assign readback_array[67][5:5] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_on_conflict.value : '0;
+    assign readback_array[67][6:6] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ap_drain_open.value : '0;
+    assign readback_array[67][7:7] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_anre_lane.value : '0;
+    assign readback_array[67][8:8] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_ref_early.value : '0;
+    assign readback_array[67][9:9] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_pre_hold_hit.value : '0;
+    assign readback_array[67][10:10] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.fr_rd_prio.value : '0;
+    assign readback_array[67][11:11] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.pp_open_drain_arm.value : '0;
+    assign readback_array[67][15:12] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[67][16:16] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_ap_drain_armed.value : '0;
+    assign readback_array[67][17:17] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_ap_sibling_hold.value : '0;
+    assign readback_array[67][18:18] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_row_fire_stale.value : '0;
+    assign readback_array[67][19:19] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_dir_owns_rows.value : '0;
+    assign readback_array[67][23:20] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[67][31:24] = (decoded_reg_strb.SCHED_KNOBS && !decoded_req_is_wr) ? field_storage.SCHED_KNOBS.bank_dir_hold_idle.value : '0;
+    assign readback_array[68][11:0] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.wr_starve.value : '0;
+    assign readback_array[68][15:12] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[68][23:16] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.wr_burst.value : '0;
+    assign readback_array[68][31:24] = (decoded_reg_strb.SCHED_FR_DIR && !decoded_req_is_wr) ? field_storage.SCHED_FR_DIR.dir_idle.value : '0;
+    assign readback_array[69][0:0] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.streak_en.value : '0;
+    assign readback_array[69][1:1] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.bc4_otf.value : '0;
+    assign readback_array[69][7:2] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? 6'h0 : '0;
+    assign readback_array[69][15:8] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? field_storage.SCHED_FAIR_CFG.streak_cap.value : '0;
+    assign readback_array[69][31:16] = (decoded_reg_strb.SCHED_FAIR_CFG && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[70][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b0.next : '0;
+    assign readback_array[70][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b1.next : '0;
+    assign readback_array[70][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b2.next : '0;
+    assign readback_array[70][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD0.b3.next : '0;
+    assign readback_array[71][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b0.next : '0;
+    assign readback_array[71][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b1.next : '0;
+    assign readback_array[71][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b2.next : '0;
+    assign readback_array[71][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD1.b3.next : '0;
+    assign readback_array[72][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b0.next : '0;
+    assign readback_array[72][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b1.next : '0;
+    assign readback_array[72][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b2.next : '0;
+    assign readback_array[72][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD2.b3.next : '0;
+    assign readback_array[73][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b0.next : '0;
+    assign readback_array[73][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b1.next : '0;
+    assign readback_array[73][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b2.next : '0;
+    assign readback_array[73][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_RD3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_RD3.b3.next : '0;
+    assign readback_array[74][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b0.next : '0;
+    assign readback_array[74][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b1.next : '0;
+    assign readback_array[74][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b2.next : '0;
+    assign readback_array[74][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR0 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR0.b3.next : '0;
+    assign readback_array[75][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b0.next : '0;
+    assign readback_array[75][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b1.next : '0;
+    assign readback_array[75][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b2.next : '0;
+    assign readback_array[75][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR1 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR1.b3.next : '0;
+    assign readback_array[76][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b0.next : '0;
+    assign readback_array[76][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b1.next : '0;
+    assign readback_array[76][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b2.next : '0;
+    assign readback_array[76][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR2 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR2.b3.next : '0;
+    assign readback_array[77][7:0] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b0.next : '0;
+    assign readback_array[77][15:8] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b1.next : '0;
+    assign readback_array[77][23:16] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b2.next : '0;
+    assign readback_array[77][31:24] = (decoded_reg_strb.SCHED_BANK_CNT_WR3 && !decoded_req_is_wr) ? hwif_in.SCHED_BANK_CNT_WR3.b3.next : '0;
+    assign readback_array[78][0:0] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.en.value : '0;
+    assign readback_array[78][1:1] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.close_excl.value : '0;
+    assign readback_array[78][3:2] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[78][7:4] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.close.value : '0;
+    assign readback_array[78][13:8] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.wr_hi.value : '0;
+    assign readback_array[78][15:14] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[78][21:16] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.wr_lo.value : '0;
+    assign readback_array[78][23:22] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? 2'h0 : '0;
+    assign readback_array[78][31:24] = (decoded_reg_strb.SCHED_DIR_ADAPT && !decoded_req_is_wr) ? field_storage.SCHED_DIR_ADAPT.idle.value : '0;
+    assign readback_array[79][11:0] = (decoded_reg_strb.SCHED_DIR_STARVE && !decoded_req_is_wr) ? field_storage.SCHED_DIR_STARVE.starve.value : '0;
+    assign readback_array[79][31:12] = (decoded_reg_strb.SCHED_DIR_STARVE && !decoded_req_is_wr) ? 20'h0 : '0;
+    assign readback_array[80][31:0] = (decoded_reg_strb.REF_STATS_POSTPONE && !decoded_req_is_wr) ? hwif_in.REF_STATS_POSTPONE.VAL.next : '0;
+    assign readback_array[81][31:0] = (decoded_reg_strb.REF_STATS_PULLIN && !decoded_req_is_wr) ? hwif_in.REF_STATS_PULLIN.VAL.next : '0;
+    assign readback_array[82][31:0] = (decoded_reg_strb.STALL_ZQ && !decoded_req_is_wr) ? hwif_in.STALL_ZQ.VAL.next : '0;
+    assign readback_array[83][0:0] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.RD_EN.value : '0;
+    assign readback_array[83][1:1] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.WR_EN.value : '0;
+    assign readback_array[83][2:2] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.CORE_EN.value : '0;
+    assign readback_array[83][3:3] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.ERROR_EN.value : '0;
+    assign readback_array[83][4:4] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.COMPL_EN.value : '0;
+    assign readback_array[83][5:5] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.TIMEOUT_EN.value : '0;
+    assign readback_array[83][6:6] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.THRESH_EN.value : '0;
+    assign readback_array[83][7:7] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? 1'h0 : '0;
+    assign readback_array[83][11:8] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.FREQ_SEL.value : '0;
+    assign readback_array[83][15:12] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[83][31:16] = (decoded_reg_strb.MON_CTRL && !decoded_req_is_wr) ? field_storage.MON_CTRL.TIMEOUT_US.value : '0;
+    assign readback_array[84][31:0] = (decoded_reg_strb.MON_LATENCY_THRESH && !decoded_req_is_wr) ? field_storage.MON_LATENCY_THRESH.VAL.value : '0;
+    assign readback_array[85][15:0] = (decoded_reg_strb.MON_ROUTE && !decoded_req_is_wr) ? field_storage.MON_ROUTE.PKT_MASK.value : '0;
+    assign readback_array[85][31:16] = (decoded_reg_strb.MON_ROUTE && !decoded_req_is_wr) ? field_storage.MON_ROUTE.ERR_SELECT.value : '0;
+    assign readback_array[86][15:0] = (decoded_reg_strb.MON_CORE_EV && !decoded_req_is_wr) ? field_storage.MON_CORE_EV.EV_EN.value : '0;
+    assign readback_array[86][31:16] = (decoded_reg_strb.MON_CORE_EV && !decoded_req_is_wr) ? field_storage.MON_CORE_EV.ACTIVE_THRESH.value : '0;
+    assign readback_array[87][31:0] = (decoded_reg_strb.MON_BASE_ADDR && !decoded_req_is_wr) ? field_storage.MON_BASE_ADDR.VAL.value : '0;
+    assign readback_array[88][31:0] = (decoded_reg_strb.MON_LIMIT_ADDR && !decoded_req_is_wr) ? field_storage.MON_LIMIT_ADDR.VAL.value : '0;
+    assign readback_array[89][31:0] = (decoded_reg_strb.MON_ERR_BASE_ADDR && !decoded_req_is_wr) ? field_storage.MON_ERR_BASE_ADDR.VAL.value : '0;
+    assign readback_array[90][31:0] = (decoded_reg_strb.MON_ERR_LIMIT_ADDR && !decoded_req_is_wr) ? field_storage.MON_ERR_LIMIT_ADDR.VAL.value : '0;
+    assign readback_array[91][15:0] = (decoded_reg_strb.MON_WATERMARK && !decoded_req_is_wr) ? field_storage.MON_WATERMARK.FLUSH.value : '0;
+    assign readback_array[91][31:16] = (decoded_reg_strb.MON_WATERMARK && !decoded_req_is_wr) ? field_storage.MON_WATERMARK.ERR_FLUSH.value : '0;
+    assign readback_array[92][15:0] = (decoded_reg_strb.MON_ERR_STATUS && !decoded_req_is_wr) ? hwif_in.MON_ERR_STATUS.REC_COUNT.next : '0;
+    assign readback_array[92][31:16] = (decoded_reg_strb.MON_ERR_STATUS && !decoded_req_is_wr) ? hwif_in.MON_ERR_STATUS.DROPPED.next : '0;
+    assign readback_array[93][15:0] = (decoded_reg_strb.MON_RD_STATS && !decoded_req_is_wr) ? hwif_in.MON_RD_STATS.ERRORS.next : '0;
+    assign readback_array[93][31:16] = (decoded_reg_strb.MON_RD_STATS && !decoded_req_is_wr) ? hwif_in.MON_RD_STATS.COMPLETIONS.next : '0;
+    assign readback_array[94][15:0] = (decoded_reg_strb.MON_WR_STATS && !decoded_req_is_wr) ? hwif_in.MON_WR_STATS.ERRORS.next : '0;
+    assign readback_array[94][31:16] = (decoded_reg_strb.MON_WR_STATS && !decoded_req_is_wr) ? hwif_in.MON_WR_STATS.COMPLETIONS.next : '0;
+    assign readback_array[95][15:0] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? hwif_in.MON_CORE_STATS.ERRORS.next : '0;
+    assign readback_array[95][31:16] = (decoded_reg_strb.MON_CORE_STATS && !decoded_req_is_wr) ? 16'h0 : '0;
+    assign readback_array[96][7:0] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h1 : '0;
+    assign readback_array[96][15:8] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[96][23:16] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'h4 : '0;
+    assign readback_array[96][31:24] = (decoded_reg_strb.ID && !decoded_req_is_wr) ? 8'hd4 : '0;
+    assign readback_array[97][31:0] = (decoded_reg_strb.BUILD && !decoded_req_is_wr) ? 32'h0 : '0;
 
     // Reduce the array
     always_comb begin
@@ -4831,7 +5059,7 @@ module scoria_csr (
         readback_done = decoded_req & ~decoded_req_is_wr;
         readback_err = '0;
         readback_data_var = '0;
-        for(int i=0; i<96; i++) readback_data_var |= readback_array[i];
+        for(int i=0; i<98; i++) readback_data_var |= readback_array[i];
         readback_data = readback_data_var;
     end
 

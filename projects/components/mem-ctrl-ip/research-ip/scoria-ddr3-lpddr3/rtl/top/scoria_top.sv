@@ -52,13 +52,13 @@ module scoria_top
     parameter int SCHED_CORE     = mc_common_pkg::MC_SCHED_BANK_PICK,   // scoria TASK-013
     parameter bit DUAL_ISSUE     = CFG_DUAL_ISSUE,
     parameter bit FAST_RD_RELEASE = CFG_FAST_RD_RELEASE,
-    parameter bit RUNTIME_PICK_MODES = 1'b1,
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES,
     // ---- structural build knobs kept as parameters (scoria TASK-012) ----
     // The behavioural pick knobs are CSRs now (SCHED_KNOBS / SCHED_FR_DIR /
-    // SCHED_BANK_DIR / SCHED_FAIR_CFG, CTRL.restart_quiesce_en); these change
+    // SCHED_DIR_RP / SCHED_FAIR_CFG, CTRL.restart_quiesce_en); these change
     // a structure, so a board build sets them here.
     parameter int AGE_WIDTH      = 16,
-    parameter bit ROW_HIT_HELD   = 1'b1,
+    parameter bit ROW_HIT_HELD   = CFG_ROW_HIT_HELD,
     parameter bit HEAD_HIT_FIRST = 1'b0,
     parameter bit HEAD_REC_STORE = 1'b1,     // scoria TASK-013: the head-record CAM store
     parameter int BANK_CAM_DEPTH = 0,
@@ -194,6 +194,9 @@ module scoria_top
                                  ? $clog2(DRAM_BEAT_WIDTH / DRAM_DEVICE_WIDTH) : 0;
     localparam int BL_PHASES_TOP = DRAM_BL >> BL_SHIFT_TOP;
     localparam int RD_EN_CYC_TOP = (BL_PHASES_TOP + DFI_RATE - 1) / DFI_RATE;
+    // the build's DFI gear: DFI_PHASE.gear_ratio reports it (read-only) and
+    // the DFI plane runs at it (pumice_top's form; converged 2026-12-28)
+    localparam int GEAR_RATIO = (DFI_RATE > 1) ? $clog2(DFI_RATE) : 0;
 
     // ---- synchronized resets ----
     logic w_aresetn;
@@ -301,6 +304,8 @@ module scoria_top
         hwif_in = '{default: '0};
         // STATUS.init_done is the only way software can tell bring-up finished
         hwif_in.STATUS.init_done.next                  = init_done_o;
+        // the build's DFI gear, read-only
+        hwif_in.DFI_PHASE.gear_ratio.next              = 2'(GEAR_RATIO);
         // mode-register shadow decode (cross-check of MR0..MR3.VAL)
         hwif_in.TIMINGS_CL_CWL_WR.CL.next              = 8'(w_cl);
         hwif_in.TIMINGS_CL_CWL_WR.CWL.next             = 8'(w_cwl);
@@ -533,6 +538,7 @@ module scoria_top
         .sched_age_thresh_i          (hwif_out.SCHED_POLICY.age_thresh.value),
         .dual_issue_en_i             (hwif_out.SCHED_POLICY.dual_issue.value),
         .fast_rd_en_i                (hwif_out.SCHED_POLICY.fast_rd_release.value),
+        .fast_rearm_span_i           (hwif_out.SCHED_POLICY.fast_rearm_span.value),
         // runtime pick-core knobs (scoria TASK-012)
         .close_on_drain_i            (hwif_out.SCHED_KNOBS.close_on_drain.value),
         .fr_prepick_ap_last_i        (hwif_out.SCHED_KNOBS.fr_prepick_ap_last.value),
@@ -554,9 +560,16 @@ module scoria_top
         .bank_row_fire_stale_i       (hwif_out.SCHED_KNOBS.bank_row_fire_stale.value),
         .bank_dir_owns_rows_i        (hwif_out.SCHED_KNOBS.bank_dir_owns_rows.value),
         .bank_dir_hold_idle_i        (hwif_out.SCHED_KNOBS.bank_dir_hold_idle.value),
-        .bank_rd_prio_i              (hwif_out.SCHED_KNOBS.bank_rd_prio.value),
-        .bank_wr_starve_i            (hwif_out.SCHED_BANK_DIR.wr_starve.value),
-        .bank_wr_burst_i             (hwif_out.SCHED_BANK_DIR.wr_burst.value),
+        .sched_rd_prio_en_i          (hwif_out.SCHED_POLICY.dir_mode.value),
+        .sched_wr_starve_i           (hwif_out.SCHED_DIR_RP.wr_starve.value),
+        .sched_wr_burst_i            (hwif_out.SCHED_DIR_RP.wr_burst.value),
+        .dir_adapt_en_i              (hwif_out.SCHED_DIR_ADAPT.en.value),
+        .dir_wr_hi_i                 (hwif_out.SCHED_DIR_ADAPT.wr_hi.value),
+        .dir_wr_lo_i                 (hwif_out.SCHED_DIR_ADAPT.wr_lo.value),
+        .dir_idle_i                  (hwif_out.SCHED_DIR_ADAPT.idle.value),
+        .dir_starve_i                (hwif_out.SCHED_DIR_STARVE.starve.value),
+        .dir_close_i                 (hwif_out.SCHED_DIR_ADAPT.close.value),
+        .dir_close_excl_i            (hwif_out.SCHED_DIR_ADAPT.close_excl.value),
         // MC-037
         .fair_bc4_otf_i              (hwif_out.SCHED_FAIR_CFG.bc4_otf.value),
         .fair_en_i                   (hwif_out.SCHED_FAIR_CFG.streak_en.value),
@@ -668,7 +681,7 @@ module scoria_top
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
         .t_phy_wrdata_i              (hwif_out.PHY_TIMING.t_phy_wrdata.value),
         .odt_static_i                (hwif_out.PHY_TIMING.odt_static.value),
-        .gear_i                      (hwif_out.DFI_PHASE.gear_ratio.value),
+        .gear_i                      (2'(GEAR_RATIO)),
         .bl_i                        (hwif_out.DFI_PHASE.bl.value),
         .mon_cfg_i                   (w_mon_cfg),
         .mon_stat_o                  (w_mon_stat),

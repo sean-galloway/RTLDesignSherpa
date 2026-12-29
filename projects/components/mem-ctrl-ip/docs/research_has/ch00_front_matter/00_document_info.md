@@ -114,8 +114,8 @@ records to the storage-plane and pads partial write bursts itself
 `mc_axi4_rec_plane` was cut in two: its intakes and read return are in the
 axi4-plane, built with the issue-order FIFO, and its store is the
 storage-plane `mc_store_cam`
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-871`,
-`:941-962`; `common-ip/rtl/macro/mc_store_cam.sv:8-13`). The pumice top
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:773-790`,
+`:860-881`; `common-ip/rtl/macro/mc_store_cam.sv:8-13`). The pumice top
 suite passed on this tree on 2026-12-27 (Chapter 12); no pumice build,
 board run or formal run has been made with it.
 
@@ -123,8 +123,8 @@ board run or formal run has been made with it.
 were moved to `mc_axi4_plane` with the issue-order FIFO and to
 `mc_store_cam`, with the BANK_PICK core, exact head records and the
 record lock, wired as pumice wires them (memory-controllers MC-060;
-`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706`, `:793`,
-`:1107`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`,
+`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`,
+`:1113`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`,
 `:594`, `:710`). Neither builds the pooled per-burst CAM store, the
 per-burst plane, the per-entry FR-FCFS core, combining or snarf any
 more, and scoria lost narrow transfers. scoria has a board pass of this
@@ -142,18 +142,18 @@ drawn from. NA7 stands for `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2`.
   drives `cal_busy_o` from it. The plane's `cal_busy_o` (ZQ busy, or the DQ
   calibration's quiet window) goes only to the scheduler plane's
   maintenance-busy input (`common-ip/rtl/macro/mc_training_plane.sv:78-79`,
-  `:326-327`; `pumice_core.sv:764-766`, `:1365`, `:1425-1426`). The DQ
+  `:326-327`; `pumice_core.sv:683-685`, `:1335`, `:1395-1396`). The DQ
   calibration test reads the register field while a calibration runs
   (`research-ip/pumice-ddr2-lpddr2/dv/tbclasses/lpddr2_cal_checks.py:279-280`).
 - **The command-history scoreboard.** pumice's core builds the scheduler
   plane's scoreboard whenever the DV parameter `CMD_HISTORY_EN` is not 0
-  (`pumice_core.sv:323`, `:1137-1138`; default 0, so no board build has it).
+  (`pumice_core.sv:218`, `:1085-1086`; default 0, so no board build has it).
   The scoreboard also takes the row lane's ACT and PRE, so a PRE issued on
   the lane counts as the close of its bank
-  (`common-ip/rtl/macro/mc_scheduler_plane.sv:1972-1998`).
+  (`common-ip/rtl/macro/mc_scheduler_plane.sv:2040-2066`).
 - **Build options of the pumice board top.** The top binds the pick core to
   BANK_PICK and offers only the lookup mask and the exact-record option
-  (`NA7/build-perf/rtl/ddr2_char_top.sv:362-377`). The project script stops
+  (`NA7/build-perf/rtl/ddr2_char_top.sv:362-374`). The project script stops
   with an error that names the option when `PUMICE_SCHED_CORE` 0,
   `PUMICE_RD_PER_ID` 0, `PUMICE_RESEARCH_CFG` 1 or a non-zero
   `PUMICE_BANK_CAM_DEPTH` is asked for
@@ -162,25 +162,34 @@ drawn from. NA7 stands for `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2`.
 - **The aging flag of a record.** In both record CAMs the flag
   `age_exceed` holds from the cycle the record's age passes the threshold
   until the record leaves. The age is a difference of `AGE_WIDTH`-bit
-  counters (16 bits on pumice, `pumice_core.sv:320`) and wraps every 65,536
+  counters (16 bits on pumice, `pumice_core.sv:215`) and wraps every 65,536
   cycles; the flag does not follow the wrap
   (`common-ip/rtl/fub/mc_rec_wr_cam.sv:731-734`,
   `common-ip/rtl/fub/mc_rec_rd_cam.sv:592-595`; test
   `test_mc_rec_rd_cam_age_wrap`).
 - **The tRTW floor.** pumice's top raises the programmed tRTW to the read
   window less the write latency, computed as a 9-bit sum and clamped to 0
-  to 255 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:420-435`;
+  to 255 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_top.sv:419-434`;
   test `test_pumice_top_rtw_floor`).
 - **The false-path list of the pumice board constraints.** It names
   `SCHED_FAIR_CFG`, `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` and `AGG`, and no
   longer names `SCHED_TUNING`, which has no storage
-  (`NA7/build-perf/fpga/constraints/ddr2_char_top.xdc:307-308`).
+  (`NA7/build-perf/fpga/constraints/ddr2_char_top.xdc:312-313`; since memory-controllers MC-063 the pattern also names `SCHED_KNOBS`, `SCHED_FR_DIR` and `SCHED_DIR_RP`).
 
 No pumice build, board run or formal run has been made with the fixes:
 every pumice board, timing and area number in this book was measured on a
 tree before them. The scoria numbers marked "new" in Chapter 9 are of the
 documented tree.
 The simulation results on the documented tree are in Table 12.2.
+
+The scheduler statements of this book (the settings files, the binding at
+the plane instance, the scheduler registers and the line citations into
+the cores) describe the tree with the scheduler settings files of
+2026-12-28 (commit 28a9e041e) and the scheduler convergence of the same
+day (memory-controllers MC-063) applied. MC-063 changed no setting value
+that existed before it; what it changed is stated where it applies, with
+the old and the new value. No build, board run or formal run with MC-063
+is on record in this book.
 
 ## References
 

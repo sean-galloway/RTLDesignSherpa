@@ -57,7 +57,7 @@ rock; its directory is the compound `<codename>-<protocols>`.
 | **pumice** | research | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | Built; board: Nexys A7 |
 | **scoria** | research | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | Built; board: Genesys 2 |
 | **andesite** | research | DDR4 / LPDDR4 | `mc_dfi_4p0_plane` | Built and simulated; no board |
-| aplite | budget | DDR2 | `mc_dfi_2p1_plane` | Planned (memory-controllers MC-051): no directory; its store is a granite build option today (`granite_core.sv:64-67`) |
+| aplite | budget | DDR2 | `mc_dfi_2p1_plane` | Planned (memory-controllers MC-051): no directory; its store is a granite build option today (`granite_core.sv:66-69`) |
 | rhyolite | PARE-MS | DDR2 | `mc_dfi_2p1_plane` | Planned (memory-controllers MC-052): no RTL |
 
 : Table 9.2: The controllers
@@ -99,7 +99,7 @@ What the perf-efficient controllers leave out, by flavor:
 |---|---|---|
 | A searchable store | Not built: per-bank queues, head and head2 exposed, only those issue (doctrine 13) | The same |
 | RAS plane | Not instantiated | Not instantiated |
-| Read-your-writes forwarding, combining | Not built by the axi4-plane; asking for it is an elaboration error (`granite_core.sv:485`) | The same (`gabbro_core.sv:579`) |
+| Read-your-writes forwarding, combining | Not built by the axi4-plane; asking for it is an elaboration error (`granite_core.sv:488`) | The same (`gabbro_core.sv:582`) |
 | Record lock, streak cap | Not needed: one queue entry is one DRAM burst | The same |
 
 : Table 9.3: What the perf-efficient controllers leave out

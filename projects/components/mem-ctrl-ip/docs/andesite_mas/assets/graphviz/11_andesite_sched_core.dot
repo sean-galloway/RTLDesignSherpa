@@ -1,23 +1,23 @@
-// mc_scheduler_plane (u_core) as andesite_scheduler_plane configures it with REC_STORE = 1. andesite MAS.
+// mc_scheduler_plane (u_core) as andesite_scheduler_plane configures it (every policy parameter .X(CFG_X), MC-063). andesite MAS.
 // This .dot is the source. Internals of the common core: the pumice MAS scheduler chapter (same core, same pick).
-// Classes from the RTL (mc_scheduler_plane.sv): g_streak_cap (:1152-1491) -> Registered; g_bank_pick.u_bank_pick (:1511-1667) -> pick;
+// Classes from the RTL (mc_scheduler_plane.sv): g_streak_cap (:1181-1525) -> Registered; g_bank_pick.u_bank_pick (:1545-1701) -> pick;
 //   u_bank_timers (:958), u_global_timers (:1012) -> Registered; g_page_policy.u_page_policy (:862-917) -> Registered;
-//   u_cmd_release (:1910) -> Storage (command FIFO inside); g_no_init / g_no_mode_reg / g_no_refresh pass-throughs -> not drawn.
+//   u_cmd_release (:1944) -> Storage (command FIFO inside); g_no_init / g_no_mode_reg / g_no_refresh pass-throughs -> not drawn.
 digraph andesite_sched_core {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
     graph [splines=ortho, nodesep=1.2, ranksep=1.0, newrank=true, fontname="Helvetica",
-           label=<<B>mc_scheduler_plane as andesite configures it (REC_STORE 1): streak cap, BANK_PICK with the record lock, timers, the common page policy, the release line (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+           label=<<B>mc_scheduler_plane as andesite configures it: streak cap, BANK_PICK with the record lock, the knob latch, timers with the bank-group stand-in, the common page policy, the release line (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
     hd   [label="Head records from mc_store_cam\nwr / rd head, head2, lookup lane,\nslot facts, push ids (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
     mnt  [label="Requests from the wrapper\ninit command, refresh, ZQ,\ntraining (maintenance)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
     { rank=same; hd; mnt; }
     cap  [label="Streak cap and block masks\ng_streak_cap (HAS_STREAK_CAP 1, REC_LOCK 1)\nenable on (port default), cap 32 columns (CFG_FAIR_CAP)", peripheries=2, fillcolor="#D6E4F0", group=C];
-    tmr  [label="Timers and row image\nmc_bank_timers - u_bank_timers\nmc_global_timers - u_global_timers", peripheries=2, fillcolor="#D6E4F0", group=L];
+    tmr  [label="Timers and row image\nmc_bank_timers - u_bank_timers\nmc_global_timers - u_global_timers\ntCCD, tRRD = larger of plain and _L\n(bank-group stand-in)", peripheries=2, fillcolor="#D6E4F0", group=L];
     pp   [label="Common page policy\nmc_page_policy - g_page_policy.u_page_policy\n(HAS_PAGE_POLICY 1; PP_OPEN_DRAIN_ARM 1)", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; tmr; cap; pp; }
-    pick [label="Pick core\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick\nHAS_ZQ 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1,\nAP_SIBLING_HOLD 1, ROW_FIRE_STALE 1, HAS_RD_PRIO 1, DIR_ADAPT 1;\nno row lane (DUAL_ISSUE 0)", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.1, group=C];
-    rel  [label="Command release\nmc_cmd_release - u_cmd_release\nFIFO of CMD_FIFO_DEPTH 16, delay CMD_DELAY\nfast read release on (FAST_RD_RELEASE 1, FAST_REARM_SPAN 1)", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    pick [label="Pick core\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick\nHAS_ZQ 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1,\nAP_SIBLING_HOLD 1, ROW_FIRE_STALE 1, HAS_RD_PRIO 1, DIR_ADAPT 1;\nknobs and read priority through g_knob_latch (inputs tied to the settings);\nno row lane (DUAL_ISSUE 0)", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.3, group=C];
+    rel  [label="Command release\nmc_cmd_release - u_cmd_release\nFIFO of CMD_FIFO_DEPTH 16, delay CMD_DELAY\nfast read release on (FAST_RD_RELEASE 1, FAST_REARM_SPAN 1)\ncmd_bg_o = upper bits of the bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
     bar  [label="cmd_valid_o / cmd_ready_i and the command word; commit, issue and block masks back to the store; row image out", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=11, group=C];
     hd -> cap [dir=both, penwidth=1.8, xlabel="WR, RD records down   \nblock masks up   "];
     mnt -> pick [constraint=false, xlabel="   INIT / REF /\n   ZQCS / MRS, MPC"];

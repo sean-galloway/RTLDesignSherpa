@@ -40,19 +40,19 @@ The axi4-plane is on top, the storage-plane in the middle, the scheduler plane a
 
 | Item | Where |
 |---|---|
-| Instance `u_store` of `mc_store_cam` | `core:941-1045` (parameters `core:942-961`, ports `core:963-1044`) |
-| Record interface from `u_axi_plane` | `core:965-988`; the axi4-plane instance is `core:854-939` |
-| Scheduler interface to `u_sched_plane` | `core:989-1036`; the scheduler side at `core:1270-1327` |
-| Write data to `u_dfi_plane` | `core:1037-1041`; taken by the DFI plane at `core:1476-1478` |
-| Stall events | `core:1042-1043`; `busy_o` is left open (`core:1044`) |
-| Row image | Rank 0 of the bank timers: `w_bank_row_active[0]`, `w_bank_open_row[0]` (`core:1011-1012`) |
-| Winner bank `iss_bank_i` | The scheduler's `cand_bank_o`, a flop (`core:1029`, `core:1327`) |
-| `ins_hold_o` | To the scheduler's `ins_hold_i` (`core:1028`, `core:1320`) |
-| Live counts `wr_live_o`, `rd_live_o` | To the axi4-plane's `agg_wr_live_i` / `agg_rd_live_i` (`core:987-988`, `core:936-937`) |
+| Instance `u_store` of `mc_store_cam` | `core:920-1024` (parameters `core:921-940`, ports `core:942-1023`) |
+| Record interface from `u_axi_plane` | `core:944-967`; the axi4-plane instance is `core:833-918` |
+| Scheduler interface to `u_sched_plane` | `core:968-1015`; the scheduler side at `core:1249-1306` |
+| Write data to `u_dfi_plane` | `core:1016-1020`; taken by the DFI plane at `core:1455-1457` |
+| Stall events | `core:1021-1022`; `busy_o` is left open (`core:1023`) |
+| Row image | Rank 0 of the bank timers: `w_bank_row_active[0]`, `w_bank_open_row[0]` (`core:990-991`) |
+| Winner bank `iss_bank_i` | The scheduler's `cand_bank_o`, a flop (`core:1008`, `core:1306`) |
+| `ins_hold_o` | To the scheduler's `ins_hold_i` (`core:1007`, `core:1299`) |
+| Live counts `wr_live_o`, `rd_live_o` | To the axi4-plane's `agg_wr_live_i` / `agg_rd_live_i` (`core:966-967`, `core:915-916`) |
 
 : Table 8.1: The `u_store` instance in `pumice_core`
 
-The axi4-plane beside it is built with `RD_RETURN_RING` 0 and `NARROW_EN` 0 (`core:868`, `core:870`): pumice's issue order is AR order for each id, so the read return is the issue-order FIFO, and the axi4-plane's `rd_iss_valid_i` is tied to 0 (`core:933`; comment at `core:836-839`).
+The axi4-plane beside it is built with `RD_RETURN_RING` 0 and `NARROW_EN` 0 (`core:847`, `core:849`): pumice's issue order is AR order for each id, so the read return is the issue-order FIFO, and the axi4-plane's `rd_iss_valid_i` is tied to 0 (`core:912`; comment at `core:815-818`).
 
 ## The parameter values pumice passes
 
@@ -60,28 +60,28 @@ The board value column is the Nexys A7 build, resolved through `ddr2_char_top`, 
 
 | `mc_store_cam` parameter | Passed | Board value | `pumice_core` default | Line | Why |
 |---|---|---|---|---|---|
-| `AXI_ID_WIDTH` | `IW` | 8 | - | `core:942` | The host port's id width |
-| `AXI_DATA_WIDTH` | `DW` | 64 | 128 | `core:943`, `core:364` | One AXI beat is one DFI word |
-| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | `core:944`, `core:51` | The device |
-| `ROW_WIDTH` | `ROW_WIDTH` | 13 | 14 | `core:945`, `core:52` | The device on the board (`ddr2_char_macro.sv:106`) |
-| `COL_WIDTH` | `COL_WIDTH` | 10 | 10 | `core:946`, `core:53` | The device |
-| `AXI_BEATS_PER_BURST` | `BURST_WORDS` | 1 | 4 | `core:950`, `core:353` | A CAM burst is `BURST_WORDS` DFI words (`core:947-949`) |
-| `COL_STRIDE` | `REC_COL_STRIDE` | 4 | 8 | `core:951`, `core:652` | The columns one CAM burst covers |
-| `NUM_ENTRIES` | `CAM_N` = `NUM_ENTRIES` | 16 | 16 | `core:952`, `core:603`, `core:62` | The pool per direction (memory-controllers MC-031) |
-| `REC_MAX_BURSTS` | `REC_MAX_BURSTS` | 255 | 255 | `core:953`, `core:63-67` | The longest burst the host side issues at the shipping geometry; longer AXI bursts are cut into more records, so it only sizes counters |
-| `FAIR_OLD_AGE` | `REC_FAIR_AGE` | 2048 | 2048 | `core:954`, `core:68-71` | The streak cap's age gate, sized above the suite's longest normal wait (1,303 cycles, 2026-12-12) |
-| `N_SRAM_SLOTS` | `CAM_SRAM_N` = `N_SRAM_SLOTS` | 16 | `NUM_ENTRIES` | `core:955`, `core:604`, `core:82` | Write-data burst slots; a separate size from the record count |
-| `AGE_WIDTH` | `AGE_WIDTH` | 16 | 16 | `core:956`, `core:320` | Age counter and stamp |
-| `CAM_LOOKUP` | `HR_LOOKUP` = `CAM_LOOKUP` | row-hit lane | row-hit lane | `core:957`, `core:636`, `core:182` | The pick reads the per-bank oldest row hit (pumice TASK-063) |
-| `BANK_CNT` | 1 | 1 | - | `core:958` | The per-bank counts are built |
-| `ISS_FROM_BANK` | 1 | 1 | - | `core:959` | The pick core with the record lock drives the winner bank (MC-043 timing round 4) |
-| `AGG_DEPTH` | `AGG_DEPTH` | 0 | 0 | `core:960`, `core:72-76` | No aggregation CAM in the axi4-plane |
-| `RD_ISS_PIPE` | `RD_ISS_PIPE` | 0 | 0 | `core:961`, `core:77-81` | The read issue is not registered (MC-048) |
+| `AXI_ID_WIDTH` | `IW` | 8 | - | `core:921` | The host port's id width |
+| `AXI_DATA_WIDTH` | `DW` | 64 | 128 | `core:922`, `core:343` | One AXI beat is one DFI word |
+| `NUM_BANKS` | `NUM_BANKS` | 8 | 8 | `core:923`, `core:51` | The device |
+| `ROW_WIDTH` | `ROW_WIDTH` | 13 | 14 | `core:924`, `core:52` | The device on the board (`ddr2_char_macro.sv:105`) |
+| `COL_WIDTH` | `COL_WIDTH` | 10 | 10 | `core:925`, `core:53` | The device |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS` | 1 | 4 | `core:929`, `core:332` | A CAM burst is `BURST_WORDS` DFI words (`core:926-928`) |
+| `COL_STRIDE` | `REC_COL_STRIDE` | 4 | 8 | `core:930`, `core:631` | The columns one CAM burst covers |
+| `NUM_ENTRIES` | `CAM_N` = `NUM_ENTRIES` | 16 | 16 | `core:931`, `core:582`, `core:62` | The pool per direction (memory-controllers MC-031) |
+| `REC_MAX_BURSTS` | `REC_MAX_BURSTS` | 255 | 255 | `core:932`, `core:63-67` | The longest burst the host side issues at the shipping geometry; longer AXI bursts are cut into more records, so it only sizes counters |
+| `FAIR_OLD_AGE` | `REC_FAIR_AGE` | 2048 | 2048 | `core:933`, `core:68-71` | The streak cap's age gate, sized above the suite's longest normal wait (1,303 cycles, 2026-12-12) |
+| `N_SRAM_SLOTS` | `CAM_SRAM_N` = `N_SRAM_SLOTS` | 16 | `NUM_ENTRIES` | `core:934`, `core:583`, `core:82` | Write-data burst slots; a separate size from the record count |
+| `AGE_WIDTH` | `AGE_WIDTH` | 16 | 16 | `core:935`, `core:299` | Age counter and stamp |
+| `CAM_LOOKUP` | `HR_LOOKUP` = `CAM_LOOKUP` | row-hit lane | row-hit lane | `core:936`, `core:615`, `core:161` | The pick reads the per-bank oldest row hit (pumice TASK-063) |
+| `BANK_CNT` | 1 | 1 | - | `core:937` | The per-bank counts are built |
+| `ISS_FROM_BANK` | 1 | 1 | - | `core:938` | The pick core with the record lock drives the winner bank (MC-043 timing round 4) |
+| `AGG_DEPTH` | `AGG_DEPTH` | 0 | 0 | `core:939`, `core:72-76` | No aggregation CAM in the axi4-plane |
+| `RD_ISS_PIPE` | `RD_ISS_PIPE` | 0 | 0 | `core:940`, `core:77-81` | The read issue is not registered (MC-048) |
 | `HR_ISS_OH`, `HR_GS_REG`, `HR_INS_TOT` | not passed | 1, 1, 1 | - | `sc:91-96` | The module defaults (MC-049) |
 
 : Table 8.2: `u_store` parameters as pumice passes them
 
-The board values of `NUM_ENTRIES` and `N_SRAM_SLOTS` come from the harness defaults `WR_CAM_DEPTH` = 16 and `N_SRAM_SLOTS` = `WR_CAM_DEPTH` (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/rtl/ddr2_char_harness.sv:43-44`).
+The board values of `NUM_ENTRIES` and `N_SRAM_SLOTS` come from the harness defaults `WR_CAM_DEPTH` = 16 and `N_SRAM_SLOTS` = `WR_CAM_DEPTH` (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/rtl/ddr2_char_harness.sv:42-43`).
 
 The sizes that follow on the board build, from the expressions of the shared chapter's Table 9.2:
 
@@ -105,13 +105,13 @@ The sizes that follow on the board build, from the expressions of the shared cha
 
 With one 64-bit AXI beat per DRAM burst, a read record's `skip` and `keep` are always 0 on the board, and no write burst is ever partial, so the axi4-plane's padder adds no beats.
 
-`pumice_core` stops elaboration for every setting this storage-plane does not build: a scheduler core other than BANK_PICK, the other store selections, write or read merging, snarf, the narrow pack, and a read return other than the per-id issue-order FIFO (`core:605-624`).
+`pumice_core` stops elaboration for every setting this storage-plane does not build: a scheduler core other than BANK_PICK, the other store selections, write or read merging, snarf, the narrow pack, and a read return other than the per-id issue-order FIFO (`core:584-603`).
 
 ## CSR fields that reach the storage-plane
 
 | Register | Field | Reset | Reaches |
 |---|---|---|---|
-| `SCHED_POLICY` (0x068) | `age_thresh[23:16]` | 0 | `sched_age_thresh_i` (`core:989`), to both CAMs: `age_exceed` at `age_thresh` x 16 cycles; 0 turns it off |
+| `SCHED_POLICY` (0x068) | `age_thresh[23:16]` | 0 | `sched_age_thresh_i` (`core:968`), to both CAMs: `age_exceed` at `age_thresh` x 16 cycles; 0 turns it off |
 | `SCHED_BANK_CNT_RD0..3` (0x1B0-0x1BC) | per-bank counts | - | Read-only view of `rd_bank_cnt_o` |
 | `SCHED_BANK_CNT_WR0..3` (0x1C0-0x1CC) | per-bank counts | - | Read-only view of `wr_bank_cnt_o` |
 | `SCHED_FAIR_CFG` (0x1AC) | streak cap | - | Indirect: the scheduler's cap returns the block masks to the head records (the scheduler chapter) |
@@ -120,17 +120,17 @@ With one 64-bit AXI beat per DRAM burst, a read record's `skip` and `keep` are a
 
 : Table 8.4: CSR fields that reach `u_store`
 
-Source: `research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl` (`age_thresh` at `:740-741`); `pumice_top.sv:504`. The other register offsets are as the Registers chapter gives them; this chapter did not re-read their RDL lines.
+Source: `common-ip/regs/mc_sched_csr.rdl` (`age_thresh` at `:121-124`, the shared scheduler register block), instanced as `SCHED_POLICY` in `research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl` (`:678-684`, reset 0); `pumice_top.sv:502`. The other register offsets are as the Registers chapter gives them; this chapter did not re-read their RDL lines.
 
 ## pumice-side notes
 
-- **QoS.** `wr_sch_qos_o` and `rd_sch_qos_o` are stored and exported by the CAMs and read by nothing in pumice's scheduler: `mc_scheduler_plane.sv:1669-1679` sinks them.
+- **QoS.** `wr_sch_qos_o` and `rd_sch_qos_o` are stored and exported by the CAMs and read by nothing in pumice's scheduler: `mc_scheduler_plane.sv:1727-1737` sinks them.
 - **`age_exceed` is off out of reset.** `SCHED_POLICY.age_thresh` resets to 0. The host has a setter (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/host/pumice_device.py`), and the characterization flow programs the RDL reset value unless a configuration says otherwise; the one configuration that sets it is `age_thr`, with 8 (`pumice_char.py` in the same directory). So `age_exceed` is off in every other board run.
-- **Restart quiesce.** `core:1073` counts in-flight writes on `w_wr_commit_rdy` (`wr_commit_ready_o`, the decision-time predicate, `core:1032`) while the write CAM fires on `wr_commit_ready_now_o`. `RESTART_QUIESCE` defaults to 0, so the counter is not built by default. If the two predicates differ in a cycle, the quiesce count is off by one burst on a `RESTART_QUIESCE` 1 build; no simulation of that build exists.
+- **Restart quiesce.** `core:1052` counts in-flight writes on `w_wr_commit_rdy` (`wr_commit_ready_o`, the decision-time predicate, `core:1011`) while the write CAM fires on `wr_commit_ready_now_o`. `RESTART_QUIESCE` defaults to 0, so the counter is not built by default. If the two predicates differ in a cycle, the quiesce count is off by one burst on a `RESTART_QUIESCE` 1 build; no simulation of that build exists.
 
 ## Open questions and stale comments
 
-1. `ddr2_char_macro.sv:110-114` (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/rtl/`) says N = 8 is the board point and that the harness passes 8; the parameter on the next line is 16 and the harness default is 16.
-2. "Ring" names survive in pumice's tops for what is a return FIFO: "return ring" at `pumice_top_geared.sv:123`. (granite and gabbro do build a return ring, and keep it.)
+1. `ddr2_char_macro.sv:109-113` (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2_char_framework/rtl/`) says N = 8 is the board point and that the harness passes 8; the parameter on the next line is 16 and the harness default is 16.
+2. "Ring" names survive in pumice's tops for what is a return FIFO: "return ring" at `pumice_top_geared.sv:122`. (granite and gabbro do build a return ring, and keep it.)
 3. The `SCHED_BANK_CNT_*` descriptions in the RDL say the lanes read 0 "on a build without HEAD_REC_STORE"; on pumice they are live.
 4. The board values in Tables 8.2 and 8.3 were resolved through the rig's parameter chain before the single axi4-plane change and were not re-elaborated for this chapter; the parameters that set them did not change name or default in `pumice_core`.

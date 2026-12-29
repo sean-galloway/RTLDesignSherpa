@@ -70,7 +70,7 @@ The registered boundaries in the figure are the expanders' registers (`r_w_*`, `
 - **None of this changed** when the expanders were put in front of the core. The per-bank cap, the pool bound and the age rule all count bursts, as before (`mc_store_bank_fifo.sv:23-26`).
 - **No padding here.** W beats arrive as whole DRAM bursts; the axi4-plane pads a partial first or last burst. The storage-plane does not read the write record's `skip`, `keep` or `first` (`mc_store_bank_fifo.sv:33`, `:80`, `:349`).
 - **No combining and no snarf.** The storage-plane ties the core's `MERGE_EN` to 0 and its snarf inputs to 0 (`mc_store_bank_fifo.sv:250`, `:285-296`).
-- **The read return ring is required.** The queues issue reads of one id out of AR order across banks, so the axi4-plane must be built with `RD_RETURN_RING = 1` (`mc_store_bank_fifo.sv:31-32`; `granite_core.sv:501`, `gabbro_core.sv:595`).
+- **The read return ring is required.** The queues issue reads of one id out of AR order across banks, so the axi4-plane must be built with `RD_RETURN_RING = 1` (`mc_store_bank_fifo.sv:31-32`; `granite_core.sv:504`, `gabbro_core.sv:598`).
 
 ### The write record expander
 
@@ -184,11 +184,11 @@ Every parameter but `COL_STRIDE` is passed to the core under the same name (`mc_
 
 : Table SB.22: `mc_store_bank_fifo` ports (lines of `mc_store_bank_fifo.sv`): the record interface on top, the scheduler contract and the data to the DFI plane below
 
-The scheduler contract, the write-data stream and `age_evt_o` are the core's ports wired straight through (`mc_store_bank_fifo.sv:310-342`). The storage-plane has no `rd_alloc_mlast` port; both cores tie the axi4-plane's `rd_alloc_mlast_i` to 0 and leave its `ar_rec_mlast_o` open (`granite_core.sv:572`, `:579`; `gabbro_core.sv:666`, `:673`).
+The scheduler contract, the write-data stream and `age_evt_o` are the core's ports wired straight through (`mc_store_bank_fifo.sv:310-342`). The storage-plane has no `rd_alloc_mlast` port; both cores tie the axi4-plane's `rd_alloc_mlast_i` to 0 and leave its `ar_rec_mlast_o` open (`granite_core.sv:575`, `:582`; `gabbro_core.sv:669`, `:676`).
 
 ## Parameters as both controllers set them
 
-Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:707-727`; `granite_core.sv:615-635`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers; the per-controller sources are in Table SB.13.
+Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:710-730`; `granite_core.sv:618-638`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers; the per-controller sources are in Table SB.13.
 
 | Parameter | Value (both) | Meaning |
 |---|---|---|
@@ -341,7 +341,7 @@ Beside each queue the store keeps a registered occupancy and the row of the last
 
 **The aged head** (`:1515-1538`). A per-queue 8-bit saturating counter counts the cycles the head has sat at age 0, and clears on a pop or when the head is not at 0 (`:1528-1531`). With `SCHED_POLICY.age_thresh` non-zero, the head is aged once the count reaches `age_thresh` - 1; 0 turns the aged flag off (`w_aged_en`, `:1519`, `:1536-1537`). At the reset value 4 (both controllers) a head is aged after three cycles at age 0. The record carries `age_exceed` = aged AND at age 0 (Table SB.7).
 
-**What the pick does with it.** BANK_PICK keeps the aged members of the selected class set when it has any and round-robins among them: the age is the tie-break inside a class, nothing more. Both controllers build the pick with `LANE_AGED = 0` and `PRE_COURTESY_AGED = 0` (`granite_core.sv:96`, `:101`, `:795-796`; `gabbro_core.sv:115-116`, `:1005-1006`), so the row lane and the precharge courtesy ignore it (the scheduler chapter of this book).
+**What the pick does with it.** BANK_PICK keeps the aged members of the selected class set when it has any and round-robins among them: the age is the tie-break inside a class, nothing more. Both controllers build the pick with `LANE_AGED` 0 and `PRE_COURTESY_AGED` 0. The two are settings, `CFG_LANE_AGED` and `CFG_PRE_COURTESY_AGED` in `granite_sched_cfg.svh` and `gabbro_sched_cfg.svh`. Before memory-controllers MC-063 each core exposed them as core parameters defaulted to the setting; MC-063 removed the core parameters and binds the settings directly at the scheduler plane instance (`granite_core.sv:94-101`, `:801-802`; `gabbro_core.sv:113-116`, `:1012-1013`), so the row lane and the precharge courtesy ignore it (the scheduler chapter of this book).
 
 ### Figure SB.1, part by part
 
@@ -516,7 +516,7 @@ These ports are the core's; the storage-plane wires each of them straight throug
 
 : Table SB.10: Signal groups between `u_fifo_store` and `u_sched_plane`
 
-The per-entry N-wide vectors of the other pick core (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; each core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:698-710`, `gabbro_core.sv:790-802`). The write-data stream to the DFI plane is in Table SB.9 (`wr_cm_rd_*`). The port lines in each core are in Table SB.13.
+The per-entry N-wide vectors of the other pick core (`w_wr_sch_v`, `w_wr_sch_older` and the rest) do not exist on this backend; each core drives them to 0 and the scheduler's `BANK_PICK` branch sinks them (`granite_core.sv:701-713`, `gabbro_core.sv:793-805`). The write-data stream to the DFI plane is in Table SB.9 (`wr_cm_rd_*`). The port lines in each core are in Table SB.13.
 
 ## CSR fields that reach the store
 
@@ -530,7 +530,7 @@ The field names, offsets and reset values are the same in both controllers' regi
 
 : Table SB.11: CSR fields and the store
 
-Sources: granite `perf-efficient-ip/granite-ddr2-lpddr2/regs/granite_csr.rdl:678-679` (`age_thresh`), `:933`, `:942` (the merge counters), `:1234-1238` (`PERF_QDEPTH_CFG`), wired at `granite_top_geared.sv:587`, `:410-411`; gabbro `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:513`, `:517`, `:603`, `:610`, `:914-916`, wired at `gabbro_top_geared.sv:726`, `:540-541`, `:819-820`.
+Sources: `age_thresh` is a field of the shared scheduler register block since memory-controllers MC-063 (`common-ip/regs/mc_sched_csr.rdl:122-124`), with its reset, 4, given at each controller's instance; granite `perf-efficient-ip/granite-ddr2-lpddr2/regs/granite_csr.rdl:624` (`age_thresh` reset), `:771`, `:780` (the merge counters), `:1068-1074` (`PERF_QDEPTH_CFG`), wired at `granite_top_geared.sv:589`, `:412-413`; gabbro `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:511`, `:586`, `:593`, `:888-892`, wired at `gabbro_top_geared.sv:729`, `:543-544`, `:824-825`.
 
 ## Queue count: `NUM_QUEUES`
 
@@ -562,7 +562,7 @@ With `NUM_QUEUES` at 0 nothing changes: the queue-domain nets `w_q_*` are the po
 - **Checks.** `NUM_QUEUES` must be 0 or 1 to `NUM_BANKS` - 1, and `MERGE_EN` must be 0 with N above 0, each an elaboration error (`:365-370`).
 - **Body naming.** Below the queue-domain block the body sizes its arrays with `NQB` and `QBW` where it used `NUM_BANKS` and `BKW`; at `NUM_QUEUES` 0 the values are the same.
 
-`granite_core` passes its `STORE_QUEUES` parameter (default 0) to the storage-plane's `NUM_QUEUES` (`granite_core.sv:64-67`, `:616`); `granite_top_geared` passes `STORE_QUEUES` through (`granite_top_geared.sv:76`, `:555`). `gabbro_core` has the same parameter and connection (`gabbro_core.sv:91-93`, `:710`); `gabbro_top_geared` does not pass it, so gabbro builds 0.
+`granite_core` passes its `STORE_QUEUES` parameter (default 0) to the storage-plane's `NUM_QUEUES` (`granite_core.sv:66-69`, `:619`); `granite_top_geared` passes `STORE_QUEUES` through (`granite_top_geared.sv:78`, `:557`). `gabbro_core` has the same parameter and connection (`gabbro_core.sv:93-95`, `:713`); `gabbro_top_geared` does not pass it, so gabbro builds 0.
 
 Not measured: area, timing and bandwidth with N above 0. Simulated only by the store and arbiter contract bench at N = 1, 2 and 3.
 
@@ -574,56 +574,56 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 
 | `STORE_BACKEND` | Generate branch | Module | granite | gabbro |
 |---|---|---|---|---|
-| 1 (default; in fact any non-zero value on both cores) | `g_fifo_store` | `mc_store_bank_fifo` (the core `mc_bank_fifo_store` inside it) | Yes: every granite build unless overridden (`granite_core.sv:63`, `:611-710`). Needs `SCHED_CORE == BANK_PICK` (`g_bad_core`, `:612-614`) | Yes: every gabbro build (`gabbro_core.sv:90`, `:702-802`). Same check (`:703-706`). The Micro Architect ruled on 2026-12-20 that gabbro stays on the per-bank FIFO store (`perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md`, plane-selection table) |
-| 0 (archived 2026-12-27) | `g_no_store` | none; was `mc_xddr2_entry_store` + two `mc_bank_head_records` | Elaboration error (`granite_core.sv:711-716`) | Elaboration error (`gabbro_core.sv:803-808`) |
-| 2, 3 (archived 2026-12-27) | none | were `mc_dir_fifo_store` and `mc_tagq_fifo_store` | Build backend 1 (`granite_core.sv:611`) | Build backend 1 (`gabbro_core.sv:702`) |
+| 1 (default; in fact any non-zero value on both cores) | `g_fifo_store` | `mc_store_bank_fifo` (the core `mc_bank_fifo_store` inside it) | Yes: every granite build unless overridden (`granite_core.sv:65`, `:614-713`). Needs `SCHED_CORE == BANK_PICK` (`g_bad_core`, `:612-614`) | Yes: every gabbro build (`gabbro_core.sv:92`, `:705-805`). Same check (`:703-706`). The Micro Architect ruled on 2026-12-20 that gabbro stays on the per-bank FIFO store (`perf-efficient-ip/gabbro-ddr3-lpddr3/config/product_config.md`, plane-selection table) |
+| 0 (archived 2026-12-27) | `g_no_store` | none; was `mc_xddr2_entry_store` + two `mc_bank_head_records` | Elaboration error (`granite_core.sv:714-719`) | Elaboration error (`gabbro_core.sv:806-811`) |
+| 2, 3 (archived 2026-12-27) | none | were `mc_dir_fifo_store` and `mc_tagq_fifo_store` | Build backend 1 (`granite_core.sv:614`) | Build backend 1 (`gabbro_core.sv:705`) |
 
 : Table SB.12: Store backends each core can build
 
-`granite_top_geared` passes `STORE_BACKEND` through with default 1 (`granite_top_geared.sv:75`, `:554`), and the Nexys A7 rig overrides it only when `GRANITE_STORE_BACKEND` is defined (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:546-547`). `gabbro_top_geared` passes it through with default 1 (`gabbro_top_geared.sv:67`, `:673`), and the Genesys2 rig does not override it (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:668-687`).
+`granite_top_geared` passes `STORE_BACKEND` through with default 1 (`granite_top_geared.sv:77`, `:556`), and the Nexys A7 rig overrides it only when `GRANITE_STORE_BACKEND` is defined (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv:546-547`). `gabbro_top_geared` passes it through with default 1 (`gabbro_top_geared.sv:69`, `:676`), and the Genesys2 rig does not override it (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_macro.sv:668-687`).
 
 ### `u_fifo_store` per controller
 
 | Item | granite | gabbro |
 |---|---|---|
-| Instance of `mc_store_bank_fifo` | `granite_core.g_fifo_store.u_fifo_store`, `granite_core.sv:615-693`; the core is `...u_fifo_store.u_store` | `gabbro_core.g_fifo_store.u_fifo_store`, `gabbro_core.sv:707-785`; the core is `...u_fifo_store.u_store` |
-| `NUM_QUEUES` = 0 | `STORE_QUEUES` (`granite_core.sv:616`, `:67`) | `STORE_QUEUES` (`gabbro_core.sv:710`, `:93`) |
-| `NUM_ENTRIES` = 16 | `GRANITE_SEAM_N` (`granite_core.sv:617`, `:41`; `granite_pkg.sv:33`) | `GABBRO_SEAM_N` (`gabbro_core.sv:708`, `:72`; `gabbro_pkg.sv:59`) |
-| `BANK_FIFO_DEPTH` = 0 | `granite_core.sv:618`, `:75` | `gabbro_core.sv:709`, `:95` |
-| `HEAD2_EN` = 1 | `granite_core.sv:619`, `:76` | `gabbro_core.sv:711`, `:96` |
-| `BANK_CAP_MIXED` = 6 | `granite_core.sv:620`, `:90` | `gabbro_core.sv:712`, `:106` |
-| `HAS_AGE` = 1 | `granite_core.sv:621`, `:91` | `gabbro_core.sv:713`, `:110` |
-| Combining and snarf | Not passed to the storage-plane, which ties them off. The core parameter `STORE_MERGE_EN` (default 0, `granite_core.sv:105`) must be 0: with it, `HAS_SNARF` or `SHARED_ADDR_MAP` set, the core stops elaboration (`g_bad_axi_opt`, `granite_core.sv:484-486`) | The same: `STORE_MERGE_EN` default 0 (`gabbro_core.sv:122`), elaboration error otherwise (`gabbro_core.sv:578-580`) |
-| `COL_STRIDE` = `REC_COL_STRIDE` = `(BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH`: the columns one DRAM burst covers | `granite_core.sv:622`, `:467` | `gabbro_core.sv:714`, `:561` |
-| `AXI_ID_WIDTH` = 8 | `granite_core.sv:623` | `gabbro_core.sv:715` |
-| `NUM_RANKS` / `NUM_BANKS` / `COL_WIDTH` = 1 / 8 / 10 | `granite_core.sv:625-626`, `:628` | `gabbro_core.sv:717-718`, `:720` |
-| `WR_DATA_BUF_WORDS` = 16 | `GRANITE_WR_DATA_BUF_WORDS` (`granite_core.sv:631`; `granite_pkg.sv:41`) | `GABBRO_WR_DATA_BUF_WORDS` (`gabbro_core.sv:723`; `gabbro_pkg.sv:65`) |
-| `HEAD_BYPASS` = 1 | `GRANITE_STORE_HEAD_BYPASS` (`granite_core.sv:632`; `granite_pkg.sv:88`) | `GABBRO_STORE_HEAD_BYPASS` (`gabbro_core.sv:724`; `gabbro_pkg.sv:86`) |
-| `AR_DIRECT` = 1 | `GRANITE_STORE_AR_DIRECT` (`granite_core.sv:633`; `granite_pkg.sv:95`) | `GABBRO_STORE_AR_DIRECT` (`gabbro_core.sv:725`; `gabbro_pkg.sv:89`) |
-| `POP_REG` = 0 | `GRANITE_STORE_POP_REG` (`granite_core.sv:634`; `granite_pkg.sv:109`). 1 was measured at 100 MHz on the pool-age build (MC-058): same results, worse timing | `GABBRO_STORE_POP_REG` (`gabbro_core.sv:726`; `gabbro_pkg.sv:93`). 1 not measured on gabbro |
-| **Differs:** `ROW_WIDTH` | 14 at the core default (`granite_core.sv:627`, `:35`); 13 on the Nexys A7 rig (`granite_char_top.sv:29`, `:631`) | 15 (`gabbro_core.sv:719`, `:66`; `gabbro_pkg.sv:33`) |
-| **Differs:** `AXI_DATA_WIDTH` (`DW`) | 128 at the core default (64-bit beat, DFI 1:2); 64 or 128 on the rig (32-bit beat, DFI 1:2 or 1:4) (`granite_core.sv:624`, `:153-154`) | 256 (64-bit beat, DFI 1:4) (`gabbro_core.sv:716`, `:180-181`) |
-| **Differs:** `AXI_BEATS_PER_BURST` (`BURST_WORDS`) | 4 at the core default, 1 on the rig (both board geometries) (`granite_core.sv:629`, `:148`) | 1 (`gabbro_core.sv:721`, `:165`) |
-| **Differs:** `RD_RET_DEPTH` | 32 at the core and top defaults (`granite_core.sv:630`, `:42`); 64 on the rig (`granite_char_top.sv:615-619`), so the ticket is 6 bits there | 32 in every build (`gabbro_core.sv:722`, `:73`), a 5-bit ticket |
+| Instance of `mc_store_bank_fifo` | `granite_core.g_fifo_store.u_fifo_store`, `granite_core.sv:618-696`; the core is `...u_fifo_store.u_store` | `gabbro_core.g_fifo_store.u_fifo_store`, `gabbro_core.sv:710-788`; the core is `...u_fifo_store.u_store` |
+| `NUM_QUEUES` = 0 | `STORE_QUEUES` (`granite_core.sv:619`, `:69`) | `STORE_QUEUES` (`gabbro_core.sv:713`, `:95`) |
+| `NUM_ENTRIES` = 16 | `CFG_NUM_ENTRIES`, the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:620`, `:43`; `granite_pkg.sv:33`) | `CFG_NUM_ENTRIES`, equal to `GABBRO_SEAM_N` (`gabbro_core.sv:711`, `:74`; `gabbro_pkg.sv:59`) |
+| `BANK_FIFO_DEPTH` = 0 | `granite_core.sv:621`, `:77` | `gabbro_core.sv:712`, `:97` |
+| `HEAD2_EN` = 1 | `granite_core.sv:622`, `:78` | `gabbro_core.sv:714`, `:98` |
+| `BANK_CAP_MIXED` = 6 | `granite_core.sv:623`, `:92` | `gabbro_core.sv:715`, `:108` |
+| `HAS_AGE` = 1 | `granite_core.sv:624`, `:93` | `gabbro_core.sv:716`, `:112` |
+| Combining and snarf | Not passed to the storage-plane, which ties them off. The core parameter `STORE_MERGE_EN` (default 0, `granite_core.sv:106`) must be 0: with it, `HAS_SNARF` or `SHARED_ADDR_MAP` set, the core stops elaboration (`g_bad_axi_opt`, `granite_core.sv:487-489`) | The same: `STORE_MERGE_EN` default 0 (`gabbro_core.sv:123`), elaboration error otherwise (`gabbro_core.sv:581-583`) |
+| `COL_STRIDE` = `REC_COL_STRIDE` = `(BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH`: the columns one DRAM burst covers | `granite_core.sv:625`, `:470` | `gabbro_core.sv:717`, `:564` |
+| `AXI_ID_WIDTH` = 8 | `granite_core.sv:626` | `gabbro_core.sv:718` |
+| `NUM_RANKS` / `NUM_BANKS` / `COL_WIDTH` = 1 / 8 / 10 | `granite_core.sv:628-629`, `:631` | `gabbro_core.sv:720-721`, `:723` |
+| `WR_DATA_BUF_WORDS` = 16 | `GRANITE_WR_DATA_BUF_WORDS` (`granite_core.sv:634`; `granite_pkg.sv:41`) | `GABBRO_WR_DATA_BUF_WORDS` (`gabbro_core.sv:726`; `gabbro_pkg.sv:65`) |
+| `HEAD_BYPASS` = 1 | `GRANITE_STORE_HEAD_BYPASS` (`granite_core.sv:635`; `granite_pkg.sv:88`) | `GABBRO_STORE_HEAD_BYPASS` (`gabbro_core.sv:727`; `gabbro_pkg.sv:86`) |
+| `AR_DIRECT` = 1 | `GRANITE_STORE_AR_DIRECT` (`granite_core.sv:636`; `granite_pkg.sv:95`) | `GABBRO_STORE_AR_DIRECT` (`gabbro_core.sv:728`; `gabbro_pkg.sv:89`) |
+| `POP_REG` = 0 | `GRANITE_STORE_POP_REG` (`granite_core.sv:637`; `granite_pkg.sv:109`). 1 was measured at 100 MHz on the pool-age build (MC-058): same results, worse timing | `GABBRO_STORE_POP_REG` (`gabbro_core.sv:729`; `gabbro_pkg.sv:93`). 1 not measured on gabbro |
+| **Differs:** `ROW_WIDTH` | 14 at the core default (`granite_core.sv:630`, `:37`); 13 on the Nexys A7 rig (`granite_char_top.sv:29`, `:631`) | 15 (`gabbro_core.sv:722`, `:68`; `gabbro_pkg.sv:33`) |
+| **Differs:** `AXI_DATA_WIDTH` (`DW`) | 128 at the core default (64-bit beat, DFI 1:2); 64 or 128 on the rig (32-bit beat, DFI 1:2 or 1:4) (`granite_core.sv:627`, `:154-155`) | 256 (64-bit beat, DFI 1:4) (`gabbro_core.sv:719`, `:181-182`) |
+| **Differs:** `AXI_BEATS_PER_BURST` (`BURST_WORDS`) | 4 at the core default, 1 on the rig (both board geometries) (`granite_core.sv:632`, `:149`) | 1 (`gabbro_core.sv:724`, `:166`) |
+| **Differs:** `RD_RET_DEPTH` | 32 at the core and top defaults (`granite_core.sv:633`, `:44`); 64 on the rig (`granite_char_top.sv:615-619`), so the ticket is 6 bits there | 32 in every build (`gabbro_core.sv:725`, `:75`), a 5-bit ticket |
 | Write-beat RAM `r_mem` | 64 words of 128 bits at the core default; 16 words of 64 or 128 bits on the rig | 16 words of 256 bits; strobes 16 words of 32 bits |
-| Pass-through at the top | `granite_top_geared` carries `BANK_FIFO_DEPTH`, `HEAD2_EN`, `BANK_CAP_MIXED`, `HAS_AGE`, `STORE_MERGE_EN` with the same defaults (`granite_top_geared.sv:55-56`, `:60`, `:79-80`); the rig overrides each only under its own define (`granite_char_top.sv:552-582`) | `gabbro_top_geared` carries the same five (`gabbro_top_geared.sv:72-73`, `:81-82`, `:86`, `:675-676`, `:683-684`, `:688`); the Genesys2 rig overrides none |
-| Age threshold input | `granite_core.sv:664`; `granite_top_geared.sv:587` | `gabbro_core.sv:756`; `gabbro_top_geared.sv:726` |
-| Row image (rank 0 of the bank timers) | `granite_core.sv:676-677` | `gabbro_core.sv:768-769` |
-| Write-data stream to the DFI plane | `granite_core.sv:686-690`, `:1084-1086` | `gabbro_core.sv:778-782`, `:1287-1289` |
-| `busy_o` left open; `age_evt_o`; the core's merge counters driven to 0 | `granite_core.sv:691`, `:692`, `:694-695` | `gabbro_core.sv:783`, `:784`, `:786-787` |
-| Event registers kept when | `GRANITE_PERF_CNT` = 1 (default 0, `granite_core.sv:110`, `:1141`) | `GABBRO_PERF_CNT` = 1 (default 0, `gabbro_core.sv:127`, `:1413`) |
-| Other readers of the head records | The scheduler only | Also the refresh controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`gabbro_core.sv:926-931`; the refresh control chapter), and the restart quiesce counters `r_wr_infl` / `r_rd_infl`, fed by the commit and issue handshakes (`gabbro_core.sv:837-840`; the scheduler chapter) |
-| Where the settings come from | Measured on granite (granite TASK-003, MC-058) | Carried from granite and not re-measured on DDR3 (`gabbro_pkg.sv:15-17`, `:55-59`); the pool age was ported on 2026-12-26 at the Micro Architect's request (`gabbro_core.sv:107-110`) |
+| Pass-through at the top | `granite_top_geared` carries `BANK_FIFO_DEPTH`, `HEAD2_EN`, `BANK_CAP_MIXED`, `HAS_AGE`, `STORE_MERGE_EN` with the same defaults (`granite_top_geared.sv:57-58`, `:62`, `:81-82`); the rig overrides each only under its own define (`granite_char_top.sv:552-582`) | `gabbro_top_geared` carries the same five (`gabbro_top_geared.sv:74-75`, `:83-84`, `:88`, `:678-679`, `:686-687`, `:691`); the Genesys2 rig overrides none |
+| Age threshold input | `granite_core.sv:667`; `granite_top_geared.sv:589` | `gabbro_core.sv:759`; `gabbro_top_geared.sv:729` |
+| Row image (rank 0 of the bank timers) | `granite_core.sv:679-680` | `gabbro_core.sv:771-772` |
+| Write-data stream to the DFI plane | `granite_core.sv:689-693`, `:1137-1139` | `gabbro_core.sv:781-785`, `:1340-1342` |
+| `busy_o` left open; `age_evt_o`; the core's merge counters driven to 0 | `granite_core.sv:694`, `:695`, `:697-698` | `gabbro_core.sv:786`, `:787`, `:789-790` |
+| Event registers kept when | `GRANITE_PERF_CNT` = 1 (default 0, `granite_core.sv:111`, `:1194`) | `GABBRO_PERF_CNT` = 1 (default 0, `gabbro_core.sv:128`, `:1466`) |
+| Other readers of the head records | The scheduler only | Also the refresh controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`gabbro_core.sv:929-934`; the refresh control chapter), and the restart quiesce counters `r_wr_infl` / `r_rd_infl`, fed by the commit and issue handshakes (`gabbro_core.sv:840-843`; the scheduler chapter) |
+| Where the settings come from | Measured on granite (granite TASK-003, MC-058) | Carried from granite and not re-measured on DDR3 (`gabbro_pkg.sv:15-17`, `:55-59`); the pool age was ported on 2026-12-26 at the Micro Architect's request (`gabbro_core.sv:109-112`) |
 
 : Table SB.13: The store instance, per controller
 
 ### Archived: `STORE_BACKEND = 0` (both cores)
 
-Backend 0 was the flat pool: `mc_xddr2_entry_store` with two `mc_bank_head_records`. The Micro Architect ruled on 2026-12-27 that it is not an approved storage plane, and it was archived the same day. The module is in `common-ip/rtl/fub/archive/mc_xddr2_entry_store.sv` and its filelist in `common-ip/rtl/filelists/archive/`. Both cores now stop elaboration with a `$error` when `STORE_BACKEND` is 0 (`granite_core.sv:711-716`; `gabbro_core.sv:803-808`), and neither core's filelist compiles the module. The only remaining user is the store and arbiter contract bench (`common-ip/dv/filelists/mc_store_arbiter_macro.f`), which compiles the archived file for its entry-store and FR-FCFS cells.
+Backend 0 was the flat pool: `mc_xddr2_entry_store` with two `mc_bank_head_records`. The Micro Architect ruled on 2026-12-27 that it is not an approved storage plane, and it was archived the same day. The module is in `common-ip/rtl/fub/archive/mc_xddr2_entry_store.sv` and its filelist in `common-ip/rtl/filelists/archive/`. Both cores now stop elaboration with a `$error` when `STORE_BACKEND` is 0 (`granite_core.sv:714-719`; `gabbro_core.sv:806-811`), and neither core's filelist compiles the module. The only remaining user is the store and arbiter contract bench (`common-ip/dv/filelists/mc_store_arbiter_macro.f`), which compiles the archived file for its entry-store and FR-FCFS cells.
 
 ### Archived: `STORE_BACKEND = 2` and `3`, and the plain return FIFO
 
-`mc_dir_fifo_store`, `mc_tagq_fifo_store` and `mc_rd_return_fifo` were archived on 2026-12-27 by the Micro Architect's ruling (`common-ip/rtl/fub/archive/`). `granite_core` no longer has a branch for either backend: any non-zero `STORE_BACKEND` builds `mc_store_bank_fifo` (`granite_core.sv:611`). The budget form they served is now this store with `NUM_QUEUES` above 0 (section "Queue count: `NUM_QUEUES`"). `mc_rd_return_ring` stops elaboration when `RET_FIFO` is 1 (`mc_rd_return_ring.sv:462-465`), so every build returns reads through the ring.
+`mc_dir_fifo_store`, `mc_tagq_fifo_store` and `mc_rd_return_fifo` were archived on 2026-12-27 by the Micro Architect's ruling (`common-ip/rtl/fub/archive/`). `granite_core` no longer has a branch for either backend: any non-zero `STORE_BACKEND` builds `mc_store_bank_fifo` (`granite_core.sv:614`). The budget form they served is now this store with `NUM_QUEUES` above 0 (section "Queue count: `NUM_QUEUES`"). `mc_rd_return_ring` stops elaboration when `RET_FIFO` is 1 (`mc_rd_return_ring.sv:462-465`), so every build returns reads through the ring.
 
 ## Measured on granite
 
@@ -795,14 +795,14 @@ On the bank-interleave map consecutive reads of an id land in different banks, a
 3. **`mc_age_evt_t.heads0` range comment.** `common-ip/rtl/includes/mc_common_pkg.sv:413` gives the range as "0 .. 32"; the store sums one flag per write queue and one per read queue (`:1614-1616`), so with 8 banks the range is 0..16.
 4. **`gaxi_age_fifo_sync` header disagrees with itself on `youngest`.** `rtl/amba/gaxi/gaxi_age_fifo_sync.sv:30-35` reads as the largest age among the valid entries; the feature list and the code make it the age of the last entry pushed (`:67-71`, `:356-363` of that file). No effect in either controller, where the output is unconnected.
 5. **`mc_head_rec_t` comment says the record has no hit flag.** `common-ip/rtl/includes/mc_common_pkg.sv:131-134` lists "any hit/miss flag" among what is deliberately not in the record; the struct carries `hit` (`:158-166`) and the pick reads it.
-6. **The `age_thresh` description in gabbro's RDL quotes granite's measurements without saying so** (gabbro). `perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:513` gives "against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x" and the 1 / 16 / 64 comparisons; they were taken on granite. The same text (in both RDL files) says an entry is pushed at "the largest live age across ALL bank queues", which is the rule the single `r_young` register approximates, not what the RTL computes when the youngest entry has retired (`:1306-1316`), and "unless a retirement lands at the same edge", which with the registered strobe is the retirement of the previous cycle (`:1301-1305`).
+6. **The `age_thresh` description quotes granite's measurements without saying so** (gabbro). Since memory-controllers MC-063 the description is one text for every controller, `common-ip/regs/mc_sched_csr.rdl:123`; it says "Reset 4 on the perf-efficient class" and gives "against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x" and the 1 / 16 / 64 comparisons; they were taken on granite. The same text says an entry is pushed at "the largest live age across ALL bank queues", which is the rule the single `r_young` register approximates, not what the RTL computes when the youngest entry has retired (`:1306-1316`), and "unless a retirement lands at the same edge", which with the registered strobe is the retirement of the previous cycle (`:1301-1305`).
 7. **`r_young` under a push and a retirement on most edges.** `r_young` is loaded on any push and stepped down only on a retirement with no push in the same cycle (`:1312-1316`: the push branch wins); on a retirement edge the pushed age is `r_young` itself (`:1308`), so the register then holds. It can only rise to the 31 clamp (`:1309`) if pushes outnumber the retirements they coincide with. granite's option (a) measurement shows what the clamp costs when it is reached; how far `r_young` drifts above the youngest live age in the built form has no measurement on either controller.
 8. **Head2 aged flag depends on the head's wait counter.** `:1686` and `:1720` AND the first peek's age-0 flag with the queue's one counter, which counts the head's cycles at age 0. After a pop the counter clears (`:1528`, `:1530`), so the new head, which may already have been at age 0 as head2, waits `age_thresh` - 1 cycles again before it is aged. Whether that restart is intended is not stated in the RTL.
 9. **The bypassed read head carries no age flag for one cycle.** With `HEAD_BYPASS` the record of a read entering an empty queue is rebuilt from `'0` (`:1723-1730`), so `age_exceed` is 0 in that cycle even when the entry was pushed at age 0 into an empty pool. With `age_thresh` at 4 the head could not be aged that early anyway; at `age_thresh` 1 it could. Not stated in the RTL whether this is intended.
 10. **`WR_DATA_BUF_WORDS` and the `*_ENTRY_STORE_DEPTH` constants.** `WR_DATA_BUF_WORDS` = 16 is passed by both cores and unused (`:163`), although `gabbro_pkg.sv:62-65` describes it as write-data staging to "re-derive at gabbro board bring-up". `GABBRO_ENTRY_STORE_DEPTH` = 8 (`gabbro_pkg.sv:60`) is read by nothing in gabbro_core or `gabbro_top_geared`; `GRANITE_ENTRY_STORE_DEPTH` = 8 (`granite_pkg.sv:34`) has no reader under granite's `rtl/` either.
 11. **Store depth is carried on gabbro, not derived** (gabbro). `GABBRO_SEAM_N` = 16 is granite's value, measured on DDR2 (`gabbro_pkg.sv:55-59`). The gabbro board pass shows queues deeper than 8 in about half the cells; no decision on the depth has been recorded.
 12. **Ticket width differs between the two board builds.** granite's rig builds `RD_RET_DEPTH` 64 and gabbro's 32, so the read slot's ticket is 6 bits on granite's board and 5 on gabbro's. This is a width only; it is recorded because the two board builds are otherwise identical in this store.
-13. **granite_core comment on backend 1.** `granite_core.sv:611` selects the FIFO store for any non-zero `STORE_BACKEND`, while the `$error` text at `:613` speaks only of the value 1 (the parameter comment at `:52-63` says 2 and 3 build backend 1); `gabbro_core.sv:702` does the same for any non-zero value.
+13. **granite_core comment on backend 1.** `granite_core.sv:614` selects the FIFO store for any non-zero `STORE_BACKEND`, while the `$error` text at `:613` speaks only of the value 1 (the parameter comment at `:52-63` says 2 and 3 build backend 1); `gabbro_core.sv:705` does the same for any non-zero value.
 14. **Comments that still name the blocks in front of the core before 2026-12-27.** The core's header describes the admission hold in terms of the intake's meta FIFOs (`:97-109`) and the B queue comment speaks of "chopped" host bursts (`:1787-1792`). Neither changes behaviour.
 15. **The write record's `skip`, `keep` and `first` are not read by this storage-plane** (`mc_store_bank_fifo.sv:349`). The axi4-plane pads every write burst to a whole burst before it arrives, so the storage-plane needs no write window. Recorded so the unused fields are not taken for a missing connection.
 16. **`aw_push_qos_i` / `ar_push_qos_i`.** The expanders carry the record's QoS to the core (`mc_store_bank_fifo.sv:274`, `:303`). The core does not read either (they are in its unused list, `:1807-1808`), and the head record carries no QoS field (Table SB.7): QoS does not order anything in this storage-plane.

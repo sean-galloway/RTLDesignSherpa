@@ -33,12 +33,12 @@ digraph granite_build_chain {
     mac  [label="granite_char_macro - u_dut\nCOL_WIDTH 10, NUM_BANKS 8, NUM_RANKS 1;\nAPB to cpuif shim (apb4_to_peakrdl);\ndfi_clk and dfi_rstn tied to the controller clock and reset", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     ger  [label="granite_top_geared - u_ctrl\ngranite_csr register block, width converters,\ntop-level glue; a parameter the macro does not pass\ntakes this module's default", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     cor  [label="granite_core - u_core\nthe planes and the store selected by STORE_BACKEND;\nlatency constants are read here from granite_pkg,\nscheduler settings from granite_sched_cfg.svh", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
-    pkg  [label="granite_pkg (Table 16.2):\nDIR_BATCH_MAX default\n \ngranite_sched_cfg.svh (Table 16.10):\nNUM_ENTRIES, DUAL_ISSUE, BANK_TW\nand BANK_EVT_REG defaults", shape=note, group=R];
+    pkg  [label="granite_pkg (Table 16.2):\nDIR_BATCH_MAX default\n \ngranite_sched_cfg.svh (Table 16.10):\nNUM_ENTRIES, DUAL_ISSUE, BANK_TW,\nBANK_EVT_REG, HAS_PAGE_POLICY\nand PP_TIMEOUT_CLOSE defaults", shape=note, group=R];
 
     bar  [label="Nexys A7 pins: CLK100MHZ in, UART, DDR2 device (through the a7ddrphy PHY in the macro)",
           shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10.5, height=0.5, fontsize=12, group=C];
 
-    pkg2 [label="granite_pkg: latency knobs\n \ngranite_sched_cfg.svh:\nthe 29 CFG_* scheduler settings\n(the same two files)", shape=note, group=R];
+    pkg2 [label="granite_pkg: latency knobs\n \ngranite_sched_cfg.svh:\nthe 57 CFG_* scheduler settings\n(the same two files)", shape=note, group=R];
     { rank=same; ger; pkg; }
     { rank=same; cor; pkg2; }
     pkg -> pkg2 [style=invis];
@@ -51,6 +51,6 @@ digraph granite_build_chain {
     ger -> cor [penwidth=1.8, xlabel="core   \nparameters   "];
     cor -> bar [penwidth=1.8, xlabel="DFI to the PHY,   \nthen the pins   "];
 
-    ger -> pkg [dir=back, style=dashed, color="#777777", constraint=false, xlabel="five parameter\ndefaults\n \n "];
+    ger -> pkg [dir=back, style=dashed, color="#777777", constraint=false, xlabel="seven parameter\ndefaults\n \n "];
     cor -> pkg2 [dir=back, style=dashed, color="#777777", constraint=false, xlabel="constants read\nin the core\n \n "];
 }

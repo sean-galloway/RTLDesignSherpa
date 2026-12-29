@@ -1,5 +1,5 @@
 // granite scheduler plane: u_core.u_sched_plane (mc_scheduler_plane) as granite_core builds it.
-// Parameters assumed (granite_core.sv:761-806 in the tree of 2026-12-28): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 0,
+// Parameters assumed (granite_core.sv:762-844 in the tree of 2026-12-28 with MC-063): SCHED_CORE BANK_PICK, DUAL_ISSUE 1, HAS_ZQ 0,
 // HAS_INIT_SEQUENCER 0, HAS_MODE_REGISTER 0, HAS_REFRESH_CTRL 1 (default; REF_HAS_* all 0),
 // HAS_PAGE_POLICY 1, RESTART_QUIESCE 0 (CFG_RESTART_QUIESCE), BANK_AP_SIBLING_HOLD 1, HAS_STREAK_CAP 0,
 // HAS_CMD_HISTORY 0, NUM_BANKS 8, ROW_WIDTH 13 (board; core default 14), NUM_ENTRIES 16, CMD_FIFO_DEPTH 16.

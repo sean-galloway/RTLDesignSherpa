@@ -192,12 +192,12 @@ if {$_sys100} {
 } else {
     set _freq_note "66.67 MHz (PUMICE_SYS_75=0 -- NOT the board design point)"
 }
-# The pick core is BANK_PICK on the head-record CAM store (lagged records;
-# ddr2_char_top.sv binds SCHED_CORE 1). PUMICE_CAM_LOOKUP=<mask> overrides the
-# lookup mask (0 = the store without lookups); PUMICE_HEAD_REC_EXACT=1 builds
-# the exact records (the fire -> pop -> record cone; misses 75 MHz).
-set _freq_note "$_freq_note, SCHED_CORE=1 (BANK_PICK on the head-record CAM store, lagged)"
-foreach knob {PUMICE_CAM_LOOKUP PUMICE_HEAD_REC_EXACT} {
+# The pick core is BANK_PICK on the head-record CAM store (exact records,
+# always, since MC-043; ddr2_char_top.sv binds SCHED_CORE 1).
+# PUMICE_CAM_LOOKUP=<mask> overrides the lookup mask (0 = the store without
+# lookups).
+set _freq_note "$_freq_note, SCHED_CORE=1 (BANK_PICK on the head-record CAM store)"
+foreach knob {PUMICE_CAM_LOOKUP} {
     if {[info exists ::env($knob)] && $::env($knob) ne ""} {
         lappend current_defines "$knob=$::env($knob)"
         set _freq_note "$_freq_note, $knob=$::env($knob)"

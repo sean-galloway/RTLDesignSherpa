@@ -30,7 +30,7 @@ digraph andesite_top {
     { rank=same; init; store; maint; }
     init -> store -> maint [style=invis, weight=10];
 
-    sched [label="Scheduler plane\nandesite_scheduler_plane - u_sched_plane (REC_STORE 1)\nmc_scheduler_plane - u_core: BANK_PICK,\nrecord lock, streak cap, timers,\npage policy, command release;\nbank-group adapter around it", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=8.5, height=1.5, group=C];
+    sched [label="Scheduler plane\nandesite_scheduler_plane - u_sched_plane\nmc_scheduler_plane - u_core: BANK_PICK,\nrecord lock, streak cap, timers,\npage policy, command release,\nbank-group stand-in", shape=polygon, sides=4, distortion=0.10, fillcolor="#FFF2CC", width=8.5, height=1.5, group=C];
 
     train [label="Training plane\nandesite_training_plane - u_train_plane\nwrite leveling, read leveling,\nCA / WDQ training; pin synchronizers", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
     dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane - u_dfi_plane\nasync FIFOs (aclk to dfi_clk and back),\ncommand path and formatter,\nwrite serializer, read aligner", peripheries=2, fillcolor="#D6E4F0", group=C];
@@ -43,11 +43,11 @@ digraph andesite_top {
     axi  -> store [dir=both, penwidth=1.8, xlabel="records, padded W beats down   \nB release, return entries up   "];
     init -> sched [xlabel="INIT: MRS x7, ZQCL   \n(owns the bus until init_done)   "];
     store -> sched [dir=both, penwidth=1.8, xlabel="      WR, RD head records down\n      commit, issue up\n "];
-    maint -> sched [xlabel="   REF, ZQCS requests\n   (grants back)"];
+    maint -> sched [taillabel="REF, ZQCS requests\n(grants back)", labeldistance=9, labelangle=40];
     sched -> dfi [penwidth=1.8, xlabel="      DDR command\n      {op, rank, bank, bg,\n      row, col, ap}"];
     train -> sched [constraint=false, style=dashed, color="#777777", xlabel="MRS / MPC\n(training)"];
-    store -> dfi [xlabel="write data      \n(at commit)      \n \n \n \n "];
+    store -> dfi [headlabel="write data\n(at commit)", labeldistance=7, labelangle=28];
     dfi -> bar [dir=both, penwidth=1.8, xlabel="command, write data down   \nread data up   "];
     train -> bar [dir=both, xlabel="   leveling pins\n   (3-flop synchronizers)"];
-    dfi -> axi [color="#1A7A1A", constraint=false, xlabel="   read beats\n   (issue order)"];
+    dfi -> axi [color="#1A7A1A", constraint=false, taillabel="read beats\n(issue order)", labeldistance=7, labelangle=-28];
 }

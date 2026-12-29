@@ -310,6 +310,12 @@ async def _dump_probes(dut, phase):
 
 
 def _idle(dut):
+    # SCHED_POLICY.fast_rd_release / fast_rearm_span (MC-063): granite_core
+    # ports since the fields exist, at their resets (granite_sched_cfg.svh
+    # CFG_FAST_RD_RELEASE / CFG_FAST_REARM_SPAN), which the core tied before.
+    # With granite_core as the toplevel a port default is not applied.
+    dut.fast_rd_en_i.value = 1
+    dut.fast_rearm_span_i.value = 1
     dut.memtype_i.value = 0
     dut.page_policy_i.value = 0          # OPEN
     dut.bank_lsb_i.value  = 10   # ROW_MAJOR

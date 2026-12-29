@@ -97,3 +97,7 @@ Chapters marked "shared" live under `../shared_mas/` and are included by every b
 ### Chapter 11: Open Questions
 
 - [Open questions and known gaps](ch11_open_questions/01_open_questions.md)
+
+### Chapter 12: The Scheduler Register Block (shared)
+
+- [The scheduler register block: one definition for every controller with a register map](../shared_mas/ch_sched_registers/01_sched_registers.md)

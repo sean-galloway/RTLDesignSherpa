@@ -40,7 +40,7 @@ digraph pumice_build_assembly {
     mac   [label="Engines and controller socket\nddr2_char_macro - u_dut\n4 write and 4 read engines, APB to CSR shim,\nDFI clock tied to the controller clock", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     gear  [label="Width wrapper\npumice_top_geared - u_ctrl\nhost 64 = core 64: converters bypassed", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     ptop  [label="CSR block and glue\npumice_top - u_ctrl.u_core\npumice_csr field flops; fields wired to core ports", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
-    core  [label="Controller core\npumice_core - u_ctrl.u_core.u_core\nelaboration guards reject the retired paths;\nBANK_PICK knobs forced by localparam", shape=box, peripheries=2, fillcolor="#D6E4F0", width=7.5, group=C];
+    core  [label="Controller core\npumice_core - u_ctrl.u_core.u_core\nelaboration guards reject the retired paths;\nscheduler settings from pumice_sched_cfg.svh", shape=box, peripheries=2, fillcolor="#D6E4F0", width=7.5, group=C];
 
     // ---- planes ----
     rec   [label="axi4-plane + storage-plane\nmc_axi4_plane + mc_store_cam\n16 records per direction", shape=box, peripheries=2, fillcolor="#D6E4F0"];

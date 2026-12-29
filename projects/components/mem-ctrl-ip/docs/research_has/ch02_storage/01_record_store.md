@@ -40,7 +40,7 @@ ruling of the same day that the other IP would be taken one at a time.
 Chapters 9 and 10 say what the move means for each. This chapter
 describes the class idea with pumice's citations; scoria and andesite
 instantiate the same two modules
-(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:706`, `:793`;
+(`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`;
 `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`, `:594`).
 
 Two names are used with care below. The **record** is the unit the
@@ -137,14 +137,14 @@ page that is at most three records per AR or AW on the row-major map
 
 The address map is one runtime setting, `ADDR_MAP.bank_lsb`: the number of
 low column bits kept below the bank field
-(`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:436-473`). With
+(`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:422-459`). With
 `bank_lsb` equal to the column width the map is row-major and a chunk is a
 page. With a smaller `bank_lsb` the bank field moves down into the column
 and a chunk shrinks; at the minimum every record is one burst, and the
 store is back to holding 16 bursts
 (`common-ip/docs/mc_record_store.md` section 7). The class idea pays on a
 row-major map. Every build of record ships `bank_lsb` 10, row-major
-(`pumice_csr.rdl:460-462`).
+(`pumice_csr.rdl:446-448`).
 
 ## The record store
 
@@ -171,7 +171,7 @@ The store is `mc_store_cam`, one of the two storage-planes the family
 builds (`common-ip/rtl/macro/mc_store_cam.sv:8-13`). The intakes above it
 are in the axi4-plane, `mc_axi4_plane`, which pumice builds with the
 issue-order return FIFO (`RD_RETURN_RING` 0) and without the narrow pack
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:854-871`, `:941-962`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:773-790`, `:860-881`).
 Until 2026-12-27 the two halves were one module, `mc_axi4_rec_plane`; it is
 archived, and the store half was cut out of it unchanged
 (`mc_store_cam.sv:11-13`).
@@ -191,7 +191,7 @@ each bank, the oldest schedulable record (the head) and the one behind it
 An earlier pumice build did split each direction's CAM into one CAM per
 bank (`BANK_CAM_DEPTH`). The record store does not build that form, and
 pumice refuses the parameter
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:609-611`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:533-535`).
 
 ### Age
 
@@ -304,7 +304,7 @@ Three rules bound it (`common-ip/rtl/fub/mc_agg_cam.sv:7-52`):
 
 The settings are runtime fields of the `AGG` register (enable, age,
 backlog threshold, idle evict;
-`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1378-1390`). The
+`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:1258-1270`). The
 depth is a build parameter with a stated range of 2 to 8 entries per
 direction, 0 meaning not built
 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:72-76`).
@@ -319,13 +319,13 @@ memory-controllers MC-044; Chapter 13 lists its state.
 Four features of the per-burst path were not carried into the record
 store or the single axi4-plane (`mc_axi4_plane.sv:50`), and pumice refuses
 to elaborate with any of them on
-(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:605-624`), as does
-scoria (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:487-506`).
+(`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:529-548`), as does
+scoria (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:499-518`).
 scoria built narrow transfers, combining and snarf before 2026-12-27 and
 lost them with the move (Chapter 9). The
 pumice board build offers none of them: its top binds the pick core to
 BANK_PICK and passes nothing for these parameters
-(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/rtl/ddr2_char_top.sv:362-377`),
+(`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/rtl/ddr2_char_top.sv:362-374`),
 and its project script stops with an error that names the option when one
 is asked for
 (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/fpga/tcl/create_project.tcl:206-220`):
@@ -345,5 +345,5 @@ The address mapper can fold row bits and a seed into the bank number, so
 that a workload that walks one bank is spread over all of them
 (`common-ip/rtl/fub/mc_addr_mapper.sv:160-166`). It is a runtime setting,
 `ADDR_MAP.hash_en` with `ADDR_MAP.hash_seed`, and it resets off
-(`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:478-487`). The
+(`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl:464-473`). The
 axi4-plane carries it to both intakes (`mc_axi4_plane.sv:98-100`, `:444-446`).

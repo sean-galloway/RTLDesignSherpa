@@ -53,8 +53,8 @@ Figure 3.1 reads top to bottom.
 3. **The scheduler plane**, `andesite_scheduler_plane`, picks one DDR
    command per cycle. Inside it the common scheduler core does the pick and
    the timing; andesite's own init sequencer, mode register, refresh
-   control and ZQ control feed it requests. A small adapter around the core
-   handles the DDR4 bank group.
+   control and ZQ control feed it requests. A stand-in inside the common
+   core handles the DDR4 bank group.
 4. **The DFI 4.0 plane**, `mc_dfi_4p0_plane`, carries the command, the
    write data and the read data across the clock boundary to `dfi_clk` and
    formats the DDR4 pins.
@@ -70,7 +70,7 @@ drives the DFI leveling pins through synchronizers.
 | Reset synchronizers | `reset_sync` `u_reset_sync`, `u_reset_sync_dfi` (`andesite_core.sv:336-359`) | `rtl/common` | The Core |
 | axi4-plane | `mc_axi4_plane` `u_axi_plane` (`:468-586`) | common-ip | `mc_axi4_plane` as andesite builds it; the shared chapter |
 | Storage-plane | `mc_store_cam` `u_store` (`:594-698`) | common-ip | `mc_store_cam` as andesite builds it; the shared chapter |
-| Scheduler plane | `andesite_scheduler_plane` `u_sched_plane` (`:710-903`) | andesite | The scheduler plane |
+| Scheduler plane | `andesite_scheduler_plane` `u_sched_plane` (`:710-902`) | andesite | The scheduler plane |
 | - init sequencer | `andesite_init_sequencer` `u_init` | andesite | The scheduler plane |
 | - mode register | `andesite_mode_register` `u_mode_reg` | andesite | The scheduler plane |
 | - refresh control | `andesite_refresh_ctrl` `u_refresh` | andesite | The scheduler plane |
@@ -78,12 +78,12 @@ drives the DFI leveling pins through synchronizers.
 | - page-policy counters | `andesite_page_policy` `u_page_policy` | andesite | The scheduler plane |
 | - common scheduler core | `mc_scheduler_plane` `u_core` | common-ip | The scheduler plane |
 | - command-history checker | `andesite_cmd_history_checker` (only when `CMD_HISTORY_EN != 0`) | andesite | The scheduler plane |
-| Training plane | `andesite_training_plane` `u_train_plane` (`:908-980`) | andesite | The training plane |
+| Training plane | `andesite_training_plane` `u_train_plane` (`:907-979`) | andesite | The training plane |
 | - write leveling | `andesite_wrlvl_ifc` `u_wrlvl` | andesite | The training plane |
 | - read leveling | `andesite_rdlvl_ifc` `u_rdlvl` | andesite | The training plane |
 | - CA / write-DQ training | `andesite_ca_train_ifc` `u_ca_train` | andesite | The training plane |
 | - training shell | `mc_training_shell` `u_shell` | common-ip | The training plane |
-| DFI 4.0 plane | `mc_dfi_4p0_plane` `u_dfi_plane` (`:993-1061`) | common-ip | The DFI 4.0 plane |
+| DFI 4.0 plane | `mc_dfi_4p0_plane` `u_dfi_plane` (`:992-1060`) | common-ip | The DFI 4.0 plane |
 | - command formatter | `andesite_dfi_cmd_formatter` `u_formatter`, inside `mc_dfi_4p0_cmd_path` | andesite | The DFI 4.0 plane |
 
 : Table 3.1: Blocks built by `andesite_core`

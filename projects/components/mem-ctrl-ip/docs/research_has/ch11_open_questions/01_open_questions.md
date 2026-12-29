@@ -36,8 +36,8 @@ proposal.
 | Should the streak cap's reset value be set from a board measurement? | Built; resets on at 32 on pumice and, since 2026-12-28, on scoria (scoria's was 16); andesite drives the same 32 from its settings file | memory-controllers MC-037 (open) |
 | Why is the read latency of four scoria multi-generator cells high? | Open, for latency only. In bandwidth the question is settled: on the aligned build of 2026-12-28 no cell is below the old stack of 2026-12-06 (105 of 189 cells up by 2 percent or more, 0 down; mean total 2,557.0 to 3,569.9 MB/s). The four `col_major_bl8` cells of `multigen` and `concurrent` under `defaults` and `open_page` are at 1,741.2 and 1,680.4 MB/s against 1,614.8 to 1,731.4 and 1,554.6 to 1,662.9 on the old stack, and read at 475.3 and 589.0 cycles mean latency against 126.7 to 180.3. Not root-caused | Chapter 9, "After the settings were aligned"; `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_aligned_old_vs_new_2026-12-28.csv` |
 | DDR4 bank groups on BANK_PICK | Needs a ruling. andesite spaces every command pair at the same-group value (legal, slower than DDR4 allows; cost not measured), and the record intakes drop the bank-group address bits, so addresses that differ only there alias | memory-controllers ISSUE-030 (open); Chapter 10 |
-| The three mixed cells that read priority lowers on scoria | The reset value is settled: `bank_rd_prio` resets to 1 since 2026-12-28, as on pumice, by the class rule of one settings file per member. What stays open is its cost on three `windows` mixed cells against the build of that morning, which reset it to 0: `open_page/mixed_bl8` 4,305.4 to 3,624.5 MB/s, `close_page/mixed_bl8` 4,182.6 to 3,623.4, `defaults/mixed_bl8` 3,756.6 to 3,553.0. All three are above the old stack | memory-controllers MC-060, ISSUE-031; Chapter 9 |
-| scoria's `REC_FAIR_AGE` | To rule. At 2048 the streak cap acts only on a record that has waited 2048 cycles; scoria's top does not expose the parameter, and its adaptive direction switch runs on the settings file's constants with no register | memory-controllers MC-060; Chapter 9 |
+| The three mixed cells that read priority lowers on scoria | The reset value is settled: read priority (`SCHED_POLICY.dir_mode` since memory-controllers MC-063, `SCHED_KNOBS.bank_rd_prio` before) resets to 1 since 2026-12-28, as on pumice, by the class rule of one settings file per member. What stays open is its cost on three `windows` mixed cells against the build of that morning, which reset it to 0: `open_page/mixed_bl8` 4,305.4 to 3,624.5 MB/s, `close_page/mixed_bl8` 4,182.6 to 3,623.4, `defaults/mixed_bl8` 3,756.6 to 3,553.0. All three are above the old stack | memory-controllers MC-060, ISSUE-031; Chapter 9 |
+| scoria's `REC_FAIR_AGE` | To rule. At 2048 the streak cap acts only on a record that has waited 2048 cycles; scoria's top does not expose the parameter, and its adaptive direction switch ran on the settings file's constants with no register until MC-063 gave it `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE` | memory-controllers MC-060; Chapter 9 |
 | Narrow transfers on scoria | Lost on 2026-12-27: the narrow pack needs the return ring, and the record store uses the FIFO. No item restores them | memory-controllers MC-060; Chapters 7 and 9 |
 | Should the board suite gain read-write-mix and eviction cells? | The model puts pumice ahead of the product there; the board suite under-samples them | memory-controllers MC-053 |
 | Bank hashing on DDR3 and DDR4 | Open | memory-controllers MC-030 |
@@ -84,10 +84,15 @@ proposal.
   four cells and the three mixed cells above. An open bug (scoria BUG-004, 2026-12-22)
   records failing soak cells. No 80 MHz build and no formal run of this
   tree.
-- **andesite.** Simulated only: 6 top cells exercise the record
-  configuration, the macro scheduler test still runs `REC_STORE` 0, and
-  no test covers the bank-group pin or the two DDR4 spacings
-  (ISSUE-030). No board exists for DDR4.
+- **andesite.** Simulated only. The top cells and, since
+  memory-controllers MC-063, the shared store and scheduler bench at
+  macro level exercise the record configuration; the bench checks the
+  bank-group pin and the same-group spacing. The former macro scheduler
+  test went to the archive with the per-entry contract (`REC_STORE`
+  removed), and its wrapper-level cases (init order, the init error,
+  refresh closing banks, ZQCS in traffic, elastic and
+  temperature-compensated refresh) are not yet ported. No test covers
+  the two short DDR4 spacings (ISSUE-030). No board exists for DDR4.
 - **The restart quiesce on gabbro.** scoria's fix for BUG-022 is not in
   gabbro, which has the same counters; whether gabbro fails was not
   established.
@@ -104,7 +109,7 @@ proposal.
 |---|---|
 | memory-controllers ISSUE-016 | A record-pick formal task does not reach depth 20 in its time box |
 | memory-controllers ISSUE-015 | A restart property of the pick core fails at its base case, for the restart-quiesce option: pumice does not build it; scoria builds it (`scoria_core.sv:156`) with its runtime enable reset off |
-| memory-controllers BUG-022 | Restart quiesce could drop RESET# while a quiesce PRE was still in the command release line. Found by scoria's `restart_quiesce` cell on the BANK_PICK core; fixed in scoria (`scoria_core.sv:949-975`). gabbro is suspected and not confirmed |
+| memory-controllers BUG-022 | Restart quiesce could drop RESET# while a quiesce PRE was still in the command release line. Found by scoria's `restart_quiesce` cell on the BANK_PICK core; fixed in scoria (`scoria_core.sv:955-981`). gabbro is suspected and not confirmed |
 | memory-controllers MC-060, steps 2 and 3 | One common-ip test and four `formal/mc_common/` directories still compile the archived per-burst CAM store; two scoria fub tests still test the chopper and the splitter |
 | memory-controllers ISSUE-021 | `mc_bank_head_records` exceeds a formal front-end unroll limit |
 | memory-controllers ISSUE-028 | The pick core's speculation chain can starve the fresh pick |
@@ -122,12 +127,11 @@ The book follows the RTL in every case below.
 | Document or comment | Says | The RTL of the documented tree |
 |---|---|---|
 | `mc_rec_wr_cam.sv` header (and the header of the archived `mc_axi4_rec_plane.sv`) | granite is on the record store | granite returned to its FIFO store on 2026-12-18; the customers are pumice, scoria and andesite (`common-ip/rtl/macro/mc_store_cam.sv:8`) |
-| `mc_rec_rd_cam.sv` and `mc_rec_wr_cam.sv` headers (lines 15-16) | The archived per-burst CAMs are what "only scoria still builds" | No controller builds them since 2026-12-27; scoria and andesite build the record CAMs (`scoria_core.sv:793`, `andesite_core.sv:594`) |
-| `mc_row_lane.sv` header (line 9) | The per-entry core is pumice's and `mc_cmd_arb_bank` is granite's | pumice, scoria and andesite build `mc_cmd_arb_bank`; the per-entry core is retired for pumice (`pumice_core.sv:97-101`) and cannot be built by scoria (`scoria_core.sv:488-489`) |
-| memory-controllers ISSUE-015 | gabbro is the only build with the restart-quiesce option | scoria builds it by default too (`scoria_core.sv:156`; `scoria_sched_cfg.svh:35`) |
-| `pumice_core.sv` comment at the `DUAL_ISSUE` parameter | The row lane's register enable resets off | It resets on (`pumice_csr.rdl:722-725`; `pumice_top.sv` says since 2026-12-17) |
+| `mc_rec_rd_cam.sv` and `mc_rec_wr_cam.sv` headers (lines 15-16) | The archived per-burst CAMs are what "only scoria still builds" | No controller builds them since 2026-12-27; scoria and andesite build the record CAMs (`scoria_core.sv:799`, `andesite_core.sv:594`) |
+| `mc_row_lane.sv` header (line 9) | The per-entry core is pumice's and `mc_cmd_arb_bank` is granite's | pumice, scoria and andesite build `mc_cmd_arb_bank`; the per-entry core is retired for pumice (`pumice_core.sv:97-101`) and cannot be built by scoria (`scoria_core.sv:500-501`) |
+| memory-controllers ISSUE-015 | gabbro is the only build with the restart-quiesce option | scoria builds it by default too (`scoria_core.sv:156`; `scoria_sched_cfg.svh:34`) |
 | Family doctrine 3 | The register port is APB | The member tops present the PeakRDL register interface (`s_cpuif_*`) |
-| scoria HAS 0.13 and scoria `README.md` | The default pick core is the per-entry FR-FCFS core | `SCHED_CORE` must be BANK_PICK; any other value stops elaboration (`scoria_core.sv:141`, `:488-489`) |
+| scoria HAS 0.13 and scoria `README.md` | The default pick core is the per-entry FR-FCFS core | `SCHED_CORE` must be BANK_PICK; any other value stops elaboration (`scoria_core.sv:141`, `:500-501`) |
 | scoria `PRD.md` | "26 FUBs", "no bitstream; 100 MHz timing open" | scoria has no FUBs of its own; three bitstreams are tracked and 100 MHz closed on 2026-12-06 and again, on the record store, on 2026-12-27 |
 | scoria board `README.md` | "no silicon run yet", an 80 MHz build | Board results at 80 and 100 MHz are in `results/` |
 | Family `README.md` status table | scoria "not board-validated"; andesite "Planned; structure only" | scoria ran on the Genesys 2; andesite has a core and tests. The class table of the same file says "andesite (DDR4, out of scope)" (`README.md:70`) |

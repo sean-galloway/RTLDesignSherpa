@@ -129,7 +129,7 @@ the same pick core.
 Paths are relative to `projects/components/mem-ctrl-ip/`. The scoria
 component directory `research-ip/scoria-ddr3-lpddr3/` is written in full the
 first time a chapter cites a file and by file name after that.
-`scoria_core.sv:706-791` means lines 706 to 791 of that file; a bare `:720`
+`scoria_core.sv:712-797` means lines 706 to 791 of that file; a bare `:720`
 after a file citation means line 720 of the same file.
 
 ## References

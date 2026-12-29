@@ -2,7 +2,7 @@
 (memory-controllers BUG-009 follow-up, Micro Architect 2026-12-08).
 
 BANK_PICK on the head-record CAM store with the row-hit lookup lane
-(CAM_LOOKUP) and the row-hit streak cap (HAS_STREAK_CAP). One AXI id (A)
+(CAM_LOOKUP) and the row-hit streak cap (always built). One AXI id (A)
 streams reads to row R1 of bank 0; two reads of another id (B) to row R2 of
 the same bank arrive behind A's first reads. The lane prefers A's younger row
 hits over B's older conflicting head, so A streams. Once the streak reaches
@@ -10,7 +10,7 @@ fair_cap_i the cap batches B and blocks every other entry until B has issued:
 B must then be served in the middle of A's stream (within fair_cap + the
 window), not after it.
 
-On a LAGGED store (HEAD_REC_EXACT = 0) the block was applied to the head
+On a LAGGED store (the retired lagged head records) the block was applied to the head
 records but not to the lanes, so the lane kept offering A's blocked row hits
 and B waited for the whole stream. On an EXACT store the store itself leaves
 the blocked entries out (the control cell).

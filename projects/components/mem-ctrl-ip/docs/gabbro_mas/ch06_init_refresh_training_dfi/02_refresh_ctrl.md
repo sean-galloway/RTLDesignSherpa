@@ -43,13 +43,13 @@ This chapter covers `u_refresh`, the one `mc_xddr3_refresh_ctrl` that
 `gabbro_core` instantiates. It decides when a refresh is owed and asks the
 scheduler for it; the scheduler closes the banks, issues the REF command
 and grants. granite keeps its refresh control inside the scheduler plane
-(the plane's `HAS_REFRESH_CTRL` default of 1, SP:120); gabbro builds the
+(the plane's `HAS_REFRESH_CTRL` default of 1, SP:128); gabbro builds the
 DDR3 elastic refresh control outside the plane and switches the plane's
 own off.
 
 Citations are `file:line`, with paths relative to
 `projects/components/mem-ctrl-ip/`. Every line number is a line of the
-documented tree, commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added
+documented tree, commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added
 ([Document information](../ch00_front_matter/00_document_info.md)). Paths
 that start `projects/` are repository-root paths.
 
@@ -70,12 +70,12 @@ that account. It counts tREFI, keeps a backlog of refreshes owed and a
 credit of refreshes done early, and raises a request to the scheduler
 (RC:5-13, RC:31-39). It issues no command itself.
 
-The scheduler plane is built with `HAS_REFRESH_CTRL` 0 (GC:1001), so its
+The scheduler plane is built with `HAS_REFRESH_CTRL` 0 (GC:990), so its
 internal refresh control does not exist and the plane takes the request,
 the drain flag, the refresh kind and the bank from its pass-through ports
-(SP:849-853). The plane's own refresh CSR inputs are tied off or sunk in
+(SP:864-868). The plane's own refresh CSR inputs are tied off or sunk in
 that mode; only tRFC, the recovery time after a REF, is still used inside
-it (GC:1067-1077; SP:855-857).
+it (GC:1105-1115; SP:870-872).
 
 By default the block behaves as a strict refresh control: with the reset
 values of `REF_CTRL` every tREFI tick is requested at once (see "The
@@ -83,15 +83,15 @@ request"). The elastic behaviour (postpone under demand, pull-in when idle)
 and the temperature derate are runtime options.
 
 The block runs in the controller clock: `mc_clk` is `aclk`, `mc_rst_n` is
-`aresetn` (GC:938-939).
+`aresetn` (GC:939-940).
 
 ## Instance and parameters
 
-The instance is `gabbro_core.u_refresh` (GC:935-972).
+The instance is `gabbro_core.u_refresh` (GC:936-973).
 
 | Parameter | Value in gabbro | Source |
 |---|---|---|
-| `NUM_BANKS` | `NUM_BANKS` (8) | GC:936, GC:67 |
+| `NUM_BANKS` | `NUM_BANKS` (8) | GC:937, GC:67 |
 | `BA_W` | derived, `$clog2(NUM_BANKS)` = 3 | RC:65 |
 
 : Table 11.1: Parameters of `u_refresh`
@@ -105,35 +105,35 @@ limit (RC:192).
 
 | Port | Direction | Connected to | Source |
 |---|---|---|---|
-| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:938-939 |
-| `t_refi_i` | in | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI`, or the constant `T_REFI` under `FIXED_TIMINGS` | GC:940, GC:427; GT:748 |
-| `trefi_pb_i` | in | tied 0 (per-bank refresh interval, not DDR3) | GC:941 |
-| `refresh_burst_i` | in | `PHY_TIMING.refresh_burst` | GC:942; GT:751 |
-| `refpb_mode_i` | in | tied 0: all-bank refresh | GC:943 |
-| `refi_reload_i` | in | core port, from the top's `refi_reload_i` test input | GC:944; GT:152, GT:749 |
-| `enable_i` | in | `init_done_o` | GC:945 |
-| `postpone_limit_i` | in | `REF_CTRL.postpone_limit` | GC:946; GT:752 |
-| `pullin_limit_i` | in | `REF_CTRL.pullin_limit` | GC:947; GT:753 |
-| `demand_i` | in | `w_demand` (see "The demand term") | GC:948 |
-| `elastic_en_i` | in | `REF_CTRL.elastic_en` | GC:949; GT:754 |
-| `pullin_idle_streak_i` | in | `REF_CTRL.pullin_idle_streak` | GC:950; GT:755 |
-| `postpone_demand_streak_i` | in | `REF_CTRL.postpone_demand_streak` | GC:951; GT:756 |
-| `tcr_en_i` | in | `REF_CTRL.tcr_en` | GC:952; GT:757 |
-| `trefi_derate_i` | in | `REF_CTRL.trefi_derate` | GC:953; GT:758 |
-| `refresh_req_o` | out | `w_ref_req`, to the scheduler plane's `refresh_req_i` | GC:954, GC:1100 |
-| `refresh_grant_i` | in | `w_ref_grant`, from the scheduler plane's `refresh_grant_o` | GC:955, GC:1104 |
-| `grant_was_pb_i` | in | tied 0 (no per-bank refresh command on DDR3) | GC:956-960 |
-| `pending_refreshes_o` | out | `w_ref_pending`: core port `ref_pending_o` and then `REF_STATUS.ref_pending`, and the Ocelus plane's `ev_ref_pending_i` | GC:961, GC:541, GC:1533; GT:759, GT:534 |
-| `refresh_drain_active_o` | out | `w_ref_drain`, to `refresh_drain_i` | GC:962, GC:1101 |
-| `refresh_kind_o` | out | `w_ref_kind`, to `refresh_kind_i`; always 0 | GC:963, GC:1102 |
-| `refresh_bank_o` | out | `w_ref_bank`, to `refresh_bank_i`; always 0 | GC:964, GC:1103 |
-| `obs_refi_cnt_o` | out | core port, `REF_STATUS.refi_cnt` | GC:965; GT:760, GT:537 |
-| `obs_drain_remaining_o` | out | core port, `REF_STATUS.drain_remaining` | GC:966; GT:761, GT:535 |
-| `obs_bank_rotor_o` | out | open | GC:967 |
-| `obs_grants_total_o` | out | core port, `REF_STATS_REF.VAL` | GC:968; GT:762, GT:538 |
-| `obs_pullin_credit_o` | out | core port, `REF_STATUS.pullin_credit` | GC:969; GT:763, GT:536 |
-| `obs_postpone_events_o` | out | core port, `REF_STATS_POSTPONE.VAL` | GC:970; GT:764, GT:539 |
-| `obs_pullin_events_o` | out | core port, `REF_STATS_PULLIN.VAL` | GC:971; GT:765, GT:540 |
+| `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:939-940 |
+| `t_refi_i` | in | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI`, or the constant `T_REFI` under `FIXED_TIMINGS` | GC:941, GC:428; GT:749 |
+| `trefi_pb_i` | in | tied 0 (per-bank refresh interval, not DDR3) | GC:942 |
+| `refresh_burst_i` | in | `PHY_TIMING.refresh_burst` | GC:943; GT:752 |
+| `refpb_mode_i` | in | tied 0: all-bank refresh | GC:944 |
+| `refi_reload_i` | in | core port, from the top's `refi_reload_i` test input | GC:945; GT:152, GT:750 |
+| `enable_i` | in | `init_done_o` | GC:946 |
+| `postpone_limit_i` | in | `REF_CTRL.postpone_limit` | GC:947; GT:753 |
+| `pullin_limit_i` | in | `REF_CTRL.pullin_limit` | GC:948; GT:754 |
+| `demand_i` | in | `w_demand` (see "The demand term") | GC:949 |
+| `elastic_en_i` | in | `REF_CTRL.elastic_en` | GC:950; GT:755 |
+| `pullin_idle_streak_i` | in | `REF_CTRL.pullin_idle_streak` | GC:951; GT:756 |
+| `postpone_demand_streak_i` | in | `REF_CTRL.postpone_demand_streak` | GC:952; GT:757 |
+| `tcr_en_i` | in | `REF_CTRL.tcr_en` | GC:953; GT:758 |
+| `trefi_derate_i` | in | `REF_CTRL.trefi_derate` | GC:954; GT:759 |
+| `refresh_req_o` | out | `w_ref_req`, to the scheduler plane's `refresh_req_i` | GC:955, GC:1138 |
+| `refresh_grant_i` | in | `w_ref_grant`, from the scheduler plane's `refresh_grant_o` | GC:956, GC:1142 |
+| `grant_was_pb_i` | in | tied 0 (no per-bank refresh command on DDR3) | GC:957-961 |
+| `pending_refreshes_o` | out | `w_ref_pending`: core port `ref_pending_o` and then `REF_STATUS.ref_pending`, and the Ocelus plane's `ev_ref_pending_i` | GC:962, GC:542, GC:1571; GT:760, GT:534 |
+| `refresh_drain_active_o` | out | `w_ref_drain`, to `refresh_drain_i` | GC:963, GC:1139 |
+| `refresh_kind_o` | out | `w_ref_kind`, to `refresh_kind_i`; always 0 | GC:964, GC:1140 |
+| `refresh_bank_o` | out | `w_ref_bank`, to `refresh_bank_i`; always 0 | GC:965, GC:1141 |
+| `obs_refi_cnt_o` | out | core port, `REF_STATUS.refi_cnt` | GC:966; GT:761, GT:537 |
+| `obs_drain_remaining_o` | out | core port, `REF_STATUS.drain_remaining` | GC:967; GT:762, GT:535 |
+| `obs_bank_rotor_o` | out | open | GC:968 |
+| `obs_grants_total_o` | out | core port, `REF_STATS_REF.VAL` | GC:969; GT:763, GT:538 |
+| `obs_pullin_credit_o` | out | core port, `REF_STATUS.pullin_credit` | GC:970; GT:764, GT:536 |
+| `obs_postpone_events_o` | out | core port, `REF_STATS_POSTPONE.VAL` | GC:971; GT:765, GT:539 |
+| `obs_pullin_events_o` | out | core port, `REF_STATS_PULLIN.VAL` | GC:972; GT:766, GT:540 |
 
 : Table 11.2: Ports of `u_refresh`
 
@@ -206,9 +206,9 @@ backlog is asked for before it reaches 8.
 
 `demand_i` tells the block that the controller has host work waiting. In
 gabbro it is `w_demand`, computed in the core: true when any bank's write
-head or read head is valid, on either store backend (GC:923-933). On the
+head or read head is valid, on either store backend (GC:924-934). On the
 default per-bank FIFO store the N-wide valid vectors in the term are
-constant 0 (GC:792, GC:799) and the head records alone decide.
+constant 0 (GC:793, GC:800) and the head records alone decide.
 
 Two filters turn the raw demand into "idle" and "sustained demand":
 
@@ -249,7 +249,7 @@ What this gives for each setting:
 : Table 11.4: Refresh request behaviour by setting
 
 With `elastic_en` 1 and the reset values of the two streak fields (16 and
-1, RDL:566-567) the idle threshold is the same 16 cycles and the postpone
+1, RDL:545-546) the idle threshold is the same 16 cycles and the postpone
 engages after one cycle of demand. That is the `elastic_en` 0 behaviour
 except while the streak is 0, which is every cycle without demand that is
 not yet idle and the first cycle of demand after one: there the request is
@@ -260,7 +260,7 @@ RC:373-375).
 ### The request and grant handshake with the scheduler
 
 `w_ref_req` and `w_ref_drain` go to the scheduler plane and from there to
-the BANK_PICK core unchanged (GC:1100-1101; SP:850-851). In the pick core,
+the BANK_PICK core unchanged (GC:1138-1139; SP:865-866). In the pick core,
 once `init_done` is high, a refresh request or drain takes the override
 slot ahead of ZQ and maintenance (AB:1778, AB:1801). With the refresh kind
 0 (all-bank) the core first closes every open bank with PRE commands, and
@@ -270,13 +270,13 @@ the request or the drain is up (AB:812-814). Chapter 9 describes the pick
 core.
 
 `refresh_grant_o` is a one-cycle pulse in the cycle the REF fires
-(AB:2272-2273). The plane passes it out (SP:575) and the core returns it
-to `u_refresh` (GC:1104, GC:955), where it updates the account
+(AB:2272-2273). The plane passes it out (SP:590) and the core returns it
+to `u_refresh` (GC:1142, GC:956), where it updates the account
 (Table 11.3). Because `refresh_req_o` is a register, the request stays
 high for one more clock after the grant that clears the last owed refresh.
 
 The recovery after the REF (tRFC) is enforced inside the scheduler plane,
-from `TIMINGS_RFC_REFI.tRFC` (GC:1071; GT:750).
+from `TIMINGS_RFC_REFI.tRFC` (GC:1109; GT:751).
 
 ### The drain quota
 
@@ -293,7 +293,7 @@ above 0, and `refresh_req_o` high" (RC:313-318, RC:395). The gate on the
 request is deliberate: a backlog that is being postponed must not open the
 drain window (RC:313-315).
 
-The quota comes from `PHY_TIMING.refresh_burst`, reset 1 (RDL:259). See
+The quota comes from `PHY_TIMING.refresh_burst`, reset 1 (RDL:263). See
 open question 1 for what the quota changes in gabbro.
 
 ### Per-bank refresh paths, tied off
@@ -301,23 +301,23 @@ open question 1 for what the quota changes in gabbro.
 The module also carries the LPDDR per-bank refresh: a per-bank interval, a
 bank rotor that follows the device's internal counter, and a kind output
 (RC:18-28, RC:334-361). gabbro is DDR3 only and ties all of it off:
-`refpb_mode_i` 0, `trefi_pb_i` 0, `grant_was_pb_i` 0 (GC:941, GC:943,
-GC:960). With those values `refresh_kind_o` is always 0 (RC:396), the
+`refpb_mode_i` 0, `trefi_pb_i` 0, `grant_was_pb_i` 0 (GC:942, GC:944,
+GC:961). With those values `refresh_kind_o` is always 0 (RC:396), the
 rotor never advances (RC:353) so `refresh_bank_o` is always 0 (RC:397), and
-`obs_bank_rotor_o` is left open (GC:967). The scheduler plane's own
-per-bank inputs are tied 0 as well (GC:1075-1077).
+`obs_bank_rotor_o` is left open (GC:968). The scheduler plane's own
+per-bank inputs are tied 0 as well (GC:1113-1115).
 
 ## Observation
 
 | Output | What it reports | CSR | Source |
 |---|---|---|---|
-| `pending_refreshes_o` | `r_pending`, refreshes owed | `REF_STATUS.ref_pending` | RC:394; GT:534; RDL:629 |
-| `obs_drain_remaining_o` | `r_burst_remaining`, the drain quota left | `REF_STATUS.drain_remaining` | RC:399; GT:535; RDL:630 |
-| `obs_pullin_credit_o` | `r_pullin`, the credit held | `REF_STATUS.pullin_credit` | RC:402; GT:536; RDL:631 |
-| `obs_refi_cnt_o` | `r_refi_cnt`, the interval countdown | `REF_STATUS.refi_cnt` | RC:398; GT:537; RDL:633 |
-| `obs_grants_total_o` | grants counted, 16 bits, wraps | `REF_STATS_REF.VAL` | RC:339, RC:345-346, RC:401; GT:538; RDL:571-577 |
-| `obs_postpone_events_o` | ticks withheld by the sustained-demand postpone, 16 bits, saturates at `0xFFFF` | `REF_STATS_POSTPONE.VAL` | RC:278-290, RC:403; GT:539; RDL:579-585 |
-| `obs_pullin_events_o` | early grants, 16 bits, saturates at `0xFFFF` | `REF_STATS_PULLIN.VAL` | RC:292-295, RC:404; GT:540; RDL:587-593 |
+| `pending_refreshes_o` | `r_pending`, refreshes owed | `REF_STATUS.ref_pending` | RC:394; GT:534; RDL:605 |
+| `obs_drain_remaining_o` | `r_burst_remaining`, the drain quota left | `REF_STATUS.drain_remaining` | RC:399; GT:535; RDL:606 |
+| `obs_pullin_credit_o` | `r_pullin`, the credit held | `REF_STATUS.pullin_credit` | RC:402; GT:536; RDL:607 |
+| `obs_refi_cnt_o` | `r_refi_cnt`, the interval countdown | `REF_STATUS.refi_cnt` | RC:398; GT:537; RDL:609 |
+| `obs_grants_total_o` | grants counted, 16 bits, wraps | `REF_STATS_REF.VAL` | RC:339, RC:345-346, RC:401; GT:538; RDL:550-556 |
+| `obs_postpone_events_o` | ticks withheld by the sustained-demand postpone, 16 bits, saturates at `0xFFFF` | `REF_STATS_POSTPONE.VAL`, a 32-bit field since 2026-12-28 (scoria's layout), the 16-bit count zero-extended | RC:278-290, RC:403; GT:539; RDL:558-566 |
+| `obs_pullin_events_o` | early grants, 16 bits, saturates at `0xFFFF` | `REF_STATS_PULLIN.VAL`, 32 bits in the same way | RC:292-295, RC:404; GT:540; RDL:568-576 |
 
 : Table 11.5: Refresh observation outputs and their registers
 
@@ -327,36 +327,39 @@ The grant counter counts a grant against the backlog and an early grant
 (RC:293).
 
 `pending_refreshes_o` also feeds the Ocelus plane as the refresh-backlog
-event input (GC:1533; Chapter 15).
+event input (GC:1571; Chapter 15).
 
-`REF_STATUS` is the one register that exists only in gabbro's map; its
-address `0x198` was chosen as free in both maps gabbro's was derived from
-(RDL:10-13, RDL:624-634).
+`REF_STATUS` is at `0x198`, where scoria's map has the same register and
+the two DDR2 maps have nothing (RDL:600-610). `REF_STATS_POSTPONE` and
+`REF_STATS_PULLIN` moved with memory-controllers MC-063 from `0x184` and
+`0x188`, offsets the DDR2 maps use for other registers, to `0x1D8` and
+`0x1DC`; `REF_STATS_REF` stays at `0x15C` (RDL:10-21; Chapter 16,
+Table 16.36).
 
 ## CSR fields that reach it
 
 | Register.field | Address, bits | Reset | Reaches | Source |
 |---|---|---|---|---|
-| `TIMINGS_RFC_REFI.tREFI` | `0x014` [31:16] | 624 | `t_refi_i` | RDL:138; GT:748 |
-| `PHY_TIMING.refresh_burst` | `0x064` [23:20] | 1 | `refresh_burst_i` | RDL:259; GT:751 |
-| `REF_CTRL.postpone_limit` | `0x140` [7:4] | 0 | `postpone_limit_i` | RDL:560; GT:752 |
-| `REF_CTRL.pullin_limit` | `0x140` [11:8] | 0 | `pullin_limit_i` | RDL:561; GT:753 |
-| `REF_CTRL.elastic_en` | `0x140` [13] | 0 | `elastic_en_i` | RDL:563; GT:754 |
-| `REF_CTRL.tcr_en` | `0x140` [14] | 0 | `tcr_en_i` | RDL:564; GT:757 |
-| `REF_CTRL.trefi_derate` | `0x140` [16:15] | 0 | `trefi_derate_i` | RDL:565; GT:758 |
-| `REF_CTRL.pullin_idle_streak` | `0x140` [24:17] | 16 | `pullin_idle_streak_i` | RDL:566; GT:755 |
-| `REF_CTRL.postpone_demand_streak` | `0x140` [31:25] | 1 | `postpone_demand_streak_i` | RDL:567; GT:756 |
+| `TIMINGS_RFC_REFI.tREFI` | `0x014` [31:16] | 624 | `t_refi_i` | RDL:144; GT:749 |
+| `PHY_TIMING.refresh_burst` | `0x064` [23:20] | 1 | `refresh_burst_i` | RDL:263; GT:752 |
+| `REF_CTRL.postpone_limit` | `0x140` [7:4] | 0 | `postpone_limit_i` | RDL:539; GT:753 |
+| `REF_CTRL.pullin_limit` | `0x140` [11:8] | 0 | `pullin_limit_i` | RDL:540; GT:754 |
+| `REF_CTRL.elastic_en` | `0x140` [13] | 0 | `elastic_en_i` | RDL:542; GT:755 |
+| `REF_CTRL.tcr_en` | `0x140` [14] | 0 | `tcr_en_i` | RDL:543; GT:758 |
+| `REF_CTRL.trefi_derate` | `0x140` [16:15] | 0 | `trefi_derate_i` | RDL:544; GT:759 |
+| `REF_CTRL.pullin_idle_streak` | `0x140` [24:17] | 16 | `pullin_idle_streak_i` | RDL:545; GT:756 |
+| `REF_CTRL.postpone_demand_streak` | `0x140` [31:25] | 1 | `postpone_demand_streak_i` | RDL:546; GT:757 |
 
 : Table 11.6: CSR fields of the refresh control
 
 `TIMINGS_RFC_REFI.tRFC` (`0x014` [15:0], reset 27) does not reach
-`u_refresh`; it goes to the scheduler plane (RDL:137; GT:750; GC:1071).
+`u_refresh`; it goes to the scheduler plane (RDL:143; GT:751; GC:1109).
 
 The tREFI reset of 624 is the 7.8 us interval counted at the 80 MHz build's
 clock. At 100 MHz it gives a refresh every 6.24 us; the RDL says a host
-that derives its timings from the build clock writes 780 (RDL:33-36,
-RDL:138). The same value is the core's `T_REFI` default, used when
-`FIXED_TIMINGS` is 1 (GC:149-150, GC:160, GC:427).
+that derives its timings from the build clock writes 780 (RDL:37-40,
+RDL:144). The same value is the core's `T_REFI` default, used when
+`FIXED_TIMINGS` is 1 (GC:148-149, GC:159, GC:428).
 
 The Genesys2 host accepts postpone and pull-in limits and rejects a
 refresh mode other than 0, because the map has no mode field
@@ -378,18 +381,21 @@ settings on gabbro; their effect on gabbro has not been measured.
    AB:1778, AB:1860, AB:1894, AB:2278, AB:2608, AB:2815: every use of
    `refresh_drain_i` in AB). So the drain can
    extend the request by at most one clock, and `PHY_TIMING.refresh_burst`
-   (described as "REFs drained per request (1..8)", RDL:259) does not make
+   (described as "REFs drained per request (1..8)", RDL:263) does not make
    a postponed backlog drain as a burst: once the backlog falls to the
    postpone limit the request drops (RC:375) and the drain with it. This
    is read from the RTL, not simulated.
 2. **`REF_CTRL.postpone_limit` is documented as 0..8; the RTL clamps it to
-   6** (RDL:560; RC:192-195). The module header and the port comment still
+   6** (RDL:539; RC:192-195). The module header and the port comment still
    say the clamp is 7 (RC:33-34, RC:86), which the body's own comment
    explains was changed (RC:166-192).
-3. **`REF_STATS_POSTPONE` and `REF_STATS_PULLIN` are documented as
-   wrapping; the RTL saturates them at `0xFFFF`** (RDL:581-582,
-   RDL:589-590; RC:288-289, RC:293-294). `REF_STATS_REF` does wrap
-   (RC:346), as documented.
+3. **Closed 2026-12-28: `REF_STATS_POSTPONE` and `REF_STATS_PULLIN` were
+   documented as wrapping; the RTL saturates them at `0xFFFF`**
+   (RC:288-289, RC:293-294). The register descriptions now say so
+   (RDL:560-564, RDL:570-574), and the fields are 32 bits wide, scoria's
+   layout, over the same 16-bit counters. `REF_STATS_REF` does wrap
+   (RC:346), as documented, and is still a 16-bit field on gabbro where
+   pumice, scoria and granite have 32.
 4. **A dropped tREFI tick is silent.** When the backlog is 8 a further tick
    is discarded (RC:265-269). There is no sticky flag and no counter for
    it; software can only see `REF_STATUS.ref_pending` at 8.
@@ -397,7 +403,7 @@ settings on gabbro; their effect on gabbro has not been measured.
    idle.** `w_idle` is `r_idle_cnt >= threshold` (RC:216); with a
    threshold of 0 it is true in every cycle, including cycles with demand.
    The postpone branch is then never taken and pull-in requests are raised
-   while the host has work. Nothing clamps the field (RDL:566).
+   while the host has work. Nothing clamps the field (RDL:545).
 6. **Credit can be banked above the pull-in limit.** A grant with nothing
    owed adds credit up to 8 whatever `pullin_limit` is (RC:273), while the
    request stops at the limit (RC:372). Since `refresh_req_o` is a
@@ -411,12 +417,12 @@ settings on gabbro; their effect on gabbro has not been measured.
    shown reachable.
 8. **The RTL comment on the `u_refresh` instance and the core header
    describe the wiring by reference to another controller's core**
-   (GC:20-21, GC:920-921) rather than stating it; the RDL does the same
-   for `REF_CTRL` (RDL:553-557).
+   (GC:20-21, GC:921-922) rather than stating it; the RDL does the same
+   for `REF_CTRL` (RDL:532-536).
 9. **`REFRESH_TUNING` (`0x048`) is not a refresh register.** Its only field
-   is the page-policy override (RDL:320-331). The name is kept from
+   is the page-policy override (RDL:324-335). The name is kept from
    granite's map with the address; it reaches nothing in this chapter.
 10. **The module header says `enable_i` is driven by the init sequencer and
     that the accumulator is "8-deep" with the request high "while the
     accumulator is non-zero"** (RC:10-16). The first is true in gabbro
-    (GC:945); the second describes only the strict setting.
+    (GC:946); the second describes only the strict setting.

@@ -25,7 +25,7 @@
 //          (snarf, the return ring's tickets, the per-entry FR-FCFS pick) are
 //          not built here any more. The record contract's pick core
 //          (mc_cmd_arb_bank) has no bank-group view: see the L/S note in
-//          andesite_scheduler_plane (REC_STORE).
+//          andesite_scheduler_plane.
 //
 //          Host AXI + scheduler + CAMs run on aclk; the DFI phase-packer + PHY
 //          run on dfi_clk; the clock crossings live in mc_dfi_4p0_plane's
@@ -722,7 +722,6 @@ module andesite_core
         .HIST_T_RTW    (HIST_T_RTW_CORE),
         .HIST_T_WTR    (HIST_T_WTR_CORE),
         .CMD_DELAY     (CMD_DELAY_EFF),
-        .REC_STORE     (1'b1),            // the record contract: BANK_PICK + the record lock (MC-060)
         .N_LU          (N_LU)
     ) u_sched_plane (
         .aclk               (aclk),

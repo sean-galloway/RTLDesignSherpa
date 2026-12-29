@@ -48,12 +48,12 @@ what cannot move: geometry, bus widths, the things that cost area
 | `REC_MAX_BURSTS` | Longest record, in DRAM bursts; sizes counters only | up to 256 (`left` is 9 bits) | 255 / 255 | 255 / 255 (the top does not expose it) | 255 |
 | `N_SRAM_SLOTS` | Write data pool, in burst slots | at least 1; default `NUM_ENTRIES` | 16 / 16 | 16 / 16 | 16 |
 | `RD_RET_DEPTH` | Read bursts in flight from issue to R | a power of 2 | 32 / 64 | 32 / 32 | 32 |
-| `AGG_DEPTH` | Aggregation CAM entries per direction | 0 (not built), or 2 to 8 | 0 / 0 | no core parameter; the plane default 0 applies (`scoria_core.sv:755-756`) | 0 (`andesite_core.sv:486`) |
-| `RD_RETURN_RING` (axi4-plane) | The read return: 0 builds the issue-order FIFO, 1 the ring of tickets | follows the store, not a free knob | 0 / 0 (`pumice_core.sv:868`) | 0 / 0 (`scoria_core.sv:720`) | 0 (`andesite_core.sv:485`) |
+| `AGG_DEPTH` | Aggregation CAM entries per direction | 0 (not built), or 2 to 8 | 0 / 0 | no core parameter; the plane default 0 applies (`scoria_core.sv:761-762`) | 0 (`andesite_core.sv:486`) |
+| `RD_RETURN_RING` (axi4-plane) | The read return: 0 builds the issue-order FIFO, 1 the ring of tickets | follows the store, not a free knob | 0 / 0 (`pumice_core.sv:787`) | 0 / 0 (`scoria_core.sv:726`) | 0 (`andesite_core.sv:485`) |
 | `DRAM_BL` | DRAM burst length, device beats | 4 or 8 | 8 / 4 | 8 / 8 | 8 |
 | `DFI_RATE` | DRAM clock phases per controller cycle | equal to the PHY's phase count | 2 / 2 | 2 / 4 | 2 |
 | `ROW_WIDTH`, `COL_WIDTH` | Device geometry | row up to 18 bits in a record | 14, 10 / board device | 14, 10 / 15, 10 | 14, 10 |
-| `DUAL_ISSUE` | Builds the row lane | 0 or 1 | 1 / 1 | 1 / 1 | 0, a stated drift from pumice: the DFI 4.0 plane has no row lane (`andesite_scheduler_plane.sv:570`, `:626`) |
+| `DUAL_ISSUE` | Builds the row lane | 0 or 1 | 1 / 1 | 1 / 1 | 0, a stated drift from pumice: the DFI 4.0 plane has no row lane (`andesite_scheduler_plane.sv:605`, `:673`) |
 | `DFI_CDC_EN` | Builds the clock crossing in the DFI plane | 0 or 1 | 1 / 0 | 1 / 0 | no core parameter; the DFI 4.0 plane's default, 1, applies |
 | `HAS_LPDDR2` (pumice) | Builds the LPDDR2 training clients | 0 or 1 | 1 / 0 | n/a | n/a |
 | Performance counters | `mc_perf_counters` | 0 or 1 | 0 / 0 | not built (no parameter) | not built |
@@ -61,7 +61,7 @@ what cannot move: geometry, bus widths, the things that cost area
 | `STREAK_COL_N` | Column backstop of the streak cap | a power of 2 | 2048 | the plane default, 2048 (not set by the core) | the plane default, 2048 (not set by the wrapper) |
 | `REC_FAIR_AGE` | Age a waiting record needs before the cap triggers | a power of 2 | 2048 | 2048 (the top does not expose it; to rule, MC-060) | 2048 |
 
-: Table 11.1: Build parameters of the class (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:43-106`, `:197`, `:305`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:108-169`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:51-69`; `common-ip/rtl/macro/mc_dfi_4p0_plane.sv:60`; `common-ip/rtl/includes/mc_common_pkg.sv:139-140`, `:205`; `common-ip/rtl/includes/mc_rec_pkg.sv:31-37`; `common-ip/rtl/macro/mc_scheduler_plane.sv:166-172`; board values from Tables 8.4 and 9.6)
+: Table 11.1: Build parameters of the class (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:43-106`, `:170`, `:200`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:108-169`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:51-69`; `common-ip/rtl/macro/mc_dfi_4p0_plane.sv:60`; `common-ip/rtl/includes/mc_common_pkg.sv:139-140`, `:205`; `common-ip/rtl/includes/mc_rec_pkg.sv:31-37`; `common-ip/rtl/macro/mc_scheduler_plane.sv:181-187`; board values from Tables 8.4 and 9.6)
 
 `NUM_ENTRIES`, `DUAL_ISSUE`, `REC_FAIR_AGE` and the pick settings that
 are build parameters take their defaults from each member's scheduler
@@ -72,7 +72,7 @@ pumice's file is the class reference, and a value that differs from it
 carries its reason in the file (Chapter 3, "One settings file per
 member"). The values per controller are in the shared scheduler chapter,
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
+"Which controller sets what" (Tables 8.2a, 8.2b and 8.2 of the common-ip MAS).
 
 Three of these carry a measurement:
 
@@ -84,7 +84,7 @@ Three of these carry a measurement:
 - **`STREAK_COL_N` and `REC_FAIR_AGE` 2048.** Each is sized above the
   longest value the performance suite produced (1,540 columns and 1,303
   cycles, 2026-12-12), so that no suite cell triggers it
-  (`mc_scheduler_plane.sv:166-172`; `pumice_core.sv:68-71`).
+  (`mc_scheduler_plane.sv:181-187`; `pumice_core.sv:68-71`).
 
 ## How much a record holds
 
@@ -109,30 +109,34 @@ Every field below is a register field of pumice's block, read by name.
 The reset value is the recommended setting. scoria carries the same
 groups, and since 2026-12-28 its scheduler resets equal pumice's: the
 four BANK_PICK knobs reset to 1 and the streak cap to 32 (they were 0
-and 16). The adaptive direction switch has no scoria register and runs
-on the settings file's constants, which equal pumice's register resets
-(Chapter 9, Table 9.11). andesite has no register block: its scheduler
-settings are the constants of its settings file, pumice's values except
-the row lane (Chapter 10, Table 10.5). The test
+and 16). Since memory-controllers MC-063 the scheduler registers are one
+shared definition (`common-ip/regs/mc_sched_csr.rdl`, "sched" in the
+table below) at the same offsets in both maps, and scoria has the
+adaptive direction switch and the span re-arm as registers too
+(Chapter 9, Tables 9.11 and 9.14); the block is described in
+`docs/shared_mas/ch_sched_registers/01_sched_registers.md`. andesite has
+no register block: its scheduler settings are the constants of its
+settings file, pumice's values except the row lane (Chapter 10, Tables
+10.5 and 10.6). The test
 `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds the
-register resets equal to the settings files.
+reset of every scheduler register field equal to the settings files.
 
-| Field | What it sets | Reset (pumice) | Source (`pumice_csr.rdl`) |
+| Field | What it sets | Reset (pumice) | Source (`pumice_csr.rdl`, or sched = `mc_sched_csr.rdl`) |
 |---|---|---|---|
-| `ADDR_MAP.bank_lsb` | Where the bank field sits: row-major to bank-interleaved | 10 (row-major) | `:473` |
-| `ADDR_MAP.hash_en`, `hash_seed` | Bank hash | off, 0 | `:480-487` |
-| `SCHED_POLICY.age_thresh` | Age above which a record is boosted | 0 | `:740-741` |
-| `SCHED_POLICY.dual_issue` | Row lane enable | on | `:722-725` |
-| `SCHED_POLICY.fast_rd_release`, `fast_rearm_span` | Commands skip the release delay when no write is queued; the re-arm rule | on, on | `:727-735` |
-| `SCHED_DIR_ADAPT.en` | Adaptive direction switch | on | `:1074` |
-| `SCHED_DIR_ADAPT.idle` | Own-column drought before a switch, cycles | 32 | `:1082` |
-| `SCHED_DIR_ADAPT.wr_hi`, `wr_lo` | Write watermark that forces and releases a write drain | 0 (off), 4 | `:1078-1080` |
-| `SCHED_DIR_STARVE.starve` | Starvation bound for the waiting direction, cycles | 128 | `:1089` |
-| `SCHED_FAIR_CFG.streak_en`, `streak_cap` | Streak cap | on, 32 | `:1108-1110` |
-| `PAGE_POLICY_CFG.policy_mode` | Page mode | 3 (open with idle timeout) | `:799-806` |
-| `AGG.enable`, `age`, `bypass_thresh` | Aggregation, read only when built | on, 16, 0 | `:1385-1387` |
-| `TIMINGS_*` | Every JEDEC spacing, in controller cycles | programmed by the host from the clock | `:161-248` |
-| `MR0` to `MR3` | Mode register values | per device | `:326-365` |
+| `ADDR_MAP.bank_lsb` | Where the bank field sits: row-major to bank-interleaved | 10 (row-major) | `:459` |
+| `ADDR_MAP.hash_en`, `hash_seed` | Bank hash | off, 0 | `:466-473` |
+| `SCHED_POLICY.age_thresh` | Age above which a record is boosted | 0 | sched `:124` |
+| `SCHED_POLICY.dual_issue` | Row lane enable | on (the lane also needs its DFI phase programmed; the phases reset to 0) | sched `:107` |
+| `SCHED_POLICY.fast_rd_release`, `fast_rearm_span` | Commands skip the release delay when no write is queued; the re-arm rule | on, on | sched `:112-117` |
+| `SCHED_DIR_ADAPT.en` | Adaptive direction switch | on | sched `:407` |
+| `SCHED_DIR_ADAPT.idle` | Own-column drought before a switch, cycles | 32 | sched `:415` |
+| `SCHED_DIR_ADAPT.wr_hi`, `wr_lo` | Write watermark that forces and releases a write drain | 0 (off), 4 | sched `:411-413` |
+| `SCHED_DIR_STARVE.starve` | Starvation bound for the waiting direction, cycles | 128 | sched `:427` |
+| `SCHED_FAIR_CFG.streak_en`, `streak_cap` | Streak cap | on, 32 | sched `:376-379` |
+| `PAGE_POLICY_CFG.policy_mode` | Page mode | 3 (open with idle timeout) | sched `:186-194` |
+| `AGG.enable`, `age`, `bypass_thresh` | Aggregation, read only when built | on, 16, 0 | `:1265-1267` |
+| `TIMINGS_*` | Every JEDEC spacing, in controller cycles | programmed by the host from the clock | `:148-234` |
+| `MR0` to `MR3` | Mode register values | per device | `:312-351` |
 | `REFRESH_TUNING`, `REF_CTRL` | Refresh placement and mode | per technology | `:434`, `:881` |
 
 : Table 11.2: The runtime settings that carry the class ideas (pumice register block in the documented tree)

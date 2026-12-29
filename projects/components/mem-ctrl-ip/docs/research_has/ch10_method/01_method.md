@@ -107,6 +107,7 @@ should gain them is an open question (Chapter 13).
 
 | Suite | Last recorded result | Date | Source |
 |---|---|---|---|
+| With the scheduler convergence (memory-controllers MC-063), func level: common-ip macro; pumice macro; scoria macro; scoria top; andesite macro; pumice top and andesite top | 252 passed, 1 skipped, 6 expected failures; 82 passed; 16 passed; 14 passed, 11 skipped; 11 passed, 1 skipped; 311 passed, 4 skipped and 6 passed | 2026-12-28 | from clean, with MC-063 applied; the per-test lists are in each MAS chapter "Configuration and Verification" |
 | With one scheduler settings file per member: pumice top; scoria top; andesite top and macro; common-ip macro | 310 passed, 4 skipped; 13 passed, 11 skipped; 6 passed and 18 passed; 111 passed, 1 skipped, 6 expected failures. Lint 0 errors on every core and top | 2026-12-28 | from clean, on the tree with the settings files (Chapter 3, "One settings file per member") |
 | pumice top, single axi4-plane | 310 passed, 4 skipped | 2026-12-27 | `make clean-all && make run-all-func-parallel` on the documented tree |
 | common-ip fub, single axi4-plane | 280 passed | 2026-12-27 | same |
@@ -114,7 +115,7 @@ should gain them is an open question (Chapter 13).
 | scoria on the record store: top | 13 passed, 11 skipped (the FR-FCFS cells, which cannot be built on the record store); the 13 include two cells for the board's `multigen` traffic, `multigen_row_major` and `multigen_incremental` | 2026-12-27 | memory-controllers MC-060; scoria MAS |
 | scoria on the record store: macro; rig simulation gate | 12 passed; 7 passed | 2026-12-27 | same |
 | scoria on the record store: fub | 75 passed, 3 failed (random-soak cells of `mc_axi_burst_chopper` and `mc_wr_splitter`, blocks scoria no longer builds; not root-caused, not run on the tree before the move) | 2026-12-27 | same |
-| andesite on the record store: top; macro | 6 passed; 18 passed (the macro scheduler test runs `REC_STORE` 0); fub not run | 2026-12-27 | memory-controllers MC-060; andesite MAS Table 13.2 |
+| andesite on the record store: top; macro | 6 passed; 18 passed (the macro scheduler test of that day ran the per-entry contract, `REC_STORE` 0; MC-063 removed the parameter and archived the test, so the macro suite is 11 passed, 1 skipped on 2026-12-28 and the archived test's cases are tracked as memory-controllers MC-064); fub not run | 2026-12-27 | memory-controllers MC-060; the current counts are andesite MAS Table 13.2 and the paragraph after it gives these earlier ones |
 | pumice, default geometry, fixes only | 310 passed | 2026-12-27 | run with the fixes, before the single axi4-plane |
 | pumice top, board geometry, fixes only | 309 passed, 4 skipped, 1 expected failure | 2026-12-27 | same |
 | common-ip fub, fixes only | 280 passed | 2026-12-27 | same |

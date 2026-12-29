@@ -89,3 +89,11 @@ diagram.
 
 - [`mc_perf_counters` and `mc_age_perf_counters`](../shared_mas/ch_perf_counters/01_perf_counters.md)
 - [`mc_ocelus_plane`](../shared_mas/ch_ocelus_plane/01_ocelus_plane.md)
+
+### Registers
+
+- [The scheduler register block: one definition for every controller with a register map](../shared_mas/ch_sched_registers/01_sched_registers.md)
+
+### The Scheduler Convergence
+
+- [One binding, one register block, one verification shape (memory-controllers MC-063)](../shared_mas/ch_scheduler_plane/02_convergence_proposed.md)

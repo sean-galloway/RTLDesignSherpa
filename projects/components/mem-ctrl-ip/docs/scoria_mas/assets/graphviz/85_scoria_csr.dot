@@ -10,8 +10,8 @@ digraph scoria_csr {
     cpu [label="Register port\ns_cpuif_* (12-bit address, 32-bit data)", style="rounded,filled", fillcolor="#E2EFDA", width=6, group=C];
     g1 [label="Control, status, ID\nCTRL, STATUS, ID, BUILD\n0x000, 0xFF0", shape=cylinder, fillcolor="#E8DFF5", group=A];
     g2 [label="Timings and mode registers\nTIMINGS_*, MR0-3, INIT_*,\nDFI_PHASE, PHY_TIMING\n0x010 - 0x064, 0x0C0", shape=cylinder, fillcolor="#E8DFF5", group=B];
-    g3 [label="Scheduler and page policy\nSCHED_*, PAGE_*, ADDR_MAP\n0x040 - 0x078, 0x1A0 - 0x1AC", shape=cylinder, fillcolor="#E8DFF5", group=C];
-    g4 [label="Refresh, ZQ, write leveling\nREFRESH_TUNING, REF_*,\nZQ_*, WRLVL_*\n0x048, 0x0C4 - 0x0E8, 0x140", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    g3 [label="Scheduler and page policy\nSCHED_*, PAGE_*, ADDR_MAP\n0x040 - 0x078, 0x194 - 0x1AC,\n0x1D0 - 0x1D4", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    g4 [label="Refresh, ZQ, write leveling\nREFRESH_TUNING, REF_*,\nZQ_*, WRLVL_*\n0x048, 0x0C4 - 0x0DC,\n0x0F4 - 0x0FC, 0x140", shape=cylinder, fillcolor="#E8DFF5", group=D];
     g5 [label="Counters and monitor\nOBS_ROW_HIT, *_STATS_*, STALL_*,\nSCHED_BANK_CNT_*, MON_*\n0x080, 0x148 - 0x230", shape=cylinder, fillcolor="#E8DFF5", group=E];
     { rank=same; g1; g2; g3; g4; g5; }
     g1 -> g2 -> g3 -> g4 -> g5 [style=invis];

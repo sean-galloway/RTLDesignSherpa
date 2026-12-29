@@ -94,7 +94,7 @@ Every core builds the same request path:
    record interface and both present per-bank head records to the scheduler.
 3. **One `mc_scheduler_plane` with the BANK_PICK pick core.** The plane can
    build either of two pick cores, selected by `SCHED_CORE`
-   (`mc_scheduler_plane.sv:116`, `:1511`, `:1680`): `mc_cmd_arb_bank`, which
+   (`mc_scheduler_plane.sv:124`, `:1569`, `:1738`): `mc_cmd_arb_bank`, which
    reads the per-bank head records, or `mc_cmd_arb_frfcfs`, which reads
    per-entry vectors. Every core builds `mc_cmd_arb_bank`; each one stops at
    elaboration or fixes the value so that the other core cannot be selected
@@ -127,44 +127,52 @@ in that controller's core. "Not built" means the core has no such instance.
 
 | Plane or block | granite (DDR2) | gabbro (DDR3) | pumice (DDR2) | scoria (DDR3) | andesite (DDR4) |
 |---|---|---|---|---|---|
-| axi4-plane | `mc_axi4_plane`, `granite_core.sv:488-602` | `mc_axi4_plane`, `gabbro_core.sv:582-696` | `mc_axi4_plane`, `pumice_core.sv:852-937` | `mc_axi4_plane`, `scoria_core.sv:704-789` | `mc_axi4_plane`, `andesite_core.sv:466-584` |
-| Read return, `RD_RETURN_RING` | 1, ring (`:501`) | 1, ring (`:595`) | 0, FIFO (`:866`) | 0, FIFO (`:718`) | 0, FIFO (`:483`) |
-| Aggregation CAM, `AGG_DEPTH` | 0 (`:504`) | 0 (`:598`) | the core parameter `AGG_DEPTH`, default 0 (`:867`, `:74`) | not passed: the plane default 0 (`mc_axi4_plane.sv:79`) | 0 (`:484`) |
-| Narrow pack, `NARROW_EN` | the core parameter, default 0 (`:505`, `:106`) | the core parameter, default 0 (`:599`, `:123`) | 0 (`:868`) | 0 (`:719`) | 0 (`:485`) |
-| Storage-plane | `mc_store_bank_fifo`, `:615-693` | `mc_store_bank_fifo`, `:707-785` | `mc_store_cam`, `:939-1043` | `mc_store_cam`, `:791-893` | `mc_store_cam`, `:592-696` |
-| Storage-plane variant | `NUM_QUEUES` = `STORE_QUEUES`, default 0: one queue per bank and direction (`:616`, `:67`) | `NUM_QUEUES` = `STORE_QUEUES`, default 0 (`:710`, `:93`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:955`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:807`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:605`) |
-| Entries per direction, core default | 16 (`:41`; `GRANITE_SEAM_N`, `granite_pkg.sv:33`) | 16 (`:72`; `GABBRO_SEAM_N`, `gabbro_pkg.sv:59`) | 16 (`:60`) | 8 (`:121`) | 8 (`:62`) |
-| Scheduler plane | `mc_scheduler_plane`, `:759-970` | `mc_scheduler_plane`, `:975-1186` | `mc_scheduler_plane`, `:1127-1379` | `mc_scheduler_plane`, `:1105-1368` | `mc_scheduler_plane` inside the wrapper `andesite_scheduler_plane` (`andesite_core.sv:708-901`; `andesite_scheduler_plane.sv:540-778`) |
-| Record lock, `REC_LOCK` | not passed: 0 (`mc_scheduler_plane.sv:196`) | not passed: 0 | 1 (`:1173`) | 1 (`:1157`) | 1 (`andesite_scheduler_plane.sv:550`, from `REC_STORE` 1, `andesite_core.sv:723`) |
-| Init | `mc_init_plane`, `:721-754` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:854-915` | `mc_init_plane`, `:1085-1121` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:983-1045` | andesite's own blocks in its wrapper (`andesite_scheduler_plane.sv:364-443`); nothing from common-ip |
-| Refresh request | `mc_xddr2_refresh_ctrl` inside the scheduler plane (`HAS_REFRESH_CTRL` not passed: 1, `mc_scheduler_plane.sv:120`, `:809-810`) | `mc_xddr3_refresh_ctrl` in the core, `:933-970`; `HAS_REFRESH_CTRL` 0 (`:999`) | as granite | `mc_xddr3_refresh_ctrl` in the core, `:1061-1094`; `HAS_REFRESH_CTRL` 0 (`:1119`) | andesite's own block (`andesite_scheduler_plane.sv:445-483`); `HAS_REFRESH_CTRL` 0 (`:586`) |
-| Training | `mc_training_plane`, `:975-1019` | `mc_xddr3_training_plane`, `:1191-1230` | `mc_training_plane`, `:1384-1428` | `mc_xddr3_training_plane`, `:1373-1412` | `mc_training_shell` inside andesite's own `andesite_training_plane` (`andesite_core.sv:906-978`; `andesite_training_plane.sv:329-358`) |
-| DFI plane | `mc_dfi_2p1_plane`, `:1053-1124` | `mc_dfi_3p1_plane`, `:1255-1334` | `mc_dfi_2p1_plane`, `:1433-1510` | `mc_dfi_3p1_plane`, `:1441-1519` | `mc_dfi_4p0_plane`, `:991-1059` |
+| axi4-plane | `mc_axi4_plane`, `granite_core.sv:491-605` | `mc_axi4_plane`, `gabbro_core.sv:585-699` | `mc_axi4_plane`, `pumice_core.sv:773-858` | `mc_axi4_plane`, `scoria_core.sv:712-797` | `mc_axi4_plane`, `andesite_core.sv:468-586` |
+| Read return, `RD_RETURN_RING` | 1, ring (`:504`) | 1, ring (`:598`) | 0, FIFO (`:787`) | 0, FIFO (`:726`) | 0, FIFO (`:485`) |
+| Aggregation CAM, `AGG_DEPTH` | 0 (`:507`) | 0 (`:601`) | the core parameter `AGG_DEPTH`, default 0 (`:788`, `:76`) | not passed: the plane default 0 (`mc_axi4_plane.sv:79`) | 0 (`:486`) |
+| Narrow pack, `NARROW_EN` | the core parameter, default 0 (`:508`, `:107`) | the core parameter, default 0 (`:602`, `:124`) | 0 (`:789`) | 0 (`:727`) | 0 (`:487`) |
+| Storage-plane | `mc_store_bank_fifo`, `:618-696` | `mc_store_bank_fifo`, `:710-788` | `mc_store_cam`, `:860-964` | `mc_store_cam`, `:799-901` | `mc_store_cam`, `:594-698` |
+| Storage-plane variant | `NUM_QUEUES` = `STORE_QUEUES`, default 0: one queue per bank and direction (`:619`, `:69`) | `NUM_QUEUES` = `STORE_QUEUES`, default 0 (`:713`, `:95`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:876`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:815`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:607`) |
+| Entries per direction, core default | 16 (`:43`, `CFG_NUM_ENTRIES`; the package's `GRANITE_SEAM_N`, `granite_pkg.sv:33`, is also 16) | 16 (`:74`, `CFG_NUM_ENTRIES`; `GABBRO_SEAM_N`, `gabbro_pkg.sv:59`, is also 16) | 16 (`:62`) | 16 (`:123`; 8 until 2026-12-28) | 16 (`:64`; 8 until 2026-12-28) |
+| Scheduler plane | `mc_scheduler_plane`, `:762-1023` | `mc_scheduler_plane`, `:978-1239` | `mc_scheduler_plane`, `:1077-1355` | `mc_scheduler_plane`, `:1113-1399` | `mc_scheduler_plane` inside the wrapper `andesite_scheduler_plane` (`andesite_core.sv:710-902`; `andesite_scheduler_plane.sv:554-857`) |
+| Record lock, `REC_LOCK` | `CFG_REC_LOCK`, 0 (`:789`; `granite_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 0 (`:1000`; `gabbro_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1097`; `pumice_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1135`; `scoria_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`andesite_scheduler_plane.sv:602`; `andesite_sched_cfg.svh:20`) |
+| Scheduler settings | `granite_sched_cfg.svh` | `gabbro_sched_cfg.svh` | `pumice_sched_cfg.svh` | `scoria_sched_cfg.svh` | `andesite_sched_cfg.svh` |
+| Init | `mc_init_plane`, `:724-757` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:857-918` | `mc_init_plane`, `:1006-1042` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:991-1053` | andesite's own blocks in its wrapper (`andesite_scheduler_plane.sv:378-457`); nothing from common-ip |
+| Refresh request | `mc_xddr2_refresh_ctrl` inside the scheduler plane (`HAS_REFRESH_CTRL` not passed: 1, `mc_scheduler_plane.sv:128`, `:824-825`) | `mc_xddr3_refresh_ctrl` in the core, `:936-973`; `HAS_REFRESH_CTRL` 0 (`:990`) | as granite | `mc_xddr3_refresh_ctrl` in the core, `:1069-1102`; `HAS_REFRESH_CTRL` 0 (`:1127`) | andesite's own block (`andesite_scheduler_plane.sv:459-497`); `HAS_REFRESH_CTRL` 0 (`:585`) |
+| Training | `mc_training_plane`, `:1028-1072` | `mc_xddr3_training_plane`, `:1244-1283` | `mc_training_plane`, `:1360-1404` | `mc_xddr3_training_plane`, `:1404-1443` | `mc_training_shell` inside andesite's own `andesite_training_plane` (`andesite_core.sv:907-979`; `andesite_training_plane.sv:329-358`) |
+| DFI plane | `mc_dfi_2p1_plane`, `:1106-1177` | `mc_dfi_3p1_plane`, `:1308-1387` | `mc_dfi_2p1_plane`, `:1409-1486` | `mc_dfi_3p1_plane`, `:1472-1550` | `mc_dfi_4p0_plane`, `:992-1060` |
 | RAS plane | not built | not built | not built | not built | not built |
-| Performance counters | `mc_perf_counters` and `mc_age_perf_counters` when `GRANITE_PERF_CNT` is 1, default 0 (`:1141-1197`, `:110`) | both, when `GABBRO_PERF_CNT` is 1, default 0 (`:1413-1469`, `:127`) | `mc_perf_counters` when `PUMICE_PERF_CNT` is 1, default 0 (`:1529-1575`, `:195`) | not built | not built |
-| Ocelus plane | `mc_ocelus_plane`, `:1209-1301`; contents behind `HAS_MON`, default 0 (`:114`) | `mc_ocelus_plane`, `:1481-1573`; `HAS_MON` default 0 (`:129`) | `mc_ocelus_plane`, `:1585-1677`; `HAS_MON` default 0 (`:41`) | `mc_ocelus_plane`, `:1577-1669`; `HAS_MON` default 0 (`:170`) | not built |
+| Performance counters | `mc_perf_counters` and `mc_age_perf_counters` when `GRANITE_PERF_CNT` is 1, default 0 (`:1194-1250`, `:111`) | both, when `GABBRO_PERF_CNT` is 1, default 0 (`:1466-1522`, `:128`) | `mc_perf_counters` when `PUMICE_PERF_CNT` is 1, default 0 (`:1505-1551`, `:170`) | not built | not built |
+| Ocelus plane | `mc_ocelus_plane`, `:1262-1354`; contents behind `HAS_MON`, default 0 (`:115`) | `mc_ocelus_plane`, `:1534-1626`; `HAS_MON` default 0 (`:130`) | `mc_ocelus_plane`, `:1561-1653`; `HAS_MON` default 0 (`:43`) | `mc_ocelus_plane`, `:1608-1700`; `HAS_MON` default 0 (`:172`) | not built |
 
 : Table 3.1: Which controller builds which plane, and in which variant
 
 The values a board build passes, where they differ from these core defaults,
 are in each controller's book.
 
+Since memory-controllers MC-063 every policy parameter of
+`mc_scheduler_plane` is bound in every controller from that controller's
+scheduler settings file, as `.X(CFG_X)`; none is left at the plane's
+default. The 57 settings of each file are in the scheduler plane chapter,
+Table 8.2c, and the scheduler registers that carry the run-time ones are
+in the chapter "Registers".
+
 Table 3.2 lists how each core keeps the pick core at BANK_PICK and rejects
 what the single axi4-plane does not build.
 
 | Controller | The pick core | Options the core rejects at elaboration |
 |---|---|---|
-| granite | `SCHED_CORE` must be BANK_PICK with `STORE_BACKEND` 1 (`granite_core.sv:611-614`); `STORE_BACKEND` 0 is an error (`:711-716`) | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` (`:484-486`) |
-| gabbro | the same pair of checks (`gabbro_core.sv:704`, `:807`) | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` (`:579`) |
-| pumice | `SCHED_CORE` must be 1 (`pumice_core.sv:605`) | the non-record head-record settings (`:608`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:611`), `HAS_SNARF` (`:614`), `NARROW_EN` (`:617`), a return other than the issue-order FIFO (`:620`) |
-| scoria | `SCHED_CORE` must be 1 (`scoria_core.sv:487`) | the non-record head-record settings (`:490`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:493`), `HAS_SNARF` (`:496`), `NARROW_EN` (`:499`), `HAS_STREAK_CAP` 0 (`:502`) |
-| andesite | `andesite_core` passes `REC_STORE` 1 as a constant (`andesite_core.sv:723`), and the wrapper turns that into BANK_PICK (`andesite_scheduler_plane.sv:547`) | none of these options is a parameter of `andesite_core` |
+| granite | `CFG_SCHED_CORE` (a setting, not a core parameter, since MC-063) must be BANK_PICK with `STORE_BACKEND` 1 (`granite_core.sv:614-617`); `STORE_BACKEND` 0 is an error (`:714-719`) | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` (`:487-489`) |
+| gabbro | the same pair of checks (`gabbro_core.sv:707`, `:810`) | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` (`:582`) |
+| pumice | the core parameter `SCHED_CORE` must be 1 (`pumice_core.sv:530-532`); the plane is bound from `CFG_SCHED_CORE` (`:1094`) | the non-record head-record settings (`:534`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:537`), `HAS_SNARF` (`:540`), `NARROW_EN` (`:543`), a return other than the issue-order FIFO (`:546`) |
+| scoria | the core parameter `SCHED_CORE` must be 1 (`scoria_core.sv:500-502`); the plane is bound from `CFG_SCHED_CORE` (`:1132`) | the non-record head-record settings (`:504`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:507`), `HAS_SNARF` (`:510`), `NARROW_EN` (`:513`), `HAS_STREAK_CAP` 0 (`:516`) |
+| andesite | no check and no parameter: the wrapper binds `SCHED_CORE` from `CFG_SCHED_CORE`, 1 (`andesite_scheduler_plane.sv:599`; `andesite_sched_cfg.svh:17`). The wrapper's `REC_STORE` parameter and the per-entry branch behind its value 0 were removed by MC-063 | none of these options is a parameter of `andesite_core` |
 
 : Table 3.2: How each core fixes the pick core and what it rejects
 
 So `mc_cmd_arb_frfcfs` is compiled by no controller today, although
 `mc_scheduler_plane` still has the branch that instantiates it
-(`mc_scheduler_plane.sv:1680-1689`).
+(`mc_scheduler_plane.sv:1738-1747`).
 
 ## The record interface and the head-record interface
 
@@ -222,19 +230,19 @@ the bank's next schedulable entry and the one behind it
 (`mc_common_pkg.sv:121-134`, `:142-184`). The scheduler answers with the
 slot it commits (a write) or issues (a read). Table 3.4 lists the groups;
 the ports are `mc_store_cam.sv:141-209`, `mc_store_bank_fifo.sv:104-128` and
-`mc_scheduler_plane.sv:380-464`.
+`mc_scheduler_plane.sv:395-479`.
 
 | Group | Signals | Driven by | What it carries |
 |---|---|---|---|
 | Head records | `wr_head`, `wr_head2`, `rd_head`, `rd_head2` | both stores | One `mc_head_rec_t` per bank for each of the four |
-| Lookup lanes | `wr_lu`, `rd_lu` | `mc_store_cam` | One more `mc_head_rec_t` per bank for each lookup kind (`MC_LU_N` kinds, today 1: the bank's oldest candidate on its open row). The scheduler's inputs default to 0 (`mc_scheduler_plane.sv:424-425`) |
+| Lookup lanes | `wr_lu`, `rd_lu` | `mc_store_cam` | One more `mc_head_rec_t` per bank for each lookup kind (`MC_LU_N` kinds, today 1: the bank's oldest candidate on its open row). The scheduler's inputs default to 0 (`mc_scheduler_plane.sv:439-440`) |
 | Payload by slot | `wr_sch_row`, `wr_sch_col`, `rd_sch_row`, `rd_sch_col` | both stores | Row and column of every slot; the pick core reads the winner's by slot |
 | Commit and issue | `wr_commit_valid`, `wr_commit_slot`, `wr_commit_ready`, `wr_commit_ready_now`; `rd_issue_valid`, `rd_issue_slot`, `rd_issue_ready` | the scheduler; ready from the store | One write burst committed or one read burst issued, by slot |
 | Open-row image | `bank_row_active`, `bank_open_row` | the scheduler | The registered row state of each bank; the store forms the record's `hit` from it |
 | Pick candidate | `wr_commit_cand`, `rd_issue_cand`, `cand_bank`, `cand_second` | the scheduler | The pick's column candidate a cycle ahead. `mc_store_bank_fifo` reads all four (`mc_store_bank_fifo.sv:115-118`); `mc_store_cam` reads the bank as `iss_bank_i` (`mc_store_cam.sv:195-198`) |
 | Lock facts and ids | `rd_slot_x`, `wr_slot_x`, `rd_push_id`, `wr_push_id`, `ins_hold` | `mc_store_cam` | Per-slot facts for the record lock (`MC_HX_*`), the id each CAM is offered, and a per-bank hold at the record insert (`mc_store_cam.sv:162-167`, `:192-194`) |
 | Streak block | `wr_sch_blk`, `rd_sch_blk`, `sch_blk_act`, `sch_blk_chg`, `sch_blk_chg_rd_bank`, `sch_blk_chg_wr_bank`, `rd_opening` | the scheduler, to `mc_store_cam` | The scheduler's fairness block per slot, applied by the store's exact head records (`mc_store_cam.sv:182-191`) |
-| Per-entry vectors | `wr_sch_valid`, `wr_sch_pend`, `wr_sch_bank`, `wr_sch_older`, `wr_sch_age_exceed`, `wr_sch_old`, `wr_sch_qos` and the read set | `mc_store_cam` | The CAMs' per-slot registered fields (`mc_store_cam.sv:145-161`). With `mc_store_bank_fifo` the cores tie the scheduler's inputs to 0 (`granite_core.sv:696-710`) |
+| Per-entry vectors | `wr_sch_valid`, `wr_sch_pend`, `wr_sch_bank`, `wr_sch_older`, `wr_sch_age_exceed`, `wr_sch_old`, `wr_sch_qos` and the read set | `mc_store_cam` | The CAMs' per-slot registered fields (`mc_store_cam.sv:145-161`). With `mc_store_bank_fifo` the cores tie the scheduler's inputs to 0 (`granite_core.sv:699-713`) |
 | Age threshold | `sched_age_thresh` | the core, to both stores | The aging threshold behind `age_exceed` |
 
 : Table 3.4: The head-record interface, by signal group
@@ -387,7 +395,7 @@ The list is in book order.
    sit behind a parameter value that no core passes: `mc_rd_return_ring_id`
    (`PER_ID` 0, `mc_axi4_plane.sv:623`), `mc_cmd_arb_frfcfs` (`SCHED_CORE` 0,
    Table 3.2) and `mc_row_hit_track` (built only off BANK_PICK,
-   `mc_scheduler_plane.sv:607-610`). The fourth is `mc_ras_plane`, which no
+   `mc_scheduler_plane.sv:622-625`). The fourth is `mc_ras_plane`, which no
    core instantiates. Whether the per-entry pick core stays selectable in
    the plane is a question for the Micro Architect. The per-burst plane's
    four blocks were archived on 2026-12-28.
@@ -400,9 +408,9 @@ The list is in book order.
    chopper; the comment describes the archived plane.
 4. **`mc_scheduler_plane.sv:8-14` describes the plane's default children as
    matching "the pumice reference wiring".** pumice builds the plane with
-   `HAS_INIT_SEQUENCER` 0 and `HAS_MODE_REGISTER` 0 (`pumice_core.sv:1140-1141`)
+   `HAS_INIT_SEQUENCER` 0 and `HAS_MODE_REGISTER` 0 (`pumice_core.sv:1088-1089`)
    and takes init from `mc_init_plane`, so the plane's defaults (both 1,
-   `mc_scheduler_plane.sv:118-119`) match no controller.
+   `mc_scheduler_plane.sv:126-127`) match no controller.
 5. **andesite takes init, mode registers, refresh, ZQ and the leveling
    interfaces from its own `andesite_*` blocks**, not from common-ip
    (Table 3.1). This book does not document them.

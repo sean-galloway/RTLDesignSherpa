@@ -76,9 +76,9 @@ data path: the register block, the init sequencer, training, and the
 optional observability.
 
 The figure is drawn from pumice (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv`:
-`mc_axi4_plane` at `:854`, `mc_store_cam` at `:941`, `mc_init_plane` at
-`:1087`, `mc_scheduler_plane` at `:1129`, `mc_training_plane` at `:1390`,
-`mc_dfi_2p1_plane` at `:1439`). The blocks named "generation" change with
+`mc_axi4_plane` at `:833`, `mc_store_cam` at `:920`, `mc_init_plane` at
+`:1066`, `mc_scheduler_plane` at `:1108`, `mc_training_plane` at `:1369`,
+`mc_dfi_2p1_plane` at `:1418`). The blocks named "generation" change with
 the DRAM technology; the rest do not.
 
 ## The defining ideas
@@ -129,7 +129,7 @@ storage and scheduling structure and differ in what surrounds it.
 | Read return | FIFO, issue order | FIFO, issue order | FIFO, issue order |
 | Narrow transfers | Not built | Not built (lost with the ring on 2026-12-27) | Not built |
 | Register block | Built | Built | Not built (configuration on ports) |
-| DDR status | Board-proven (Nexys A7, 75 MHz), on a tree before the single axi4-plane | Board-proven (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-28, scheduler settings aligned to pumice); no cell below the old build in bandwidth; the read latency of four cells is not root-caused | Simulated (top 6 passed, macro 18 passed, 2026-12-28); no board |
+| DDR status | Board-proven (Nexys A7, 75 MHz, 285 cells, 0 mismatched, 2026-12-28, on the uncommitted MC-063 tree, which has the single axi4-plane); mean bandwidth 623.1 MB/s, the same as the build before it, and no cell moved 2% or more (common-ip MAS, convergence chapter, "What was built and measured") | Board-proven (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-28, scheduler settings aligned to pumice); no cell below the old build in bandwidth; the read latency of four cells is not root-caused | Simulated (top 6 passed; macro 11 passed, 1 skipped; 2026-12-28, after memory-controllers MC-063 archived the old wrapper test, whose cases are tracked as memory-controllers MC-064); no board |
 | LPDDR status | Simulated, no board | RTL only at the top level; unit tests only | RTL incomplete: no command reaches the pins |
 
 : Table 3.2: Where each member stands at commit ae51a748f with the fixes, the single axi4-plane and the scoria and andesite move of 2026-12-27 and the scheduler settings files of 2026-12-28 applied (evidence in Chapters 8, 9 and 10)
@@ -164,11 +164,17 @@ class has one rule for it.
   `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh`,
   `research-ip/scoria-ddr3-lpddr3/rtl/includes/scoria_sched_cfg.svh` and
   `research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_sched_cfg.svh`
-  each declare the same 29 `CFG_*` constants in the same order. The file
-  is included at the head of the parameter list of the member's core and
-  of each top wrapper (on andesite, of `andesite_core` and
-  `andesite_scheduler_plane`). Parameter defaults and the
-  `mc_scheduler_plane` instantiation read `CFG_*`.
+  each declare the same 57 `CFG_*` constants in the same order (29 until
+  memory-controllers MC-063). The file is included at the head of the
+  parameter list of the member's core and of each top wrapper (on
+  andesite, of `andesite_core` and `andesite_scheduler_plane`).
+- **One binding.** Every policy parameter `X` of `mc_scheduler_plane` has
+  its line `CFG_X`, and every member's instance binds it `.X(CFG_X)`, or
+  `.X(X)` where the core keeps a parameter `X` whose default is `CFG_X`
+  for a test or a top to override. No literal, alias or expression is
+  left in a binding (MC-063). 51 of the 57 settings are plane parameters;
+  the other 6 are run-time ties (the adaptive switch thresholds, the
+  streak cap value and the record store's age gate).
 - **pumice is the class reference.** It has the most history of the
   three members. scoria and andesite carry
   pumice's values.
@@ -179,25 +185,35 @@ class has one rule for it.
 - **A test holds it.**
   `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` checks that
   every file declares the same names, that every value differing from
-  the reference carries its reason, and that the register resets equal
-  the file (scoria's `SCHED_KNOBS`, `SCHED_BANK_DIR` and
-  `SCHED_FAIR_CFG`; pumice's `SCHED_FAIR_CFG.streak_cap`,
-  `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE` and the two fast-release fields
-  of `SCHED_POLICY`).
+  the reference carries its reason, that every instance binds the
+  settings, and that every field of the scheduler register block resets
+  to the file's value in pumice's and scoria's maps (`SCHED_POLICY`,
+  `SCHED_DIR_RP`, `SCHED_KNOBS`, `SCHED_FR_DIR`, `SCHED_FAIR_CFG`,
+  `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`). andesite has no register
+  map; its inputs are tied to the file.
+- **One register block.** The scheduler registers are defined once
+  (`common-ip/regs/mc_sched_csr.rdl`) and sit at the same offsets in
+  pumice's and scoria's maps and, for the registers the perf-efficient
+  class builds, in granite's and gabbro's. A register a controller does
+  not build leaves its offset empty. The block is described in
+  `docs/shared_mas/ch_sched_registers/01_sched_registers.md`.
 
-The drift that remains in the research class is two values:
+The drift that remains in the research class is four values, two of them
+on settings a BANK_PICK build does not read:
 
 | Member | Setting | Member's value | pumice's value | Reason stated in the file |
 |---|---|---|---|---|
-| scoria | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`scoria_sched_cfg.svh:35`) |
-| andesite | `CFG_DUAL_ISSUE` | 0 | 1 | `mc_dfi_4p0_plane` has no row lane (`andesite_sched_cfg.svh:14`) |
+| scoria | `CFG_RUNTIME_PICK_MODES` | 1 | 0 | Not yet aligned (MC-063); read by the per-entry core only, inert at BANK_PICK (`scoria_sched_cfg.svh:65`) |
+| scoria | `CFG_FR_FAST_CLASSIFY` | 1 | 0 | scoria TASK-010 set it for its 100 MHz build; not yet aligned (MC-063); read by the per-entry core only, inert at BANK_PICK (`scoria_sched_cfg.svh:75`) |
+| scoria | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`scoria_sched_cfg.svh:34`) |
+| andesite | `CFG_DUAL_ISSUE` | 0 | 1 | `mc_dfi_4p0_plane` has no row lane (`andesite_sched_cfg.svh:23`) |
 
 : Table 3.3: The scheduler settings that differ from the class reference, 2026-12-28
 
 The values themselves, per controller, are in the shared scheduler
 chapter, `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`,
-section "Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
-What the alignment changed on scoria, with the board pass, is in
+section "Which controller sets what" (Tables 8.2a, 8.2b, 8.2c and
+8.2 of the common-ip MAS). What the alignment changed on scoria, with the board pass, is in
 Chapter 9; what it changed on andesite, unmeasured, is in Chapter 10.
 
 ## How to read the rest

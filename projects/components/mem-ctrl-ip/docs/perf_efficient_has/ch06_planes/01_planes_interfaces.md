@@ -78,7 +78,7 @@ registers the channels at skid buffers and does four things
 - **It answers the host.** One B per AW, when the storage-plane reports the
   AW done; R through the read return.
 - **It holds the read return.** For this class that is the read return ring
-  (`RD_RETURN_RING` 1, GC:503, BC:597; Chapter 7).
+  (`RD_RETURN_RING` 1, GC:504, BC:598; Chapter 7).
 
 The storage-plane of this class, `mc_store_bank_fifo`, expands each record
 into its DRAM bursts and queues one entry per burst (Chapter 4).
@@ -86,8 +86,8 @@ into its DRAM bursts and queues one entry per burst (Chapter 4).
 The single plane does not carry three things the per-burst plane had: read
 and write combining, snarf (a read answered from a queued write), and the
 shared address mapper. Both member cores stop elaboration if
-`STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (GC:486-488,
-BC:580-582), and their combining counters read 0 (GC:696-697, BC:788-789).
+`STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (GC:487-489,
+BC:581-583), and their combining counters read 0 (GC:697-698, BC:789-790).
 The per-burst plane is archived
 (`common-ip/rtl/macro/archive/mc_axi4_plane.sv`).
 
@@ -98,8 +98,8 @@ Three properties are the same in every member:
   `TRK/perf-efficient-ip/granite-ddr2-lpddr2/task/closed/TASK-006.md:213`).
   Combining is not built at all in this class since 2026-12-27 (above).
 - **Narrow transfers are a build option.** A packing stage in the plane
-  handles them when `NARROW_EN` is 1. Both cores default to 0 (GC:108,
-  BC:125). The granite board build keeps 0; the gabbro board build sets 1
+  handles them when `NARROW_EN` is 1. Both cores default to 0 (GC:107,
+  BC:124). The granite board build keeps 0; the gabbro board build sets 1
   (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/rtl/gabbro_char_top.sv:71`).
 - **The AXI data width may differ from the DFI word.** Each member's top
   adds width gearing between the host port and the core; when the widths
@@ -156,12 +156,12 @@ Two blocks watch and never drive.
 - **Performance counters** (`mc_perf_counters`, and `mc_age_perf_counters`
   for the pool age). Event strobes from the store and the scheduler are
   counted and read back through the register block. They are a build option
-  of each core (`GRANITE_PERF_CNT`, GC:112; `GABBRO_PERF_CNT`, BC:129). The
+  of each core (`GRANITE_PERF_CNT`, GC:111; `GABBRO_PERF_CNT`, BC:128). The
   granite board build leaves them out; the gabbro board build has them
   (Chapter 12).
 - **The Ocelus monitor plane** (`mc_ocelus_plane`): bus monitors on the AXI4
   and DFI sides that emit packets on a monitor bus. A build option
-  (`HAS_MON`, GC:116, BC:131), off in both board builds (Chapter 12).
+  (`HAS_MON`, GC:115, BC:130), off in both board builds (Chapter 12).
 
 Both are documented once for the two built members in the shared MAS
 chapters

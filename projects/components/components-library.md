@@ -98,8 +98,15 @@ Latest revision of every PDF under `projects/components/`.
 | [REN_82c54_DST_19960325.pdf](legacy-ip/retro_legacy_blocks/References/REN_82c54_DST_19960325.pdf) | — | 675 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
 | [smbus-controller-i2c-devices-paper.pdf](legacy-ip/retro_legacy_blocks/References/smbus-controller-i2c-devices-paper.pdf) | — | 669 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
 | [SMBus_3_3_20240512.pdf](legacy-ip/retro_legacy_blocks/References/SMBus_3_3_20240512.pdf) | — | 769 KB | `projects/components/legacy-ip/retro_legacy_blocks/References/` |
-| [mem_ctrl_ip_common_MAS_v0.76.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_common_MAS_v0.76.pdf) | v0.76 | 6.8 MB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
-| [mem_ctrl_ip_family_HAS_v0.4.pdf](mem-ctrl-ip/common-ip/docs/mem_ctrl_ip_family_HAS_v0.4.pdf) | v0.4 | 796 KB | `projects/components/mem-ctrl-ip/common-ip/docs/` |
+| [HAS_mem-ctrl-family_v0.1.pdf](mem-ctrl-ip/docs/HAS_mem-ctrl-family_v0.1.pdf) | v0.1 | 1.4 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [HAS_perf-efficient-class_v0.1.pdf](mem-ctrl-ip/docs/HAS_perf-efficient-class_v0.1.pdf) | v0.1 | 3.0 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [HAS_research-class_v0.1.pdf](mem-ctrl-ip/docs/HAS_research-class_v0.1.pdf) | v0.1 | 3.8 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_common-ip_v0.1.pdf](mem-ctrl-ip/docs/MAS_common-ip_v0.1.pdf) | v0.1 | 26.2 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_ddr2-perf-efficient-granite_v0.1.pdf](mem-ctrl-ip/docs/MAS_ddr2-perf-efficient-granite_v0.1.pdf) | v0.1 | 23.5 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_ddr2-research-pumice_v0.1.pdf](mem-ctrl-ip/docs/MAS_ddr2-research-pumice_v0.1.pdf) | v0.1 | 23.8 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_ddr3-perf-efficient-gabbro_v0.1.pdf](mem-ctrl-ip/docs/MAS_ddr3-perf-efficient-gabbro_v0.1.pdf) | v0.1 | 27.0 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_ddr3-research-scoria_v0.1.pdf](mem-ctrl-ip/docs/MAS_ddr3-research-scoria_v0.1.pdf) | v0.1 | 19.0 MB | `projects/components/mem-ctrl-ip/docs/` |
+| [MAS_ddr4-research-andesite_v0.1.pdf](mem-ctrl-ip/docs/MAS_ddr4-research-andesite_v0.1.pdf) | v0.1 | 10.0 MB | `projects/components/mem-ctrl-ip/docs/` |
 | [AdaptiveHistoryBasedSchedulers__Hur2004.pdf](mem-ctrl-ip/references/AdaptiveHistoryBasedSchedulers__Hur2004.pdf) | — | 297 KB | `projects/components/mem-ctrl-ip/references/` |
 | [ElasticRefresh__Stuecheli2010.pdf](mem-ctrl-ip/references/ElasticRefresh__Stuecheli2010.pdf) | — | 492 KB | `projects/components/mem-ctrl-ip/references/` |
 | [MemoryAccessScheduling__Rixner2000.pdf](mem-ctrl-ip/references/MemoryAccessScheduling__Rixner2000.pdf) | — | 148 KB | `projects/components/mem-ctrl-ip/references/` |

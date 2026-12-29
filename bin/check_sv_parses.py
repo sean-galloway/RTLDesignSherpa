@@ -128,6 +128,14 @@ def filelists_listing(root: Path, rel: str) -> list[Path]:
     return _filelist_index(root).get(Path(rel).name, [])[:2]
 
 
+def _includers(root: Path, base: str) -> list[str]:
+    """Tracked .sv files that `include this header by name."""
+    r = subprocess.run(["git", "grep", "-l", "-F", f'`include "{base}"',
+                        "--", "*.sv"],
+                       cwd=root, capture_output=True, text=True)
+    return r.stdout.splitlines()
+
+
 def parse_errors(root: Path, rel: str) -> list[str]:
     """Syntax errors for one file, judged in a compilation unit that can
     actually resolve its types.
@@ -173,6 +181,28 @@ def parse_errors(root: Path, rel: str) -> list[str]:
                        "-f", str(fl)])
         if not _FL_VERDICT[key]:
             return []      # parses in its real unit; standalone was the problem
+
+    # An include FRAGMENT (.svh holding, say, the head of a parameter list) is
+    # not a compilation unit and no filelist lists it, so both attempts above
+    # fail on a healthy file: six <rock>_sched_cfg.svh fragments were reported
+    # as syntax errors while their suites passed. Its real unit is a file that
+    # `includes it; judge it through that file's filelist.
+    if rel.endswith(".svh"):
+        incs = [i for i in _includers(root, Path(rel).name)
+                if not i.endswith(".svh")]
+        if not incs and "module " not in text and "package " not in text:
+            # A fragment nothing includes yet (diorite's settings file: the
+            # controller has no RTL). No unit to judge it in -- say nothing.
+            return []
+        for inc in incs:
+            for fl in filelists_listing(root, inc):
+                key = str(fl)
+                if key not in _FL_VERDICT:
+                    _FL_VERDICT[key] = _syntax_errors(
+                        root, ["verilator", "--lint-only", "-sv", "--Wno-fatal",
+                               "-f", str(fl)])
+                if not _FL_VERDICT[key]:
+                    return []
 
     if needs_unit and not filelists_listing(root, rel):
         # No filelist lists it and it cannot stand alone -- we cannot judge it.

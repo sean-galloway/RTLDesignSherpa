@@ -118,6 +118,7 @@ OC_CHAPTER=16   # shared_mas/ch_ocelus_plane in the scoria book
 AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
 TR_CHAPTER=12   # shared_mas/ch_training_plane_ddr2 in the scoria book
 SC_CHAPTER=9    # shared_mas/ch_store_cam in the scoria book
+SR_CHAPTER=21   # shared_mas/ch_sched_registers, the last chapter of the scoria book
 BUILD_TREE=".build_scoria_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -128,6 +129,7 @@ done
 (cd scoria_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/scoria_mas")
 (cd shared_mas  && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
 find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
+  -e "s/\bSR\.\([0-9]\)/${SR_CHAPTER}.\1/g" \
   -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
   -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
   -e "s/\bTR\.\([0-9]\)/${TR_CHAPTER}.\1/g" \

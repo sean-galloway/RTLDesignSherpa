@@ -24,6 +24,17 @@
 
 The chapter is a dated record of three builds of the single axi4-plane tree on the Genesys2 at 100 MHz, each run through the eight granite profiles at transaction scale 4000: the first build (2026-12-27, `sku100axi1`), the build with three knob resets at pumice's values (2026-12-28, `sku100conv`), and the build with every scheduler setting at pumice's value (2026-12-28, `sku100align`), which is the current one. Each section says which build its numbers are from; the current reset values are those of the last section. No number from an earlier scoria build is carried forward as current; the last pass of the old stack (`sku100hr`, 2026-12-06: the per-burst plane and the BANK_PICK pick core on the head-record CAM store, one CAM entry per DRAM burst, 16 entries per direction) appears only as the "old" column.
 
+Every number in this chapter is from before memory-controllers MC-063
+(2026-12-28). The MC-063 tree has one build and one board pass, which is not in the sections below: scoria on the Genesys2 at 100 MHz, old `sku100align`, new `sku100mc063`, both from uncommitted trees: 189 cells, 0 mismatches; mean total bandwidth 3,569.9 to 3,569.4 MB/s; 0 cells moved 2 percent or more; routed LUT 67,161 to 67,669, FF 51,008 to 51,112, worst setup slack +0.595 to +0.731 ns (the convergence chapter of the common-ip MAS, "What was built and measured"). A second build the same day (`sku100mc063b`: the knob latch fix of memory-controllers BUG-023, and `DFI_PHASE.gear_ratio` made read-only) ran all eight profiles against `sku100mc063`: 189 cells, 0 mismatches, 3,569.4 to 3,570.3 MB/s, 0 cells moved 2 percent or more; routed LUT 67,669 to 67,699, FF 51,112 to 51,109, worst setup slack +0.731 to +0.599 ns. A third build (`sku100mc063c`) changes only the board constraints (the two fast-release bits and the knob latch inputs are timed paths, memory-controllers ISSUE-033): 189 cells, 0 mismatches, 3,570.3 to 3,569.0 MB/s; slack +0.599 to +0.480 ns; two `half_pair_gap0` cells read about 2,900 MB/s where they read about 2,995, which two reruns on the same bitstream showed to be run-to-run spread (the convergence chapter, Table 19.14 of the common-ip MAS). The chapter
+names registers as they were when the builds were measured:
+`SCHED_KNOBS.bank_rd_prio` is now `SCHED_POLICY.dir_mode`, and
+`SCHED_BANK_DIR` is now `SCHED_DIR_RP`. Where a section says one setting
+still differs from pumice's, that counts the 29 settings the file held then;
+the file now has 57 and three differ (the scheduler chapter, Table 10.2).
+The resets MC-063 changed (`SCHED_POLICY.dual_issue` 0 to 1,
+`PAGE_TIMEOUT_CFG.tr_init` 2 to 0, read priority on from reset) are not in
+any build measured here.
+
 ## Block diagram
 
 The per-block figures below follow the instance tree of Figure 5.1 (the core chapter); no separate area figure is drawn for this edition.

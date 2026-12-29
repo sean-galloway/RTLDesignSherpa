@@ -2,13 +2,14 @@
 // Tree: commit ae51a748f with the fixes of 2026-12-27 applied (mc_cmd_arb_bank.sv read from the commit). Build drawn: the pumice board build (Nexys A7,
 // ddr2_char_top -> ddr2_char_macro -> pumice_top_geared -> pumice_top -> pumice_core): ROW_WIDTH 13, NUM_BANKS 8,
 // NUM_ENTRIES 16, DFI_RATE 2, DRAM_BL 4, BURST_WORDS 1. pumice_core defaults differ only in geometry (ROW_WIDTH 14).
-// Parameters assumed (pumice_core.sv:1129-1182 through mc_scheduler_plane.sv:1513-1539): LA 2, EXACT_REC 1,
+// Parameters assumed (pumice_core.sv:1129-1182 through mc_scheduler_plane.sv:1547-1573): LA 2, EXACT_REC 1,
 // REC_LOCK 1, CAM_LOOKUP = row-hit lane, GATED_ROW 0, DIR_ADAPT 1, HAS_RD_PRIO 1, DIR_OWNS_ROWS 0, DIR_HOLD_IDLE 0,
 // DUAL_ISSUE 1, LANE_AGED 1, PRE_COURTESY_AGED 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1, AP_SIBLING_HOLD 1,
 // ROW_FIRE_STALE 1, CLOSE_ON_DRAIN 1, HAS_ZQ 0, RESTART_QUIESCE 0, REF_WAIT_RD_RETURN 0, HAS_STALL_STATS 1.
 // This .dot is the source of the figure (no generator script is kept).
-// CSR values named are the RDL resets (pumice_csr.rdl:1074-1089) and the build constants
-// rd_prio_en 1, wr_starve 512, wr_burst 128 (pumice_core.sv:1338-1340).
+// CSR values named are the RDL resets (pumice_csr.rdl:934-958). Since MC-063 the read-priority mode and its
+// bounds are registers (SCHED_POLICY.dir_mode, SCHED_DIR_RP), taken through the plane's knob latch
+// (pumice_core.sv:1329-1331, mc_scheduler_plane.sv:1189-1191); reset values 1, 512, 128.
 // Classes (common-ip/rtl/fub/mc_cmd_arb_bank.sv at HEAD, 2338-2553, 2753-2762):
 //   CSRs, records, arbiter requests, fire-stage strobes, the bar          -> Interface
 //   r_wr_wait / r_wr_starved (g_rd_prio); r_cur_idle / r_oth_wait / r_stalled /
@@ -23,14 +24,14 @@ digraph pumice_sched_direction {
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
-    csr  [label="CSRs and build constants (flopped)\nSCHED_DIR_ADAPT: en, idle [8], close [4],\nclose_excl, wr_hi [6], wr_lo [6]\nSCHED_DIR_STARVE.starve [12]; tRTW, tWTR\nrd_prio_en = 1, wr_starve = 512, wr_burst = 128", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    csr  [label="CSRs (flopped)\nSCHED_DIR_ADAPT: en, idle [8], close [4],\nclose_excl, wr_hi [6], wr_lo [6]\nSCHED_DIR_STARVE.starve [12]; tRTW, tWTR\nthrough the knob latch: SCHED_POLICY.dir_mode (reset 1),\nSCHED_DIR_RP.wr_starve (512), wr_burst (128)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
     recs [label="Head records (flopped)\nrd / wr head vld per bank (live sides),\nwrite depth = count of valid wr head + head2", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
     fire [label="Fire stage (comb from flops)\ncolumn fire and its direction,\nthe winner", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
     reqs [label="Arbiter stage (comb from flops)\nw_rd_col_any, w_wr_col_any: a live column\nrequest per direction", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
     { rank=same; csr; recs; fire; reqs; }
     csr -> recs -> fire -> reqs [style=invis];
 
-    starve [label="Write starvation (read priority)\nr_wr_wait [12]: cycles a write head is queued\nwith no write column; r_wr_starved =\nwait >= 512 (compare on the next count)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    starve [label="Write starvation (read priority)\nr_wr_wait [12]: cycles a write head is queued\nwith no write column; r_wr_starved =\nwait >= wr_starve (compare on the next count)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     cnt  [label="Adaptive counters and flags\nr_cur_idle [8]: cycles since the holder's last column\nr_oth_wait [12]: cycles the other side has waited\nr_stalled = idle >= max(dir_idle, turnaround)\nr_starved = wait >= dir_starve (0 = off)\nr_own_blk = idle >= dir_close\nr_drain: write depth >= wr_hi sets, <= wr_lo clears (wr_hi 0 = off)\nr_rd_turn: turned to reads, no read column yet", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     { rank=same; starve; cnt; }
     starve -> cnt [style=invis];
@@ -40,7 +41,7 @@ digraph pumice_sched_direction {
     nxt [label="Next direction, first match wins\n1. a column of the other direction fires: turn to it (not for a leftover fire the cycle after a turn)\n2. read priority: reads hold and the writes starved: turn to writes\n3. adaptive (en = 1): w_adapt_go AND the other side has a live column request: turn\n4. else stay; count this column fire into the batch\n(en = 0: the drained rule and the batch-cap rule of the non-adaptive core)",
          shape=polygon, sides=4, distortion=0.03, width=10.5, height=1.0, fillcolor="#FFF2CC"];
 
-    dreg [label="Direction register\nr_dir (0 reads, 1 writes), r_dir_batch [8],\nr_dir_flip (turned last cycle),\nr_batch_done: a write hold reached\nwr_burst = 128 columns (a read hold: no cap)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    dreg [label="Direction register\nr_dir (0 reads, 1 writes), r_dir_batch [8],\nr_dir_flip (turned last cycle),\nr_batch_done: a write hold reached\nwr_burst columns (a read hold: no cap)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
 
     use [label="What the direction gates (comb)\nw_xdir_ok = w_adapt_go: the other direction's columns may be taken\nrow order: the holder's row commands first; the other's once batch done, or once it is starved with only row requests (w_row_yield)\nblocked-owner close (w_own_blk): the holder may PRE a row the other direction still hits\nrow lane: PRE candidates of the holder's direction only (ride_wr_i = r_dir); record lock: kept only in the direction that holds next", shape=box];
 

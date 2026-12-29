@@ -37,7 +37,7 @@ The two pick cores are named in the common package (PK:136-137). The research
 class builds the per-entry core over its CAM store. The perf-efficient class
 builds **BANK_PICK** (`mc_cmd_arb_bank`): a pick over per-bank head records.
 With the per-bank FIFO store both members refuse any other core
-(GC:614-616, BC:705-708).
+(GC:615-617, BC:706-709).
 
 ## Block diagram
 
@@ -112,7 +112,7 @@ granite's file is the class reference, and gabbro's differs from it in
 one value, the restart quiesce (Chapter 3, "One settings file per
 member"). The values per controller are in the shared scheduler chapter,
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
+"Which controller sets what" (Tables 8.2a, 8.2b and 8.2 of the common-ip MAS).
 
 ## The row lane
 
@@ -122,10 +122,14 @@ column on one phase leaves room for a row command to a different bank on
 another. The class uses that: beside the main pick, a small second pick
 (`mc_row_lane`) chooses one extra ACT or PRE for a bank the main command does
 not touch. Both members build it (`DUAL_ISSUE`, GC:76, BC:88). A register
-field, `SCHED_POLICY.dual_issue`, enables it at run time (GC:424-427,
-BC:517-520). The field resets to 1 on granite and to 0 on gabbro, where the
-host program sets it. On granite the lane runs only when the memory type is
-DDR2 (GC:425). The row lane never issues a column.
+field, `SCHED_POLICY.dual_issue`, enables it at run time (GC:425-428,
+BC:518-521). The field resets to 1 on both members since
+memory-controllers MC-063; before, it reset to 1 on granite and to 0 on
+gabbro, where the host program set it. The reset alone does not start the
+lane: it also needs a row phase different from the read and write phases,
+and the phase registers reset to 0, so the lane runs once the host has
+programmed the phases (GC:427, BC:520). On granite the lane runs only when
+the memory type is DDR2 (GC:426). The row lane never issues a column.
 
 ## Page policy
 
@@ -142,7 +146,7 @@ One rule of the close-page setting is a build option of the pick: the
 close-page sibling hold (`BANK_AP_SIBLING_HOLD`). When the entry behind
 the head in the same queue is to the same row, the pick holds the
 auto-precharge so that the sibling issues on the open row. Both members
-build it (GC:794, BC:1010): granite as before, gabbro since 2026-12-28,
+build it (GC:799, BC:1010): granite as before, gabbro since 2026-12-28,
 when its settings were aligned to granite's. On the gabbro board that one
 change took the mean total over 189 cells from 2,611.0 to 3,501.4 MB/s
 (Chapter 10).
@@ -167,8 +171,14 @@ command class is legal. `mc_global_timers` keeps the spacings that cross
 banks (column to column, ACT to ACT, the limit on activates in a window, read
 and write turnaround). Every timing value is a register field, so one bitstream covers
 every speed grade and clock the PHY supports. The plane already carries the
-bank-group timers that DDR4 needs (`NUM_BG`, SP:39, SP:1008-1044); the
-BANK_PICK branch does not use them yet (SP:1667; Chapter 11).
+bank-group timers that DDR4 needs (`NUM_BG`, SP:47, SP:1023-1068); the
+BANK_PICK branch does not use them yet (SP:1691; Chapter 11). Since
+memory-controllers MC-063 the plane holds a stand-in for a BANK_PICK build
+with more than one bank group: it spaces every pair at the larger,
+same-group value (SP:1029-1032) and drives `cmd_bg_o` from the upper bits
+of the command's bank, because BANK_PICK leaves the bank group in the
+command word at 0 (SP:1972-1980). Neither built member has bank groups, so
+it is not built in granite or gabbro.
 
 ## What this chapter does not cover
 

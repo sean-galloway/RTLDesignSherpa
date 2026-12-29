@@ -51,4 +51,5 @@ def pytest_configure(config):
 
 def pytest_ignore_collect(collection_path, config):
     path_str = str(collection_path)
-    return 'logs' in path_str or 'local_sim_build' in path_str
+    # archive/ holds retired tests (kept for reference, not run)
+    return 'logs' in path_str or 'local_sim_build' in path_str or '/archive' in path_str

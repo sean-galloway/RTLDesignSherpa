@@ -49,8 +49,9 @@ import os
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
-# The controllers the table applies to: the direction register is granite's
-# (pumice has no dir_mode field).
+# The controllers the table applies to: the table was measured on granite,
+# whose direction register resets symmetric (pumice has the dir_mode field
+# since MC-063 and resets to read priority; no pumice cell is tuned).
 TUNED_CONTROLLERS = ("granite",)
 
 

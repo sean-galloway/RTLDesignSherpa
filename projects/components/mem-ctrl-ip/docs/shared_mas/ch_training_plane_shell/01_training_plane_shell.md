@@ -83,15 +83,15 @@ with that book's chapter number.
 
 | Controller | Training plane | Shell instance | Slot 0 | Slot 1 | Command channel | Calibration synchronizers |
 |---|---|---|---|---|---|---|
-| granite | `mc_training_plane`, GC:975-1019 | TP:290-319 | LPDDR2 ZQ calibration | LPDDR2 DQ calibration | to the scheduler plane's maintenance port | used, `dfi_clk` is the DFI clock |
-| pumice | `mc_training_plane`, PC:1384-1428 | TP:290-319 | as granite | as granite | as granite | as granite |
-| gabbro | `mc_xddr3_training_plane`, BC:1191-1230 | T3:160-189 | periodic ZQCS | tied off | `trn_cmd_*` left open; the ZQ request goes on the scheduler's ZQ port | inputs tied 0, `dfi_clk` is `mc_clk` |
-| scoria | `mc_xddr3_training_plane`, SC:1373-1412 | T3:160-189 | as gabbro | as gabbro | as gabbro | as gabbro |
+| granite | `mc_training_plane`, GC:1028-1072 | TP:290-319 | LPDDR2 ZQ calibration | LPDDR2 DQ calibration | to the scheduler plane's maintenance port | used, `dfi_clk` is the DFI clock |
+| pumice | `mc_training_plane`, PC:1360-1404 | TP:290-319 | as granite | as granite | as granite | as granite |
+| gabbro | `mc_xddr3_training_plane`, BC:1244-1283 | T3:160-189 | periodic ZQCS | tied off | `trn_cmd_*` left open; the ZQ request goes on the scheduler's ZQ port | inputs tied 0, `dfi_clk` is `mc_clk` |
+| scoria | `mc_xddr3_training_plane`, SC:1404-1443 | T3:160-189 | as gabbro | as gabbro | as gabbro | as gabbro |
 | andesite | `andesite_training_plane`, AT | AT:329-358 | read leveling (an MRS command) | CA and write-DQ training (`OP_MPC`) | to the andesite scheduler plane | inputs tied 0 |
 
 : Table TG.1: Training plane and shell use per controller
 
-| Shell parameter | granite, pumice (TP:290-296; GC:975-983, PC:1384-1392) | gabbro, scoria (T3:160-166) | andesite (AT:329-335) |
+| Shell parameter | granite, pumice (TP:290-296; GC:1028-1036, PC:1360-1368) | gabbro, scoria (T3:160-166) | andesite (AT:329-335) |
 |---|---|---|---|
 | `NUM_SLOTS` | 2 | 2 | 2 |
 | `BKW` | `$clog2(NUM_BANKS)`: 3 at 8 banks | 3 | 3 |
@@ -188,7 +188,7 @@ outputs are left open, its `dfi_clk` and `dfi_rstn` are `mc_clk` and
 
 | Parameter | Default | Meaning | gabbro | scoria |
 |---|---|---|---|---|
-| `NUM_CS` | 1 | Chip selects on the leveling pins | `NUM_CS` = `NUM_RANKS` = 1 (BC:64, 1192) | `NUM_CS` = 1 (SC:111, 1374) |
+| `NUM_CS` | 1 | Chip selects on the leveling pins | `NUM_CS` = `NUM_RANKS` = 1 (BC:66, 1245) | `NUM_CS` = 1 (SC:113, 1405) |
 | `CSW` | `(NUM_CS > 1) ? $clog2(NUM_CS) : 1` | Width of the chip-select index | 1 | 1 |
 
 : Table TG.5: `mc_xddr3_training_plane` parameters (T3:28-31)
@@ -209,13 +209,13 @@ outputs are left open, its `dfi_clk` and `dfi_rstn` are `mc_clk` and
 Only the low `CSW` bits of `wrlvl_cs_sel_i` are used (T3:124).
 
 Both cores connect the plane the same way, except that gabbro passes the
-constant `MEMTYPE_DDR3` and scoria its `memtype_i` port (BC:1198, SC:1380).
+constant `MEMTYPE_DDR3` and scoria its `memtype_i` port (BC:1251, SC:1411).
 `wrlvl_en_i` is the mode-register shadow's `wrlvl_en_o`. The leveling pins go
 to the DFI 3.1 plane's leveling crossing (`wl_req_cs_n_i`, `wl_strobe_i`,
-`wl_ack_cs_n_o`, `wl_prime_dq_o`; BC:1324-1328, SC:1509-1513), which is
+`wl_ack_cs_n_o`, `wl_prime_dq_o`; BC:1377-1381, SC:1540-1544), which is
 described in [the DFI 3.1 plane chapter](../ch_dfi_3p1_plane/01_dfi_3p1_plane.md).
 Both cores tie the scheduler plane's generic maintenance port to 0 and build
-it with `HAS_ZQ = 1` (BC:996, 1160-1168, 1183-1185; SC:1115, 1343-1351,
+it with `HAS_ZQ = 1` (BC:987, 1213-1221, 1236-1238; SC:1123, 1374-1382,
 1365-1367).
 
 In the pick core a ZQ request is taken as an override when `HAS_ZQ` is set
@@ -226,8 +226,8 @@ then runs its own tZQCS counter, loaded from `t_zqcs_i` on the grant
 
 The CSR fields reset with ZQCS off: `zq_enable` resets to 0 and the interval
 to 0 in both DDR3 register maps
-(`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:400-409`,
-`research-ip/scoria-ddr3-lpddr3/regs/scoria_csr.rdl:531`). The per-controller
+(`perf-efficient-ip/gabbro-ddr3-lpddr3/regs/gabbro_csr.rdl:404-413`,
+`research-ip/scoria-ddr3-lpddr3/regs/scoria_csr.rdl:540`). The per-controller
 chapters are
 [gabbro: training plane](../../gabbro_mas/ch06_init_refresh_training_dfi/03_training_plane.md)
 and

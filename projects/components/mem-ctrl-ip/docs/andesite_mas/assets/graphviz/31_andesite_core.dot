@@ -19,7 +19,7 @@ digraph andesite_core {
 
     axi  [label="mc_axi4_plane - u_axi_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
     store [label="mc_store_cam - u_store\non aclk, reset w_aresetn", shape=cylinder, fillcolor="#E8DFF5", width=4.5, group=C];
-    sched [label="andesite_scheduler_plane - u_sched_plane\nREC_STORE 1; on aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
+    sched [label="andesite_scheduler_plane - u_sched_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
     train [label="andesite_training_plane - u_train_plane\ncontrol on aclk; pin synchronizers\ninto and out of dfi_clk", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
     dfi  [label="mc_dfi_4p0_plane - u_dfi_plane\nctl side on aclk, pin side on dfi_clk\n(async FIFOs inside)", peripheries=2, fillcolor="#D6E4F0", group=C];
     { rank=same; dfi; train; }

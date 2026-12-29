@@ -151,20 +151,20 @@ Everything else is one shared copy in `common-ip/rtl/`.
 
 | Part | Block | granite instance | gabbro instance |
 |---|---|---|---|
-| axi4-plane | `mc_axi4_plane` | GC:490-510 | BC:584-604 |
-| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:617-637 | BC:709-729 |
-| Scheduler plane | `mc_scheduler_plane` | GC:806 | BC:1016 |
-| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` | GC:1093 | BC:1296 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1157, GC:1204 | BC:1429, BC:1476 |
-| Monitor plane | `mc_ocelus_plane` | GC:1234 | BC:1506 |
+| axi4-plane | `mc_axi4_plane` | GC:491-511 | BC:585-605 |
+| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:618-638 | BC:710-730 |
+| Scheduler plane | `mc_scheduler_plane` | GC:844 | BC:1055 |
+| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` | GC:1131 | BC:1334 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1195, GC:1242 | BC:1467, BC:1514 |
+| Monitor plane | `mc_ocelus_plane` | GC:1272 | BC:1544 |
 
 : Table 3.3: The shared blocks and where each member builds them
 
 Built with the per-bank FIFO store (`STORE_BACKEND` 1, the default of both
 cores: GC:65, BC:92), both cores refuse to elaborate with any pick core other
-than BANK_PICK (`g_bad_core`, GC:614-616, BC:705-708). Both cores build the
-axi4-plane with the read return ring (`RD_RETURN_RING` 1, GC:503, BC:597)
-and without the aggregation CAM (`AGG_DEPTH` 0, GC:506, BC:600).
+than BANK_PICK (`g_bad_core`, GC:615-617, BC:706-709). Both cores build the
+axi4-plane with the read return ring (`RD_RETURN_RING` 1, GC:504, BC:598)
+and without the aggregation CAM (`AGG_DEPTH` 0, GC:507, BC:601).
 
 ## One settings file per member
 
@@ -175,10 +175,14 @@ class has one rule for it.
   `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,
   `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
   and `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/includes/diorite_sched_cfg.svh`
-  each declare the same 29 `CFG_*` constants in the same order. The file
-  is included at the head of the parameter list of the member's core and
-  of its geared top (GC:32, BC:60). Parameter defaults and the
-  `mc_scheduler_plane` instantiation read `CFG_*`; the packages
+  each declare the same 57 `CFG_*` constants in the same order (29 until
+  memory-controllers MC-063). The file is included at the head of the
+  parameter list of the member's core and of its geared top (GC:32,
+  BC:60). Every policy parameter `X` of `mc_scheduler_plane` has its line
+  `CFG_X`, and the instance binds it `.X(CFG_X)`, or `.X(X)` where the
+  core keeps a parameter `X` whose default is `CFG_X` for a test or a top
+  to override; no literal, alias or expression is left in a binding
+  (MC-063). The packages
   `granite_pkg` and `gabbro_pkg` no longer hold the fast release, direction,
   read-priority and sibling-hold values.
 - **granite is the class reference.** It has the most history of the
@@ -190,16 +194,27 @@ class has one rule for it.
 - **A test holds it.**
   `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` checks that
   every file declares the same names, that every value differing from
-  the reference carries its reason, and that the register resets equal
-  the file (`SCHED_POLICY.dir_mode` and `SCHED_DIR_RP` on granite and
-  gabbro).
+  the reference carries its reason, that every instance binds the
+  settings, and that the register resets equal the file
+  (`SCHED_POLICY.dual_issue`, `fast_rd_release`, `fast_rearm_span` and
+  `dir_mode`, and `SCHED_DIR_RP`, on granite and gabbro).
+- **One register block.** The scheduler registers are defined once
+  (`common-ip/regs/mc_sched_csr.rdl`) and sit at the same offsets in
+  every controller's map. The class builds six of them (`SCHED_POLICY`
+  0x068, `SCHED_WR_WM` 0x06C, `PAGE_POLICY_CFG` 0x070, `PAGE_TIMEOUT_CFG`
+  0x074, `TIMINGS_RP_AP` 0x078, `SCHED_DIR_RP` 0x194); the five
+  research-class registers (0x1A0, 0x1A4, 0x1AC, 0x1D0, 0x1D4) are holes
+  in granite's and gabbro's maps, because the class does not build the
+  knob latch, the adaptive direction switch or the streak cap. The block
+  is described in
+  `docs/shared_mas/ch_sched_registers/01_sched_registers.md`.
 
 The drift that remains in the class is one value:
 
 | Member | Setting | Member's value | granite's value | Reason stated in the file |
 |---|---|---|---|---|
-| gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:35`) |
-| diorite | none | | | No RTL yet; the file carries granite's values (`diorite_sched_cfg.svh:12`) |
+| gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:34`) |
+| diorite | none | | | No RTL yet; the file carries granite's values (`diorite_sched_cfg.svh:14`) |
 
 : Table 3.5: The scheduler settings that differ from the class reference, 2026-12-28
 
@@ -212,7 +227,7 @@ No granite value changed.
 
 The values themselves, per controller, are in the shared scheduler
 chapter, `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
-"Which controller sets what" (Tables SP.2a, SP.2b and SP.2).
+"Which controller sets what" (Tables 8.2a, 8.2b, 8.2c and 8.2 of the common-ip MAS).
 
 ## Member status in one table
 

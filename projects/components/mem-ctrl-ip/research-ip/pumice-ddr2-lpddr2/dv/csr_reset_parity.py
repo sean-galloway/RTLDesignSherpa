@@ -27,7 +27,7 @@ OBS_* registers, +10 writable fields with the 2026-10-07 LPDDR2 calibration
 block, 78 by 2026-11-01 (three added without the count moving), +20 with
 the MON_* Ocelus block that day; 101 by 2026-11-30 with the count left at 98 (three
 more added without it moving), 103 with TIMINGS_RP_AP that day (MC-031). 111 on 2026-12-06 (pumice TASK-063: the seven SCHED_DIR_* fields, and the
-count re-based from 103 to the 104 already listed). 114 on 2026-12-10 (memory-controllers MC-043: SCHED_FAIR_CFG.streak_en / streak_cap, and the count re-based from 111 to the 112 already listed). 117 on 2026-12-17 (the CSR reset ruling: DFI_PHASE.gear_ratio became read-only, driven by the build, and the count re-based from 114 to the 117 already listed -- it had drifted again). DOCUMENTED_FIELD_COUNT below must always
+count re-based from 103 to the 104 already listed). 114 on 2026-12-10 (memory-controllers MC-043: SCHED_FAIR_CFG.streak_en / streak_cap, and the count re-based from 111 to the 112 already listed). 117 on 2026-12-17 (the CSR reset ruling: DFI_PHASE.gear_ratio became read-only, driven by the build, and the count re-based from 114 to the 117 already listed -- it had drifted again). 140 on 2026-12-28 (memory-controllers MC-063: SCHED_POLICY.dir_mode, SCHED_DIR_RP, SCHED_KNOBS and SCHED_FR_DIR, 23 fields that were build parameters). DOCUMENTED_FIELD_COUNT below must always
 equal len(FIELDS) --
 bin/tests/test_check_csr_reset_parity.py enforces it, because a count pinned
 anywhere else went stale and red for ten days (BUG-023).
@@ -71,7 +71,7 @@ _JEDEC = ("the JEDEC command-stream checker (dv/tbclasses/pumice_cmd_stream_chec
 # asserts len(FIELDS) == this number; the tripwire only works if the count
 # moves in the SAME commit as the fields. BUG-023: the old floor (>= 70) lived
 # in bin/tests, was never re-based at BUG-020, and was red for ten days.
-DOCUMENTED_FIELD_COUNT = 117
+DOCUMENTED_FIELD_COUNT = 140
 
 _MON_TEST = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv/tbclasses/mc_ocelus_tb.py"  # run by dv/tests/top/test_pumice_ocelus.py
 _MON_ORACLE = "packets land in the programmed windows with the expected types and counts; with a source off, none do"
@@ -279,6 +279,34 @@ FIELDS = {
     #      the record store; the resets are the Micro Architect's rulings ----
     "SCHED_FAIR_CFG.streak_en": dict(ships=0x1, note="streak cap on under records (MC-043 ruled Q6)"),
     "SCHED_FAIR_CFG.streak_cap": dict(ships=0x20, note="32 consecutive column commands per (bank, row) (MC-043 ruled NQ3; tuned in the perf gate)"),
+    # MC-063, the shared scheduler register block: the policy knobs that were
+    # build parameters on pumice are registers, as on scoria. Each resets to the
+    # value the build parameter had (pumice_sched_cfg.svh); the name-for-name
+    # equality is gated by common-ip dv/tests/macro/test_mc_sched_cfg_alignment.py.
+    # mc_scheduler_plane latches them only at a quiescent point.
+    "SCHED_POLICY.dir_mode": dict(ships=0x1, note="CFG_RD_PRIO_EN: read priority, what the build ran before the field existed"),
+    "SCHED_DIR_RP.wr_starve": dict(ships=0x200, note="CFG_WR_STARVE: 512 controller cycles a write head may wait under read priority"),
+    "SCHED_DIR_RP.wr_burst": dict(ships=0x80, note="CFG_WR_BURST: 128-column write hold cap under read priority"),
+    "SCHED_KNOBS.close_on_drain": dict(ships=0x1, note="CFG_CLOSE_ON_DRAIN; pumice_top ANDs the field with the CLOSE_ON_DRAIN build parameter"),
+    "SCHED_KNOBS.fr_prepick_ap_last": dict(ships=0x0, note="CFG_PREPICK_AP_LAST"),
+    "SCHED_KNOBS.fr_ap_next_row_early": dict(ships=0x1, note="CFG_AP_NEXT_ROW_EARLY"),
+    "SCHED_KNOBS.fr_ap_guard_same_row": dict(ships=0x1, note="CFG_AP_GUARD_SAME_ROW"),
+    "SCHED_KNOBS.fr_pre_early": dict(ships=0x1, note="CFG_PRE_EARLY"),
+    "SCHED_KNOBS.fr_ap_on_conflict": dict(ships=0x1, note="CFG_AP_ON_CONFLICT"),
+    "SCHED_KNOBS.fr_ap_drain_open": dict(ships=0x0, note="CFG_FR_AP_DRAIN_OPEN"),
+    "SCHED_KNOBS.fr_anre_lane": dict(ships=0x1, note="CFG_FR_ANRE_LANE"),
+    "SCHED_KNOBS.fr_ref_early": dict(ships=0x1, note="CFG_FR_REF_EARLY"),
+    "SCHED_KNOBS.fr_pre_hold_hit": dict(ships=0x1, note="CFG_FR_PRE_HOLD_HIT"),
+    "SCHED_KNOBS.fr_rd_prio": dict(ships=0x1, note="CFG_FR_RD_PRIO"),
+    "SCHED_KNOBS.pp_open_drain_arm": dict(ships=0x1, note="CFG_PP_OPEN_DRAIN_ARM"),
+    "SCHED_KNOBS.bank_ap_drain_armed": dict(ships=0x1, note="CFG_BANK_AP_DRAIN_ARMED"),
+    "SCHED_KNOBS.bank_ap_sibling_hold": dict(ships=0x1, note="CFG_BANK_AP_SIBLING_HOLD"),
+    "SCHED_KNOBS.bank_row_fire_stale": dict(ships=0x1, note="CFG_BANK_ROW_FIRE_STALE"),
+    "SCHED_KNOBS.bank_dir_owns_rows": dict(ships=0x0, note="CFG_DIR_OWNS_ROWS"),
+    "SCHED_KNOBS.bank_dir_hold_idle": dict(ships=0x0, note="CFG_DIR_HOLD_IDLE"),
+    "SCHED_FR_DIR.wr_starve": dict(ships=0x200, note="CFG_FR_WR_STARVE"),
+    "SCHED_FR_DIR.wr_burst": dict(ships=0x80, note="CFG_FR_WR_BURST"),
+    "SCHED_FR_DIR.dir_idle": dict(ships=0x20, note="CFG_FR_DIR_IDLE"),
 }
 
 # OBS_ROW_HIT[8] used to appear here as eight sw=rw waivers ("write clears").

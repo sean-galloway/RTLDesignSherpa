@@ -98,8 +98,12 @@ and it does not override JEDEC timing or the command-class alternation
 (Chapter 6).
 
 Two places where the age could also apply are built off in both members: the
-row lane (`LANE_AGED`, AB:353-360; GC:98, BC:117) and the precharge
-courtesy (`PRE_COURTESY_AGED`, AB:361-369; GC:103, BC:118).
+row lane (`LANE_AGED`, AB:353-360) and the precharge courtesy
+(`PRE_COURTESY_AGED`, AB:361-369). The two are lines of the scheduler
+settings files, `CFG_LANE_AGED` 0 and `CFG_PRE_COURTESY_AGED` 0. Before
+memory-controllers MC-063 each core carried them as core parameters
+defaulted to the setting; MC-063 removed the core parameters and binds the
+settings directly at the plane instance (GC:801-802, BC:1012-1013).
 
 ## What it cost and what it bought
 

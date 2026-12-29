@@ -26,7 +26,6 @@ Don't override. Generated from: $root
 | 0x02C|          MR3          |              Mode Register 3              |
 | 0x048|     REFRESH_TUNING    |               Refresh Tuning              |
 | 0x04C|        ADDR_MAP       |                Address Map                |
-| 0x050|     TIMINGS_RP_AP     |Timings: auto-precharge tRP per column path|
 | 0x054|    TIMINGS_RTP_RTW    |            Timings: tRTP / tRTW           |
 | 0x058|      INIT_TIMING0     |        Init Timing 0: tINIT / tDLLK       |
 | 0x05C|      INIT_TIMING1     |         Init Timing 1: MRS spacing        |
@@ -36,6 +35,7 @@ Don't override. Generated from: $root
 | 0x06C|      SCHED_WR_WM      |         Scheduler Write Watermarks        |
 | 0x070|    PAGE_POLICY_CFG    |             Page Policy Config            |
 | 0x074|    PAGE_TIMEOUT_CFG   |            Page Timeout Config            |
+| 0x078|     TIMINGS_RP_AP     |Timings: auto-precharge tRP per column path|
 | 0x0C0|      INIT_TIMING2     |           Init Timings 2 (DDR3)           |
 | 0x0C4|         ZQ_CFG        |           ZQ Calibration Config           |
 | 0x0C8|      ZQ_INTERVAL      |          ZQ Calibration Interval          |
@@ -44,17 +44,17 @@ Don't override. Generated from: $root
 | 0x0D4|     WRLVL_TIMING0     |          Write Leveling Timings 0         |
 | 0x0D8|     WRLVL_TIMING1     |          Write Leveling Timings 1         |
 | 0x0DC|     WRLVL_TIMING2     |          Write Leveling Timings 2         |
-| 0x0E0|     WRLVL_STATUS0     |           Write Leveling Status           |
-| 0x0E4|     WRLVL_STATUS1     |          Write Leveling Status 1          |
-| 0x0E8|    ZQ_OBS_INTERVAL    |    ZQ Calibration Interval Observation    |
+| 0x0F4|     WRLVL_STATUS0     |           Write Leveling Status           |
+| 0x0F8|     WRLVL_STATUS1     |          Write Leveling Status 1          |
+| 0x0FC|    ZQ_OBS_INTERVAL    |    ZQ Calibration Interval Observation    |
 | 0x140|        REF_CTRL       |            Refresh Mode Control           |
 | 0x15C|     REF_STATS_REF     |          Refresh Stats: Refreshes         |
-| 0x184|   REF_STATS_POSTPONE  |       Refresh Stats: Postpone Events      |
-| 0x188|    REF_STATS_PULLIN   |       Refresh Stats: Pull-In Events       |
 | 0x18C|   STORE_STATS_MERGE   |         Store Stats: Write Merges         |
 | 0x190|  STORE_STATS_RD_MERGE |          Store Stats: Read Merges         |
 | 0x194|      SCHED_DIR_RP     | Scheduler Read-Priority Direction Register|
 | 0x198|       REF_STATUS      |               Refresh Status              |
+| 0x1D8|   REF_STATS_POSTPONE  |       Refresh Stats: Postpone Events      |
+| 0x1DC|    REF_STATS_PULLIN   |       Refresh Stats: Pull-In Events       |
 | 0x200|        MON_CTRL       |              Ocelus: Control              |
 | 0x204|   MON_LATENCY_THRESH  |         Ocelus: Latency Threshold         |
 | 0x208|       MON_ROUTE       |           Ocelus: Packet Routing          |
@@ -478,37 +478,6 @@ ROW_MAJOR.</p>
 
 <p>Reserved</p>
 
-### TIMINGS_RP_AP register
-
-- Absolute Address: 0x50
-- Base Offset: 0x50
-- Size: 0x4
-
-<p>The tRP the bank timer's auto-precharge self-close reloads, in
-MC cycles, per column path (memory-controllers MC-020). The
-self-close fires when its later counter (tRAS from the ACT, or
-the column's tRTP / tWR) reaches zero; the field is the exact
-hop from that fire to the next ACT, enforced as exactly N.
-Reset = tRP's reset, i.e. the shared tRP.</p>
-
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 7:0 | tRP_AP_RD|  rw  | 0x3 |  — |
-| 15:8| tRP_AP_WR|  rw  | 0x3 |  — |
-|31:16|   RSVD   |   r  | 0x0 |  — |
-
-#### tRP_AP_RD field
-
-<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
-
-#### tRP_AP_WR field
-
-<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)</p>
-
-#### RSVD field
-
-<p>Reserved</p>
-
 ### TIMINGS_RTP_RTW register
 
 - Absolute Address: 0x54
@@ -599,48 +568,42 @@ cover the larger. 12 nCK = 3 MC cycles + the phase margin -&gt; 4.</p>
 - Size: 0x4
 
 <p>Which DFI sub-phase carries the READ vs WRITE command, to match
-the PHY's rdphase/wrphase contract. The fields are 2 bits, one
-per phase of the 4-phase gear this map describes; a build at
-another DFI_RATE clamps a value past its last phase to the last
-phase (never wraps). The reset 0 / 0 is a placeholder carried
+the PHY's rdphase/wrphase contract. The phase fields are 3 bits,
+the layout of the pumice, scoria and granite maps (converged
+2026-12-28). A value above DFI_RATE-1 is not legal when
+DFI_RATE &lt; the field width (the Genesys2 build is a 4-phase
+gear: 0..3); gabbro_top_geared clamps such a value to the
+build's last phase, it never wraps. The reset 0 / 0 is a placeholder carried
 from scoria (its DDR2 a7ddrphy board point), not derived for
 the Genesys2 k7ddrphy at CL 6 / CWL 5: board measurement
-pending (gabbro TASK-001 phase 4). gear_ratio is read-only: the gear is the
-build's DFI_RATE (Genesys2 k7ddrphy nphases 4 -&gt; 2). bl is the
+pending (gabbro TASK-001 phase 4). gear_ratio is read-only and
+driven by the build: gabbro_top_geared drives it from its
+GEAR_RATIO parameter, log2(DFI_RATE), the same constant the
+DFI plane runs at (Genesys2 k7ddrphy nphases 4 -&gt; reads 2). bl is the
 JEDEC burst length the controller frames DFI words with; it
 must equal MR0's (8 on DDR3). row_phase places every
 non-column command and the DUAL_ISSUE row lane.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 1:0 | rd_phase |  rw  | 0x0 |  — |
-| 3:2 | RSVD_3_2 |   r  | 0x0 |  — |
-| 5:4 | wr_phase |  rw  | 0x0 |  — |
-|  6  |  RSVD_6  |   r  | 0x0 |  — |
-| 8:7 |gear_ratio|   r  | 0x2 |  — |
+| 2:0 | rd_phase |  rw  | 0x0 |  — |
+| 6:4 | wr_phase |  rw  | 0x0 |  — |
+| 8:7 |gear_ratio|   r  |  —  |  — |
 | 12:9|    bl    |  rw  | 0x8 |  — |
-|14:13| row_phase|  rw  | 0x0 |  — |
-|31:15|   RSVD   |   r  | 0x0 |  — |
+|15:13| row_phase|  rw  | 0x0 |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
 
 #### rd_phase field
 
-<p>READ command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
-
-#### RSVD_3_2 field
-
-<p>Reserved</p>
+<p>READ command DFI sub-phase. Values above DFI_RATE-1 are not legal (clamped to the last phase). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
 
 #### wr_phase field
 
-<p>WRITE command DFI sub-phase (0..3). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
-
-#### RSVD_6 field
-
-<p>Reserved</p>
+<p>WRITE command DFI sub-phase. Values above DFI_RATE-1 are not legal (clamped to the last phase). Reset is a scoria placeholder, not k7ddrphy-derived: board-measure pending</p>
 
 #### gear_ratio field
 
-<p>gear_ratio = log2(DFI_RATE). Read-only at log2(GABBRO_DFI_MHZ/GABBRO_ACLK_MHZ) = log2(400/100) = 2.</p>
+<p>gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (gabbro_top_geared GEAR_RATIO), which the DFI plane runs. The Genesys2 board build (DFI_RATE 4, 400 / 100 MHz) reads 2. Writes are ignored.</p>
 
 #### bl field
 
@@ -648,7 +611,7 @@ non-column command and the DUAL_ISSUE row lane.</p>
 
 #### row_phase field
 
-<p>Non-column (row) command DFI sub-phase (0..3): every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. The lane runs only with this off rd_phase and wr_phase. Static: change only while idle.</p>
+<p>Non-column (row) command DFI sub-phase: every ACT / PRE / REF / MRS / ZQ, and the DUAL_ISSUE row lane. Values above DFI_RATE-1 are not legal (clamped to the last phase). The lane runs only with this off rd_phase and wr_phase. Static: change only while idle.</p>
 
 #### RSVD field
 
@@ -666,7 +629,10 @@ PLACEHOLDERS carried from scoria's DDR2 a7ddrphy board point,
 not derived for the Genesys2 k7ddrphy at CL 6 / CWL 5; they are
 what gabbro_core's T_RTW default is derived from. Board
 measurement pending (gabbro TASK-001 phase 4).
-memtype is a read-only constant: gabbro is DDR3-only, and the
+memtype is a read-only constant: gabbro is DDR3-only (gabbro_core
+has no memory-type input and builds no LPDDR3 path, so there is
+nothing a writable bit could select; the other three maps have
+it rw), and the
 field reads 0 in scoria's encoding (0 = DDR3) so software that
 reads it by name identifies the part. refresh_burst: 1..8 REFs
 drained per refresh request.
@@ -733,22 +699,31 @@ act.</p>
 - Base Offset: 0x68
 - Size: 0x4
 
-<p>Axis 1 (Rixner FR-FCFS variants). All fields 0 = build default.</p>
+<p>The scheduler's run-time policy bits. order_mode, prio_sub,
+row_sel, col_sel, access_pref and qos_en are the per-entry
+(FR-FCFS) core's pick modes: 0 = build default, and they are
+inert on a BANK_PICK build (every controller's pick core since
+MC-043 / MC-060). dual_issue, fast_rd_release, fast_rearm_span
+and dir_mode are live on every controller; age_thresh is read by
+the store that has an age (the per-bank FIFO store's pool age on
+the perf-efficient class).</p>
 
-| Bits| Identifier|Access|Reset|Name|
-|-----|-----------|------|-----|----|
-| 1:0 | order_mode|  rw  | 0x0 |  — |
-| 3:2 |  prio_sub |  rw  | 0x0 |  — |
-| 5:4 |  row_sel  |  rw  | 0x0 |  — |
-| 7:6 |  col_sel  |  rw  | 0x0 |  — |
-| 9:8 |access_pref|  rw  | 0x0 |  — |
-|  10 |  RSVD_10  |   r  | 0x0 |  — |
-|  11 |   qos_en  |  rw  | 0x0 |  — |
-|  12 | dual_issue|  rw  | 0x0 |  — |
-|15:13| RSVD_15_13|   r  | 0x0 |  — |
-|23:16| age_thresh|  rw  | 0x4 |  — |
-|  24 |  dir_mode |  rw  | 0x0 |  — |
-|31:25| RSVD_31_25|   r  | 0x0 |  — |
+| Bits|   Identifier  |Access|Reset|Name|
+|-----|---------------|------|-----|----|
+| 1:0 |   order_mode  |  rw  | 0x0 |  — |
+| 3:2 |    prio_sub   |  rw  | 0x0 |  — |
+| 5:4 |    row_sel    |  rw  | 0x0 |  — |
+| 7:6 |    col_sel    |  rw  | 0x0 |  — |
+| 9:8 |  access_pref  |  rw  | 0x0 |  — |
+|  10 |    RSVD_10    |   r  | 0x0 |  — |
+|  11 |     qos_en    |  rw  | 0x0 |  — |
+|  12 |   dual_issue  |  rw  | 0x1 |  — |
+|  13 |fast_rd_release|  rw  | 0x1 |  — |
+|  14 |fast_rearm_span|  rw  | 0x1 |  — |
+|  15 |    RSVD_15    |   r  | 0x0 |  — |
+|23:16|   age_thresh  |  rw  | 0x4 |  — |
+|  24 |    dir_mode   |  rw  | 0x0 |  — |
+|31:25|   RSVD_31_25  |   r  | 0x0 |  — |
 
 #### order_mode field
 
@@ -768,31 +743,39 @@ act.</p>
 
 #### access_pref field
 
-<p>Address-arbiter class preference: 0=default, 1=column_first, 2=row_first, 3=precharge_first</p>
+<p>Address-arbiter class preference. 0=default: BANK PREPARATION -- the classes alternate as mc_cmd_arb_bank's do (after a column a ready row command takes the slot: an ACT to an idle bank, the demand PRE of a drained one; after a row command, columns; with one class pending the other falls through), so the next bank's ACT rides inside the current column run and tRCD is hidden (pumice TASK-045, 2026-10-23). 1=column_first: every row command behind the column stream (identical to 0 at tCCD &gt;= 2, where the ACT already lands in the column's dead time). 2=row_first, 3=precharge_first: fixed class orders (TASK-002). Per-entry core only; BANK_PICK ignores the field.</p>
 
 #### RSVD_10 field
 
-<p>Reserved</p>
+<p>Reserved (was auto_precharge_en, never consumed: auto-precharge is driven by PAGE_POLICY_CFG.policy_mode)</p>
 
 #### qos_en field
 
-<p>1 = factor AxQOS into the pick (highest ready first, age tie-break)</p>
+<p>1 = factor AxQOS into the pick (highest ready first, age tie-break). Per-entry core only.</p>
 
 #### dual_issue field
 
-<p>Dual issue (granite's MC-014 row lane, on gabbro's DFI 3.1 plane, gabbro TASK-001): a ready demand ACT or PRE to another bank rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own. Takes effect only on a DUAL_ISSUE build (the FPGA SKU), with row_phase different from rd_phase and wr_phase and one column command per DFI word. The lever for the patterns that need an ACT per 32-byte beat (close_page, bank interleave). Reset 0, as granite: the host turns it on. Static: change only while idle.</p>
+<p>Dual issue, the row lane (pumice TASK-047, memory-controllers MC-014): a ready demand ACT or PRE rides the same DFI word as a column, on DFI_PHASE.row_phase, instead of taking a command slot of its own; a row command that can ride the lane no longer takes a column's slot (one whose bank a column candidate holds still does). Takes effect only on a DUAL_ISSUE build, with row_phase different from rd_phase and wr_phase and one column command per DFI word (and not on LPDDR2, whose command fills the CA word). Reset = CFG_DUAL_ISSUE: on where the lane is built (the recommended setting; CSR reset ruling 2026-12-17, extended to the DDR3 controllers by MC-063). With DFI_PHASE at its reset, where row_phase equals the column phases, the lane stays inert until the host moves the column phases off row_phase. Static: change only while the controller is idle.</p>
 
-#### RSVD_15_13 field
+#### fast_rd_release field
+
+<p>Fast read release (mc_scheduler_plane FAST_RD_RELEASE): after the command line has been idle for CMD_DELAY plus the largest programmed timing, commands skip the CMD_DELAY write-data lead until the next WRITE, which takes the full delay again. 0 = the uniform delay. Reset = CFG_FAST_RD_RELEASE (on since 2026-11-07: pumice BUG-033, a lost release token in the scheduler plane, fixed e91fb524e; 6 cycles less read latency with the bit on). Takes effect only on a FAST_RD_RELEASE build; safe to change at any time (clearing only returns the stream to the uniform delay). A live register bit on the perf-efficient class since MC-063 (tied on before).</p>
+
+#### fast_rearm_span field
+
+<p>Fast read release re-arm (memory-controllers BUG-009; mc_cmd_release FAST_REARM_SPAN). 0 = the idle-run rule: after a WRITE the release re-arms only once the command line has been idle CMD_DELAY plus the largest programmed timing (tRFC-class), so single reads spaced closer than that stay on the full delay for the whole read phase. 1 = the span rule: it re-arms as soon as every spacing an earlier delayed command started has expired at the DFI (ACT tRCD / tRAS / tRC / tRRD / tFAW and its auto-precharge close, RD tRTP / tCCD, WR tWTR / tWR, PRE tRP, REF tRFC, ZQCS tZQCS) and the line is empty. Both are proved in formal/mc_common/mc_cmd_release. Reset = CFG_FAST_REARM_SPAN (on since 2026-12-09, the Micro Architect). Takes effect only on a FAST_REARM_SPAN build with fast_rd_release set; safe to change at any time. A register bit on scoria, granite and gabbro since MC-063 (tied to the setting before).</p>
+
+#### RSVD_15 field
 
 <p>Reserved</p>
 
 #### age_thresh field
 
-<p>Pool-age threshold of the FIFO store (HAS_AGE builds; granite's memory-controllers MC-058, ported to gabbro 2026-12-26). An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them (the tie-break only: the PRE courtesy and the row lane ignore it, LANE_AGED / PRE_COURTESY_AGED 0). 0 = off: the class pick round-robins. RESET 4: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x, single-direction column streams lose a cycle at each bank change; 16: 1.000x / 0.985x; 64: never fires). Inert at HAS_AGE 0</p>
+<p>Age threshold. Per-bank FIFO store (HAS_AGE builds, memory-controllers MC-058): the pool-age threshold. An entry is pushed at the largest live age across ALL bank queues (both directions), plus one unless a retirement lands at the same edge, 0 into an empty pool; every age steps toward 0 on each retirement and saturates there, so age 0 marks the pool's oldest. A bank-queue head at age 0 that has waited age_thresh - 1 cycles there is aged, and BANK_PICK takes aged heads first inside a class, round-robin among them. 0 = off: the class pick round-robins. Reset 4 on the perf-efficient class: against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x (1: 0.994x / 0.937x; 16: 1.000x / 0.985x; 64: never fires). Per-entry core (research class, order_mode 3): age in MC cycles / 16 above which a reference is boosted; reset 0, inert on BANK_PICK.</p>
 
 #### dir_mode field
 
-<p>Direction register mode (MC-024). 0 = symmetric (reset), 1 = read priority (SCHED_DIR_RP). Change only while idle.</p>
+<p>Direction register mode: the BANK_PICK read priority (memory-controllers MC-024). 0 = symmetric: both directions capped at SCHED_WR_WM.wr_batch_max, the bus turns when a direction drains or hits the cap. 1 = read priority: a read hold has no cap, a write hold is capped at SCHED_DIR_RP.wr_burst columns, and the bus also turns to the writes when a write head has waited SCHED_DIR_RP.wr_starve cycles with no write column. Reset = CFG_RD_PRIO_EN: 1 on the research class (read priority, as its build parameter and scoria's SCHED_KNOBS.bank_rd_prio were before MC-063), 0 on the perf-efficient class (the most generic setting, the Micro Architect's 2026-11-24 rule). Change it only while the controller is idle; on a controller with the knob latch (research class) it is taken at the next quiescent point, with SCHED_DIR_RP.</p>
 
 #### RSVD_31_25 field
 
@@ -804,9 +787,22 @@ act.</p>
 - Base Offset: 0x6C
 - Size: 0x4
 
-<p>wr_high_wm / wr_low_wm are read only by the FRFCFS research
-arbiter; gabbro builds BANK_PICK, so both are INERT (as on
-granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
+<p>Write-batching drain hysteresis and the direction batch cap.</p>
+<p>wr_high_wm / wr_low_wm are read only by the per-entry (FR-FCFS)
+core: 0/0 disables the hysteresis, 2/1 is the reset. They are
+INERT on a BANK_PICK build (mc_scheduler_plane ties both off for
+it; found 2026-11-01, granite TASK-003), where the pick's
+direction register does this job.</p>
+<p>On the per-entry core the hysteresis amortises tWTR/tRTW over a
+drain instead of paying it per direction switch: +11.9%..+30.5%
+bus on the Nexys A7 at 1+1 across gaps 4..15, and never below
++0%. 2/1 over 8/4 because it wins at gaps 12 and 15, ties at 4,
+and a shallower drain parks reads behind a shorter write run
+(pumice TASK-007).</p>
+<p>wr_batch_max is the direction batch cap of the symmetric
+direction register (SCHED_POLICY.dir_mode 0). On the
+perf-efficient class it is read-only at the build's
+DIR_BATCH_MAX.</p>
 
 | Bits| Identifier |Access|Reset|Name|
 |-----|------------|------|-----|----|
@@ -817,15 +813,15 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 
 #### wr_high_wm field
 
-<p>Write-drain start watermark. INERT on BANK_PICK.</p>
+<p>Start back-to-back write drain when the write buffer crosses this. Per-entry core only; inert on BANK_PICK.</p>
 
 #### wr_low_wm field
 
-<p>Write-drain stop watermark. INERT on BANK_PICK.</p>
+<p>Stop the drain when occupancy falls to this. Per-entry core only; inert on BANK_PICK.</p>
 
 #### wr_batch_max field
 
-<p>Direction batch cap (columns per direction before the bus turns to a waiting other direction). Read-only at GABBRO_DIR_BATCH_MAX = 255.</p>
+<p>Direction batch cap: consecutive column fires in one direction before the scheduler hands the bus to the other direction while it is waiting. 0 = unbounded, which starves reads under a continuous writer. Research class: read-write, reset 16 (tRTW amortises across the batch, so the benefit saturates: 20 cycles over 16 writes is 1.25 cycles each). Perf-efficient class: read-only at the build's DIR_BATCH_MAX, 255, the field maximum (measured best of 64/128/255 on concurrent read+write, 2026-10-30).</p>
 
 #### RSVD field
 
@@ -837,8 +833,7 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 - Base Offset: 0x70
 - Size: 0x4
 
-<p>Axis 2 mode select. Reset 4 (hybrid), granite's measured default
-(on DDR2; not re-measured on DDR3).</p>
+<p>Page-policy mode select (mc_page_policy). 0 = build default.</p>
 
 |Bits| Identifier|Access|Reset|Name|
 |----|-----------|------|-----|----|
@@ -847,11 +842,11 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 
 #### policy_mode field
 
-<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=hybrid (reset). 5..7 retired: fall through to the build default.</p>
+<p>0=build default, 1=static_open, 2=static_close, 3=fixed_open, 4=drain_timeout (the hybrid; live since 2026-10-30, mc_page_policy MODE_DRAIN_TIMEOUT). 5..7 retired (5 adapt_access 2026-09-27; 6/7 rbl_static / rbl_dyn 2026-09-26): a write of 5..7 falls through to the build default. Mode 3, fixed_open: no auto-precharge from the policy; a row idle for PAGE_TIMEOUT_CFG.tr_init cycles is precharged in the background, and with tr_init 0 the predictor-armed close-on-drain carries the row walk. Mode 4, hybrid: auto-precharge on the column when a different row is already queued behind it in its bank; on a drained queue only where the bank's close history allows it (rows short-lived and followed by a different row, no re-open of a closed row since); the idle timeout closes everything else. RESET: 3 on the research class with tr_init 0 (pumice TASK-013 / TASK-048); 4 on the perf-efficient class with tr_init 2 (granite TASK-003: on the board 2026-10-31 at 100 MHz, 60 cells shared with LiteDRAM, the hybrid is within 1 percent of the best granite mode on all 60).</p>
 
 #### RSVD field
 
-<p>Reserved</p>
+<p>Reserved (bits 13:3 were policy_scope, ctr_width, ctr_open_max and ctr_init of the adapt_time / adapt_access modes, retired 2026-09-27)</p>
 
 ### PAGE_TIMEOUT_CFG register
 
@@ -859,7 +854,8 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 - Base Offset: 0x74
 - Size: 0x4
 
-<p>fixed_open / hybrid idle timeout (MC cycles).</p>
+<p>The page policy's idle timeout (MC cycles). tr_init is the only
+live field; the adapt_time clamps and step retired 2026-09-27.</p>
 
 |Bits|Identifier|Access|Reset|Name|
 |----|----------|------|-----|----|
@@ -868,7 +864,44 @@ granite). wr_batch_max is read-only at GABBRO_DIR_BATCH_MAX.</p>
 
 #### tr_init field
 
-<p>TR init: idle MC cycles a row is held open before the background precharge. 0 DISABLES the timeout. Reset 2 (granite).</p>
+<p>TR init: idle MC cycles a row is held open before the background precharge fires, in policy_mode 3 (fixed_open) and for the rows mode 4 (hybrid) does not auto-precharge. 0 = no idle timer (it is not a build-default sentinel on this field). RESET 0 on the research class (pumice TASK-048, 2026-10-23; scoria since MC-063): under fixed_open the row walk is closed by the armed close-on-drain (an auto-precharge on the row's last visible column), which does what the timer did for one thread, and at two or more threads a 2-cycle timer closed banks whose generator merely had nothing in the window -- 539 vs 555 MB/s streaming writes at eight threads, never more than 8 MB/s better in any cell (perf proxy, board geometry). RESET 2 on the perf-efficient class, the measured optimum under the hybrid (board 2026-09-27 at 75 MHz: TR=1 and TR=2 identical, the cliff is between 2 and 3 on col_major).</p>
+
+#### RSVD field
+
+<p>Reserved (was tr_min, tr_max and tr_step of adapt_time, retired 2026-09-27; bit positions held so tr_init does not move)</p>
+
+### TIMINGS_RP_AP register
+
+- Absolute Address: 0x78
+- Base Offset: 0x78
+- Size: 0x4
+
+<p>The tRP the bank timer's auto-precharge self-close reloads, in
+MC cycles, per column path (memory-controllers MC-020 decision
+2). The self-close fires the cycle its later counter reaches
+zero -- tRAS from the ACT, or the column's recovery (tRTP / tWR)
+-- and the DRAM starts its internal precharge at the CK that
+recovery ends, so the distance from the fire to the next ACT is
+not the explicit PRE's tRP. The host derives each field as the
+exact hop to an ACT on the row phase. Enforced as exactly N from
+the fire. Reset = the controller's tRP reset, so an unprogrammed
+register is the shared tRP. At 0x078 in every map since MC-063
+(granite and gabbro had it at 0x050, INIT_TUNING's offset in the
+research class).</p>
+
+| Bits|Identifier|Access|Reset|Name|
+|-----|----------|------|-----|----|
+| 7:0 | tRP_AP_RD|  rw  | 0x3 |  — |
+| 15:8| tRP_AP_WR|  rw  | 0x3 |  — |
+|31:16|   RSVD   |   r  | 0x0 |  — |
+
+#### tRP_AP_RD field
+
+<p>tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
+
+#### tRP_AP_WR field
+
+<p>tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N</p>
 
 #### RSVD field
 
@@ -1076,8 +1109,8 @@ wider implementation needs no map change.</p>
 
 ### WRLVL_STATUS0 register
 
-- Absolute Address: 0xE0
-- Base Offset: 0xE0
+- Absolute Address: 0xF4
+- Base Offset: 0xF4
 - Size: 0x4
 
 <p>Four outcomes must be distinguishable: never attempted, converged,
@@ -1098,8 +1131,8 @@ timed out, swept with no flip.</p>
 
 ### WRLVL_STATUS1 register
 
-- Absolute Address: 0xE4
-- Base Offset: 0xE4
+- Absolute Address: 0xF8
+- Base Offset: 0xF8
 - Size: 0x4
 
 <p>Sampled result, the outcome bits, and the mode-register shadow's
@@ -1160,8 +1193,8 @@ MR0 WR / MR1 write-leveling decode.</p>
 
 ### ZQ_OBS_INTERVAL register
 
-- Absolute Address: 0xE8
-- Base Offset: 0xE8
+- Absolute Address: 0xFC
+- Base Offset: 0xFC
 - Size: 0x4
 
 <p>Live countdown to the next ZQCS, MC cycles. Read twice and
@@ -1241,65 +1274,17 @@ baselines. REF_CTRL.mode and perbank_supported are not carried
 - Base Offset: 0x15C
 - Size: 0x4
 
-<p>REF commands granted since reset (16-bit, wraps). Free-running;
-read as a delta around a run.</p>
+<p>REF commands granted since reset. The counter is 16 bits and wraps;
+the field is 32 bits as in the other maps, upper half 0.
+Free-running; read as a delta around a run.</p>
 
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 15:0|    VAL   |   r  |  —  |  — |
-|31:16|   RSVD   |   r  | 0x0 |  — |
-
-#### VAL field
-
-<p>REF grants since reset</p>
-
-#### RSVD field
-
-<p>Reserved</p>
-
-### REF_STATS_POSTPONE register
-
-- Absolute Address: 0x184
-- Base Offset: 0x184
-- Size: 0x4
-
-<p>Mode A telemetry: tREFI expiries withheld by the sustained-demand
-postpone (16-bit, wraps).</p>
-
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 15:0|    VAL   |   r  |  —  |  — |
-|31:16|   RSVD   |   r  | 0x0 |  — |
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
 
 #### VAL field
 
-<p>refi-expiry events withheld by postpone</p>
-
-#### RSVD field
-
-<p>Reserved</p>
-
-### REF_STATS_PULLIN register
-
-- Absolute Address: 0x188
-- Base Offset: 0x188
-- Size: 0x4
-
-<p>Mode A telemetry: early grants taken under pull-in credit (16-bit,
-wraps).</p>
-
-| Bits|Identifier|Access|Reset|Name|
-|-----|----------|------|-----|----|
-| 15:0|    VAL   |   r  |  —  |  — |
-|31:16|   RSVD   |   r  | 0x0 |  — |
-
-#### VAL field
-
-<p>early grants under pull-in credit</p>
-
-#### RSVD field
-
-<p>Reserved</p>
+<p>REF grants since reset (16-bit counter, zero-extended)</p>
 
 ### STORE_STATS_MERGE register
 
@@ -1341,8 +1326,15 @@ Free-running. 0 when STORE_MERGE_EN = 0 (the SKU).</p>
 - Base Offset: 0x194
 - Size: 0x4
 
-<p>Read only when SCHED_POLICY.dir_mode = 1 (MC-024). Static
-configuration: change only while the controller is idle.</p>
+<p>The read-priority direction register's two knobs
+(memory-controllers MC-024), read only when SCHED_POLICY.dir_mode
+= 1. Together they set the write share while reads keep the bus
+busy, and the mixed cell's union falls as that share rises.
+Reset 512 / 128, the Micro Architect's choice of 2026-11-24.
+Static configuration: change only while the controller is idle;
+on a controller with the knob latch (research class) the values
+are taken at the next quiescent point. scoria's SCHED_BANK_DIR
+(0x1A8) until MC-063.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -1353,7 +1345,7 @@ configuration: change only while the controller is idle.</p>
 
 #### wr_starve field
 
-<p>Write-starvation bound, MC cycles (0 = never). Reset 512.</p>
+<p>Write-starvation bound, MC cycles: the direction register turns to the writes when a write head has been queued this long with no write column fired. 0 = never (writes wait for the reads to drain).</p>
 
 #### RSVD_15_12 field
 
@@ -1361,7 +1353,7 @@ configuration: change only while the controller is idle.</p>
 
 #### wr_burst field
 
-<p>Write hold cap, columns (0 = no cap). Reset 128.</p>
+<p>Write hold cap, columns: a write hold turns the bus back to waiting reads after this many write columns. 0 = no cap. Longer bursts give the writes more of a contended bus with fewer turnarounds; the worst read waits about one burst (~2 cycles a column).</p>
 
 #### RSVD_31_24 field
 
@@ -1404,6 +1396,46 @@ progress, the pull-in credit held, and the tREFI countdown.</p>
 #### refi_cnt field
 
 <p>tREFI countdown, MC cycles</p>
+
+### REF_STATS_POSTPONE register
+
+- Absolute Address: 0x1D8
+- Base Offset: 0x1D8
+- Size: 0x4
+
+<p>Mode A telemetry: tREFI expiries withheld by the sustained-demand
+postpone. The field is 32 bits, scoria's layout (converged
+2026-12-28); the counter behind it (mc_xddr3_refresh_ctrl, the
+same one scoria reads) is 16 bits and saturates at 0xFFFF, zero-
+extended here as it is on scoria.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>refi-expiry events withheld by postpone</p>
+
+### REF_STATS_PULLIN register
+
+- Absolute Address: 0x1DC
+- Base Offset: 0x1DC
+- Size: 0x4
+
+<p>Mode A telemetry: early grants taken under pull-in credit. The
+field is 32 bits, scoria's layout (converged 2026-12-28); the
+counter behind it (mc_xddr3_refresh_ctrl, the same one scoria
+reads) is 16 bits and saturates at 0xFFFF, zero-extended here as it
+is on scoria.</p>
+
+|Bits|Identifier|Access|Reset|Name|
+|----|----------|------|-----|----|
+|31:0|    VAL   |   r  |  —  |  — |
+
+#### VAL field
+
+<p>early grants under pull-in credit</p>
 
 ### MON_CTRL register
 

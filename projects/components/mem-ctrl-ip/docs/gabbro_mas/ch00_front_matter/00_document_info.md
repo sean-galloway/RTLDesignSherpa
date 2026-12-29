@@ -48,10 +48,10 @@ needs those internals, it points at the common MAS section by name.
 |---|---|
 | Controller | gabbro |
 | Flavor | perf-efficient (high performance at modest area) |
-| DRAM | DDR3 only (`MEMTYPE_DDR3`, no memtype port; `gabbro_core.sv:395-396`) |
+| DRAM | DDR3 only (`MEMTYPE_DDR3`, no memtype port; `gabbro_core.sv:396-397`) |
 | Board | Genesys2 (Kintex-7), 2 x MT41J256M16, 100 MHz controller clock / 400 MHz DRAM clock (DDR3-800), with an 80 MHz build selectable (`gabbro_pkg.sv:26-53`) |
 | RTL | `perf-efficient-ip/gabbro-ddr3-lpddr3/` and `common-ip/rtl/` |
-| Documented tree | commit ae51a748f (2026-12-26) with the fixes and the axi4-plane refactor of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added |
+| Documented tree | commit ae51a748f (2026-12-26) with the fixes and the axi4-plane refactor of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added |
 | File name | `MAS_ddr3-perf-efficient-gabbro_v<rev>.pdf` |
 
 : Table 2.1: Document summary
@@ -84,30 +84,38 @@ controller because its parameter values differ; that chapter says in what.
 
 | Revision | Date | Description |
 |---|---|---|
-| 0.1 | 2026-12-26 | First edition: a MAS for gabbro covering all of its sub-blocks. Documents gabbro at commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added: the per-bank FIFO store with the pool age on (`HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4, `LANE_AGED` 0, `PRE_COURTESY_AGED` 0), the BANK_PICK scheduler with the row lane, the DDR3 init, refresh and training blocks, the DFI 3.1 plane, and the pool-age and queue-depth counters (`PERF_AGE_*`, `PERF_QDEPTH_*`). The Genesys2 board pass of 2026-12-26 ran with the pool age on (memory-controllers MC-058); Chapter 18 lists what has been measured and when. |
+| 0.1 | 2026-12-26 | First edition: a MAS for gabbro covering all of its sub-blocks. Documents gabbro at commit ae51a748f with the fixes of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added: the per-bank FIFO store with the pool age on (`HAS_AGE` 1, `SCHED_POLICY.age_thresh` reset 4, `LANE_AGED` 0, `PRE_COURTESY_AGED` 0), the BANK_PICK scheduler with the row lane, the DDR3 init, refresh and training blocks, the DFI 3.1 plane, and the pool-age and queue-depth counters (`PERF_AGE_*`, `PERF_QDEPTH_*`). The Genesys2 board pass of 2026-12-26 ran with the pool age on (memory-controllers MC-058); Chapter 18 lists what has been measured and when. |
 
 : Table 2.2: Revision history
 
 ## Chapter conventions
 
 - The documented tree is commit ae51a748f with the fixes and the
-  axi4-plane refactor of 2026-12-27 applied and the scheduler settings file of 2026-12-28 added. The refactor changes
+  axi4-plane refactor of 2026-12-27 applied and the scheduler settings file and the scheduler convergence (memory-controllers MC-063) of 2026-12-28 added. The refactor changes
   `gabbro_core.sv` and `gabbro.f`: the core builds the single
   `mc_axi4_plane` (records out, partial bursts padded in the plane,
   `RD_RETURN_RING` 1) and the storage-plane `mc_store_bank_fifo`
-  (`gabbro_core.sv:584-787`). The tree includes the 2026-12-26 port of the store's pool age, the
+  (`gabbro_core.sv:585-788`). The tree includes the 2026-12-26 port of the store's pool age, the
   pool-age counters and the bank-queue-depth counters from granite (commit
   b8c1131c8). The other fixes of 2026-12-27 change no logic that gabbro
   builds: in `common-ip/rtl/macro/mc_scheduler_plane.sv` the change is only
   inside the
-  command-history scoreboard (`:1972-1998`), which gabbro does not build
-  (`HAS_CMD_HISTORY` 0, `gabbro_core.sv:1013`). The change of 2026-12-28
+  command-history scoreboard (`:2040-2066`), which gabbro does not build
+  (`HAS_CMD_HISTORY` 0, `gabbro_core.sv:992`). The change of 2026-12-28
   moves gabbro's scheduler settings into one file,
   `rtl/includes/gabbro_sched_cfg.svh`, read by `gabbro_core.sv` and
   `gabbro_top_geared.sv`, and sets the close-page sibling hold
   (`BANK_AP_SIBLING_HOLD`) to 1, granite's value; Chapters 9 and 17
-  describe it and Chapter 18 has the board pass. Every line number is a
-  line of that tree.
+  describe it and Chapter 18 has the board pass. The scheduler convergence
+  of the same date (memory-controllers MC-063) is in the documented tree
+  as well: `gabbro_core` binds every policy parameter of
+  `mc_scheduler_plane` from the settings file, which grows to 57 settings
+  (Chapter 9); the scheduler registers come from the shared block
+  `common-ip/regs/mc_sched_csr.rdl`, six gabbro registers move so that an
+  offset means the same register in every controller's map, and
+  `SCHED_POLICY` gains `fast_rd_release` and `fast_rearm_span`
+  (Chapter 16); and gabbro has a macro test suite (Chapter 17). It has no
+  board pass yet. Every line number is a line of that tree.
 - Every claim is read from the RTL of the documented tree and cited as
   `file:line`, with paths relative to `projects/components/mem-ctrl-ip/`
   (gabbro's own files are under `perf-efficient-ip/gabbro-ddr3-lpddr3/` and

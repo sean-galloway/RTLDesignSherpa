@@ -108,6 +108,7 @@ PC_CHAPTER=14   # shared_mas/ch_perf_counters in the gabbro book
 OC_CHAPTER=15   # shared_mas/ch_ocelus_plane in the gabbro book
 AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
 SB_CHAPTER=8    # shared_mas/ch_store_bank_fifo
+SR_CHAPTER=19   # shared_mas/ch_sched_registers, the last chapter of the gabbro book
 BUILD_TREE=".build_gabbro_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -118,6 +119,7 @@ done
 (cd gabbro_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/gabbro_mas")
 (cd shared_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
 find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
+  -e "s/\bSR\.\([0-9]\)/${SR_CHAPTER}.\1/g" \
   -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
   -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
   -e "s/\bSB\.\([0-9]\)/${SB_CHAPTER}.\1/g" \

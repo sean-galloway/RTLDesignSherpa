@@ -18,7 +18,8 @@ gabbro's names, so each of gabbro's configs is programmed by name on scoria:
   config           ADDR_MAP.bank_lsb   REFRESH_TUNING.page_policy_or
                    PAGE_POLICY_CFG.policy_mode / PAGE_TIMEOUT_CFG.tr_init
   defaults         the RDL resets of EACH controller (page_reset): scoria
-                   10 / 0 / mode 3 / tr 2, gabbro 10 / 0 / mode 4 / tr 2
+                   10 / 0 / mode 3 / tr 0 (pumice's, MC-063; tr 2 before),
+                   gabbro 10 / 0 / mode 4 / tr 2
   close_page       ROW_MAJOR (10), CLOSE, mode 0, tr 0
   open_page        ROW_MAJOR (10), OPEN,  mode 0, tr 0
   bank_interleave  BANK_INTERLEAVE (3), CLOSE, mode 0, tr 0
@@ -30,23 +31,22 @@ gabbro's names, so each of gabbro's configs is programmed by name on scoria:
 
 What has no scoria meaning, and what happens instead:
 
-  * set_dir_mode(read_priority=False, 512, 128) -- granite / gabbro's
-    SCHED_POLICY.dir_mode + SCHED_DIR_RP (the BANK_PICK direction register).
-    scoria_csr has neither: the call is a no-op (pumice_device.set_dir_mode,
-    as on pumice). scoria's direction policy is the FR-FCFS core's own,
-    SCHED_KNOBS.fr_rd_prio (reset 1) with SCHED_FR_DIR wr_starve 512 /
-    wr_burst 128 / dir_idle 32, left at reset. So gabbro runs every config
-    with the SYMMETRIC direction register (dir_mode 0, its reset) and scoria
-    with FR-FCFS read priority (its reset): each controller's power-on
-    direction policy, not the same mode.
-  * SCHED_POLICY.fast_rd_release: scoria has the field (reset 1); gabbro has
-    none (ties it on in RTL). Written 1 on scoria, skipped on gabbro.
+  * set_dir_mode(read_priority=None, 512, 128) -- SCHED_POLICY.dir_mode +
+    SCHED_DIR_RP (the BANK_PICK direction register), in every controller's
+    map since MC-063 (scoria's were SCHED_KNOBS.bank_rd_prio and
+    SCHED_BANK_DIR). None writes each controller's own RDL reset: gabbro
+    runs every config with the SYMMETRIC direction register (dir_mode 0) and
+    scoria with read priority (dir_mode 1, wr_starve 512 / wr_burst 128):
+    each controller's power-on direction policy, not the same mode. The
+    FR-FCFS core's own SCHED_KNOBS.fr_rd_prio / SCHED_FR_DIR stay at reset.
+  * SCHED_POLICY.fast_rd_release: a field (reset 1) on both since MC-063
+    (gabbro tied it on in RTL before). Written 1 on both.
   * order_mode / prio_sub / row_sel / col_sel / access_pref / qos_en /
     age_thresh: written 0 (build default) on both; the FR-FCFS core reads
     order_mode 0 as FR-FCFS, which is what it is.
   * SCHED_KNOBS / SCHED_FR_DIR / SCHED_FAIR_CFG / CTRL.restart_quiesce_en
     (scoria TASK-012): no pumice_char preset names them; never written, so
-    every cell runs scoria's RDL resets (MC-037 streak cap 16 with ID
+    every cell runs scoria's RDL resets (MC-037 streak cap 32 with ID
     fairness on). --knob REG.field=value writes one before every profile for
     an A/B; a run that uses it says so in the log and must carry its own tag.
 

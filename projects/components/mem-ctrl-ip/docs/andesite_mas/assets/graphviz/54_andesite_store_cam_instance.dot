@@ -13,7 +13,7 @@ digraph andesite_store_cam_instance {
            style="rounded,filled,dashed", fillcolor="#E2EFDA", width=9];
     store [label="\nStorage-plane: mc_store_cam - u_store\nrecord registers, write record CAM, read record CAM,\nwrite and read head records\n16 records per direction, 16 write-data slots (core defaults)\n(internals: the shared chapter on mc_store_cam)",
            shape=cylinder, fillcolor="#E8DFF5", width=9];
-    sched [label="Scheduler plane: andesite_scheduler_plane - u_sched_plane\nREC_STORE 1: BANK_PICK with the record lock\nhead records in (flops); commit and issue out (comb)",
+    sched [label="Scheduler plane: andesite_scheduler_plane - u_sched_plane\nBANK_PICK with the record lock\nhead records in (flops); commit and issue out (comb)",
            style="rounded,filled", fillcolor="#E2EFDA", group=S];
     dfi   [label="DFI plane: mc_dfi_4p0_plane - u_dfi_plane\nwrite-data stream in (async FIFO)",
            style="rounded,filled", fillcolor="#E2EFDA", group=D];

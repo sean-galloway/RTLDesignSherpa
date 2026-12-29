@@ -72,8 +72,7 @@ module pumice_top_geared
     parameter int CMD_HISTORY_EN  = 0,
     parameter int SCHED_CORE      = 1,    // mc_common_pkg MC_SCHED_*: 1 = BANK_PICK, 0 = FRFCFS
     parameter bit HEAD_REC_STORE  = (SCHED_CORE == 1),  // pumice TASK-063: the head-record CAM store (pumice_core; forces BANK_PICK)
-    parameter bit HEAD_REC_EXACT  = 1'b0,  // pumice TASK-063: exact (1) or lagged (0) records on the pooled store
-    parameter int CAM_LOOKUP      = 1,     // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
+    parameter int CAM_LOOKUP      = CFG_CAM_LOOKUP, // pumice TASK-063: CAM lookup mask (mc_common_pkg MC_LU_*), read with the store on
     parameter int BANK_CAM_DEPTH  = 0,     // memory-controllers MC-034: > 0 = the per-bank CAM store (needs BANK_PICK)
     parameter bit CLOSE_ON_DRAIN  = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge (pumice_core; TASK-044)
     parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE, // pumice_top: the quiescing runtime restart (MC-041); 0 = not built
@@ -89,7 +88,7 @@ module pumice_top_geared
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
     // Ocelus observability (passed to pumice_top; MON_* CSRs at 0x200)
     parameter bit          HAS_MON        = 1'b0,
     parameter int          MON_ACLK_MHZ   = 100,
@@ -399,7 +398,6 @@ module pumice_top_geared
         .CMD_HISTORY_EN   (CMD_HISTORY_EN),
         .SCHED_CORE       (SCHED_CORE),
         .HEAD_REC_STORE   (HEAD_REC_STORE),
-        .HEAD_REC_EXACT   (HEAD_REC_EXACT),
         .CAM_LOOKUP       (mc_common_pkg::MC_LU_N'(CAM_LOOKUP)),
         .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),

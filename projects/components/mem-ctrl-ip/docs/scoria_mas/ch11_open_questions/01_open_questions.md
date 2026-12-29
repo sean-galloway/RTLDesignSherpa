@@ -57,8 +57,11 @@ against the tree of 2026-12-28. Paths are relative to `projects/components/mem-c
 ## Settings that are wired and have no effect
 
 5. `FR_FAST_CLASSIFY` = 1 and `DEMAND_PIPE` = 1 are passed to the scheduler
-   plane (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1144`,
-   `:1134`) and change nothing on BANK_PICK.
+   plane (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1184`,
+   `:1166`) and change nothing on BANK_PICK. `RUNTIME_PICK_MODES` = 1
+   (`:1174`) is the same. `CFG_FR_FAST_CLASSIFY` and
+   `CFG_RUNTIME_PICK_MODES` differ from pumice's 0 and are marked "not yet
+   aligned" in `scoria_sched_cfg.svh`.
 6. `SCHED_POLICY.order_mode`, `prio_sub`, `row_sel`, `col_sel`,
    `access_pref`, `qos_en` and `SCHED_WR_WM.wr_high_wm`, `wr_low_wm` are
    wired through `scoria_top` and the core and are unread on BANK_PICK.
@@ -84,11 +87,12 @@ against the tree of 2026-12-28. Paths are relative to `projects/components/mem-c
 
 Each of these is described, with its citations, in the chapter named.
 
-13. **`DFI_RATE` 2 at CSR reset.** The DFI plane computes the active rate as
-    a 1 shifted by `gear_i` in a field too narrow for the reset
-    `DFI_PHASE.gear_ratio` of 2 on a `DFI_RATE` 2 build, so the write and
-    read enables stay 0 until software writes the gear. The board builds
-    `DFI_RATE` 4. ("The DFI 3.1 plane")
+13. **`DFI_RATE` 2 at CSR reset: closed 2026-12-28.** The DFI plane
+    computes the active rate as a 1 shifted by `gear_i` in a field too
+    narrow for the old reset `DFI_PHASE.gear_ratio` of 2 on a `DFI_RATE` 2
+    build, so the write and read enables stayed 0 until software wrote the
+    gear. `scoria_top` now drives `gear_i` from the build's `DFI_RATE` and
+    the field is read-only. ("The DFI 3.1 plane")
 14. **Run-time restart and the PHY.** The DFI crossing holds the init
     handshake in set-only flops, so a run-time restart does not handshake
     with the PHY again. ("The init sequencer and the mode register", "The
@@ -124,7 +128,7 @@ Each of these is described, with its citations, in the chapter named.
     `dfi_clk` without a synchronizer; `dfi_cke_o` and `dfi_reset_n_o` are
     `aclk` levels on the DFI bus. With `DFI_CDC_EN` 0, the board's setting,
     the two clocks are one. ("The DFI 3.1 plane")
-24. **`w_sub_phase_stride`** truncates to 0 (`scoria_core.sv:557`);
+24. **`w_sub_phase_stride`** truncates to 0 (`scoria_core.sv:563`);
     harmless while `N_SUBCMD` is 1. ("The DFI 3.1 plane")
 25. **Rank 0 only.** The row image to the store, `w_quiesce_done` and the
     data-phase chip selects use rank 0 or constants. ("The Core")
@@ -137,22 +141,44 @@ Each of these is described, with its citations, in the chapter named.
 ## Things scoria cannot set
 
 28. `scoria_top` does not expose `REC_MAX_BURSTS` or `REC_FAIR_AGE`.
-29. The adaptive read / write switch has no CSR field; its thresholds are
-    constants in the core, set in `scoria_sched_cfg.svh`. The fast re-arm
-    span select (`fast_rearm_span_i`) is tied to a constant in the same way.
+29. Closed by memory-controllers MC-063. The adaptive read / write switch
+    is now on `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`, and the fast re-arm
+    span select on `SCHED_POLICY.fast_rearm_span`; the resets are the
+    former constants. (It was: no CSR field for either.)
 30. `ID.n_phases` and `ID.memtype` are constants in the `.rdl`.
 31. The init step cannot be observed: `init_busy_o` is open, the Ocelus
     init-state input is 0 and `STATUS.init_step_dbg` reads 0.
 
 ## Found on 2026-12-28
 
-33. **Read priority after reset.** `SCHED_KNOBS.bank_rd_prio` resets to 1,
-    but the knob latch resets its read-priority enable `r_rp_en` to 0
-    whatever the build, so read priority is off until the latch first
-    takes the CSR values, after 512 quiet cycles. Read from the code, not
-    simulated. ("The scheduler plane as scoria builds it")
+33. **Read priority after reset.** Closed by memory-controllers MC-063.
+    The knob latch now resets its read-priority enable `r_rp_en` from the
+    plane parameter `RD_PRIO_EN` (`CFG_RD_PRIO_EN`, 1 on scoria), the same
+    value `SCHED_POLICY.dir_mode` resets to. (It was: the register, then
+    `SCHED_KNOBS.bank_rd_prio`, reset to 1 and `r_rp_en` to 0, so read
+    priority was off for the first 512 quiet cycles.) ("The scheduler
+    plane as scoria builds it")
 34. `CFG_DEMAND_PIPE` is 1 in the settings file, as on pumice, and is one
     of the two settings of item 5 that change nothing on BANK_PICK.
+
+## Open after memory-controllers MC-063 (2026-12-28)
+
+35. The MC-063 tree has one board result: scoria on the Genesys2 at 100 MHz, old `sku100align`, new `sku100mc063`, both from uncommitted trees: 189 cells, 0 mismatches; mean total bandwidth 3,569.9 to 3,569.4 MB/s; 0 cells moved 2 percent or more; routed LUT 67,161 to 67,669, FF 51,008 to 51,112, worst setup slack +0.595 to +0.731 ns (the convergence chapter of the common-ip MAS, "What was built and measured").
+    Three things differ at
+    reset from the build before it (`sku100align`):
+    `SCHED_POLICY.dual_issue` resets to 1 (0 before; the row lane still
+    needs a row phase clear of the column phases, and the phases reset
+    equal), `PAGE_TIMEOUT_CFG.tr_init` resets to 0 (2 before), and read
+    priority is on from reset rather than from the first quiet point.
+    ("CSR map")
+36. Seven registers moved (Table 17.7). Host software or a bitstream script
+    that addresses `WRLVL_STATUS0`, `WRLVL_STATUS1`, `ZQ_OBS_INTERVAL`,
+    `STALL_ZQ`, `REF_STATS_POSTPONE`, `REF_STATS_PULLIN` or the old
+    `SCHED_BANK_DIR` by offset reads a hole. This book did not check the
+    Genesys2 host programs for offsets. ("CSR map")
+37. `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE` reach the pick core without
+    the knob latch. A write while traffic runs was not simulated. ("The
+    scheduler plane as scoria builds it")
 
 ## Event names that changed meaning
 
@@ -177,7 +203,7 @@ controller. None changes behaviour.
   `mc_dfi_3p1_cmd_path.sv`, `mc_xddr3_dfi_cmd_formatter.sv` and
   `mc_dfi_rd_aligner.sv`; the lines are listed at the end of the init,
   refresh, training and DFI chapters.
-- `scoria_csr.rdl:244-250`, `:279-294`, `:554` (text from an earlier PHY and
+- `scoria_csr.rdl:246-252`, `:284-299`, `:563` (text from an earlier PHY and
   an earlier module name).
 - Two sentences in the shared axi4-plane and store chapters still describe
   scoria's move onto those modules as future work, and the shared chapters'

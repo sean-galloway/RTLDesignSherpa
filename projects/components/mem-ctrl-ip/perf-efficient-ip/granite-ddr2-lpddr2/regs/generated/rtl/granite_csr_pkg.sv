@@ -653,19 +653,6 @@ package granite_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } granite_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } granite_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t;
-
-    typedef struct {
-        granite_csr__TIMINGS_RP_AP__tRP_AP_RD__out_t tRP_AP_RD;
-        granite_csr__TIMINGS_RP_AP__tRP_AP_WR__out_t tRP_AP_WR;
-    } granite_csr__TIMINGS_RP_AP__out_t;
-
-    typedef struct {
-        logic [7:0] value;
     } granite_csr__TIMINGS_RTP_RTW__tRTP__out_t;
 
     typedef struct {
@@ -756,80 +743,108 @@ package granite_csr_pkg;
 
     typedef struct {
         logic [1:0] value;
-    } granite_csr__SCHED_POLICY__order_mode__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__order_mode__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } granite_csr__SCHED_POLICY__prio_sub__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__prio_sub__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } granite_csr__SCHED_POLICY__row_sel__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__row_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } granite_csr__SCHED_POLICY__col_sel__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__col_sel__out_t;
 
     typedef struct {
         logic [1:0] value;
-    } granite_csr__SCHED_POLICY__access_pref__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__access_pref__out_t;
 
     typedef struct {
         logic value;
-    } granite_csr__SCHED_POLICY__qos_en__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__qos_en__out_t;
 
     typedef struct {
         logic value;
-    } granite_csr__SCHED_POLICY__dual_issue__out_t;
-
-    typedef struct {
-        logic [7:0] value;
-    } granite_csr__SCHED_POLICY__age_thresh__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dual_issue__out_t;
 
     typedef struct {
         logic value;
-    } granite_csr__SCHED_POLICY__dir_mode__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rd_release__out_t;
 
     typedef struct {
-        granite_csr__SCHED_POLICY__order_mode__out_t order_mode;
-        granite_csr__SCHED_POLICY__prio_sub__out_t prio_sub;
-        granite_csr__SCHED_POLICY__row_sel__out_t row_sel;
-        granite_csr__SCHED_POLICY__col_sel__out_t col_sel;
-        granite_csr__SCHED_POLICY__access_pref__out_t access_pref;
-        granite_csr__SCHED_POLICY__qos_en__out_t qos_en;
-        granite_csr__SCHED_POLICY__dual_issue__out_t dual_issue;
-        granite_csr__SCHED_POLICY__age_thresh__out_t age_thresh;
-        granite_csr__SCHED_POLICY__dir_mode__out_t dir_mode;
-    } granite_csr__SCHED_POLICY__out_t;
+        logic value;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rearm_span__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } granite_csr__SCHED_WR_WM__wr_high_wm__out_t;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__age_thresh__out_t;
+
+    typedef struct {
+        logic value;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dir_mode__out_t;
+
+    typedef struct {
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__order_mode__out_t order_mode;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__prio_sub__out_t prio_sub;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__row_sel__out_t row_sel;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__col_sel__out_t col_sel;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__access_pref__out_t access_pref;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__qos_en__out_t qos_en;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dual_issue__out_t dual_issue;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rd_release__out_t fast_rd_release;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__fast_rearm_span__out_t fast_rearm_span;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__age_thresh__out_t age_thresh;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__dir_mode__out_t dir_mode;
+    } mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } granite_csr__SCHED_WR_WM__wr_low_wm__out_t;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_high_wm__out_t;
 
     typedef struct {
-        granite_csr__SCHED_WR_WM__wr_high_wm__out_t wr_high_wm;
-        granite_csr__SCHED_WR_WM__wr_low_wm__out_t wr_low_wm;
-    } granite_csr__SCHED_WR_WM__out_t;
+        logic [7:0] value;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_low_wm__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_batch_max__out_t;
+
+    typedef struct {
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_high_wm__out_t wr_high_wm;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_low_wm__out_t wr_low_wm;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__wr_batch_max__out_t wr_batch_max;
+    } mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t;
 
     typedef struct {
         logic [2:0] value;
-    } granite_csr__PAGE_POLICY_CFG__policy_mode__out_t;
+    } mc_page_policy_cfg_r_POLICY_MODE_RST_4__policy_mode__out_t;
 
     typedef struct {
-        granite_csr__PAGE_POLICY_CFG__policy_mode__out_t policy_mode;
-    } granite_csr__PAGE_POLICY_CFG__out_t;
+        mc_page_policy_cfg_r_POLICY_MODE_RST_4__policy_mode__out_t policy_mode;
+    } mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } granite_csr__PAGE_TIMEOUT_CFG__tr_init__out_t;
+    } mc_page_timeout_cfg_r_TR_INIT_RST_2__tr_init__out_t;
 
     typedef struct {
-        granite_csr__PAGE_TIMEOUT_CFG__tr_init__out_t tr_init;
-    } granite_csr__PAGE_TIMEOUT_CFG__out_t;
+        mc_page_timeout_cfg_r_TR_INIT_RST_2__tr_init__out_t tr_init;
+    } mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_timings_rp_ap_r__tRP_AP_RD__out_t;
+
+    typedef struct {
+        logic [7:0] value;
+    } mc_timings_rp_ap_r__tRP_AP_WR__out_t;
+
+    typedef struct {
+        mc_timings_rp_ap_r__tRP_AP_RD__out_t tRP_AP_RD;
+        mc_timings_rp_ap_r__tRP_AP_WR__out_t tRP_AP_WR;
+    } mc_timings_rp_ap_r__out_t;
 
     typedef struct {
         logic value;
@@ -919,16 +934,16 @@ package granite_csr_pkg;
 
     typedef struct {
         logic [11:0] value;
-    } granite_csr__SCHED_DIR_RP__wr_starve__out_t;
+    } mc_sched_dir_rp_r__wr_starve__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } granite_csr__SCHED_DIR_RP__wr_burst__out_t;
+    } mc_sched_dir_rp_r__wr_burst__out_t;
 
     typedef struct {
-        granite_csr__SCHED_DIR_RP__wr_starve__out_t wr_starve;
-        granite_csr__SCHED_DIR_RP__wr_burst__out_t wr_burst;
-    } granite_csr__SCHED_DIR_RP__out_t;
+        mc_sched_dir_rp_r__wr_starve__out_t wr_starve;
+        mc_sched_dir_rp_r__wr_burst__out_t wr_burst;
+    } mc_sched_dir_rp_r__out_t;
 
     typedef struct {
         logic value;
@@ -1090,16 +1105,16 @@ package granite_csr_pkg;
         granite_csr__MR3__out_t MR3;
         granite_csr__REFRESH_TUNING__out_t REFRESH_TUNING;
         granite_csr__ADDR_MAP__out_t ADDR_MAP;
-        granite_csr__TIMINGS_RP_AP__out_t TIMINGS_RP_AP;
         granite_csr__TIMINGS_RTP_RTW__out_t TIMINGS_RTP_RTW;
         granite_csr__INIT_TIMING0__out_t INIT_TIMING0;
         granite_csr__INIT_TIMING1__out_t INIT_TIMING1;
         granite_csr__DFI_PHASE__out_t DFI_PHASE;
         granite_csr__PHY_TIMING__out_t PHY_TIMING;
-        granite_csr__SCHED_POLICY__out_t SCHED_POLICY;
-        granite_csr__SCHED_WR_WM__out_t SCHED_WR_WM;
-        granite_csr__PAGE_POLICY_CFG__out_t PAGE_POLICY_CFG;
-        granite_csr__PAGE_TIMEOUT_CFG__out_t PAGE_TIMEOUT_CFG;
+        mc_sched_policy_r_AGE_THRESH_RST_4_DIR_MODE_RST_0__out_t SCHED_POLICY;
+        mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t SCHED_WR_WM;
+        mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t PAGE_POLICY_CFG;
+        mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t PAGE_TIMEOUT_CFG;
+        mc_timings_rp_ap_r__out_t TIMINGS_RP_AP;
         granite_csr__CAL_CTRL__out_t CAL_CTRL;
         granite_csr__CAL_ZQ_INTERVAL__out_t CAL_ZQ_INTERVAL;
         granite_csr__CAL_ZQ_TIMING__out_t CAL_ZQ_TIMING;
@@ -1107,7 +1122,7 @@ package granite_csr_pkg;
         granite_csr__LP_MR1_OP__out_t LP_MR1_OP;
         granite_csr__LP_MR2_OP__out_t LP_MR2_OP;
         granite_csr__LP_MR3_OP__out_t LP_MR3_OP;
-        granite_csr__SCHED_DIR_RP__out_t SCHED_DIR_RP;
+        mc_sched_dir_rp_r__out_t SCHED_DIR_RP;
         granite_csr__MON_CTRL__out_t MON_CTRL;
         granite_csr__MON_LATENCY_THRESH__out_t MON_LATENCY_THRESH;
         granite_csr__MON_ROUTE__out_t MON_ROUTE;

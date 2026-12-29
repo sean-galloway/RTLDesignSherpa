@@ -52,8 +52,7 @@ module pumice_top
     // requires HEAD_REC_STORE 1 and BANK_CAM_DEPTH 0 (the per-bank CAM store,
     // MC-034, is retired for pumice).
     parameter bit HEAD_REC_STORE = (SCHED_CORE == 1),
-    parameter bit HEAD_REC_EXACT  = 1'b0,  // unread since MC-043: the record store's head records are always exact
-    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(1) << mc_common_pkg::MC_LU_ROW_HIT,
+    parameter logic [mc_common_pkg::MC_LU_N-1:0] CAM_LOOKUP = mc_common_pkg::MC_LU_N'(CFG_CAM_LOOKUP),
     parameter int BANK_CAM_DEPTH = 0,
     parameter bit CLOSE_ON_DRAIN = CFG_CLOSE_ON_DRAIN, // last same-row column carries auto-precharge (pumice_core; TASK-044)
     parameter bit RESTART_QUIESCE = CFG_RESTART_QUIESCE, // build the quiescing runtime restart (pumice_core; memory-controllers MC-041); runtime CTRL.restart_quiesce_en (reset off). 0 = not built
@@ -72,7 +71,7 @@ module pumice_top
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = 1'b0, // feeds only the retired FR-FCFS core's SCHED_POLICY pick knobs (MC-009 c): inert on BANK_PICK
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES, // feeds only the retired FR-FCFS core's SCHED_POLICY pick knobs (MC-009 c): inert on BANK_PICK
     parameter int HIST_T_RFC_CORE = 0,   // DV: DFI-WIRE checker windows; the
     parameter int HIST_T_RTW_CORE = 0,   // scheduler-side checker is blind to
     parameter int HIST_T_WTR_CORE = 0,   // spacing changed below its own output
@@ -458,7 +457,6 @@ module pumice_top
         .CMD_HISTORY_EN   (CMD_HISTORY_EN),
         .SCHED_CORE       (SCHED_CORE),
         .HEAD_REC_STORE   (HEAD_REC_STORE),
-        .HEAD_REC_EXACT   (HEAD_REC_EXACT),
         .CAM_LOOKUP       (CAM_LOOKUP),
         .BANK_CAM_DEPTH   (BANK_CAM_DEPTH),
         .CLOSE_ON_DRAIN   (CLOSE_ON_DRAIN),
@@ -584,6 +582,32 @@ module pumice_top
         .dual_issue_en_i    (hwif_out.SCHED_POLICY.dual_issue.value),
         .fast_rd_en_i       (hwif_out.SCHED_POLICY.fast_rd_release.value),
         .fast_rearm_span_i  (hwif_out.SCHED_POLICY.fast_rearm_span.value),
+        // runtime pick-core knobs (MC-063; scoria TASK-012's registers). The
+        // CLOSE_ON_DRAIN build parameter still gates its knob, so a
+        // CLOSE_ON_DRAIN = 0 build (the TASK-044 A/B) never closes on drain.
+        .close_on_drain_i            (CLOSE_ON_DRAIN && hwif_out.SCHED_KNOBS.close_on_drain.value),
+        .fr_prepick_ap_last_i        (hwif_out.SCHED_KNOBS.fr_prepick_ap_last.value),
+        .fr_ap_next_row_early_i      (hwif_out.SCHED_KNOBS.fr_ap_next_row_early.value),
+        .fr_ap_guard_same_row_i      (hwif_out.SCHED_KNOBS.fr_ap_guard_same_row.value),
+        .fr_pre_early_i              (hwif_out.SCHED_KNOBS.fr_pre_early.value),
+        .fr_ap_on_conflict_i         (hwif_out.SCHED_KNOBS.fr_ap_on_conflict.value),
+        .fr_ap_drain_open_i          (hwif_out.SCHED_KNOBS.fr_ap_drain_open.value),
+        .fr_anre_lane_i              (hwif_out.SCHED_KNOBS.fr_anre_lane.value),
+        .fr_ref_early_i              (hwif_out.SCHED_KNOBS.fr_ref_early.value),
+        .fr_pre_hold_hit_i           (hwif_out.SCHED_KNOBS.fr_pre_hold_hit.value),
+        .fr_rd_prio_i                (hwif_out.SCHED_KNOBS.fr_rd_prio.value),
+        .fr_wr_starve_i              (hwif_out.SCHED_FR_DIR.wr_starve.value),
+        .fr_wr_burst_i               (hwif_out.SCHED_FR_DIR.wr_burst.value),
+        .fr_dir_idle_i               (hwif_out.SCHED_FR_DIR.dir_idle.value),
+        .pp_open_drain_arm_i         (hwif_out.SCHED_KNOBS.pp_open_drain_arm.value),
+        .bank_ap_drain_armed_i       (hwif_out.SCHED_KNOBS.bank_ap_drain_armed.value),
+        .bank_ap_sibling_hold_i      (hwif_out.SCHED_KNOBS.bank_ap_sibling_hold.value),
+        .bank_row_fire_stale_i       (hwif_out.SCHED_KNOBS.bank_row_fire_stale.value),
+        .bank_dir_owns_rows_i        (hwif_out.SCHED_KNOBS.bank_dir_owns_rows.value),
+        .bank_dir_hold_idle_i        (hwif_out.SCHED_KNOBS.bank_dir_hold_idle.value),
+        .sched_rd_prio_en_i          (hwif_out.SCHED_POLICY.dir_mode.value),
+        .sched_wr_starve_i           (hwif_out.SCHED_DIR_RP.wr_starve.value),
+        .sched_wr_burst_i            (hwif_out.SCHED_DIR_RP.wr_burst.value),
         .t_phy_wrlat_i      (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i      (hwif_out.PHY_TIMING.t_rddata_en.value),
         // the build's gear (CSR reset ruling 2026-12-17): DFI_PHASE.gear_ratio
