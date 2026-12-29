@@ -186,7 +186,7 @@ class has one rule for it.
   `granite_pkg` and `gabbro_pkg` no longer hold the fast release, direction,
   read-priority and sibling-hold values.
 - **granite is the class reference.** It has the most history of the
-  class. gabbro carries granite's values but two (Table 3.5), and diorite's file carries all of them.
+  class. gabbro carries granite's values but two and diorite's file all but one (Table 3.5).
 - **Drift only with a stated reason, in the file.** A value that differs
   from granite's carries a `DRIFT` comment that names granite's value and
   the reason. If a member must differ for a time, the difference is one
@@ -215,7 +215,7 @@ The drift that remains in the class is two values, both gabbro's:
 |---|---|---|---|---|
 | gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:34`) |
 | gabbro | `CFG_NUM_ENTRIES` | 16 | 8 | The DDR3 write-to-reopen is 11 controller cycles against granite's 8; a pool of 8 leaves each bank queue one deep, the head sees no follower and every command closes its row (`gabbro_sched_cfg.svh:16`; the Micro Architect, 2026-12-29, "Pool 16, queues 8 deep", memory-controllers MC-065) |
-| diorite | none | | | No RTL yet; the file carries granite's values (`diorite_sched_cfg.svh:14`) |
+| diorite | `CFG_NUM_ENTRIES` | 16 | 8 | No RTL yet; the file carries granite's values but this one (`diorite_sched_cfg.svh:14`, `:17`): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues; a 16-bank device may need 32; not measured, to be priced in the model first |
 
 : Table 3.5: The scheduler settings that differ from the class reference, 2026-12-29
 

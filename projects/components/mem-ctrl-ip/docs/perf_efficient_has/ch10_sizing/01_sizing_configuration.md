@@ -86,7 +86,8 @@ The values were set by two rulings of the Micro Architect on 2026-12-29
 (memory-controllers MC-065); both members ran a pool of 16 with 16-deep
 queues before. The first: "let's keep the fifo system at 8 entries for
 granite/gabbro and others that use this store." The scheduler settings
-files of granite and diorite carry 8, and with `BANK_FIFO_DEPTH` 0 a
+file of granite carries 8 (diorite's carries gabbro's 16 with a `DRIFT`
+comment, a starting value for DDR4 that is not measured), and with `BANK_FIFO_DEPTH` 0 a
 granite bank queue is 8 deep as well; the research class, which builds the
 CAM store, stays at 16. The second, for gabbro alone, after its board
 trials: "Pool 16, queues 8 deep". gabbro's settings file carries 16 with a

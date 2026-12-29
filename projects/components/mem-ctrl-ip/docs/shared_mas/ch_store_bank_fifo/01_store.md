@@ -474,8 +474,8 @@ What each controller builds since the two rulings:
 
 | | granite | gabbro | diorite |
 |---|---|---|---|
-| Pool, `NUM_ENTRIES` = `CFG_NUM_ENTRIES` | 8 (`granite_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`) | 8 (`diorite_sched_cfg.svh:17`) |
-| `BANK_FIFO_DEPTH` | 0: the queue follows the pool, 8 deep (`granite_core.sv:77`, `granite_top_geared.sv:81`) | 8: each queue is 8 deep (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) | no core yet; the store's own default is 0 (`:128`) |
+| Pool, `NUM_ENTRIES` = `CFG_NUM_ENTRIES` | 8 (`granite_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`diorite_sched_cfg.svh:17`); a starting value taken from gabbro, not measured |
+| `BANK_FIFO_DEPTH` | 0: the queue follows the pool, 8 deep (`granite_core.sv:77`, `granite_top_geared.sv:81`) | 8: each queue is 8 deep (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) | no core yet; gabbro's 8 is intended; the store's own default is 0 (`:128`) |
 | Package constant (no core or top reads it; the build uses `CFG_NUM_ENTRIES`) | `GRANITE_SEAM_N` 8 (`granite_pkg.sv:37`) | `GABBRO_SEAM_N` 16 (`gabbro_pkg.sv:61`) | none |
 | Before 2026-12-29 | pool 16, depth 0 | pool 16, depth 0 | pool 16 |
 

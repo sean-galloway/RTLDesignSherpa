@@ -14,7 +14,7 @@
 // diorite has no RTL yet: this file is granite's, ready for the core.
 // verilator lint_off UNUSEDPARAM
     // ---- store contract and pick core ----
-    localparam int CFG_NUM_ENTRIES            = 8,      // records (research) or seam entries (perf-efficient) per direction; 8 since 2026-12-29 (MC-065), 16 before
+    localparam int CFG_NUM_ENTRIES            = 16,     // seam entries per direction (MC-065) -- DRIFT (granite 8): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues (BANK_FIFO_DEPTH); a 16-bank device may need 32; not measured, to be priced in the model first
     localparam int CFG_SCHED_CORE             = 1,      // pick core, mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (mc_cmd_arb_bank), 0 = the per-entry core
     localparam bit CFG_HEAD_EXACT             = 1'b0,   // the store's head records are exact (mc_cmd_arb_bank EXACT_REC)
     localparam int CFG_CAM_LOOKUP             = 0,      // CAM lookups the pick core consumes, mc_common_pkg MC_LU_* bit mask (1 = MC_LU_ROW_HIT)
