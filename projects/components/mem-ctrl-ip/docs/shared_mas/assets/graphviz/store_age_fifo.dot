@@ -1,5 +1,5 @@
 // gaxi_age_fifo_sync (rtl/amba/gaxi/gaxi_age_fifo_sync.sv) as mc_bank_fifo_store
-// builds it: DATA_WIDTH 5, AGE_WIDTH 5, DEPTH 16, PEEK 2. Sixteen instances
+// builds it (MC-065): DEPTH 8 and PEEK 2 on both; DATA_WIDTH 4, AGE_WIDTH 4 on granite (NUM_ENTRIES 8), DATA_WIDTH 5, AGE_WIDTH 5 on gabbro (NUM_ENTRIES 16, BANK_FIFO_DEPTH 8). Sixteen instances
 // (8 write queues, 8 read queues). ONE figure for granite and gabbro: both
 // cores build the store with the same values (the Micro Architect,
 // 2026-12-27, shared plane = shared figure). This .dot is the source.
@@ -11,7 +11,7 @@
 digraph store_age_fifo {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.9, ranksep=0.7, newrank=true, fontname="Helvetica",
-           label=<<B>Bank queue with an age per entry: gaxi_age_fifo_sync, one of 16 (DEPTH 16, 5-bit entry, 5-bit age, PEEK 2), on aclk</B>>,
+           label=<<B>Bank queue with an age per entry: gaxi_age_fifo_sync, one of 16 (DEPTH 8, PEEK 2; entry and age 4 bits each on granite, 5 on gabbro), on aclk</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -27,11 +27,11 @@ digraph store_age_fifo {
     rptr [label="Read pointer\ncounter_bin - read_pointer_inst\n+1 on a pop when not empty", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; wptr; flg; rptr; }
 
-    mem  [label="Entry array mem[16], 5 bits, no reset\n{same-row bit, slot}\nwritten at the write pointer on a push", shape=cylinder, fillcolor="#E8DFF5", group=W];
-    age  [label="Age column: r_age[16] (5 bits), r_age_thresh[16], r_valid[16]\npush: age = wr_data_age, flag = (age is 0), valid = 1\npop: valid = 0\nelse on age_dec, valid and age not 0: age - 1, flag = (age was 1)\na push at the same edge as age_dec is stored as given", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    mem  [label="Entry array mem[8], no reset\n{same-row bit, slot}: 4 bits (granite), 5 (gabbro)\nwritten at the write pointer on a push", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    age  [label="Age column: r_age[8] (4 bits granite, 5 gabbro), r_age_thresh[8], r_valid[8]\npush: age = wr_data_age, flag = (age is 0), valid = 1\npop: valid = 0\nelse on age_dec, valid and age not 0: age - 1, flag = (age was 1)\na push at the same edge as age_dec is stored as given", shape=cylinder, fillcolor="#E8DFF5", group=A];
     { rank=same; mem; age; }
 
-    rmux [label="Read muxes (no flop)\nhead: the entry at the read pointer, rd_data,\nrd_age_thresh = not empty AND its flag\npeek k = 0, 1: the entry at read pointer + k + 1 (wrapped at 16),\npk_data[k], pk_valid[k], pk_age_thresh[k] = valid AND its flag", group=A];
+    rmux [label="Read muxes (no flop)\nhead: the entry at the read pointer, rd_data,\nrd_age_thresh = not empty AND its flag\npeek k = 0, 1: the entry at read pointer + k + 1 (wrapped at 8),\npk_data[k], pk_valid[k], pk_age_thresh[k] = valid AND its flag", group=A];
     nc   [label="Not connected in the store:\ncount, rd_data_age,\nyoungest (r_young_id, the last\npushed position, and its age)", style="filled,dashed", group=R];
     { rank=same; rmux; nc; }
 

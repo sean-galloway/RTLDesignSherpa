@@ -191,7 +191,7 @@ and nothing in the granite store that was simplified on 2026-12-25 and
 | # | Choice | Ruling | Why |
 |---|---|---|---|
 | 1 | What the per-bank cap (`BANK_CAP_MIXED`, 6) counts | Bursts, as today | Counted in records the cap never binds (cap refusals 7,927,486 to 0), and most of the modelled gain is that side effect, not the record form |
-| 2 | What bounds reads in flight on granite and gabbro | The 16-entry pool, as today | With the ring as the bound, mean read latency goes 32.56 to 74.05 MC cycles for 462.78 to 474.32 MB/s of read |
+| 2 | What bounds reads in flight on granite and gabbro | The pool, as today (16 entries when this was modelled; since 2026-12-29, memory-controllers MC-065, 8 on granite and 16 on gabbro) | With the ring as the bound, mean read latency goes 32.56 to 74.05 MC cycles for 462.78 to 474.32 MB/s of read |
 | 3 | The age rule | Per burst, as today | It is the rule built on 2026-12-25: the age is in the FIFO, one step per retirement. A per-record age that waits across the record loses about 60 MB/s on eleven cells (`row_thrash_bl8` write 577.20 to 514.66) |
 | 4 | Where a partial burst is padded | The axi4-plane, for every storage-plane | One place whatever store follows, and one complication fewer in the store. granite and gabbro already pad there; pumice's padding moves out of its store into the axi4-plane |
 | 5 | Write-data storage in `mc_store_bank_fifo` | One RAM word per (slot, beat), as today | Entries stay one burst, so the write-beat RAM does not change. A long record waits in the store's intake and W is held off until a slot frees, as today |

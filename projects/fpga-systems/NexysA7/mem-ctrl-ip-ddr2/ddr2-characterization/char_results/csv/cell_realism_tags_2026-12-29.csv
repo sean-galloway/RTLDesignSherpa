@@ -1,0 +1,286 @@
+profile,config,scenario,in_suite,tag,reason,status
+concurrent,defaults,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+concurrent,defaults,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+concurrent,defaults,incremental_bl8,gabbro+granite,realistic,sequential read and write streams together,"proposed, not yet reviewed"
+concurrent,defaults,row_major_bl8,gabbro+granite,realistic,sequential read and write streams together,"proposed, not yet reviewed"
+concurrent,open_page,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+concurrent,open_page,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+concurrent,open_page,incremental_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+concurrent,open_page,row_major_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,bank_interleave,col_major_bl16,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_bl4,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_bl8,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_bl8_gap,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_bl8_multiid,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_interleaved_bl16,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_interleaved_bl4,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_interleaved_bl8,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,col_major_interleaved_bl8_multiid,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,incremental_bl16,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,incremental_bl4,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,incremental_bl8,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,incremental_bl8_multiid,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,row_major_bl16,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,row_major_bl4,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,row_major_bl8,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,bank_interleave,row_major_bl8_multiid,gabbro+granite,unrealistic,"address map stripes consecutive bursts over all 8 banks in strict rotation, one request per bank","proposed, not yet reviewed"
+every,close_page,col_major_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_bl8_gap,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_interleaved_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_interleaved_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,col_major_interleaved_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,close_page,incremental_bl16,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,incremental_bl4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,incremental_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,incremental_bl8_multiid,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,row_major_bl16,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,row_major_bl4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,row_major_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,close_page,row_major_bl8_multiid,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,defaults,col_major_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_bl8_gap,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_interleaved_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_interleaved_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,col_major_interleaved_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,defaults,incremental_bl16,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,incremental_bl4,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,incremental_bl8,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,incremental_bl8_multiid,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,row_major_bl16,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,row_major_bl4,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,row_major_bl8,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,defaults,row_major_bl8_multiid,gabbro+granite,realistic,"one sequential stream, one direction at a time","proposed, not yet reviewed"
+every,open_page,col_major_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_bl8_gap,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_interleaved_bl16,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_interleaved_bl4,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,col_major_interleaved_bl8_multiid,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+every,open_page,incremental_bl16,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,incremental_bl4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,incremental_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,incremental_bl8_multiid,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,row_major_bl16,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,row_major_bl4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,row_major_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+every,open_page,row_major_bl8_multiid,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst,close_page,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,close_page,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,close_page,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,close_page,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,close_page,half_pair,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst,close_page,half_pair_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst,close_page,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,close_page,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,defaults,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,defaults,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,defaults,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,defaults,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,defaults,half_pair,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_burst,defaults,half_pair_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_burst,defaults,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,defaults,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,open_page,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,open_page,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst,open_page,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,open_page,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,open_page,half_pair,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst,open_page,half_pair_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst,open_page,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst,open_page,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,close_page,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,close_page,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,close_page,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,close_page,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,close_page,half_pair,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst8,close_page,half_pair_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst8,close_page,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,close_page,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,defaults,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,defaults,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,defaults,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,defaults,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,defaults,half_pair,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_burst8,defaults,half_pair_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_burst8,defaults,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,defaults,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,open_page,half_oct,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,open_page,half_oct_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_burst8,open_page,half_oct_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,open_page,half_oct_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,open_page,half_pair,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst8,open_page,half_pair_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_burst8,open_page,half_pair_sweep,gabbro+granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_burst8,open_page,half_pair_sweep_fid,granite,unrealistic,"the gap between transactions loops 0..7 clocks: a synthetic sweep, not an agent","proposed, not yet reviewed"
+half_gap,close_page,half_pair_gap0,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap0_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap1,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap1_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap2,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap2_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap3,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap3_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap4_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap5,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap5_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap6,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap6_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap7,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,close_page,half_pair_gap7_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap0,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap0_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap1,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap1_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap2,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap2_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap3,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap3_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap4,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap4_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap5,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap5_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap6,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap6_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,defaults,half_pair_gap7,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_gap,defaults,half_pair_gap7_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_gap,open_page,half_pair_gap0,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap0_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap1,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap1_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap2,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap2_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap3,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap3_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap4_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap5,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap5_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap6,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap6_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap7,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_gap,open_page,half_pair_gap7_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_oct_thr1,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr1_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr2,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr2_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr3,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr3_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr4,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr4_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr5,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr5_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr6,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr6_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr7,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr7_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr8,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_oct_thr8_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,close_page,half_pair_thr1,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr1_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr2,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr2_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr3,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr3_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr4_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr5,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr5_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr6,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr6_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr7,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr7_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,close_page,half_pair_thr8_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_oct_thr1,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr1_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr2,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr2_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr3,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr3_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr4,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr4_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr5,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr5_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr6,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr6_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr7,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr7_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr8,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_oct_thr8_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,defaults,half_pair_thr1,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr1_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_threads,defaults,half_pair_thr2,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr2_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_threads,defaults,half_pair_thr3,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr3_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_threads,defaults,half_pair_thr4,gabbro+granite,unrealistic,half bursts with the id rotating per transaction: a single agent keeps one id (the _fid cell),ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr4_fid,granite,realistic,one agent sending half bursts back to back on one id,"proposed, not yet reviewed"
+half_threads,defaults,half_pair_thr5,gabbro+granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr5_fid,granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr6,gabbro+granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr6_fid,granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr7,gabbro+granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr7_fid,granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr8,gabbro+granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,defaults,half_pair_thr8_fid,granite,unrealistic,more than 4 threads of identical half-burst traffic,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_oct_thr1,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr1_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr2,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr2_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr3,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr3_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr4,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr4_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr5,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr5_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr6,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr6_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr7,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr7_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr8,gabbro+granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_oct_thr8_fid,granite,unrealistic,eight low halves then their eight high halves: no agent orders half bursts this way,"proposed, not yet reviewed"
+half_threads,open_page,half_pair_thr1,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr1_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr2,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr2_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr3,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr3_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr4,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr4_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr5,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr5_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr6,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr6_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr7,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr7_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+half_threads,open_page,half_pair_thr8_fid,granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+multigen,defaults,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+multigen,defaults,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+multigen,defaults,incremental_bl8,gabbro+granite,realistic,several sequential streams together,"proposed, not yet reviewed"
+multigen,defaults,row_major_bl8,gabbro+granite,realistic,several sequential streams together,"proposed, not yet reviewed"
+multigen,open_page,col_major_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+multigen,open_page,col_major_interleaved_bl8,gabbro+granite,unrealistic,every burst is a row miss by construction (column-major walk of the device),"proposed, not yet reviewed"
+multigen,open_page,incremental_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+multigen,open_page,row_major_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+windows,close_page,mixed_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+windows,close_page,random_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+windows,close_page,row_thrash_bl8,gabbro+granite,unrealistic,"one bank, two rows alternating: the textbook row-conflict stream","proposed, not yet reviewed"
+windows,defaults,mixed_bl8,gabbro+granite,realistic,"paired requestors, reads and writes together, a mix of row hits and conflicts","proposed, not yet reviewed"
+windows,defaults,random_bl8,gabbro+granite,realistic,random bank and one of two rows per burst: a hit and miss mix in random order,"proposed, not yet reviewed"
+windows,defaults,row_thrash_bl8,gabbro+granite,unrealistic,"one bank, two rows alternating: the textbook row-conflict stream","proposed, not yet reviewed"
+windows,open_page,mixed_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+windows,open_page,random_bl8,gabbro+granite,unrealistic,page policy forced away from the shipped default,ruled by the Micro Architect 2026-12-29
+windows,open_page,row_thrash_bl8,gabbro+granite,unrealistic,"one bank, two rows alternating: the textbook row-conflict stream","proposed, not yet reviewed"

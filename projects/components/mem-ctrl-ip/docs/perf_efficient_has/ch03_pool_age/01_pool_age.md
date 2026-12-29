@@ -145,6 +145,9 @@ the deepest write queue went past 8 entries in 103 cells and reached 15 or
 16 in 68. The gabbro board build has the counters, and on its board pass
 (189 cells) the write queue went past 8 entries in 92 cells and the read
 queue in 99 (MC-058, 2026-12-26). That is the evidence that a bank queue
-deeper than 8 is used.
+deeper than 8 is used. Both sets of figures were taken with the pool and the
+queues at 16. Since 2026-12-29 (memory-controllers MC-065) granite runs a
+pool of 8 with 8-deep queues and gabbro a pool of 16 with 8-deep queues;
+what each size measured is in Chapter 12.
 
 No formal property covers the pool age yet (Chapter 13).

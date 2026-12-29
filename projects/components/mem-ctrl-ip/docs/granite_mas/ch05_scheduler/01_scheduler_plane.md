@@ -154,7 +154,7 @@ the geometry and the granite_core parameters it names (GT:516-564).
 
 | Parameter | Bound to | granite value | Bound at | Setting at | Meaning |
 |---|---|---|---|---|---|
-| `NUM_ENTRIES` | the core parameter `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` (test form, GC:43) | 16 | GC:785 | CFG:16 | Store slots per direction; sets the commit / issue slot width |
+| `NUM_ENTRIES` | the core parameter `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` (test form, GC:43) | 8 | GC:785 | CFG:16 | Store slots per direction; sets the commit / issue slot width. 8 since 2026-12-29 (memory-controllers MC-065), 16 before |
 | `SCHED_CORE` | `CFG_SCHED_CORE` | 1 | GC:786 | CFG:17 | BANK_PICK pick core, `MC_SCHED_BANK_PICK` (`common-ip/rtl/includes/mc_common_pkg.sv:137`). A setting, no longer a `granite_core` parameter (GC:52) |
 | `HEAD_EXACT` | `CFG_HEAD_EXACT` | 0 | GC:787 | CFG:18 | Records lag the store by one cycle; the core's `EXACT_REC` = `HEAD_EXACT` or `GATED_ROW` = 0 (SP:1591), so the pop shadow is built |
 | `CAM_LOOKUP` | `CFG_CAM_LOOKUP` | 0 | GC:788 | CFG:19 | No CAM lookup lanes |
@@ -331,7 +331,7 @@ mechanism is in common MAS, sections 8 and 8.3.
 
 Instance: `g_bank_pick.u_bank_pick` (SP:1570-1598). Parameters as granite
 builds it: `NUM_RANKS` 1, `NUM_BANKS` 8, `ROW_WIDTH` 14, `COL_WIDTH` 10,
-`NUM_ENTRIES` 16, `HAS_ZQ` 0, `AP_DRAIN_ARMED` 0, `DRAIN_CLOSE_ARMED` 0,
+`NUM_ENTRIES` 8, `HAS_ZQ` 0, `AP_DRAIN_ARMED` 0, `DRAIN_CLOSE_ARMED` 0,
 `AP_SIBLING_HOLD` 1, `ROW_FIRE_STALE` 0, `CLOSE_ON_DRAIN` 1,
 `MAINT_EXTRA_WIDTH` 1, `LA` 2 (`BANK_LA_EFF`, SP:972), `HAS_STALL_STATS` 0,
 `DIR_OWNS_ROWS` 1, `DIR_HOLD_IDLE` 8, `HAS_RD_PRIO` 1, `DUAL_ISSUE` 1,

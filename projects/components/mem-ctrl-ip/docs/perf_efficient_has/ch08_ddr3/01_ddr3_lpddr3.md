@@ -26,13 +26,16 @@
 ## How the class lands on DDR3
 
 gabbro is the class on DDR3. The class core is the same blocks with the same
-values as granite: the same store, 16 slots per direction, the same queues,
+values as granite but one: the same store, with a pool of 16 slots per
+direction where granite has 8 and the same 8-deep bank queues (the Micro
+Architect, 2026-12-29, "Pool 16, queues 8 deep", memory-controllers
+MC-065; Chapter 12),
 the pool age, BANK_PICK and the row lane (BC:74, BC:88, BC:112, BC:706,
 BC:710-730). The scheduler settings are granite's too: gabbro reads them
 from its own file,
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`
-(BC:60), which equals granite's in every value but the restart quiesce
-below (Chapter 3, "One settings file per member"; the values are in
+(BC:60), which equals granite's in every value but the pool size above and
+the restart quiesce below (Chapter 3, "One settings file per member"; the values are in
 `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
 "Which controller sets what" (Tables 8.2a, 8.2b, 8.2c and 8.2 of the common-ip MAS)). Since 2026-12-28 that includes the close-page sibling hold,
 which gabbro did not build before (BC:1010; "Measured results" below).
@@ -213,7 +216,11 @@ controller cycles.
 
 : Table 10.4: gabbro on the board before (`sku100axi1`, 2026-12-27) and after (`sku100align`, 2026-12-28) the close-page sibling hold, means over the cells of each profile (`projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/char_gabbro_board_aligned_old_vs_new_2026-12-28.csv`)
 
-Over all 189 cells the mean total went from 2,611.0 to 3,501.4 MB/s and
+That pass ran the store with a pool of 16 slots per direction and 16-deep
+queues. At the size gabbro builds since 2026-12-29, a pool of 16 with 8-deep
+queues, the total is 0.2 percent lower (mean of the per-cell change); at a
+pool of 8 it is 6.1 percent lower, a mean total of 3,217.4 MB/s
+(Chapter 12). Over all 189 cells the mean total went from 2,611.0 to 3,501.4 MB/s and
 the mean read latency from 122.3 to 71.9 cycles; the mean of the cells'
 worst read latency went from 210.8 to 146.3 cycles. 65 cells rose by 2
 percent or more in total bandwidth and none fell. The largest rises are

@@ -54,7 +54,9 @@ package gabbro_pkg;
 
     // ------------------------------------------------------------------
     // Storage: per-bank FIFO store seam, carried from granite (granite_pkg
-    // GRANITE_SEAM_N = 16, memory-controllers MC-015 / MC-017 on DDR2).
+    // GRANITE_SEAM_N). gabbro keeps a pool of 16 with 8-deep bank queues
+    // (BANK_FIFO_DEPTH 8) since 2026-12-29, memory-controllers MC-065: a pool of
+    // 8 cost 6.1% on the board, this costs 0.2%; granite runs 8.
     // ------------------------------------------------------------------
     parameter int GABBRO_SEAM_N             = 16;
     parameter int GABBRO_ENTRY_STORE_DEPTH  = 8;

@@ -373,7 +373,7 @@ Above the intake, the write aggregator (when built) turns one B into one B per o
 | `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults (`:39`, `:143`) | same formula; 2 at the defaults (`gabbro_pkg.sv:40`; `gabbro_core.sv:161`) | same formula; 3 at the defaults (`:58`, `:312`) |
 | `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`:40`, `:144-148`) | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:162-166`) | `BURST_WORDS`; 4 at the defaults (`:59`, `:313-330`) |
 | `BG_WIDTH`, `HAS_BG` | not passed: 1, 0 | not passed: 1, 0 | not passed: 1, 0 |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`granite_core.sv:43`; `granite_pkg.sv:33`) | `NUM_ENTRIES`, default 16 (`gabbro_pkg.sv:59`) | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:62`, `:527`) |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 8 (`granite_core.sv:43`; `granite_sched_cfg.svh:16`); 16 until 2026-12-29 (memory-controllers MC-065). The padder's window queue is then 16 deep | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 16 (`gabbro_core.sv:74`; `gabbro_sched_cfg.svh:16`); the second ruling of 2026-12-29 kept gabbro's pool at 16 (memory-controllers MC-065). The padder's window queue is 32 deep | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:62`, `:527`) |
 | `REC_MAX_BURSTS` | not passed: 255 | not passed: 255 | `REC_MAX_BURSTS`, default 255 (`:65`) |
 | `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`:42`) | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | `RD_RET_DEPTH`, default 32 (`:81`) |
 | `RD_RETURN_RING` | 1 | 1 | 0 |
@@ -402,7 +402,7 @@ Decided by the Micro Architect on 2026-12-27.
 |---|---|---|---|
 | | One axi4-plane | One `mc_axi4_plane` for every controller; storage-planes are `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane | This module; `RD_RETURN_RING` |
 | 1 | What the per-bank cap of `mc_store_bank_fifo` counts | DRAM bursts | The store expands each record into bursts at its own intake and counts bursts; the plane hands it records |
-| 2 | What bounds reads in flight on granite and gabbro | The store's 16-entry pool | The ring's depth is not the bound; `rd_alloc` is tied to the store's own admission (`common-ip/rtl/macro/mc_store_bank_fifo.sv:233`) |
+| 2 | What bounds reads in flight on granite and gabbro | The store's pool (16 entries per direction at the ruling; since 2026-12-29, memory-controllers MC-065, 8 on granite and 16 on gabbro) | The ring's depth is not the bound; `rd_alloc` is tied to the store's own admission (`common-ip/rtl/macro/mc_store_bank_fifo.sv:233`) |
 | 3 | The age rule | Per burst | Unchanged in the store; nothing in the plane |
 | 4 | Where a partial burst is padded | In the axi4-plane, for every storage-plane | `u_wr_pad` on writes; the window queue and R framer, or `mc_rec_rd_return`, on reads |
 | 5 | Write-data storage in `mc_store_bank_fifo` | One RAM word per (slot, beat) | Unchanged in the store; the plane sends whole bursts with `wd_last_o` |

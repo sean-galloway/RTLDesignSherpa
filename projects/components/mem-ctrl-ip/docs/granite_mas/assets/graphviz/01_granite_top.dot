@@ -3,7 +3,7 @@
 // Build drawn: the Nexys A7 board SKU (granite_char_top -> granite_char_macro ->
 // granite_top_geared -> granite_core), 1:2 build: HOST_AXI_DATA_WIDTH 64 = DW
 // (DRAM_BEAT_WIDTH 32 x DFI_RATE 2) so the width converters are not built
-// (g_direct); STORE_BACKEND 1; NUM_BANKS 8; NUM_ENTRIES 16; RD_RET_DEPTH 64;
+// (g_direct); STORE_BACKEND 1; NUM_BANKS 8; NUM_ENTRIES 8 (MC-065); RD_RET_DEPTH 64;
 // DUAL_ISSUE 1; DFI_CDC_EN 0 (aclk and dfi_clk are one clock); HAS_LPDDR2 0
 // (training plane instantiated, both clients compiled out); GRANITE_PERF_CNT 0
 // and HAS_MON 0 (counters and Ocelus contents not built).
@@ -42,7 +42,7 @@ digraph granite_top {
 
     init [label="Init plane\nmc_init_plane - u_init_plane\nDDR2 power-up sequence\n(mc_xddr2_init_sequencer)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
     train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\non the board (HAS_LPDDR2 0)", shape=box, style="filled,dashed", fillcolor="white", group=L2];
-    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n16 slots per direction,\npool age (oldest first), write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n8 slots per direction,\npool age (oldest first), write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
     { rank=same; init; train; store; }
     init -> train -> store [style=invis, weight=10];
 

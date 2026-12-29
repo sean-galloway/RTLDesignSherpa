@@ -187,7 +187,7 @@ Read from the composition cores at HEAD.
 | axi4-plane | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` |
 | `RD_RETURN_RING` | 0 | 0 | 0 | 1 | 1 |
 | storage-plane | `mc_store_cam` | `mc_store_cam` | `mc_store_cam` | `mc_store_bank_fifo` | `mc_store_bank_fifo` |
-| Entries per direction (core default, `CFG_NUM_ENTRIES` of each scheduler settings file since 2026-12-28) | 16 | 16 (8 until 2026-12-28) | 16 (8 until 2026-12-28) | 16 | 16 |
+| Entries per direction (core default, `CFG_NUM_ENTRIES` of each scheduler settings file since 2026-12-28) | 16 | 16 (8 until 2026-12-28) | 16 (8 until 2026-12-28) | 8 (16 until 2026-12-29) | 16, with bank queues 8 deep since 2026-12-29 |
 | scheduler | `mc_scheduler_plane` | `mc_scheduler_plane` | `andesite_scheduler_plane`, a wrapper around `mc_scheduler_plane` | `mc_scheduler_plane` | `mc_scheduler_plane` |
 | Init, mode registers | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core | andesite's own, inside its wrapper | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core |
 | Refresh | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core | andesite's own | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core |
@@ -204,7 +204,13 @@ the core defaults (`pumice_core.sv:62`, `scoria_core.sv:123`,
 `andesite_core.sv:64`, `granite_core.sv:43`, `gabbro_core.sv:74`, each
 `CFG_NUM_ENTRIES`, line 16 of the controller's scheduler settings file); a
 board build may set another value, and that value is in the controller's
-MAS.
+MAS. On 2026-12-29 the Micro Architect ruled 8 entries per direction for
+the controllers that build `mc_store_bank_fifo` (memory-controllers
+MC-065), and then, on gabbro's board trials, "Pool 16, queues 8 deep" for
+gabbro alone. So granite runs a pool of 8 with 8-deep bank queues, gabbro
+a pool of 16 with 8-deep bank queues (`BANK_FIFO_DEPTH` 8,
+`gabbro_core.sv:97`), and the controllers that build `mc_store_cam` stay
+at 16.
 
 ## Why planes
 

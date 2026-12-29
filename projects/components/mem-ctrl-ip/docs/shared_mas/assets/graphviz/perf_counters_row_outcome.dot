@@ -1,7 +1,7 @@
 // mc_perf_counters (g_perf.u_perf), part 2 of 2: the row-outcome pipeline
 // (row_hit / row_empty / row_conflict), ROW_CLASS_EN 1.
-// ONE figure for granite and gabbro: NUM_BANKS 8, NUM_ENTRIES 16 (16 read
-// slots, SLOTW 4), HEAD_LAG 1 (the per-bank FIFO store's head record lags a
+// ONE figure for granite and gabbro: NUM_BANKS 8, NUM_ENTRIES 8 on granite (8 read
+// slots, SLOTW 3) and 16 on gabbro (16 read slots, SLOTW 4; MC-065), HEAD_LAG 1 (the per-bank FIFO store's head record lags a
 // pop by one cycle, so the second record is read then), CNT_W 32.
 // Not the same: ROW_WIDTH (granite 14, gabbro 15) is the width of the two
 // row compares in stage 1; the figure names the compare, not the width.
@@ -9,12 +9,12 @@
 //   pick_i, records, issue, slot rows, snap_i, perf_stat_o (bar) -> Interface.
 //   pick decode / record select, stage-1 match, stage-2 classify: always_comb -> Combinational.
 //   stage-0 and stage-1 registers (reload every cycle, no enable), r_done
-//   (16 flag bits), r_snap_q / r_snap_q2, live counters, shadows -> Registered.
+//   (8 or 16 flag bits), r_snap_q / r_snap_q2, live counters, shadows -> Registered.
 //   No FSM, no FIFO, no pick.
 digraph perf_counters_row_outcome {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.9, ranksep=0.7, compound=true, newrank=true, fontname="Helvetica",
-           label=<<B>mc_perf_counters, part 2: row outcome of each read, classified at the pick in three register stages (8 banks, 16 read slots; clock aclk)</B>>,
+           label=<<B>mc_perf_counters, part 2: row outcome of each read, classified at the pick in three register stages (8 banks; 8 read slots on granite, 16 on gabbro; clock aclk)</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -33,7 +33,7 @@ digraph perf_counters_row_outcome {
 
     s0 [label="Stage 0 register: r0_*\npick classes, bank, bank2, row, row2; per bank: vld, hit, slot;\nopen-bank image; read issue + slot; r_rdcol_q\nStreaming: yes (no enable, reloads every cycle)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
 
-    in_row [label="Read slot rows (flopped in the store)\nrd_slot_row_i: 16 slots,\none row address each", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
+    in_row [label="Read slot rows (flopped in the store)\nrd_slot_row_i: one row address\nper read slot (8 or 16)", shape=box, style="rounded,filled", fillcolor="#E2EFDA"];
 
     m1 [label="Stage 1 match, per bank x8\nPRE for the head = head valid AND NOT hit AND bank open AND\n(PREA, or PRE / WRA on this bank, or row-lane PRE on this bank)\nACT for the head = head valid AND (ACT or row-lane ACT on this bank)\nAND the ACT's row == the head slot's row", shape=box, group=C];
 
@@ -45,7 +45,7 @@ digraph perf_counters_row_outcome {
     cls [label="Stage 2 classify, once per read\nhit = read issue AND NOT r_done[its slot]\nconflict[bank] = PRE for the head AND NOT r_done[head slot]\nempty[bank] = ACT for the head AND no PRE AND NOT r_done[head slot]\nconflicts and empties summed over the 8 banks", shape=box, group=C];
 
     snapd [label="Snap delay\nr_snap_q, r_snap_q2\n(2 flops)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=S];
-    done [label="Classified flags r_done\none bit per read slot (16)\nset: empty or conflict for that slot\ncleared: that slot's read column", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+    done [label="Classified flags r_done\none bit per read slot (8 or 16)\nset: empty or conflict for that slot\ncleared: that slot's read column", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     { rank=same; cls; snapd; }
 
     live [label="Live row counters\nr_hit, r_empty, r_conflict\n32-bit, saturating at all ones\nrestart on r_snap_q2", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];

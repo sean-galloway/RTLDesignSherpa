@@ -113,7 +113,7 @@ parameters (APC:78-96); its counter width is a local constant, 32 (APC:98).
 |---|---|---|---|
 | `NUM_BANKS` | 8 | Banks of rank 0, legal 2 to 16 | PC:105, PC:131, PC:198 |
 | `ROW_WIDTH` | follows the device (Table PC.9) | Row address width, legal 1 to 18 | PC:106, PC:132, PC:201, PKG:139 |
-| `NUM_ENTRIES` | 16 | Read store slots; the record's slot field and `rd_issue_slot_i` index them, legal 1 to 256 | PC:107-108, PC:133, PC:204 |
+| `NUM_ENTRIES` | granite 8, gabbro 16 (both 16 until 2026-12-29, memory-controllers MC-065) | Read store slots; the record's slot field and `rd_issue_slot_i` index them, legal 1 to 256 | PC:107-108, PC:133, PC:204 |
 | `AXI_ID_WIDTH` | 8 | AXI id width; read only when `R_PER_ID` is 1 | PC:109, PC:134 |
 | `R_PER_ID` | 0 | 0 = R bursts never interleave, one mid-burst bit; 1 = one mid-burst bit per AXI id | PC:110, PC:135, PC:433-448 |
 | `ROW_CLASS_EN` | default 1 (not overridden) | 1 = the row-outcome counters are built; 0 = they read 0 | PC:111-112, PC:136, PC:341-345 |
@@ -121,12 +121,13 @@ parameters (APC:78-96); its counter width is a local constant, 32 (APC:98).
 | `CNT_W` | default 32 (not overridden) | Width of the plain counters, legal 16 to 32 | PC:115, PC:138, PC:207 |
 | `WIDE_W` | default 48 (not overridden) | Width of `cycles`, `rdq_occ_sum`, `rd_lat_sum`, legal 33 to 63 | PC:116, PC:139, PC:210 |
 | `OCC_W` | default 16 (not overridden) | Width of the occupancy states and `rdq_occ_max`, legal 4 to 16 | PC:117, PC:140, PC:213 |
-| `BKW`, `SLOTW` | derived: 3 and 4 | `$clog2(NUM_BANKS)`, `$clog2(NUM_ENTRIES)` | PC:141-142 |
+| `BKW`, `SLOTW` | derived: 3, and 3 on granite or 4 on gabbro | `$clog2(NUM_BANKS)`, `$clog2(NUM_ENTRIES)` | PC:141-142 |
 
 : Table PC.1: Parameters of `mc_perf_counters` and the values both controllers build
 
-The module's own defaults for `NUM_ENTRIES` (8) and `ROW_WIDTH` (14) are not
-what the controllers build; the cores override both (Table PC.9). A value
+The cores pass both `NUM_ENTRIES` and `ROW_WIDTH` (Table PC.9). The value
+they pass for `NUM_ENTRIES` is 8 on granite, which equals the module's own
+default (PC:133), and 16 on gabbro; the module's default for `ROW_WIDTH` is 14. A value
 outside a legal range stops elaboration with `$error` (PC:197-216).
 
 The default widths are fixed by the shadow type as well: `mc_perf_stat_t` is
@@ -397,8 +398,8 @@ the entry at 1 down beside it (APC:16-20, FS:1546-1548). There is a second way
 for two heads to be at age 0 together: an AW and an AR accepted in the same
 cycle are given the same age and tie (FS:1277-1278), so they reach age 0
 together with every retirement in age order. The counters do not tell the two
-cases apart. The age is `$clog2(2 x NUM_ENTRIES)` bits wide, 5 bits in both
-controllers, enough for the rank of an entry among the live entries of both
+cases apart. The age is `$clog2(2 x NUM_ENTRIES)` bits wide, 4 bits on granite at 8
+entries and 5 bits on gabbro at 16, enough for the rank of an entry among the live entries of both
 directions (FS:515-517). The age rule itself is described in the store chapter
 of this book.
 
@@ -489,8 +490,15 @@ both reset 8), and the two `OVER` counters count the pushes that found their
 queue already holding that many entries: the pushes a queue of that depth
 would have refused. The threshold is compared against the pre-push depth and
 changes no behaviour (APC:45-52, APC:87-89, APC:117-118). In both controllers
-each bank queue is `NUM_ENTRIES` (16) deep by default, the same as the pool,
-so a queue never refuses a record the pool admitted (Table PC.9).
+each bank queue is 8 deep. On granite that is the pool (`NUM_ENTRIES` 8,
+`BANK_FIFO_DEPTH` 0), so a queue never refuses a record the pool has a slot
+for. On gabbro the pool is 16 and `BANK_FIFO_DEPTH` is 8, so a record can
+wait for room in its bank queue while the pool still has free slots
+(Table PC.9). At 8 deep a
+push finds at most 7 entries in its queue (the store admits only into a queue
+holding fewer than 8, FS:738-740), so at the reset thresholds of 8 the two
+`OVER` counters stay at 0; a threshold has to be set below 8 to count
+anything.
 
 ### Snap behaviour
 
@@ -535,7 +543,7 @@ values are identical; only the RDL line numbers differ.
 | Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`granite_core.sv:1251-1256`) | The same (`gabbro_core.sv:1523-1528`) |
 | `NUM_BANKS` | `NUM_BANKS` = 8 (`granite_core.sv:1196`, `:36`) | `NUM_BANKS` = `GABBRO_NUM_BANKS` = 8 (`gabbro_core.sv:1468`, `:67`; `gabbro_pkg.sv:32`) |
 | `ROW_WIDTH` | `ROW_WIDTH` = 14 by default (`granite_core.sv:1197`, `:37`); 13 on the Nexys A7 rig (`granite_char_harness.sv:32`, `granite_char_macro.sv:46`) | `ROW_WIDTH` = `GABBRO_ROW_WIDTH` = 15 (`gabbro_core.sv:1469`, `:68`; `gabbro_pkg.sv:33`) |
-| `NUM_ENTRIES` | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 16, the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:1198`, `:43`; `granite_pkg.sv:33`) | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 16, equal to `GABBRO_SEAM_N` (`gabbro_core.sv:1470`, `:74`; `gabbro_pkg.sv:59`) |
+| `NUM_ENTRIES` | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 8 (16 until 2026-12-29, memory-controllers MC-065), the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:1198`, `:43`; `granite_pkg.sv:37`) | `NUM_ENTRIES` = `CFG_NUM_ENTRIES` = 16 (the second ruling of 2026-12-29 kept gabbro at 16, with a `DRIFT` comment against granite's 8), equal to `GABBRO_SEAM_N` (`gabbro_core.sv:1470`, `:74`; `gabbro_pkg.sv:61`) |
 | `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH` = 8 (`granite_core.sv:1199`, `:157`, `:33`) | `IW` = `AXI_ID_WIDTH` = 8 (`gabbro_core.sv:1471`, `:184`, `:61`) |
 | `HEAD_LAG` | constant 1 (`granite_core.sv:1200`) | constant 1 (`gabbro_core.sv:1472`) |
 | `R_PER_ID` | constant 0 (`granite_core.sv:1201`) | constant 0 (`gabbro_core.sv:1473`) |
@@ -688,7 +696,8 @@ devices, DFI rates and traffic suites.
 
 ### Measured on granite
 
-All granite numbers are from simulation: the 285-cell char perf proxy with
+All granite numbers were taken at 16 entries per direction, before
+memory-controllers MC-065, and are from simulation: the 285-cell char perf proxy with
 `GRANITE_PERF_CNT` 1, snapped around each cell through the controller's own
 registers (memory-controllers MC-058, 2026-12-26; results file
 `research-ip/pumice-ddr2-lpddr2/dv/tests/perf/csv/granite_char_perf_mc058_agecnt.csv`).
@@ -761,7 +770,7 @@ mismatched; MC-058 tracker entry "gabbro board pass with the age on"):
 
 : Table PC.13: Queue-depth counters measured on gabbro, Genesys2 board, 189 char cells
 
-The queues were 16 deep and the thresholds 8 and 8. The values are in the
+The queues were 16 deep (the pass predates memory-controllers MC-065; gabbro's queues are 8 deep since, under the same pool of 16) and the thresholds 8 and 8. The values are in the
 eight `char_gabbro_sku100mc058_<profile>_2026-12-26_perf.csv` files under
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/results/csv/`, one row per
 timed phase of a cell. The `every` file holds the four

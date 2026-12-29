@@ -1,5 +1,5 @@
 // granite: mc_cmd_arb_bank (u_sched_plane.g_bank_pick.u_bank_pick), DECODE and ARBITER stages.
-// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 13 (board; core default 14), NUM_ENTRIES 16, LA 2, HAS_ZQ 0, AP_SIBLING_HOLD 1, CLOSE_ON_DRAIN 1,
+// Parameters assumed: NUM_BANKS 8, ROW_WIDTH 13 (board; core default 14), NUM_ENTRIES 8 (MC-065), LA 2, HAS_ZQ 0, AP_SIBLING_HOLD 1, CLOSE_ON_DRAIN 1,
 // DIR_OWNS_ROWS 1, DIR_HOLD_IDLE 8, HAS_RD_PRIO 1, DUAL_ISSUE 1, RESTART_QUIESCE 0, EXACT_REC 0, CAM_LOOKUP 0,
 // DIR_ADAPT 0, REC_LOCK 0, GATED_ROW 0, LANE_AGED 0, PRE_COURTESY_AGED 0, HAS_STALL_STATS 0
 // (granite_core.sv:761-806 in the tree of 2026-12-28 through mc_scheduler_plane.sv:1546-1573).

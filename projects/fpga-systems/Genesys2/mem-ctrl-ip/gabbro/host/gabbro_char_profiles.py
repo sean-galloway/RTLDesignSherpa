@@ -167,6 +167,11 @@ def gabbro_run_profile(drv: GabbroCharDriver, profile: str, *, txn_scale: int = 
                          geom=geom or gabbro_geometry(drv), progress=progress,
                          concurrent=p.get("concurrent"), gen_mix=p.get("gen_mix"),
                          sc_over=sc_over, do_leveling=False, sc_sweep=sc_sweep,
+                         # granite's id axis (the `_fid` twins of the half-burst
+                         # cells) and its CHAR_CELLS filter: gabbro runs every
+                         # pattern granite runs (the Micro Architect, 2026-12-29)
+                         id_axis=bool(p.get("id_axis", False)),
+                         cell_filter=(os.environ.get("CHAR_CELLS") or None),
                          same_bank_rows=p.get("same_bank_rows", 8), n_hot=p.get("n_hot"),
                          bank_spread=p.get("bank_spread", 1),
                          cold_blen=p.get("cold_blen", 2))

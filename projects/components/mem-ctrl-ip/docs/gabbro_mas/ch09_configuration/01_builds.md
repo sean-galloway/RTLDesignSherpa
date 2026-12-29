@@ -101,9 +101,9 @@ package, were taken on the DDR2 SKU and have not been re-measured on DDR3
 | `GABBRO_DRAM_BL` | 8 | DRAM burst length, MR0 BL8; one per controller instance (`pkg:41`) | `core:73`, `geared:64` |
 | `GABBRO_ACLK_MHZ` | 100 | Controller clock of the board plan (`pkg:44-52`) | `core:131`, `geared:94`: the default of `MON_ACLK_MHZ` only |
 | `GABBRO_DFI_MHZ` | 400 | DRAM CK of the board plan; 800 MT/s on DQ (`pkg:53`) | no RTL. The `gear_ratio` field description cited it until 2026-12-28; the field is now driven from the top's `GEAR_RATIO` and the description gives the ratio as numbers (`rdl:221`) |
-| `GABBRO_SEAM_N` | 16 | Store slots per direction (`pkg:55-59`) | nothing since 2026-12-28: the default of `NUM_ENTRIES` is `CFG_NUM_ENTRIES`, also 16 (`core:74`, `geared:65`, `sched_cfg:16`) |
-| `GABBRO_ENTRY_STORE_DEPTH` | 8 | Recorded depth of the entry store, which is archived (`pkg:60`) | nothing |
-| `GABBRO_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:62-65`) | `core:726`, passed to `mc_store_bank_fifo` and on to the core store; a port-compatibility parameter that `mc_bank_fifo_store` does not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
+| `GABBRO_SEAM_N` | 16 | Store slots per direction. 16: the first ruling of 2026-12-29 set 8, the second kept gabbro's pool at 16 with 8-deep bank queues (memory-controllers MC-065; `pkg:55-61`) | nothing since 2026-12-28: the default of `NUM_ENTRIES` is `CFG_NUM_ENTRIES`, also 16 (`core:74`, `geared:65`, `sched_cfg:16`) |
+| `GABBRO_ENTRY_STORE_DEPTH` | 8 | Recorded depth of the entry store, which is archived (`pkg:62`) | nothing |
+| `GABBRO_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:64-67`) | `core:726`, passed to `mc_store_bank_fifo` and on to the core store; a port-compatibility parameter that `mc_bank_fifo_store` does not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
 | `GABBRO_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits (`pkg:67-68`) | `geared:102`, then the core port `sched_wr_batch_max_i` (`geared:722`) |
 | `GABBRO_RD_RET_BYPASS` | 1 | Return-ring head bypass (`pkg:84`) | `core:599` |
 | `GABBRO_RD_RET_FALLTHRU` | 1 | Return-ring fall-through (`pkg:85`) | `core:600` |
@@ -153,9 +153,11 @@ and the instance bound some policy parameters from core parameters and
 literals; Chapter 9 describes the binding.
 
 gabbro's class is perf-efficient and its reference is granite. A value that
-differs from granite's must carry a `DRIFT` comment, and gabbro has one:
+differs from granite's must carry a `DRIFT` comment, and gabbro has two:
 `CFG_RESTART_QUIESCE`, 1 against granite's 0, "DDR3 restart drops RESET#:
-the banks must be closed first" (`sched_cfg:34`). The tests
+the banks must be closed first" (`sched_cfg:34`); and, since 2026-12-29,
+`CFG_NUM_ENTRIES`, 16 against granite's 8, by the Micro Architect's ruling
+"Pool 16, queues 8 deep" (memory-controllers MC-065, `sched_cfg:16`). The tests
 `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` and
 `perf-efficient-ip/gabbro-ddr3-lpddr3/dv/tests/macro/test_gabbro_sched_binding.py`
 hold the drift rule, the same-names rule, the form of the binding, and
@@ -168,7 +170,7 @@ common MAS,
 
 | Setting | Value | Meaning | Read at |
 |---|---|---|---|
-| `CFG_NUM_ENTRIES` | 16 | Seam entries per direction (`sched_cfg:16`) | default of `NUM_ENTRIES`, `core:74`, `geared:65`; bound `core:996` |
+| `CFG_NUM_ENTRIES` | 16 | Seam entries per direction (the pool). 16 against granite's 8, with a `DRIFT` comment: the first ruling of 2026-12-29 set 8, the second kept gabbro at 16 (memory-controllers MC-065; `sched_cfg:16`) | default of `NUM_ENTRIES`, `core:74`, `geared:65`; bound `core:996` |
 | `CFG_SCHED_CORE` | 1 | Pick core: 1 = BANK_PICK (`mc_cmd_arb_bank`), 0 = the per-entry core. A setting since MC-063; it was the core parameter `SCHED_CORE` (`sched_cfg:17`) | `.SCHED_CORE(CFG_SCHED_CORE)`, `core:997`; the elaboration check `core:706-709` |
 | `CFG_HEAD_EXACT`, `CFG_CAM_LOOKUP`, `CFG_REC_LOCK`, `CFG_GATED_ROW` | 0, 0, 0, 0 | Store contract of the record store (exact head records, CAM lookups, the record lock, gated records): none applies to the per-bank FIFO store (`sched_cfg:18-21`) | `.X(CFG_X)`, `core:998-1001` |
 | `CFG_DUAL_ISSUE` | 1 | Build the row lane. Also the reset of `SCHED_POLICY.dual_issue` (`rdl:508`) (`sched_cfg:23`) | default of `DUAL_ISSUE`, `core:88`, `geared:73`; bound `core:1003` |
@@ -228,7 +230,7 @@ parameter table of the core and Chapter 4 that of the top.
 | `RD_RET_DEPTH`, `CMD_DELAY`, `AGE_WIDTH` | 32, 0, 16 | `core:75-77` | `geared:66-68` |
 | `FAST_REARM_SPAN` | `CFG_FAST_REARM_SPAN` (1) | `core:80` | not exposed |
 | `DUAL_ISSUE` | `CFG_DUAL_ISSUE` (1) | `core:88` | `geared:73` |
-| `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | 1, 0, 1 | `core:92-98` | `geared:69`, `geared:74-75` |
+| `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | 1, 8, 1 (`BANK_FIFO_DEPTH` was 0 until 2026-12-29, memory-controllers MC-065) | `core:92-98` | `geared:69`, `geared:74-75` |
 | `DFI_CDC_EN` | 1 | `core:100` | `geared:76` |
 | `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | 0, 0, 2, 0. `HAS_SNARF` and `SHARED_ADDR_MAP` must stay 0 (`$error` at 1, `core:581-583`); `INTAKE_FIFO_DEPTH` is read by nothing | `core:102-105` | `geared:78-81` |
 | `HAS_PAGE_POLICY`, `BANK_CAP_MIXED` | `CFG_HAS_PAGE_POLICY` (1), 6 | `core:107-108` | `geared:82-83` |
@@ -308,7 +310,9 @@ line (`cfg:7-9`):
   and release knobs in `gabbro_pkg.sv`, and says the scheduler settings
   live in `gabbro_sched_cfg.svh` since 2026-12-28 and equal granite's, the
   close-page sibling hold included (`sched_cfg:30`); the one declared
-  difference is the restart quiesce (`sched_cfg:34`; `cfg:29-37`).
+  difference is the restart quiesce (`sched_cfg:34`; `cfg:29-37`). The note
+  predates the pool ruling of 2026-12-29: the file now declares a second
+  difference, `CFG_NUM_ENTRIES` 16 against granite's 8 (`sched_cfg:16`).
 - **CSR.** `gabbro_csr.rdl` is granite's map narrowed to `gabbro_core`'s
   ports plus the DDR3 registers; resets are the Genesys2 point, each also
   safe at the 80 MHz build (`cfg:39-48`).
@@ -402,7 +406,7 @@ parameter not listed takes the `gabbro_top_geared` default (Table 17.3).
 | `GABBRO_PERF_CNT` | 1 in the `make` flow (the top's own default is 0) | `mk:45-49`, `tcl:75-77`, `char_top:72`, `macro:685` |
 | `DUAL_ISSUE` | 1 | `harness:92` (the board top does not pass it), `macro:686` |
 | `CSR_ADDR_W` | 12 | `macro:75`, `macro:687` |
-| `HAS_AGE`, `STORE_BACKEND`, `NUM_ENTRIES`, `RD_RET_DEPTH`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `STORE_MERGE_EN`, `BANK_CAP_MIXED`, `BANK_TW`, every FIFO depth, `MON_*`, `T_*` | top defaults (1, 1, 16, 32, 0, 1, 0, 6, 5, ...) | not passed by `macro:668-687` |
+| `HAS_AGE`, `STORE_BACKEND`, `NUM_ENTRIES`, `RD_RET_DEPTH`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `STORE_MERGE_EN`, `BANK_CAP_MIXED`, `BANK_TW`, every FIFO depth, `MON_*`, `T_*` | top defaults (1, 1, 16, 32, 8, 1, 0, 6, 5, ...) | not passed by `macro:668-687` |
 
 : Table 17.7: Board build parameter trace
 
@@ -831,16 +835,16 @@ The board pass on this tree is in Chapter 18: `sku100mc063`, Genesys2, 100 MHz, 
    reads 255. The same held for `DFI_PHASE.gear_ratio` until 2026-12-28;
    the top now drives that field from `GEAR_RATIO` (`rdl:221`, `geared:128`,
    `geared:541`), so it follows `DFI_RATE`.
-5. **Unused package constants.** `GABBRO_ENTRY_STORE_DEPTH` (`pkg:60`) and
+5. **Unused package constants.** `GABBRO_ENTRY_STORE_DEPTH` (`pkg:62`) and
    `GABBRO_DFI_MHZ` (`pkg:53`) are read by no RTL.
-   `GABBRO_SEAM_N` (`pkg:59`) is read by no RTL since 2026-12-28, when the
+   `GABBRO_SEAM_N` (`pkg:61`) is read by no RTL since 2026-12-28, when the
    default of `NUM_ENTRIES` became `CFG_NUM_ENTRIES`.
    `GABBRO_RD_AR_STAGE_REG` and `GABBRO_RD_MERGE_MARK_REG` (`pkg:90-92`)
    were knobs of the per-burst plane and are passed to nothing now.
    `GABBRO_WR_DATA_BUF_WORDS` is passed to the store but
    `mc_bank_fifo_store` declares it for port compatibility only
    (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`); the package comment
-   "never zero" and "re-derive at gabbro board bring-up" (`pkg:62-64`) reads
+   "never zero" and "re-derive at gabbro board bring-up" (`pkg:64-66`) reads
    as if the value sized something.
 6. **`FAST_REARM_SPAN` is unreachable through the top** (`core:80`;
    absent from `geared:46-129`). `gabbro_core_tb` reaches it. Since MC-063

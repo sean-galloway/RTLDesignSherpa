@@ -45,6 +45,13 @@ the pool age, gave 602.1 and 807.0 MB/s (memory-controllers MC-058;
 `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/char_granite_board_mc058_old_vs_new_2026-12-26.csv`,
 repo-relative).
 
+Those passes ran the store at 16 entries per direction. Since 2026-12-29 the
+store runs 8 (the Micro Architect's ruling, memory-controllers MC-065). On
+the board at 8 entries the same 285 cells, none mismatched, give 593.6 MB/s
+at 75 MHz and 795.3 MB/s at 100 MHz, against 619.2 and 830.1 at 16 entries
+(Chapter 17, and the store chapter, section "Pool size and queue depth
+(MC-065, 2026-12-29)").
+
 Against the research controller pumice, the comparison of 2026-12-22
 (before the pool age, 75 MHz, mean write-plus-read MB/s per page preset,
 granite against pumice) reads 570.0 against 572.0 on `defaults`, 571.2
@@ -154,7 +161,7 @@ timings and mode registers.
 The table lists every module instance under `granite_top_geared` in the
 board SKU, with its synthesized area at 75 MHz (Vivado 2025.1, Nexys A7
 xc7a100t, the pool age as built, memory-controllers MC-058). The areas are
-those of the 2026-12-26 build, taken before the single axi4-plane and
+those of the 2026-12-26 build, at 16 store entries per direction, taken before the single axi4-plane and
 `mc_store_bank_fifo` (2026-12-27); the rows are named as the blocks are
 built now. Chapter 17 has the full sub-block breakdown.
 

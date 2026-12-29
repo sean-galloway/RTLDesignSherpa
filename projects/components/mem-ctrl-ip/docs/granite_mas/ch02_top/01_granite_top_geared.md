@@ -112,7 +112,7 @@ lists each parameter's top default and what the Nexys A7 board build passes
 | `DRAM_BEAT_WIDTH` | 64 | 32 | core (`:44`) |
 | `DRAM_DEVICE_WIDTH` | `DRAM_BEAT_WIDTH` | 16 | core (`:45`) |
 | `DRAM_BL` | 8 | 4 | core, and the tRTW floor (`:46`, `:497`) |
-| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | 16 | core (`:47`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (8; 16 until 2026-12-29 (memory-controllers MC-065)) | 8 | core (`:47`) |
 | `HAS_LPDDR2` | 1 | 0 | core (`:48`) |
 | `DFI_CDC_EN` | 1 | 0 | core (`:49`) |
 | `HAS_SNARF` | 0 | 0 | core (`:51`); must be 0: the core stops elaboration at 1 (`granite_core.sv:487-489`) |
@@ -465,7 +465,7 @@ equals the top's `DW` by construction.
 | `ROW_WIDTH`, `COL_WIDTH` | same name | 13, 10 |
 | `DFI_RATE` | same name | 2 |
 | `DRAM_BEAT_WIDTH`, `DRAM_DEVICE_WIDTH`, `DRAM_BL` | same name | 32, 16, 4 |
-| `NUM_ENTRIES` | same name | 16 |
+| `NUM_ENTRIES` | same name | 8 |
 | `RD_RET_DEPTH`, `CMD_DELAY`, `AGE_WIDTH` | same name | 64, 0, 16 |
 | `HAS_LPDDR2`, `DFI_CDC_EN` | same name | 0, 0 |
 | `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | same name | 0, 0, 2, 0 (`HAS_SNARF` and `SHARED_ADDR_MAP` must be 0; `INTAKE_FIFO_DEPTH` is unused in the core) |

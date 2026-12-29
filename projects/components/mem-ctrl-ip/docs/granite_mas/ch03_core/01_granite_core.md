@@ -175,7 +175,7 @@ default; "Board" is the value the 1:2 board build elaborates.
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | 16 | Slots per direction in the store; also the axi4-plane's `NUM_ENTRIES`, which sizes the write padder's window queue (`:43`, `:502`, `:620`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (8) | 8 | Slots per direction in the store, 8 since 2026-12-29 (memory-controllers MC-065) and 16 before; also the axi4-plane's `NUM_ENTRIES`, which sizes the write padder's window queue (`:43`, `:502`, `:620`) |
 | `STORE_BACKEND` | 1 | 1 | Store selection, see "`STORE_BACKEND`" below (`:54-65`) |
 | `STORE_QUEUES` | 0 | 0 | `mc_bank_fifo_store` `NUM_QUEUES`: 0 = one queue per bank per direction; N above 0 = N tag-bound queues per direction, the budget form (`:66-69`, `:619`) |
 | `BANK_FIFO_DEPTH` | 0 | 0 | FIFO store queue depth per (direction, bank); 0 = `NUM_ENTRIES` (`:77`) |
@@ -304,7 +304,7 @@ top) or localparams. Board values for the 1:2 build and the 1:4 build
 | `DFI_BANK_BUS_W` | `BKW * DFI_RATE` | 6 | 12 | `:168` |
 | `DFI_CTRL_BUS_W` | `DFI_RATE` | 2 | 4 | `:169` |
 | `DFI_CS_BUS_W` | `NUM_RANKS * DFI_RATE` | 2 | 4 | `:170` |
-| `PTRW` | `$clog2(NUM_ENTRIES)`: slot index width | 4 | 4 | `:313` |
+| `PTRW` | `$clog2(NUM_ENTRIES)`: slot index width | 3 | 3 | `:313` |
 | `CMD_DW` | `$bits(dram_op_e)` (5) + `RKW + BKW + ROW_WIDTH + COL_WIDTH + 2`, plus `2 + BKW + ROW_WIDTH` at `DUAL_ISSUE` | 52 | 52 | `:314-315` |
 | `WD_DW` | `1 + DFI_STRB_WIDTH + DFI_DATA_WIDTH` | 73 | 145 | `:316` (declared, not used) |
 | `RD_DW` | `1 + 2 + DFI_DATA_WIDTH` | 67 | 131 | `:317` (declared, not used) |

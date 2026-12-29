@@ -85,6 +85,9 @@ module mc_store_sched_planes_tb_top
     parameter bit FIFO_HEAD_BYPASS       = 1'b1,
     parameter bit FIFO_AR_DIRECT         = 1'b1,
     parameter bit FIFO_POP_REG           = 1'b0,
+    // the bank FIFO store's per-queue depth, as the controller's core binds
+    // it: 0 = the pool size (granite), 8 on gabbro (MC-065)
+    parameter int FIFO_BANK_FIFO_DEPTH   = 0,
     // the plane built with its ZQ port (HAS_ZQ), as scoria_core builds it; 0 =
     // the bench as every suite but test_mc_sched_knob_latch_zqcs builds it
     parameter bit BENCH_HAS_ZQ           = 1'b0,
@@ -424,7 +427,7 @@ module mc_store_sched_planes_tb_top
         mc_store_bank_fifo #(
             .NUM_QUEUES         (0),
             .NUM_ENTRIES        (NUM_ENTRIES),
-            .BANK_FIFO_DEPTH    (0),
+            .BANK_FIFO_DEPTH    (FIFO_BANK_FIFO_DEPTH),
             .HEAD2_EN           (FIFO_HEAD2_EN),
             .BANK_CAP_MIXED     (FIFO_BANK_CAP_MIXED),
             .HAS_AGE            (FIFO_HAS_AGE),

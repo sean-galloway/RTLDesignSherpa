@@ -188,13 +188,13 @@ The scheduler contract, the write-data stream and `age_evt_o` are the core's por
 
 ## Parameters as both controllers set them
 
-Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:710-730`; `granite_core.sv:618-638`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers; the per-controller sources are in Table SB.13.
+Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:710-730`; `granite_core.sv:618-638`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers except `NUM_ENTRIES` and `BANK_FIFO_DEPTH`, for which the table gives both; the per-controller sources are in Table SB.13.
 
 | Parameter | Value (both) | Meaning |
 |---|---|---|
 | `NUM_QUEUES` | 0 | One queue per bank per direction (section "Queue count: `NUM_QUEUES`"). Both cores pass their `STORE_QUEUES`, default 0 |
-| `NUM_ENTRIES` | 16 | Burst slots per direction; also the write-data buffer in bursts |
-| `BANK_FIFO_DEPTH` | 0, so each queue is `NUM_ENTRIES` = 16 deep | Per (direction, bank) queue depth; 0 = pool-only admission (`:503-504`) |
+| `NUM_ENTRIES` | granite 8, gabbro 16 | Burst slots per direction (the pool); also the write-data buffer in bursts. Both were 16 until 2026-12-29 (memory-controllers MC-065, section "Pool size and queue depth (MC-065, 2026-12-29)") |
+| `BANK_FIFO_DEPTH` | granite 0, so each queue is `NUM_ENTRIES` = 8 deep; gabbro 8, so each queue is 8 deep under a pool of 16 | Per (direction, bank) queue depth; 0 = pool-only admission (`:503-504`) |
 | `HEAD2_EN` | 1 | Second record per bank is built |
 | `BANK_CAP_MIXED` | 6 | Per-bank cap while the other direction holds entries |
 | `HAS_AGE` | 1 | Pool age: oldest first across the 16 bank queues, read by the pick as its tie-break (memory-controllers MC-058; the Micro Architect, 2026-12-25 for granite, ported to gabbro 2026-12-26) |
@@ -210,28 +210,30 @@ Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass
 | `CAM_LOOKUP` | `'0` (default, not passed) | Must be 0 (`g_bad_cam_lookup`, `:497-499`) |
 | `ROW_WIDTH`, `AXI_DATA_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` | follow the device and the build | Table SB.13 |
 
-: Table SB.1: `u_fifo_store` parameters as the two cores pass them, the values common to granite and gabbro
+: Table SB.1: `u_fifo_store` parameters as the two cores pass them; one value where granite and gabbro agree, both where they differ
 
 The four parameters in the last row set widths and the size of the write-beat RAM. They do not change which blocks exist or how they connect, with one exception stated here so it is not missed: at `AXI_BEATS_PER_BURST` = 1 (gabbro, and granite's board build) a write slot holds one beat and the slot's last beat is its only beat; at 4 (granite_core's own default) a slot holds four.
 
 The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 
-| Localparam | Expression | Value |
-|---|---|---|
-| `PTRW` | `$clog2(NUM_ENTRIES)` | 4 |
-| `RTW` | `$clog2(RD_RET_DEPTH)` | 5 at `RD_RET_DEPTH` 32, 6 at 64 (Table SB.13) |
-| `BCW` | `$clog2(AXI_BEATS_PER_BURST)`, at least 1 | 1 at 1 beat per burst, 2 at 4 |
-| `DQ_DEPTH` | `NUM_ENTRIES` | 16 |
-| `QD` | `NUM_ENTRIES` when `BANK_FIFO_DEPTH` is 0 | 16 |
-| `QCW` | `$clog2(QD + 1)` (per-queue occupancy) | 5 |
-| `FO_DEPTH` | `MERGE_EN ? 2 * NUM_ENTRIES : NUM_ENTRIES` | 16 |
-| `QDW` | `PTRW + 1` (`{same-row-as-previous, slot}`) | 5 |
-| `QPK` | `POP_REG ? 3 : 2` | 2 |
-| `QDF` | physical queue depth | 16 |
-| `BQ_DEPTH` | `4 * NUM_ENTRIES` | 64 |
-| `AGEW` | `$clog2(2 * NUM_ENTRIES)` | 5 (ages 0..31) |
+| Localparam | Expression | Follows | granite (pool 8, depth 0) | gabbro (pool 16, depth 8) |
+|---|---|---|---|---|
+| `PTRW` | `$clog2(NUM_ENTRIES)` (`:201`) | pool | 3 | 4 |
+| `RTW` | `$clog2(RD_RET_DEPTH)` | ring | 5 at `RD_RET_DEPTH` 32, 6 at 64 (Table SB.13) | 5 |
+| `BCW` | `$clog2(AXI_BEATS_PER_BURST)`, at least 1 (`:501`) | burst | 1 at 1 beat per burst, 2 at 4 | 1 |
+| `DQ_DEPTH` | `NUM_ENTRIES` (`:502`) | pool | 8 | 16 |
+| `QD` | `NUM_ENTRIES` when `BANK_FIFO_DEPTH` is 0 or above `NUM_ENTRIES`, else `BANK_FIFO_DEPTH` (`:503-504`) | queue depth | 8 | 8 |
+| `QCW` | `$clog2(QD + 1)` (per-queue occupancy, `:505`) | queue depth | 4 | 4 |
+| `FO_DEPTH` | `MERGE_EN ? 2 * NUM_ENTRIES : NUM_ENTRIES` (`:512`) | pool | 8 | 16 |
+| `AGEW` | `$clog2(2 * NUM_ENTRIES)` (`:517`) | pool | 4 (ages 0..15) | 5 (ages 0..31) |
+| `QDW` | `PTRW + 1` (`{same-row-as-previous, slot}`, `:518`) | pool | 4 | 5 |
+| `QPK` | `POP_REG ? 3 : 2` (`:519`) | neither | 2 | 2 |
+| `QDF` | physical queue depth: `QD`, plus 1 at `POP_REG` 1 (`:520-521`) | queue depth | 8 | 8 |
+| `BQ_DEPTH` | `4 * NUM_ENTRIES` (`:602`) | pool | 32 | 64 |
 
-: Table SB.2: Derived sizes of the core `u_store`
+: Table SB.2: Derived sizes of the core `u_store`, per controller. "Follows" says which of the two sizing parameters moves the value: the pool (`NUM_ENTRIES`) or the queue depth (`BANK_FIFO_DEPTH`)
+
+The age width and the queue entry width follow the pool, not the queue depth: an age ranks an entry among the live entries of both directions' pools, and the entry names a slot of the pool. So gabbro's 8-deep queues carry the same 5-bit entry and 5-bit age as a 16-deep queue would.
 
 ## Child hierarchy
 
@@ -239,8 +241,8 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 
 | Instance or block | Module / kind | Condition | Built | Lines |
 |---|---|---|---|---|
-| `u_wr_drain_q` | `gaxi_fifo_sync` (`DATA_WIDTH = PTRW` = 4, `DEPTH = 16`) | always | Yes | `:814-824` |
-| `g_q_age.g_q[0..7].u_wq`, `.u_rq` | `gaxi_age_fifo_sync` (`DATA_WIDTH = 5`, `AGE_WIDTH = 5`, `DEPTH = 16`, `PEEK = 2`): the write and read queue of each bank, each entry with its age | `HAS_AGE` | Yes, 16 FIFOs | `:1327-1377` |
+| `u_wr_drain_q` | `gaxi_fifo_sync` (`DATA_WIDTH = PTRW`, `DEPTH = DQ_DEPTH`: 3 and 8 on granite, 4 and 16 on gabbro) | always | Yes | `:814-824` |
+| `g_q_age.g_q[0..7].u_wq`, `.u_rq` | `gaxi_age_fifo_sync` (`DATA_WIDTH = QDW`, `AGE_WIDTH = AGEW`, `DEPTH = QDF`, `PEEK = 2`: 4, 4 and 8 on granite; 5, 5 and 8 on gabbro): the write and read queue of each bank, each entry with its age | `HAS_AGE` | Yes, 16 FIFOs | `:1327-1377` |
 | `g_q_fifo.g_q[0..7].u_wq`, `.u_rq` | `mc_bank_queue` | `!HAS_AGE` | No | `:1378-1423` |
 | Pool age: the youngest register `r_young`, the pushed age `w_new_age`, the retirement strobe register `r_age_dec` | registers and logic | always (inert at `HAS_AGE` 0) | Yes | `:1268-1316` |
 | `g_pop_live` / `g_pop_reg` | logic: the logical queue view | `POP_REG` | `g_pop_live` | `:1439-1503` |
@@ -268,7 +270,7 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 
 **Source:** [store_age_fifo.dot](../assets/graphviz/store_age_fifo.dot)
 
-The figure draws one of the sixteen queues, with the values the store gives it (depth 16, a 5-bit entry, a 5-bit age, two peeks); it is the same for granite and gabbro. The push enters top left and the pop top right; each moves its own pointer, and the flags block between them makes `wr_ready` and `rd_valid` from the two next-pointer values. Under the write pointer sit the two storages: the entry array, which has no reset, and the age column, which holds the age, the age-0 flag and the valid bit of every position in reset flops. The retirement strobe comes down the middle and steps every valid age.
+The figure draws one of the sixteen queues, with the values the store gives it: depth 8 and two peeks in both controllers, a 4-bit entry and a 4-bit age on granite, a 5-bit entry and a 5-bit age on gabbro. The structure is the same for both. The push enters top left and the pop top right; each moves its own pointer, and the flags block between them makes `wr_ready` and `rd_valid` from the two next-pointer values. Under the write pointer sit the two storages: the entry array, which has no reset, and the age column, which holds the age, the age-0 flag and the valid bit of every position in reset flops. The retirement strobe comes down the middle and steps every valid age.
 
 Everything the store reads leaves through the read muxes at the bottom, and none of it is flopped again: the head and the two entries behind it are selected by the read pointer straight from the entry flops. The registered boundaries are therefore the pointers, the flags and the entries themselves. The dashed box lists the outputs the store leaves unconnected.
 
@@ -299,7 +301,7 @@ Each direction of the core takes its push into a one-entry hold register first a
 
 A write is placed in the lowest free write slot (`:616-627`). Its tags (bank, row, column, id, last, B-queue position) are written once into reset-free arrays so they can map to RAM; valid, fill-done and beat count are reset flops (`:893-911`, `:970-982`).
 
-Write data arrives in AW order, in whole DRAM bursts: the axi4-plane pads a partial burst before it reaches the storage-plane, and the store never sees a partial burst or pads one (`mc_store_bank_fifo.sv:33`, `:80`). So the **fill-order FIFO** `r_fo` (16 entries, circular) names the slot the next W beat belongs to. `wd_ready_o` is high whenever that FIFO is non-empty (`:629-648`, `:745`, `:992-1002`). Each beat goes into **`r_mem`**, one `DW`-bit word per (slot, beat), `ram_style = "block"`, `NUM_ENTRIES * AXI_BEATS_PER_BURST` words (sizes per controller in Table SB.13). The strobes are a separate array `r_strb` beside the data RAM (`:573-579`, `:1076-1089`). The slot's fill-done bit is set by its last beat, which is the beat with `wd_last_i` or the beat that brings the slot's count to `AXI_BEATS_PER_BURST` - 1 (`:744`, `:1012-1021`).
+Write data arrives in AW order, in whole DRAM bursts: the axi4-plane pads a partial burst before it reaches the storage-plane, and the store never sees a partial burst or pads one (`mc_store_bank_fifo.sv:33`, `:80`). So the **fill-order FIFO** `r_fo` (`FO_DEPTH` entries, circular: 8 on granite, 16 on gabbro) names the slot the next W beat belongs to. `wd_ready_o` is high whenever that FIFO is non-empty (`:629-648`, `:745`, `:992-1002`). Each beat goes into **`r_mem`**, one `DW`-bit word per (slot, beat), `ram_style = "block"`, `NUM_ENTRIES * AXI_BEATS_PER_BURST` words (sizes per controller in Table SB.13). The strobes are a separate array `r_strb` beside the data RAM (`:573-579`, `:1076-1089`). The slot's fill-done bit is set by its last beat, which is the beat with `wd_last_i` or the beat that brings the slot's count to `AXI_BEATS_PER_BURST` - 1 (`:744`, `:1012-1021`).
 
 ### Commit, drain and the write-data stream
 
@@ -309,7 +311,7 @@ A fetch engine reads the drain queue's head slot from `r_mem` one beat ahead of 
 
 ### B release queue
 
-Every AW owes one B and takes one entry in a 64-entry release queue: only the burst pushed with `aw_push_last_i` takes one, at its admission (`:1787-1793`), and the write record expander raises `aw_push_last_i` only on the last burst of the AW's last record (`mc_store_bank_fifo.sv:276`). The drain's last beat of that burst marks the entry done, and Bs leave from the head, one per cycle, only while the head is done and the axi4-plane takes it (`wr_done_ready_i`) (`:1054-1074`, `:1785`, `:1794-1796`). All Bs therefore leave in AW order, whatever order the pick commits in (granite BUG-001, `:590-601`). The drain never waits for the B side (`:838-839`).
+Every AW owes one B and takes one entry in the release queue (`BQ_DEPTH` entries: 32 on granite, 64 on gabbro): only the burst pushed with `aw_push_last_i` takes one, at its admission (`:1787-1793`), and the write record expander raises `aw_push_last_i` only on the last burst of the AW's last record (`mc_store_bank_fifo.sv:276`). The drain's last beat of that burst marks the entry done, and Bs leave from the head, one per cycle, only while the head is done and the axi4-plane takes it (`wr_done_ready_i`) (`:1054-1074`, `:1785`, `:1794-1796`). All Bs therefore leave in AW order, whatever order the pick commits in (granite BUG-001, `:590-601`). The drain never waits for the B side (`:838-839`).
 
 ### Read slots and issue
 
@@ -333,7 +335,7 @@ Beside each queue the store keeps a registered occupancy and the row of the last
 
 **Where the age lives.** In the bank FIFOs. Each of the 16 `gaxi_age_fifo_sync` queues keeps an age beside every entry: the store gives it at the push (`wr_data_age`), the FIFO steps every valid entry's age toward 0 on `age_dec` and stops it at 0, and the FIFO reports whether its head (`rd_age_thresh`) and each of the two entries behind it (`pk_age_thresh[k]`) are at age 0 (`:1327-1377`; section "`gaxi_age_fifo_sync` (16 instances)" above). The store keeps no copy of the ages.
 
-**The pushed age: one youngest register** (`:1296-1316`). `r_young`, 5 bits, once per store, holds the pool's youngest age. A push loads it with the pushed age, since the pushed entry is the youngest; otherwise each retirement steps it toward 0, saturating, as every entry steps (`:1312-1316`). The pushed age `w_new_age` is 0 into an empty pool, `r_young` when a retirement is seen at the same edge, `r_young` held at the 31 clamp, else `r_young` + 1 (`:1306-1311`). There is no compare tree: an AW and an AR accepted in the same cycle both take the same age and tie.
+**The pushed age: one youngest register** (`:1296-1316`). `r_young`, `AGEW` bits (4 on granite, 5 on gabbro), once per store, holds the pool's youngest age. A push loads it with the pushed age, since the pushed entry is the youngest; otherwise each retirement steps it toward 0, saturating, as every entry steps (`:1312-1316`). The pushed age `w_new_age` is 0 into an empty pool, `r_young` when a retirement is seen at the same edge, `r_young` held at the clamp (all ones: 15 on granite, 31 on gabbro), else `r_young` + 1 (`:1306-1311`). There is no compare tree: an AW and an AR accepted in the same cycle both take the same age and tie.
 
 **The retirement strobe comes off a register** (`:1298-1305`). `age_dec` is one strobe per commit or issue, to all 16 FIFOs, and it is the flop `r_age_dec`: the commit or issue of cycle N raises `age_dec` in cycle N + 1 (the Micro Architect, 2026-12-26). The pop is not delayed; the queue whose head retires pops on the fire of cycle N (`:877-878`, `:1215-1216`, `:1437-1438`). So the retirement and the pop are two signals: the pop takes the head at once, and every valid age, `r_young` and the pushed-age choice see the retirement one cycle later. Because the strobe is one cycle late, the "retirement at the same edge" an incoming entry sees is the retirement of the previous cycle. The reason for the register is a timing miss measured on granite's 100 MHz board build with the strobe taken in the same cycle (`:1280-1285`; section "Measured on granite"); it has not been reproduced on gabbro, which builds the registered form because the shared store has only that form.
 
@@ -349,7 +351,7 @@ Figure SB.1 is at the head of this chapter. This section walks through it.
 
 Top of each side: an admitted write or read does two things in the same cycle. It **writes a slot** in its direction's slot table (the lowest free slot), and it **pushes a queue entry** that names that slot into the bank queue of its bank.
 
-**What an admit writes: the slot fields.** The slot tables are register arrays indexed by slot number, 16 slots per direction (`:552-571`, `:1091-1102`).
+**What an admit writes: the slot fields.** The slot tables are register arrays indexed by slot number, `NUM_ENTRIES` slots per direction: 8 on granite, 16 on gabbro (`:552-571`, `:1091-1102`).
 
 | Slot field | Width | Write slot | Read slot | Read by |
 |---|---|---|---|---|
@@ -366,15 +368,15 @@ Top of each side: an admitted write or read does two things in the same cycle. I
 
 : Table SB.4: What an admitted write or read stores in its slot
 
-**What an admit pushes: the queue entry.** The FIFO's `wr_data` is `{same-row bit, slot}`, `QDW` = 5 bits, and its `wr_data_age` is the pushed age, `AGEW` = 5 bits, so each queue position holds 10 bits (`:517-518`, `:1338-1341`, `:1362-1365`).
+**What an admit pushes: the queue entry.** The FIFO's `wr_data` is `{same-row bit, slot}`, `QDW` bits, and its `wr_data_age` is the pushed age, `AGEW` bits: 4 and 4 on granite, so each queue position holds 8 bits, and 5 and 5 on gabbro, 10 bits (`:517-518`, `:1338-1341`, `:1362-1365`).
 
 | Part of the entry | Bits | Signal at the push (write / read) | Meaning |
 |---|---|---|---|
-| Age | 5 (`AGEW`) | `w_new_age` (both) | The pool's pushed age (section "The pool age"). Stored in the FIFO's age column; steps toward 0 on every `age_dec` |
+| Age | 4 on granite, 5 on gabbro (`AGEW`) | `w_new_age` (both) | The pool's pushed age (section "The pool age"). Stored in the FIFO's age column; steps toward 0 on every `age_dec` |
 | Same-row bit | 1 | `w_wq_sp_new` / `w_rq_sp_new` | The queue was not empty and this entry's row equals the row of the entry pushed before it (`:888`, `:1220`) |
-| Slot | 4 (`PTRW`) | `w_wr_free_slot` / `w_rd_free_slot` | Index into that direction's slot table |
+| Slot | 3 on granite, 4 on gabbro (`PTRW`) | `w_wr_free_slot` / `w_rd_free_slot` | Index into that direction's slot table |
 
-: Table SB.5: The queue entry pushed into a bank FIFO (10 bits per position)
+: Table SB.5: The queue entry pushed into a bank FIFO (8 bits per position on granite, 10 on gabbro)
 
 The entry carries no bank (the queue is the bank), no row, column or id (they stay in the slot table) and no direction (each direction has its own eight queues).
 
@@ -417,7 +419,7 @@ In the table, "position 0" is the FIFO head, "position 1" the first peek and "po
 | Field | Bits | Meaning (`mc_common_pkg.sv`) | Head (first record) | Head2 (second record) |
 |---|---|---|---|---|
 | `vld` | 1 | A schedulable entry exists (`:149`) | Write: `has0` AND the head slot's `r_wr_fdone` AND not the target of a merge admitted this cycle (`:1675`). Read: `has0` (`:1709`) | Write: `has1` AND position 1's `r_wr_fdone` AND not a merge target (`:1682`). Read: `has1` (`:1716`) |
-| `slot` | 8 | Commit / issue handle (`:154`) | Position 0's slot, zero-extended from 4 bits (`:1676`, `:1710`) | Position 1's slot (`:1683`, `:1717`) |
+| `slot` | 8 | Commit / issue handle (`:154`) | Position 0's slot, zero-extended from `PTRW` bits, 3 on granite and 4 on gabbro (`:1676`, `:1710`) | Position 1's slot (`:1683`, `:1717`) |
 | `behind_empty` | 1 | No younger schedulable entry of this bank behind this one (`:155`) | Write: `vld` AND NOT (`has1` AND position 1 filled) (`:1677`). Read: `has0` AND NOT `has1` (`:1711`) | Write: `vld` AND NOT (`has2` AND position 2 filled) (`:1684`). Read: `has1` AND NOT `has2` (`:1718`) |
 | `behind_same_row` | 1 | A younger entry of this bank with the same row exists, schedulable or pending (`:156-162`) | `vld` (read: `has0`) AND `has1` AND `sp1`: the stored same-row bit of the next position, filled or not (`:1678`, `:1712`) | `vld` (read: `has1`) AND `has2` AND `sp2` (`:1685`, `:1719`) |
 | `age_exceed` | 1 | The backend's aging flag (`:163`) | The queue's aged flag (`w_wq_aged` / `w_rq_aged`) AND the head's age-0 flag (`:1679`, `:1713`) | The same queue's aged flag AND the first peek's age-0 flag (`:1686`, `:1720`) |
@@ -437,18 +439,18 @@ The row image `bank_row_active_i` / `bank_open_row_i` comes from the scheduler's
 - With `HEAD_BYPASS = 1`, a read placed into an empty bank queue becomes that bank's read head in the same cycle, registered at the edge the queue takes it: `vld = 1`, `slot` = the free slot it takes, `behind_empty = 1`, `hit` from the incoming row (`:1723-1730`). That bypassed record has `age_exceed = 0` and `behind_same_row = 0` for its first cycle whatever its age: the record is rebuilt from `'0` (`:1725`).
 - Head2's `age_exceed` uses the queue's one wait counter, which counts the head's time at age 0 (`:1686`, `:1720`): a second record is flagged aged only while the head in front of it is aged too.
 
-The records carry no row or column. The pick reads the command payload by slot from `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o`, which are the slot tag arrays laid out flat, no mux (`:289-294`, `:1632-1640`): 16 x `ROW_WIDTH` row bits and 16 x 10 column bits per direction.
+The records carry no row or column. The pick reads the command payload by slot from `wr_sch_row_o`, `wr_sch_col_o`, `rd_sch_row_o`, `rd_sch_col_o`, which are the slot tag arrays laid out flat, no mux (`:289-294`, `:1632-1640`): `NUM_ENTRIES` x `ROW_WIDTH` row bits and `NUM_ENTRIES` x 10 column bits per direction, with `NUM_ENTRIES` 8 on granite and 16 on gabbro.
 
 ## Admission and backpressure rules
 
 | Event | Condition (all must hold) | Lines |
 |---|---|---|
 | Write burst taken into the hold (`aw_push_ready_o`) | hold empty, or the held burst is admitted this cycle | `:741-742` |
-| Held write burst admitted | a free write slot; its bank queue holds fewer than `QD` = 16; the queue is ready; the mixed cap passes; the B queue is not full | `:738-740` |
+| Held write burst admitted | a free write slot; its bank queue holds fewer than `QD` = 8 (both controllers); the queue is ready; the mixed cap passes; the B queue is not full | `:738-740` |
 | Mixed cap, writes | `BANK_CAP_MIXED` = 6: while any read slot is live, the write's bank queue holds fewer than 6 | `:1256-1265` |
 | W beat accepted (`wd_ready_o`) | the fill-order FIFO is non-empty (an admitted write still owes beats) | `:745` |
 | Read burst accepted (`ar_push_ready_o`) | the AR hold is empty or placed this cycle, AND the return ring can allocate (`rt_alloc_ready_i`); with `NUM_QUEUES` above 0 also a queue for the bank | `:1143-1146`, `:408` |
-| Read burst placed | a free read slot; its bank queue holds fewer than 16; the queue is ready; the mixed cap passes | `:1132-1141` |
+| Read burst placed | a free read slot; its bank queue holds fewer than `QD` = 8; the queue is ready; the mixed cap passes | `:1132-1141` |
 | Mixed cap, reads | while any write slot is live, the read's bank queue holds fewer than 6 | `:1266` |
 | Commit accepted (`wr_commit_ready_o`) | `u_wr_drain_q` ready and `r_dq_room` | `:792-796` |
 | Issue accepted (`rd_issue_ready_o`) | the ring's issue queue has room | `:1187` |
@@ -456,9 +458,230 @@ The records carry no row or column. The pick reads the command payload by slot f
 
 : Table SB.8: When the core `u_store` accepts and releases
 
-A write burst blocked at admission holds the AW hold, so `aw_push_ready_o` drops, the write record expander keeps its record, `aw_rec_ready_o` drops (`mc_store_bank_fifo.sv:165`) and the back-pressure reaches the axi4-plane. W beats are not accepted ahead of their burst's admission (`wd_ready_o` is low while the fill-order FIFO is empty), so they wait in the axi4-plane. A read burst blocked at placement holds the AR hold and the read record expander the same way (`mc_store_bank_fifo.sv:204`). There is no cap per bank below the pool depth: `BANK_FIFO_DEPTH = 0` (a cap of 4 was measured at -23 percent on eight threads, `:90-95`; a granite-era measurement).
+A write burst blocked at admission holds the AW hold, so `aw_push_ready_o` drops, the write record expander keeps its record, `aw_rec_ready_o` drops (`mc_store_bank_fifo.sv:165`) and the back-pressure reaches the axi4-plane. W beats are not accepted ahead of their burst's admission (`wd_ready_o` is low while the fill-order FIFO is empty), so they wait in the axi4-plane. A read burst blocked at placement holds the AR hold and the read record expander the same way (`mc_store_bank_fifo.sv:204`). On granite there is no cap per bank below the pool depth: `BANK_FIFO_DEPTH = 0`. On gabbro there is one since 2026-12-29: `BANK_FIFO_DEPTH = 8` under a pool of 16, so a burst can wait in its hold for room in its bank queue while the pool still has free slots; the gabbro board run priced that cap at -0.2 percent of total bandwidth (next section). A cap of 4 was measured at -23 percent on eight threads (`:90-95`; a granite-era measurement).
 
-The pool is 16 slots per direction, and with `BANK_FIFO_DEPTH = 0` one bank queue may hold all 16. Whether 16 is the depth the traffic needs, per direction, is the question the queue-depth counters exist to answer (`PERF_QDEPTH_WR_MAX`, `PERF_QDEPTH_RD_MAX` and the over-threshold counters, the performance counters chapter); what each controller measured is in its "Measured on" section.
+Since 2026-12-29 granite runs a pool of 8 slots per direction with `BANK_FIFO_DEPTH = 0`, so one bank queue may hold all 8, and gabbro runs a pool of 16 slots per direction with `BANK_FIFO_DEPTH = 8`, so one bank queue may hold 8 of the 16. Both ran a pool of 16 with 16-deep queues before; the next section gives the two rulings and what each size measured. The queue-depth counters report how deep the queues run (`PERF_QDEPTH_WR_MAX`, `PERF_QDEPTH_RD_MAX` and the over-threshold counters, the performance counters chapter); what each controller measured with them, at 16 entries, is in its "Measured on" section.
+
+### Pool size and queue depth (MC-065, 2026-12-29)
+
+The Micro Architect ruled twice on 2026-12-29 (memory-controllers MC-065).
+
+The first ruling, for every controller that builds this store: "let's keep the fifo system at 8 entries for granite/gabbro and others that use this store."
+
+The second ruling, for gabbro alone, after the gabbro board trials below: "Pool 16, queues 8 deep".
+
+What each controller builds since the two rulings:
+
+| | granite | gabbro | diorite |
+|---|---|---|---|
+| Pool, `NUM_ENTRIES` = `CFG_NUM_ENTRIES` | 8 (`granite_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`) | 8 (`diorite_sched_cfg.svh:17`) |
+| `BANK_FIFO_DEPTH` | 0: the queue follows the pool, 8 deep (`granite_core.sv:77`, `granite_top_geared.sv:81`) | 8: each queue is 8 deep (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) | no core yet; the store's own default is 0 (`:128`) |
+| Package constant (no core or top reads it; the build uses `CFG_NUM_ENTRIES`) | `GRANITE_SEAM_N` 8 (`granite_pkg.sv:37`) | `GABBRO_SEAM_N` 16 (`gabbro_pkg.sv:61`) | none |
+| Before 2026-12-29 | pool 16, depth 0 | pool 16, depth 0 | pool 16 |
+
+: Table SB.28: Pool size and queue depth per controller since 2026-12-29 (MC-065)
+
+The settings files are under `perf-efficient-ip/<controller>/rtl/includes/`. The granite board harness defaults `NUM_ENTRIES` to 8 (`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_harness.sv:84`). The research controllers (pumice, scoria, andesite), which build `mc_store_cam`, stay at 16.
+
+The sizes that follow are in Table SB.2. On granite everything follows the pool of 8: the slot index is 3 bits, the age is 4 bits (ages 0 to 15), a queue position holds 8 bits, the fill-order FIFO and the drain queue hold 8 entries, the B release queue holds 32, and the write-beat RAM is 32 words of 128 bits at granite's core default, where it was 64 words of 128 bits. On gabbro everything sized by the pool is at its 16-entry value, as before the first ruling (4-bit slot index, 5-bit age, 10 bits per queue position, 16-entry fill-order FIFO and drain queue, 64-entry B release queue, 16 write-beat words of 256 bits), and only the per-queue sizes changed: each of the 16 bank queues is 8 positions deep where it was 16, and its occupancy count is 4 bits where it was 5. Nothing else changed in either controller: one queue per bank per direction, the second record (head2), the age column, `BANK_CAP_MIXED` = 6 and the read return ring are as before.
+
+#### What the first ruling measured: pool 16 against pool 8
+
+Pool 16 with 16-deep queues against pool 8 with 8-deep queues, same tree otherwise. In the board tables the "Change" columns are the mean of the per-cell percent change, not the change of the mean; the MB/s columns are means over the cells.
+
+| ASAP7, granite controller only, commit 1a2913a8b | 16 entries | 8 entries |
+|---|---|---|
+| Whole controller, um2 | 32,859.2 | 29,700.6 |
+| Whole controller, flip-flops | 36,946 | 34,472 |
+| Store, um2 | 7,522.8 | 4,620.6 |
+| Store, flip-flops | 6,429 | 4,165 |
+| AXI4 plane, um2 | 3,354.6 | 3,190.5 |
+| Scheduler plane, um2 | 3,052.1 | 2,959.8 |
+| DFI plane, um2 | 17,266.2 | 17,266.2 |
+| Controller without the DFI plane, um2 | 15,593.0 | 12,434.4 |
+
+: Table SB.25: granite: ASAP7 area at 16 and at 8 entries per direction (MC-065)
+
+| granite on the board (Nexys A7; 285 cells per clock, 0 mismatches, `--txn-scale 4000`) | 75 MHz, 16 entries | 75 MHz, 8 entries | 75 MHz, change | 100 MHz, 16 entries | 100 MHz, 8 entries | 100 MHz, change |
+|---|---|---|---|---|---|---|
+| Total, MB/s | 619.2 | 593.6 | -3.0 % | 830.1 | 795.3 | -3.0 % |
+| Write, MB/s | 303.3 | 283.4 | -5.0 % | 406.7 | 379.7 | -5.0 % |
+| Read, MB/s | 315.9 | 310.2 | -1.0 % | 423.3 | 415.6 | -1.0 % |
+| Worst cell | - | - | not recorded here | - | - | -24.5 % |
+| Mean read latency, cycles | 67.2 | 58.6 | | 67.2 | 58.1 | |
+| Cells down 2 percent or more | - | 96 | | - | 103 | |
+| Cells up | - | 0 | | - | 1 | |
+| Whole board design, LUT | 43,480 | 40,934 | | 44,155 | 41,254 | |
+| Whole board design, FF | 38,169 | 36,533 | | 38,184 | 36,532 | |
+| Worst setup slack, ns | +0.292 | +0.909 | | +0.008 | +0.019 | |
+
+: Table SB.26: granite: board characterization and the routed board design at 16 and at 8 entries per direction (MC-065)
+
+On granite at 100 MHz the `every/bank_interleave` cells go from 1,408.0 to 1,141.4 MB/s (17 cells, 13 of them down).
+
+| gabbro on the board (Genesys2, 100 MHz; 189 cells, 0 mismatches, `--txn-scale 4000`) | 16 entries | 8 entries | Change |
+|---|---|---|---|
+| Total, MB/s | 3,501.1 | 3,217.4 | -6.1 % |
+| Write, MB/s | 1,708.8 | 1,491.8 | -9.5 % |
+| Read, MB/s | 1,792.2 | 1,725.6 | -2.8 % |
+| Worst cell | - | - | -33.7 % |
+| Mean read latency, cycles | 71.7 | 66.3 | |
+| Cells down 2 percent or more | - | 70 | |
+| Cells up | - | 1 | |
+| Whole board design, LUT | 54,098 | 51,352 | |
+| Whole board design, FF | 50,645 | 48,954 | |
+| Worst setup slack, ns | +0.533 | +0.646 | |
+
+: Table SB.27: gabbro: board characterization and the routed board design at 16 and at 8 entries per direction (MC-065)
+
+On gabbro the `every/bank_interleave` row-major and incremental cells go from 5,979.8 to 3,964.4 MB/s.
+
+The LUT and FF counts in the board tables are the whole board design (controller, harness, PHY and the rest of the rig), not the controller alone; the controller alone is the ASAP7 table.
+
+Suites, each from a clean build at 8 entries, func level:
+
+- common macro: 258 passed, 1 skipped, 6 expected failures.
+- granite: macro 4 passed; top 47 passed, 5 skipped, 1 expected failure.
+- gabbro: macro 4 passed; top 39 passed.
+
+The loss is on the write side, and it is largest where the traffic is spread across many banks at once. gabbro's write loss is about twice granite's. Per group at 100 MHz, write bandwidth, mean of the per-cell percent change:
+
+| Group, 100 MHz, write bandwidth at pool 8 / depth 8 against 16 / 16 | granite | gabbro |
+|---|---|---|
+| All cells | -5.0 % | -9.5 % |
+| Bank interleave | -17.6 % | -30.7 % |
+| `every`, other configurations | -4.4 % | -6.2 % |
+| `windows`, open and close page | -5.9 % | -16.8 % |
+| `half_threads`, open and close page | -10.9 % | -20.0 % |
+| `half_burst8`, open and close page | -8.9 % | -16.5 % |
+
+: Table SB.29: Write bandwidth change at pool 8 / depth 8, granite against gabbro, per group at 100 MHz (MC-065)
+
+That first run halved the pool and the per-queue depth together, so on its own it did not say how much of the loss is the smaller pool and how much the shallower queue. The gabbro trials separate the two.
+
+#### The gabbro trials and the second ruling
+
+gabbro was built and run at three sizes besides the original. Every run: Genesys2, 100 MHz, 189 cells, `--txn-scale 4000`, 0 mismatches. The bandwidth rows are the mean of the per-cell percent change against pool 16 / depth 16; the area and slack rows are the whole routed board design.
+
+| gabbro, pool / queue depth | 16 / 16 | 8 / 8 | 12 / 12 | 16 / 8 (ruled) |
+|---|---|---|---|---|
+| Write bandwidth, change | reference | -9.5 % | -0.3 % | -0.4 % |
+| Read bandwidth, change | reference | -2.8 % | 0.0 % | 0.0 % |
+| Total bandwidth, change | reference | -6.1 % | -0.2 % | -0.2 % |
+| Worst cell, change | - | -33.7 % | -6.9 % | -5.4 % |
+| Cells down 2 percent or more | - | 70 | 5 | 7 |
+| Whole board design, LUT | 54,098 | 51,352 | 53,215 | 52,644 |
+| Whole board design, FF | 50,645 | 48,954 | 49,905 | 49,692 |
+| Worst setup slack, ns | +0.533 | +0.646 | +0.712 | +0.771 |
+
+: Table SB.30: gabbro at four store sizes: board bandwidth change and the routed board design (MC-065)
+
+Pool 12 / depth 12 was not simulated; the board data check is the only test of a store size that is not a power of two.
+
+At pool 16 / depth 8, the ruled size, the groups that move 1 percent or more are `every` at the defaults, open page and close page (write -1.1 %, read 0.0 %) and `windows` at open and close page (write -1.9 %, read -1.1 %). No ASAP7 figure and no controller-only figure exists yet for pool 16 / depth 8.
+
+**The mechanism: the pool size, not the queue depth.** The on-board counters of one cell, `every/bank_interleave/row_major_bl8`, at the four sizes:
+
+| `every/bank_interleave/row_major_bl8`, gabbro, pool / queue depth | 16 / 16 | 8 / 8 | 12 / 12 | 16 / 8 |
+|---|---|---|---|---|
+| Deepest bank queue | 3 | 1 | 3 | 3 |
+| Read row hits | 98.2 % | 0.0 % | 98.2 % | 98.2 % |
+| Writes issued with auto-precharge | 1,449 | 524,280 | 24,036 | 1,448 |
+| Activates per column command | 0.014 | 1.005 | 0.057 (write side only) | 0.014 |
+
+: Table SB.31: gabbro: on-board counters of one bank-interleave cell at four store sizes (MC-065)
+
+With a pool of 8 spread over 8 banks, each bank queue holds one record. The head record then has no follower, so the page policy sees nothing behind it and closes the row on every command: every write goes out with auto-precharge, no read hits an open row, and there is one activate per column command. With a pool of 12 or 16 the queues on this cell reach 3, the head has a follower, and the row stays open. The queues never exceed 3 on this cell, so a depth of 8 does not bind there: it is the pool size that decides, not the queue depth. That is why pool 16 with 8-deep queues measures the same as pool 16 with 16-deep queues within 0.2 percent of total bandwidth, and why the second ruling keeps the pool and takes the area of the shallower queues.
+
+**Why gabbro's writes lose about twice granite's.** Once every command closes its row, each command to a bank pays the whole close and reopen of that bank, and that sequence is longer on DDR3. The timings programmed at 100 MHz, in controller cycles:
+
+| Timing at 100 MHz, controller cycles | granite | gabbro |
+|---|---|---|
+| tRCD | 2 | 3 |
+| Write to precharge | 4 | 5 |
+| Read to precharge | 2 | 2 |
+| tRP | 2 | 3 |
+| tRC | 7 | 6 |
+| Shortest revisit of one bank, write | 8 | 11 |
+| Shortest revisit of one bank, read | 7 | 8 |
+
+: Table SB.32: Timings programmed at 100 MHz and the shortest revisit of one bank, granite against gabbro
+
+Measured on gabbro at pool 8 / depth 8 on that cell: 1.84 cycles per write command and 1.44 cycles per read command, against 1.07 each at 16 / 16. Over 8 banks that is a revisit of one bank every 14.7 cycles for writes and every 11.5 for reads, about 3.5 cycles above the minimums of 11 and 8. If the same allowance applies on granite, its write revisit at pool 8 would be about 11.5 cycles against gabbro's 14.7, which is the direction of the measured difference. The 3.5-cycle allowance and its application to granite are inferred, not measured, and only this one cell's counters were read.
+
+gabbro's settings file records the same reason in its `DRIFT` comment (`gabbro_sched_cfg.svh:16`): the DDR3 write-to-reopen is 11 controller cycles against granite's 8, and a pool of 8 leaves each bank queue one deep.
+
+#### Realistic and unrealistic cells (ruled 2026-12-29)
+
+The Micro Architect, 2026-12-29: "Many cells are pathological and unrealistic."
+and "Always run all cells when we are checking things completely. just have the
+unrealistic in a seperate table." The unrealistic patterns "all might happen for
+small bursts, but never for 20-30us we make happen in the generators."
+
+Every cell of the eight board profiles carries a tag, in
+`projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/ddr2-characterization/char_results/csv/cell_realism_tags_2026-12-29.csv`
+(profile, configuration, scenario, tag, reason, and whether the tag was ruled or
+is still a proposal). Every cell is always run; the realistic cells decide a
+sizing, and the unrealistic cells are reported in a table of their own as a
+check that nothing breaks or collapses.
+
+| Tag | Cells | Why |
+|---|---|---|
+| Unrealistic | the `bank_interleave` configuration | Strict rotation over all 8 banks, one request per bank |
+| Unrealistic | `col_major` and `col_major_interleaved` scenarios | Every burst is a row miss by construction |
+| Unrealistic | `row_thrash` | One bank, two rows alternating |
+| Unrealistic | `half_oct` scenarios | Eight low halves, then their eight high halves |
+| Unrealistic | `_sweep` scenarios | The gap between transactions loops 0 to 7 clocks |
+| Unrealistic (ruled) | the `open_page` and `close_page` configurations | Page policy forced away from the shipped default |
+| Unrealistic (ruled) | `half_pair` cells with a rotating id | A single agent keeps one id |
+| Unrealistic (ruled) | `half_threads` above 4 threads | Many copies of identical half-burst traffic |
+| Realistic | `incremental` and `row_major` under `defaults` | Sequential streams: alone, reads with writes, several at once |
+| Realistic | `windows` `mixed_bl8` and `random_bl8` under `defaults` | Several requestors, row hits and conflicts mixed |
+| Realistic | fixed-id `half_pair` cells under `defaults`, 1 to 4 threads | One agent sending half bursts on one id |
+
+: Table SB.33: The realistic and unrealistic cells of the board suite
+
+That is 28 realistic and 257 unrealistic cells per controller. gabbro's runner
+had dropped the id axis of the shared suite builder, so it ran 189 cells with no
+fixed-id half-burst cell; since 2026-12-29 it runs the same 285 cells as granite
+(`gabbro_char_profiles.py` passes `id_axis`). scoria's runner still has the
+omission.
+
+| Controller, build | Cells | Write | Read | Total | Worst cell | Cells down 2 % or more |
+|---|---|---|---|---|---|---|
+| granite, pool 8, 75 MHz | 28 | -0.4 % | -0.1 % | -0.3 % | -7.3 % | 1 |
+| granite, pool 8, 100 MHz | 28 | -0.3 % | 0.0 % | -0.2 % | -7.5 % | 1 |
+| gabbro, pool 8 (189-cell run) | 14 | -2.9 % | -1.5 % | -2.2 % | -21.6 % | 2 |
+| gabbro, pool 12 (189-cell run) | 14 | -0.5 % | -0.2 % | -0.3 % | -4.1 % | 1 |
+| gabbro, pool 16, depth 8 (285-cell run) | 28 | -0.2 % | -0.1 % | -0.2 % | -0.8 % | 0 |
+
+: Table SB.34: Realistic cells: mean of the per-cell bandwidth change against pool 16 / depth 16
+
+| Controller, build | Cells | Write | Read | Total | Worst cell | Cells down 2 % or more |
+|---|---|---|---|---|---|---|
+| granite, pool 8, 75 MHz | 257 | -5.5 % | -1.1 % | -3.3 % | -23.9 % | 95 |
+| granite, pool 8, 100 MHz | 257 | -5.5 % | -1.2 % | -3.3 % | -24.5 % | 102 |
+| gabbro, pool 8 (189-cell run) | 175 | -10.1 % | -2.9 % | -6.5 % | -33.7 % | 68 |
+| gabbro, pool 12 (189-cell run) | 175 | -0.3 % | 0.0 % | -0.2 % | -6.9 % | 4 |
+| gabbro, pool 16, depth 8 (285-cell run) | 257 | -0.3 % | 0.0 % | -0.2 % | -5.4 % | 7 |
+
+: Table SB.35: Unrealistic cells: the same comparison
+
+Every run had 0 mismatches. On the realistic cells granite at pool 8 loses 0.2
+to 0.3 percent; its one cell down 2 percent or more is
+`windows/defaults/random_bl8` (write -12.0 %, read -3.2 % at 100 MHz). gabbro at
+pool 8 loses on two of its 14 realistic cells, both multi-requestor
+(`windows/defaults/mixed_bl8`, write -23.3 %, read -19.9 %; `random_bl8`, write
+-6.6 %), which is the case for its pool of 16. At the ruled gabbro build no
+realistic cell loses more than 0.8 percent; the worst are sequential streams
+(`multigen/defaults/incremental_bl8` -0.8 %). Mean read latency at the ruled
+gabbro build: realistic cells -6.6 %, unrealistic -4.3 %.
+
+Queue depths reached on gabbro at pool 16 / depth 16, deepest queue per measured
+window, 193 windows with traffic: writes 21 windows at 2 to 4, 78 at 5 to 8, 30
+at 9 to 15, 64 at 16; reads 22, 77, 25 and 69. With 8-deep queues 109 write
+windows and 112 read windows sit at the limit of 8. The limit is reached often
+and costs 0.2 percent.
 
 ## A write through the store
 
@@ -588,8 +811,8 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 |---|---|---|
 | Instance of `mc_store_bank_fifo` | `granite_core.g_fifo_store.u_fifo_store`, `granite_core.sv:618-696`; the core is `...u_fifo_store.u_store` | `gabbro_core.g_fifo_store.u_fifo_store`, `gabbro_core.sv:710-788`; the core is `...u_fifo_store.u_store` |
 | `NUM_QUEUES` = 0 | `STORE_QUEUES` (`granite_core.sv:619`, `:69`) | `STORE_QUEUES` (`gabbro_core.sv:713`, `:95`) |
-| `NUM_ENTRIES` = 16 | `CFG_NUM_ENTRIES`, the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:620`, `:43`; `granite_pkg.sv:33`) | `CFG_NUM_ENTRIES`, equal to `GABBRO_SEAM_N` (`gabbro_core.sv:711`, `:74`; `gabbro_pkg.sv:59`) |
-| `BANK_FIFO_DEPTH` = 0 | `granite_core.sv:621`, `:77` | `gabbro_core.sv:712`, `:97` |
+| `NUM_ENTRIES`: granite 8, gabbro 16 (both 16 until 2026-12-29, memory-controllers MC-065) | 8: `CFG_NUM_ENTRIES`, the scheduler settings file's value since 2026-12-28, equal to `GRANITE_SEAM_N` (`granite_core.sv:620`, `:43`; `granite_sched_cfg.svh:16`; `granite_pkg.sv:37`) | 16: `CFG_NUM_ENTRIES`, with a `DRIFT` comment against granite's 8, equal to `GABBRO_SEAM_N` (`gabbro_core.sv:711`, `:74`; `gabbro_sched_cfg.svh:16`; `gabbro_pkg.sv:61`) |
+| `BANK_FIFO_DEPTH`: granite 0, gabbro 8 | 0, the queue is as deep as the pool, 8 (`granite_core.sv:621`, `:77`) | 8, each queue 8 deep under the pool of 16; 0 until 2026-12-29 (`gabbro_core.sv:712`, `:97`) |
 | `HEAD2_EN` = 1 | `granite_core.sv:622`, `:78` | `gabbro_core.sv:714`, `:98` |
 | `BANK_CAP_MIXED` = 6 | `granite_core.sv:623`, `:92` | `gabbro_core.sv:715`, `:108` |
 | `HAS_AGE` = 1 | `granite_core.sv:624`, `:93` | `gabbro_core.sv:716`, `:112` |
@@ -597,15 +820,15 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 | `COL_STRIDE` = `REC_COL_STRIDE` = `(BURST_WORDS * (DW / 8)) >> BYTE_OFFSET_WIDTH`: the columns one DRAM burst covers | `granite_core.sv:625`, `:470` | `gabbro_core.sv:717`, `:564` |
 | `AXI_ID_WIDTH` = 8 | `granite_core.sv:626` | `gabbro_core.sv:718` |
 | `NUM_RANKS` / `NUM_BANKS` / `COL_WIDTH` = 1 / 8 / 10 | `granite_core.sv:628-629`, `:631` | `gabbro_core.sv:720-721`, `:723` |
-| `WR_DATA_BUF_WORDS` = 16 | `GRANITE_WR_DATA_BUF_WORDS` (`granite_core.sv:634`; `granite_pkg.sv:41`) | `GABBRO_WR_DATA_BUF_WORDS` (`gabbro_core.sv:726`; `gabbro_pkg.sv:65`) |
-| `HEAD_BYPASS` = 1 | `GRANITE_STORE_HEAD_BYPASS` (`granite_core.sv:635`; `granite_pkg.sv:88`) | `GABBRO_STORE_HEAD_BYPASS` (`gabbro_core.sv:727`; `gabbro_pkg.sv:86`) |
-| `AR_DIRECT` = 1 | `GRANITE_STORE_AR_DIRECT` (`granite_core.sv:636`; `granite_pkg.sv:95`) | `GABBRO_STORE_AR_DIRECT` (`gabbro_core.sv:728`; `gabbro_pkg.sv:89`) |
-| `POP_REG` = 0 | `GRANITE_STORE_POP_REG` (`granite_core.sv:637`; `granite_pkg.sv:109`). 1 was measured at 100 MHz on the pool-age build (MC-058): same results, worse timing | `GABBRO_STORE_POP_REG` (`gabbro_core.sv:729`; `gabbro_pkg.sv:93`). 1 not measured on gabbro |
+| `WR_DATA_BUF_WORDS` = 16 | `GRANITE_WR_DATA_BUF_WORDS` (`granite_core.sv:634`; `granite_pkg.sv:45`) | `GABBRO_WR_DATA_BUF_WORDS` (`gabbro_core.sv:726`; `gabbro_pkg.sv:67`) |
+| `HEAD_BYPASS` = 1 | `GRANITE_STORE_HEAD_BYPASS` (`granite_core.sv:635`; `granite_pkg.sv:92`) | `GABBRO_STORE_HEAD_BYPASS` (`gabbro_core.sv:727`; `gabbro_pkg.sv:88`) |
+| `AR_DIRECT` = 1 | `GRANITE_STORE_AR_DIRECT` (`granite_core.sv:636`; `granite_pkg.sv:99`) | `GABBRO_STORE_AR_DIRECT` (`gabbro_core.sv:728`; `gabbro_pkg.sv:91`) |
+| `POP_REG` = 0 | `GRANITE_STORE_POP_REG` (`granite_core.sv:637`; `granite_pkg.sv:113`). 1 was measured at 100 MHz on the pool-age build (MC-058): same results, worse timing | `GABBRO_STORE_POP_REG` (`gabbro_core.sv:729`; `gabbro_pkg.sv:95`). 1 not measured on gabbro |
 | **Differs:** `ROW_WIDTH` | 14 at the core default (`granite_core.sv:630`, `:37`); 13 on the Nexys A7 rig (`granite_char_top.sv:29`, `:631`) | 15 (`gabbro_core.sv:722`, `:68`; `gabbro_pkg.sv:33`) |
 | **Differs:** `AXI_DATA_WIDTH` (`DW`) | 128 at the core default (64-bit beat, DFI 1:2); 64 or 128 on the rig (32-bit beat, DFI 1:2 or 1:4) (`granite_core.sv:627`, `:154-155`) | 256 (64-bit beat, DFI 1:4) (`gabbro_core.sv:719`, `:181-182`) |
 | **Differs:** `AXI_BEATS_PER_BURST` (`BURST_WORDS`) | 4 at the core default, 1 on the rig (both board geometries) (`granite_core.sv:632`, `:149`) | 1 (`gabbro_core.sv:724`, `:166`) |
 | **Differs:** `RD_RET_DEPTH` | 32 at the core and top defaults (`granite_core.sv:633`, `:44`); 64 on the rig (`granite_char_top.sv:615-619`), so the ticket is 6 bits there | 32 in every build (`gabbro_core.sv:725`, `:75`), a 5-bit ticket |
-| Write-beat RAM `r_mem` | 64 words of 128 bits at the core default; 16 words of 64 or 128 bits on the rig | 16 words of 256 bits; strobes 16 words of 32 bits |
+| Write-beat RAM `r_mem` | 32 words of 128 bits at the core default; 8 words of 64 or 128 bits on the rig | 16 words of 256 bits; strobes 16 words of 32 bits |
 | Pass-through at the top | `granite_top_geared` carries `BANK_FIFO_DEPTH`, `HEAD2_EN`, `BANK_CAP_MIXED`, `HAS_AGE`, `STORE_MERGE_EN` with the same defaults (`granite_top_geared.sv:57-58`, `:62`, `:81-82`); the rig overrides each only under its own define (`granite_char_top.sv:552-582`) | `gabbro_top_geared` carries the same five (`gabbro_top_geared.sv:74-75`, `:83-84`, `:88`, `:678-679`, `:686-687`, `:691`); the Genesys2 rig overrides none |
 | Age threshold input | `granite_core.sv:667`; `granite_top_geared.sv:589` | `gabbro_core.sv:759`; `gabbro_top_geared.sv:729` |
 | Row image (rank 0 of the bank timers) | `granite_core.sv:679-680` | `gabbro_core.sv:771-772` |
@@ -613,7 +836,7 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 | `busy_o` left open; `age_evt_o`; the core's merge counters driven to 0 | `granite_core.sv:694`, `:695`, `:697-698` | `gabbro_core.sv:786`, `:787`, `:789-790` |
 | Event registers kept when | `GRANITE_PERF_CNT` = 1 (default 0, `granite_core.sv:111`, `:1194`) | `GABBRO_PERF_CNT` = 1 (default 0, `gabbro_core.sv:128`, `:1466`) |
 | Other readers of the head records | The scheduler only | Also the refresh controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`gabbro_core.sv:929-934`; the refresh control chapter), and the restart quiesce counters `r_wr_infl` / `r_rd_infl`, fed by the commit and issue handshakes (`gabbro_core.sv:840-843`; the scheduler chapter) |
-| Where the settings come from | Measured on granite (granite TASK-003, MC-058) | Carried from granite and not re-measured on DDR3 (`gabbro_pkg.sv:15-17`, `:55-59`); the pool age was ported on 2026-12-26 at the Micro Architect's request (`gabbro_core.sv:109-112`) |
+| Where the settings come from | Measured on granite (granite TASK-003, MC-058); the pool of 8 by the ruling of 2026-12-29 (MC-065) | Carried from granite and not re-measured on DDR3 (`gabbro_pkg.sv:15-17`), except the pool size and queue depth, measured on the Genesys2 and ruled on 2026-12-29 (MC-065; `gabbro_pkg.sv:55-61`); the pool age was ported on 2026-12-26 at the Micro Architect's request (`gabbro_core.sv:109-112`) |
 
 : Table SB.13: The store instance, per controller
 
@@ -627,7 +850,7 @@ Backend 0 was the flat pool: `mc_xddr2_entry_store` with two `mc_bank_head_recor
 
 ## Measured on granite
 
-Everything in this section was measured on granite (DDR2, Nexys A7 board, granite's 285-cell characterization suite). None of it is a gabbro result.
+Everything in this section was measured on granite (DDR2, Nexys A7 board, granite's 285-cell characterization suite). None of it is a gabbro result. All of it was measured at 16 entries per direction (queues 16 deep, a 5-bit age that clamps at 31), before memory-controllers MC-065; the measurements at a pool of 8 are in the section "Pool size and queue depth (MC-065, 2026-12-29)".
 
 **The pool age** (memory-controllers MC-058, 2026-12-26). On the 285-cell characterization suite every cell is 0 mismatched; against ages off (`granite_char_perf_mc058_a0.csv`), means over the 285 cells: total bandwidth 619.75 -> 619.04 MB/s, mean read latency 56.52 -> 54.51 cycles, worst read latency 88.44 -> 83.55 cycles (`granite_char_perf_mc058_ret.csv`). With the retirement taken in the cycle of the fire the means were 619.11 MB/s, 54.36 and 82.53 cycles (`granite_char_perf_mc058_fifo.csv`); the registered strobe costs 0.15 cycles of mean and 1.02 cycles of worst read latency, 147 cells identical. Of that same-cycle run, 221 cells are bit-identical to an exact youngest age (a max over the queues' youngest entries), so the register's overstatement costs nothing measurable. Routed on the board top at 018d6c6ce: 75 MHz WNS +0.420 ns, 100 MHz +0.006 ns (the Area, Timing and Status chapter of the granite book).
 
@@ -715,7 +938,7 @@ The same check at the top level (`test_granite_top_perf`, three windows; the sti
 
 ## Measured on gabbro
 
-Everything in this section was measured on gabbro (DDR3, Genesys2 board). Source: the last section of the MC-058 tracker item, "gabbro board pass with the age on (`sku100mc058`)", 2026-12-26.
+Everything in this section was measured on gabbro (DDR3, Genesys2 board). Source: the last section of the MC-058 tracker item, "gabbro board pass with the age on (`sku100mc058`)", 2026-12-26. All of it was measured with a pool of 16 entries per direction and 16-deep queues, before memory-controllers MC-065; the measurements at the other sizes, and at the pool of 16 with 8-deep queues that gabbro builds now, are in the section "Pool size and queue depth (MC-065, 2026-12-29)".
 
 - **Simulation, at the port** (2026-12-26, clean builds): gabbro top 39 passed (the perf test equals the store probe on every age and depth register); the Genesys2 harness suite 8 passed.
 - **Board build** at b8c1131c8, 100 MHz on the Genesys2: routed WNS +0.676 ns, WHS +0.031 ns; controller 15,721 LUT / 11,827 flops, of which the store 6,433 LUT / 4,042 flops. The gate (`make sim`) 24 passed.
@@ -730,7 +953,9 @@ Not measured on gabbro:
 - `SCHED_POLICY.age_thresh` values other than the reset 4.
 - The breakdown of retirements by age case (the equivalent of Tables SB.14 to SB.16). The counters are recorded per window in the board CSVs named above; the analysis has not been written up for gabbro.
 - ASAP7 area for gabbro with the age column.
-- What a queue shallower than 16 costs.
+- ASAP7 or controller-only area at the pool of 16 with 8-deep queues; only the whole board design is recorded (Table SB.30).
+- A simulation run at pool 12; that size ran on the board only.
+- The on-board counters of any cell but `every/bank_interleave/row_major_bl8` at the four store sizes (Table SB.31).
 
 ## Considered and not taken: removing the read return ring (MC-059)
 
@@ -796,12 +1021,12 @@ On the bank-interleave map consecutive reads of an id land in different banks, a
 4. **`gaxi_age_fifo_sync` header disagrees with itself on `youngest`.** `rtl/amba/gaxi/gaxi_age_fifo_sync.sv:30-35` reads as the largest age among the valid entries; the feature list and the code make it the age of the last entry pushed (`:67-71`, `:356-363` of that file). No effect in either controller, where the output is unconnected.
 5. **`mc_head_rec_t` comment says the record has no hit flag.** `common-ip/rtl/includes/mc_common_pkg.sv:131-134` lists "any hit/miss flag" among what is deliberately not in the record; the struct carries `hit` (`:158-166`) and the pick reads it.
 6. **The `age_thresh` description quotes granite's measurements without saying so** (gabbro). Since memory-controllers MC-063 the description is one text for every controller, `common-ip/regs/mc_sched_csr.rdl:123`; it says "Reset 4 on the perf-efficient class" and gives "against 0 on the 285-cell char suite, bandwidth 0.999x and read latency mean 0.955x" and the 1 / 16 / 64 comparisons; they were taken on granite. The same text says an entry is pushed at "the largest live age across ALL bank queues", which is the rule the single `r_young` register approximates, not what the RTL computes when the youngest entry has retired (`:1306-1316`), and "unless a retirement lands at the same edge", which with the registered strobe is the retirement of the previous cycle (`:1301-1305`).
-7. **`r_young` under a push and a retirement on most edges.** `r_young` is loaded on any push and stepped down only on a retirement with no push in the same cycle (`:1312-1316`: the push branch wins); on a retirement edge the pushed age is `r_young` itself (`:1308`), so the register then holds. It can only rise to the 31 clamp (`:1309`) if pushes outnumber the retirements they coincide with. granite's option (a) measurement shows what the clamp costs when it is reached; how far `r_young` drifts above the youngest live age in the built form has no measurement on either controller.
+7. **`r_young` under a push and a retirement on most edges.** `r_young` is loaded on any push and stepped down only on a retirement with no push in the same cycle (`:1312-1316`: the push branch wins); on a retirement edge the pushed age is `r_young` itself (`:1308`), so the register then holds. It can only rise to the clamp (`:1309`; 15 at granite's 8 entries, 31 at gabbro's 16 and at the 16 entries of granite's measurement) if pushes outnumber the retirements they coincide with. granite's option (a) measurement shows what the clamp costs when it is reached; how far `r_young` drifts above the youngest live age in the built form has no measurement on either controller.
 8. **Head2 aged flag depends on the head's wait counter.** `:1686` and `:1720` AND the first peek's age-0 flag with the queue's one counter, which counts the head's cycles at age 0. After a pop the counter clears (`:1528`, `:1530`), so the new head, which may already have been at age 0 as head2, waits `age_thresh` - 1 cycles again before it is aged. Whether that restart is intended is not stated in the RTL.
 9. **The bypassed read head carries no age flag for one cycle.** With `HEAD_BYPASS` the record of a read entering an empty queue is rebuilt from `'0` (`:1723-1730`), so `age_exceed` is 0 in that cycle even when the entry was pushed at age 0 into an empty pool. With `age_thresh` at 4 the head could not be aged that early anyway; at `age_thresh` 1 it could. Not stated in the RTL whether this is intended.
-10. **`WR_DATA_BUF_WORDS` and the `*_ENTRY_STORE_DEPTH` constants.** `WR_DATA_BUF_WORDS` = 16 is passed by both cores and unused (`:163`), although `gabbro_pkg.sv:62-65` describes it as write-data staging to "re-derive at gabbro board bring-up". `GABBRO_ENTRY_STORE_DEPTH` = 8 (`gabbro_pkg.sv:60`) is read by nothing in gabbro_core or `gabbro_top_geared`; `GRANITE_ENTRY_STORE_DEPTH` = 8 (`granite_pkg.sv:34`) has no reader under granite's `rtl/` either.
-11. **Store depth is carried on gabbro, not derived** (gabbro). `GABBRO_SEAM_N` = 16 is granite's value, measured on DDR2 (`gabbro_pkg.sv:55-59`). The gabbro board pass shows queues deeper than 8 in about half the cells; no decision on the depth has been recorded.
-12. **Ticket width differs between the two board builds.** granite's rig builds `RD_RET_DEPTH` 64 and gabbro's 32, so the read slot's ticket is 6 bits on granite's board and 5 on gabbro's. This is a width only; it is recorded because the two board builds are otherwise identical in this store.
+10. **`WR_DATA_BUF_WORDS` and the `*_ENTRY_STORE_DEPTH` constants.** `WR_DATA_BUF_WORDS` = 16 is passed by both cores and unused (`:163`), although `gabbro_pkg.sv:64-67` describes it as write-data staging to "re-derive at gabbro board bring-up". `GABBRO_ENTRY_STORE_DEPTH` = 8 (`gabbro_pkg.sv:62`) is read by nothing in gabbro_core or `gabbro_top_geared`; `GRANITE_ENTRY_STORE_DEPTH` = 8 (`granite_pkg.sv:38`) has no reader under granite's `rtl/` either.
+11. **Store depth on gabbro: ruled 2026-12-29** (gabbro). The depth was carried from granite at 16 and not derived on DDR3, and the gabbro board pass at 16 showed queues deeper than 8 in about half the cells. The Micro Architect first ruled 8 entries for every controller that uses this store, then, on the gabbro board trials, "Pool 16, queues 8 deep" for gabbro (memory-controllers MC-065; section "Pool size and queue depth (MC-065, 2026-12-29)"). `GABBRO_SEAM_N` is 16 (`gabbro_pkg.sv:61`) and the comment above it gives the ruling and its two board numbers (`gabbro_pkg.sv:56-60`). Still open: the ruled size cost 0.2 percent of total bandwidth on the board although about half the cells ran queues deeper than 8 at 16 / 16; which cells pay for the 8-deep cap has been read only at the group level (`every` and `windows`).
+12. **Ticket width differs between the two board builds.** granite's rig builds `RD_RET_DEPTH` 64 and gabbro's 32, so the read slot's ticket is 6 bits on granite's board and 5 on gabbro's. This is a width only. Since 2026-12-29 the two board builds also differ in the pool (granite 8, gabbro 16), which is a ruled difference (section "Pool size and queue depth (MC-065, 2026-12-29)"); the queue depth is 8 in both.
 13. **granite_core comment on backend 1.** `granite_core.sv:614` selects the FIFO store for any non-zero `STORE_BACKEND`, while the `$error` text at `:613` speaks only of the value 1 (the parameter comment at `:52-63` says 2 and 3 build backend 1); `gabbro_core.sv:705` does the same for any non-zero value.
 14. **Comments that still name the blocks in front of the core before 2026-12-27.** The core's header describes the admission hold in terms of the intake's meta FIFOs (`:97-109`) and the B queue comment speaks of "chopped" host bursts (`:1787-1792`). Neither changes behaviour.
 15. **The write record's `skip`, `keep` and `first` are not read by this storage-plane** (`mc_store_bank_fifo.sv:349`). The axi4-plane pads every write burst to a whole burst before it arrives, so the storage-plane needs no write window. Recorded so the unused fields are not taken for a missing connection.

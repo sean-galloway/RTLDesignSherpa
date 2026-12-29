@@ -43,7 +43,7 @@ Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave port. 
 | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH` | the core's parameters; defaults 1, 8, 15, 10 (`gabbro_pkg.sv:31-34`) | The DRAM geometry for the address map |
 | `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 2 at the defaults | Address bits below one device word |
 | `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:162-166`) | AXI beats in one DRAM burst |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`CFG_NUM_ENTRIES`, `gabbro_sched_cfg.svh:16`) | The store's pool size per direction; sizes the write padder's window queue |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default 16 (`CFG_NUM_ENTRIES`, `gabbro_sched_cfg.svh:16`; memory-controllers MC-065: the first ruling of 2026-12-29 set 8, the second kept gabbro at 16) | The store's pool size per direction; sizes the write padder's window queue |
 | `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | Ring tickets |
 | `RD_RETURN_RING` | 1 | `mc_store_bank_fifo` can issue reads of one id out of AR order across banks, so the read return is the AR-order ring |
 | `RD_RET_BYPASS` | `GABBRO_RD_RET_BYPASS` = 1 | A returning beat that is next in AR order skips the ring's RAM |

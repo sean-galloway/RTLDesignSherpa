@@ -64,8 +64,9 @@ not an age-on against age-off comparison.
 
 Since 2026-12-28 gabbro's scheduler settings are in one file,
 `rtl/includes/gabbro_sched_cfg.svh`, with the same 57 names as every other
-controller's file. They equal granite's except the restart quiesce, which
-gabbro builds because a DDR3 restart drops RESET#. One value changed on
+controller's file. They equal granite's except two: the restart quiesce, which
+gabbro builds because a DDR3 restart drops RESET#, and, since 2026-12-29,
+the pool size, 16 entries per direction against granite's 8 (below). One value changed on
 that date: the close-page sibling hold (`BANK_AP_SIBLING_HOLD`) went from 0
 to 1 (`gabbro_core.sv:1010`). The Genesys2 pass on that build at 100 MHz
 (`sku100align`): routed worst setup slack +0.615 ns, 189 cells with no data
@@ -89,6 +90,24 @@ with `SCHED_POLICY.dual_issue` also reset 1; out of reset the scheduler
 behaves as before. The controller has a macro test suite beside its top
 suite (Chapter 17, "Verification suites"). The board pass on
 this tree (`sku100mc063`, 2026-12-28, 189 cells, 0 mismatches, uncommitted tree) is in Chapter 18.
+
+Those passes ran the store with a pool of 16 entries per direction and bank
+queues 16 deep. On 2026-12-29 the Micro Architect ruled twice
+(memory-controllers MC-065). The first ruling set 8 entries per direction
+for every controller that builds this store. gabbro was run on the board at
+that size and at two others, and the second ruling, for gabbro alone, is
+"Pool 16, queues 8 deep". gabbro therefore builds a pool of 16 entries per
+direction (`CFG_NUM_ENTRIES` 16, with a `DRIFT` comment against granite's
+8) and bank queues 8 deep (`BANK_FIFO_DEPTH` 8); granite stays at a pool of
+8 with queues 8 deep. On the Genesys2 at 100 MHz, 189 cells and no mismatch
+in any run, the changes against pool 16 / depth 16 are, as the mean of the
+per-cell percent change: at pool 8 / depth 8, total -6.1 percent (write
+-9.5, read -2.8; mean total 3,501.1 to 3,217.4 MB/s, mean read latency 71.7
+to 66.3 cycles); at pool 16 / depth 8, the ruled build, total -0.2 percent
+(write -0.4, read 0.0). The whole board design at the ruled build is 52,644
+LUT and 49,692 FF with a worst setup slack of +0.771 ns, against 54,098,
+50,645 and +0.533 ns at 16 / 16 (Chapter 18, and the store chapter, section
+"Pool size and queue depth (MC-065, 2026-12-29)").
 
 **The four planes.** A request passes four planes in order: the
 axi4-plane (`mc_axi4_plane`), the storage-plane (`mc_store_bank_fifo`),
@@ -203,6 +222,7 @@ measured on gabbro.
 | DFI | DFI 2.1 plane | DFI 3.1 plane, plus a static ODT stage and a `tphy_wrdata` write-data delay line in the core | `gabbro_core.sv:1308-1445` |
 | Runtime init restart | an `init_restart_i` input; `RESTART_QUIESCE` is not set in `granite_core.sv` | `CTRL.init_force_restart` re-runs the JEDEC sequence after the core's quiesce condition | `gabbro_core.sv:813-850` |
 | Geometry | the DDR2 board part | 8 banks, 15 row bits, 10 column bits, 256-bit DFI word | `gabbro_pkg.sv:31-41` |
+| Store sizing | pool of 8 entries per direction, bank queues 8 deep (`BANK_FIFO_DEPTH` 0, the queue follows the pool) | pool of 16 entries per direction, bank queues 8 deep (`BANK_FIFO_DEPTH` 8); the Micro Architect, 2026-12-29, memory-controllers MC-065 | `gabbro_sched_cfg.svh:16`, `gabbro_core.sv:97`, `gabbro_top_geared.sv:74` |
 
 : Table 3.2: gabbro against granite, block by block
 

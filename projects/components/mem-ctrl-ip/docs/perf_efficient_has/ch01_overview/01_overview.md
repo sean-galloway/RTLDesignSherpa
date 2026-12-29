@@ -186,7 +186,7 @@ class has one rule for it.
   `granite_pkg` and `gabbro_pkg` no longer hold the fast release, direction,
   read-priority and sibling-hold values.
 - **granite is the class reference.** It has the most history of the
-  class. gabbro carries granite's values, and so does diorite's file.
+  class. gabbro carries granite's values but two (Table 3.5), and diorite's file carries all of them.
 - **Drift only with a stated reason, in the file.** A value that differs
   from granite's carries a `DRIFT` comment that names granite's value and
   the reason. If a member must differ for a time, the difference is one
@@ -209,14 +209,15 @@ class has one rule for it.
   is described in
   `docs/shared_mas/ch_sched_registers/01_sched_registers.md`.
 
-The drift that remains in the class is one value:
+The drift that remains in the class is two values, both gabbro's:
 
 | Member | Setting | Member's value | granite's value | Reason stated in the file |
 |---|---|---|---|---|
 | gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:34`) |
+| gabbro | `CFG_NUM_ENTRIES` | 16 | 8 | The DDR3 write-to-reopen is 11 controller cycles against granite's 8; a pool of 8 leaves each bank queue one deep, the head sees no follower and every command closes its row (`gabbro_sched_cfg.svh:16`; the Micro Architect, 2026-12-29, "Pool 16, queues 8 deep", memory-controllers MC-065) |
 | diorite | none | | | No RTL yet; the file carries granite's values (`diorite_sched_cfg.svh:14`) |
 
-: Table 3.5: The scheduler settings that differ from the class reference, 2026-12-28
+: Table 3.5: The scheduler settings that differ from the class reference, 2026-12-29
 
 One value was aligned on 2026-12-28. gabbro did not build the close-page
 sibling hold (`CFG_BANK_AP_SIBLING_HOLD`) and granite did; gabbro now

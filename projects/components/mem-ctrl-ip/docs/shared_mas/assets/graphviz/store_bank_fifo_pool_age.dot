@@ -1,6 +1,6 @@
 // Per-bank FIFO store (mc_bank_fifo_store): what is pushed, the pool age and
 // the head records. ONE figure for every controller that builds the store
-// with NUM_BANKS 8, NUM_ENTRIES 16, HEAD2_EN 1, HAS_AGE 1, MERGE_EN 0,
+// with NUM_BANKS 8, NUM_ENTRIES 8 on granite and 16 on gabbro, bank queues 8 deep on both (MC-065), HEAD2_EN 1, HAS_AGE 1, MERGE_EN 0,
 // POP_REG 0 (granite, gabbro): the Micro Architect, 2026-12-27, shared plane
 // = shared figure. Three columns: WRITE left, READ right, once-per-store
 // logic in the middle, converging at the head-record registers.
@@ -12,7 +12,7 @@
 digraph store_bank_fifo_pool_age {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.0, ranksep=0.75, compound=true, newrank=true, fontname="Helvetica",
-           label=<<B>Per-bank FIFO store (8 banks, 16 slots per direction): what is pushed, the pool age, the head records</B>>,
+           label=<<B>Per-bank FIFO store (8 banks; 8 slots per direction on granite, 16 on gabbro): what is pushed, the pool age, the head records</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -28,9 +28,9 @@ digraph store_bank_fifo_pool_age {
     // ---- left column: write
     subgraph cluster_wr {
         label=<<B>WRITE side: per bank, x8</B>>; labeljust=l; style=dashed; color="#777777"; fontsize=11;
-        wslot [label="Write slot table: 16 slots\nr_wr_bank, r_wr_row, r_wr_col,\nr_wr_id, r_wr_last, r_wr_bcnt\nr_wr_valid, r_wr_fdone (data landed)", shape=cylinder, fillcolor="#E8DFF5"];
+        wslot [label="Write slot table: 8 or 16 slots\nr_wr_bank, r_wr_row, r_wr_col,\nr_wr_id, r_wr_last, r_wr_bcnt\nr_wr_valid, r_wr_fdone (data landed)", shape=cylinder, fillcolor="#E8DFF5"];
         went  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD COLSPAN="3"><B>Queue entry pushed (wr_data, wr_data_age)</B></TD></TR><TR><TD>w_new_age<BR/>(the age)</TD><TD>w_wq_sp_new<BR/>(same row as the<BR/>entry before it)</TD><TD>w_wr_free_slot<BR/>(the slot)</TD></TR></TABLE>>, shape=plain];
-        wfifo [label="Write bank FIFO: gaxi_age_fifo_sync\n16 entries, head + 2 peeks read out\n(peek 1 = head2; peek 2 only says\nwhat is behind head2)\nevery age -1 per retirement,\nsaturating at 0", shape=cylinder, fillcolor="#E8DFF5"];
+        wfifo [label="Write bank FIFO: gaxi_age_fifo_sync\n8 entries, head + 2 peeks read out\n(peek 1 = head2; peek 2 only says\nwhat is behind head2)\nevery age -1 per retirement,\nsaturating at 0", shape=cylinder, fillcolor="#E8DFF5"];
         wouts [label="Out of the write FIFO\nrd_age_thresh: head at age 0\npk_age_thresh: head2 at age 0", shape=box];
         wwait [label="Aged write head: r_wq_wait\naged = wait >= age_thresh - 1\nStreaming: no (a counter)\nRefreshes: +1 each cycle the head is at\nage 0; clears on a pop or when it is not", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     }
@@ -39,16 +39,16 @@ digraph store_bank_fifo_pool_age {
     subgraph cluster_pool {
         label=<<B>Once per store: the pushed age (shared by all 16 queues)</B>>; labeljust=l; style=dashed; color="#777777"; fontsize=11;
         adec  [label="Retirement strobe r_age_dec (1 bit)\nthe fire of cycle N, seen in N + 1\nStreaming: yes (no enable, no hold)\nRefreshes: every cycle, from the pick fire", shape=box, peripheries=2, fillcolor="#D6E4F0"];
-        young [label="Youngest register r_young (5 bits)\nStreaming: no (holds its value)\nRefreshes: on any push (loads the pushed\nage), else on age_dec (-1, floor 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
+        young [label="Youngest register r_young (4 or 5 bits)\nStreaming: no (holds its value)\nRefreshes: on any push (loads the pushed\nage), else on age_dec (-1, floor 0)", shape=box, peripheries=2, fillcolor="#D6E4F0"];
         nage  [label="Pushed age\nempty pool: 0\nage_dec this edge: r_young\nelse: r_young + 1", shape=box];
     }
 
     // ---- right column: read
     subgraph cluster_rd {
         label=<<B>READ side: per bank, x8</B>>; labeljust=r; style=dashed; color="#777777"; fontsize=11;
-        rslot [label="Read slot table: 16 slots\nr_rd_bank, r_rd_row, r_rd_col,\nr_rd_id, r_rd_ticket (return ring)\nr_rd_valid", shape=cylinder, fillcolor="#E8DFF5"];
+        rslot [label="Read slot table: 8 or 16 slots\nr_rd_bank, r_rd_row, r_rd_col,\nr_rd_id, r_rd_ticket (return ring)\nr_rd_valid", shape=cylinder, fillcolor="#E8DFF5"];
         rent  [label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD COLSPAN="3"><B>Queue entry pushed (wr_data, wr_data_age)</B></TD></TR><TR><TD>w_new_age<BR/>(the age)</TD><TD>w_rq_sp_new<BR/>(same row as the<BR/>entry before it)</TD><TD>w_rd_free_slot<BR/>(the slot)</TD></TR></TABLE>>, shape=plain];
-        rfifo [label="Read bank FIFO: gaxi_age_fifo_sync\n16 entries, head + 2 peeks read out\n(peek 1 = head2; peek 2 only says\nwhat is behind head2)\nevery age -1 per retirement,\nsaturating at 0", shape=cylinder, fillcolor="#E8DFF5"];
+        rfifo [label="Read bank FIFO: gaxi_age_fifo_sync\n8 entries, head + 2 peeks read out\n(peek 1 = head2; peek 2 only says\nwhat is behind head2)\nevery age -1 per retirement,\nsaturating at 0", shape=cylinder, fillcolor="#E8DFF5"];
         routs [label="Out of the read FIFO\nrd_age_thresh: head at age 0\npk_age_thresh: head2 at age 0", shape=box];
         rwait [label="Aged read head: r_rq_wait\naged = wait >= age_thresh - 1\nStreaming: no (a counter)\nRefreshes: +1 each cycle the head is at\nage 0; clears on a pop or when it is not", shape=box, peripheries=2, fillcolor="#D6E4F0"];
     }
@@ -83,11 +83,11 @@ digraph store_bank_fifo_pool_age {
     wpush -> went  [penwidth=1.8, xlabel="push"];
     went  -> wfifo [penwidth=1.8, xlabel="queue entry"];
     wpush -> wslot [xlabel="slot fields"];
-    wslot -> rec   [headlabel="head slot's row (hit), fdone", labeldistance=9, labelangle=-8];
+    wslot -> rec   [headlabel="head slot's row (hit), fdone", labeldistance=12, labelangle=-6];
     wfifo -> wouts [xlabel="ages"];
     wouts -> wwait [xlabel="head at 0"];
-    wwait -> rec   [xlabel="write aged"];
-    wfifo -> rec   [penwidth=1.8, xlabel="wr head, head2\n+ age 0 flags"];
+    wwait -> rec   [taillabel="write aged", labeldistance=4, labelangle=55];
+    wfifo -> rec   [penwidth=1.8, taillabel="wr head, head2\n+ age 0 flags", labeldistance=9, labelangle=-14];
 
     // ---- read flow (right, top to bottom)
     rpush -> rent  [penwidth=1.8, xlabel="push"];
@@ -109,9 +109,9 @@ digraph store_bank_fifo_pool_age {
     nage  -> wfifo [penwidth=1.4, xlabel="wr_data_age"];
     nage  -> rfifo [penwidth=1.4, xlabel="wr_data_age"];
     adec  -> wfifo [style=dashed, color="#777777", xlabel="age_dec\n(all 8)"];
-    adec  -> rfifo [style=dashed, color="#777777", xlabel="age_dec\n(all 8)"];
+    adec  -> rfifo [style=dashed, color="#777777", headlabel="age_dec (all 8)", labeldistance=10, labelangle=9];
     fire  -> wfifo [style=dashed, color="#777777", xlabel="write commit:\npop that queue"];
-    fire  -> rfifo [style=dashed, color="#777777", xlabel="read issue:\npop that queue"];
+    fire  -> rfifo [style=dashed, color="#777777", headlabel="read issue: pop that queue", labeldistance=11, labelangle=-9];
     csr   -> wwait [style=dashed, color="#777777", xlabel="age_thresh"];
     csr   -> rwait [style=dashed, color="#777777", xlabel="age_thresh"];
 }

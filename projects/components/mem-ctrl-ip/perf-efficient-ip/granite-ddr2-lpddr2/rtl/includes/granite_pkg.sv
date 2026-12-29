@@ -29,8 +29,12 @@ package granite_pkg;
     // turnaround cap the writes at 8/9 of a command per cycle (686 of 781 MB/s);
     // sixteen puts the writes level with the reads on the board (+913 LUT,
     // closes 100 MHz under the 0.2 ns budget).
+    // 8 again since 2026-12-29 (memory-controllers MC-065, ruled by the Micro
+    // Architect): board 830.1 to 795.3 MB/s at 100 MHz, controller 32,859.2 to
+    // 29,700.6 um2 in ASAP7. The settings file's CFG_NUM_ENTRIES is the value
+    // the build uses; this constant follows it.
     // ------------------------------------------------------------------
-    parameter int GRANITE_SEAM_N          = 16;
+    parameter int GRANITE_SEAM_N          = 8;
     parameter int GRANITE_ENTRY_STORE_DEPTH = 8;
 
     // ------------------------------------------------------------------

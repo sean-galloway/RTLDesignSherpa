@@ -1,7 +1,7 @@
 // Performance counters, chapter overview (shared_mas/ch_perf_counters/01_perf_counters.md):
 // the event taps, the two counter blocks, and the read path to the host.
 // ONE figure for granite and gabbro. Both build g_perf.u_perf
-// (mc_perf_counters) with NUM_BANKS 8, NUM_ENTRIES 16, AXI_ID_WIDTH 8,
+// (mc_perf_counters) with NUM_BANKS 8, NUM_ENTRIES 8 on granite and 16 on gabbro (MC-065), AXI_ID_WIDTH 8,
 // HEAD_LAG 1, R_PER_ID 0, ROW_CLASS_EN 1, CNT_W 32, WIDE_W 48, OCC_W 16, and
 // g_perf.u_age_perf (mc_age_perf_counters, no parameters), behind
 // GRANITE_PERF_CNT / GABBRO_PERF_CNT = 1, and read them through the same

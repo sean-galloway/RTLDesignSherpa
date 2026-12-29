@@ -1,9 +1,9 @@
 // mc_age_perf_counters (g_perf.u_age_perf): the pool-age and bank-queue-depth
 // counters fed by the per-bank FIFO store's event word (mc_age_evt_t).
 // ONE figure for granite and gabbro: the module has no parameters, and both
-// stores that feed it are built with NUM_BANKS 8, NUM_ENTRIES 16, HAS_AGE 1,
-// HEAD2_EN 1, BANK_FIFO_DEPTH 0 (= 16 per queue), so heads0 runs 0 to 16 and
-// the depths 0 to 16 on both.
+// stores that feed it are built with NUM_BANKS 8, NUM_ENTRIES 8 on granite and 16 on gabbro (MC-065), HAS_AGE 1,
+// HEAD2_EN 1, BANK_FIFO_DEPTH 0 on granite and 8 on gabbro (= 8 per queue on both), so heads0 runs 0 to 16 and
+// the depths 0 to 8 on both.
 // Classes:
 //   evt_i (drawn as its field layout, an HTML-table node), wr_thresh_i /
 //   rd_thresh_i, snap_i, stat_o (bar) -> Interface.

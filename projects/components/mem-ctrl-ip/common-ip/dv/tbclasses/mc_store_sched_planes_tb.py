@@ -118,7 +118,7 @@ _GEO_DDR4 = dict(NUM_BANKS=8, NUM_BG=4, ROW_WIDTH=14, COL_WIDTH=10,
 # sched_binding test compares the package constants)
 _FIFO = dict(FIFO_BANK_CAP_MIXED=6, FIFO_HEAD2_EN=1, FIFO_HAS_AGE=1,
              FIFO_WR_DATA_BUF_WORDS=16, FIFO_HEAD_BYPASS=1, FIFO_AR_DIRECT=1,
-             FIFO_POP_REG=0)
+             FIFO_POP_REG=0, FIFO_BANK_FIFO_DEPTH=0)
 
 POINTS = {
     "pumice":   dict(define="MC_BENCH_PUMICE", store="cam", memtype=MEMTYPE_DDR2,
@@ -135,7 +135,8 @@ POINTS = {
                      params=dict(STORE_KIND=1, **_GEO_DDR2, **_FIFO)),
     "gabbro":   dict(define="MC_BENCH_GABBRO", store="fifo", memtype=MEMTYPE_DDR3,
                      timings=_DDR3, run=_PERF,
-                     params=dict(STORE_KIND=1, **_GEO_DDR3, **_FIFO)),
+                     # pool 16 with 8-deep bank queues (MC-065); granite's follow its pool
+                     params=dict(STORE_KIND=1, **_GEO_DDR3, **{**_FIFO, 'FIFO_BANK_FIFO_DEPTH': 8})),
 }
 
 _MC = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3))

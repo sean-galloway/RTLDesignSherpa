@@ -38,7 +38,7 @@ board for it (Chapters 9 and 10).
 
 | # | Question | Why it is open |
 |---|---|---|
-| 1 | What is the supported range of slots per direction and of banks? | The RTL bounds the slots only at 256, by the width of the slot field (PK:140), and the class has only been built and measured at 16 slots and 8 banks (Chapter 12) |
+| 1 | What is the supported range of slots per direction and of banks? | The RTL bounds the slots only at 256, by the width of the slot field (PK:140), and the class has only been built and measured at 8 and 16 slots (and on gabbro's board at 12) and 8 banks (Chapter 12). The values in use since 2026-12-29 are a pool of 8 on granite and a pool of 16 with 8-deep bank queues on gabbro (memory-controllers MC-065) |
 | 2 | Is the register port to be APB? | Family doctrine 3 names AXI4 plus APB for the host side; the members' tops expose the generated register block's own bus (`s_cpuif_*`) |
 | 3 | When does the pool age get a formal property? | None exists; the end-of-updates formal pass has not run since the pool age (Chapter 13) |
 
@@ -86,6 +86,8 @@ comment records it.
 | The age comes out of the FIFO | 2026-12-25 | ST:1269-1270; `TRK/memory-controllers/task/active/MC-058.md` |
 | granite and gabbro keep the read return ring | 2026-12-27 | `TRK/memory-controllers/task/dropped/MC-059.md` |
 | One scheduler settings file per controller; granite is the reference of this class; a value may differ from the reference only with its reason stated in the file | 2026-12-28 | the headers of `granite_sched_cfg.svh`, `gabbro_sched_cfg.svh` and `diorite_sched_cfg.svh`; held by `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` |
+| The bank FIFO store runs 8 entries per direction in every controller that builds it (granite, gabbro, diorite); it was 16 | 2026-12-29 | memory-controllers MC-065; line 16 of `granite_sched_cfg.svh` and `gabbro_sched_cfg.svh`, line 17 of `diorite_sched_cfg.svh`. Superseded for gabbro by the next row |
+| gabbro alone: "Pool 16, queues 8 deep". gabbro keeps a pool of 16 entries per direction, with a `DRIFT` comment against granite's 8, and its bank queues are 8 deep; granite and diorite stay at 8 | 2026-12-29, after the gabbro board trials at 8 / 8, 12 / 12 and 16 / 8 | memory-controllers MC-065; line 16 of `gabbro_sched_cfg.svh`; `BANK_FIFO_DEPTH` 8 at `gabbro_core.sv:97` and `gabbro_top_geared.sv:74`; `gabbro_pkg.sv:55-61` |
 | Every controller schedules FR-FCFS | date not recorded | `docs/family_has/ch02_architecture/01_plane_stack.md:124` |
 | Settings are runtime register fields wherever that is safe; modes reset to the recommended value | date not recorded | `common-ip/docs/02_family_doctrine.md`, doctrine 1 |
 | Sizing is stated as a range; the value belongs to the build | date not recorded | not found outside this book |

@@ -13,7 +13,7 @@
 // has the register: the RDL reset value must equal it.
 // verilator lint_off UNUSEDPARAM
     // ---- store contract and pick core ----
-    localparam int CFG_NUM_ENTRIES            = 16,     // records (research) or seam entries (perf-efficient) per direction
+    localparam int CFG_NUM_ENTRIES            = 16,     // seam entries per direction (MC-065) -- DRIFT (granite 8): DDR3 write-to-reopen is 11 controller cycles against granite's 8; a pool of 8 leaves each bank queue one deep, the head sees no follower and every command closes its row (board -6.1% at 8, -0.2% at 16 with 8-deep queues)
     localparam int CFG_SCHED_CORE             = 1,      // pick core, mc_common_pkg MC_SCHED_*: 1 = BANK_PICK (mc_cmd_arb_bank), 0 = the per-entry core
     localparam bit CFG_HEAD_EXACT             = 1'b0,   // the store's head records are exact (mc_cmd_arb_bank EXACT_REC)
     localparam int CFG_CAM_LOOKUP             = 0,      // CAM lookups the pick core consumes, mc_common_pkg MC_LU_* bit mask (1 = MC_LU_ROW_HIT)

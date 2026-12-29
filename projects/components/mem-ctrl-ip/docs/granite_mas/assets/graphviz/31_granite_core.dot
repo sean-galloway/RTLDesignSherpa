@@ -4,7 +4,7 @@
 // register, an external refresh controller, the DDR3 training plane, the
 // DFI 3.1 plane and two DFI-side stages: 31_gabbro_core).
 // Build drawn: the Nexys A7 board SKU. STORE_BACKEND 1 (g_fifo_store),
-// NUM_BANKS 8, NUM_ENTRIES 16, RD_RET_DEPTH 64, DUAL_ISSUE 1, DFI_CDC_EN 0,
+// NUM_BANKS 8, NUM_ENTRIES 8 (MC-065), RD_RET_DEPTH 64, DUAL_ISSUE 1, DFI_CDC_EN 0,
 // HAS_LPDDR2 0 (training plane instantiated with both clients compiled out),
 // GRANITE_PERF_CNT 0 and HAS_MON 0 (perf counters and Ocelus are in
 // 32_granite_core_glue). CMD_DW = 5 + 1 + 3 + 13 + 10 + 1 + 1 + (2 + 3 + 13) = 52.
@@ -29,7 +29,7 @@ digraph granite_core {
     train [label="Training plane\nmc_training_plane - u_train_plane\nLPDDR2 ZQ + DQ cal: not built\n(HAS_LPDDR2 0), requests idle", shape=box, style="filled,dashed", fillcolor="white", group=L2];
     host [label="Core-side host AXI4\ns_axi_* at DW = 64\n(flopped at the plane's skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
     axi  [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nrecord intakes (address map, page split),\nwrite padder, read return ring (64 tickets)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
-    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\nrecord expanders, one entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n16 slots per direction, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    store [label="storage-plane (per-bank FIFO store)\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\nrecord expanders, one entry per DRAM burst, into\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\n8 slots per direction, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
     sched [label="scheduler-plane\nmc_scheduler_plane - u_sched_plane\nBANK_PICK, bank and global timers,\npage policy,\nrefresh timer (inside the plane)", shape=polygon, sides=4, distortion=0.05, fillcolor="#FFF2CC", width=18.5, height=1.3, group=C];
     pack [label="Command word pack (comb)\nw_cmd_data = {row lane, mrr, ap, col, row, bank, rank, op}", shape=box, group=C];
     dfi  [label="DFI 2.1 plane\nmc_dfi_2p1_plane - u_dfi_plane\ncmd FIFO 4, write-data FIFO 16, read FIFO 4,\nserializer, read aligner (synchronous FIFOs)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];

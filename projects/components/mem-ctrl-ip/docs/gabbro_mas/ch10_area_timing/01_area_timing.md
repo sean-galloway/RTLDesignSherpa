@@ -66,8 +66,9 @@ scheduler-settings build of 2026-12-28 (`sku100align`), which turns the
 close-page sibling hold on. Every area, timing and board number above those
 two sections is from a tree before them. No formal run has been made on
 either. The scheduler convergence of 2026-12-28 (memory-controllers
-MC-063) is later still and has one build and one board pass, `sku100mc063`, from the uncommitted tree; its section
-is the last before "Status". For the pool
+MC-063) is later still and has one build and one board pass, `sku100mc063`, from the uncommitted tree. The
+store sizing builds of 2026-12-29 (memory-controllers MC-065) are the latest; their section
+is the last before "Status", and everything above it was measured with a pool of 16 store entries per direction and bank queues 16 deep. For the pool
 age:
 
 - area: measured for the controller and the store as totals (Table 18.3).
@@ -528,14 +529,47 @@ Component suites on this tree, at func level from clean, 2026-12-28:
 gabbro macro 4 passed; gabbro top 39 passed; `common-ip/dv/tests/macro`
 252 passed, 1 skipped, 6 expected failures.
 
+## The store sizing builds, 2026-12-29 (MC-065)
+
+Every table and number above this section was measured with a pool of 16 entries per direction and bank queues 16 deep (`BANK_FIFO_DEPTH` 0, the queue follows the pool). On 2026-12-29 the Micro Architect ruled twice (memory-controllers MC-065). The first ruling set 8 entries per direction for every controller that builds the bank FIFO store. gabbro was built and run on the board at that size, then at 12, then at a pool of 16 with 8-deep queues, and the second ruling, for gabbro alone, is: "Pool 16, queues 8 deep". The section ends on that build, which is the one gabbro ships.
+
+The ruled build: `CFG_NUM_ENTRIES` is 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`); `GABBRO_SEAM_N` is 16 (`gabbro_pkg.sv:61`); `BANK_FIFO_DEPTH` is 8 in `gabbro_core` and `gabbro_top_geared` (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`), where it was 0. Everything sized by the pool is at its 16-entry value (4-bit slot index, 5-bit age, 16-entry drain queue and fill-order FIFO, 64-entry B release queue, 16 write-beat words of 256 bits); each of the 16 bank queues is 8 positions deep and its occupancy count is 4 bits (the derived-sizes table of the store chapter).
+
+All four builds ran the same suite on the Genesys2 at 100 MHz: 189 cells, `--txn-scale 4000`, 0 mismatches in every run. The bandwidth rows are the mean of the per-cell percent change against pool 16 / depth 16. The area and slack rows are the whole routed board design (controller, harness, PHY and the rest of the rig), not the controller alone.
+
+| Pool / queue depth | 16 / 16 | 8 / 8 | 12 / 12 | 16 / 8 (ruled) |
+|---|---|---|---|---|
+| Write bandwidth, change | reference | -9.5 % | -0.3 % | -0.4 % |
+| Read bandwidth, change | reference | -2.8 % | 0.0 % | 0.0 % |
+| Total bandwidth, change | reference | -6.1 % | -0.2 % | -0.2 % |
+| Worst cell, change | - | -33.7 % | -6.9 % | -5.4 % |
+| Cells down 2 percent or more | - | 70 | 5 | 7 |
+| Whole board design, LUT | 54,098 | 51,352 | 53,215 | 52,644 |
+| Whole board design, FF | 50,645 | 48,954 | 49,905 | 49,692 |
+| Worst setup slack, ns | +0.533 | +0.646 | +0.712 | +0.771 |
+
+: Table 18.15: gabbro at four store sizes, Genesys2, 100 MHz, 189 cells each (MC-065)
+
+Pool 8 / depth 8, the first ruling's build: the mean total went from 3,501.1 to 3,217.4 MB/s (write 1,708.8 to 1,491.8, read 1,792.2 to 1,725.6) and the mean read latency from 71.7 to 66.3 cycles; 1 cell rose. The `every/bank_interleave` row-major and incremental cells went from 5,979.8 to 3,964.4 MB/s. The loss is on the write side and is largest where the traffic is spread across many banks at once.
+
+Pool 12 / depth 12 was run on the board only. It was not simulated, and the board data check is the only test of a store size that is not a power of two.
+
+Pool 16 / depth 8, the ruled build: against 16 / 16 the groups that move 1 percent or more are `every` at the defaults, open page and close page (write -1.1 %, read 0.0 %) and `windows` at open and close page (write -1.9 %, read -1.1 %). Against 16 / 16 the board design is 1,454 LUT and 953 FF smaller and the worst setup slack is 0.238 ns better. No ASAP7 figure and no controller-only figure exists yet for 16 / 8; the ASAP7 comparison of 16 against 8 entries was taken on the granite controller only.
+
+The on-board counters of one cell, `every/bank_interleave/row_major_bl8`, show that the loss at 8 / 8 is the pool size and not the queue depth: at a pool of 16 or 12 the deepest bank queue on that cell is 3, and at a pool of 8 over 8 banks it is 1, so a head record has no follower and the page policy closes the row on every command. The counters, the comparison with granite and the timing argument for why gabbro's writes lose about twice granite's are in the store chapter, section "Pool size and queue depth (MC-065, 2026-12-29)".
+
+Suites, func level, from clean, at pool 8 / depth 8: gabbro macro 4 passed; gabbro top 39 passed; `common-ip/dv/tests/macro` 258 passed, 1 skipped, 6 expected failures. At the ruled pool 16 / depth 8, the same suites from clean: gabbro macro 4 passed; gabbro top 39 passed; `common-ip/dv/tests/macro` 258 passed, 1 skipped, 6 expected failures. `test_gabbro_sched_binding` failed first, correctly: the shared bench built the store with the queue depth following the pool; the bench now takes the queue depth per controller (`FIFO_BANK_FIFO_DEPTH`, 8 on gabbro) and the test passes.
+
+**Realistic and unrealistic cells.** The Micro Architect ruled on 2026-12-29 that every cell is always run and that the unrealistic cells are reported in a table of their own; the tags and the reasons are in the store chapter and in `cell_realism_tags_2026-12-29.csv`. gabbro at the ruled pool 16 / depth 8, on the 285-cell suite it shares with granite since 2026-12-29 (the fixed-id half-burst cells added), against pool 16 / depth 16 run the same day, 0 mismatches in both: realistic cells (28) write -0.2 %, read -0.1 %, total -0.2 %, worst cell -0.8 %, none down 2 percent or more; unrealistic cells (257) write -0.3 %, read 0.0 %, total -0.2 %, worst -5.4 % (`every/*/col_major_interleaved_bl16`), 7 down 2 percent or more and 1 up.
+
 ## Status
 
 | Item | State |
 |---|---|
-| Board, 100 MHz | Before the pool age: 193 characterization cells, 0 mismatched (`sku100b21`, 2026-12-21). With the pool age: 189 cells, 0 mismatched (`sku100mc058`, 2026-12-26, MC-058). On the single axi4-plane: 189 cells, 0 mismatched (`sku100axi1`, 2026-12-27). With the close-page sibling hold on: 189 cells, 0 mismatched, mean total 3,501.4 MB/s against 2,611.0 (`sku100align`, 2026-12-28, Table 18.12) |
+| Board, 100 MHz | Before the pool age: 193 characterization cells, 0 mismatched (`sku100b21`, 2026-12-21). With the pool age: 189 cells, 0 mismatched (`sku100mc058`, 2026-12-26, MC-058). On the single axi4-plane: 189 cells, 0 mismatched (`sku100axi1`, 2026-12-27). With the close-page sibling hold on: 189 cells, 0 mismatched, mean total 3,501.4 MB/s against 2,611.0 (`sku100align`, 2026-12-28, Table 18.12). At the ruled store size, pool 16 with 8-deep bank queues: 189 cells, 0 mismatched (2026-12-29, memory-controllers MC-065, Table 18.15) |
 | Board, 80 MHz | First silicon 2026-12-03, data clean (Table 18.7). No characterization run at 80 MHz is in the repository, and no 80 MHz build carries the pool age |
-| Timing | Every recorded 100 MHz build met. Before the pool age the latest is +0.577 ns (2026-12-21); with the pool age +0.676 ns setup, +0.031 ns hold (2026-12-26, Table 18.4); the single axi4-plane build +0.690 / +0.032 ns (2026-12-27, Table 18.11); the scheduler settings build +0.615 / +0.015 ns (2026-12-28, Table 18.12) |
-| Area | Before the pool age: Table 18.2 and Table 18.3. With the pool age: controller 15,721 LUT / 11,827 FF, store 6,433 / 4,042 (Table 18.3); no per-block report. Latest build, 2026-12-28: controller 15,479 LUT / 11,867 FF, store 6,270 / 4,114, scheduler plane 3,323 / 1,403 (Table 18.12) |
+| Timing | Every recorded 100 MHz build met. Before the pool age the latest is +0.577 ns (2026-12-21); with the pool age +0.676 ns setup, +0.031 ns hold (2026-12-26, Table 18.4); the single axi4-plane build +0.690 / +0.032 ns (2026-12-27, Table 18.11); the scheduler settings build +0.615 / +0.015 ns (2026-12-28, Table 18.12); the pool 16 / depth 8 build +0.771 ns setup (2026-12-29, Table 18.15) |
+| Area | Before the pool age: Table 18.2 and Table 18.3. With the pool age: controller 15,721 LUT / 11,827 FF, store 6,433 / 4,042 (Table 18.3); no per-block report. Latest build, 2026-12-28: controller 15,479 LUT / 11,867 FF, store 6,270 / 4,114, scheduler plane 3,323 / 1,403 (Table 18.12). At pool 16 / depth 8 only the whole board design is recorded: 52,644 LUT / 49,692 FF (2026-12-29, Table 18.15) |
 | Simulation performance | No gabbro simulation performance result for the pool age is in the repository |
 | Component tests | Last recorded full run: 48 passed, 0 reruns, at FULL from clean, 2026-12-21 (memory-controllers BUG-010, `memory-controllers/bug/open/BUG-010.md:159-160`). With the pool age, from clean builds on 2026-12-26: gabbro top 39 passed, the `perf` cell's pool-age checks (Chapter 16) included (`memory-controllers/task/active/MC-058.md:633-634`). On the scheduler settings RTL of 2026-12-28, from clean: gabbro top 39 passed. On the MC-063 tree of 2026-12-28, at func level from clean: gabbro macro 4 passed, gabbro top 39 passed |
 | Board gate (`make sim`) | Last recorded: 21 passed, 2026-12-04 (gabbro TASK-001 `:353-354`); 8 passed for the characterization simulation on 2026-12-21 (BUG-010 `:101`). With the pool age, 2026-12-26: the harness suite 8 passed and the gate 24 passed (MC-058 `:634`, `:647`) |

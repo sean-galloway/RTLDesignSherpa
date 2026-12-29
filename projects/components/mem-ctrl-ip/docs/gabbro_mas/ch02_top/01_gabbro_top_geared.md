@@ -125,13 +125,13 @@ column is what `gabbro_char_macro` passes to `u_ctrl`
 | `DRAM_BEAT_WIDTH` | `GABBRO_DRAM_BEAT_WIDTH` (64) | 64 | core; `DW`; the tRTW floor geometry (`:62`, `:111`, `:245-248`) |
 | `DRAM_DEVICE_WIDTH` | `GABBRO_DRAM_DEVICE_WIDTH` (32) | 32 | core; the tRTW floor geometry (`:63`) |
 | `DRAM_BL` | `GABBRO_DRAM_BL` (8) | 8 | core; the tRTW floor geometry (`:64`, `:247`) |
-| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | default | core (`:65`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16; memory-controllers MC-065: the first ruling of 2026-12-29 set 8, the second kept gabbro's pool at 16) | default | core (`:65`) |
 | `RD_RET_DEPTH` | 32 | default | core (`:66`) |
 | `CMD_DELAY` | 0 | default | core (`:67`) |
 | `AGE_WIDTH` | 16 | default | core (`:68`) |
 | `STORE_BACKEND` | 1 | default | core (`:69`) |
 | `DUAL_ISSUE` | `CFG_DUAL_ISSUE` (1) | 1 | core (`:70-73`) |
-| `BANK_FIFO_DEPTH` | 0 | default | core (`:74`) |
+| `BANK_FIFO_DEPTH` | 8 (0 until 2026-12-29, memory-controllers MC-065: each bank queue is 8 deep under the pool of 16) | default | core (`:74`) |
 | `HEAD2_EN` | 1 | default | core (`:75`) |
 | `DFI_CDC_EN` | 1 | 0 | core (`:76`) |
 | `HAS_SNARF` | 0 | default | core (`:78`); must be 0, the core stops elaboration at 1 (`gabbro_core.sv:581-583`) |
@@ -181,7 +181,7 @@ now the scheduler settings `CFG_SCHED_CORE`, `CFG_LANE_AGED` and
 `CFG_PRE_COURTESY_AGED`, bound straight to the scheduler plane, and no
 build can override a setting without editing the settings file.
 
-The scheduler settings named `CFG_*` are in gabbro's one settings file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`, included at the head of the parameter lists of `gabbro_core` and `gabbro_top_geared` (`:47-48` here). It holds 57 values under the same names as every other controller's file: one for each of the 51 policy parameters of `mc_scheduler_plane`, which `gabbro_core` binds as `.X(CFG_X)`, and six more values, of which `gabbro_core` ties four to the plane's run-time inputs (`CFG_DIR_WR_HI`, `CFG_DIR_WR_LO`, `CFG_DIR_IDLE`, `CFG_DIR_STARVE`); `CFG_FAIR_CAP` and `CFG_REC_FAIR_AGE` connect to nothing in gabbro. One differs from granite's, `CFG_RESTART_QUIESCE` (1, granite 0), and `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28. Chapter 17 lists the file; the comparison across controllers is in the common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what) (Tables 8.2a to 8.2e). The top uses six of the values, as the defaults of `NUM_ENTRIES`, `DUAL_ISSUE`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW` and `BANK_EVT_REG` (`:65`, `:73`, `:82`, `:85-87`), each passed to the core parameter of the same name; the rest are read in the core.
+The scheduler settings named `CFG_*` are in gabbro's one settings file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`, included at the head of the parameter lists of `gabbro_core` and `gabbro_top_geared` (`:47-48` here). It holds 57 values under the same names as every other controller's file: one for each of the 51 policy parameters of `mc_scheduler_plane`, which `gabbro_core` binds as `.X(CFG_X)`, and six more values, of which `gabbro_core` ties four to the plane's run-time inputs (`CFG_DIR_WR_HI`, `CFG_DIR_WR_LO`, `CFG_DIR_IDLE`, `CFG_DIR_STARVE`); `CFG_FAIR_CAP` and `CFG_REC_FAIR_AGE` connect to nothing in gabbro. Two differ from granite's, `CFG_RESTART_QUIESCE` (1, granite 0) and, since 2026-12-29, `CFG_NUM_ENTRIES` (16, granite 8; memory-controllers MC-065), and `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28. Chapter 17 lists the file; the comparison across controllers is in the common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what) (Tables 8.2a to 8.2e). The top uses six of the values, as the defaults of `NUM_ENTRIES`, `DUAL_ISSUE`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW` and `BANK_EVT_REG` (`:65`, `:73`, `:82`, `:85-87`), each passed to the core parameter of the same name; the rest are read in the core.
 
 The derived widths are at `:111-128`. With the top defaults (which are the
 Genesys2 geometry) they evaluate as follows.
@@ -598,7 +598,7 @@ parameter it receives.
 | `DRAM_BEAT_WIDTH`, `DRAM_DEVICE_WIDTH`, `DRAM_BL` | same name | 64, 32, 8 |
 | `NUM_ENTRIES` | same name | 16 |
 | `RD_RET_DEPTH`, `CMD_DELAY`, `AGE_WIDTH` | same name | 32, 0, 16 |
-| `STORE_BACKEND`, `DUAL_ISSUE`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | same name | 1, 1, 0, 1 |
+| `STORE_BACKEND`, `DUAL_ISSUE`, `BANK_FIFO_DEPTH`, `HEAD2_EN` | same name | 1, 1, 8, 1 |
 | `DFI_CDC_EN` | same name | 0 |
 | `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | same name | 0, 0, 2, 0 |
 | `HAS_PAGE_POLICY`, `BANK_CAP_MIXED`, `HAS_AGE`, `PP_TIMEOUT_CLOSE` | same name | 1, 6, 1, 1 |

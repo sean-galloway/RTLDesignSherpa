@@ -94,7 +94,7 @@ module gabbro_core
     // bank and direction; N > 0 = N tag-bound queues per direction (as granite).
     parameter int STORE_QUEUES   = 0,
     // FIFO store queue depth per (direction, bank); 0 = NUM_ENTRIES
-    parameter int BANK_FIFO_DEPTH = 0,
+    parameter int BANK_FIFO_DEPTH = 8,
     parameter bit HEAD2_EN        = 1'b1,// FIFO store: 0 = one head record per bank
     // 0 = aclk and dfi_clk are one clock (the Genesys2 board): no DFI crossing, synchronous FIFOs
     parameter bit DFI_CDC_EN     = 1'b1,

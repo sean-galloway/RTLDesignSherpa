@@ -181,10 +181,10 @@ default; "Board" is the value the Genesys2 build elaborates.
 
 | Parameter | Default | Board | Controls |
 |---|---|---|---|
-| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | 16 | Slots per direction in the store; also the axi4-plane's `NUM_ENTRIES`, which sizes the write padder's window queue (`:74`, `:596`, `:711`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` (16) | 16 | Slots per direction in the store (the pool). 16: the first ruling of 2026-12-29 set 8, the second kept gabbro at 16 (memory-controllers MC-065); also the axi4-plane's `NUM_ENTRIES`, which sizes the write padder's window queue (`:74`, `:596`, `:711`) |
 | `STORE_BACKEND` | 1 | 1 | Store selection, see "Build-time options" (`:89-92`) |
 | `STORE_QUEUES` | 0 | 0 | The store's `NUM_QUEUES`: 0 = one queue per bank and direction; N > 0 = N tag-bound queues per direction. The top has no such parameter, so every build through it takes 0 (`:93-95`, `:713`) |
-| `BANK_FIFO_DEPTH` | 0 | 0 | FIFO store queue depth per (direction, bank); 0 = `NUM_ENTRIES` (`:96-97`) |
+| `BANK_FIFO_DEPTH` | 8 | 8 | FIFO store queue depth per (direction, bank); 0 = `NUM_ENTRIES`. 8 since 2026-12-29 (memory-controllers MC-065), 0 before, when a queue was as deep as the pool (`:96-97`) |
 | `HEAD2_EN` | 1 | 1 | FIFO store: expose a second record per bank (`:98`) |
 | `BANK_CAP_MIXED` | 6 | 6 | FIFO store: per-bank cap while the other direction holds entries (`:108`, `:715`) |
 | `HAS_AGE` | 1 | 1 | FIFO store pool age: oldest first across the bank queues, the pick's tie-break (CSR `SCHED_POLICY.age_thresh`, reset 4); 0 compiles the ages out (`:109-112`, `:716`). Ported from granite on 2026-12-26 (memory-controllers MC-058) |
@@ -201,7 +201,7 @@ no build can override them without editing the settings file.
 
 ### Scheduler
 
-The scheduler settings named `CFG_*` are in gabbro's one settings file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`, included at the head of the parameter lists of `gabbro_core` and `gabbro_top_geared` (`:59-60`). It holds 57 values under the same names as every other controller's file: one for each of the 51 policy parameters of `mc_scheduler_plane` and six values tied to its run-time inputs. One differs from granite's, `CFG_RESTART_QUIESCE` (1, granite 0: a DDR3 restart drops RESET#, so the banks must be closed first), and `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28.
+The scheduler settings named `CFG_*` are in gabbro's one settings file, `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_sched_cfg.svh`, included at the head of the parameter lists of `gabbro_core` and `gabbro_top_geared` (`:59-60`). It holds 57 values under the same names as every other controller's file: one for each of the 51 policy parameters of `mc_scheduler_plane` and six values tied to its run-time inputs. Two differ from granite's: `CFG_RESTART_QUIESCE` (1, granite 0: a DDR3 restart drops RESET#, so the banks must be closed first) and, since 2026-12-29, `CFG_NUM_ENTRIES` (16, granite 8: the Micro Architect's ruling "Pool 16, queues 8 deep", memory-controllers MC-065); and `CFG_BANK_AP_SIBLING_HOLD` went from 0 to 1 on 2026-12-28.
 
 Since memory-controllers MC-063 the `u_sched_plane` instance binds every policy parameter `X` of the plane as `.X(CFG_X)` (`:993-1054`). The seven scheduler parameters of Table 5.5 that are also settings (`NUM_ENTRIES`, which is in Table 5.4, `DUAL_ISSUE`, `FAST_REARM_SPAN`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW` and `BANK_EVT_REG`) are the test form of the same binding: the core parameter carries the plane's own name, defaults to `CFG_X` and is bound `.X(X)`, so a test or the top can override it. No other name stands between a setting and the plane: `SCHED_CORE` is no longer a core parameter (the pick core is `CFG_SCHED_CORE` = 1, BANK_PICK, bound at `:997`; the comment at `:78-79`). Chapter 9 gives every binding; Chapter 17 lists the file; the comparison across controllers is in the common MAS, [Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what) (Tables 8.2a to 8.2e).
 
@@ -777,10 +777,10 @@ source calls it quasi-static (`:1425`). On the board the delay line is 3 x
   column (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv:2410`).
 - **`GABBRO_ENTRY_STORE_DEPTH` is not used.** The package declares it (8)
   and no RTL, testbench or board file references it
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:60`).
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:62`).
 - **`GABBRO_WR_DATA_BUF_WORDS` has no effect on the product build.** The
   package comment asks for it to be re-derived at board bring-up
-  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:62-65`),
+  (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:64-67`),
   but the FIFO store declares `WR_DATA_BUF_WORDS` for port compatibility
   only (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`).
 - **`u_axi_plane` receives `BYTE_OFFSET_WIDTH` = 2**, derived from the

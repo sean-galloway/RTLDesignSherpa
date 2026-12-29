@@ -86,7 +86,7 @@ No other controller reads it: the gabbro package carries its own literals,
 
 | Constant | Value | Meaning | Read by |
 |---|---|---|---|
-| `GRANITE_SEAM_N` | 16 | Store slots per direction (8 until 2026-11-16, memory-controllers MC-015 / MC-017) (`pkg:27-33`). It was the default of `NUM_ENTRIES` until 2026-12-28 | nothing: `NUM_ENTRIES` now defaults to `CFG_NUM_ENTRIES`, also 16 (`core:43`, `geared:47`) |
+| `GRANITE_SEAM_N` | 8 | Store slots per direction (8 until 2026-11-16; 16 from then, memory-controllers MC-015 / MC-017; 8 again since 2026-12-29 (memory-controllers MC-065)) (`pkg:27-33`; the comment above the constant still describes the move to 16). It was the default of `NUM_ENTRIES` until 2026-12-28 | nothing: `NUM_ENTRIES` now defaults to `CFG_NUM_ENTRIES`, also 8 (`core:43`, `geared:47`) |
 | `GRANITE_ENTRY_STORE_DEPTH` | 8 | Recorded depth of the entry store, which is archived (`pkg:34`) | nothing |
 | `GRANITE_WR_DATA_BUF_WORDS` | 16 | Write-data staging words (`pkg:36-41`) | `core:634`; a port-compatibility parameter the stores do not use (`common-ip/rtl/fub/mc_bank_fifo_store.sv:163`) |
 | `GRANITE_DIR_BATCH_MAX` | 255 | Column fires in one direction before the pick hands the bus over while the other waits; the field maximum (`pkg:43-60`) | `geared:80`, then the core port `sched_wr_batch_max_i` |
@@ -153,7 +153,7 @@ build the knob latch (`CFG_RUNTIME_POLICY_KNOBS` 0).
 
 | Setting | Line | Value | Meaning | Read by |
 |---|---|---|---|---|
-| `CFG_NUM_ENTRIES` | `sched_cfg:16` | 16 | Records (research) or seam entries (perf-efficient) per direction. | `core:43`, `geared:47` |
+| `CFG_NUM_ENTRIES` | `sched_cfg:16` | 8 | Records (research) or seam entries (perf-efficient) per direction. 8 since 2026-12-29 (memory-controllers MC-065), 16 before. | `core:43`, `geared:47` |
 | `CFG_SCHED_CORE` | `sched_cfg:17` | 1 | Pick core, `mc_common_pkg` `MC_SCHED_*`: 1 = `BANK_PICK` (`mc_cmd_arb_bank`), 0 = the per-entry core. | `core:615`, `core:616`, `core:786` |
 | `CFG_HEAD_EXACT` | `sched_cfg:18` | 0 | The store's head records are exact (`mc_cmd_arb_bank` `EXACT_REC`). | `core:787` |
 | `CFG_CAM_LOOKUP` | `sched_cfg:19` | 0 | CAM lookups the pick core consumes, `mc_common_pkg` `MC_LU_*` bit mask (1 = `MC_LU_ROW_HIT`). | `core:788` |
@@ -228,7 +228,7 @@ plane selection itself is the filelist `granite.f`
 choices, as of its 2026-12-20 status line (`cfg:10-18`):
 
 - **Store.** The per-bank FIFO store (`STORE_BACKEND` 1), 16 slots per
-  direction, pool-deep bank queues, `BANK_CAP_MIXED` 6, `HAS_AGE` 0, head2 on,
+  direction (the file's value; the build runs 8 since 2026-12-29 (memory-controllers MC-065), and the file has not been updated), pool-deep bank queues, `BANK_CAP_MIXED` 6, `HAS_AGE` 0, head2 on,
   head bypass and AR direct on, registered pop off, no combining on the FPGA
   SKU. Only each bank's head and head2 records issue; the Micro Architect's
   "option A" rules out a record store or CAM for granite (`cfg:25`). The
@@ -333,13 +333,13 @@ parameter not listed takes the `granite_top_geared` default (Table 4.1).
 | `ROW_WIDTH` | 13 | `char_top:29` |
 | `COL_WIDTH`, `NUM_BANKS`, `NUM_RANKS` | 10, 8, 1 | `macro:44-47` |
 | `AXI_ID_WIDTH`, `AXI_ADDR_WIDTH` | 8, 32 | `harness:26-28`, `macro:711-712` |
-| `NUM_ENTRIES` | 16 | `harness:84`, as `WR_CAM_DEPTH` (`harness:700`, `macro:721`) |
+| `NUM_ENTRIES` | 8 (16 until 2026-12-29 (memory-controllers MC-065)) | `harness:84`, as `WR_CAM_DEPTH` (`harness:700`, `macro:721`) |
 | `RD_RET_DEPTH` | 64 | `char_top:615-619` |
 | `CSR_ADDR_W` | 12 | `macro:38`, `macro:723` |
 | `HAS_LPDDR2` | 0 | `char_top:536` |
 | `DFI_CDC_EN` | 0 | `harness:61`, `macro:52` |
 | `MON_ACLK_MHZ` | `FPGA_CLK_HZ / 1e6`: 75, 100 at `GRANITE_SYS_100`, or 66 at `GRANITE_SYS_66` | `harness:721`, `char_top:632-638` |
-| `STORE_BACKEND`, `DUAL_ISSUE`, `DIR_BATCH_MAX`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `FIXED_TIMINGS` | 1, 1, 255, 0 (0 = as deep as the pool, 16), 1, 0 | `harness:85-91` |
+| `STORE_BACKEND`, `DUAL_ISSUE`, `DIR_BATCH_MAX`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `FIXED_TIMINGS` | 1, 1, 255, 0 (0 = as deep as the pool, 8), 1, 0 | `harness:85-91` |
 | `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | 0, 0, 2, 0 | `harness:63-66` |
 | `HAS_PAGE_POLICY`, `BANK_CAP_MIXED`, `HAS_AGE`, `GRANITE_PERF_CNT`, `STORE_MERGE_EN`, `NARROW_EN`, `PP_TIMEOUT_CLOSE`, `HAS_MON`, `BANK_TW` | 1, 6, 1, 0, 0, 0, 1, 0, 5 | `harness:68-76`. `GRANITE_PERF_CNT` has no define in `char_top` and no knob in the tcl, so the board build has no performance counters (`harness:71`, `macro:62`, `macro:734`) |
 | `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | 4, 16, 4 | `harness:77-79` |

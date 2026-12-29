@@ -71,7 +71,7 @@ module gabbro_top_geared
     // TASK-001); 1 = the FPGA SKU, as granite. Runtime: SCHED_POLICY.dual_issue
     // with DFI_PHASE.row_phase off rd_phase / wr_phase.
     parameter bit DUAL_ISSUE      = CFG_DUAL_ISSUE,
-    parameter int BANK_FIFO_DEPTH = 0,    // 0 = NUM_ENTRIES (pool-only admission)
+    parameter int BANK_FIFO_DEPTH = 8,    // 0 = NUM_ENTRIES (pool-only admission)
     parameter bit HEAD2_EN        = 1'b1, // 0 = one head record per bank (FIFO store)
     parameter bit DFI_CDC_EN      = 1'b1, // 0 = aclk and dfi_clk are one clock (the board)
     // AXI-plane / scheduler / DFI knobs, gabbro_core's (= granite's) defaults

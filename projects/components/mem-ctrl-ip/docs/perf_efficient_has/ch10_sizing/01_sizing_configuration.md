@@ -45,9 +45,9 @@ date not recorded).
 
 | Knob | What it sizes | Range the RTL supports | granite, Nexys A7 | gabbro, Genesys2 |
 |---|---|---|---|---|
-| `NUM_ENTRIES` | Slots per direction (the pool, and the write-data buffer) | above the queue's read-ahead of 2 (AF:330) and at most 256, the width of the slot field in a head record (PK:140) | 16 (GC:43) | 16 (BC:74, `gabbro_pkg.sv:59`) |
+| `NUM_ENTRIES` | Slots per direction (the pool, and the write-data buffer) | above the queue's read-ahead of 2 (AF:330) and at most 256, the width of the slot field in a head record (PK:140) | 8 (GC:43; 16 until 2026-12-29 (memory-controllers MC-065)) | 16 (BC:74, `gabbro_sched_cfg.svh:16`, `gabbro_pkg.sv:61`; the second ruling of 2026-12-29 kept it) |
 | `NUM_BANKS` | Bank queues per direction | set by the DRAM | 8 | 8 |
-| `BANK_FIFO_DEPTH` | Depth of one bank queue | 0 (= pool depth) or a smaller depth (ST:128) | 0, so 16 (GC:77) | 0, so 16 (BC:97) |
+| `BANK_FIFO_DEPTH` | Depth of one bank queue | 0 (= pool depth) or a smaller depth (ST:128) | 0, so 8 (GC:77) | 8 (BC:97; 0 until 2026-12-29) |
 | `BANK_CAP_MIXED` | Bank queue cap while both directions hold entries | 0 (off) up to the pool depth (ST:134) | 6 (GC:92) | 6 (BC:108) |
 | `HEAD2_EN` | Second issue candidate per queue | 0 or 1 (ST:151) | 1 (GC:78) | 1 (BC:98) |
 | `HAS_AGE` | The pool age column | 0 or 1 (ST:139) | 1 (GC:93) | 1 (BC:112) |
@@ -77,9 +77,51 @@ The values per controller are in the shared scheduler chapter,
 Three notes on the table.
 
 The lower bound on `NUM_ENTRIES` is the one elaboration check the queue
-carries; the upper bound is the 8-bit slot field. The class has only been
-built and measured at 16. The evidence that bank queues deeper than 8 are
-used is in Chapter 5.
+carries; the upper bound is the 8-bit slot field. The class has been built
+and measured at pools of 8 and 16 on both members, and on gabbro's board
+also at a pool of 12 and at a pool of 16 with 8-deep queues. The evidence that bank
+queues deeper than 8 are used when they exist is in Chapter 5.
+
+The values were set by two rulings of the Micro Architect on 2026-12-29
+(memory-controllers MC-065); both members ran a pool of 16 with 16-deep
+queues before. The first: "let's keep the fifo system at 8 entries for
+granite/gabbro and others that use this store." The scheduler settings
+files of granite and diorite carry 8, and with `BANK_FIFO_DEPTH` 0 a
+granite bank queue is 8 deep as well; the research class, which builds the
+CAM store, stays at 16. The second, for gabbro alone, after its board
+trials: "Pool 16, queues 8 deep". gabbro's settings file carries 16 with a
+`DRIFT` comment against granite's 8, and its core and top set
+`BANK_FIFO_DEPTH` 8.
+
+Measured at pool 8 with 8-deep queues against pool 16 with 16-deep queues;
+every bandwidth change in this chapter is the mean of the per-cell percent
+change. granite, ASAP7, controller only: 32,859.2 to 29,700.6 um2, the
+store 7,522.8 to 4,620.6 um2. granite on the Nexys A7, 285 cells per clock,
+0 mismatches: total 619.2 to 593.6 MB/s at 75 MHz and 830.1 to 795.3 MB/s at
+100 MHz, a change of -3.0 percent at each clock (write -5.0, read -1.0),
+mean read latency 67.2 to 58.6 and 67.2 to 58.1 cycles. gabbro on the
+Genesys2 at 100 MHz, 189 cells, 0 mismatches: total 3,501.1 to 3,217.4
+MB/s, a change of -6.1 percent (write -9.5, read -2.8), mean read latency
+71.7 to 66.3 cycles. The loss is on the write side and is largest where the
+traffic is spread across many banks at once, and gabbro's write loss is
+about twice granite's.
+
+The gabbro trials then separated the pool from the queue depth. Against
+pool 16 / depth 16, on the same 189 cells with no mismatch: pool 12 / depth
+12 changes the total by -0.2 percent (write -0.3, read 0.0; worst cell
+-6.9 percent), and pool 16 / depth 8 by -0.2 percent (write -0.4, read 0.0;
+worst cell -5.4 percent). The whole board design is 54,098 LUT / 50,645 FF
+at 16 / 16 with a worst setup slack of +0.533 ns, 51,352 / 48,954 and
++0.646 ns at 8 / 8, 53,215 / 49,905 and +0.712 ns at 12 / 12, and 52,644 /
+49,692 and +0.771 ns at 16 / 8. On the one cell whose counters were read,
+the loss at a pool of 8 is the pool and not the queue depth: with 8 slots
+over 8 banks each bank queue holds one record, the head has no follower and
+the page policy closes the row on every command, while the queues never
+exceed 3 at a pool of 12 or 16. No ASAP7 or controller-only figure exists
+yet for pool 16 / depth 8. The full tables, the counters and the timing
+comparison with granite are in the store chapter shared by the granite and
+gabbro MAS (`docs/shared_mas/ch_store_bank_fifo/01_store.md`, section
+"Pool size and queue depth (MC-065, 2026-12-29)").
 
 For the other knobs no upper bound is enforced in the RTL. Area and the
 pick's timing set the practical limit, and neither has been measured above

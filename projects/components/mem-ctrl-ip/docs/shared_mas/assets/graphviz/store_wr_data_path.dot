@@ -1,7 +1,7 @@
 // Per-bank FIFO store core (mc_bank_fifo_store, u_store inside
 // mc_store_bank_fifo): the write path from the burst push's admission
 // to the write-data stream and the B release. ONE figure for granite and
-// gabbro: NUM_ENTRIES 16, MERGE_EN 0, BANK_CAP_MIXED 6 on both (the Micro
+// gabbro: NUM_ENTRIES 8 on granite and 16 on gabbro (MC-065), MERGE_EN 0, BANK_CAP_MIXED 6 on both (the Micro
 // Architect, 2026-12-27, shared plane = shared figure). The words per slot
 // (AXI_BEATS_PER_BURST) and the data width follow the build and are in the
 // chapter's per-controller table. This .dot is the source.
@@ -13,7 +13,7 @@
 digraph store_wr_data_path {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.6, ranksep=0.75, newrank=true, fontname="Helvetica",
-           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, write path (16 slots, combining tied off): admission, write beats, commit and drain, B release, on aclk</B>>,
+           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, write path (8 slots on granite, 16 on gabbro; combining tied off): admission, write beats, commit and drain, B release, on aclk</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -27,15 +27,15 @@ digraph store_wr_data_path {
 
     awh  [label="AW hold r_awh_* (one entry)\nadmits when: a write slot is free, the bank queue has room,\nthe mixed cap allows, the B release queue is not full\naw_push_ready = empty or leaving this cycle", peripheries=2, fillcolor="#D6E4F0", group=A];
 
-    fo   [label="Fill-order FIFO r_fo\n16 slot numbers, in AW order\nhead = the slot the next W beat fills\nwd_ready = not empty", shape=cylinder, fillcolor="#E8DFF5", group=D];
-    slot [label="Write slot table, 16 slots\ntags, no reset: bank, row, col, id, last, B position\nreset flops: valid, fdone (last beat landed), beat count\nfreed at the slot's last fetch", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    fo   [label="Fill-order FIFO r_fo\none entry per slot (8 or 16), in AW order\nhead = the slot the next W beat fills\nwd_ready = not empty", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    slot [label="Write slot table, 8 slots (granite), 16 (gabbro)\ntags, no reset: bank, row, col, id, last, B position\nreset flops: valid, fdone (last beat landed), beat count\nfreed at the slot's last fetch", shape=cylinder, fillcolor="#E8DFF5", group=A];
     wq   [label="Bank write queues (8)\ngaxi_age_fifo_sync\npush at admission; the commit pops the\nqueue whose head is the committed slot\n(the pool-age figure)", shape=cylinder, fillcolor="#E8DFF5", group=Q];
     { rank=same; fo; slot; wq; }
     fo -> slot [style=invis]; slot -> wq [style=invis];
 
     mem  [label="Write-beat RAM r_mem, strobes r_strb\none word per (slot, beat), block RAM\nwrite at {fill slot, beat count}", shape=cylinder, fillcolor="#E8DFF5", group=D];
-    dq   [label="Drain queue: gaxi_fifo_sync - u_wr_drain_q\n16 slot numbers, in commit order\ncommit ready = FIFO ready AND\nregistered room flag r_dq_room", shape=cylinder, fillcolor="#E8DFF5", group=C];
-    bq   [label="B release queue r_bq_*, 64 entries\nid (from the AW hold) and a done bit\none entry per AW, taken at the\nadmission of its last DRAM burst\npops from the head only: B in AW order", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    dq   [label="Drain queue: gaxi_fifo_sync - u_wr_drain_q\none entry per slot (8 or 16), in commit order\ncommit ready = FIFO ready AND\nregistered room flag r_dq_room", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    bq   [label="B release queue r_bq_*, 4 entries per slot\n(32 on granite, 64 on gabbro)\nid (from the AW hold) and a done bit\none entry per AW, taken at the\nadmission of its last DRAM burst\npops from the head only: B in AW order", shape=cylinder, fillcolor="#E8DFF5", group=B];
     { rank=same; mem; bq; dq; }
     mem -> bq [style=invis]; bq -> dq [style=invis];
 

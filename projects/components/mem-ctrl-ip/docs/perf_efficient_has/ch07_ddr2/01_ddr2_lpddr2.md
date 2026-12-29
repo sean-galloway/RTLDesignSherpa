@@ -167,7 +167,9 @@ Board, Nexys A7, the full characterization suite. "Before" is the build of
 
 : Table 9.3: granite on the board before and after the pool age
 
-Each figure is a mean over cells: throughput over the 285 cells, latency
+Both passes ran the store at 16 slots per direction; at 8 slots, the value
+since 2026-12-29 (memory-controllers MC-065), the totals are 593.6 MB/s at
+75 MHz and 795.3 MB/s at 100 MHz (Chapter 12). Each figure is a mean over cells: throughput over the 285 cells, latency
 over the 282 cells that read in both passes. "Maximum" is the mean of each
 cell's maximum read latency.
 

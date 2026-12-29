@@ -1,6 +1,6 @@
 // Per-bank FIFO store core (mc_bank_fifo_store, u_store inside
 // mc_store_bank_fifo): the read path from the burst push's admission
-// to the issue. ONE figure for granite and gabbro: NUM_ENTRIES 16, AR_DIRECT 1,
+// to the issue. ONE figure for granite and gabbro: NUM_ENTRIES 8 on granite and 16 on gabbro (MC-065), AR_DIRECT 1,
 // HEAD_BYPASS 1, MERGE_EN 0, BANK_CAP_MIXED 6 on both (the Micro Architect,
 // 2026-12-27, shared plane = shared figure). The ticket width follows
 // RD_RET_DEPTH and is in the chapter's per-controller table. This .dot is
@@ -12,7 +12,7 @@
 digraph store_rd_path {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.9, ranksep=0.7, newrank=true, fontname="Helvetica",
-           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, read path (16 slots, AR_DIRECT 1, combining tied off): admission, the slot, the issue, on aclk</B>>,
+           label=<<B>Per-bank FIFO store core mc_bank_fifo_store, read path (8 slots on granite, 16 on gabbro; AR_DIRECT 1, combining tied off): admission, the slot, the issue, on aclk</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
@@ -28,7 +28,7 @@ digraph store_rd_path {
     ar -> hsp [style=invis]; hsp -> sel [style=invis];
     sel  [label="Placement (no flop)\nthe hold when it is full, else the push itself (AR_DIRECT 1)\nplaces when: a read slot is free, the bank queue has room,\nthe mixed cap allows", group=A];
 
-    rslot [label="Read slot table, 16 slots\nno reset: bank, row, col, ticket, id\nreset flop: valid; freed at the issue", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    rslot [label="Read slot table, 8 slots (granite), 16 (gabbro)\nno reset: bank, row, col, ticket, id\nreset flop: valid; freed at the issue", shape=cylinder, fillcolor="#E8DFF5", group=A];
     rq    [label="Bank read queues (8)\ngaxi_age_fifo_sync\npush at placement; the issue pops the queue\nwhose head is the issued slot\n(the pool-age figure)", shape=cylinder, fillcolor="#E8DFF5", group=H];
     { rank=same; rq; rslot; }
 

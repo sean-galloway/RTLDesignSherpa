@@ -46,7 +46,7 @@ digraph gabbro_top {
     init [label="DDR3 init + MR shadow\nmc_xddr3_init_sequencer - u_init\nmc_xddr3_mode_register - u_mode_reg\n(owns RESET# and CKE)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6"];
     refr [label="Elastic refresh\nmc_xddr3_refresh_ctrl - u_refresh\ninterval, backlog,\npostpone / pull-in", peripheries=2, fillcolor="#D6E4F0", group=grefr];
     train [label="DDR3 training plane\nmc_xddr3_training_plane - u_train_plane\nZQCS interval, write leveling\n(leveling pins through the DFI plane)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=gtrain];
-    store [label="Storage-plane: per-bank FIFO store\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst;\n8 banks x (write, read) queues,\n16 slots per direction, pool age,\nwrite-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=gmain];
+    store [label="Storage-plane: per-bank FIFO store\nmc_store_bank_fifo - u_fifo_store\nrecord expanders: one queue entry per DRAM burst;\n8 banks x (write, read) queues, each 8 deep,\n16 slots per direction, pool age,\nwrite-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=gmain];
     // invisible centre spine: keeps the pick, the DFI plane and the bar centred under the four contenders
     mid [shape=point, style=invis, width=0.01, label="", group=gpick];
     { rank=same; init; refr; mid; train; store; }

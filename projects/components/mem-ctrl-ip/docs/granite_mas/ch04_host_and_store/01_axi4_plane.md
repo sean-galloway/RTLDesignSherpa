@@ -43,7 +43,7 @@ Figure 6.1 reads top to bottom. The host's AXI4 port is the plane's slave port. 
 | `NUM_RANKS`, `NUM_BANKS`, `ROW_WIDTH`, `COL_WIDTH` | the core's parameters; defaults 1, 8, 14, 10 (`granite_core.sv:35-38`) | The DRAM geometry for the address map |
 | `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults | Address bits below one device word |
 | `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`granite_core.sv:39-42`, `:145-149`) | AXI beats in one DRAM burst |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 16 (`granite_core.sv:43`; `granite_sched_cfg.svh`, the scheduler settings file) | The store's pool size per direction; sizes the write padder's window queue |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 8 (`granite_core.sv:43`; `granite_sched_cfg.svh:16`, the scheduler settings file); 16 until 2026-12-29 (memory-controllers MC-065) | The store's pool size per direction; sizes the write padder's window queue |
 | `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`granite_core.sv:44`) | Ring tickets |
 | `RD_RETURN_RING` | 1 | `mc_store_bank_fifo` can issue reads of one id out of AR order across banks, so the read return is the AR-order ring |
 | `RD_RET_BYPASS` | `GRANITE_RD_RET_BYPASS` = 1 | A returning beat that is next in AR order skips the ring's RAM |

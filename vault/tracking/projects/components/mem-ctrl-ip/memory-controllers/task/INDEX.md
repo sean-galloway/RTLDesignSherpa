@@ -1,11 +1,11 @@
 # memory-controllers — task lane
 
-**Next ID: MC-065** — never recycle a number.
+**Next ID: MC-066** — never recycle a number.
 
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 11 | accepted, not started |
-| [active/](active/) | 9 | in progress right now |
+| [active/](active/) | 10 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 4 | parked pending a named condition |
@@ -28,6 +28,8 @@
 
 - **MC-057** -- one MAS per controller in `mem-ctrl-ip/docs` (`MAS_ddr2-perf-efficient-granite_v0.1`
   drafted 2026-12-24; gabbro, pumice, scoria, aplite, rhyolite to follow). [active/MC-057.md](active/MC-057.md).
+- **MC-065** -- the bank FIFO store at 8 entries per direction (granite, gabbro, diorite), ruled
+  2026-12-29. [active/MC-065.md](active/MC-065.md).
 - **MC-063** -- converge the scheduler plane binding, the scheduler register block and the DV
   suite shape across all controllers. Proposal written 2026-12-28. [active/MC-063.md](active/MC-063.md).
 - **MC-062** -- one axi4-plane for every controller, two storage-planes (`mc_store_bank_fifo`,

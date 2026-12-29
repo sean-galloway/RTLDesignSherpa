@@ -3,7 +3,7 @@
 // Controller: gabbro only (granite_core has mc_init_plane, refresh inside the
 // scheduler plane, the LPDDR2 training plane and the DFI 2.1 plane: 31_granite_core).
 // Build drawn: the Genesys2 board SKU. STORE_BACKEND 1 (g_fifo_store),
-// NUM_BANKS 8, NUM_ENTRIES 16, RD_RET_DEPTH 32, DUAL_ISSUE 1, DFI_CDC_EN 0
+// NUM_BANKS 8, NUM_ENTRIES 16, BANK_FIFO_DEPTH 8 (MC-065), RD_RET_DEPTH 32, DUAL_ISSUE 1, DFI_CDC_EN 0
 // (g_odt_reg, synchronous DFI FIFOs 4 / 16 / 4), GABBRO_PERF_CNT 1 and
 // HAS_MON 0 (perf counters, Ocelus, the quiesce counters and the DFI-side
 // stages are in 32_gabbro_core_glue).
@@ -33,7 +33,7 @@ digraph gabbro_core {
     train [label="DDR3 training plane\nmc_xddr3_training_plane - u_train_plane\nZQCS interval, write leveling", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=T];
     init [label="DDR3 init + MR shadow\nmc_xddr3_init_sequencer - u_init\nmc_xddr3_mode_register - u_mode_reg\n(drives dfi_reset_n, dfi_cke directly)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=5.2, group=I];
     refresh [label="Elastic refresh\nmc_xddr3_refresh_ctrl - u_refresh\ntREFI interval, backlog,\npostpone / pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
-    store [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\nrecord expanders (one queue entry per DRAM burst), then\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\npool age, 16 slots per direction, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    store [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\nrecord expanders (one queue entry per DRAM burst), then\nmc_bank_fifo_store - u_store: 8 banks x (write, read) queues,\neach 8 deep, pool age, 16 slots per direction, write-beat buffer", shape=cylinder, fillcolor="#E8DFF5", group=C];
     { rank=same; train; init; refresh; store; }
     train -> init -> refresh -> store [style=invis];
 
