@@ -1,32 +1,40 @@
-// Perf-efficient class HAS, chapter "DDR4 and LPDDR4: diorite". PLANNED:
-// diorite has no RTL at HEAD. Solid = exists in common-ip today; dashed
-// (optional class) = not written. mc_dfi_4p0_plane and the NUM_BG timing in
-// mc_scheduler_plane exist; the BANK_PICK branch ties the bank group to 0
-// (mc_scheduler_plane.sv:1701).
+// Perf-efficient class HAS, chapter "DDR4 and LPDDR4: diorite". From
+// diorite_core.sv (working tree of 2026-12-29): u_axi_plane :553,
+// g_fifo_store.u_fifo_store :678, u_init :804, u_mode_reg :867, u_refresh
+// :906, u_zq :952 (all outside the scheduler plane), u_sched_plane :978,
+// u_train_plane :1255, u_dfi_plane :1346, static ODT :1426-1447.
+// Classes read from the RTL: the init sequencer, the ZQ client and the
+// training plane have named states; mc_xddr4_refresh_ctrl has none
+// (counters and flags), so it is Registered.
 digraph ddr4 {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
-    graph [splines=ortho, nodesep=1.0, ranksep=1.0, newrank=true, fontname="Helvetica",
-           label=<<B>diorite (DDR4 / LPDDR4), planned: what exists in the shared tree today and what is not written</B>>,
+    graph [splines=ortho, nodesep=0.7, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>diorite (DDR4): the shared DDR4 blocks placed around the class core (simulation only, no board)</B>>,
            labelloc=t, labeljust=c, fontsize=12];
 
-    init [label="DDR4 init, mode registers,\ntraining\nnot written for this class", shape=box, style="filled,dashed", fillcolor="#F2F2F2", group=L];
-    core [label="Class core, exists\naxi4-plane, per-bank FIFO storage-plane\n(as granite and gabbro build it)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
-    note [label="No diorite RTL, test or board\nexists at the documented commit.\nDashed blocks are plans.", shape=note, group=R];
-    { rank=same; init; core; note; }
+    init [label="Init sequencer + mode registers\nmc_xddr4_init_sequencer,\nmc_xddr4_mode_register\nRESET_n, CKE, MR3 / MR6 / MR5 / MR4 /\nMR2 / MR1 / MR0, ZQCL", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    core [label="Class core\naxi4-plane (HAS_BG 0, return ring),\nper-bank FIFO storage-plane:\n16 banks, pool 16, queues 8 deep\n(flopped head records)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    ref  [label="Refresh controller\nmc_xddr4_refresh_ctrl\noutside the scheduler plane;\nelastic, fine-granularity tRFC", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    zq   [label="Periodic ZQCS\nmc_xddr4_zq_ctrl", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R2];
+    trn  [label="Training plane\nmc_xddr4_training_plane\nwrite leveling live;\nread leveling, CA training held off", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R3];
+    { rank=same; init; core; ref; zq; trn; }
 
-    sch  [label="Scheduler plane, exists\nbank-group timers exist (NUM_BG);\nthe BANK_PICK pick does not\ncarry a bank group yet", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=7.0, height=1.2, group=C];
-    comp [label="diorite composition core,\npackage, CSR block\nnot written", shape=box, style="filled,dashed", fillcolor="#F2F2F2", group=R];
-    { rank=same; sch; comp; }
+    sch  [label="Scheduler plane\nBANK_PICK, no row lane (CFG_DUAL_ISSUE 0);\nbank-group stand-in (NUM_BG 4)", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=18, height=1.1, group=C];
 
-    dfi  [label="DFI 4.0 plane, exists\nmc_dfi_4p0_plane\nbuilt today only by the\nresearch DDR4 controller", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane\n1:4 gear, burst 8,\nmc_xddr4_dfi_cmd_formatter inside", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    odt  [label="Static ODT and\nwrite-data offset stages\n(in diorite_core, on dfi_clk)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=R1];
+    { rank=same; dfi; odt; }
 
-    bar [label="DFI 4.0 pin bus to a DDR4 PHY: no board rig for this member is in the tree", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.5, fontsize=12];
+    bar [label="DFI 4.0 pin bus to a DDR4 PHY (flopped): no PHY, board rig or constraint file for this member is in the tree", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=14, height=0.5, fontsize=12];
 
     core -> sch [penwidth=1.8, xlabel="head records"];
-    init -> sch [style=dashed, color="#777777", xlabel="INIT, ZQ,\nleveling requests\n(planned)"];
-    sch -> dfi [penwidth=1.8, xlabel="commands\n(connection planned)"];
+    init -> sch [xlabel="INIT commands,\ninit done"];
+    ref -> sch [xlabel="REF request"];
+    zq  -> sch [xlabel="ZQCS request"];
+    trn -> sch [xlabel="leveling\ncommands"];
+    sch -> dfi [penwidth=1.8, xlabel="one command\nper DFI cycle"];
     dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 4.0"];
-    note -> comp [style=invis];
+    odt -> bar [xlabel="ODT,\noffset write data"];
 }

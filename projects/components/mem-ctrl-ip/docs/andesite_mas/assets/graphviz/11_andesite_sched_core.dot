@@ -12,11 +12,11 @@ digraph andesite_sched_core {
     hd   [label="Head records from mc_store_cam\nwr / rd head, head2, lookup lane,\nslot facts, push ids (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
     mnt  [label="Requests from the wrapper\ninit command, refresh, ZQ,\ntraining (maintenance)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
     { rank=same; hd; mnt; }
-    cap  [label="Streak cap and block masks\ng_streak_cap (HAS_STREAK_CAP 1, REC_LOCK 1)\nenable on (port default), cap 32 columns (CFG_FAIR_CAP)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    cap  [label="Streak cap and block masks\ng_streak_cap (HAS_STREAK_CAP 1, REC_LOCK 1)\nenable and cap from ports (fair_en_i, fair_cap_i);\ndefaults: on, 32 columns (CFG_FAIR_CAP)", peripheries=2, fillcolor="#D6E4F0", group=C];
     tmr  [label="Timers and row image\nmc_bank_timers - u_bank_timers\nmc_global_timers - u_global_timers\ntCCD, tRRD = larger of plain and _L\n(bank-group stand-in)", peripheries=2, fillcolor="#D6E4F0", group=L];
     pp   [label="Common page policy\nmc_page_policy - g_page_policy.u_page_policy\n(HAS_PAGE_POLICY 1; PP_OPEN_DRAIN_ARM 1)", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; tmr; cap; pp; }
-    pick [label="Pick core\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick\nHAS_ZQ 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1,\nAP_SIBLING_HOLD 1, ROW_FIRE_STALE 1, HAS_RD_PRIO 1, DIR_ADAPT 1;\nknobs and read priority through g_knob_latch (inputs tied to the settings);\nno row lane (DUAL_ISSUE 0)", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.3, group=C];
+    pick [label="Pick core\nmc_cmd_arb_bank - g_bank_pick.u_bank_pick\nHAS_ZQ 1, AP_DRAIN_ARMED 1, DRAIN_CLOSE_ARMED 1,\nAP_SIBLING_HOLD 1, ROW_FIRE_STALE 1, HAS_RD_PRIO 1, DIR_ADAPT 1;\nknobs and read priority through g_knob_latch (inputs are ports, default = the settings);\nno row lane (DUAL_ISSUE 0)", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.3, group=C];
     rel  [label="Command release\nmc_cmd_release - u_cmd_release\nFIFO of CMD_FIFO_DEPTH 16, delay CMD_DELAY\nfast read release on (FAST_RD_RELEASE 1, FAST_REARM_SPAN 1)\ncmd_bg_o = upper bits of the bank", shape=cylinder, fillcolor="#E8DFF5", group=C];
     bar  [label="cmd_valid_o / cmd_ready_i and the command word; commit, issue and block masks back to the store; row image out", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=11, group=C];
     hd -> cap [dir=both, penwidth=1.8, xlabel="WR, RD records down   \nblock masks up   "];

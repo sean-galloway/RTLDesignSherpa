@@ -56,11 +56,21 @@ STREAM_SOURCES = [
 PUMICE = "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2"
 PUMICE_SOURCES = [f"{PUMICE}/rtl/macro/pumice_csr.rdl"]
 
+# Every mem-ctrl-ip map but pumice's `include`s the shared scheduler register
+# types; a change there must re-check the maps listed with it.
+MC_SCHED_RDL = "projects/components/mem-ctrl-ip/common-ip/regs/mc_sched_csr.rdl"
+
 GRANITE = "projects/components/mem-ctrl-ip/perf-efficient-ip/granite-ddr2-lpddr2"
-GRANITE_SOURCES = [f"{GRANITE}/regs/granite_csr.rdl"]
+GRANITE_SOURCES = [f"{GRANITE}/regs/granite_csr.rdl", MC_SCHED_RDL]
 
 GABBRO = "projects/components/mem-ctrl-ip/perf-efficient-ip/gabbro-ddr3-lpddr3"
-GABBRO_SOURCES = [f"{GABBRO}/regs/gabbro_csr.rdl"]
+GABBRO_SOURCES = [f"{GABBRO}/regs/gabbro_csr.rdl", MC_SCHED_RDL]
+
+ANDESITE = "projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4"
+ANDESITE_SOURCES = [f"{ANDESITE}/regs/andesite_csr.rdl", MC_SCHED_RDL]
+
+DIORITE = "projects/components/mem-ctrl-ip/perf-efficient-ip/diorite-ddr4-lpddr4"
+DIORITE_SOURCES = [f"{DIORITE}/regs/diorite_csr.rdl", MC_SCHED_RDL]
 
 # DELIBERATELY NOT GATED (checked 2026-09-24) -- these .rdl files exist but
 # produce NO tracked artifact, so there is nothing to compare against:
@@ -209,6 +219,32 @@ MANIFEST = [
             (f"{GABBRO}/regs/generated/rtl/gabbro_csr_pkg.sv", "rtl/gabbro_csr_pkg.sv"),
             (f"{GABBRO}/regs/generated/gabbro_csr_regmap.py", "gabbro_csr_regmap.py"),
             (f"{GABBRO}/regs/generated/docs/gabbro_csr.md", "docs/gabbro_csr.md"),
+        ],
+    },
+    {
+        "name": "andesite_csr (regblock + docs + regmap)",
+        "rdl": f"{ANDESITE}/regs/andesite_csr.rdl",
+        "sources": ANDESITE_SOURCES,
+        "flags": ["--no-html"],
+        "regmap_output": None,
+        "compare": [
+            (f"{ANDESITE}/regs/generated/rtl/andesite_csr.sv", "rtl/andesite_csr.sv"),
+            (f"{ANDESITE}/regs/generated/rtl/andesite_csr_pkg.sv", "rtl/andesite_csr_pkg.sv"),
+            (f"{ANDESITE}/regs/generated/andesite_csr_regmap.py", "andesite_csr_regmap.py"),
+            (f"{ANDESITE}/regs/generated/docs/andesite_csr.md", "docs/andesite_csr.md"),
+        ],
+    },
+    {
+        "name": "diorite_csr (regblock + docs + regmap)",
+        "rdl": f"{DIORITE}/regs/diorite_csr.rdl",
+        "sources": DIORITE_SOURCES,
+        "flags": ["--no-html"],
+        "regmap_output": None,
+        "compare": [
+            (f"{DIORITE}/regs/generated/rtl/diorite_csr.sv", "rtl/diorite_csr.sv"),
+            (f"{DIORITE}/regs/generated/rtl/diorite_csr_pkg.sv", "rtl/diorite_csr_pkg.sv"),
+            (f"{DIORITE}/regs/generated/diorite_csr_regmap.py", "diorite_csr_regmap.py"),
+            (f"{DIORITE}/regs/generated/docs/diorite_csr.md", "docs/diorite_csr.md"),
         ],
     },
     {

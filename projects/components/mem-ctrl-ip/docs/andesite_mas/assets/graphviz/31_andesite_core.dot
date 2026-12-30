@@ -2,17 +2,18 @@
 // This .dot is the source.
 // Classes from the RTL (andesite_core.sv): ports -> Interface; reset_sync -> Registered;
 //   u_axi_plane, u_sched_plane (drawn as a child plane, see its own figure), u_dfi_plane -> Registered;
+//   37 run-time knob inputs (:153-195, default CFG_*) reach u_sched_plane directly or through w_knobs (:797-820);
 //   u_store -> Storage; u_train_plane -> FSM; w_t_ccd_eff / CMD_DELAY_EFF glue -> Combinational.
 digraph andesite_core {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
     graph [splines=ortho, nodesep=1.5, ranksep=1.2, newrank=true, fontname="Helvetica",
-           label=<<B>andesite_core: six instances, the record interface between u_axi_plane and u_store, the head-record contract to u_sched_plane, and the aclk / dfi_clk split</B>>,
+           label=<<B>andesite_core: seven instances, the record interface between u_axi_plane and u_store, the head-record contract to u_sched_plane, and the aclk / dfi_clk split</B>>,
            labelloc=t, labeljust=c, fontsize=12];
 
-    host [label="Host AXI4\ns_axi_* (flopped in u_axi_plane)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
-    glue [label="Core glue (combinational), feeds u_sched_plane and u_dfi_plane\nw_t_ccd_eff = max(t_ccd_i, BURST_WORDS)\nCMD_DELAY_EFF = 5 + 2 x BURST_WORDS when CMD_DELAY = 0\nw_cmd_data = {ap, col, row, bg, bank, rank, op}\nw_init_busy = not init_done_o", group=R];
+    host [label="Host AXI4\ns_axi_* (flopped in u_axi_plane)\n16 flat banks {BG, BA}, HAS_BG 0;\ng_bad_geo refuses any other geometry", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    glue [label="Core glue (combinational), feeds u_sched_plane and u_dfi_plane\nw_t_ccd_eff = max(t_ccd_i, BURST_WORDS)\nCMD_DELAY_EFF = 5 + 2 x BURST_WORDS when CMD_DELAY = 0\nw_cmd_data = {ap, col, row, bg, bank, rank, op}\nw_init_busy = not init_done_o\nw_knobs = 20 pick-knob ports packed (mc_sched_knobs_t)\nDBI enables of u_dfi_plane tied to 0", group=R];
     rst  [label="reset_sync - u_reset_sync: aresetn to w_aresetn (aclk)\nreset_sync - u_reset_sync_dfi: dfi_rstn to w_aresetn_dfi (dfi_clk)", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; host; glue; rst; }
     host -> glue -> rst [style=invis];
@@ -20,7 +21,7 @@ digraph andesite_core {
     axi  [label="mc_axi4_plane - u_axi_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
     store [label="mc_store_cam - u_store\non aclk, reset w_aresetn", shape=cylinder, fillcolor="#E8DFF5", width=4.5, group=C];
     sched [label="andesite_scheduler_plane - u_sched_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
-    train [label="andesite_training_plane - u_train_plane\ncontrol on aclk; pin synchronizers\ninto and out of dfi_clk", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    train [label="mc_xddr4_training_plane - u_train_plane\ncontrol on aclk; pin synchronizers\ninto and out of dfi_clk", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
     dfi  [label="mc_dfi_4p0_plane - u_dfi_plane\nctl side on aclk, pin side on dfi_clk\n(async FIFOs inside)", peripheries=2, fillcolor="#D6E4F0", group=C];
     { rank=same; dfi; train; }
     dfi -> train [style=invis, weight=10];

@@ -30,8 +30,10 @@ Architect's ruling or a check on the bench.
 
 Three matters are settled by rulings of 2026-12-27 and are not questions
 here. The CAM store (`mc_store_cam`) is built only by pumice; the other
-controllers are taken one at a time. DDR4 is not built in either class, and diorite is
-taken up in its turn (Chapter 11). LPDDR is worked only once there is a
+controllers are taken one at a time. DDR4 was not to be built in either class, with diorite
+taken up in its turn; that ruling was followed on 2026-12-29 by the request
+for diorite's RTL (memory-controllers MC-066), and diorite's open items are
+in Table 14.2 (Chapter 11). LPDDR is worked only once there is a
 board for it (Chapters 9 and 10).
 
 ## Questions about the class
@@ -50,6 +52,16 @@ board for it (Chapters 9 and 10).
 |---|---|---|---|
 | 4 | granite | Does the Nexys A7 PHY supply DDR2 termination itself? | granite drives the DFI ODT pin constant 0 (Chapter 9; granite MAS, DFI chapter) |
 | 5 | gabbro | When are write leveling and periodic ZQCS run on the board? | The rig does not connect the leveling pins; ZQCS is off at reset; BUG-008 (ZQ demand tied to 0) is open |
+| 6 | diorite | When does the DFI 4.0 plane reach the level of the 3.1 plane? | memory-controllers MC-066, step 1 of six done. The plane has no row lane and takes one command per DFI cycle (so `CFG_DUAL_ISSUE` is 0), discards the PHY's init-complete, has no lost-beat event or read-busy output, and leaves its read and write phase inputs unused (DC:65-70) |
+| 7 | diorite | Are the crossings from the controller clock to the DFI clock safe? | memory-controllers ISSUE-035: signals cross without a synchronizer or a constraint, the clock enable among them on one flop. No CDC tool was run |
+| 8 | diorite | Is the training plane's crossing glitch-free? | memory-controllers ISSUE-036: `mc_xddr4_training_plane` feeds a combinational multiplexer into `cdc_synchronizer` |
+| 9 | diorite | Why is the periodic ZQCS starved under open-page paging? | memory-controllers ISSUE-038: 2 ZQCS in 2,553 cycles of traffic where the interval asked for about 17 (diorite top suite); not diagnosed |
+| 10 | diorite | What pool and queue depth does a 16-bank device need? | memory-controllers MC-065: the pool of 16 and the 8-deep queues are gabbro's values; not measured, to be priced in the model first (`diorite_sched_cfg.svh:18`) |
+| 11 | diorite | When is LPDDR4 implemented? | It does not initialise: only the DDR4 branch is built (`diorite_pkg.sv:88-91`); LPDDR waits for a board |
+| 12 | diorite | On what board, PHY and clock does it run? | No DDR4 board target exists; nothing is synthesized or timed. The geometry and clock plan are a simulation design point (`diorite_pkg.sv:17-21`) |
+| 13 | diorite (shared blocks) | Is DBI, read leveling or CA training to be built? | DBI is not supported (memory-controllers BUG-028: init masks MR5 bits 12:11, the plane's inversion enables are tied 0); read leveling and command / write-data training are built and held off (DC:1268, DC:1277-1278) |
+| 14 | diorite and andesite | Is the CA-training timeout status to be sticky? | memory-controllers BUG-033 closed the stuck `cmd_req_o`; the timed-out status stays sticky and whether it should clear is an open question in that item |
+| 15 | andesite (shared blocks) | Does the research class's DDR4 member carry defects that the shared `mc_xddr4_*` blocks hide? | Findings that concern andesite and not diorite, for completeness: BUG-031 (no ODT output), BUG-032 (tINIT3 from an 8-bit field; diorite's init waits are 17 bits, DC:398), ISSUE-037 (andesite's fub suite has 15 standing failures), and andesite_top_geared has been linted and never simulated. They are in the research HAS |
 
 : Table 14.2: Open questions about the members
 
@@ -81,14 +93,15 @@ comment records it.
 | The class holds requests in per-bank FIFO queues; no CAM store | granite 2026-12-18; gabbro 2026-12-20 | commit 959490acf; `TRK/memory-controllers/task/dropped/MC-046.md` |
 | Only pumice builds the CAM store; the other controllers are taken one at a time | 2026-12-27 | this book; not found in the tracker |
 | One axi4-plane for every controller; two storage-planes, `mc_store_bank_fifo` and `mc_store_cam`; the read return ring is a parameter of the axi4-plane; a partial burst is padded in the axi4-plane | 2026-12-27 | `common-ip/rtl/macro/mc_axi4_plane.sv:8-12`, `:22-25`; SB:8-15; GC:464-469 |
-| DDR4 is not built in either class; each controller is worked one at a time | 2026-12-27 | this book; not found in the tracker |
+| DDR4 is not built in either class; each controller is worked one at a time | 2026-12-27 | this book; not found in the tracker. Followed on 2026-12-29 by the request for andesite's and diorite's RTL (memory-controllers MC-066) |
 | LPDDR is worked only once there is a board for it | 2026-11-02, restated 2026-12-27 | `TRK/memory-controllers/INDEX.md:36` |
 | The age comes out of the FIFO | 2026-12-25 | ST:1269-1270; `TRK/memory-controllers/task/active/MC-058.md` |
 | granite and gabbro keep the read return ring | 2026-12-27 | `TRK/memory-controllers/task/dropped/MC-059.md` |
 | One scheduler settings file per controller; granite is the reference of this class; a value may differ from the reference only with its reason stated in the file | 2026-12-28 | the headers of `granite_sched_cfg.svh`, `gabbro_sched_cfg.svh` and `diorite_sched_cfg.svh`; held by `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` |
-| The bank FIFO store runs 8 entries per direction in every controller that builds it (granite, gabbro, diorite); it was 16 | 2026-12-29 | memory-controllers MC-065; line 16 of `granite_sched_cfg.svh` and `gabbro_sched_cfg.svh`, line 17 of `diorite_sched_cfg.svh`. Superseded for gabbro by the next row and for diorite by the row after it |
+| The bank FIFO store runs 8 entries per direction in every controller that builds it (granite, gabbro, diorite); it was 16 | 2026-12-29 | memory-controllers MC-065; line 16 of `granite_sched_cfg.svh` and `gabbro_sched_cfg.svh`, line 18 of `diorite_sched_cfg.svh`. Superseded for gabbro by the next row and for diorite by the row after it |
 | gabbro alone: "Pool 16, queues 8 deep". gabbro keeps a pool of 16 entries per direction, with a `DRIFT` comment against granite's 8, and its bank queues are 8 deep; granite stays at 8 | 2026-12-29, after the gabbro board trials at 8 / 8, 12 / 12 and 16 / 8 | memory-controllers MC-065; line 16 of `gabbro_sched_cfg.svh`; `BANK_FIFO_DEPTH` 8 at `gabbro_core.sv:97` and `gabbro_top_geared.sv:74`; `gabbro_pkg.sv:55-61` |
-| "my view on the settings is a moving target ... Now we know some settings will need to be updated for different technologies." Settings start at the class reference's value and drift, with a stated reason, where a technology needs it. diorite takes gabbro's pool of 16 as its starting value | 2026-12-29 | memory-controllers MC-065; line 17 of `diorite_sched_cfg.svh`. Not measured: diorite has no RTL; a 16-bank DDR4 device may need 32, to be priced in the model first |
+| "my view on the settings is a moving target ... Now we know some settings will need to be updated for different technologies." Settings start at the class reference's value and drift, with a stated reason, where a technology needs it. diorite takes gabbro's pool of 16 as its starting value | 2026-12-29 | memory-controllers MC-065; line 18 of `diorite_sched_cfg.svh`. Not measured: diorite has no board, no model run and no measured result; a 16-bank DDR4 device may need 32, to be priced in the model first |
+| "once the review is over we will work on andesite/diorite". The RTL of both was written on 2026-12-29 (memory-controllers MC-066 step 1; diorite's core and top, andesite's top and registers); the review of it is pending, so the DDR4 results of this book are simulation only | stated 2026-12-30 (relayed; not yet in the tracker) | the DDR4 review items filed 2026-12-29: memory-controllers BUG-031 to BUG-033, ISSUE-035 to ISSUE-038 |
 | Every controller schedules FR-FCFS | date not recorded | `docs/family_has/ch02_architecture/01_plane_stack.md:124` |
 | Settings are runtime register fields wherever that is safe; modes reset to the recommended value | date not recorded | `common-ip/docs/02_family_doctrine.md`, doctrine 1 |
 | Sizing is stated as a range; the value belongs to the build | date not recorded | not found outside this book |

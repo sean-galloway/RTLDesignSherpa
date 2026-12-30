@@ -19,44 +19,48 @@
 
 ---
 
-
 # Configuration and Verification
 
 ## Build parameters
 
-andesite has one configuration: `andesite_core` with its parameters. There
-is no package of build variants and no board knob. The scheduler settings
-are build constants in one file,
-`research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_sched_cfg.svh`
-(the scheduler plane chapter, "The scheduler settings file"; the shared
-chapter, section
-[Which controller sets what](../../shared_mas/ch_scheduler_plane/01_scheduler_plane.md#which-controller-sets-what)). The parameters and their
-defaults are Table 4.1 of the core chapter. The top test builds the core
-with `NUM_BANKS` 8, `NUM_BG` 4, row width 14, column width 10, and the
-command-history checker on
-(`research-ip/andesite-ddr4-lpddr4/dv/tests/top/test_andesite_core.py:35`,
-`:250-263`).
+andesite has one configuration per top: `andesite_top_geared` (a host-width
+parameter `HOST_AXI_DATA_WIDTH`, default 128, in front), `andesite_top` (the
+core's parameters repeated, plus `CSR_ADDR_W` 12) and `andesite_core`. There
+is no package of build variants and no board knob. The only geometry the
+three accept is 16 flat banks and 4 bank groups: any other value is an
+`$error` at elaboration (`g_bad_geo`, BUG-026; `andesite_core.sv:412-414`,
+`andesite_top.sv:177`, `andesite_top_geared.sv:179`); a host-to-core width
+ratio that is not a power of two is another (`g_bad_width`,
+`andesite_top_geared.sv:190`). The scheduler settings are build constants in
+one file, `research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_sched_cfg.svh`;
+since the register block exists they are also the reset values of the
+scheduler registers (the scheduler plane chapter; the CSR map chapter, "Knob
+resets"). The parameters and their defaults are Table 4.1 of the core chapter.
 
-`andesite_pkg`
-(`research-ip/andesite-ddr4-lpddr4/rtl/includes/andesite_pkg.sv:30-35`)
-imports and re-exports the family package `mc_common_pkg`. It defines
-nothing of its own.
+`andesite_top` does not expose `REC_MAX_BURSTS` and `REC_FAIR_AGE`; a build
+through it gets the core defaults, 255 and 2048.
+
+`andesite_pkg` (`rtl/includes/andesite_pkg.sv:30-35`) imports and re-exports
+the family package `mc_common_pkg`. It defines nothing of its own.
 
 ## Filelists
 
 | Filelist | What it compiles |
 |---|---|
-| `rtl/filelists/top/andesite_core.f` | The whole controller: `mc_common_pkg`, `andesite_pkg`, the `rtl/common`, `rtl/cdc` and `rtl/amba` primitives, andesite's fubs, `andesite_training_plane.f`, then the common macros `mc_axi4_plane.f`, `mc_store_cam.f`, `mc_dfi_4p0_plane.f`, then `andesite_scheduler_plane.f` and `andesite_core.sv` |
+| `rtl/filelists/top/andesite_core.f` | The core: `mc_common_pkg`, `andesite_pkg`, the `rtl/common`, `rtl/cdc` and `rtl/amba` primitives, the common-ip `mc_xddr4_*` fubs (refresh, ZQ, init sequencer, mode register, command formatter), andesite's `andesite_page_policy` and `andesite_cmd_history_checker`, then the common macros (`mc_axi4_plane`, `mc_store_cam`, `mc_xddr4_training_plane`, `mc_dfi_4p0_plane`), `andesite_scheduler_plane` and `andesite_core.sv` |
+| `rtl/filelists/top/andesite_csr.f` | The generated register block and its package |
+| `rtl/filelists/top/andesite_top.f` | `andesite_core.f`, `andesite_csr.f`, `reset_sync` and `andesite_top.sv` |
+| `rtl/filelists/top/andesite_top_geared.f` | `andesite_top.f`, the AXI4 width converters and `andesite_top_geared.sv` |
 | `rtl/filelists/macro/andesite_scheduler_plane.f` | The scheduler plane and what it instantiates |
-| `rtl/filelists/macro/andesite_training_plane.f` | The training plane, its three interfaces and the common shell |
-| `rtl/filelists/fub/*.f` | One per andesite fub, 16 files, including the fubs nothing instantiates |
+| `rtl/filelists/fub/*.f` | One per andesite fub still in the tree, 8 files (page policy, command-history checker and the six blocks nothing instantiates) |
 | `rtl/filelists/andesite_all.f` | Every andesite source |
-| `dv/filelists/andesite_core_tb.f` | `andesite_core.f` plus the testbench top `dv/tb/andesite_core_tb.sv` |
+| `dv/filelists/andesite_core_tb.f`, `andesite_top_tb.f`, `andesite_init_tb.f` | The testbench tops: the core, the top with the DFI bus aliased for the DDR4 PHY model, and the init slice |
 
 : Table 13.1: Filelists (paths under `research-ip/andesite-ddr4-lpddr4/`)
 
 `andesite_core.f` compiles `andesite_addr_mapper.sv`, which nothing
-instantiates, under the comment "# pumice fubs".
+instantiates, under the comment "# pumice fubs"
+(`rtl/filelists/top/andesite_core.f:25-26`).
 
 ## How to run the suites
 
@@ -77,44 +81,54 @@ handbook note `vault/handbook/dv/running-regressions.md`.
 ## Verification suites
 
 andesite has three suite directories under
-`research-ip/andesite-ddr4-lpddr4/dv/tests/`: `top`, `macro` and `fub`.
+`research-ip/andesite-ddr4-lpddr4/dv/tests/`: `top`, `macro` and `fub`. The
+DDR4 technology blocks are tested in the common-ip suites.
 
-| Suite | Directory | Result, from clean, func level |
+| Suite | Directory | Result, from clean, func level, 2026-12-29 |
 |---|---|---|
-| top | `dv/tests/top` | 6 passed, 0 failed |
-| macro | `dv/tests/macro` | 11 passed, 1 skipped. The skip is `test_andesite_csr_map`: andesite has no register map |
-| fub | `dv/tests/fub` | not run for this book |
-| common-ip macro (the family's shared tests, which also cover andesite) | `common-ip/dv/tests/macro` | 252 passed, 1 skipped, 6 expected failures |
+| andesite top | `dv/tests/top` | 13 passed |
+| andesite macro | `dv/tests/macro` | 8 passed |
+| andesite fub | `dv/tests/fub` | 142 passed, 15 failed: standing failures (ISSUE-037) |
+| common-ip fub (holds the `mc_xddr4_*` block tests) | `common-ip/dv/tests/fub` | 350 passed |
+| common-ip macro (the family's shared tests, which also cover andesite) | `common-ip/dv/tests/macro` | 336 passed, 1 skipped, 6 expected failures |
 
-: Table 13.2: Simulation results of 2026-12-28, after MC-063
+: Table 13.2: Simulation results of 2026-12-29
 
-Before MC-063 the macro suite was 18 passed and the top suite 6 passed
-(2026-12-27 and 2026-12-28, before the convergence). The macro count fell
-from 18 to 11 because the 10 cells of `test_andesite_scheduler_plane.py`
-went to the archive and three test files were added; see "Wrapper-level
-cases in the archive" below. These runs are the only evidence for the
-scheduler settings: there is no DDR4 model and no DDR4 board, so the
-values are unmeasured on andesite.
+**Lint:** 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`,
+`andesite_top` and `andesite_top_geared` (and on diorite's two tops).
+
+**Not run:** the FULL test level, formal proofs, synthesis, timing and any
+board; no DDR4 board target exists. Nothing in this book has been seen by a
+PHY or a device. `andesite_top_geared` is linted and has never been
+simulated (ISSUE-041, andesite note).
+
+The 15 fub failures are ISSUE-037 (open): `test_andesite_bank_timer` 9
+cells (the testbench drives port names the block no longer has),
+`test_andesite_burst_chopper` 2 and `test_andesite_wr_splitter` 1 (the blocks
+were archived and the tests still build them) and `test_andesite_cmd_arbiter`
+3 (not diagnosed). The count is the same before and after the 2026-12-29
+DDR4 changes: they are pre-existing and neither caused nor fixed by them.
+The block-level tests there also build 8-bank geometries, which the core now
+refuses.
 
 ### The macro suite
 
-Six test files in `dv/tests/macro`.
+Five test files in `dv/tests/macro`: eight tests at the func level.
 
 | Test file | What it checks |
 |---|---|
-| `test_andesite_store_sched_planes.py` | The controller's store (`mc_store_cam` or `mc_store_bank_fifo`) feeding `mc_scheduler_plane`, bound as the core binds it, on the shared bench `common-ip/dv/rtl/mc_store_sched_planes_tb_top.sv` with `common-ip/dv/tbclasses/mc_store_sched_planes_tb.py`. Checkers: once (every burst pushed is issued exactly once), order (the order the store promises), timing (the command stream against the JEDEC timing checker), starve (no burst waits past the starvation bound), and for andesite bg (`cmd_bg_o` equals the upper bits of the command's bank). andesite's store is `mc_store_cam` |
-| `test_andesite_sched_binding.py` | Pure Python. The instance binds every policy parameter of the plane from the settings file, the file includes the settings file, and the shared bench builds this controller's store and plane with the core's values. |
-| `test_andesite_csr_map.py` | Pure Python. The scheduler register block in the generated map: offsets, fields, bits and resets against the block's table and the settings file; unbuilt registers absent and their offsets empty. Skipped for andesite: it has no register map |
-| `test_andesite_training_plane.py` | `andesite_training_plane`: write leveling, read leveling, CA training, the one-active lockout, the timeout paths and a random soak (six cells at the func level) |
-| `test_andesite_dfi_plane_smoke.py` | `mc_dfi_4p0_plane`: one ACT, RD and WR through the plane against a trivial PHY model |
+| `test_andesite_store_sched_planes.py` | The controller's store (`mc_store_cam`) feeding `mc_scheduler_plane`, bound as the core binds it, on the shared bench `common-ip/dv/rtl/mc_store_sched_planes_tb_top.sv` with `common-ip/dv/tbclasses/mc_store_sched_planes_tb.py`. Checkers: once (every burst pushed is issued exactly once), order, timing (the command stream against the JEDEC timing checker), starve (no burst waits past the starvation bound), and for andesite bg (`cmd_bg_o` equals the upper bits of the command's bank). Two cells (the level grid) |
+| `test_andesite_sched_binding.py` | Pure Python. The instance binds every policy parameter of the plane from the settings file, the file includes the settings file, and the shared bench builds this controller's store and plane with the core's values |
+| `test_andesite_csr_map.py` | Pure Python, three tests. The scheduler register block in the generated map (offsets, fields, bits, resets against the block's table and the settings file; unbuilt registers absent and their offsets empty); the DDR4 register shape (MR4 to MR6, bank-group timings, the leveling and training blocks present); the mode-register resets are a valid DDR4-1600 set (data mask on, no DBI, CL 11, WR 12) |
+| `test_andesite_dfi_plane_smoke.py` | `mc_dfi_4p0_plane`: one ACT, RD and WR through the plane against a trivial PHY model; the DFI slave model checks every ACT's pin row against its address row |
 | `test_andesite_init_slice.py` | The testbench top `andesite_init_tb` (the init sequencer, the mode register and the DFI command formatter): the init order at the DFI pins against the DDR4 BFM, and the gear-down configuration |
 
 : Table 13.3: Test files of the macro suite
 
 The shared bench of the first row builds `mc_store_cam` and
 `mc_scheduler_plane` directly. It does not build `andesite_scheduler_plane`,
-so it does not contain andesite's init sequencer, mode register, refresh
-control, ZQ control or page-policy counters.
+so it does not contain the init sequencer, mode register, refresh control,
+ZQ control or page-policy counters.
 
 Two tests of the common-ip macro suite also hold andesite's scheduler
 build:
@@ -128,24 +142,21 @@ build:
 
 ### The top suite
 
-One test file, `test_andesite_core.py`, on the testbench top
-`andesite_core_tb`. Six cells at the func level (`:225-229`):
+Four test files, 13 cells at the func level.
 
-| Cell | Level | What it does |
+| Test file | Device under test | Cells |
 |---|---|---|
-| `init_then_write_read_roundtrip` | gate | Runs the power-up sequence, writes, reads back |
-| `write_lands_where_the_dram_thinks_it_lives` | gate | Checks the address the DRAM model saw against the address map |
-| `read_returns_preloaded_data` | func | Reads data placed in the DRAM model |
-| `several_banks_round_trip` | func | Writes and reads across banks |
-| `multi_burst_records_land_and_read_back` | func | Records of more than one DRAM burst |
-| `concurrent_ids_across_banks` | func | Several AXI ids at once, across banks |
+| `test_andesite_core.py` | `andesite_core_tb` (the core, DDR4 PHY model) | 7: `init_then_write_read_roundtrip` and `write_lands_where_the_dram_thinks_it_lives` (gate); `bank_group_and_bank_address_do_not_alias`, `read_returns_preloaded_data`, `several_banks_round_trip`, `multi_burst_records_land_and_read_back`, `concurrent_ids_across_banks` (func) |
+| `test_andesite_top.py` | `andesite_top_tb` (`andesite_top` with the DFI bus aliased for the PHY model), configuration through the CSR port only | 3: `reset_values_init_round_trip` (gate; the init runs from the register resets alone, then a write / read pair and the counters `SCHED_STATS_ACT`, `PAGE_STATS_HIT` through the CSR); `restart_takes_new_init_timings`; `lpddr4_memtype_is_an_init_error` |
+| `test_andesite_top_csr.py` | `andesite_top` on its CSR port only | 1: every field of the scheduler block, by name: reset, a write arrives at the core's port, no neighbour moves, the knob latch takes the value |
+| `test_andesite_top_dfi_gear.py` | `andesite_top` on its CSR port only | 2 (`DFI_RATE` 2 and 4): `DFI_PHASE.gear_ratio` is read-only and equals log2(`DFI_RATE`); the phase fields stay writable |
 
 : Table 13.4: Cells of the top suite
 
-This suite is the only one that runs `andesite_scheduler_plane` itself,
-with andesite's own children inside it, behind `mc_axi4_plane` and
-`mc_store_cam`. Its result after MC-063, 6 passed, is in Table 13.2 of
-this chapter.
+The core suite is the only one that runs `andesite_scheduler_plane` itself,
+with the common-ip DDR4 blocks inside it, behind `mc_axi4_plane` and
+`mc_store_cam`. `bank_group_and_bank_address_do_not_alias` is the BUG-026
+regression. No test runs `andesite_top_geared`.
 
 ### Wrapper-level cases in the archive
 
@@ -153,51 +164,46 @@ Until MC-063 the macro suite had a test of the wrapper on its own,
 `test_andesite_scheduler_plane.py`, with the testbench class
 `andesite_scheduler_plane_tb.py`. It built the wrapper with the module
 default `REC_STORE` 0 and drove the per-entry arbiter through the per-slot
-vectors. MC-063 removed that branch, so the test can no longer be built.
-The two files were moved, not deleted:
+vectors. MC-063 removed that branch, so the test can no longer be built. The
+two files were moved, not deleted:
 
 - `dv/tests/macro/archive/test_andesite_scheduler_plane.py`
 - `dv/tbclasses/archive/andesite_scheduler_plane_tb.py`
 
-The test had 10 cells at the func level
-(`dv/tests/macro/archive/test_andesite_scheduler_plane.py:528-535`).
-**None of the 10 has been ported to the BANK_PICK form.** No test drives
-`andesite_scheduler_plane` on its own today.
+The test had 10 cells at the func level. **None of the 10 has been ported to
+the BANK_PICK form.** No test drives `andesite_scheduler_plane` on its own
+today. The blocks the cells concerned are now common-ip modules with their
+own fub tests (350 passed in the common-ip fub suite), but what the cells
+checked was the wiring in the wrapper:
 
 | Archived cell | What it checked at the wrapper | What still touches it |
 |---|---|---|
-| `init_sequence_in_jedec_order` | The init order through the wrapper's arbiter and release FIFO | The order itself: `test_andesite_init_slice.py`, on `andesite_init_tb`, without the wrapper and without a pick core. Through the wrapper: the top cells wait for `init_done_o` and do not check the order |
-| `wrong_memtype_latches_init_err` | A memory type other than DDR4 raises `init_err` and never `init_done` | No test that was run. The top testbench sets DDR4 only (`dv/tbclasses/andesite_core_tb.py:198`). A fub test of the init sequencer has the case; the fub suite was not run for this book |
-| `refresh_closes_banks_then_refreshes` | A refresh closes the open banks before REF | The top suite runs with refresh on and the command-history checker's "REFab with a row open" check armed; no case forces the situation. The shared bench programs a refresh interval; it does not build `andesite_refresh_ctrl` |
-| `zqcs_maintenance_in_traffic` | ZQCS issued between traffic | None. The top testbench holds `zq_enable_i` at 0 (`dv/tbclasses/andesite_core_tb.py:255`) |
-| `zqcs_defer_under_demand` | The ZQ control's defer state under demand | None at the wrapper. A fub test of `andesite_zq_ctrl` exists; not run for this book |
-| `elastic_refresh_in_traffic` | The elastic postpone mode of `andesite_refresh_ctrl` in traffic | None at the wrapper. A fub test of `andesite_refresh_ctrl` exists; not run for this book |
-| `tcr_doubles_rate` | The temperature derate (TCR) doubles the refresh rate, on andesite's own refresh control | None at the wrapper. A fub test of `andesite_refresh_ctrl` exists; not run for this book |
-| `act_then_read_with_real_timers` | ACT, then RD, on the real timers | The top cells and the timing checker of `test_andesite_store_sched_planes.py` |
+| `init_sequence_in_jedec_order` | The init order through the wrapper's arbiter and release FIFO | The order itself: `test_andesite_init_slice.py`, without the wrapper and without a pick core; the core and top cells wait for `init_done_o` and do not check the order |
+| `wrong_memtype_latches_init_err` | A memory type other than DDR4 raises `init_err` and never `init_done` | `lpddr4_memtype_is_an_init_error` of the top suite, through the registers |
+| `refresh_closes_banks_then_refreshes` | A refresh closes the open banks before REF | The core cells run with refresh on and the command-history checker's "REFab with a row open" check armed; no case forces the situation |
+| `zqcs_maintenance_in_traffic` | ZQCS issued between traffic | None: the core testbench holds `zq_enable_i` at 0 |
+| `zqcs_defer_under_demand` | The ZQ control's defer state under demand | None at the wrapper; the block's own test is in the common-ip fub suite |
+| `elastic_refresh_in_traffic` | The elastic postpone mode in traffic | None at the wrapper; the block's own test is in the common-ip fub suite |
+| `tcr_doubles_rate` | The temperature derate doubles the refresh rate | None at the wrapper; the block's own test is in the common-ip fub suite |
+| `act_then_read_with_real_timers` | ACT, then RD, on the real timers | The core cells and the timing checker of `test_andesite_store_sched_planes.py` |
 | `probe_act_spacing` | ACT-to-ACT spacing | The timing checker of `test_andesite_store_sched_planes.py` |
-| `mixed_traffic_audited_by_the_checker` | Mixed traffic under `andesite_cmd_history_checker` | The top cells build the checker (`CMD_HISTORY_EN` 1) with the tRFC, tWTR and tRTW windows |
+| `mixed_traffic_audited_by_the_checker` | Mixed traffic under `andesite_cmd_history_checker` | The core cells build the checker (`CMD_HISTORY_EN` 1) with the tRFC, tWTR and tRTW windows |
 
 : Table 13.5: The 10 archived wrapper-level cells and what still touches each case
-
-The first seven rows are the gap: init order through the arbiter, the
-wrong-memtype `init_err`, refresh closing banks, ZQCS in traffic (two
-cells), elastic refresh, and TCR. Each concerns andesite's own children
-inside the wrapper, which only the top suite builds, and the top suite
-checks none of them directly.
 
 ## What is not covered
 
 | Not covered | Detail |
 |---|---|
 | The wrapper on its own | No macro test drives `andesite_scheduler_plane`; the 10 archived cells are not ported (Table 13.5) |
-| andesite's init, refresh and ZQ blocks under the BANK_PICK core | Only the top suite builds them, with ZQ off, DDR4 only, and no refresh, TCR or init-order check of its own |
-| The run-time side of the knob latch | The latch is built and its inputs are tied to the settings; no andesite test changes a knob, because there is no register map |
-| The bank-group timing values | The `bg` checker of `test_andesite_store_sched_planes.py` checks `cmd_bg_o` against the bank, and the shared bench sets tCCD_L and tRRD_L one above the plain values. `dfi_bg_o` at the pins is not checked. The top testbench programs `t_ccd_i`, `t_ccd_l_i` and `t_ccd_s_i` to one value, and the three tRRD values to one value (`dv/tbclasses/andesite_core_tb.py:217-224`), so in the top suite the stand-in's compare never sees two different values. The testbench's address decode skips the bank-group field (`:327-335`), which mirrors the RTL and so cannot see the field being dropped |
+| `andesite_top_geared` | Linted at three widths, never simulated (ISSUE-041) |
+| FULL level, formal, synthesis, timing | Not run |
+| Any hardware | No board, no synthesized build; no DDR4 board target exists |
+| The bank-group timing values | The `bg` checker checks `cmd_bg_o` against the bank, and the shared bench sets tCCD_L and tRRD_L one above the plain values. `dfi_bg_o` at the pins is checked only by the BUG-026 alias cell, and the core testbench programs `t_ccd_i`, `t_ccd_l_i`, `t_ccd_s_i` to one value (and the three tRRD values to one value), so in the core suite the stand-in's compare never sees two different values |
 | The bank-group checks of the command-history checker | Off: the scheduler plane does not pass the four windows |
-| Training in the integrated core | The top suite starts no training flow. The training plane has its own macro test |
-| LPDDR4 | The init sequencer accepts only DDR4 |
-| More than one rank | The defaults and the top test use one rank |
-| Any hardware | No board, no synthesized build |
-| The fub suite on this tree | Not run for this book. Several test files in `dv/tests/fub` are named after blocks andesite no longer builds (`axi_burst_chopper`, `bank_timer`, `wr_splitter`, `global_timers`, `dfi_cmd_path`, `dfi_rd_aligner`, `dfi_wr_serializer`) |
+| Training in the integrated core | The core and top suites start no training flow. The training plane has its own tests in the common-ip suites |
+| LPDDR4 | The init sequencer accepts only DDR4; `lpddr4_memtype_is_an_init_error` checks the error |
+| More than one rank | The defaults and the tests use one rank |
+| The mode-register resets on a device | A simulation design point at DDR4-1600, 200 MHz; `test_andesite_mr_resets_are_a_valid_ddr4_1600_set` checks it against JESD79-4 bit by bit, no device has seen it |
 
 : Table 13.6: Coverage gaps

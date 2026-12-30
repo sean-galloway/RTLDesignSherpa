@@ -1,0 +1,26 @@
+// diorite_top_geared.sv:594-610 (u_csr), hwif_in assigns :514-592. Generated PeakRDL regblock: field flops -> Registered. Core blocks as in the core figure.
+digraph g_85_diorite_csr {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.7, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_csr: the register block, the 4 KB cpuif map, configuration out to every block, status back (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    bus [label="Register bus\nPeakRDL cpuif passthrough,\n12-bit address, 32-bit data\n(CSR_ADDR_W 12)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    csr [label="CSR block\ndiorite_csr - u_csr\n99 registers, clk aclk, rst ~w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C, width=5];
+    sched [label="Scheduler and page policy\nTIMINGS_*, SCHED_*, PAGE_*,\nADDR_MAP, REFRESH_TUNING.page_policy_or", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    init [label="Init and mode registers\nINIT_TIMING0..3, MR0..MR6,\nCTRL.init_force_restart", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    ref [label="Refresh and ZQ\nTIMINGS_RFC_*, REF_CTRL, REF_FGR_CFG,\nZQ_CFG, ZQ_INTERVAL, ZQ_LP4_CFG", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    trn [label="Write leveling and DFI\nWRLVL_CFG, WRLVL_TIMING0..2,\nPHY_TIMING, DFI_PHASE", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    obs [label="Observers\nPERF_CTRL, PERF_QDEPTH_CFG,\nMON_* (Ocelus)", style="rounded,filled", fillcolor="#E2EFDA", group=F];
+    { rank=same; sched; init; ref; trn; obs; }
+    sched -> init -> ref -> trn -> obs [style=invis];
+    bar [label="Core ports (diorite_core) on aclk. Status returns on the green arrows: STATUS, MR_DECODE, ZQ_STATUS, WRLVL_STATUS0/1, REF_STATUS, REF_STATS_*, PERF_*, MON_* statistics, ID, BUILD", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=13];
+    bus -> csr [dir=both, penwidth=1.8, xlabel="register read / write  "];
+    csr -> sched [xlabel="config  "];
+    csr -> init [xlabel="config  "];
+    csr -> ref [xlabel="config  "];
+    csr -> trn [xlabel="config  "];
+    csr -> obs [xlabel="config  "];
+    sched -> bar; init -> bar; ref -> bar; trn -> bar; obs -> bar;
+    bar -> csr [color="#1A7A1A", constraint=false, xlabel="  status\n  (hwif_in)"];
+}

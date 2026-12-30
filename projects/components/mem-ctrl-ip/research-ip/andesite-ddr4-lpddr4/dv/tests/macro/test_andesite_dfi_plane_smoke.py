@@ -32,6 +32,12 @@ _DV_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
+_COMMON_TB = os.path.abspath(os.path.join(
+    _DV_DIR, "..", "..", "..", "common-ip", "dv", "tbclasses"))
+if _COMMON_TB not in sys.path:
+    sys.path.insert(0, _COMMON_TB)
+from mc_xddr4_dfi_decode import Ddr4ActRowError, check_act_row  # noqa: E402
+
 from tbclasses.andesite_dfi_plane_tb import (    # noqa: E402
     AndesiteDfiPlaneTB,
     OP_ACT, OP_RD, OP_WR, MEMTYPE_DDR4,
@@ -77,8 +83,12 @@ async def cocotb_test_andesite_dfi_plane_smoke(dut):
     mask1, data1 = await wr_cap
 
     acts = [c for c in dfi_cmds if c['act'] == 0]
-    rds = [c for c in dfi_cmds if c['cas'] == 0 and c['we'] == 1]
-    wrs = [c for c in dfi_cmds if c['cas'] == 0 and c['we'] == 0]
+    # ACT_n first: on an ACTIVATE RAS_n/CAS_n/WE_n are row bits A16/A15/A14
+    # (JESD79-4), not a command code.
+    rds = [c for c in dfi_cmds
+           if c['act'] == 1 and (c['ras'], c['cas'], c['we']) == (1, 0, 1)]
+    wrs = [c for c in dfi_cmds
+           if c['act'] == 1 and (c['ras'], c['cas'], c['we']) == (1, 0, 0)]
     chk(len(acts) >= 1, f"no ACT observed on DFI; cmds={dfi_cmds}")
     chk(len(rds) >= 1, f"no RD observed on DFI; cmds={dfi_cmds}")
     chk(len(wrs) >= 1, f"no WR observed on DFI; cmds={dfi_cmds}")
@@ -88,10 +98,19 @@ async def cocotb_test_andesite_dfi_plane_smoke(dut):
         chk(c['cs'] == 0,
             f"command {i}: dfi_cs_o {c['cs']} != 0 (not one-hot-low)")
 
-    # ACT drives row on the address bus.
+    # ACT drives the row on the address bus AND A16/A15/A14 on
+    # RAS_n/CAS_n/WE_n (memory-controllers BUG-025): the row a device
+    # rebuilds from the pins is the row that was pushed.
     if acts:
         chk(acts[0]['address'] == 0x1234,
             f"ACT address {acts[0]['address']:#x} != 0x1234")
+        try:
+            opened = check_act_row(acts[0]['address'], acts[0]['ras'],
+                                   acts[0]['cas'], acts[0]['we'])
+        except Ddr4ActRowError as e:
+            chk(False, str(e))
+        else:
+            chk(opened == 0x1234, f"a device opens row {opened:#x}, not 0x1234")
 
     # -------------------------------------------------------------------------
     # Write path: DBI enabled -> mask carries the DBI vector, data inverted.
@@ -179,7 +198,7 @@ def test_andesite_dfi_plane_smoke(request, _run):
         includes=includes, toplevel=dut_name, module=module,
         testcase="cocotb_test_andesite_dfi_plane_smoke",
         sim_build=sim_build, simulator="verilator",
-        parameters={"NUM_RANKS": "1", "NUM_BANKS": "8", "NUM_BG": "4",
+        parameters={"NUM_RANKS": "1", "NUM_BANKS": "16", "NUM_BG": "4",
                     "ROW_WIDTH": "14", "COL_WIDTH": "10",
                     "ADDR_WIDTH": "18", "DFI_RATE": str(DFI_RATE),
                     "DRAM_BEAT_WIDTH": "64",

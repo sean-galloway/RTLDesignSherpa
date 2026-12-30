@@ -16,6 +16,7 @@
 //            +define+MC_BENCH_ANDESITE  andesite_sched_cfg.svh  mc_store_cam
 //            +define+MC_BENCH_GRANITE   granite_sched_cfg.svh   mc_store_bank_fifo
 //            +define+MC_BENCH_GABBRO    gabbro_sched_cfg.svh    mc_store_bank_fifo
+//            +define+MC_BENCH_DIORITE   diorite_sched_cfg.svh   mc_store_bank_fifo
 //
 //          Every POLICY parameter X of mc_scheduler_plane is bound .X(CFG_X)
 //          (the per-controller test_<rock>_sched_binding holds that this
@@ -63,6 +64,8 @@ module mc_store_sched_planes_tb_top
 `include "granite_sched_cfg.svh"
 `elsif MC_BENCH_GABBRO
 `include "gabbro_sched_cfg.svh"
+`elsif MC_BENCH_DIORITE
+`include "diorite_sched_cfg.svh"
 `endif
     parameter int STORE_KIND     = 0,
     parameter int NUM_BANKS      = 8,
@@ -224,7 +227,9 @@ module mc_store_sched_planes_tb_top
 `ifndef MC_BENCH_ANDESITE
 `ifndef MC_BENCH_GRANITE
 `ifndef MC_BENCH_GABBRO
-    $error("mc_store_sched_planes_tb_top: define one of MC_BENCH_PUMICE / SCORIA / ANDESITE / GRANITE / GABBRO");
+`ifndef MC_BENCH_DIORITE
+    $error("mc_store_sched_planes_tb_top: define one of MC_BENCH_PUMICE / SCORIA / ANDESITE / GRANITE / GABBRO / DIORITE");
+`endif
 `endif
 `endif
 `endif

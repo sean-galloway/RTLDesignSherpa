@@ -183,7 +183,7 @@ PLANES = {
         r1_extra="wl_sync;", r1_chain="-> wl_sync ",
     ),
     "dfi4p0_plane": dict(
-        name="mc_dfi_4p0_plane", bar_w=12,
+        name="mc_dfi_4p0_plane", bar_w=12, nodesep="1.5",
         rd_dst="to mc_axi4_plane's read return",
         title="mc_dfi_4p0_plane - DFI 4.0 boundary:\\nthe shared pipeline + DDR4 / LPDDR4 command path + DBI",
         title_attr='<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI</B>>',
@@ -191,10 +191,10 @@ PLANES = {
         wd_lbl="write data + strb + DBI + last",
         rd_lbl="read data + DBI + resp + last",
         legend=(COMMON_LEGEND + "  parity_en: CA parity on the command path\\l"
-                "  wr_dbi_en / rd_dbi_en: data bus inversion\\l"
+                "  wr_dbi_en / rd_dbi_en: data bus inversion (andesite and diorite tie both 0)\\l"
                 "  cke_i: one flop onto dfi_cke\\l"
                 "  rd_phase / wr_phase are ports but unused here\\l"),
-        cmd_label="DFI 4.0 Command Path\\nmc_dfi_4p0_cmd_path - FUB\\none command per DFI cycle (no per-phase slots);\\nACT_n, bank group, CA parity; WR waits for its\\nstaged-burst token, RD for a free aligner slot",
+        cmd_label="DFI 4.0 Command Path\\nmc_dfi_4p0_cmd_path - FUB\\none command per DFI cycle (no per-phase slots);\\npins from mc_xddr4_dfi_cmd_formatter: ACT_n,\\nbank group, CA parity, DESELECT when idle;\\nWR waits for its staged-burst token,\\nRD for a free aligner slot",
         wr_note="drive t_phy_wrlat cycles after the write fire;\\ndata comb from the FIFO head; write DBI (HAS_DBI=1)",
         rd_note="dfi_rddata_en t_rddata_en cycles after the read fire;\\ncapture comb into the FIFO; read DBI flags pass through",
         bar="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init",

@@ -1,0 +1,25 @@
+// diorite_core.sv:1477-1540. mc_perf_counters / mc_age_perf_counters: counter flops -> Registered; the generate gate -> Optional.
+digraph g_71_diorite_perf_counters {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>Performance counters in diorite_core (DIORITE_PERF_CNT, default 0): taps in, PERF_* registers out</B>>, labelloc=t, labeljust=c, fontsize=12];
+    t1 [label="Command taps\ncmd fire (valid & ready), op, ap,\npick event (row outcome)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    t2 [label="Read-path taps\nrd heads, rd slot row, rd issue,\nbank open vector, AXI AR / R handshakes", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    t3 [label="Store events\nage_evt: pool age, queue depth", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    t4 [label="PERF_CTRL.snap (both blocks),\nPERF_QDEPTH_CFG thresholds (age block)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; t1; t2; t3; t4; }
+    t4 -> t1 -> t2 -> t3 [style=invis];
+    pc [label="Command, row and latency counters\nmc_perf_counters u_perf (HEAD_LAG 1, R_PER_ID 0)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=A];
+    ac [label="Pool-age and queue-depth counters\nmc_age_perf_counters u_age_perf", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; pc; ac; }
+    pc -> ac [style=invis];
+    bar [label="perf_stat_o, perf_age_stat_o to PERF_CYCLES_LO/HI ... PERF_RD_LAT_CNT, PERF_AGE_*, PERF_QDEPTH_*. Not built (DIORITE_PERF_CNT 0): outputs 0, PERF_INFO.built 0", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=13];
+    t1 -> pc [xlabel="commands  "];
+    t2 -> pc [xlabel="reads  "];
+    t3 -> ac [xlabel="age events  "];
+    t4 -> pc [style=dashed, color="#777777", xlabel="snap  "];
+    pc -> bar [penwidth=1.8, xlabel="counts  "];
+    ac -> bar [xlabel="counts  "];
+}

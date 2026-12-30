@@ -7,7 +7,8 @@
 // Module: mc_dfi_4p0_cmd_path
 // Purpose: Common DFI 4.0 command path. Accepts the widened scheduler command
 //          word {ap,col,row,bg,bank,rank,op}, presents each accepted command to
-//          the rock-local P1 single-shot formatter for exactly one cycle, and
+//          the single-shot DDR4 formatter (mc_xddr4_dfi_cmd_formatter) for
+//          exactly one cycle, and
 //          exposes the registered DFI 4.0 pin vector plus fire strobes aligned
 //          with those registered pins. Structural holds only (aligner readiness,
 //          staged write data); every JEDEC spacing lives in the scheduler.
@@ -18,11 +19,11 @@
 // Carried shape: mc_dfi_3p1_cmd_path's registered pipeline, its read/write
 // hold classes, and its fire-strobe contract -- WITHOUT the per-sub phase
 // fan-out. DDR4 single-channel commands have no sub-word framing, and the
-// formatter slot is the rock-local P1 single-shot block (no valid/ready, no
+// formatter slot is the single-shot DDR4 formatter block (no valid/ready, no
 // phases). The container widens the 3.1 word by bg[1:0] between row and
 // bank: {ap,col,row,bg,bank,rank,op}.
 //
-// Documentation: docs/uarch/PUMICE_DFI_PLANE_UARCH.md
+// Documentation: docs/shared_mas/ch_dfi_4p0_plane/01_dfi_4p0_plane.md
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
@@ -157,7 +158,7 @@ module mc_dfi_4p0_cmd_path
         end
     end
 
-    andesite_dfi_cmd_formatter #(
+    mc_xddr4_dfi_cmd_formatter #(
         .ADDR_WIDTH (ADDR_WIDTH),
         .BANK_WIDTH (BANK_WIDTH),
         .BG_WIDTH   (BG_WIDTH),

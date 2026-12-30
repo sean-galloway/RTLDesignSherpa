@@ -1,44 +1,45 @@
 // andesite as built: research-class HAS, chapter "DDR4 and LPDDR4".
-// Source of truth: research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv, working tree of 2026-12-27
-// (memory-controllers MC-060: the single axi4-plane and the record CAM storage-plane, as pumice)
-// (mc_axi4_plane :466 with RD_RETURN_RING 0 at :483, mc_store_cam :592, andesite_scheduler_plane :708
-//  with REC_STORE 1 at :723, andesite_training_plane :906, mc_dfi_4p0_plane :991) and
-// rtl/macro/andesite_scheduler_plane.sv (u_init :368, u_mode_reg :420, u_refresh :447, u_zq :485,
-// u_page_policy :511, mc_scheduler_plane u_core :589; one tCCD / tRRD for every pair :347-351).
-// No andesite_top and no CSR block exist: configuration arrives on ports.
+// Source of truth: research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv, working tree of 2026-12-29
+// (memory-controllers MC-060 / MC-066: the single axi4-plane and the record CAM storage-plane, as pumice)
+// (mc_axi4_plane :565 with HAS_BG 0 :575 and RD_RETURN_RING 0 :580, mc_store_cam :689, andesite_scheduler_plane :832,
+//  mc_xddr4_training_plane :1047, mc_dfi_4p0_plane :1133) and
+// rtl/macro/andesite_scheduler_plane.sv (mc_xddr4_init_sequencer :397, mc_xddr4_mode_register :451,
+// mc_xddr4_refresh_ctrl :479, mc_xddr4_zq_ctrl :519, andesite_page_policy :541, mc_scheduler_plane u_core :574).
+// andesite_top (u_csr :324, u_core :388) puts the generated register block in front of the core;
+// andesite_top_geared (:359) adds the AXI width converters. Simulation only, no board.
 // Classes: ports -> Interface; axi4-plane / DFI plane / training plane -> Registered;
 // init sequencer -> FSM; record CAMs and return FIFO -> Storage; scheduler plane (mc_cmd_arb_bank) -> pick.
 digraph andesite {
     rankdir=TB;
     graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
-           label=<<B>andesite (DDR4 / LPDDR4) as built: a core only, the record store on a DFI 4.0 plane, simulated only</B>>, labelloc=t, labeljust=c, fontsize=12];
+           label=<<B>andesite (DDR4 / LPDDR4) as built: core, register block and top; the record store on a DFI 4.0 plane; simulated only, no board</B>>, labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
-    cfg  [label="No register port:\nno andesite_top is built", shape=note, group=L];
+    cfg  [label="andesite_top = core +\nregister block\n(andesite_top_geared adds\nhost-width converters)", shape=note, group=L];
     host [label="Host AXI4 slave\ns_axi_*\n(flopped at the intake skids)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=C];
     { rank=same; cfg; host; }
-    csr  [label="Configuration ports\ntimings, phases, policy\n(no CSR block is built)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    csr  [label="andesite_csr (generated)\ntimings, MR0..MR6, phases,\npolicy, by name", shape=box, style="rounded,filled", fillcolor="#E2EFDA", group=L];
     axi  [label="axi4-plane
 mc_axi4_plane (RD_RETURN_RING 0)
 record intakes, write padder
-(bank-group address field carved, not carried)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+(16 flat banks {BG, BA}, HAS_BG 0)", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     ret  [label="Read return FIFO
 mc_rec_rd_return
 (in mc_axi4_plane)
 issue order", shape=cylinder, fillcolor="#E8DFF5", group=R];
     { rank=same; csr; axi; ret; }
-    init [label="Init (in the scheduler plane)\nandesite_init_sequencer\n+ andesite_mode_register:\nMR3 / 6 / 5 / 4 / 2 / 1 / 0, ZQCL\n(DDR4 only; LPDDR4 ends in error)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    init [label="Init (in the scheduler plane)\nmc_xddr4_init_sequencer\n+ mc_xddr4_mode_register:\nMR3 / 6 / 5 / 4 / 2 / 1 / 0, ZQCL\n(DDR4 only; LPDDR4 ends in error)", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
     store [label="Record store
 mc_store_cam
 mc_rec_wr_cam, mc_rec_rd_cam
 + mc_bank_head_records
 16 records per direction", shape=cylinder, fillcolor="#E8DFF5", group=C];
-    train [label="Training\nandesite_training_plane\nwrite leveling, MPR read leveling,\nLPDDR4 CA / WDQ training", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
-    sched [label="Scheduler plane\nandesite_scheduler_plane (REC_STORE 1) -> mc_scheduler_plane: BANK_PICK on exact head records with the record lock, streak cap;\none tCCD and one tRRD for every pair (no bank-group view); no row lane; andesite refresh (FGR), ZQ, page policy inside", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=17, height=1.1, group=C];
+    train [label="Training\nmc_xddr4_training_plane\nwrite leveling, MPR read leveling,\nLPDDR4 CA / WDQ training", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L2];
+    sched [label="Scheduler plane\nandesite_scheduler_plane -> mc_scheduler_plane: BANK_PICK on exact head records with the record lock, streak cap;\none tCCD and one tRRD for every pair (no bank-group view); no row lane; mc_xddr4 refresh (FGR), ZQ, andesite page policy inside", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=17, height=1.1, group=C];
     { rank=same; init; train; store; }
     init -> train -> store [style=invis, weight=10];
-    dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane\nandesite_dfi_cmd_formatter (ACT_n, BG, parity),\nwrite serializer, read aligner, FIFOs. No ODT pin", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane\nmc_xddr4_dfi_cmd_formatter (ACT_n, BG, parity),\nwrite serializer, read aligner, FIFOs. No ODT output, no DBI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     phy  [label="DFI 4.0 pin bus to the PHY (dfi_*; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12, group=C];
 
     host -> axi [dir=both, minlen=2, xlabel="AXI4 bursts down\nB back"];

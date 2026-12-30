@@ -1,0 +1,33 @@
+// mc_xddr4_zq_mpc_lpddr4: the LPDDR4 MPC calibration machine, child u_mpc of mc_xddr4_zq_ctrl. Shared MAS (andesite, diorite).
+// This .dot is the source.
+// Classes from the RTL (mc_xddr4_zq_mpc_lpddr4.sv): r_state (:71-78) -> FSM; r_wait (:79, :109, :116-121) -> Registered;
+//   zq_req_o, busy_o, done_o assigned in the state always_ff (:81-132) -> Registered;
+//   mpc_issuing_o decode and the mpc_op_o pass-through (:136-137) -> Combinational.
+digraph xddr4_zq_mpc_lpddr4 {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=2.3, ranksep=1.0, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_xddr4_zq_mpc_lpddr4: one LPDDR4 calibration per interval expiry (mc_clk = aclk; not reached in either controller today)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    twait [label="Latency (port)\nt_zq_i", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    ctl   [label="Control (ports, from mc_xddr4_zq_ctrl)\nenable_i = run and memtype LPDDR4\nstart_i = parent idle and interval at 0", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    op    [label="Opcode image (port)\nmpc_opcode_i", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; twait; ctl; op; }
+    twait -> ctl -> op [style=invis];
+    cnt   [label="Wait counter\nr_wait: loaded with t_zq_i\non the grant, counts to 0", peripheries=2, fillcolor="#D6E4F0", group=L];
+    fsm   [label="Calibration machine - r_state\nMPC_IDLE: wait for start\nMPC_ISSUE: request until granted\nMPC_WAIT: hold tZQ; MPC_DONE: one cycle", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    { rank=same; cnt; fsm; }
+    outf  [label="Output flops\nzq_req_o, busy_o, done_o", peripheries=2, fillcolor="#D6E4F0", group=C];
+    dec   [label="Decode and pass-through (comb)\nmpc_issuing_o = state is MPC_ISSUE\nmpc_op_o = mpc_opcode_i", group=R];
+    { rank=same; outf; dec; }
+    outf -> dec [style=invis];
+    bar   [label="To mc_xddr4_zq_ctrl: request (muxed onto zq_req_o), busy, done (reloads the shared interval); mpc_issuing_o and mpc_op_o are left open by both controllers",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
+    twait -> cnt [style=dashed, color="#777777", xlabel="tZQ   "];
+    ctl   -> fsm [xlabel="enable, start        "];
+    cnt   -> fsm [dir=both, constraint=false, xlabel="load on grant;\nr_wait = 0"];
+    fsm   -> outf [penwidth=1.8, xlabel="state   "];
+    op    -> dec [style=dashed, color="#777777", xlabel="        opcode image"];
+    outf  -> bar [dir=both, penwidth=1.8, xlabel="request, busy, done down;   \nzq_grant_i up   "];
+    dec   -> bar [xlabel="issuing flag,        \nopcode        "];
+}

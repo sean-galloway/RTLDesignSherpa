@@ -1,0 +1,20 @@
+// diorite_core.sv:1449-1472. Data-path flops with no reset (:1457-1466) -> Registered; the tap mux is Logic.
+digraph g_69_diorite_dfi_wrdata_offset {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_core write-data offset stage (DFI tphy_wrdata): data and mask trail the write enable by 0 to 3 dfi_clk cycles</B>>, labelloc=t, labeljust=c, fontsize=12];
+    p [label="Plane write data and mask\nw_plane_dfi_wrdata (256), w_plane_dfi_wrdata_mask (32)\non dfi_clk", style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    t [label="PHY_TIMING.t_phy_wrdata\n(CSR, 0..3, reset 0)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    { rank=same; p; t; }
+    p -> t [style=invis];
+    d [label="Delay line, T_PHY_WRDATA_MAX 3 stages\nr_wrdata_dly[3], r_wrmask_dly[3], no reset", peripheries=2, fillcolor="#D6E4F0", group=P];
+    m [label="Tap select\n0 = plane output unregistered, n = stage n - 1", group=P];
+    bar [label="dfi_wrdata_o, dfi_wrdata_mask_o. dfi_wrdata_en_o is NOT delayed (it comes straight from the plane)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11];
+    p -> d [penwidth=1.8, xlabel="write data, mask  "];
+    p -> m [style=dashed, color="#777777", constraint=false, xlabel="tap 0  "];
+    d -> m [penwidth=1.8, xlabel="stages 1..3  "];
+    t -> m [style=dashed, color="#777777", xlabel="tap  "];
+    m -> bar [penwidth=1.8, xlabel="data, mask  "];
+}

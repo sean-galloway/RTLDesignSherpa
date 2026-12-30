@@ -1,0 +1,32 @@
+// mc_xddr4_dfi_cmd_formatter (common-ip/rtl/fub/mc_xddr4_dfi_cmd_formatter.sv), the DDR4 pin encoder
+// inside mc_dfi_4p0_cmd_path (u_formatter). Shared MAS chapter ch_dfi_4p0_plane. This .dot is the source.
+// Classes from the RTL: truth-table encode and rank select (:120-182) -> Combinational; address select (:118) -> Combinational;
+//   pin register with the CA parity XOR in its D input (:185-216) -> Registered.
+digraph dfi4p0_formatter {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.1, ranksep=0.9, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>mc_xddr4_dfi_cmd_formatter (dfi_clk): one internal opcode in, the JESD79-4 DDR4 pin levels out one flop later;<BR/>idle is DESELECT, ACT carries row A16 / A15 / A14 on RAS_n / CAS_n / WE_n</B>>, labelloc=t, labeljust=c, fontsize=12];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    p_cfg [label="memtype_i, parity_en_i\n(run-time inputs, comb)", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    p_op  [label="op_i, rank_i\nfrom the command path (comb);\nOP_NOP when nothing is accepted", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    p_adr [label="bank_i, bg_i, row_i, col_i\nfrom the command path (comb)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; p_cfg; p_op; p_adr; }
+    p_cfg -> p_op -> p_adr [style=invis];
+
+    enc  [label="Truth-table encode and rank select (comb)\nACT: ACT_n low, RAS_n / CAS_n / WE_n = row A16 / A15 / A14\nRD 1101, WR 1100, MRS 1000, REF 1001, PRE 1010, ZQ 1110\nan encoded op: the addressed rank's chip select low\nOP_NOP, an op with no DDR4 code, or not DDR4:\nDESELECT (every chip select high, pins 1111)", group=C];
+    asel [label="Address select (comb)\nACT: the row\nevery other op: the column value\nbank and bank group pass through", group=R];
+    { rank=same; enc; asel; }
+
+    reg  [label="Pin register and CA parity (one flop per pin)\nparity = parity_en and XOR of ACT_n, RAS_n, CAS_n, WE_n, BA, BG\nand the address with A16..A14 masked out (each counted once, from its pin)\ndfi_cke = 'memory type is DDR4' (a placeholder the plane does not use)", peripheries=2, fillcolor="#D6E4F0", width=7.5, group=C];
+
+    bar  [label="DFI 4.0 command pins (flopped): dfi_cs, dfi_act_n, dfi_ras_n, dfi_cas_n, dfi_we_n, dfi_bank, dfi_bg, dfi_address, dfi_parity_in, dfi_cke", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, group=C];
+
+    p_op  -> enc  [penwidth=1.8, xlabel="opcode, rank      "];
+    p_cfg -> enc  [style=dashed, color="#777777", xlabel="DDR4 select      "];
+    p_adr -> asel [xlabel="      bank, bank group,\n      row, column value"];
+    enc   -> reg  [penwidth=1.8, xlabel="chip selects,      \nfour command pins      "];
+    asel  -> reg  [xlabel="      address, bank,\n      bank group"];
+    reg   -> bar  [penwidth=1.8, xlabel="DDR Command      "];
+}

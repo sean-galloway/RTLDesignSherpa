@@ -1,0 +1,31 @@
+// andesite_csr: the register groups and where each group goes. andesite MAS, CSR chapter. This .dot is the source.
+// Classes from the RTL (andesite_csr.rdl; andesite_top.sv :324-341, :388-689): register groups -> Storage;
+//   consumers are drawn as interfaces of this figure.
+digraph andesite_csr {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.7, ranksep=1.2, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_csr (u_csr in andesite_top, aclk): the register groups and the block each group feeds or reads</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cpu [label="Register port\ns_cpuif_* (12-bit address, 32-bit data)", style="rounded,filled", fillcolor="#E2EFDA", width=6, group=C];
+    g1 [label="Control, status, ID\nCTRL, STATUS, ID, BUILD\n0x000, 0x004, 0xFF0", shape=cylinder, fillcolor="#E8DFF5", group=A];
+    g2 [label="Timings and mode registers\nTIMINGS_*, MR0-6, INIT_TIMING0-3,\nDFI_PHASE, PHY_TIMING, MR_DECODE\n0x010 - 0x064, 0x0C0,\n0x240 - 0x258, 0x2A0", shape=cylinder, fillcolor="#E8DFF5", group=B];
+    g3 [label="Scheduler and page policy\nSCHED_*, PAGE_*, TIMINGS_RP_AP,\nADDR_MAP, REFRESH_TUNING\n0x048, 0x04C, 0x068 - 0x078,\n0x194 - 0x1AC, 0x1D0 - 0x1D4", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    g4 [label="Refresh, ZQ, training\nREF_*, ZQ_*, WRLVL_*,\nRDLVL_*, CATRN_*\n0x0C4 - 0x0FC, 0x140, 0x144,\n0x250, 0x25C - 0x298", shape=cylinder, fillcolor="#E8DFF5", group=D];
+    g5 [label="Counters\nOBS_ROW_HIT[8], OBS_ROW_HIT_HI[8],\n*_STATS_*, STALL_*\n0x080, 0x100, 0x148 - 0x17C,\n0x1D8 - 0x1E0", shape=cylinder, fillcolor="#E8DFF5", group=E];
+    { rank=same; g1; g2; g3; g4; g5; }
+    g1 -> g2 -> g3 -> g4 -> g5 [style=invis];
+    c1 [label="u_init (in the scheduler plane)\nrestart in;\ninit_done, init_error back", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    c2 [label="u_init, u_mode_reg,\nthe scheduler core's timers,\nu_dfi_plane", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    c3 [label="u_sched_plane (knob latch,\npick core, page policy),\nu_store (age threshold),\nu_axi_plane (address map)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    c4 [label="u_refresh, u_zq,\nu_train_plane", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    c5 [label="counters from\nu_sched_plane", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    { rank=same; c1; c2; c3; c4; c5; }
+    cpu -> g3 [dir=both, penwidth=1.8, xlabel="   read / write (every group)"];
+    g1 -> c1 [dir=both, style=dashed, color="#777777", xlabel="control,   \nstatus   "];
+    g2 -> c2 [dir=both, style=dashed, color="#777777", xlabel="timings, MR images   \nMR decode back   "];
+    g3 -> c3 [style=dashed, color="#777777", xlabel="policy   \nknobs   "];
+    g4 -> c4 [dir=both, style=dashed, color="#777777", xlabel="tuning,   \nstatus   "];
+    c5 -> g5 [style=dashed, color="#777777", constraint=false, xlabel="   counts"];
+    g5 -> c5 [style=invis];
+}

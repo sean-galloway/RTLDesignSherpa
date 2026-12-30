@@ -64,7 +64,8 @@ in the new member's directory (ruling of the Micro Architect, date not
 recorded; applied on 2026-12-03 in
 `TRK/perf-efficient-ip/gabbro-ddr3-lpddr3/task/closed/TASK-001.md:222-224`,
 "imported unmodified; no DDR2 file touched"). In RTL terms: a new technology
-gets new files (`mc_xddr3_*`, `mc_dfi_3p1_plane`) or reaches a shared block
+gets new files (`mc_xddr3_*`, `mc_dfi_3p1_plane`; for DDR4 `mc_xddr4_*`,
+`mc_dfi_4p0_plane`) or reaches a shared block
 through a parameter whose default leaves the older member bit-identical.
 
 ## Timing closure
@@ -93,9 +94,11 @@ By that rule granite's 100 MHz build (+0.006 ns) is a measurement point and
 | Shared macro suite, 2026-12-28, with MC-063 | 252 passed, 1 skipped, 6 expected failures | same suite | same suite |
 | Board, 2026-12-28 | none with the single axi4-plane | Genesys2, 100 MHz, 189 cells, 0 mismatched, `sku100align` (Chapter 10) | none |
 | Board | Nexys A7, 75 and 100 MHz, 285 cells each, 0 mismatched, 2026-12-26 | Genesys2, 100 MHz, 189 cells, 0 mismatched, 2026-12-26 | none |
+| Simulation, 2026-12-29, func level from clean (diorite's RTL of that date) | not rerun for this row | not rerun for this row | macro suite 5 passed; top suite 11 passed; lint 0 errors on `diorite_core` and `diorite_top_geared` |
+| Shared suites, 2026-12-29, func level from clean, with the DDR4 blocks moved into `common-ip` | block-level suite 350 passed; macro suite 336 passed, 1 skipped, 6 expected failures | same suites | same suites |
 | Formal | end-of-updates pass not run since the pool age; no property covers the pool age | same; the restart property fails at its base case (ISSUE-015, open) | none |
 
-: Table 13.2: Verification status of the class at commit ae51a748f with the fixes of 2026-12-27 applied
+: Table 13.2: Verification status of the class at commit ae51a748f with the fixes of 2026-12-27 applied; the rows of 2026-12-29 from the working tree of that date
 
 All simulation and board figures in the table are from memory-controllers
 MC-058 (`TRK/memory-controllers/task/active/MC-058.md`) and were recorded on
@@ -125,4 +128,9 @@ made on this tree for either member.
 - gabbro's write leveling and periodic ZQCS have never run on a board.
 - Nothing has been built or measured with more than 16 slots per direction
   or more than 8 banks.
-- diorite has no RTL to verify (Chapter 11).
+- diorite has run in simulation only, at the func level: no FULL-level
+  run, formal run, synthesis, timing run or board run exists, and there is
+  no DDR4 board target (Chapter 11). It was not priced in the model first:
+  the overlay models DDR2 devices only (Table 13.2).
+- LPDDR4 does not initialise: only the DDR4 branch of the init sequencer
+  is built (Chapter 11).

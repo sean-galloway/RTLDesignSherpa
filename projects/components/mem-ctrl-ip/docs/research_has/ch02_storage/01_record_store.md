@@ -41,7 +41,7 @@ Chapters 9 and 10 say what the move means for each. This chapter
 describes the class idea with pumice's citations; scoria and andesite
 instantiate the same two modules
 (`research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`;
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`, `:594`).
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:565`, `:689`).
 
 Two names are used with care below. The **record** is the unit the
 axi4-plane cuts a host burst into. Since 2026-12-27 every controller's

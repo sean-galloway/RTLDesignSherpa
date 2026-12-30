@@ -1,7 +1,7 @@
-// andesite_scheduler_plane as andesite_core builds it (REC_STORE removed by MC-063). andesite MAS, scheduler chapter.
+// andesite_scheduler_plane as andesite_core builds it (REC_STORE removed by MC-063; DDR4 blocks from common-ip since MC-066 step 1; knobs are ports). andesite MAS, scheduler chapter.
 // This .dot is the source.
 // Classes from the RTL (andesite_scheduler_plane.sv): u_init -> FSM; u_mode_reg -> Storage (register file);
-//   u_refresh, u_zq -> Registered (requests are flops); the bank-group stand-in is inside u_core since MC-063 (mc_scheduler_plane g_bg_standin);
+//   u_refresh -> Registered (requests are flops); u_zq -> FSM (r_state, mc_xddr4_zq_ctrl.sv:77-82); the bank-group stand-in is inside u_core since MC-063 (mc_scheduler_plane g_bg_standin);
 //   u_core (mc_scheduler_plane, BANK_PICK inside) -> pick; u_page_policy -> Registered (counters);
 //   g_cmd_history.u_cmd_history -> Optional (CMD_HISTORY_EN != 0), simulation-only assertions.
 digraph andesite_sched_plane {
@@ -9,17 +9,17 @@ digraph andesite_sched_plane {
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
     graph [splines=ortho, nodesep=0.9, ranksep=1.1, newrank=true, fontname="Helvetica",
-           label=<<B>andesite_scheduler_plane: andesite's init, mode register, refresh, ZQ and page-policy counters around the common scheduler core, on aclk</B>>, labelloc=t, labeljust=c, fontsize=12];
+           label=<<B>andesite_scheduler_plane: the common DDR4 init, mode register, refresh and ZQ blocks and andesite's page-policy counters around the common scheduler core, on aclk</B>>, labelloc=t, labeljust=c, fontsize=12];
     store [label="From mc_store_cam\nhead records, slot facts,\nins_hold (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
-    tim   [label="Timing ports\nt_ccd_i, t_ccd_l_i,\nt_rrd_i, t_rrd_l_i", style="rounded,filled", fillcolor="#E2EFDA", group=A];
-    trn   [label="From the training plane\ntrn_cmd_* (req, op, bank,\naddr, mpc)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
-    init  [label="Init sequencer\nandesite_init_sequencer - u_init\nRESET_n, CKE, 7 x MRS, ZQCL", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=I];
+    tim   [label="Timing and knob ports\nt_ccd_i, t_ccd_l_i, t_rrd_i, t_rrd_l_i;\nknobs_i, read priority, adaptive switch,\nstreak cap, tRP_AP (from andesite_core)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    trn   [label="From the training plane\ntrn_cmd_* (req, op, MR index,\naddr, mpc)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    init  [label="Init sequencer\nmc_xddr4_init_sequencer - u_init\nRESET_n, CKE, 7 x MRS, ZQCL\nMR0 sent with A8 set, MR5 with DBI bits 0", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=I];
     { rank=same; init; tim; store; trn; }
     init -> tim -> store -> trn [style=invis];
 
-    mr    [label="Mode register images\nandesite_mode_register - u_mode_reg\nMR0 to MR6 per rank; derived\nRTT, DBI, write-leveling outputs", shape=cylinder, fillcolor="#E8DFF5", group=I];
-    ref   [label="Refresh control\nandesite_refresh_ctrl - u_refresh\ntREFI countdown, backlog,\nFGR, postpone and pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
-    zq    [label="ZQ control\nandesite_zq_ctrl - u_zq\ninterval countdown, ZQCS request", peripheries=2, fillcolor="#D6E4F0", group=Z];
+    mr    [label="Mode register images\nmc_xddr4_mode_register - u_mode_reg\nMR0 to MR6 per rank; derived\nRTT, DBI, write-leveling outputs", shape=cylinder, fillcolor="#E8DFF5", group=I];
+    ref   [label="Refresh control\nmc_xddr4_refresh_ctrl - u_refresh\ntREFI countdown, backlog,\nFGR, postpone and pull-in", peripheries=2, fillcolor="#D6E4F0", group=R];
+    zq    [label="ZQ control\nmc_xddr4_zq_ctrl - u_zq\ninterval countdown, ZQCS request", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=Z];
     { rank=same; mr; ref; zq; }
 
     core  [label="Common scheduler core\nmc_scheduler_plane - u_core\nevery policy parameter from andesite_sched_cfg.svh: BANK_PICK, exact head records, record lock, streak cap;\nknob latch, bank timers, global timers, mc_page_policy, command release;\nbank-group stand-in: one tCCD and one tRRD (larger of plain and _L), cmd_bg_o = upper bits of the bank", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=11, height=1.5, group=C];
@@ -32,7 +32,7 @@ digraph andesite_sched_plane {
 
     init -> mr   [xlabel="MR image,   \nload   "];
     init -> core [xlabel="INIT: MRS, ZQCL   \n(accept back)   "];
-    tim  -> core [style=dashed, color="#777777", xlabel="plain and   \n_L values   "];
+    tim  -> core [style=dashed, color="#777777", xlabel="plain and _L values;   \nrun-time knobs   "];
     store -> core [dir=both, penwidth=1.8, xlabel="   WR, RD head records down\n   commit, issue, masks up"];
     ref  -> core [xlabel="   REF request\n   (grant back)"];
     zq   -> core [xlabel="   ZQCS request\n   (grant back)"];

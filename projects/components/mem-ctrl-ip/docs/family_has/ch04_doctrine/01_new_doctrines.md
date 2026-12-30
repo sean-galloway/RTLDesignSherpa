@@ -56,7 +56,7 @@ parameter, not with the product of all parameters.
 
 **Reason.** Refresh across the generations fails the first part, so
 refresh is one controller per generation (`mc_xddr2_refresh_ctrl`,
-`mc_xddr3_refresh_ctrl`, andesite's own) and not one parameterized block.
+`mc_xddr3_refresh_ctrl`, `mc_xddr4_refresh_ctrl`) and not one parameterized block.
 The DFI revision fails it too (Chapter 6). The storage-plane is the same
 kind of boundary: it is a block chosen by the flavor, and `NUM_QUEUES` on
 the per-bank FIFO store is a count inside one block.
@@ -111,8 +111,10 @@ sharing looks.
 **Reason.** common-ip exists so that features compose across controllers,
 not so that code is written once. The DDR2 and DDR3 init, mode-register,
 refresh and training blocks each have two customers and are in common-ip.
-andesite's DDR4 blocks have one and stay in andesite's tree until diorite
-has RTL.
+the DDR4 blocks had one (andesite) and stayed in andesite's tree until
+diorite had RTL; on 2026-12-29 diorite became their second customer and
+they moved to common-ip as `mc_xddr4_*` (memory-controllers MC-066, step
+1).
 
 **The record store stays in common-ip for pumice and all future research
 controllers** (ruled 2026-12-21). When it was ruled it had one customer;

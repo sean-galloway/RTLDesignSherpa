@@ -156,6 +156,18 @@ one bank cannot take the whole pool from the other direction. The comment at
 ST:129-133 records the measurement behind the cap. Both members build the
 cap at 6 (Chapter 12).
 
+## diorite
+
+diorite builds the same store on a 16-bank device: 16 bank queues per
+direction, the flat index of 4 bank groups of 4 banks, on a pool of 16 with
+queues 8 deep, two head records per bank and the pool age on (DC:678-698,
+DC:110-111, DC:122, `diorite_sched_cfg.svh:18`). The pool and queue depth
+are gabbro's and are not measured on DDR4: twice gabbro's queues share the
+same pool, and the settings file says a 16-bank device may need 32
+(memory-controllers MC-065). Where this chapter says "both members" it
+means granite and gabbro, the two with board results; diorite's latency
+knobs carry gabbro's values (`diorite_pkg.sv:80-84`).
+
 ## What this chapter does not cover
 
 The admission holds, the head bypass, the write-data path through the slots

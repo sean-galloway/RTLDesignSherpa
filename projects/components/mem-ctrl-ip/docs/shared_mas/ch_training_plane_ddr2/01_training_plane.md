@@ -71,7 +71,7 @@ at the core defaults, so the block is documented once (the Micro Architect,
 2026-12-27). The comparison was made from the RTL; the evidence, and
 everything that is specific to one core, is in
 [Per controller](#per-controller). gabbro builds a different module
-(`mc_xddr3_training_plane`) and has its own chapter.
+(`mc_xddr3_training_plane`) and has its own chapter; andesite and diorite build `mc_xddr4_training_plane` (see [the DDR4 training plane chapter](../ch_xddr4_training_plane/01_xddr4_training_plane.md)). Neither DDR4 core builds `mc_training_plane`.
 
 The chapter has a different chapter number in each book, so its figures,
 tables and sections are numbered `TR.n` in this source; each book's build

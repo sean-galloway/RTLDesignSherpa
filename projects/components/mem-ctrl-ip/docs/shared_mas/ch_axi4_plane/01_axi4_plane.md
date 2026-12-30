@@ -21,7 +21,7 @@
 
 # `mc_axi4_plane`: The One axi4-plane
 
-`mc_axi4_plane` is the AXI4 front end of every memory controller in this family: granite, gabbro and pumice instantiate the same module in front of whichever storage-plane they use (`common-ip/rtl/macro/mc_axi4_plane.sv:7-12`). It takes whole host AXI4 bursts and hands the storage-plane three things: records (one per page chunk of an AW or AR), write beats already padded to whole DRAM bursts, and a place for the read data to come back to. It answers the host with one B per AW and with R beats framed to exactly the beats the host asked for. It has no per-store mode: `mc_store_bank_fifo` and `mc_store_cam` see the same record interface (`mc_axi4_plane.sv:10-12`, `:130-165`). The one parameter that follows the store is the form of the read return, `RD_RETURN_RING` (`:26-36`).
+`mc_axi4_plane` is the AXI4 front end of every memory controller in this family: granite, gabbro, pumice, scoria, diorite and andesite instantiate the same module in front of whichever storage-plane they use (`common-ip/rtl/macro/mc_axi4_plane.sv:7-12`). It takes whole host AXI4 bursts and hands the storage-plane three things: records (one per page chunk of an AW or AR), write beats already padded to whole DRAM bursts, and a place for the read data to come back to. It answers the host with one B per AW and with R beats framed to exactly the beats the host asked for. It has no per-store mode: `mc_store_bank_fifo` and `mc_store_cam` see the same record interface (`mc_axi4_plane.sv:10-12`, `:130-165`). The one parameter that follows the store is the form of the read return, `RD_RETURN_RING` (`:26-36`).
 
 Terms used in this chapter:
 
@@ -358,31 +358,31 @@ Above the intake, the write aggregator (when built) turns one B into one B per o
 
 ## What each controller sets
 
-### Table AX.9: Instance parameters of `u_axi_plane` in the three controllers
+### Table AX.9: Instance parameters of `u_axi_plane` in granite, gabbro, pumice, diorite and andesite
 
-| Parameter | granite | gabbro | pumice |
-|---|---|---|---|
-| Instance | `granite_core.sv:491-605` | `gabbro_core.sv:585-699` | `pumice_core.sv:773-858` |
-| Storage-plane behind it | `mc_store_bank_fifo` (`granite_core.sv:618`) | `mc_store_bank_fifo` (`gabbro_core.sv:710`) | `mc_store_cam` (`pumice_core.sv:860`) |
-| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH`, default 8 | `IW` | `IW` |
-| `AXI_ADDR_WIDTH` | `AW` = `AXI_ADDR_WIDTH`, default 32 | `AW` | `AW` |
-| `AXI_DATA_WIDTH` | `DW` = `DRAM_BEAT_WIDTH * DFI_RATE`; 128 at the core defaults (`granite_core.sv:39-40`, `:154-155`) | `DW`; 256 at the package defaults (`gabbro_pkg.sv:35`, `:39`; `gabbro_core.sv:181-182`) | `DW`; 128 at the core defaults (`pumice_core.sv:54-55`, `:259-260`) |
-| `AXI_USER_WIDTH` | `UW` = 1 (`:158`) | `UW` = 1 (`:185`) | `UW` = 1 (`:346`) |
-| `NUM_RANKS` / `NUM_BANKS` | core parameters, defaults 1 / 8 | core parameters, defaults 1 / 8 (`gabbro_pkg.sv:31-32`) | core parameters |
-| `ROW_WIDTH` / `COL_WIDTH` | core parameters, defaults 14 / 10 | core parameters, defaults 15 / 10 (`gabbro_pkg.sv:33-34`) | core parameters |
-| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults (`:39`, `:143`) | same formula; 2 at the defaults (`gabbro_pkg.sv:40`; `gabbro_core.sv:161`) | same formula; 3 at the defaults (`:58`, `:312`) |
-| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`:40`, `:144-148`) | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:162-166`) | `BURST_WORDS`; 4 at the defaults (`:59`, `:313-330`) |
-| `BG_WIDTH`, `HAS_BG` | not passed: 1, 0 | not passed: 1, 0 | not passed: 1, 0 |
-| `NUM_ENTRIES` | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 8 (`granite_core.sv:43`; `granite_sched_cfg.svh:16`); 16 until 2026-12-29 (memory-controllers MC-065). The padder's window queue is then 16 deep | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 16 (`gabbro_core.sv:74`; `gabbro_sched_cfg.svh:16`); the second ruling of 2026-12-29 kept gabbro's pool at 16 (memory-controllers MC-065). The padder's window queue is 32 deep | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:62`, `:527`) |
-| `REC_MAX_BURSTS` | not passed: 255 | not passed: 255 | `REC_MAX_BURSTS`, default 255 (`:65`) |
-| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`:42`) | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | `RD_RET_DEPTH`, default 32 (`:81`) |
-| `RD_RETURN_RING` | 1 | 1 | 0 |
-| `RD_RET_BYPASS` | `GRANITE_RD_RET_BYPASS` = 1 (`granite_pkg.sv:79`) | `GABBRO_RD_RET_BYPASS` = 1 (`gabbro_pkg.sv:84`) | not passed: 0 (no ring) |
-| `RD_RET_FALLTHRU` | `GRANITE_RD_RET_FALLTHRU` = 1 (`granite_pkg.sv:87`) | `GABBRO_RD_RET_FALLTHRU` = 1 (`gabbro_pkg.sv:85`) | not passed: 0 (no ring) |
-| `AGG_DEPTH` | 0 | 0 | `AGG_DEPTH`, default 0 (`:74`) |
-| `NARROW_EN` | `NARROW_EN`, default 0 (`:106`) | `NARROW_EN`, default 0 (`gabbro_core.sv:124`) | 0 |
-| `NARROW_DEPTH`, `NARROW_AWQ_DEPTH` | not passed: `RD_RET_DEPTH + 8`, 8 | not passed: `RD_RET_DEPTH + 8`, 8 | not passed (no narrow pack) |
-| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`:86`) | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:104`) | not passed: 4, 4 |
+| Parameter | granite | gabbro | pumice | diorite | andesite |
+|---|---|---|---|---|---|
+| Instance | `granite_core.sv:491-605` | `gabbro_core.sv:585-699` | `pumice_core.sv:773-858` | `diorite_core.sv:553-668` | `andesite_core.sv:565-681` |
+| Storage-plane behind it | `mc_store_bank_fifo` (`granite_core.sv:618`) | `mc_store_bank_fifo` (`gabbro_core.sv:710`) | `mc_store_cam` (`pumice_core.sv:860`) | `mc_store_bank_fifo` (`diorite_core.sv:678`) | `mc_store_cam` (`andesite_core.sv:689`) |
+| `AXI_ID_WIDTH` | `IW` = `AXI_ID_WIDTH`, default 8 | `IW` | `IW` | `IW`, default 8 (`:83`, `:174`) | `IW`, default 8 (`:71`, `:111`) |
+| `AXI_ADDR_WIDTH` | `AW` = `AXI_ADDR_WIDTH`, default 32 | `AW` | `AW` | `AW`, default 32 | `AW`, default 32 |
+| `AXI_DATA_WIDTH` | `DW` = `DRAM_BEAT_WIDTH * DFI_RATE`; 128 at the core defaults (`granite_core.sv:39-40`, `:154-155`) | `DW`; 256 at the package defaults (`gabbro_pkg.sv:35`, `:39`; `gabbro_core.sv:181-182`) | `DW`; 128 at the core defaults (`pumice_core.sv:54-55`, `:259-260`) | `DW` = 64 x 4 = 256 (`diorite_pkg.sv:45-50`; `diorite_core.sv:172`) | `DW` = `DFI_DATA_WIDTH` = 64 x 2 = 128 at the core defaults (`andesite_core.sv:80-81`, `:109`) |
+| `AXI_USER_WIDTH` | `UW` = 1 (`:158`) | `UW` = 1 (`:185`) | `UW` = 1 (`:346`) | `UW` = 1 (`:176`) | `UW` = 1 (`:113`) |
+| `NUM_RANKS` / `NUM_BANKS` | core parameters, defaults 1 / 8 | core parameters, defaults 1 / 8 (`gabbro_pkg.sv:31-32`) | core parameters | 1 / 16, the flat {BG, BA} (`diorite_pkg.sv:39-40`; `g_bad_geo`, `diorite_core.sv:400`) | 1 / 16, the flat {BG, BA} (`andesite_core.sv:73`, `:75`; `g_bad_geo`, `:400`) |
+| `ROW_WIDTH` / `COL_WIDTH` | core parameters, defaults 14 / 10 | core parameters, defaults 15 / 10 (`gabbro_pkg.sv:33-34`) | core parameters | 15 / 10 (`diorite_pkg.sv:42-43`) | 14 / 10 (`andesite_core.sv:77-78`) |
+| `BYTE_OFFSET_WIDTH` | `$clog2(DRAM_DEVICE_WIDTH / 8)`; 3 at the defaults (`:39`, `:143`) | same formula; 2 at the defaults (`gabbro_pkg.sv:40`; `gabbro_core.sv:161`) | same formula; 3 at the defaults (`:58`, `:312`) | 2: 32-bit device (`diorite_core.sv:162`) | 3: `DRAM_DEVICE_WIDTH` = 64 (`andesite_core.sv:82`, `:98`) |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS`; 4 at the defaults (`:40`, `:144-148`) | `BURST_WORDS`; 1 at the defaults (`gabbro_pkg.sv:35`, `:39-41`; `gabbro_core.sv:162-166`) | `BURST_WORDS`; 4 at the defaults (`:59`, `:313-330`) | `BURST_WORDS` = 1 (`diorite_core.sv:166`) | `BURST_WORDS` = 4 (`andesite_core.sv:102`) |
+| `BG_WIDTH`, `HAS_BG` | not passed: 1, 0 | not passed: 1, 0 | not passed: 1, 0 | not passed BG_WIDTH; `HAS_BG` 0, the group is folded into the bank index (`diorite_core.sv:563`) | `HAS_BG` 0, folded the same way (`andesite_core.sv:575`) |
+| `NUM_ENTRIES` | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 8 (`granite_core.sv:43`; `granite_sched_cfg.svh:16`); 16 until 2026-12-29 (memory-controllers MC-065). The padder's window queue is then 16 deep | `NUM_ENTRIES`, default `CFG_NUM_ENTRIES` = 16 (`gabbro_core.sv:74`; `gabbro_sched_cfg.svh:16`); the second ruling of 2026-12-29 kept gabbro's pool at 16 (memory-controllers MC-065). The padder's window queue is 32 deep | `CAM_N` = `NUM_ENTRIES`, default 16 (`pumice_core.sv:62`, `:527`) | `CFG_NUM_ENTRIES` = 16 (`diorite_core.sv:96`; `diorite_sched_cfg.svh:18`, a `DRIFT` line against granite); the window queue is 32 deep, as gabbro | `CFG_NUM_ENTRIES` = 16 (`andesite_core.sv:84`; `andesite_sched_cfg.svh:16`) |
+| `REC_MAX_BURSTS` | not passed: 255 | not passed: 255 | `REC_MAX_BURSTS`, default 255 (`:65`) | not passed: 255 | `REC_MAX_BURSTS` = 255 (`andesite_core.sv:87`, `:578`) |
+| `RD_RET_DEPTH` | `RD_RET_DEPTH`, default 32 (`:42`) | `RD_RET_DEPTH`, default 32 (`gabbro_core.sv:75`) | `RD_RET_DEPTH`, default 32 (`:81`) | `RD_RET_DEPTH` = 32 (`diorite_core.sv:97`) | `RD_RET_DEPTH` = 32 (`andesite_core.sv:90`) |
+| `RD_RETURN_RING` | 1 | 1 | 0 | 1 (`diorite_core.sv:567`) | 0 (`andesite_core.sv:580`) |
+| `RD_RET_BYPASS` | `GRANITE_RD_RET_BYPASS` = 1 (`granite_pkg.sv:79`) | `GABBRO_RD_RET_BYPASS` = 1 (`gabbro_pkg.sv:84`) | not passed: 0 (no ring) | `DIORITE_RD_RET_BYPASS` = 1 (`diorite_pkg.sv:80`) | not passed: 0 (no ring) |
+| `RD_RET_FALLTHRU` | `GRANITE_RD_RET_FALLTHRU` = 1 (`granite_pkg.sv:87`) | `GABBRO_RD_RET_FALLTHRU` = 1 (`gabbro_pkg.sv:85`) | not passed: 0 (no ring) | `DIORITE_RD_RET_FALLTHRU` = 1 (`diorite_pkg.sv:81`) | not passed: 0 (no ring) |
+| `AGG_DEPTH` | 0 | 0 | `AGG_DEPTH`, default 0 (`:74`) | 0 | 0 |
+| `NARROW_EN` | `NARROW_EN`, default 0 (`:106`) | `NARROW_EN`, default 0 (`gabbro_core.sv:124`) | 0 | `NARROW_EN`, default 0 (`diorite_core.sv:116`) | 0 (`andesite_core.sv:582`) |
+| `NARROW_DEPTH`, `NARROW_AWQ_DEPTH` | not passed: `RD_RET_DEPTH + 8`, 8 | not passed: `RD_RET_DEPTH + 8`, 8 | not passed (no narrow pack) | not passed: `RD_RET_DEPTH + 8`, 8 | not passed (no narrow pack) |
+| `SKID_DEPTH_R`, `SKID_DEPTH_W` | `AXI_SKID_DEPTH`, default 2 (`:86`) | `AXI_SKID_DEPTH`, default 2 (`gabbro_core.sv:104`) | not passed: 4, 4 | `AXI_SKID_DEPTH`, default 2 (`diorite_core.sv:115`) | not passed: 4, 4 |
 
 Bare `:n` references in a column are to that controller's core file. The values a board build overrides are in each controller's own chapter.
 
@@ -390,7 +390,7 @@ Bare `:n` references in a column are to that controller's core file. The values 
 
 The plane has no snarf (answering a read from a write still in the store), no read or write combining, and no shared address mapper; each intake has its own mapper (`mc_axi4_plane.sv:51`). granite_core and gabbro_core stop elaboration if `STORE_MERGE_EN`, `HAS_SNARF` or `SHARED_ADDR_MAP` is set (`granite_core.sv:487-489`; `gabbro_core.sv:581-583`), and pumice_core does the same for its merge and snarf parameters (`pumice_core.sv:536-541`).
 
-The two planes this one replaced are archived, kept for the record and not built by granite, gabbro or pumice: the per-burst `mc_axi4_plane` and `mc_axi4_rec_plane` are in `common-ip/rtl/macro/archive/`, with their filelists in `common-ip/rtl/filelists/archive/`. No controller builds either since scoria and andesite moved to this plane on 2026-12-27 (MC-060; `mc_axi4_plane.sv:52-53`). Table AX.9 lists granite, gabbro and pumice; the scoria and andesite books give their instance values in their own chapter "`mc_axi4_plane` as <controller> builds it".
+The two planes this one replaced are archived, kept for the record and not built by granite, gabbro, pumice, diorite or andesite: the per-burst `mc_axi4_plane` and `mc_axi4_rec_plane` are in `common-ip/rtl/macro/archive/`, with their filelists in `common-ip/rtl/filelists/archive/`. No controller builds either since scoria and andesite moved to this plane on 2026-12-27 (MC-060; `mc_axi4_plane.sv:52-53`). Table AX.9 lists granite, gabbro, pumice, diorite and andesite; the scoria book gives its instance values in its own chapter "`mc_axi4_plane` as <controller> builds it".
 
 ## Rulings behind this plane
 

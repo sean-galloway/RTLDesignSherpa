@@ -11,7 +11,8 @@
 // the controller's instance binds .X(CFG_X) (MC-063); the same test holds it.
 // A setting described as "out of reset" is a register reset where the controller
 // has the register: the RDL reset value must equal it.
-// diorite has no RTL yet: this file is granite's, ready for the core.
+// diorite_core binds every CFG_* below (MC-066). Granite's values, except the
+// lines marked DRIFT, which DDR4 or diorite's DFI 4.0 plane forces.
 // verilator lint_off UNUSEDPARAM
     // ---- store contract and pick core ----
     localparam int CFG_NUM_ENTRIES            = 16,     // seam entries per direction (MC-065) -- DRIFT (granite 8): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues (BANK_FIFO_DEPTH); a 16-bank device may need 32; not measured, to be priced in the model first
@@ -21,7 +22,7 @@
     localparam bit CFG_REC_LOCK               = 1'b0,   // mc_cmd_arb_bank REC_LOCK: the record lock (MC-043)
     localparam bit CFG_GATED_ROW              = 1'b0,   // mc_cmd_arb_bank GATED_ROW: a gated record is a row candidate only (MC-051)
     // ---- row lane and command release ----
-    localparam bit CFG_DUAL_ISSUE             = 1'b1,   // build the row lane
+    localparam bit CFG_DUAL_ISSUE             = 1'b0,   // build the row lane -- DRIFT (granite 1'b1): mc_dfi_4p0_plane has no row-lane port and takes one command per DFI cycle, so a second command per cycle has nowhere to go (MC-066)
     localparam bit CFG_FAST_RD_RELEASE        = 1'b1,   // build the fast read release
     localparam bit CFG_FAST_REARM_SPAN        = 1'b1,   // fast release re-arms on the span rule (BUG-009)
     // ---- pick core, BANK_PICK ----

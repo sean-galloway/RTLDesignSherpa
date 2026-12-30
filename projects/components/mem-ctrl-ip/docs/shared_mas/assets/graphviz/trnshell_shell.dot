@@ -1,6 +1,6 @@
 // mc_training_shell (common-ip/rtl/macro/mc_training_shell.sv), the generic
 // shell every training plane wraps: mc_training_plane (granite, pumice),
-// mc_xddr3_training_plane (gabbro, scoria), andesite_training_plane.
+// mc_xddr3_training_plane (gabbro, scoria), mc_xddr4_training_plane (andesite, diorite).
 // Layout derived from training_shell.dot (the DDR2 / LPDDR2 instance, in
 // ch_training_plane_ddr2); this figure draws the module for any client.
 // Classes from the RTL:

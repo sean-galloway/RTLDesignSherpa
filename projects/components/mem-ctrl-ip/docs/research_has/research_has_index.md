@@ -24,10 +24,10 @@
 # Research Class Memory Controllers Hardware Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-12-27
+**Date:** 2026-12-30
 **Status:** Revision 0.1. The research class is the proving ground of the
 mem-ctrl-ip family: pumice (DDR2 / LPDDR2), scoria (DDR3 / LPDDR3) and
-andesite (DDR4 / LPDDR4). This book gives the ideas that define the class
+andesite (DDR4 / LPDDR4; simulated since 2026-12-29, no board). This book gives the ideas that define the class
 (records in a CAM store, per-bank head records, one FR-FCFS pick with a
 row lane, a read return in issue order, settings as registers), the frame
 they sit in, and a chapter per technology saying what that technology

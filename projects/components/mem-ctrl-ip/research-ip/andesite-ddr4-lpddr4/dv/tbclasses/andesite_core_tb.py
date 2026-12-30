@@ -54,17 +54,59 @@ from tbclasses.andesite_dram_configs import (  # noqa: E402
     dram_config, describe, jedec_ns,
 )
 
+
+_COMMON_TB = os.path.join(_repo_root, "projects", "components", "mem-ctrl-ip",
+                          "common-ip", "dv", "tbclasses")
+if _COMMON_TB not in sys.path:
+    sys.path.insert(0, _COMMON_TB)
+from mc_xddr4_dfi_decode import (  # noqa: E402,F401
+    Ddr4ActRowCheckMixin, MR5_DM_EN, MR5_RD_DBI, MR5_WR_DBI,
+    DDR4_DEVICE_BANKS, ddr4_bank_probe, ddr4_init_image_errors,
+    ddr4_init_mrs_errors, ddr4_mr_images,
+)
+
+_REGMAP_PATH = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "regs", "generated",
+    "andesite_csr_regmap.py"))
+
+
+def reset_mr_images() -> dict:
+    """{MR index: MRx.VAL reset} from the generated register map, by name:
+    the images andesite_top hands the core out of reset."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("andesite_csr_regmap",
+                                                  _REGMAP_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    regs = {}
+
+    def walk(tree):
+        for name, node in tree.items():
+            if isinstance(node, dict):
+                if node.get("type") == "reg":
+                    regs[name] = node
+                else:
+                    walk(node)
+    walk(mod.top_block)
+    return {i: int(str(regs[f"MR{i}"]["VAL"]["default"]), 0) for i in range(7)}
+
 MEMTYPE_DDR4 = 0b010
 PAGE_OPEN = 0
 
 
-class AndesiteDFISlavePHY(DFISlavePHY):
+class AndesiteDFISlavePHY(Ddr4ActRowCheckMixin, DFISlavePHY):
     """DFISlavePHY variant that decodes DDR4 ACT_n command encodings.
+
+    Every ACTIVATE's row is rebuilt from the pins (A16/A15/A14 on
+    RAS_n/CAS_n/WE_n) and held against dfi_address by the shared mixin: a
+    mismatch raises (memory-controllers BUG-025).
 
     The stock BFM decodes commands from ``ras_n/cas_n/we_n`` only, which
     misses a DDR4 ACT command (``act_n==0`` with ``ras_n/cas_n/we_n``
-    carrying address bits). andesite's formatter follows the DDR4 truth
-    table, so the slave must look at ``act_n`` too.
+    carrying address bits A16..A14). This decoder is the JESD79-4 command
+    truth table, not the formatter's: until memory-controllers BUG-024 it
+    also accepted ACT_n-low MRS (0000) and REF (0001), which the formatter
+    drove and which a DDR4 device decodes as ACTIVATE.
     """
 
     def _decode_command(self):
@@ -81,21 +123,20 @@ class AndesiteDFISlavePHY(DFISlavePHY):
         cas_n = (int(self.bus.cas_n.value) >> p) & 1
         we_n  = (int(self.bus.we_n.value)  >> p) & 1
 
+        # JESD79-4 command truth table: ACT_n low is ACTIVATE, whatever
+        # RAS_n/CAS_n/WE_n carry (they are A16/A15/A14 then).
         if act_n == 0:
-            if ras_n == 1 and cas_n == 1 and we_n == 1:
-                return DRAMCommand.ACT
-            if ras_n == 0 and cas_n == 0 and we_n == 0:
-                return DRAMCommand.MRS
-            if ras_n == 0 and cas_n == 0 and we_n == 1:
-                return DRAMCommand.REF
+            return DRAMCommand.ACT
+        # ACT_n high: the classic RAS/CAS/WE codes, except 011, which is the
+        # DDR3 ACTIVATE in the stock table and reserved in DDR4.
+        if (ras_n, cas_n, we_n) == (0, 1, 1):
             return DRAMCommand.NOP
-
         return _CMD_DECODE.get((ras_n, cas_n, we_n), DRAMCommand.NOP)
 
 
 class AndesiteCoreTB:
     def __init__(self, dut, *, config=None, row_width: int = 14,
-                 col_width: int = 10, num_banks: int = 8, num_bg: int = 4,
+                 col_width: int = 10, num_banks: int = 16, num_bg: int = 4,
                  num_ranks: int = 1, axi_id_width: int = 8,
                  axi_addr_width: int = 32, dram_beat_width: int = 64,
                  dram_device_width: int = 64, cl: int = 11, cwl: int = 9):
@@ -123,12 +164,12 @@ class AndesiteCoreTB:
         self.dram_bl = self.meta['dram_bl']
 
         self.mapping = AddressMapping(
-            num_ranks=num_ranks, num_banks=num_banks,
+            num_ranks=num_ranks, num_banks=DDR4_DEVICE_BANKS,   # the DEVICE: 4 BG x 4 BA
             num_rows=1 << row_width, num_cols=1 << col_width,
             mapping=("rank|row|bank|col" if num_ranks > 1 else "row|bank|col"),
         )
         self.memory = MemoryModel(
-            num_lines=num_ranks * num_banks * (1 << row_width) * (1 << col_width),
+            num_lines=num_ranks * DDR4_DEVICE_BANKS * (1 << row_width) * (1 << col_width),
             bytes_per_line=self.dram_device_bytes, log=self.log,
         )
         self.dfi_base = DFIBase(
@@ -243,15 +284,12 @@ class AndesiteCoreTB:
         d.t_mod_wait_i.value = 4
         d.t_zqinit_wait_i.value = 4
         d.init_restart_i.value = 0
-        # DDR4 MR images: zero means "safe defaults" for the PHY model.
-        # A real DDR4 init sequence would program these from the config.
-        d.mr0_i.value = 0
-        d.mr1_i.value = 0
-        d.mr2_i.value = 0
-        d.mr3_i.value = 0
-        d.mr4_i.value = 0
-        d.mr5_i.value = 0
-        d.mr6_i.value = 0
+        # DDR4 MR images: the register map's reset set (a valid DDR4-1600
+        # set with the data mask on), by name. They were all 0 until
+        # memory-controllers BUG-027 / BUG-029: DLL off, DM off, tCCD_L 4.
+        self.mr = reset_mr_images()
+        for i, image in self.mr.items():
+            getattr(d, f"mr{i}_i").value = image
         d.zq_enable_i.value = 0
         d.zq_interval_i.value = 0
         d.t_zqcs_i.value = 16
@@ -309,6 +347,18 @@ class AndesiteCoreTB:
         flat = self.mapping.tuple_to_flat(rank, bank, row, col)
         return flat * self.dram_device_bytes
 
+    def peek_device(self, bg: int, ba: int, row: int, col: int,
+                    length: int) -> bytes:
+        """The DRAM model at DEVICE coordinates: bank group and bank address
+        as on the pins, not a host address run through `decode`."""
+        out = bytearray()
+        step = self.dram_device_bytes
+        for k in range(0, length, step):
+            flat = self.mapping.tuple_to_flat(0, (bg << 2) | ba, row,
+                                              col + k // step)
+            out += bytes(self.memory.read(flat * step, step))
+        return bytes(out[:length])
+
     def peek_memory(self, byte_addr: int, length: int) -> bytes:
         out = bytearray()
         step = self.dram_device_bytes
@@ -327,11 +377,12 @@ class AndesiteCoreTB:
     def decode(self, byte_addr: int):
         word = byte_addr // self.dram_device_bytes
         col = word & ((1 << self.col_width) - 1)
+        # ROW_MAJOR [row | flat bank {BG, BA} | col]: the bank group is the
+        # flat bank's upper bits, there is no separate bank-group field
+        # (andesite_core header; HAS_BG = 0).
         bank_width = max(1, (self.num_banks - 1).bit_length())
         bank = (word >> self.col_width) & ((1 << bank_width) - 1)
-        # The RTL addr_mapper places the bank-group field between bank and row.
-        bg_width = max(0, (self.num_bg - 1).bit_length())
-        row = word >> (self.col_width + bank_width + bg_width)
+        row = word >> (self.col_width + bank_width)
         return (0, bank, row & ((1 << self.row_width) - 1), col)
 
     def stat(self, name):

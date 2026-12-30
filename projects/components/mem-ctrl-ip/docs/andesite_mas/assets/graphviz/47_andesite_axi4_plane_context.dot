@@ -1,7 +1,7 @@
 // mc_axi4_plane as andesite builds it: the instance in its controller context. andesite MAS.
 // This .dot is the source. The plane's internals are in the shared chapter
 // (shared_mas/ch_axi4_plane/01_axi4_plane.md).
-// Classes from the RTL (andesite_core.sv :466-584, :592-696, :991-1059):
+// Classes from the RTL (andesite_core.sv :565-681, :689-793, :832-1042, :1133-1203):
 //   host AXI4, address-map inputs -> Interface. u_axi_plane -> Registered. u_store -> Storage.
 //   u_sched_plane, u_dfi_plane -> Registered.
 digraph andesite_axi4_plane_context {
@@ -13,7 +13,7 @@ digraph andesite_axi4_plane_context {
     host [label="Host AXI4 slave port\ns_axi_aw*, s_axi_w*, s_axi_b*,\ns_axi_ar*, s_axi_r*", style="rounded,filled", fillcolor="#E2EFDA", group=P];
     csr [label="Address-map inputs (core ports)\nbank_lsb_i, hash_en_i, hash_seed_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
     { rank=same; csr; host; }
-    plane [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING = 0, NARROW_EN = 0, AGG_DEPTH = 0,\nBG_WIDTH = 2, HAS_BG = 1", peripheries=2, fillcolor="#D6E4F0", group=P];
+    plane [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nRD_RETURN_RING = 0, NARROW_EN = 0, AGG_DEPTH = 0,\nNUM_BANKS = 16 (flat {BG, BA}), HAS_BG = 0", peripheries=2, fillcolor="#D6E4F0", group=P];
     tie [label="Tied off or left open in andesite_core\nrd_iss_valid_i = 0, rd_alloc_ticket_o open (ring only)\nagg_enable_i = 0 (no aggregation CAM)\nev_ring_full_o, dbg_*_o, busy_o open", shape=note, group=C];
     { rank=same; tie; plane; }
     store [label="Storage-plane\nmc_store_cam - u_store\none entry per record", width=5.6, shape=cylinder, fillcolor="#E8DFF5", group=P];

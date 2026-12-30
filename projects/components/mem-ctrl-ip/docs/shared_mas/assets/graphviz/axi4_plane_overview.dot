@@ -1,5 +1,5 @@
-// mc_axi4_plane as built (common-ip/rtl/macro/mc_axi4_plane.sv), the single axi4-plane of granite, gabbro and
-// pumice (Micro Architect rulings 2026-12-27). ONE figure for the three books; per-controller values are in
+// mc_axi4_plane as built (common-ip/rtl/macro/mc_axi4_plane.sv), the single axi4-plane of all six controllers
+// (granite, gabbro, diorite, pumice, scoria, andesite; Micro Architect rulings 2026-12-27). ONE figure for every book; per-controller values are in
 // each book's own chapter. This .dot is the source (render with bin/render_block_diagram.py).
 // One column per AXI channel. The two intakes are drawn by path (AW / W / B and AR / R) so that each column is
 // one flow; each intake is one module and has its own figure.
@@ -15,7 +15,7 @@
 digraph axi4_plane_overview {
     rankdir=TB;
     graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
-           label=<<B>mc_axi4_plane as built: host AXI4 in, records and whole-burst W beats out, read data back (one module for granite, gabbro and pumice; on aclk)</B>>,
+           label=<<B>mc_axi4_plane as built: host AXI4 in, records and whole-burst W beats out, read data back (one module for all six controllers; on aclk)</B>>,
            labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];

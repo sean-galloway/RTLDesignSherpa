@@ -1,0 +1,18 @@
+// common-ip/rtl/fub/mc_xddr4_mode_register.sv: image store :99-110 (array of flops -> Storage), decode :126-139 assigns -> Logic. Wiring diorite_core.sv:867-893.
+digraph g_62_diorite_mode_register {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_mode_register as diorite wires it (aclk): the MR0..MR6 shadow and the policy decode</B>>, labelloc=t, labeljust=c, fontsize=12];
+    w [label="MR write from u_init\nwr_en = mr_load,\nwr_addr = {3'b000, MR index}, wr_data = image\n(the images after the DBI mask)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    img [label="MR image store\nr_ddr4_img[rank][7] x 16 bits, DDR4 branch\n(the 64-entry LPDDR4 branch is not written: memtype is DDR4)", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    dec [label="Policy decode (combinational slices)\nMR1[10:8] RTT_NOM, MR2[11:9] RTT_WR, MR5[8:6] RTT_PARK,\nMR5[12] read DBI, MR5[11] write DBI, MR1[7] write-leveling enable", group=W];
+    unused [label="Decoded but not used by diorite_core\nfgr_factor_o (REF_FGR_CFG is used instead),\nmpr_page_o, ca_parity_lat_o, lpddr4_odt_o,\nmr_sel_o / mr_data_o, read port (rd_en 0)", style="filled,dashed", group=U];
+    { rank=same; dec; unused; }
+    dec -> unused [style=invis];
+    bar [label="To: MR_DECODE register fields (rtt_nom, rtt_wr, rtt_park, rd_dbi_en, wr_dbi_en); u_train_plane.wrlvl_en_i (MR1[7])", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=12];
+    w -> img [penwidth=1.8, xlabel="image write  "];
+    img -> dec [xlabel="stored images  "];
+    dec -> bar [xlabel="policy bits  "];
+}

@@ -29,7 +29,8 @@ if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
 from tbclasses.andesite_dfi_cmd_path_tb import (  # noqa: E402
-    AndesiteDfiCmdPathTB, GOLDEN,
+    AndesiteDfiCmdPathTB, GOLDEN, GOLDEN_ACT_ROW15,
+    Ddr4ActRowError, check_act_row, ddr4_ca_parity,
     OP_NOP, OP_ACT, OP_RD, OP_RDA, OP_WR, OP_WRA, OP_PRE, OP_PREA, OP_REF,
     OP_MRS, OP_ZQCS, OP_ZQCL,
 )
@@ -47,10 +48,10 @@ async def cocotb_test_andesite_dfi_cmd_path(dut):
             fails.append(m); tb.log.error(m)
 
     if tt == "golden_matches_formatter_table":
-        # The 11-vector anchored table from the P1 formatter suite (MAS
-        # Table 2.3), issued through the wrapper: the registered pin vector
-        # must match the formatter's encoding exactly, one cycle later, with
-        # bg carried through the widened container.
+        # The 11-vector JESD79-4 table (the formatter suite's vectors),
+        # issued through the wrapper: the registered pin vector must be the
+        # JESD79-4 encoding, one cycle later, with bg carried through the
+        # widened container.
         for op, bank, bg, row, col, exp in GOLDEN:
             if op in (OP_MRS, OP_ZQCL):
                 # Formatter-style operands put the payload in col; the wrapper
@@ -67,7 +68,36 @@ async def cocotb_test_andesite_dfi_cmd_path(dut):
                                        ap=ap)
             chk(got == exp,
                 f"op {op:#x}: pins {got} != expected {exp} "
-                f"(wrapper must preserve the P1 formatter encoding)")
+                f"(the wrapper must put the JESD79-4 encoding on the pins)")
+
+    elif tt == "act_row_rides_the_command_pins":
+        # memory-controllers BUG-025, at the 15-bit-row geometry (the cell is
+        # built with ROW_WIDTH 15): an ACTIVATE puts A16/A15/A14 on
+        # RAS_n/CAS_n/WE_n. Rows that differ only in A14 must differ on WE_n,
+        # and the row rebuilt from the pins the JESD79-4 way is the row sent.
+        chk(tb.ROW_WIDTH == 15,
+            f"this cell needs the 15-bit-row build, got ROW_WIDTH {tb.ROW_WIDTH}")
+        tb.dut.parity_en_i.value = 1
+        for bank, bg, row, exp in GOLDEN_ACT_ROW15:
+            got, _, par = await tb.issue(OP_ACT, bank=bank, bg=bg, row=row)
+            chk(got == exp, f"ACT row {row:#x}: pins {got} != expected {exp}")
+            try:
+                opened = check_act_row(got[7], got[2], got[3], got[4])
+            except Ddr4ActRowError as e:
+                chk(False, str(e))
+            else:
+                chk(opened == row,
+                    f"ACT row {row:#x}: a device opens row {opened:#x}")
+            want = ddr4_ca_parity(got[1], got[2], got[3], got[4], got[5],
+                                  got[6], got[7])
+            chk(par == want,
+                f"ACT row {row:#x}: dfi_parity_in {par} != JESD79-4 parity {want}")
+        tb.dut.parity_en_i.value = 0
+        # The cycle after a command is a DESELECT: CS_n high. tb.issue
+        # returns on the edge that registers it; settle before reading.
+        await Timer(1, 'ps')
+        chk(tb.read_pins()[0] == 1,
+            f"idle cycle has dfi_cs_o {tb.read_pins()[0]}: idle must be DES")
 
     elif tt == "mrs_zqcl_payload_rides_row":
         # The arbiter's init-forwarding path puts the payload on the stream
@@ -79,10 +109,16 @@ async def cocotb_test_andesite_dfi_cmd_path(dut):
         chk(got[7] == 0x14,
             f"MRS address {got[7]:#x} != 0x14 -- the MR image must come from "
             f"the stream ROW field, got pins {got}")
+        # JESD79-4: MRS is ACT_n H, RAS_n L, CAS_n L, WE_n L. ACT_n low here
+        # would be an ACTIVATE on the wire (memory-controllers BUG-024).
+        chk(got[0:5] == (0, 1, 0, 0, 0),
+            f"MRS pins (cs, act, ras, cas, we) {got[0:5]} != (0, 1, 0, 0, 0)")
         got, _, _ = await tb.issue(OP_ZQCL, bank=0, bg=0, row=0x400, col=0)
         chk(got[7] == 0x400,
             f"ZQCL address {got[7]:#x} != 0x400 -- A10 (the long-calibration "
             f"select) must survive from the row field, got pins {got}")
+        chk(got[0:5] == (0, 1, 1, 1, 0),
+            f"ZQCL pins (cs, act, ras, cas, we) {got[0:5]} != (0, 1, 1, 1, 0)")
         # And a plain RD keeps the ordinary col routing (regression guard).
         got, _, _ = await tb.issue(OP_RD, bank=1, bg=2, row=0x7FFF, col=0x2AA)
         chk(got[7] == 0x2AA,
@@ -215,12 +251,16 @@ async def cocotb_test_andesite_dfi_cmd_path(dut):
 
 
 _FUNC = ["golden_matches_formatter_table", "mrs_zqcl_payload_rides_row",
+         "act_row_rides_the_command_pins",
          "never_inserts_an_idle_cycle", "read_holds_only_for_the_aligner",
          "write_holds_only_for_staged_data", "fire_strobes_follow_the_op",
          "parity_is_qualifed_by_parity_en", "random_soak"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
-_PARAMS = {"GATE": _FUNC[:2], "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL,
+# Cells that need a geometry of their own; every other cell takes the env /
+# default geometry.
+_CELL_GEOMETRY = {"act_row_rides_the_command_pins": {"ROW_WIDTH": "15"}}
+_PARAMS = {"GATE": _FUNC[:3], "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL,
                                                                 _FUNC)
 
 
@@ -235,17 +275,16 @@ def test_andesite_dfi_cmd_path(request, test_type):
                        "filelists/fub/mc_dfi_4p0_cmd_path.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
+    geo = {"NUM_BANKS": os.environ.get('NUM_BANKS', '16'),
+           "ROW_WIDTH": os.environ.get('ROW_WIDTH', '14'),
+           "COL_WIDTH": os.environ.get('COL_WIDTH', '10'),
+           **_CELL_GEOMETRY.get(test_type, {})}
     run(python_search=[tests_dir], verilog_sources=verilog_sources,
         includes=includes, toplevel=dut_name, module=module,
         testcase="cocotb_test_andesite_dfi_cmd_path",
         sim_build=sim_build, simulator="verilator",
-        parameters={"NUM_BANKS": os.environ.get('NUM_BANKS', '8'),
-                    "ROW_WIDTH": os.environ.get('ROW_WIDTH', '14'),
-                    "COL_WIDTH": os.environ.get('COL_WIDTH', '10')},
-        extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
-                   "NUM_BANKS": os.environ.get('NUM_BANKS', '8'),
-                   "ROW_WIDTH": os.environ.get('ROW_WIDTH', '14'),
-                   "COL_WIDTH": os.environ.get('COL_WIDTH', '10'),
+        parameters=dict(geo),
+        extra_env={"DUT": dut_name, "TEST_TYPE": test_type, **geo,
                    "SEED": os.environ.get('SEED', str(random.randint(0, 99999))),
                    "COCOTB_LOG_LEVEL": "INFO",
                    "COCOTB_RESULTS_FILE":

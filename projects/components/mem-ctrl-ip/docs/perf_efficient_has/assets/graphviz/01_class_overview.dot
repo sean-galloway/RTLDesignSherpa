@@ -1,5 +1,5 @@
 // Perf-efficient class HAS, chapter "Overview": the major parts of every
-// member of the class (granite, gabbro; diorite planned). Class level: no
+// member of the class (granite, gabbro, diorite). Class level: no
 // controller-specific widths. Style base: granite_mas 01_granite_top.dot.
 // Classes from the RTL (common-ip/rtl):
 //   host AXI4, register port, DFI pin bus: ports -> Interface.

@@ -28,7 +28,11 @@ LPDDR4 SDRAM via DFI v4.0. Planned successor to the DDR3/LPDDR3 family.
 
 ## Status
 
-**Structure only** — directory baseline created. No HAS, no RTL.
+RTL (`rtl/`), register block (`regs/`) and simulation suites (`dv/`) exist
+since 2026-12-27 (memory-controllers MC-060); no board yet. Specs are under
+`docs/` (HAS v0.7, MAS v0.6); the DDR4 technology blocks are shared in
+`common-ip` (`mc_xddr4_*`, MC-066) and the sibling product is
+[diorite](../../perf-efficient-ip/diorite-ddr4-lpddr4/README.md).
 
 ## Planned Deltas vs DDR3/LPDDR3
 

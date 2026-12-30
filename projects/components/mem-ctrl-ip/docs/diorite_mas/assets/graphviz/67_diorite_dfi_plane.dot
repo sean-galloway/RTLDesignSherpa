@@ -1,0 +1,37 @@
+// diorite_core.sv:1346-1420 (u_dfi_plane); inside the plane (shared chapter ch_dfi_4p0_plane): crossing, cmd path + formatter, serializer, aligner -> Registered; odt / offset stages :1425-1472.
+digraph g_67_diorite_dfi_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_dfi_4p0_plane in diorite_core: command word and write data in on aclk, DFI 4.0 pins out on dfi_clk, read data back</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cm [label="DDR command word\n{ap, col, row, bg, bank, rank, op}\nvalid / ready (from u_sched_plane)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    wd [label="Write data at commit\nstore wr_cm_rd: data, strobe, last\n(from u_fifo_store)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    cf [label="Plane configuration\ninit_done (init_busy = ~init_done), cke_i, parity_en,\ngear_i, rd_phase, wr_phase, t_phy_wrlat, t_rddata_en", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    { rank=same; wd; cm; cf; }
+    wd -> cm -> cf [style=invis];
+    cdc [label="Crossing: command, write-data and read FIFOs\nmc_dfi_cdc, DFI_CDC_EN 1: 32 / 16 / 32 entries", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    cmd [label="Command path and DDR4 pin encoder\nmc_dfi_4p0_cmd_path, mc_xddr4_dfi_cmd_formatter\none command per dfi_clk cycle", peripheries=2, fillcolor="#D6E4F0", group=C];
+    ser [label="Write serializer\nmc_dfi_wr_serializer", peripheries=2, fillcolor="#D6E4F0", group=W];
+    aln [label="Read aligner\nmc_dfi_rd_aligner", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; ser; cmd; aln; }
+    ser -> cmd -> aln [style=invis];
+    stg [label="Core stages after the plane\nstatic ODT (u_odt_sync) and write-data offset (delay line)", peripheries=2, fillcolor="#D6E4F0", group=W];
+    pw [label="DFI write pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    pc [label="DFI command pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pr [label="DFI read pins\n(sampled on dfi_clk)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; pw; pc; pr; }
+    pw -> pc -> pr [style=invis];
+    bar [label="DFI 4.0 pin bus to a PHY (dfi_clk): one command per cycle (address, bank, bg, act_n, ras_n, cas_n, we_n, cs, cke, parity), wrdata, rddata", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=13];
+    cm -> cdc [penwidth=1.8, xlabel="command word  "];
+    wd -> cdc [xlabel="write data  "];
+    cf -> cmd [style=dashed, color="#777777", xlabel="framing, init, cke  "];
+    cdc -> cmd [penwidth=1.8, xlabel="command  "];
+    cdc -> ser [xlabel="write words  "];
+    aln -> cdc [dir=back, color="#1A7A1A", xlabel="  read words"];
+    ser -> stg [xlabel="wrdata, mask  "];
+    stg -> pw [xlabel="Write to DDR  "];
+    cmd -> pc [penwidth=1.8, xlabel="DDR Command  "];
+    pr -> aln [color="#1A7A1A", xlabel="  Read from DDR"];
+    pw -> bar; pc -> bar [penwidth=1.8]; bar -> pr [color="#1A7A1A"];
+}

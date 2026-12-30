@@ -1,0 +1,56 @@
+// diorite whole unit. diorite MAS. This .dot is the source; render with bin/render_block_diagram.py.
+// Classes, from the RTL:
+//   host nodes, DFI port boxes, the bar: Interface.
+//   mc_axi4_plane: outputs leave through skids / FIFOs (mc_axi4_plane.sv:654, shared chapter) -> Registered.
+//   write-data buffer and bank queues inside mc_store_bank_fifo -> Storage.
+//   mc_scheduler_plane: the many-to-one pick -> Arbiter / pick.
+//   u_init / u_refresh / u_zq / u_train_plane: sequencers with named states
+//     (mc_xddr4_init_sequencer.sv:107-121, mc_xddr4_zq_ctrl.sv:77-82) -> FSM.
+//   mc_dfi_4p0_plane: registered pins (mc_xddr4_dfi_cmd_formatter.sv:185) -> Registered.
+//   diorite_csr: field flops -> Registered. Observers: generate-gated, default 0 -> Optional.
+digraph diorite_top {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite at the simulation design point (200 MHz aclk, DDR4-1600, 1:4 DFI): the major parts and the three flows. No board build exists</B>>, labelloc=t, labeljust=c, fontsize=12];
+    hw   [label="Host write data\nAXI W, 128-bit\n(flopped: u_wr_conv skid)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    hq   [label="Host requests\nAXI AW, AR\n(flopped: converter skids)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hr   [label="Host responses\nAXI R, B\n(flopped: converter skids)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    hw -> hq -> hr -> csr [style=invis];
+    csr  [label="Registers (sideband)\ndiorite_csr - u_csr\nconfig to every block,\nstatus back", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; hw; hq; hr; csr; }
+    axi  [label="axi4-plane: 256-bit bursts to records, padding, read return ring\nmc_axi4_plane - u_axi_plane", peripheries=2, fillcolor="#D6E4F0", group=C, width=7.5];
+    wbuf [label="Write-data buffer\nin mc_store_bank_fifo -\nu_fifo_store, 16 bursts", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    q    [label="Bank queues, head records\nmc_store_bank_fifo - u_fifo_store\npool 16 per direction,\n16 write + 16 read queues, 8 deep", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    mnt  [label="Init, refresh, ZQ, training\nu_init + u_mode_reg, u_refresh,\nu_zq, u_train_plane", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M, width=2.6];
+    ret  [label="Read return handoff\nDFI words, valid / ready\n(flopped: crossing FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; wbuf; q; mnt; ret; }
+    wbuf -> q -> mnt -> ret [style=invis];
+    sch  [label="Scheduler: one command per cycle\nmc_scheduler_plane - u_sched_plane (BANK_PICK, no row lane)", shape=invtrapezium, fillcolor="#FFF2CC", group=C, width=6.0];
+    obs  [label="Observers, not built by default\nmc_ocelus_plane (HAS_MON 0),\nmc_perf_counters (DIORITE_PERF_CNT 0)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0"];
+    { rank=same; sch; obs; }
+    dfi  [label="DFI 4.0 plane: crossing, command encode, write serializer, read aligner\nmc_dfi_4p0_plane - u_dfi_plane, then static ODT and the write-data offset", peripheries=2, fillcolor="#D6E4F0", group=C, width=8.5];
+    pw   [label="DFI write pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    pc   [label="DFI command pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pr   [label="DFI read pins\n(sampled on dfi_clk)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    pw -> pc -> pr [style=invis];
+    { rank=same; pw; pc; pr; }
+    bar  [label="DFI 4.0 pin bus to a PHY (dfi_clk). No PHY, board or DRAM model is in diorite's tree: the testbench answers the pins",
+          style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11.5, group=C];
+    hw -> axi   [xlabel="WR data  "];
+    hq -> axi   [penwidth=1.8, xlabel="WR / RD\nrequests  "];
+    axi -> hr   [color="#1A7A1A", xlabel="  RD data,\n  WR response"];
+    axi -> wbuf [xlabel="WR data\nbursts  "];
+    axi -> q    [penwidth=1.8, xlabel="WR / RD\nrecords  "];
+    q -> sch    [penwidth=1.8, xlabel="head and head2\nrecords per bank  "];
+    mnt -> sch  [xlabel="  INIT / MRS / ZQCL,\n  REF, ZQCS"];
+    sch -> dfi  [penwidth=1.8, xlabel="DDR command\nword  "];
+    wbuf -> dfi [xlabel="WR data\nat commit  "];
+    dfi -> pw   [xlabel="Write to DDR  "];
+    dfi -> pc   [penwidth=1.8, xlabel="DDR Command  "];
+    pr -> dfi   [color="#1A7A1A", xlabel="  Read from DDR"];
+    axi -> ret  [dir=back, color="#1A7A1A", xlabel="  RD data to\n  the return ring"];
+    ret -> dfi  [dir=back, color="#1A7A1A", xlabel="  RD data words\n  (rd_dfi_ret)"];
+    pw -> bar; pc -> bar [penwidth=1.8]; bar -> pr [color="#1A7A1A"];
+}

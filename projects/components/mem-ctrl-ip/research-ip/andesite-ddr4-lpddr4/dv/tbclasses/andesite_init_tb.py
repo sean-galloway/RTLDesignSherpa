@@ -7,7 +7,7 @@ Mirrors scoria's scoria_core_tb BFM construction (DFIBase + DFISlavePHY +
 DramStateModel) at DFIVersion.V4_0 / MemoryType.DDR4 with the vendored
 jedec/ddr4-1600.csv profile, plus a DFI-pin command monitor that decodes the
 stream with the kmap truth table and hands it to the shared order checker
-(tbclasses.andesite_init_sequencer_tb.check_init_order) -- so the anchored
+(common-ip dv/tbclasses/mc_xddr4_init_sequencer_tb.check_init_order) -- so the anchored
 order is proven AT THE BOUNDARY, not just at the sequencer's pins.
 
 The CocoTBFramework import path: the venv carries a shadowing installed copy,
@@ -47,24 +47,30 @@ from CocoTBFramework.components.dfi.dram_state import (
 from CocoTBFramework.components.dfi.jedec_timings import builtin_timings
 from CocoTBFramework.components.shared.memory_model import MemoryModel
 
-# Reuse the shared order checker + its constants.
-_DV = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if _DV not in sys.path:
-    sys.path.insert(0, _DV)
-from tbclasses.andesite_init_sequencer_tb import check_init_order, SeqError  # noqa: E402
+# Reuse the shared order checker + its constants (common-ip since
+# memory-controllers MC-066 step 1, beside the sequencer it checks).
+_COMMON_TB = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), *[".."] * 4, "common-ip", "dv", "tbclasses"))
+if _COMMON_TB not in sys.path:
+    sys.path.insert(0, _COMMON_TB)
+from mc_xddr4_init_sequencer_tb import check_init_order, SeqError  # noqa: E402
 
-# kmap truth-table decode (generated/01_ddr4_command_table.md): the keyed
-# encodings ACT_n-first that the monitor observes on the DFI pins.
+# JESD79-4 command truth table decode, keyed ACT_n-first, of what the monitor
+# observes on the DFI pins. ACT_n low is ACTIVATE whatever RAS/CAS/WE carry
+# (A16..A14), so all eight ACT_n-low codes map to ACT. Until
+# memory-controllers BUG-024 this table had MRS at 0000 and REF at 0001, the
+# formatter's (wrong) codes from the generated kmap table.
 _PIN2OP = {
     (1, 1, 1, 1): 0x00,   # NOP
-    (0, 1, 1, 1): 0x01,   # ACT
     (1, 1, 0, 1): 0x02,   # RD
     (1, 1, 0, 0): 0x04,   # WR
-    (0, 0, 0, 0): 0x0A,   # MRS
-    (0, 0, 0, 1): 0x08,   # REF
+    (1, 0, 0, 0): 0x0A,   # MRS
+    (1, 0, 0, 1): 0x08,   # REF
     (1, 0, 1, 0): 0x06,   # PRE
     (1, 1, 1, 0): 0x0B,   # ZQ (CS vs CL distinguished by A10, irrelevant here)
 }
+_PIN2OP.update({(0, r, c, w): 0x01                       # ACT
+                for r in (0, 1) for c in (0, 1) for w in (0, 1)})
 
 
 class AndesiteInitTb:

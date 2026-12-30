@@ -61,7 +61,7 @@ follows the store. The record store issues reads of one id in AR
 order, so pumice, scoria and andesite build the FIFO
 (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:755-758`, `:787`;
 `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:726`;
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:485`).
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:580`).
 The perf-efficient class's per-bank FIFO store issues them out of AR order
 across banks, so granite and gabbro build the ring. Until 2026-12-27
 scoria and andesite built the ring too, in the per-burst plane, now

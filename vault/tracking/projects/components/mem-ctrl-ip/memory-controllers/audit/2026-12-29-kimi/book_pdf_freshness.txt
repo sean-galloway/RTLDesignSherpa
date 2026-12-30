@@ -1,0 +1,9 @@
+HAS_mem-ctrl-family_v0.1.pdf: normalized body diff lines=0
+HAS_perf-efficient-class_v0.1.pdf: normalized body diff lines=0
+HAS_research-class_v0.1.pdf: normalized body diff lines=0
+MAS_common-ip_v0.1.pdf: normalized body diff lines=0
+MAS_ddr2-perf-efficient-granite_v0.1.pdf: normalized body diff lines=0
+MAS_ddr2-research-pumice_v0.1.pdf: normalized body diff lines=0
+MAS_ddr3-perf-efficient-gabbro_v0.1.pdf: normalized body diff lines=0
+MAS_ddr3-research-scoria_v0.1.pdf: normalized body diff lines=0
+MAS_ddr4-research-andesite_v0.1.pdf: normalized body diff lines=0

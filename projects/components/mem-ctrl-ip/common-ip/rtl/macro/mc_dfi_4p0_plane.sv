@@ -22,7 +22,8 @@
 //          simplified study notes in
 //          projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/docs/andesite_mas/.
 //
-// Training pins live on the rock-specific training plane, NOT here. The P1
+// Training pins live on the DDR4 / LPDDR4 training plane
+// (mc_xddr4_training_plane), NOT here. The
 // formatter's dfi_cke output is a DDR4 placeholder; the real CKE pin (cke_i) is
 // registered onto dfi_cke_o. dfi_init_start_o is the CDC's registered
 // init_busy_i.
@@ -30,7 +31,7 @@
 // Single-rank design point: dfi_wrdata_cs_o and dfi_rddata_cs_o are driven
 // constant zero, matching the scoria v3.1 precedent.
 //
-// Documentation: docs/uarch/PUMICE_DFI_PLANE_UARCH.md
+// Documentation: docs/shared_mas/ch_dfi_4p0_plane/01_dfi_4p0_plane.md
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"

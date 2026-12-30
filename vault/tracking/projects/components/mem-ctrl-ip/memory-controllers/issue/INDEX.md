@@ -2,7 +2,7 @@
 
 # memory-controllers — issues
 
-**Next ID: ISSUE-034** — never recycle a number, even when its item closed.
+**Next ID: ISSUE-045** — never recycle a number, even when its item closed.
 
 An anomaly, risk, or open question not yet diagnosed, spanning more than one
 controller (the shared `common-ip` RTL, or pumice and granite together). It
@@ -15,7 +15,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 20 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 24 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -23,6 +23,29 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **ISSUE-039** -- pumice run-board-geom leaves 18 plain top cells at the default geometry. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-039.md](open/ISSUE-039.md).
+- **ISSUE-040** -- granite top: the cell with more outstanding traffic than the store pool is still an xfail. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-040.md](open/ISSUE-040.md).
+- **ISSUE-041** -- scoria: no full traffic test through scoria_top, and scoria_top_geared has no test. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-041.md](open/ISSUE-041.md).
+- **ISSUE-042** -- formal/mc_common: five proof targets and two cover targets are broken in the dispatch. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-042.md](open/ISSUE-042.md).
+- **ISSUE-043** -- formal/mc_common: six proofs do not converge. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-043.md](open/ISSUE-043.md).
+- **ISSUE-044** -- documentation errors found by the audit: pumice command-word widths and stale status pages. Reported by the 2026-12-29 external audit, not fixed.
+  [open/ISSUE-044.md](open/ISSUE-044.md).
+- **ISSUE-038** -- diorite: ZQCS is starved under open-page (hybrid) paging, 2 ZQCS in 2,553
+  traffic cycles at an interval of 150. Not diagnosed. [open/ISSUE-038.md](open/ISSUE-038.md).
+- **ISSUE-037** -- andesite's fub suite has 15 standing failures (bank_timer port rename 9,
+  archived burst_chopper 2 and wr_splitter 1, cmd_arbiter 3). [open/ISSUE-037.md](open/ISSUE-037.md).
+- **ISSUE-036** -- `mc_xddr4_training_plane` feeds a combinational case-mux into
+  `cdc_synchronizer` (andesite, diorite). [open/ISSUE-036.md](open/ISSUE-036.md).
+- **ISSUE-035** -- the DDR4 DFI plane and tops: CKE on one flop, `dfi_reset_n` from an aclk flop,
+  quasi-static controls read raw in `dfi_clk`; needs an XDC statement or synchronisers.
+  [open/ISSUE-035.md](open/ISSUE-035.md).
+- **ISSUE-034** -- pumice and granite read the same `ID.module_id`, 0xD2; deliberate or a
+  leftover? [open/ISSUE-034.md](open/ISSUE-034.md).
 - **ISSUE-029** -- the model's AR-order column gate (`argate`) livelocks at 6 or more tag-bound
   queues per direction (bi `mixed_bl8` 2 MB/s at 7); not buildable today, explain before GATED_ROW on a
   lagged store. [open/ISSUE-029.md](open/ISSUE-029.md).

@@ -142,8 +142,8 @@ scoria sets it the same way
 andesite sets it through its wrapper, without the row lane, and with one
 tCCD and one tRRD for every command pair because BANK_PICK has no view
 of DDR4 bank groups
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:598-656`,
-`:673`; the bank-group stand-in is in the common plane since
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:619-659`,
+`:625`; the bank-group stand-in is in the common plane since
 memory-controllers MC-063, `common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032`,
 `:2006-2014`; memory-controllers ISSUE-030, Chapter 10).
 Each member takes these settings from its own scheduler settings file,

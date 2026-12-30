@@ -79,7 +79,7 @@ GENESYS2_DDR3_800 = {
 # ---------------------------------------------------------------------------
 # The andesite top suite design point (DDR4, DFI 4.0, DFI_RATE 2).
 #
-#   DDR4-1600J speed bin, 8 banks, row 14 / col 10
+#   DDR4-1600J speed bin, 16 flat banks {BG, BA} (4 x 4), row 14 / col 10
 #   sys (MC) clock 200 MHz -> 5.0 ns per MC cycle
 #   DRAM clock     800 MHz -> 1.25 ns per CK, DFI_RATE = 2
 #
@@ -92,7 +92,7 @@ ANDESITE_DDR4_1600 = {
     'ck_ns':   1.25,      # 800 MHz DRAM clock
     'dfi_rate': 2,
     'dram_bl': 8,         # BL8
-    'num_banks': 8,
+    'num_banks': 16,       # flat {BG, BA}: 4 bank groups x 4 banks
     'row_width': 14,
     'col_width': 10,
     'ns': {

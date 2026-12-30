@@ -26,7 +26,7 @@
 
 `mc_store_cam` (`common-ip/rtl/macro/mc_store_cam.sv`) is the record CAM storage-plane, one of the two approved storage-planes; the other is `mc_store_bank_fifo`. It sits between the axi4-plane and the scheduler plane. It takes the axi4-plane's record interface, which is the same for every storage-plane, and keeps every accepted request as **records** in two pooled CAMs: the write record CAM `mc_rec_wr_cam` and the read record CAM `mc_rec_rd_cam`. One record is one page chunk of one AW or AR; it covers one or more DRAM bursts and issues them one at a time, in column order. Two `mc_bank_head_records` instances turn the records into per-bank head records, which are all the scheduler reads to pick a command. The write CAM also holds the write data and streams it to the DFI plane.
 
-pumice, scoria and andesite build it (scoria and andesite since 2026-12-27, memory-controllers MC-060). The per-controller tables in this chapter give pumice's values; each book's own chapter "`mc_store_cam` as <controller> builds it" gives that controller's instance and values.
+pumice, scoria and andesite build it (scoria and andesite since 2026-12-27, memory-controllers MC-060). Table SC.13 gives pumice's and andesite's instances; each book's own chapter "`mc_store_cam` as <controller> builds it" gives that controller's instance and values.
 
 ## Block diagram
 
@@ -501,6 +501,29 @@ The per-slot facts `wr_slot_x_o` / `rd_slot_x_o` are formed in the storage-plane
 | Head-record next state | Combinational from flops, selected by the fire | One select level after the fire |
 
 : Table SC.12: Registered and combinational outputs
+
+## What each controller sets
+
+pumice and andesite pass the following to `u_store` (read at the working tree of 2026-12-29); scoria's instance is in its own book. diorite does not build this module: it builds `mc_store_bank_fifo` (see [the bank FIFO store chapter](../ch_store_bank_fifo/01_store.md)). andesite is the DDR4 build: 16 flat banks {BG, BA}, so its per-bank head-record arrays are 16 wide where pumice's are 8.
+
+| `mc_store_cam` parameter | pumice | andesite |
+|---|---|---|
+| Instance | `pumice_core.sv:860-879` | `andesite_core.sv:689-706` |
+| `NUM_BANKS` | core parameter | 16, the flat {BG, BA} (`andesite_core.sv:75`, `:693`) |
+| `NUM_ENTRIES` | `CAM_N` = `NUM_ENTRIES`, 16 (`pumice_core.sv:527`) | `CFG_NUM_ENTRIES` = 16 (`andesite_core.sv:84`; `andesite_sched_cfg.svh:16`) |
+| `REC_MAX_BURSTS` | 255 (`pumice_core.sv:67`) | 255 (`andesite_core.sv:87`) |
+| `FAIR_OLD_AGE` | `REC_FAIR_AGE` = `CFG_REC_FAIR_AGE` = 2048 (`pumice_core.sv:71`; `pumice_sched_cfg.svh:50`) | the same, 2048 (`andesite_core.sv:88`; `andesite_sched_cfg.svh:50`) |
+| `N_SRAM_SLOTS` | `NUM_ENTRIES` (`pumice_core.sv:82`) | `NUM_ENTRIES` (`andesite_core.sv:89`) |
+| `AXI_BEATS_PER_BURST` | `BURST_WORDS`, 4 at the defaults | `BURST_WORDS`, 4 at the defaults (`andesite_core.sv:102`) |
+| `CAM_LOOKUP` | `CAM_LOOKUP`, `CFG_CAM_LOOKUP` = 1, the row-hit lookup (`pumice_core.sv:155`) | the row-hit lookup, `HR_LOOKUP` (`andesite_core.sv:423`, `:702`) |
+| `BANK_CNT` | 1: per-bank counts out to the `SCHED_BANK_CNT_*` registers | 0: no per-bank counts (`andesite_core.sv:703`) |
+| `ISS_FROM_BANK` | 1 | 1 (`andesite_core.sv:704`) |
+| `AGG_DEPTH` | `AGG_DEPTH`, default 0 (`pumice_core.sv:76`) | 0 |
+| `RD_ISS_PIPE` | `RD_ISS_PIPE`, default 0 (`pumice_core.sv:81`) | not passed: the module default |
+
+: Table SC.13: The `u_store` instance in pumice and andesite
+
+None of this table is measured on DDR4: no model run, synthesis, timing or board exists for andesite at this geometry.
 
 ## Built but unconnected or constant
 

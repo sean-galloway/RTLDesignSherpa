@@ -24,12 +24,13 @@
 # mem-ctrl-ip Common IP Micro-Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-12-28
+**Date:** 2026-12-30
 **Status:** First edition of the rebuilt book. It replaces the common-ip MAS
 0.76 of 2026-12-20, which described the planes as they were before the single
 axi4-plane. This book covers the RTL under `common-ip/rtl/` that every
 controller shares: one chapter per plane, with every sub-block and its block
-diagram.
+diagram. Since 2026-12-29 it also covers the shared DDR4 blocks
+(`mc_xddr4_*`) that andesite and diorite build.
 
 > **Read this first.** Every claim is read from the RTL (cited `file:line`),
 > from a measured result (cited to its tracker item or results file), or
@@ -72,6 +73,7 @@ diagram.
 ### Init and Training
 
 - [`mc_init_plane`](../shared_mas/ch_init_plane/01_init_plane.md)
+- [`mc_xddr4_*`: DDR4 init, mode register, refresh and ZQ](../shared_mas/ch_xddr4_init_refresh/01_xddr4_init_mode.md)
 - [`mc_training_plane` for DDR2 and LPDDR2](../shared_mas/ch_training_plane_ddr2/01_training_plane.md)
 - [The training shell and the DDR3 clients](../shared_mas/ch_training_plane_shell/01_training_plane_shell.md)
 

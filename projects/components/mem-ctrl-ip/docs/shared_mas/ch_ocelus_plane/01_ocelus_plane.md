@@ -55,17 +55,20 @@ and status side of the plane is not drawn here; it is in the figure under
 
 ## About this chapter
 
-This chapter is shared by the granite, gabbro and pumice books. All three
-controllers instantiate the same module, `mc_ocelus_plane`, as
+This chapter is shared by the granite, gabbro, pumice and diorite books. All
+four controllers instantiate the same module, `mc_ocelus_plane`, as
 `u_ocelus_plane` and build it with the same parameter values, so the block is
 documented once. The parameter comparison is in Table OC.7 for granite and
-gabbro and in Table OC.13 for pumice. Everything up to the section "Per
-controller" describes the shared module and holds for all three controllers.
+gabbro, in Table OC.13 for pumice and in Table OC.19 for diorite. Everything
+up to the section "Per controller" describes the shared module and holds for
+all four controllers. scoria and andesite do not instantiate the plane:
+`andesite_core` has no `mc_ocelus_plane` and andesite's register map has no
+`MON_*` registers.
 
 Everything that differs between the controllers is in the section "Per
 controller": the wiring of the internal-event taps, the builds and tests that
 turn the plane on, the board rigs, and the line numbers of the CSR block.
-granite and gabbro are set side by side there. pumice has its own subsection,
+granite and gabbro are set side by side there. diorite has its own short subsection after pumice's. pumice has its own subsection,
 because its board build runs through one more top level and four of its
 event taps come from a plane the other two do not have.
 
@@ -503,7 +506,7 @@ gabbro and Table OC.18 for pumice.
 | `MON_WR_STATS` | 0x22C | `ERRORS`, `COMPLETIONS` | 15:0, 31:16 | hw | write monitor counts |
 | `MON_CORE_STATS` | 0x230 | `ERRORS` | 15:0 | hw | `mc_monlite` error packets (bits 31:16 reserved) |
 
-: Table OC.6: The `MON_*` CSR fields, the same in granite, gabbro and pumice
+: Table OC.6: The `MON_*` CSR fields, the same in granite, gabbro, pumice and diorite
 
 With every reset value, all three sources are off (`RD_EN`, `WR_EN`, `CORE_EN`
 all 0), so a `HAS_MON` 1 build is silent until software enables a source.
@@ -956,6 +959,42 @@ bit 7 and bits 15:12 of `MON_CTRL` undeclared (PMR:1006-1014).
 
 : Table OC.18: `MON_*` CSR citations for pumice
 
+### diorite
+
+diorite builds the plane the way gabbro does (the instance comment says "gabbro's wiring", `diorite_core.sv:1540`): `u_ocelus_plane` at `diorite_core.sv:1542-1635`, `HAS_MON` 0 by default in the core and in `diorite_top_geared` (`diorite_core.sv:131`; `diorite_top_geared.sv:92`, passed at `:700`). No diorite test sets `HAS_MON` 1 and no diorite board exists, so nothing here has been observed; the taps below are read from the RTL only.
+
+| Parameter | Resolved value | diorite: passed as, default | diorite source |
+|---|---|---|---|
+| `HAS_MON` | 0 | `HAS_MON`, `1'b0` | `diorite_core.sv:1543`, `:131`; `diorite_top_geared.sv:92`, `:700` |
+| `AXI_ID_WIDTH` | 8 | `IW` = `AXI_ID_WIDTH`, 8 | `diorite_core.sv:1544`, `:174`, `:83` |
+| `AXI_ADDR_WIDTH` | 32 | `AW` = `AXI_ADDR_WIDTH`, 32 | `diorite_core.sv:1545` |
+| `MON_ADDR_WIDTH` | 32 | literal 32 | `diorite_core.sv:1546` |
+| `ACLK_MHZ` | 200 | `MON_ACLK_MHZ`, `DIORITE_ACLK_MHZ` = 200 | `diorite_core.sv:1547`, `:132`; `diorite_pkg.sv:57`; `diorite_top_geared.sv:93`, `:701` |
+| `UNIT_ID`, `AGENT_RD`, `AGENT_WR`, `AGENT_CORE` | `8'h20`, `16'h0010`, `16'h0011`, `16'h0012` | `MON_UNIT_ID`, `MON_AGENT_RD`, `MON_AGENT_WR`, `MON_AGENT_CORE` | `diorite_core.sv:1548-1551`, `:133-136`; `diorite_top_geared.sv:94-97`, `:702-705` |
+| `MAX_TRANSACTIONS`, `REF_BACKLOG_MAX` | 8, `4'd8` | not passed, plane default | OP:65-66 |
+
+: Table OC.19: Parameters of `u_ocelus_plane` in diorite. `ACLK_MHZ` is 200 where granite and gabbro resolve 100: diorite's sim point is a 200 MHz controller clock (`diorite_pkg.sv`)
+
+| Code | Event | diorite tap | Can fire in diorite |
+|---|---|---|---|
+| 0x00 | `CAL_ERR` | tied `1'b0` (`diorite_core.sv:1577`) | Never: no LPDDR2 DQ calibration |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o`, the `obs_overdue_o` of `mc_xddr4_zq_ctrl` (`diorite_core.sv:1578`, `:971`) | Wired and live; whether it fires at DDR4 intervals has not been observed (ISSUE-038: ZQCS starved under open-page paging on diorite) |
+| 0x02 | `REF_BACKLOG` | `w_ref_pending`, `pending_refreshes_o` of `mc_xddr4_refresh_ctrl` (`diorite_core.sv:1579`, `:933`) | Yes; the backlog stops at `MAX_PENDING` 8 (`mc_xddr4_refresh_ctrl.sv:119`), the monitor's trip level |
+| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (`diorite_core.sv:1580`, `:658`) | Yes |
+| 0x04 | `RD_BEAT_LOST` | tied `1'b0` (`diorite_core.sv:1581-1582`): `mc_dfi_4p0_plane` exports no lost-beat event (MC-066) | Never, until MC-066 adds the event |
+| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o` (`diorite_core.sv:1583`, `:660`) | Yes |
+| 0x08 | `INIT_DONE` | `init_done_o` (`diorite_core.sv:1584`) | Yes |
+| 0x09 | `INIT_STATE` | tied `5'd0`: the DDR4 init sequencer exports no state (`diorite_core.sv:1585`) | Never |
+| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (`diorite_core.sv:1586-1589`, `:1235`) | Yes |
+| 0x0B, 0x0C | `REFRESH`, `ZQ` | `w_ev_accept` with a REF, ZQCS or ZQCL op (`diorite_core.sv:1590-1591`, `:1232-1234`) | Yes |
+| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre` (`diorite_core.sv:1592`, `:1240`) | Yes |
+| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`, the storage-plane's expander stalls (`diorite_core.sv:1593-1594`, `:723-724`) | Yes |
+| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (`diorite_core.sv:1595`, `:657`) | Yes |
+
+: Table OC.20: Internal-event taps in diorite
+
+The `MON_*` registers are at 0x200 to 0x230 in `diorite_csr.rdl` (`:609-687`), the same names, offsets and fields as granite's block; `diorite_top_geared` builds `mc_mon_cfg_t` from them (`diorite_top_geared.sv:492-511`) and returns the status counts (`:585-591`). The core's `_unused_core` sink (`diorite_core.sv:1639-1640`) names the signals the plane does not use.
+
 ## Measured results
 
 ### Measured on granite
@@ -991,6 +1030,10 @@ Not measured on gabbro: no gabbro simulation or board build carries the
 plane, so there is no packet capture, area or timing figure for it. The
 figure in OP:178-182 is granite's; gabbro's board is a Kintex-7 and has never
 built the plane.
+
+### Measured on diorite
+
+Not measured on diorite: no diorite simulation or board build carries the plane (no diorite test sets `HAS_MON` 1), so there is no packet capture, area or timing figure for it.
 
 ### Measured on pumice
 

@@ -162,7 +162,7 @@ this book first.
 |---|---|---|---|
 | pumice, scoria | `mc_axi4_plane`, return FIFO | `mc_store_cam` | `mc_scheduler_plane` |
 | andesite | `mc_axi4_plane`, return FIFO | `mc_store_cam` | `andesite_scheduler_plane` around `mc_scheduler_plane` |
-| granite, gabbro | `mc_axi4_plane`, return ring | `mc_store_bank_fifo` | `mc_scheduler_plane` |
+| granite, gabbro, diorite | `mc_axi4_plane`, return ring | `mc_store_bank_fifo` | `mc_scheduler_plane` |
 
 : Table 5.4: How each controller wires the seam (citations in Table 4.5)
 

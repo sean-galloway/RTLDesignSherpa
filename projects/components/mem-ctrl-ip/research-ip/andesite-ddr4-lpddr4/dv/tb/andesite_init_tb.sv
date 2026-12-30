@@ -83,7 +83,7 @@ module andesite_init_tb (
     logic        w_parity_enable;
     logic        w_zq_cal_start;
 
-    andesite_init_sequencer #() u_sequencer (
+    mc_xddr4_init_sequencer #() u_sequencer (
         .clk               (clk),
         .reset_n           (reset_n),
         .csr_init_trigger  (1'b0),
@@ -132,7 +132,7 @@ module andesite_init_tb (
         .obs_cmds_resent_o  ()
     );
 
-    andesite_dfi_cmd_formatter #() u_formatter (
+    mc_xddr4_dfi_cmd_formatter #() u_formatter (
         .clk           (clk),
         .rst_n         (reset_n),
         .op_i          (w_cmd_op),
@@ -158,7 +158,7 @@ module andesite_init_tb (
         .dfi_parity_in (phy_dfi_parity_in)
     );
 
-    andesite_mode_register #() u_mode_register (
+    mc_xddr4_mode_register #() u_mode_register (
         .clk          (clk),
         .rst_n        (reset_n),
         .memtype_i    (MEMTYPE_DDR4),

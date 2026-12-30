@@ -1,7 +1,7 @@
 // mc_dfi_4p0_cmd_path (common-ip/rtl/fub/mc_dfi_4p0_cmd_path.sv), the DFI 4.0
 // command path (mc_dfi_4p0_plane.u_cmd_path). This .dot is the source.
 // Classes: unpack, hold and address routing are combinational -> Logic;
-// andesite_dfi_cmd_formatter registers every pin -> Registered; the fire
+// mc_xddr4_dfi_cmd_formatter (common-ip) registers every pin -> Registered; the fire
 // strobes are flops -> Registered.
 digraph dfi4p0_cmd_path {
     rankdir=TB;
@@ -20,11 +20,11 @@ digraph dfi4p0_cmd_path {
     unpack [label="Unpack (comb)\n{ap, col, row, bg, bank, rank, op}", group=C];
 
     gate [label="Structural holds (comb, no timing)\nRD / RDA: needs a free aligner slot\nWR / WRA: needs a staged-burst token\nevery other op: always accepted", group=G];
-    route [label="Address routing by op (comb)\nMRS, ZQCL: the row field on the address\nRD / WR: column, AP on bit 10\nPREA: bit 10 set; PRE: bit 10 clear\nnothing accepted: OP_NOP", group=C];
+    route [label="Address routing by op (comb)\nMRS, ZQCL: the row field on the address\nRD / WR: column, AP on bit 10\nPREA: bit 10 set; PRE: bit 10 clear\nnothing accepted: OP_NOP (the formatter drives DESELECT)", group=C];
     { rank=same; gate; route; }
 
     fire [label="Fire strobes (one flop)\nwr_fire, rd_fire, fire_rank\nsame cycle as the command pins", peripheries=2, fillcolor="#D6E4F0", group=G];
-    fmt  [label="DDR4 pin encode + CA parity\nandesite_dfi_cmd_formatter - u_formatter\nACT_n / RAS_n / CAS_n / WE_n truth table,\nACT sends the row, every other op the routed address\nall pins one flop", peripheries=2, fillcolor="#D6E4F0", group=C];
+    fmt  [label="DDR4 pin encode + CA parity\nmc_xddr4_dfi_cmd_formatter - u_formatter\nACT_n / RAS_n / CAS_n / WE_n truth table,\nACT: row on the address, A16..A14 also on the three pins;\nevery other op the routed address; all pins one flop", peripheries=2, fillcolor="#D6E4F0", group=C];
     { rank=same; fire; fmt; }
 
     bar [label="DFI 4.0 command pins (flopped): dfi_cs, dfi_act_n, dfi_ras_n, dfi_cas_n, dfi_we_n, dfi_bank, dfi_bg, dfi_address, dfi_parity_in | fire strobes to the write serializer and the read aligner", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=15, height=0.5];

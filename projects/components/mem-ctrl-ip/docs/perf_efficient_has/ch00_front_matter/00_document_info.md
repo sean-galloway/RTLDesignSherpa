@@ -44,9 +44,9 @@ architecture (all four classes) is the common HAS
 | Item | Value |
 |---|---|
 | Class | perf-efficient: high performance at modest area |
-| Members | granite (DDR2 / LPDDR2), gabbro (DDR3), diorite (DDR4 / LPDDR4, planned: no RTL) |
+| Members | granite (DDR2 / LPDDR2), gabbro (DDR3), diorite (DDR4; RTL since 2026-12-29, simulation only, no board; LPDDR4 not implemented) |
 | RTL | `perf-efficient-ip/<member>/` (composition core, top, package, registers) and `common-ip/rtl/` (every shared block) |
-| Documented tree | commit ae51a748f with the fixes of 2026-12-27 applied |
+| Documented tree | commit ae51a748f with the fixes of 2026-12-27 applied; the diorite statements, the working tree of 2026-12-29 (uncommitted) |
 | File name | `HAS_perf-efficient-class_v<rev>.pdf` |
 
 : Table 2.1: Document summary
@@ -81,6 +81,7 @@ Short path names used throughout:
 | AF | `rtl/amba/gaxi/gaxi_age_fifo_sync.sv` |
 | GC | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` |
 | BC | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv` |
+| DC | `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/diorite_core.sv` |
 | GCT | `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/granite/rtl/granite_char_top.sv` |
 | TRK | `vault/tracking/projects/components/mem-ctrl-ip/` |
 
@@ -132,6 +133,17 @@ day (memory-controllers MC-063) applied. MC-063 changed no setting value
 that existed before it; what it changed is stated where it applies, with
 the old and the new value. No build, board run or formal run with MC-063
 is on record in this book.
+
+The diorite statements of this book (Chapter 11, and diorite's rows in the
+other chapters) describe the working tree of 2026-12-29, which is not
+committed: `diorite_core`, `diorite_top_geared`, `diorite_pkg`,
+`diorite_csr.rdl`, and the DDR4 technology blocks moved into `common-ip` as
+`mc_xddr4_*` (memory-controllers MC-066 step 1). diorite has run in
+simulation only: its macro suite 5 passed and its top suite 11 passed at
+the func level from a clean build, and lint reports 0 errors on
+`diorite_core` and `diorite_top_geared`. No FULL-level run, formal run,
+synthesis, timing run or board run exists for it, and there is no DDR4
+board target.
 
 ## Status words
 
@@ -186,5 +198,6 @@ member or a feature:
 | Revision | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-27 | First edition |
+| 0.1 | 2026-12-29 | diorite has RTL: Chapter 11 rewritten from the RTL, diorite's rows added in the other chapters. The book stays at 0.1 |
 
 : Table 2.5: Revision history

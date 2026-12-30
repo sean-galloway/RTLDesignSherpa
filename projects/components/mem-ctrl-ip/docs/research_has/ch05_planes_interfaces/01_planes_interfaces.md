@@ -88,7 +88,7 @@ store `mc_store_cam` under it
 `:860-881`). scoria and andesite build the same pair since 2026-12-27
 (memory-controllers MC-060;
 `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`;
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`, `:594`;
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:565`, `:689`;
 Chapters 9 and 10). The former per-burst plane, which cut host bursts
 into DRAM bursts at the door, is archived
 (`common-ip/rtl/macro/archive/mc_axi4_plane.sv`). The single plane does not build snarf, read or write combining,
@@ -129,9 +129,9 @@ shared
 |---|---|---|---|
 | DDR2, LPDDR2 | 2.1 | `mc_dfi_2p1_plane` | `mc_xddr2_cmd_formatter` |
 | DDR3, LPDDR3 | 3.1 | `mc_dfi_3p1_plane` | `mc_xddr3_dfi_cmd_formatter` |
-| DDR4, LPDDR4 | 4.0 | `mc_dfi_4p0_plane` | `andesite_dfi_cmd_formatter` |
+| DDR4, LPDDR4 | 4.0 | `mc_dfi_4p0_plane` | `mc_xddr4_dfi_cmd_formatter` (since 2026-12-29 in `common-ip/rtl/fub/`, inside `mc_dfi_4p0_cmd_path`) |
 
-: Table 7.2: The DFI plane per technology (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1409`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1472`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:992`)
+: Table 7.2: The DFI plane per technology (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:1409`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1472`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:1133`)
 
 ### The gear ratio
 
@@ -159,8 +159,10 @@ research change to the pick does not touch it.
 Each member with a top has a PeakRDL register block generated from one
 `.rdl` file (`research-ip/pumice-ddr2-lpddr2/rtl/macro/pumice_csr.rdl`;
 scoria's `scoria_csr.rdl`). The top connects every field to the core by
-name. andesite has no register block yet: its core takes configuration on
-ports (`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:37-38`).
+name. andesite has one since 2026-12-29: `regs/andesite_csr.rdl`, 4 KB,
+instantiated as `u_csr` in `andesite_top` (`andesite_top.sv:324`), which
+drives the core's configuration and run-time scheduler ports by name
+(`andesite_core.sv:149`, `:795`).
 
 The class rule is that a setting is a runtime register field wherever
 that is safe, and that it resets to the recommended value. The tracker
@@ -218,6 +220,6 @@ is dropped and counted (`common-ip/rtl/macro/mc_ocelus_plane.sv:8-12`,
 (`pumice_core.sv:43`). pumice and scoria instantiate it
 (`pumice_core.sv:1561`;
 `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:1608`); andesite
-does not.
+does not (`andesite_top.sv:36-37`: "No Ocelus").
 
 The board builds in this book have both off (Chapter 8).

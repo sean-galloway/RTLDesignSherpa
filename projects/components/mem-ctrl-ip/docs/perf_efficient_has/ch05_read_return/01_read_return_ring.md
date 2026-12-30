@@ -132,3 +132,6 @@ members keep the ring; its removal is not under consideration.
 - The scheduler has **no same-id gate**. Read order is repaired at the
   return, not constrained at the issue.
 - The ring depth is a sizing knob of the class (Chapter 12).
+- diorite builds the ring as well (`RD_RETURN_RING` 1, DC:567, with 32
+  slots, DC:97), in simulation only; "both members" above means granite
+  and gabbro.

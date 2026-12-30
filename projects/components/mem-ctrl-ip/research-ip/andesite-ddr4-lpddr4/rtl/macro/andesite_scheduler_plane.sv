@@ -16,9 +16,11 @@
 //          (mc_cmd_arb_bank) on exact head records with the record lock and
 //          the streak cap. Every policy parameter of mc_scheduler_plane is
 //          bound from andesite_sched_cfg.svh as .X(CFG_X), and the knob
-//          latch is built (CFG_RUNTIME_POLICY_KNOBS 1) with its inputs tied
-//          to the same settings: andesite has no register map yet, so the
-//          latch reloads the values it reset to (memory-controllers MC-063).
+//          latch is built (CFG_RUNTIME_POLICY_KNOBS 1). Its inputs and the
+//          other run-time knobs (fast release, read priority, the adaptive
+//          switch, the streak cap, tRP_AP) are ports, driven by andesite_top's
+//          scheduler register block through andesite_core; the registers reset
+//          to the same settings (memory-controllers MC-063).
 //          The per-entry branch (REC_STORE = 0, the FR-FCFS core on the
 //          *_sch_*_i vectors) was removed in MC-063; the per-entry ports
 //          remain because the record store drives the valid / pending
@@ -56,7 +58,7 @@ module andesite_scheduler_plane
     parameter int HIST_T_RRD  = 0,
     parameter int HIST_T_FAW  = 0,
     parameter int HIST_T_RTW  = 0,
-    parameter int NUM_BANKS   = 8,
+    parameter int NUM_BANKS   = 16,   // flat {BG, BA}: 4 bank groups x 4 banks (andesite_core)
     parameter int NUM_BG      = 4,
     parameter int ROW_WIDTH   = 14,
     parameter int COL_WIDTH   = 10,
@@ -90,6 +92,28 @@ module andesite_scheduler_plane
     input  logic                      sched_qos_en_i,
     input  logic [2:0]                page_mode_i,
     input  logic [7:0]                page_tr_init_i,
+
+    // ---- run-time scheduler knobs: andesite_top's scheduler register block
+    // (common-ip/regs/mc_sched_csr.rdl). The registers reset to the CFG_*
+    // settings, so a reset-value controller runs the settings.
+    input  logic                      dual_issue_en_i,      // SCHED_POLICY.dual_issue (inert)
+    input  logic                      fast_rd_en_i,         // SCHED_POLICY.fast_rd_release
+    input  logic                      fast_rearm_span_i,    // SCHED_POLICY.fast_rearm_span
+    input  mc_sched_knobs_t           knobs_i,              // SCHED_KNOBS / SCHED_FR_DIR (latched)
+    input  logic                      sched_rd_prio_en_i,   // SCHED_POLICY.dir_mode
+    input  logic [11:0]               sched_wr_starve_i,    // SCHED_DIR_RP.wr_starve
+    input  logic [7:0]                sched_wr_burst_i,     // SCHED_DIR_RP.wr_burst
+    input  logic                      dir_adapt_en_i,       // SCHED_DIR_ADAPT
+    input  logic [5:0]                dir_wr_hi_i,
+    input  logic [5:0]                dir_wr_lo_i,
+    input  logic [7:0]                dir_idle_i,
+    input  logic [11:0]               dir_starve_i,         // SCHED_DIR_STARVE.starve
+    input  logic [3:0]                dir_close_i,
+    input  logic                      dir_close_excl_i,
+    input  logic                      fair_en_i,            // SCHED_FAIR_CFG.streak_en
+    input  logic [7:0]                fair_cap_i,           // SCHED_FAIR_CFG.streak_cap
+    input  logic [7:0]                t_rp_ap_rd_i,         // TIMINGS_RP_AP (MC-020)
+    input  logic [7:0]                t_rp_ap_wr_i,
 
     output logic [31:0]               stall_bp_o,
     output logic [31:0]               stall_refresh_o,
@@ -268,6 +292,11 @@ module andesite_scheduler_plane
     logic init_done;
     logic init_cmd_valid; dram_op_e init_cmd_op;
     logic init_cmd_valid_gated;
+    // The init sequencer's MRS target is the 3-bit MR index {BG0, BA1, BA0}.
+    // It rides the low bits of the flat bank {BG, BA}, zero-extended, so BG1
+    // is 0 on every MRS as JESD79-4 requires (diorite_core's wiring;
+    // memory-controllers BUG-026).
+    logic [2:0]     w_init_cmd_idx;
     logic [BKW-1:0] init_cmd_bank; logic [ROW_WIDTH-1:0] init_cmd_row;
     logic [17:0]      w_init_cmd_addr;
     logic             w_init_accept;
@@ -340,33 +369,9 @@ module andesite_scheduler_plane
             if (wr_head_i[b].vld || rd_head_i[b].vld) w_demand = 1'b1;
     end
 
-    // ---- the knob latch's inputs: andesite has no register map, so the
-    // latch (CFG_RUNTIME_POLICY_KNOBS) is given the settings it reset to
-    // (the same mapping as mc_scheduler_plane's KNOB_RST) ----
-    mc_sched_knobs_t w_knobs;
-    always_comb begin
-        w_knobs                   = '0;
-        w_knobs.close_on_drain    = CFG_CLOSE_ON_DRAIN;
-        w_knobs.prepick_ap_last   = CFG_PREPICK_AP_LAST;
-        w_knobs.ap_next_row_early = CFG_AP_NEXT_ROW_EARLY;
-        w_knobs.ap_guard_same_row = CFG_AP_GUARD_SAME_ROW;
-        w_knobs.pre_early         = CFG_PRE_EARLY;
-        w_knobs.ap_on_conflict    = CFG_AP_ON_CONFLICT;
-        w_knobs.ap_drain_open     = CFG_FR_AP_DRAIN_OPEN;
-        w_knobs.anre_lane         = CFG_FR_ANRE_LANE;
-        w_knobs.ref_early         = CFG_FR_REF_EARLY;
-        w_knobs.pre_hold_hit      = CFG_FR_PRE_HOLD_HIT;
-        w_knobs.rd_prio           = CFG_FR_RD_PRIO;
-        w_knobs.rd_prio_wr_starve = 12'(CFG_FR_WR_STARVE);
-        w_knobs.rd_prio_wr_burst  = 8'(CFG_FR_WR_BURST);
-        w_knobs.rd_prio_idle      = 8'(CFG_FR_DIR_IDLE);
-        w_knobs.ap_drain_armed    = CFG_BANK_AP_DRAIN_ARMED;
-        w_knobs.ap_sibling_hold   = CFG_BANK_AP_SIBLING_HOLD;
-        w_knobs.row_fire_stale    = CFG_BANK_ROW_FIRE_STALE;
-        w_knobs.dir_owns_rows     = CFG_DIR_OWNS_ROWS;
-        w_knobs.dir_hold_idle     = 8'(CFG_DIR_HOLD_IDLE);
-        w_knobs.pp_open_drain_arm = CFG_PP_OPEN_DRAIN_ARM;
-    end
+    // ---- the knob latch's inputs (CFG_RUNTIME_POLICY_KNOBS) are knobs_i,
+    // packed by andesite_core from andesite_top's SCHED_KNOBS / SCHED_FR_DIR
+    // registers; the latch takes a change only at a quiescent point ----
 
     // ---- DDR4 bank groups on the record contract: the BANK_PICK stand-in
     // (the same-group spacing for every pair, the bank group from the bank's
@@ -375,7 +380,21 @@ module andesite_scheduler_plane
     // ======================================================================
     // Rock-specific children.
     // ======================================================================
-    andesite_init_sequencer #(
+    // The MR images as the init MRS chain sends them.
+    //  * MR0: A8 (DLL reset) is ORed in. JESD79-4 requires it in the init MR0
+    //    and the device clears it; the register image does not carry it
+    //    (gabbro's DDR3 convention; memory-controllers BUG-029).
+    //  * MR5: A12 (read DBI) and A11 (write DBI) are forced to 0. DBI is not
+    //    supported -- no write DBI is computed and read data is never
+    //    re-inverted -- so a device must never be told to use it, whatever the
+    //    register holds (memory-controllers BUG-028).
+    localparam logic [15:0] MR0_DLL_RESET = 16'h0100;
+    localparam logic [15:0] MR5_DBI_BITS  = 16'h1800;
+    logic [15:0] w_mr0_init, w_mr5_init;
+    assign w_mr0_init = mr0_i | MR0_DLL_RESET;
+    assign w_mr5_init = mr5_i & ~MR5_DBI_BITS;
+
+    mc_xddr4_init_sequencer #(
         .TINIT_WIDTH(16),
         .ADDR_WIDTH (18),
         .DATA_WIDTH (16)
@@ -393,12 +412,12 @@ module andesite_scheduler_plane
         .tzqinit_csr        (t_zqinit_wait_i),
         .tmrd_csr           (16'(t_mrd_wait_i)),
         .tmod_csr           (t_mod_wait_i),
-        .csr_mr0_image      (mr0_i),
+        .csr_mr0_image      (w_mr0_init),      // + A8 DLL reset
         .csr_mr1_image      (mr1_i),
         .csr_mr2_image      (mr2_i),
         .csr_mr3_image      (mr3_i),
         .csr_mr4_image      (mr4_i),
-        .csr_mr5_image      (mr5_i),
+        .csr_mr5_image      (w_mr5_init),      // DBI bits forced to 0
         .csr_mr6_image      (mr6_i),
         .cmd_ack            (w_init_cmd_ack),
         .parity_alert_i     (1'b0),
@@ -416,7 +435,7 @@ module andesite_scheduler_plane
         .cke_out            (cke_o),
         .cmd_req            (init_cmd_valid),
         .cmd_op             (init_cmd_op),
-        .cmd_bank           (init_cmd_bank),
+        .cmd_bank           (w_init_cmd_idx),
         .cmd_addr           (w_init_cmd_addr),
         .zq_cal_start       (w_init_zq_start),
         .gear_down_entry    (gear_down_entry_o),
@@ -426,9 +445,10 @@ module andesite_scheduler_plane
         .init_err           (init_err_o)
     );
 
-    assign mr_seq_wr_addr = {3'b000, init_cmd_bank};
+    assign init_cmd_bank  = BKW'(w_init_cmd_idx);
+    assign mr_seq_wr_addr = {3'b000, w_init_cmd_idx};
 
-    andesite_mode_register #(
+    mc_xddr4_mode_register #(
         .DATA_WIDTH(16),
         .RANKS     (NUM_RANKS)
     ) u_mode_reg (
@@ -456,7 +476,7 @@ module andesite_scheduler_plane
         .lpddr4_odt_o   (lpddr4_odt_o)
     );
 
-    andesite_refresh_ctrl #(
+    mc_xddr4_refresh_ctrl #(
         .NUM_BANKS(NUM_BANKS)
     ) u_refresh (
         .mc_clk          (aclk),
@@ -496,7 +516,7 @@ module andesite_scheduler_plane
         .obs_pullin_events_o   (obs_ref_pullin_events_o)
     );
 
-    andesite_zq_ctrl u_zq (
+    mc_xddr4_zq_ctrl u_zq (
         .mc_clk             (aclk),
         .mc_rst_n           (aresetn),
         .enable_i           (w_zq_run),
@@ -656,8 +676,9 @@ module andesite_scheduler_plane
         .ROW_HIT_HELD           (CFG_ROW_HIT_HELD)
     ) u_core (
         .rd_opening_o       (rd_opening_o),
-        // the streak cap's enable keeps mc_scheduler_plane's default (on
-        // under the record lock); the cap is CFG_FAIR_CAP: no andesite CSR yet
+        // the streak cap: SCHED_FAIR_CFG.streak_en / streak_cap
+        .fair_en_i          (fair_en_i),
+        .fair_cap_i         (fair_cap_i),
         .rd_push_id_i       (rd_push_id_i),
         .wr_push_id_i       (wr_push_id_i),
         .rd_sch_old_i       (rd_sch_old_i),
@@ -670,11 +691,13 @@ module andesite_scheduler_plane
         .aclk               (aclk),
         .aresetn            (aresetn),
         .page_policy_i      (page_policy_i),
-        .dual_issue_en_i    (CFG_DUAL_ISSUE),         // no DUAL_ISSUE row lane here (pumice TASK-047)
-        .fast_rd_en_i       (CFG_FAST_RD_RELEASE),
-        .fast_rearm_span_i  (CFG_FAST_REARM_SPAN),
-        .knobs_i            (w_knobs),                // the settings again: no andesite CSR yet
-        .fair_cap_i         (8'(CFG_FAIR_CAP)),
+        // the row lane is not built (CFG_DUAL_ISSUE 0, mc_dfi_4p0_plane has
+        // none), so dual_issue_en_i is inert; it is wired so the register is live
+        // the day the lane is (memory-controllers MC-066)
+        .dual_issue_en_i    (dual_issue_en_i),
+        .fast_rd_en_i       (fast_rd_en_i),
+        .fast_rearm_span_i  (fast_rearm_span_i),
+        .knobs_i            (knobs_i),
         .sched_order_mode_i (sched_order_mode_i),
         .sched_row_sel_i    (sched_row_sel_i),
         .sched_col_sel_i    (sched_col_sel_i),
@@ -682,18 +705,18 @@ module andesite_scheduler_plane
         .sched_wr_high_wm_i (sched_wr_high_wm_i),
         .sched_wr_batch_max_i(sched_wr_batch_max_i),
         .sched_wr_low_wm_i  (sched_wr_low_wm_i),
-        // BANK_PICK read priority and the adaptive switch: the CFG_* values
-        // of andesite_sched_cfg.svh (no andesite CSR for them)
-        .sched_rd_prio_en_i (CFG_RD_PRIO_EN),
-        .sched_wr_starve_i  (12'(CFG_WR_STARVE)),
-        .sched_wr_burst_i   (8'(CFG_WR_BURST)),
-        .dir_adapt_en_i     (CFG_DIR_ADAPT),
-        .dir_wr_hi_i        (6'(CFG_DIR_WR_HI)),
-        .dir_wr_lo_i        (6'(CFG_DIR_WR_LO)),
-        .dir_idle_i         (8'(CFG_DIR_IDLE)),
-        .dir_starve_i       (12'(CFG_DIR_STARVE)),
-        .dir_close_i        (4'd0),
-        .dir_close_excl_i   (1'b0),
+        // BANK_PICK read priority (SCHED_POLICY.dir_mode / SCHED_DIR_RP, through
+        // the knob latch) and the adaptive switch (SCHED_DIR_ADAPT / _STARVE)
+        .sched_rd_prio_en_i (sched_rd_prio_en_i),
+        .sched_wr_starve_i  (sched_wr_starve_i),
+        .sched_wr_burst_i   (sched_wr_burst_i),
+        .dir_adapt_en_i     (dir_adapt_en_i),
+        .dir_wr_hi_i        (dir_wr_hi_i),
+        .dir_wr_lo_i        (dir_wr_lo_i),
+        .dir_idle_i         (dir_idle_i),
+        .dir_starve_i       (dir_starve_i),
+        .dir_close_i        (dir_close_i),
+        .dir_close_excl_i   (dir_close_excl_i),
         .sched_prio_sub_i   (sched_prio_sub_i),
         .sched_qos_en_i     (sched_qos_en_i),
         .page_mode_i        (page_mode_i),
@@ -717,8 +740,8 @@ module andesite_scheduler_plane
         .memtype_i          (memtype_i),
         .t_rcd_i            (t_rcd_i),
         .t_rp_i             (t_rp_i),
-        .t_rp_ap_rd_i       (t_rp_i),   // no TIMINGS_RP_AP here: the self-close reloads tRP (MC-020)
-        .t_rp_ap_wr_i       (t_rp_i),
+        .t_rp_ap_rd_i       (t_rp_ap_rd_i),   // TIMINGS_RP_AP: the self-close reload (MC-020)
+        .t_rp_ap_wr_i       (t_rp_ap_wr_i),
         .t_ras_i            (t_ras_i),
         .t_rc_i             (t_rc_i),
         .t_wr_i             (t_wr_i),
@@ -772,7 +795,7 @@ module andesite_scheduler_plane
         // closes banks first, then issues + grants. Idles rather than falls
         // through so host traffic cannot reopen rows.
         .maint_op_i         (trn_cmd_op_i),
-        .maint_bank_i       (trn_cmd_bank_i[BKW-1:0]),
+        .maint_bank_i       (BKW'(trn_cmd_bank_i)),   // the MR index on the flat bank, as init
         .maint_row_i        (trn_cmd_addr_i[ROW_WIDTH-1:0]),
         .maint_col_i        (trn_cmd_addr_i[COL_WIDTH-1:0]),
         .maint_extra_i      (trn_cmd_mpc_i),

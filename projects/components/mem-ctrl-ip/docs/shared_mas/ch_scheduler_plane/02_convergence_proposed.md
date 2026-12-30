@@ -33,6 +33,17 @@ like before, what was specified, and what was built and measured. The plane
 chapter, the scheduler register chapter and each controller's register and
 verification chapters describe the RTL as it is now.
 
+**Read as the record of 2026-12-28.** Three things this chapter says were
+true that day and changed on 2026-12-29: andesite has a register map
+(`andesite_csr`) and two tops, so its scheduler inputs come from the register
+block and its `test_andesite_csr_map` runs; diorite has RTL (`diorite_core`,
+`diorite_top_geared`, `diorite_csr`), binds `mc_scheduler_plane` from its
+settings file with the same form, and carries the macro and top suites of
+Part 3; and andesite builds 16 flat banks {BG, BA} instead of 8
+(memory-controllers BUG-026). The tables below are left as measured on
+2026-12-28; the present state is in the plane chapter and the scheduler
+register chapter.
+
 ## Where the five controllers stood before
 
 Every controller already built the same module, `mc_scheduler_plane`, on the
@@ -55,8 +66,9 @@ its settings reach it at run time, and what its register map calls them.
 
 : Table CV.1: The scheduler plane binding, register block and DV suites before the change
 
-Diorite has a settings file and no RTL; it has nothing to bind and nothing to
-test until its RTL exists.
+Diorite had a settings file and no RTL on 2026-12-28; it had nothing to bind
+and nothing to test. Its core was written on 2026-12-29 (memory-controllers
+MC-066) to the converged form of this chapter.
 
 ## Block diagram
 
@@ -182,7 +194,7 @@ every controller, built from one shared bench in `common-ip/dv`:
 |---|---|---|
 | `test_<controller>_store_sched_planes` | the controller's store (`mc_store_cam` or `mc_store_bank_fifo`) feeding `mc_scheduler_plane`, bound exactly as the core binds it, settings file included | every burst pushed is issued once; same-ID order; the command stream against the JEDEC timing checker; no burst waits past the starvation bound |
 | `test_<controller>_sched_binding` | nothing (reads the RTL) | the instance in the core binds every policy parameter from the settings file |
-| `test_<controller>_csr_map` | nothing (reads the generated map) | scheduler block offsets, fields and resets against Table CV.2 and the settings file; skipped for andesite, which has no map |
+| `test_<controller>_csr_map` | nothing (reads the generated map) | scheduler block offsets, fields and resets against Table CV.2 and the settings file; skipped for andesite on 2026-12-28, when it had no map; it runs since 2026-12-29 |
 
 : Table CV.4: The macro suite every controller carries
 
@@ -518,7 +530,8 @@ not an effect of the constraint change.
   - *Also converged, on the same ruling:* `REF_STATS_REF.VAL` was 16 bits on
     gabbro and 32 on pumice, scoria and granite. gabbro's field is 32 bits
     now; its counter is still 16 bits and wraps, zero-extended into the field.
-- **ISSUE-030** (a real bank-group view for andesite) stays open.
+- **ISSUE-030** (a real bank-group view for andesite, and since 2026-12-29
+  for diorite, which builds the same stand-in) stays open.
 
 ## Abbreviations
 

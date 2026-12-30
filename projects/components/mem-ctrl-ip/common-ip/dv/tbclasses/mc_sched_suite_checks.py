@@ -44,7 +44,11 @@ BENCH_TOP = os.path.join(MC, "common-ip", "dv", "rtl", "mc_store_sched_planes_tb
 COMMON_PKG = os.path.join(MC, "common-ip", "rtl", "includes", "mc_common_pkg.sv")
 
 CLASS = {"pumice": "research", "scoria": "research", "andesite": "research",
-         "granite": "perf", "gabbro": "perf"}
+         "granite": "perf", "gabbro": "perf", "diorite": "perf"}
+# The controllers that build the DDR3-only fields (DDR3_ONLY below: BC4
+# on-the-fly). The DDR4 controllers (andesite, diorite) are deliberately NOT
+# here and get no tuple of their own: Table CV.2 has no DDR4-only field in the
+# scheduler block, so a DDR4 map is checked as a DDR2 one is (bc4_otf absent).
 DDR3 = ("scoria", "gabbro")
 
 
@@ -237,7 +241,8 @@ SCHED_BLOCK = {
         "wr_batch_max": (23, 16, ("class", 16, 255))}),
     "PAGE_POLICY_CFG": (0x070, BOTH, {"policy_mode": (2, 0, ("class", 3, 4))}),
     "PAGE_TIMEOUT_CFG": (0x074, BOTH, {"tr_init": (7, 0, ("class", 0, 2))}),
-    # the reset is the map's own tRP reset: 15 on DDR2, 3 on DDR3 (technology)
+    # the reset is the map's own tRP reset: 15 on DDR2, 3 on DDR3 and on the
+    # DDR4 maps (technology)
     "TIMINGS_RP_AP": (0x078, BOTH, {"tRP_AP_RD": (7, 0, None), "tRP_AP_WR": (15, 8, None)}),
     "SCHED_DIR_RP": (0x194, BOTH, {
         "wr_starve": (11, 0, "CFG_WR_STARVE"), "wr_burst": (23, 16, "CFG_WR_BURST")}),

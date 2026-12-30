@@ -108,21 +108,25 @@ trap 'rm -f "${BUILD_STYLE}"' EXIT
 # the controller books too, at a different chapter number in each, so table
 # and figure numbers there carry a two-letter prefix that the build replaces
 # with this book's chapter number.
+# Chapter numbers are the book's own H1 order: the index is chapter 1 and each
+# markdown file the index includes is one chapter (confirmed against the
+# built PDF's table of contents).
 AX_CHAPTER=5    # shared_mas/ch_axi4_plane
 SC_CHAPTER=6    # shared_mas/ch_store_cam
 SB_CHAPTER=7    # shared_mas/ch_store_bank_fifo
-SP_CHAPTER=8    # shared_mas/ch_scheduler_plane
+SP_CHAPTER=8    # shared_mas/ch_scheduler_plane/01_scheduler_plane.md
 IN_CHAPTER=9    # shared_mas/ch_init_plane
-TR_CHAPTER=10   # shared_mas/ch_training_plane_ddr2
-TG_CHAPTER=11   # shared_mas/ch_training_plane_shell
-RS_CHAPTER=12   # shared_mas/ch_ras_plane
-DA_CHAPTER=13   # shared_mas/ch_dfi_2p1_plane
-DB_CHAPTER=14   # shared_mas/ch_dfi_3p1_plane
-DC_CHAPTER=15   # shared_mas/ch_dfi_4p0_plane
-PC_CHAPTER=16   # shared_mas/ch_perf_counters
-OC_CHAPTER=17   # shared_mas/ch_ocelus_plane
-SR_CHAPTER=18   # shared_mas/ch_sched_registers
-CV_CHAPTER=19   # shared_mas/ch_scheduler_plane/02_convergence_proposed.md
+XI1_CHAPTER=10  # shared_mas/ch_xddr4_init_refresh/01_xddr4_init_mode.md
+TR_CHAPTER=11   # shared_mas/ch_training_plane_ddr2
+TG_CHAPTER=12   # shared_mas/ch_training_plane_shell
+RS_CHAPTER=13   # shared_mas/ch_ras_plane
+DA_CHAPTER=14   # shared_mas/ch_dfi_2p1_plane
+DB_CHAPTER=15   # shared_mas/ch_dfi_3p1_plane
+DC_CHAPTER=16   # shared_mas/ch_dfi_4p0_plane
+PC_CHAPTER=17   # shared_mas/ch_perf_counters
+OC_CHAPTER=18   # shared_mas/ch_ocelus_plane
+SR_CHAPTER=19   # shared_mas/ch_sched_registers
+CV_CHAPTER=20   # shared_mas/ch_scheduler_plane/02_convergence_proposed.md
 BUILD_TREE=".build_common_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -137,7 +141,17 @@ for p in AX SC SB SP IN TR TG RS DA DB DC PC OC SR CV; do
   v="${p}_CHAPTER"
   SED_ARGS+=(-e "s/\\b${p}\\.\\([0-9]\\)/${!v}.\\1/g")
 done
-find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i "${SED_ARGS[@]}" {} +
+# Only the first XI file (init and mode registers) is in this book: figures
+# XI.1-3 and tables XI.1-9. The second file's numbers (XI.4-6, XI.10-15) have
+# no chapter here; a citation of them is mapped to the first chapter so no
+# bare prefix survives, and is reported by the post-build check if it occurs.
+XI_PERL="s/\\bXI\\.([0-9]+)/${XI1_CHAPTER}.\$1/g"
+# Shared chapters and the book's own chapters (which cite shared tables and
+# figures by prefix too) get the same rewrite.
+for d in shared_mas common_mas; do
+  find "${BUILD_TREE}/${d}" -name '*.md' -exec sed -i "${SED_ARGS[@]}" {} +
+  find "${BUILD_TREE}/${d}" -name '*.md' -exec perl -pi -e "${XI_PERL}" {} +
+done
 BUILD_INDEX="${BUILD_TREE}/${MAS_INDEX}"
 
 python3 "${REPO_ROOT}/bin/md_to_docx.py" \

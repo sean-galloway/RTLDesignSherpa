@@ -1,0 +1,25 @@
+// common-ip/rtl/fub/mc_xddr4_wrlvl_ifc.sv: WL_OFF/DQSEN/MRD/READY/WAIT_WLO/TIMEOUT :72-79 -> FSM.
+digraph g_66_diorite_wrlvl_ifc {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_wrlvl_ifc (aclk): one DQS strobe per host request, the PHY answer read back on the prime DQ bit</B>>, labelloc=t, labeljust=c, fontsize=12];
+    e [label="wrlvl_en (MR1[7])", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    s [label="Host strobe and CS select\nwrlvl_strobe, wrlvl_cs_sel (CSR)", style="rounded,filled", fillcolor="#E2EFDA", group=S];
+    p [label="PHY side (synchronized)\ndfi_phylvl_ack_cs_n, prime DQ bit", style="rounded,filled", fillcolor="#E2EFDA", group=P];
+    { rank=same; e; s; p; }
+    e -> s -> p [style=invis];
+    fsm [label="Leveling sequence, u_wrlvl\nWL_OFF, WL_DQSEN (tWLDQSEN), WL_MRD (tWLMRD), WL_READY (armed),\nWL_WAIT_WLO (strobe sent, wait tWLO), WL_TIMEOUT (tWLMRD_max)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=8, group=F];
+    o1 [label="DFI leveling request\nphylvl_req_cs_n, phy_wrlvl_cs_n,\nwrlvl_strobe", style="rounded,filled", fillcolor="#E2EFDA", group=O1];
+    o2 [label="Result and counters\nresult, result_valid, attempts, flips,\ntimeout, ever_done, state", style="rounded,filled", fillcolor="#E2EFDA", group=O2];
+    { rank=same; o1; o2; }
+    o1 -> o2 [style=invis];
+    bar [label="To: the plane's DFI pin mux and crossing (request, mode, strobe) | WRLVL_STATUS0 and WRLVL_STATUS1", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=10];
+    e -> fsm [xlabel="mode  "];
+    s -> fsm [xlabel="strobe, CS  "];
+    p -> fsm [xlabel="ack, DQ answer  "];
+    fsm -> o1 [penwidth=1.8, xlabel="request, strobe  "];
+    fsm -> o2 [xlabel="telemetry  "];
+    o1 -> bar [penwidth=1.8]; o2 -> bar;
+}

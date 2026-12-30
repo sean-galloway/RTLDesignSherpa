@@ -24,10 +24,11 @@
 # Perf-Efficient Class Memory Controllers Hardware Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-12-27
+**Date:** 2026-12-29
 **Status:** Version 0.1, read from the tree at commit ae51a748f with the fixes of 2026-12-27 applied. The perf-efficient class is the line of memory
 controllers built for high performance at modest area: granite (DDR2 /
-LPDDR2), gabbro (DDR3) and diorite (DDR4 / LPDDR4, planned). This book states
+LPDDR2), gabbro (DDR3) and diorite (DDR4; RTL since 2026-12-29, simulation
+only, no board; LPDDR4 not implemented). This book states
 the ideas that define the class, how the major parts fit together, the
 interfaces a member presents and what each DRAM technology changes. The
 parameters, registers and sub-blocks of a member are that member's MAS
@@ -85,7 +86,7 @@ this book points to them and does not repeat them.
 
 ### Chapter 9: DDR4 and LPDDR4
 
-- [diorite: planned; what exists today and what is not written](ch09_ddr4/01_ddr4_lpddr4.md)
+- [diorite: what it builds, its design point, simulation status and open items](ch09_ddr4/01_ddr4_lpddr4.md)
 
 ### Chapter 10: Sizing Ranges and Configuration
 

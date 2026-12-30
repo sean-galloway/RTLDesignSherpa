@@ -9,7 +9,7 @@ The four-test suite carried from `test_scoria_core.py`:
   read_returns_preloaded_data
   several_banks_round_trip
 
-Run at the andesite DDR4 design point -- row 14 / col 10 / 8 banks / BL8 /
+Run at the andesite DDR4 design point -- row 14 / col 10 / 16 flat banks {BG, BA} / BL8 /
 DFI_RATE 2 -- because the framework's MemoryModel is sparse enough to take it.
 """
 
@@ -29,10 +29,15 @@ _DV_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.andesite_core_tb import AndesiteCoreTB  # noqa: E402
+from tbclasses.andesite_core_tb import (  # noqa: E402
+    AndesiteCoreTB, ddr4_bank_probe, ddr4_init_image_errors,
+    ddr4_init_mrs_errors,
+)
 from tbclasses.andesite_dram_configs import dram_config  # noqa: E402
 
-ROW_WIDTH, COL_WIDTH, NUM_BANKS, NUM_BG = 14, 10, 8, 4
+# 16 flat banks {BG, BA} = 4 bank groups x 4 banks: the only geometry
+# andesite_core builds (g_bad_geo; memory-controllers BUG-026)
+ROW_WIDTH, COL_WIDTH, NUM_BANKS, NUM_BG = 14, 10, 16, 4
 DRAM_BEAT_WIDTH = int(os.environ.get("ANDESITE_DRAM_BEAT_WIDTH", "64"))
 DRAM_DEVICE_WIDTH = int(os.environ.get("ANDESITE_DRAM_DEVICE_WIDTH", "64"))
 DFI_RATE, DRAM_BL = 2, 8
@@ -65,6 +70,26 @@ async def cocotb_test_andesite_core(dut):
     chk(ok, "init never completed, so nothing below it can be measured")
     if not ok:
         assert not fails, "\n  ".join(fails)
+    # Every cell: the init MRS stream as a DDR4 device decodes it. The mode
+    # register is {BG0, BA1, BA0} with BG1 = 0, so a geometry whose bank
+    # group is not the flat bank's upper two bits lands the images on the
+    # wrong registers (memory-controllers BUG-026).
+    # init_done rises at the controller's issue time; with this bench's short
+    # init waits (t_mod 4, t_zqinit 4) the last MRS can still be in the
+    # command release line (CMD_DELAY) and the DFI plane. Give the wire a
+    # bounded 64 cycles to show the seven, then judge whatever is there.
+    for _ in range(64):
+        if len(getattr(tb.dfi_slave, "mrs_wire", [])) >= 7:
+            break
+        await RisingEdge(dut.aclk)
+    mrs_wire = getattr(tb.dfi_slave, "mrs_wire", [])
+    for e in ddr4_init_mrs_errors(mrs_wire):
+        chk(False, e)
+    # ... and the VALUES it carries: each register's image, MR0 with DLL
+    # reset, MR5 with the data mask on (the controller pads with zero-strobe
+    # beats: BUG-027) and no DBI (not implemented: BUG-028).
+    for e in ddr4_init_image_errors(mrs_wire, tb.mr):
+        chk(False, e)
 
     if tt == "init_then_write_read_roundtrip":
         addr = 0x0001_0000
@@ -98,6 +123,21 @@ async def cocotb_test_andesite_core(dut):
                 f"0x{addr:08X} should decode to bank {bank} row 0x{row:X} col "
                 f"0x{col:X} and hold {want.hex()}; the DRAM model holds "
                 f"{got.hex()} there.")
+
+    elif tt == "bank_group_and_bank_address_do_not_alias":
+        # Two addresses that differ only in the bank-group bits, two that
+        # differ only in the bank-address bits: all four hold their own data,
+        # and each sits where a DDR4 device keeps it, by the BG / BA pins
+        # (memory-controllers BUG-026: at 8 banks with a separate BG field the
+        # record intakes dropped the bank group and the BG pair aliased).
+        async def _settle():
+            for _ in range(80):
+                await RisingEdge(dut.aclk)
+        for e in await ddr4_bank_probe(
+                tb.axi_wr.single_write, tb.axi_rd.single_read, tb.peek_device,
+                _settle, col_width=COL_WIDTH,
+                device_bytes=DRAM_DEVICE_WIDTH // 8, beat_bytes=BEAT_BYTES):
+            chk(False, e)
 
     elif tt == "read_returns_preloaded_data":
         addr = 0x0004_0000
@@ -224,7 +264,8 @@ async def cocotb_test_andesite_core(dut):
 
 _GATE = ["init_then_write_read_roundtrip",
          "write_lands_where_the_dram_thinks_it_lives"]
-_FUNC = _GATE + ["read_returns_preloaded_data", "several_banks_round_trip",
+_FUNC = _GATE + ["bank_group_and_bank_address_do_not_alias",
+                 "read_returns_preloaded_data", "several_banks_round_trip",
                  "multi_burst_records_land_and_read_back",
                  "concurrent_ids_across_banks"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")

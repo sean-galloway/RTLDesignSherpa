@@ -1,0 +1,33 @@
+// mc_axi4_plane and mc_store_bank_fifo as diorite builds them, in context. Internals: the shared chapters.
+// Classes (diorite_core.sv:553-668, :678-756): u_axi_plane -> Registered (outputs through skids / FIFOs);
+//   u_fifo_store -> Storage; u_sched_plane -> pick; u_dfi_plane -> Registered; ADDR_MAP inputs, events -> Interface.
+digraph diorite_axi4_plane_context {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_axi4_plane and mc_store_bank_fifo in diorite_core: record interface down, read data back into the return ring (aclk)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    csr [label="ADDR_MAP register\nbank_lsb_i, hash_en_i,\nhash_seed_i (flopped CSR)", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    hq [label="Core AXI4 AW, W, AR\n256-bit (flopped: skids)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hr [label="Core AXI4 R, B\n(flopped: skids)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; csr; hq; hr; }
+    csr -> hq -> hr [style=invis];
+    plane [label="axi4-plane\nmc_axi4_plane - u_axi_plane\nNUM_BANKS 16 (4 bank bits), HAS_BG 0,\nRD_RETURN_RING 1, AGG_DEPTH 0, NARROW_EN 0", peripheries=2, fillcolor="#D6E4F0", group=C];
+    ev [label="Events to u_ocelus_plane\nring full, AW SLVERR,\nreturn orphan (HAS_MON 0: unread)", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    ret [label="Read return handoff\nrd_dfi_ret_* from u_dfi_plane\n(flopped: crossing FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; ev; plane; ret; }
+    store [label="Storage-plane\nmc_store_bank_fifo - g_fifo_store.u_fifo_store\npool 16 per direction, 16 queues per direction, 8 deep,\nwrite-data buffer 16 words", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    sch [label="Scheduler plane\nmc_scheduler_plane - u_sched_plane", shape=invtrapezium, fillcolor="#FFF2CC", group=C, width=5];
+    bar [label="To u_dfi_plane: the DDR command word from the scheduler, write data from the store at commit (flopped at the crossing FIFOs)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11];
+    hq -> plane [penwidth=1.8, xlabel="WR / RD requests,\nWR data  "];
+    plane -> hr [color="#1A7A1A", constraint=false, xlabel="RD data,\nWR response"];
+    hr -> ret [style=invis];
+    csr -> plane [style=dashed, color="#777777", constraint=false, xlabel="address map"];
+    csr -> ev [style=invis];
+    plane -> ev [style=dashed, color="#777777", constraint=false, xlabel="events"];
+    ret -> plane [color="#1A7A1A", constraint=false, xlabel="RD data words"];
+    plane -> store [penwidth=1.8, xlabel="aw_rec, wd, ar_rec, rd_alloc ticket down;  \nwr_done, rd_iss ticket back  "];
+    store -> sch [penwidth=1.8, xlabel="head and head2 records down;  \nwr_commit, rd_issue back  "];
+    sch -> bar [penwidth=1.8, xlabel="DDR command word,  \nWR data  "];
+}

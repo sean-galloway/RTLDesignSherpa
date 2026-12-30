@@ -1,0 +1,24 @@
+// diorite_top_geared.sv:355-475 (g_conv: u_wr_conv :382, u_rd_conv :441; g_direct :355). Converters have skid channels inside -> Registered; g_direct is wires -> Optional.
+digraph g_23_diorite_top_width_gearing {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_top_geared host width gearing: 128-bit host to the 256-bit core by two converters, bypassed when the widths are equal</B>>, labelloc=t, labeljust=c, fontsize=12];
+    hw [label="Host AXI4 write\nAW, W (HOST_AXI_DATA_WIDTH 128),\nB back", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    hr [label="Host AXI4 read\nAR, R (128), back", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; hw; hr; }
+    hw -> hr [style=invis];
+    wc [label="Write width converter\naxi4_dwidth_converter_wr - u_wr_conv\nS 128 to M 256 (g_conv)", peripheries=2, fillcolor="#D6E4F0", group=W];
+    rc [label="Read width converter\naxi4_dwidth_converter_rd - u_rd_conv\nS 128 to M 256 (g_conv)", peripheries=2, fillcolor="#D6E4F0", group=R];
+    dr [label="Direct connect (g_direct)\nbuilt only when HOST_AXI_DATA_WIDTH = DW,\nplain assigns, no converter", style="filled,dashed", group=D];
+    { rank=same; wc; dr; rc; }
+    wc -> dr -> rc [style=invis];
+    bar [label="Core-side AXI4 at DW = 256 bits (the c_* nets) to u_core. Elaboration stops (g_bad_width) unless the two widths differ by a power of two", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=12];
+    hw -> wc [dir=both, xlabel="AW, W down  \nB back  "];
+    hr -> rc [dir=both, xlabel="  AR down\n  R back"];
+    wc -> bar [dir=both, penwidth=1.8, xlabel="c_aw*, c_w* down  \nc_b* back  "];
+    rc -> bar [dir=both, penwidth=1.8, xlabel="  c_ar* down\n  c_r* back"];
+    hw -> dr [style=dashed, color="#777777", constraint=false, xlabel="  bypass"];
+    dr -> bar [style=dashed, color="#777777"];
+}

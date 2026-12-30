@@ -113,11 +113,18 @@ trap 'rm -f "${BUILD_STYLE}"' EXIT
 # chapter number. The copy keeps the directory layout (so the index's
 # ../shared_mas links resolve) and links the asset directories back to the
 # real ones (so every image path resolves as it does in the source tree).
-PC_CHAPTER=12   # shared_mas/ch_perf_counters in the andesite book
-OC_CHAPTER=15   # shared_mas/ch_ocelus_plane in the andesite book
-AX_CHAPTER=6    # shared_mas/ch_axi4_plane (the single axi4-plane)
-TR_CHAPTER=12   # shared_mas/ch_training_plane_ddr2 in the andesite book
-SC_CHAPTER=8    # shared_mas/ch_store_cam in the andesite book
+# Chapter numbers are the book's own H1 order: the index is chapter 1 and each
+# markdown file the index includes is one chapter (confirmed against the
+# built PDF's table of contents). Every shared chapter this book's index
+# includes is listed; a prefix with no chapter here is not part of the book.
+AX_CHAPTER=7    # shared_mas/ch_axi4_plane (the single axi4-plane)
+SC_CHAPTER=9    # shared_mas/ch_store_cam
+SP_CHAPTER=11   # shared_mas/ch_scheduler_plane/01_scheduler_plane.md
+XI1_CHAPTER=12  # shared_mas/ch_xddr4_init_refresh/01_xddr4_init_mode.md
+XI2_CHAPTER=13  # shared_mas/ch_xddr4_init_refresh/02_xddr4_refresh_zq.md
+XT_CHAPTER=15   # shared_mas/ch_xddr4_training_plane
+DC_CHAPTER=17   # shared_mas/ch_dfi_4p0_plane
+SR_CHAPTER=19   # shared_mas/ch_sched_registers
 BUILD_TREE=".build_andesite_mas"
 rm -rf "${BUILD_TREE}"
 trap 'rm -f "${BUILD_STYLE}"; rm -rf "${BUILD_TREE}"' EXIT
@@ -127,12 +134,22 @@ for book in andesite_mas shared_mas granite_mas gabbro_mas pumice_mas; do
 done
 (cd andesite_mas && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/andesite_mas")
 (cd shared_mas  && find . -name '*.md' -print0 | cpio -0pdm --quiet "../${BUILD_TREE}/shared_mas")
-find "${BUILD_TREE}/shared_mas" -name '*.md' -exec sed -i \
-  -e "s/\bPC\.\([0-9]\)/${PC_CHAPTER}.\1/g" \
-  -e "s/\bOC\.\([0-9]\)/${OC_CHAPTER}.\1/g" \
-  -e "s/\bTR\.\([0-9]\)/${TR_CHAPTER}.\1/g" \
-  -e "s/\bSC\.\([0-9]\)/${SC_CHAPTER}.\1/g" \
-  -e "s/\bAX\.\([0-9]\)/${AX_CHAPTER}.\1/g" {} +
+SED_ARGS=()
+for p in AX SC SP XT DC SR; do
+  v="${p}_CHAPTER"
+  SED_ARGS+=(-e "s/\\b${p}\\.\\([0-9]\\)/${!v}.\\1/g")
+done
+# The two XI files are two book chapters but one numbering run (the second
+# file continues the first): figures XI.1-3 and tables XI.1-9 are defined in
+# the first file, figures XI.4-6 and tables XI.10-15 in the second. Map by
+# number so cross-references between the files stay right.
+XI_PERL="s/\bFigure XI\.([4-6])\b/Figure ${XI2_CHAPTER}.\$1/g; s/\bTable XI\.(1[0-5])\b/Table ${XI2_CHAPTER}.\$1/g; s/\bXI\.([0-9]+)/${XI1_CHAPTER}.\$1/g"
+# Shared chapters and the book's own chapters (which cite shared tables and
+# figures by prefix too) get the same rewrite.
+for d in shared_mas andesite_mas; do
+  find "${BUILD_TREE}/${d}" -name '*.md' -exec sed -i "${SED_ARGS[@]}" {} +
+  find "${BUILD_TREE}/${d}" -name '*.md' -exec perl -pi -e "${XI_PERL}" {} +
+done
 BUILD_INDEX="${BUILD_TREE}/${MAS_INDEX}"
 
 python3 "${REPO_ROOT}/bin/md_to_docx.py" \

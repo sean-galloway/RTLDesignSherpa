@@ -1,0 +1,31 @@
+// common-ip/rtl/fub/mc_xddr4_init_sequencer.sv: states :107-121 (named, diagonals -> FSM); wiring diorite_core.sv:804-858. Gear-down and CA parity tied 0 (:813-814).
+digraph g_61_diorite_init_sequencer {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.7, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_init_sequencer as diorite wires it (aclk): JESD79-4 power-up, RESET_n and CKE as levels, MRS and ZQCL through the scheduler</B>>, labelloc=t, labeljust=c, fontsize=12];
+    t [label="Init timers (CSR, mc_clk cycles)\nt_init_wait = tINIT1, 2 x t_init_wait = tINIT3,\nt_cke_wait, t_mod_wait, t_dll_wait,\nt_zqinit_wait, t_mrd_wait", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    m [label="Mode-register images (CSR)\nMR0 | 0x0100 (DLL reset), MR1..MR4, MR6,\nMR5 & ~0x1800 (DBI off)", style="rounded,filled", fillcolor="#E2EFDA", group=M];
+    r [label="init_force_restart (CSR)\nmemtype_i (DDR4 only)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    a [label="Scheduler accept of MRS / ZQCL\n(cmd_ack)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    { rank=same; t; m; r; a; }
+    t -> m -> r -> a [style=invis];
+    fsm [label="Power-up sequence, u_init (ST_POR ... ST_READY, ST_ERROR)\nPOR, RESET_ASSERT (tINIT1), RESET_DEASSERT_WAIT (tINIT3), CKE_ENABLE, CKE_WAIT (tINIT4),\nMRS_REQ / MRS_GAP loop for MR3, MR6, MR5, MR4, MR2, MR1, MR0 (gap tMRD, after MR0 tMOD),\nZQCL_REQ (A10 = 1), DLLK_ZQINIT_WAIT (larger of tDLLK, tZQinit), READY.\nNot DDR4, or a residency timeout: ERROR. Gear-down states built, never entered (csr_geardown_en 0)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=11, group=F];
+    o1 [label="RESET_n and CKE levels\nreset_n_out, cke_out (flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=O1];
+    o2 [label="Init command\ncmd_req, op MRS / ZQCL, MR index,\naddress (image or A10)", style="rounded,filled", fillcolor="#E2EFDA", group=O2];
+    o3 [label="MR image write\nmr_load, mr_image_out", style="rounded,filled", fillcolor="#E2EFDA", group=O3];
+    o4 [label="Status\ninit_done, init_err", style="rounded,filled", fillcolor="#E2EFDA", group=O4];
+    { rank=same; o1; o2; o3; o4; }
+    o1 -> o2 -> o3 -> o4 [style=invis];
+    bar [label="To: dfi_reset_n_o and u_dfi_plane.cke_i | u_sched_plane init port | u_mode_reg | init_done_o (gates refresh, ZQ, DFI, ODT), STATUS.init_done / init_error", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=14];
+    t -> fsm [xlabel="tINIT1, tINIT3, tINIT4,\ntDLLK, tZQinit, tMRD, tMOD  "];
+    m -> fsm [xlabel="MR0..MR6\nimages  "];
+    r -> fsm [xlabel="restart,\nmemtype  "];
+    a -> fsm [xlabel="ack  "];
+    fsm -> o1 [xlabel="levels  "];
+    fsm -> o2 [penwidth=1.8, xlabel="INIT / MRS / ZQCL  "];
+    fsm -> o3 [xlabel="image  "];
+    fsm -> o4 [xlabel="status  "];
+    o1 -> bar; o2 -> bar [penwidth=1.8]; o3 -> bar; o4 -> bar;
+}

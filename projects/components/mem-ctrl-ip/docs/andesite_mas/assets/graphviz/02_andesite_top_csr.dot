@@ -1,0 +1,38 @@
+// andesite_top: the CSR block, its reset synchronizer and the glue around andesite_core.
+// andesite MAS, chapter "The Tops". This .dot is the source.
+// Classes from the RTL (andesite_top.sv :232-243 reset_sync -> Registered; :324-341 andesite_csr -> Storage;
+//   :344 memtype, :348-355 page policy, :360-371 tRTW floor, :375-383 phase clamp -> Combinational;
+//   :248-322 status back -> Combinational; :388-689 andesite_core -> Registered).
+digraph andesite_top_csr {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=1.1, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_top: the register block, its decode glue and its reset synchronizer around andesite_core (CSR block on aclk)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    rsts [label="Reset inputs\naresetn, dfi_rstn\n(asynchronous)", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    cpu  [label="Register port\ns_cpuif_* (PeakRDL passthrough)\n(flopped in the CSR block)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    host [label="Host AXI4 slave, DW bits\ns_axi_*\n(straight to the core)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; rsts; cpu; host; }
+    rsts -> cpu -> host [style=invis, weight=10];
+    sync [label="Reset synchronizer\nreset_sync - u_reset_sync_aclk\nN = 3, asynchronous assert\nCSR block reset = ~w_aresetn\n(the core synchronizes its own two)", peripheries=2, fillcolor="#D6E4F0", group=L];
+    csr  [label="Register block\nandesite_csr - u_csr\n4 KB map, 32-bit registers\nhwif_out: configuration fields\nhwif_in: status and counters", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    dec  [label="Decode glue (comb)\nmemtype bit to memtype_e\npage_policy_or to page_policy_e\ntRTW floor from the PHY read window\nDFI phases clamped to DFI_RATE - 1\ngear_i = log2(DFI_RATE), a build constant", group=C];
+    stat [label="Status glue (comb)\nhwif_in defaulted to 0, then\ninit_done, init_error, MR decode, ZQ,\nwrite / read leveling, CA training,\nstall, page and refresh counters,\n16 per-bank row-hit counts", group=S];
+    hp [label="host AXI4\n(no logic here)", group=R];
+    { rank=same; sync; csr; hp; }
+    { rank=same; dec; stat; }
+    dec -> stat [style=invis];
+    core [label="andesite_core - u_core\nevery configuration port driven by name from hwif_out or the glue;\ntakes the raw aresetn and dfi_rstn", peripheries=2, fillcolor="#D6E4F0", width=9, group=C];
+    bar  [label="DFI 4.0 pins to the PHY", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.45, fontsize=12, group=C];
+    rsts -> sync [xlabel="aresetn   "];
+    cpu -> csr [dir=both, xlabel="   register read / write"];
+    sync -> csr [style=dashed, color="#777777"];
+    csr -> dec [style=dashed, color="#777777", xlabel="   hwif_out fields"];
+    dec -> core [style=dashed, color="#777777", xlabel="   decoded configuration\n   (most fields pass unchanged)"];
+    core -> stat [style=dashed, color="#777777", constraint=false, xlabel="status,\ncounters"];
+    stat -> csr [style=dashed, color="#777777", constraint=false, xlabel="hwif_in"];
+    host -> hp [dir=both, penwidth=1.8, xlabel="   AW, W, AR down\n   B, R up"];
+    hp -> core [dir=both, penwidth=1.8];
+    core -> bar [dir=both, penwidth=1.8, xlabel="   command, write data down\n   read data up"];
+}

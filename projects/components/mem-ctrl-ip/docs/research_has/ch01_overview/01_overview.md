@@ -33,7 +33,7 @@ answers a different question
 |---|---|---|
 | Budget | Least area, for one or two active banks | aplite (DDR2, planned) |
 | PARE-MS | The PARE multi-stream scheduler | rhyolite (DDR2, planned) |
-| Perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, not built) |
+| Perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, simulated since 2026-12-29, no board) |
 | Research | The proving ground | pumice (DDR2), scoria (DDR3), andesite (DDR4) |
 
 : Table 3.1: The four classes of the family (`README.md:65-70`)
@@ -122,15 +122,15 @@ storage and scheduling structure and differ in what surrounds it.
 | axi4-plane | The single `mc_axi4_plane`: records | The same | The same |
 | Store | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) |
 | Head records | Exact | Exact | Exact |
-| Pick core | BANK_PICK with the record lock | BANK_PICK with the record lock | BANK_PICK with the record lock; one tCCD and one tRRD for every pair (bank groups: ISSUE-030, open) |
-| Row lane | Built, DDR2 only | Built, DDR3 only | Not enabled: the DFI 4.0 plane has none |
+| Pick core | BANK_PICK with the record lock | BANK_PICK with the record lock | BANK_PICK with the record lock; one tCCD and one tRRD for every pair (bank groups: ISSUE-030, open); 16 flat banks {BG, BA} |
+| Row lane | Built, DDR2 only | Built, DDR3 only | Not enabled: the DFI 4.0 plane has none (MC-066) |
 | Records per direction | 16 | 16 | 16 |
 | Scheduler settings | `pumice_sched_cfg.svh`, the class reference | pumice's values, except the restart quiesce | pumice's values, except the row lane; unmeasured |
 | Read return | FIFO, issue order | FIFO, issue order | FIFO, issue order |
 | Narrow transfers | Not built | Not built (lost with the ring on 2026-12-27) | Not built |
-| Register block | Built | Built | Not built (configuration on ports) |
-| DDR status | Board-proven (Nexys A7, 75 MHz, 285 cells, 0 mismatched, 2026-12-28, on the uncommitted MC-063 tree, which has the single axi4-plane); mean bandwidth 623.1 MB/s, the same as the build before it, and no cell moved 2% or more (common-ip MAS, convergence chapter, "What was built and measured") | Board-proven (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-28, scheduler settings aligned to pumice); no cell below the old build in bandwidth; the read latency of four cells is not root-caused | Simulated (top 6 passed; macro 11 passed, 1 skipped; 2026-12-28, after memory-controllers MC-063 archived the old wrapper test, whose cases are tracked as memory-controllers MC-064); no board |
-| LPDDR status | Simulated, no board | RTL only at the top level; unit tests only | RTL incomplete: no command reaches the pins |
+| Register block | Built | Built | Built since 2026-12-29 (`andesite_csr`, in `andesite_top`) |
+| DDR status | Board-proven (Nexys A7, 75 MHz, 285 cells, 0 mismatched, 2026-12-28, on the uncommitted MC-063 tree, which has the single axi4-plane); mean bandwidth 623.1 MB/s, the same as the build before it, and no cell moved 2% or more (common-ip MAS, convergence chapter, "What was built and measured") | Board-proven (Genesys 2, 100 MHz, 189 cells, 0 mismatched, 2026-12-28, scheduler settings aligned to pumice); no cell below the old build in bandwidth; the read latency of four cells is not root-caused | Simulated, func level from clean, 2026-12-29: macro 8 passed, top 13 passed, fub 15 failed and 142 passed (ISSUE-037); lint 0 errors; no FULL level, formal, synthesis, timing or board |
+| LPDDR status | Simulated, no board | RTL only at the top level; unit tests only | Does not initialise: no LPDDR4 command reaches the pins |
 
 : Table 3.2: Where each member stands at commit ae51a748f with the fixes, the single axi4-plane and the scoria and andesite move of 2026-12-27 and the scheduler settings files of 2026-12-28 applied (evidence in Chapters 8, 9 and 10)
 
@@ -148,10 +148,13 @@ now and what waits:
   scoria move, memory-controllers MC-047, is still filed as deferred.
 - **One axi4-plane for every controller.** pumice, scoria and andesite
   build it with the FIFO return. The former per-burst plane is archived.
-- **DDR4 is not there in either class.** andesite's core now has the
-  class structure, but it is not a working controller (no top, no
-  register block, no board, a bank-group ruling open), and the
-  perf-efficient class has no DDR4 member built.
+- **DDR4 is not there in either class** (ruling of 2026-12-27, one IP at
+  a time). It was followed on 2026-12-29 by the RTL of andesite (core,
+  two tops, register block) and of diorite (the perf-efficient member),
+  both simulation only: no board, no synthesis, no timing result, a
+  bank-group ruling open (ISSUE-030). The Micro Architect's ruling of
+  2026-12-30 is "once the review is over we will work on
+  andesite/diorite": the RTL exists, its review is pending.
 - **LPDDR2 is simulated only**, on both DDR2 controllers. LPDDR work on
   any technology starts only once there is a board for it.
 
@@ -189,8 +192,9 @@ class has one rule for it.
   settings, and that every field of the scheduler register block resets
   to the file's value in pumice's and scoria's maps (`SCHED_POLICY`,
   `SCHED_DIR_RP`, `SCHED_KNOBS`, `SCHED_FR_DIR`, `SCHED_FAIR_CFG`,
-  `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`). andesite has no register
-  map; its inputs are tied to the file.
+  `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE`). andesite has a register
+  map since 2026-12-29 (`regs/andesite_csr.rdl`); the alignment test's
+  coverage of it was not checked.
 - **One register block.** The scheduler registers are defined once
   (`common-ip/regs/mc_sched_csr.rdl`) and sit at the same offsets in
   pumice's and scoria's maps and, for the registers the perf-efficient

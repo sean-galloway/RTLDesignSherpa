@@ -32,8 +32,14 @@ and re-runs the bring-up on request. There are two forms of it:
 - **DDR3:** no plane. `gabbro_core` and `scoria_core` instantiate three common
   FUBs directly: `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` and
   `mc_xddr3_refresh_ctrl`.
+- **DDR4 / LPDDR4:** no plane either. `diorite_core` instantiates four common
+  FUBs directly: `mc_xddr4_init_sequencer`, `mc_xddr4_mode_register`,
+  `mc_xddr4_refresh_ctrl` and `mc_xddr4_zq_ctrl`; `andesite` instantiates the
+  same four inside its wrapper `andesite_scheduler_plane`. The four blocks
+  are documented in [the DDR4 init and refresh chapter](../ch_xddr4_init_refresh/01_xddr4_init_mode.md);
+  this chapter only places them.
 
-Both forms hand their commands to the scheduler plane through the same
+All forms hand their commands to the scheduler plane through the same
 external-init port, so the scheduler plane is described once
 ([the scheduler plane chapter](../ch_scheduler_plane/01_scheduler_plane.md)).
 The architecture context, where init sits in the plane stack, is in the
@@ -79,6 +85,7 @@ Short path names used in this chapter:
 - BC = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`
 - SC = `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv`
 - AS = `research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv`
+- DC = `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/diorite_core.sv`
 
 The chapter has a different chapter number in each book, so its figures and
 tables are numbered `IN.n` in this source; each book's build replaces `IN.`
@@ -92,20 +99,28 @@ with that book's chapter number.
 | pumice | as granite | as granite | as granite | `u_init_plane`, PC:1006-1042 |
 | gabbro | `mc_xddr3_init_sequencer` in the core | `mc_xddr3_mode_register` in the core | `mc_xddr3_refresh_ctrl` in the core | `u_init`, `u_mode_reg`, `u_refresh`, BC:857-973 |
 | scoria | as gabbro | as gabbro | as gabbro | SC:991-1102 |
-| andesite | none from common-ip: `andesite_init_sequencer` | `andesite_mode_register` | `andesite_refresh_ctrl` | inside `andesite_scheduler_plane`, AS:378, 431, 459 |
+| diorite | `mc_xddr4_init_sequencer` in the core | `mc_xddr4_mode_register` in the core | `mc_xddr4_refresh_ctrl` in the core, with `mc_xddr4_zq_ctrl` beside it | `u_init`, `u_mode_reg`, `u_refresh`, `u_zq`, DC:804, 867, 906, 952 |
+| andesite | `mc_xddr4_init_sequencer` | `mc_xddr4_mode_register` | `mc_xddr4_refresh_ctrl`, with `mc_xddr4_zq_ctrl` beside it | inside `andesite_scheduler_plane`, AS:397, 451, 479, 519 |
 
 : Table IN.1: Init, mode-register and refresh blocks per controller
 
-common-ip holds no DDR4 init sequencer, mode register or refresh controller.
-Andesite's three blocks are andesite-local RTL and are documented in the
-andesite book.
+Until 2026-12-29 these three DDR4 blocks were andesite-local RTL
+(`andesite_init_sequencer`, `andesite_mode_register`, `andesite_refresh_ctrl`);
+they now live in common-ip under the `mc_xddr4_*` names, and diorite builds
+the same ones. Both DDR4 controllers reset the mode registers to one set:
+MR0 0x0210 (the DLL reset A8 is ORed on the wire by the controller, so
+0x0310 on the pins), MR1 0x0001, MR2 0, MR3 0, MR4 0, MR5 0x0400, MR6 0x0400.
+It is a simulation design point at 200 MHz and DDR4-1600, not a tuned set (`regs/generated/docs/diorite_csr.md`, `MR0` to `MR6`; the same words on andesite).
+The DDR4 init sequencer starts out of reset without waiting for
+`dfi_init_complete` and has no restart quiesce (MC-066; `diorite_core.sv:66-69`).
+The LPDDR4 branch does not initialise.
 
-All five controllers build `mc_scheduler_plane` with `HAS_INIT_SEQUENCER = 0`
+All six controllers build `mc_scheduler_plane` with `HAS_INIT_SEQUENCER = 0`
 and `HAS_MODE_REGISTER = 0` (GC:774-775, PC:1088-1089, BC:988-989,
-SC:1125-1126, AS:583-584), so the copy of `mc_xddr2_init_sequencer` and
+SC:1125-1126, AS:603-604, DC:989-990), so the copy of `mc_xddr2_init_sequencer` and
 `mc_xddr2_mode_register` that the scheduler plane can build for itself
-(SP:735-823) is built by no controller. Gabbro, scoria and andesite also set
-`HAS_REFRESH_CTRL = 0` (BC:990, SC:1127, AS:585); granite and pumice leave it
+(SP:735-823) is built by no controller. Gabbro, scoria, andesite and diorite also set
+`HAS_REFRESH_CTRL = 0` (BC:990, SC:1127, AS:605, DC:991); granite and pumice leave it
 at its default of 1 (SP:128) and keep the scheduler plane's internal
 `mc_xddr2_refresh_ctrl`, which is described in the scheduler plane chapter.
 

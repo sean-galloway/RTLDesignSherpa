@@ -1,0 +1,31 @@
+// andesite_top_geared: the host-width wrapper. andesite MAS, chapter "The Tops".
+// This .dot is the source.
+// Classes from the RTL (andesite_top_geared.sv :179-195, :218-356, :359-384):
+//   s_axi_* (host width), s_cpuif_*, dfi_* -> Interface.
+//   g_direct: assigns only -> Combinational. g_conv.u_wr_conv / u_rd_conv
+//   (axi4_dwidth_converter_wr / _rd): build-dependent -> Optional, Registered.
+//   u_core (andesite_top) -> Registered (its AXI side is the axi4-plane's skids).
+digraph andesite_top_geared {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>andesite_top_geared: a host AXI4 port of HOST_AXI_DATA_WIDTH bits in front of andesite_top, direct when the width equals the DFI word (aclk; linted, never simulated)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
+    host [label="Host AXI4 slave, HOST_AXI_DATA_WIDTH bits\ns_axi_* (AW, W, AR in; B, R out)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cpu  [label="Register port and side ports\ns_cpuif_*, refi_reload_i, init_done_o,\nleveling and training pins\n(straight through to andesite_top,\nnot drawn as edges)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    par  [label="Parameters (fixed at build)\lHOST_AXI_DATA_WIDTH : DW must be a power-of-two ratio;\l   anything else is an $error at elaboration (g_bad_width)\lNUM_BANKS 16 and NUM_BG 4 only: g_bad_geo is an $error\lHOST_AXI_DATA_WIDTH == DW: g_direct, no converter\lotherwise: g_conv, the two width converters\l", shape=note, group=L];
+    { rank=same; par; host; cpu; }
+    par -> host -> cpu [style=invis, weight=10];
+    direct [label="Direct connection (comb)\ng_direct: host nets assigned\nto the core-side nets", group=C];
+    conv [label="AXI4 data-width converters\naxi4_dwidth_converter_wr - g_conv.u_wr_conv\naxi4_dwidth_converter_rd - g_conv.u_rd_conv\nhost width to DW and back", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=R];
+    { rank=same; direct; conv; }
+    direct -> conv [style=invis, weight=10];
+    top  [label="andesite_top - u_core\nregister block, its reset synchronizer, andesite_core\nAXI4 at DW = DRAM_BEAT_WIDTH x DFI_RATE bits", peripheries=2, fillcolor="#D6E4F0", width=6.5, group=C];
+    bar  [label="DFI 4.0 pins to the PHY (straight through)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.45, fontsize=12, group=C];
+    host -> direct [dir=both, penwidth=1.8, xlabel="AW, W, AR down; B, R up   \n(width equal)   "];
+    host -> conv [dir=both, style=dashed, xlabel="   host-width AXI4\n   (width differs)"];
+    direct -> top [dir=both, penwidth=1.8, xlabel="c_* nets, DW bits   "];
+    conv -> top [dir=both, style=dashed, xlabel="   c_* nets, DW bits\n   (converted)"];
+    top -> bar [dir=both, penwidth=1.8, xlabel="   command, write data down\n   read data up"];
+}

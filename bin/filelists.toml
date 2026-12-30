@@ -350,6 +350,22 @@ filelist_dirs = [
 ]
 
 [[area]]
+name = "diorite"
+kind = "component"
+# DDR4 PRODUCT: gabbro's composition (granite's, on the per-bank FIFO store) on
+# the DDR4 stack (common-ip mc_xddr4_* + mc_dfi_4p0_plane). Same shape as
+# gabbro: rtl/ holds the SKU package (includes/diorite_pkg.sv), the
+# plane-selection filelist (top/diorite.f - common-ip filelists only) and
+# diorite_core, plus top/diorite_top_geared (diorite_csr, host width
+# converters). Registered 2026-12-29 (memory-controllers MC-066); no board yet.
+rtl_roots = ["projects/components/mem-ctrl-ip/perf-efficient-ip/diorite-ddr4-lpddr4/rtl"]
+filelist_dirs = [
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/diorite-ddr4-lpddr4/rtl/filelists",
+    # DV wrapper lists (diorite_core_tb, diorite_top_geared_tb), as gabbro's.
+    "projects/components/mem-ctrl-ip/perf-efficient-ip/diorite-ddr4-lpddr4/dv/filelists",
+]
+
+[[area]]
 name = "riscv-ip/common-rv32i"
 kind = "component"
 # The RV32I blocks kestrel and gatling share: rv32i_pkg (ISA vocabulary) and

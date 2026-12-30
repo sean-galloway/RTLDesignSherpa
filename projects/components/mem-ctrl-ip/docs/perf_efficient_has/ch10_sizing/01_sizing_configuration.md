@@ -64,6 +64,30 @@ date not recorded).
 
 : Table 12.1: Build-time sizing: the supported range and each member's board value
 
+diorite has no board build, so it has no column in Table 12.1. Its core
+defaults, a simulation design point that is not measured (Chapter 11), are:
+
+| Knob | diorite, core default |
+|---|---|
+| `NUM_ENTRIES` | 16 (`diorite_sched_cfg.svh:18`, DC:96) |
+| `NUM_BANKS` | 16, the flat index of 4 bank groups of 4 banks (`diorite_pkg.sv:40-41`) |
+| `BANK_FIFO_DEPTH` | 8 (DC:110) |
+| `BANK_CAP_MIXED` | 6 (DC:119) |
+| `HEAD2_EN` | 1 (DC:111) |
+| `HAS_AGE` | 1 (DC:122) |
+| `RD_RET_DEPTH` | 32 (DC:97) |
+| `DUAL_ISSUE` | 0: the DFI 4.0 plane has no row lane (`diorite_sched_cfg.svh:25`) |
+| `DFI_RATE` | 4 (`diorite_pkg.sv:45`) |
+| `DRAM_BL` | 8 (`diorite_pkg.sv:50`) |
+| `DFI_CDC_EN` | 1 (DC:113) |
+| Row width | 15 (`diorite_pkg.sv:42`) |
+| `NARROW_EN` | 0 (DC:116) |
+| `RD_RETURN_RING` | 1 (DC:567) |
+| Performance counters | not built by default (`DIORITE_PERF_CNT` 0, DC:129) |
+| Monitor plane | not built by default (`HAS_MON` 0, DC:131) |
+
+: Table 12.1a: diorite's core defaults, working tree of 2026-12-29 (simulation design point, not measured)
+
 `NUM_ENTRIES` and `DUAL_ISSUE` take their defaults from each member's
 scheduler settings file, as does every build option of the pick
 (`perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh`,

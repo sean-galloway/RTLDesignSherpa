@@ -37,13 +37,13 @@ MEMTYPE_DDR4 = 0b010
 class AndesiteDfiPlaneTB(TBBase):
     def __init__(self, dut):
         super().__init__(dut)
-        self.NUM_BANKS = 8
+        self.NUM_BANKS = 16      # flat {BG, BA}, andesite_core's geometry
         self.NUM_BG = 4
         self.ROW_WIDTH = 14
         self.COL_WIDTH = 10
         self.ADDR_WIDTH = 18
         self.RKW = 1
-        self.BKW = 3
+        self.BKW = 4             # clog2(NUM_BANKS)
         self.BGW = 2
         self.OP_W = 5
         self.CMD_DW = (self.OP_W + self.RKW + self.BKW + self.BGW

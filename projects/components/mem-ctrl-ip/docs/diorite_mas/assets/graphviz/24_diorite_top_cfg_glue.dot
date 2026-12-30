@@ -1,0 +1,28 @@
+// diorite_top_geared configuration decode. All four are combinational (diorite_top_geared.sv:615-621, :631-642, :645, :655-663).
+digraph diorite_top_cfg_glue {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_top_geared configuration decode (combinational): page-policy override, tRTW floor, memory type, DFI phase clamp</B>>, labelloc=t, labeljust=c, fontsize=12];
+    f1 [label="REFRESH_TUNING\n.page_policy_or\n(flopped CSR field)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    f2 [label="PHY_TIMING.t_rddata_en,\n.t_phy_wrlat; TIMINGS_RTP_RTW.tRTW\n(flopped CSR fields)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    f3 [label="PHY_TIMING.memtype\n(flopped CSR field)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    f4 [label="DFI_PHASE.rd_phase,\n.wr_phase, 3 bits each\n(flopped CSR fields)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; f1; f2; f3; f4; }
+    pp [label="Page-policy override\n1 = open, 2 = close,\nelse the build default (open)", group=A];
+    rt [label="tRTW floor\nmax(tRTW, t_rddata_en + RD_EN_CYC_TOP\n- t_phy_wrlat), clamped to 0..255", group=B];
+    mt [label="Memory type select\n0 = MEMTYPE_DDR4,\n1 = MEMTYPE_LPDDR4", group=C];
+    ph [label="Phase clamp\nvalue above DFI_RATE - 1\nbecomes DFI_RATE - 1", group=D];
+    { rank=same; pp; rt; mt; ph; }
+    bar [label="diorite_core config ports (comb from the CSR flops): page_policy_i, t_rtw_i, memtype_i, rd_phase_i / wr_phase_i",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11, group=B];
+    f1 -> pp [style=dashed, color="#777777", xlabel="2-bit code  "];
+    f2 -> rt [style=dashed, color="#777777", xlabel="three 8-bit\nvalues  "];
+    f3 -> mt [style=dashed, color="#777777", xlabel="1 bit  "];
+    f4 -> ph [style=dashed, color="#777777", xlabel="two 3-bit\nvalues  "];
+    pp -> bar [style=dashed, color="#777777", xlabel="w_page_policy  "];
+    rt -> bar [style=dashed, color="#777777", xlabel="w_t_rtw_eff  "];
+    mt -> bar [style=dashed, color="#777777", xlabel="w_memtype  "];
+    ph -> bar [style=dashed, color="#777777", xlabel="w_rd_phase,\nw_wr_phase  "];
+}

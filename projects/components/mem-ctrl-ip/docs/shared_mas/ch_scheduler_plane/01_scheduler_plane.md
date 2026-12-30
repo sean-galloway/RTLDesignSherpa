@@ -26,7 +26,7 @@
 
 `mc_scheduler_plane` (`common-ip/rtl/macro/mc_scheduler_plane.sv`) is the plane that decides which DDR command goes out in each controller clock cycle. It sits between the storage-plane and the DFI plane. It reads the storage-plane's registered per-bank head records, the refresh, ZQ, maintenance and init requests and the timing CSRs, and it produces one command word per cycle: a main-lane command (any DRAM op) and, in a `DUAL_ISSUE` build, a row-lane ACT or PRE to another bank beside it. The word waits in a release FIFO and leaves to the DFI plane. The plane owns every JEDEC spacing between commands: the bank timers, the global timers and the fire stage of the pick core are the only place those windows are enforced.
 
-All five controllers with RTL build it: granite, gabbro, pumice and scoria instantiate it in their cores; andesite instantiates it inside its own wrapper `andesite_scheduler_plane`. Every one of them builds the same pick core, `mc_cmd_arb_bank` (`SCHED_CORE` = `MC_SCHED_BANK_PICK`), and every one of them binds the plane's policy parameters the same way, from its settings file (see "Which controller sets what").
+All six controllers build it: granite, gabbro, diorite, pumice and scoria instantiate it in their cores; andesite instantiates it inside its own wrapper `andesite_scheduler_plane`. diorite's core was added on 2026-12-29 (memory-controllers MC-066) and, like andesite, has run in simulation only. Every one of them builds the same pick core, `mc_cmd_arb_bank` (`SCHED_CORE` = `MC_SCHED_BANK_PICK`), and every one of them binds the plane's policy parameters the same way, from its settings file (see "Which controller sets what").
 
 ## Block diagram
 
@@ -62,7 +62,7 @@ The pick core never sees the storage-plane's entries. It sees, per bank and per 
 
 **Source:** [sched_plane_candidates.dot](../assets/graphviz/sched_plane_candidates.dot)
 
-| | `mc_store_bank_fifo` (granite, gabbro) | `mc_store_cam` (pumice, scoria, andesite) |
+| | `mc_store_bank_fifo` (granite, gabbro, diorite) | `mc_store_cam` (pumice, scoria, andesite) |
 |---|---|---|
 | What one record is | One queue entry: one DRAM burst | One record: the part of one AR or AW in one page chunk, one or more bursts, stepped in place |
 | `head`, `head2` | First and second entry of the bank's queue | The two oldest schedulable records of the bank |
@@ -76,11 +76,11 @@ The pick core never sees the storage-plane's entries. It sees, per bank and per 
 
 : Table SP.1: What the scheduler plane is given by each storage-plane
 
-**Lagged records and the pop shadow.** With `EXACT_REC` 0 the record still shows the popped head in the cycle after a column fires. The core keeps a one-hot register `r_shadow` of the pair whose column fired last cycle and serves that pair from `head2` for one cycle (`ab:625-630`, `ab:648`, load at `ab:2772`). That is what lets one bank issue a column in consecutive cycles. Because the candidate may be two pops past the entry the decode classified, the fire stage re-checks the candidate's hit (`ab:1992`). The core reports "the candidate is the second record" to the store on `cand_second_o` (`sp:479`); granite and gabbro connect it, the CAM controllers leave it open.
+**Lagged records and the pop shadow.** With `EXACT_REC` 0 the record still shows the popped head in the cycle after a column fires. The core keeps a one-hot register `r_shadow` of the pair whose column fired last cycle and serves that pair from `head2` for one cycle (`ab:625-630`, `ab:648`, load at `ab:2772`). That is what lets one bank issue a column in consecutive cycles. Because the candidate may be two pops past the entry the decode classified, the fire stage re-checks the candidate's hit (`ab:1992`). The core reports "the candidate is the second record" to the store on `cand_second_o` (`sp:479`); granite, gabbro and diorite connect it (`diorite_core.sv:1187`), the CAM controllers leave it open.
 
 **Exact records and the record lock.** With `EXACT_REC` 1 the shadow is constant 0 (`ab:651`). The plane passes `EXACT_REC` = `HEAD_EXACT || GATED_ROW` (`sp:1591`). `REC_LOCK` requires the BANK_PICK core, `HEAD_EXACT` and `HAS_STREAK_CAP`, or the plane stops elaboration (`sp:533-535`); the core in turn requires `EXACT_REC` for `REC_LOCK` and for `GATED_ROW` (`ab:706-708`, `ab:726-728`).
 
-**The row-hit lane.** With `CAM_LOOKUP[MC_LU_ROW_HIT]` set, a pair whose lane record is valid takes the lane as its candidate unless the head is itself a usable hit or is age-exceeded; under `REC_LOCK` a same-id-gated hit head does not hide the lane (`ab:657-662`). The core also has a re-take rule for a lagged store with lookups (`r_shadow_lu`, `ab:668-671`). No controller builds that combination today: the two bank-FIFO controllers pass no `CAM_LOOKUP`, and the three CAM controllers are exact.
+**The row-hit lane.** With `CAM_LOOKUP[MC_LU_ROW_HIT]` set, a pair whose lane record is valid takes the lane as its candidate unless the head is itself a usable hit or is age-exceeded; under `REC_LOCK` a same-id-gated hit head does not hide the lane (`ab:657-662`). The core also has a re-take rule for a lagged store with lookups (`r_shadow_lu`, `ab:668-671`). No controller builds that combination today: the three bank-FIFO controllers pass no `CAM_LOOKUP`, and the three CAM controllers are exact.
 
 **The block mask.** `mc_sched_blk_mask` (`u_blk_mask`, `sp:1539-1549`) is combinational. With `APPLY` 1 it clears `.vld` of every head, second and lane record whose slot is blocked by the streak cap (`bm:50-64`). The plane passes `APPLY` = `!HEAD_EXACT`, so on the exact store it is a pass-through: the store has already left the blocked records out. It is drawn in Figure SP.2; it has no state.
 
@@ -92,20 +92,20 @@ The pick core never sees the storage-plane's entries. It sees, per bank and per 
 
 No policy value is written in a core. Each controller has one settings file, `<controller>_sched_cfg.svh` in its `rtl/includes/`, included at the head of its core's parameter list (andesite also includes it in `andesite_scheduler_plane`). Every file declares the same 57 `CFG_*` names, with the same types, in the same order, so `diff pumice_sched_cfg.svh scoria_sched_cfg.svh` shows the drift between two controllers and nothing else.
 
-Since memory-controllers MC-063 (2026-12-28) every policy parameter `X` of `mc_scheduler_plane` has a line `CFG_X` in the file, and all five instances bind it `.X(CFG_X)`. One other form is allowed, for a value a test or a top overrides: the core keeps a parameter with the plane's own name whose default is the setting, `parameter bit X = CFG_X`, and binds `.X(X)`. No literal, no alias and no expression is left in any binding. Before MC-063 the files held 29 settings and the instances bound 5 (pumice), 14 (scoria), 8 (andesite), 13 (granite) and 13 (gabbro) policy parameters from them; the rest were literals, aliases or expressions.
+Since memory-controllers MC-063 (2026-12-28) every policy parameter `X` of `mc_scheduler_plane` has a line `CFG_X` in the file, and all six instances bind it `.X(CFG_X)` (andesite's in `andesite_scheduler_plane.sv:614-676`, diorite's in `diorite_core.sv:997-1055`). One other form is allowed, for a value a test or a top overrides: the core keeps a parameter with the plane's own name whose default is the setting, `parameter bit X = CFG_X`, and binds `.X(X)`. No literal, no alias and no expression is left in any binding. Before MC-063 the files held 29 settings and the instances bound 5 (pumice), 14 (scoria), 8 (andesite), 13 (granite) and 13 (gabbro) policy parameters from them; the rest were literals, aliases or expressions.
 
 The 57 settings are 51 policy parameters of the plane and 6 run-time ties. A run-time tie is not a plane parameter: it is the value of a plane input port (`dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i`, `fair_cap_i`) or, for `CFG_REC_FAIR_AGE`, a parameter of `mc_store_cam`. Where the controller has the register, the setting is the register's reset; where it has none, the port is tied to the setting.
 
 | Class | Reference file | Files compared against it |
 |---|---|---|
 | Research | `research-ip/pumice-ddr2-lpddr2/rtl/includes/pumice_sched_cfg.svh` | `scoria_sched_cfg.svh`, `andesite_sched_cfg.svh` |
-| Perf-efficient | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh` | `gabbro_sched_cfg.svh`, `diorite_sched_cfg.svh` (diorite has no RTL; the file is granite's) |
+| Perf-efficient | `perf-efficient-ip/granite-ddr2-lpddr2/rtl/includes/granite_sched_cfg.svh` | `gabbro_sched_cfg.svh`, `diorite_sched_cfg.svh` (`diorite_core` binds every line of it since 2026-12-29, MC-066) |
 
 : Table SP.2a: The scheduler settings files
 
 A value that differs from its class reference must carry a `DRIFT` comment that quotes the reference value and gives the reason; a value that is a register reset must equal the reset in the generated register map. `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds both rules, and since MC-063 also: every plane policy parameter has a setting and every setting is a policy parameter or a declared run-time tie; every instance binds in one of the two forms above, with an empty exception list; every field of the scheduler register block resets to its setting; and the register maps keep one offset per register (the holes rule, see [the scheduler register block](../ch_sched_registers/01_sched_registers.md)).
 
-Drift that remains on 2026-12-28:
+Drift that remains on 2026-12-29:
 
 | Controller | Setting | Value (reference) | Reason given in the file |
 |---|---|---|---|
@@ -115,11 +115,12 @@ Drift that remains on 2026-12-28:
 | andesite | `CFG_DUAL_ISSUE` | 0 (pumice 1) | `mc_dfi_4p0_plane` has no row lane |
 | gabbro | `CFG_RESTART_QUIESCE` | 1 (granite 0) | a DDR3 restart drops RESET#: the banks must be closed first |
 | gabbro | `CFG_NUM_ENTRIES` | 16 (granite 8) | the DDR3 write-to-reopen is 11 controller cycles against granite's 8; a pool of 8 leaves each bank queue one deep, the head sees no follower and every command closes its row (board -6.1 percent at 8, -0.2 percent at 16 with 8-deep queues); since 2026-12-29, memory-controllers MC-065 |
-| diorite | `CFG_NUM_ENTRIES` | 16 (granite 8) | DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues; a 16-bank device may need 32; not measured, to be priced in the model first |
+| diorite | `CFG_NUM_ENTRIES` | 16 (granite 8) | DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and gabbro's 8-deep queues (`BANK_FIFO_DEPTH` 8, `diorite_core.sv:110`); a 16-bank device may need 32; not measured, to be priced in the model first (`diorite_sched_cfg.svh:18`) |
+| diorite | `CFG_DUAL_ISSUE` | 0 (granite 1) | `mc_dfi_4p0_plane` has no row-lane port and takes one command per DFI cycle, so a second command per cycle has nowhere to go (MC-066; `diorite_sched_cfg.svh:25`) |
 
 : Table SP.2b: Declared drift from the class reference
 
-The two scoria rows marked "not yet aligned" are settings the BANK_PICK build does not read; they were bound as literals before MC-063 and became visible as drift when their lines were added to the file. andesite's only drift is `CFG_DUAL_ISSUE`. Before MC-063 andesite left 11 per-entry-core parameters at the plane's defaults (`PREPICK_AP_LAST` 1; `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW`, `PRE_EARLY`, `AP_ON_CONFLICT`, `FR_ANRE_LANE`, `FR_REF_EARLY`, `FR_PRE_HOLD_HIT`, `FR_RD_PRIO`, `ROW_HIT_HELD` 0; `RUNTIME_PICK_MODES` 1); they now carry pumice's values (0; 1 for the nine; 0). None of the 11 is read by a BANK_PICK build except as a reset value of the knob latch. pumice, granite and diorite carry no drift (pumice and granite are the references; diorite's file is granite's).
+The two scoria rows marked "not yet aligned" are settings the BANK_PICK build does not read; they were bound as literals before MC-063 and became visible as drift when their lines were added to the file. andesite's only drift is `CFG_DUAL_ISSUE`. Before MC-063 andesite left 11 per-entry-core parameters at the plane's defaults (`PREPICK_AP_LAST` 1; `AP_NEXT_ROW_EARLY`, `AP_GUARD_SAME_ROW`, `PRE_EARLY`, `AP_ON_CONFLICT`, `FR_ANRE_LANE`, `FR_REF_EARLY`, `FR_PRE_HOLD_HIT`, `FR_RD_PRIO`, `ROW_HIT_HELD` 0; `RUNTIME_PICK_MODES` 1); they now carry pumice's values (0; 1 for the nine; 0). None of the 11 is read by a BANK_PICK build except as a reset value of the knob latch. pumice and granite carry no drift (they are the references). diorite carries two, both in Table SP.2b; every other line of its file is granite's value. Unlike gabbro it does not set `CFG_RESTART_QUIESCE`: the DDR4 init sequencer has no restart quiesce (MC-066, `diorite_core.sv:66-67`).
 
 The values, read from the six files:
 
@@ -133,7 +134,7 @@ The values, read from the six files:
 | `CFG_REC_LOCK` | 1 | 1 | 1 | 0 | 0 | 0 | `mc_cmd_arb_bank` `REC_LOCK`: the record lock (MC-043) |
 | `CFG_GATED_ROW` | 0 | 0 | 0 | 0 | 0 | 0 | `mc_cmd_arb_bank` `GATED_ROW`: a gated record is a row candidate only (MC-051) |
 | **Row lane and command release** | | | | | | | |
-| `CFG_DUAL_ISSUE` | 1 | 1 | 0 | 1 | 1 | 1 | Build the row lane |
+| `CFG_DUAL_ISSUE` | 1 | 1 | 0 | 1 | 1 | 0 | Build the row lane. 0 on both DDR4 controllers: the DFI 4.0 plane has no row lane (MC-066) |
 | `CFG_FAST_RD_RELEASE` | 1 | 1 | 1 | 1 | 1 | 1 | Build the fast read release |
 | `CFG_FAST_REARM_SPAN` | 1 | 1 | 1 | 1 | 1 | 1 | Fast release re-arms on the span rule (BUG-009) |
 | **Pick core, BANK_PICK** | | | | | | | |
@@ -196,59 +197,65 @@ The values, read from the six files:
 
 `CFG_NUM_ENTRIES` was 16 in all six files until 2026-12-29. On that day the Micro Architect ruled twice (memory-controllers MC-065). The first ruling set 8 entries per direction for the controllers that build the bank FIFO store, so granite is 8 (line 16 of `granite_sched_cfg.svh`; diorite was 8 as well for a few hours) and the research class stays at 16; that is a difference between the two classes, which the alignment rule allows, because each file is compared with its own class reference. The second ruling, after the gabbro board trials, is for gabbro alone: "Pool 16, queues 8 deep". gabbro's `CFG_NUM_ENTRIES` is therefore 16 (line 16 of `gabbro_sched_cfg.svh`), which now differs from granite, its class reference, and carries a `DRIFT` comment that quotes granite's 8 and gives the reason (Table SP.2b). The queue depth is not a scheduler setting: it is the core and top parameter `BANK_FIFO_DEPTH`, 8 on gabbro (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) and 0 on granite, where the queue follows the pool. The measurements are in the bank FIFO store chapter, section "Pool size and queue depth (MC-065, 2026-12-29)".
 
-The Micro Architect, 2026-12-29: "my view on the settings is a moving target. the settings when this started a few days ago seemed like they should be identical. Now we know some settings will need to be updated for different technologies." The rule that follows: a setting starts at its class reference's value, and a difference that a technology needs is expected and is written as a `DRIFT` line with its reason; the store sizes are the first such case. diorite therefore carries gabbro's pool of 16 from 2026-12-29, with a `DRIFT` comment (line 17 of `diorite_sched_cfg.svh`): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues; a 16-bank device may need 32; not measured, to be priced in the model first.
+The Micro Architect, 2026-12-29: "my view on the settings is a moving target. the settings when this started a few days ago seemed like they should be identical. Now we know some settings will need to be updated for different technologies." The rule that follows: a setting starts at its class reference's value, and a difference that a technology needs is expected and is written as a `DRIFT` line with its reason; the store sizes are the first such case. diorite therefore carries gabbro's pool of 16 from 2026-12-29, with a `DRIFT` comment (line 18 of `diorite_sched_cfg.svh`): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and gabbro's 8-deep queues; a 16-bank device may need 32; not measured, to be priced in the model first. Its core exists since the same day and takes both values: `NUM_ENTRIES` = `CFG_NUM_ENTRIES` and `BANK_FIFO_DEPTH` 8 (`diorite_core.sv:96`, `:110`). Neither has been measured on diorite: it has no model run, no synthesis and no board.
 
 Three of the settings are plane parameters added by MC-063: `RD_PRIO_EN`, `WR_STARVE` and `WR_BURST`, the reset values of the knob latch's read-priority registers (`sp:163-165`). Before MC-063 the latch reset them to the literals 0, 512 and 128, so a controller with the latch ran with read priority off from reset until the first quiet point, whatever its register said. The research class now resets them to 1, 512 and 128. They are read only when `RUNTIME_POLICY_KNOBS` is 1.
 
-**Earlier measurement.** The values of scoria and andesite were set to pumice's, and gabbro's to granite's, on 2026-12-28 before MC-063. That alignment was measured on the Genesys2 at 100 MHz, 189 cells clean on each build. scoria: mean total 2,557.0 MB/s on the 2026-12-06 stack, 3,569.9 aligned, read latency mean 105.8 to 140.4 cycles, 105 cells up by 2 percent or more and none down. gabbro, sibling hold on: 2,611.0 to 3,501.4 MB/s, read latency mean 122.3 to 71.9 cycles, 65 cells up and none down (`every/close_page/row_major_bl8` 597.3 to 6,100.1 MB/s). andesite has no board and no model; its values are pumice's, unmeasured. The controller books carry the per-profile tables. The board passes of the MC-063 builds (pumice and granite on the Nexys A7, scoria and gabbro on the Genesys2; 0 mismatches on every build, mean bandwidth within 1.2 MB/s of the build before) are in the convergence chapter, "What was built and measured".
+**Earlier measurement.** The values of scoria and andesite were set to pumice's, and gabbro's to granite's, on 2026-12-28 before MC-063. That alignment was measured on the Genesys2 at 100 MHz, 189 cells clean on each build. scoria: mean total 2,557.0 MB/s on the 2026-12-06 stack, 3,569.9 aligned, read latency mean 105.8 to 140.4 cycles, 105 cells up by 2 percent or more and none down. gabbro, sibling hold on: 2,611.0 to 3,501.4 MB/s, read latency mean 122.3 to 71.9 cycles, 65 cells up and none down (`every/close_page/row_major_bl8` 597.3 to 6,100.1 MB/s). andesite and diorite have no board and no model; andesite's values are pumice's and diorite's are granite's with the two drifts above, all unmeasured. The controller books carry the per-profile tables. The board passes of the MC-063 builds (pumice and granite on the Nexys A7, scoria and gabbro on the Genesys2; 0 mismatches on every build, mean bandwidth within 1.2 MB/s of the build before) are in the convergence chapter, "What was built and measured".
 
 ### What the core binds
 
-Geometry and wiring are not policy and stay bound by the core: `NUM_RANKS`, `NUM_BANKS`, `NUM_BG`, `ROW_WIDTH`, `COL_WIDTH`, `AXI_ID_WIDTH`, `AGE_WIDTH`, `CMD_DELAY`, `CMD_FIFO_DEPTH`, `MAINT_EXTRA_WIDTH`, `HIST_T_*`, `CMD_HISTORY_EN`, `HAS_CMD_HISTORY`, `HAS_ZQ`, `HAS_REFRESH_CTRL`, `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` and `REF_HAS_*`. Table SP.2 gives the ones that differ between controllers; "def" marks a value equal to the plane's default. The plane is instantiated in `granite_core.sv:762`, `gabbro_core.sv:978`, `pumice_core.sv:1077`, `scoria_core.sv:1113` (each `u_sched_plane`) and in `andesite_scheduler_plane.sv:554` (`u_core`).
+Geometry and wiring are not policy and stay bound by the core: `NUM_RANKS`, `NUM_BANKS`, `NUM_BG`, `ROW_WIDTH`, `COL_WIDTH`, `AXI_ID_WIDTH`, `AGE_WIDTH`, `CMD_DELAY`, `CMD_FIFO_DEPTH`, `MAINT_EXTRA_WIDTH`, `HIST_T_*`, `CMD_HISTORY_EN`, `HAS_CMD_HISTORY`, `HAS_ZQ`, `HAS_REFRESH_CTRL`, `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` and `REF_HAS_*`. Table SP.2 gives the ones that differ between controllers; "def" marks a value equal to the plane's default. The plane is instantiated in `granite_core.sv:762`, `gabbro_core.sv:978`, `diorite_core.sv:978`, `pumice_core.sv:1077`, `scoria_core.sv:1113` (each `u_sched_plane`) and in `andesite_scheduler_plane.sv:574` (`u_core`).
 
-| Parameter | Plane default | granite | gabbro | pumice | scoria | andesite |
-|---|---|---|---|---|---|---|
-| `NUM_BG` | 1 | def | def | def | def | 4 |
-| `CMD_DELAY` | 6 | 5 + 2 x burst words when the core's `CMD_DELAY` is 0 | same rule | same rule | same rule | same rule, computed in `andesite_core` and passed to the wrapper (`andesite_core.sv:363`, `:724`); the wrapper's own default is 6 |
-| `CMD_FIFO_DEPTH` | 16 | def | def | def | def | def: `andesite_core` does not pass it, so the wrapper's default 16 applies (`andesite_scheduler_plane.sv:66`, `:580`) |
-| `HAS_ZQ` | 0 | 0 | 1 | def | 1 | 1 |
-| `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` | 1, 1 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
-| `HAS_REFRESH_CTRL` | 1 | def | 0 | def | 0 | 0 |
-| `REF_HAS_POSTPONE`, `_PULLIN`, `_REFPB`, `_DRAIN_BURST` | 1 | 0, 0, 0, 0 | not built | def | not built | not built |
-| `HAS_CMD_HISTORY` | 0 | 0 | 0 | `CMD_HISTORY_EN` != 0 | def | def |
-| `CMD_HISTORY_EN`, `HIST_T_*` | 0 | def | def | `CMD_HISTORY_EN` from the core | `CMD_HISTORY_EN` from the core | all from the core |
-| `MAINT_EXTRA_WIDTH` | 1 | 1 | 1 | def | 1 | 6 |
+| Parameter | Plane default | granite | gabbro | diorite | pumice | scoria | andesite |
+|---|---|---|---|---|---|---|---|
+| `NUM_BANKS` | 8 | def | def | 16, the flat index {BG, BA} (`diorite_core.sv:981`) | def | def | 16, the flat index {BG, BA} (`andesite_core.sv:835`) |
+| `NUM_BG` | 1 | def | def | 4 (`diorite_core.sv:982`) | def | def | 4 |
+| `CMD_DELAY` | 6 | 5 + 2 x burst words when the core's `CMD_DELAY` is 0 | same rule | same rule (`diorite_core.sv:396`, `:987`) | same rule | same rule | same rule, computed in `andesite_core` and passed to the wrapper (`andesite_core.sv:460`, `:846`); the wrapper's own default is 6 |
+| `CMD_FIFO_DEPTH` | 16 | def | def | def (not passed) | def | def | def: `andesite_core` does not pass it, so the wrapper's default 16 applies (`andesite_scheduler_plane.sv:68`, `:600`) |
+| `HAS_ZQ` | 0 | 0 | 1 | 1 | def | 1 | 1 |
+| `HAS_INIT_SEQUENCER`, `HAS_MODE_REGISTER` | 1, 1 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+| `HAS_REFRESH_CTRL` | 1 | def | 0 | 0 | def | 0 | 0 |
+| `REF_HAS_POSTPONE`, `_PULLIN`, `_REFPB`, `_DRAIN_BURST` | 1 | 0, 0, 0, 0 | not built | not built | def | not built | not built |
+| `HAS_CMD_HISTORY` | 0 | 0 | 0 | 0 | `CMD_HISTORY_EN` != 0 | def | def |
+| `CMD_HISTORY_EN`, `HIST_T_*` | 0 | def | def | def | `CMD_HISTORY_EN` from the core | `CMD_HISTORY_EN` from the core | all from the core |
+| `MAINT_EXTRA_WIDTH` | 1 | 1 | 1 | 6: the DDR4 training plane's MPC opcode (`diorite_core.sv:992`) | def | 1 | 6 |
 
 : Table SP.2: `mc_scheduler_plane` geometry and wiring parameters as each controller's core binds them
+
+Both DDR4 controllers pass 16 banks and 4 bank groups: the bank index is the flat {BG, BA}, `bank[3:2]` the group and `bank[1:0]` the bank in it, and the plane's bank-group stand-in takes the group from the upper bank bits. Until memory-controllers BUG-026 (2026-12-29) andesite passed 8 banks with 4 groups, a geometry no DDR4 part has. Each core, `andesite_top` and `andesite_top_geared` now stop elaboration on any other geometry (`g_bad_geo`: `andesite_core.sv:412-414`, `diorite_core.sv:400-402`).
 
 The parameters each core keeps in the test form (`parameter X = CFG_X`, bound `.X(X)`):
 
 | Controller | Parameters in the test form |
 |---|---|
 | granite, gabbro | `NUM_ENTRIES`, `DUAL_ISSUE`, `FAST_REARM_SPAN`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` |
+| diorite | `NUM_ENTRIES`, `FAST_REARM_SPAN`, `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE`, `BANK_TW`, `BANK_EVT_REG` (`diorite_core.sv:96`, `:101`, `:118`, `:123`, `:126-127`); `DUAL_ISSUE` is bound from `CFG_DUAL_ISSUE` directly |
 | pumice | `NUM_ENTRIES`, `CAM_LOOKUP`, `DUAL_ISSUE`, `FAST_RD_RELEASE`, `FAST_REARM_SPAN`, `CLOSE_ON_DRAIN`, `RESTART_QUIESCE`, `RUNTIME_PICK_MODES` |
 | scoria | `NUM_ENTRIES`, `DUAL_ISSUE`, `FAST_RD_RELEASE`, `RESTART_QUIESCE`, `RUNTIME_PICK_MODES`, `ROW_HIT_HELD` |
 | andesite | `NUM_ENTRIES` |
 
 : Table SP.2d: Policy parameters a core exposes under the plane's own name
 
-Every core refuses another pick core. granite and gabbro stop elaboration unless `CFG_SCHED_CORE` is BANK_PICK with the bank-FIFO store (`granite_core.sv:616`, `gabbro_core.sv:707`); pumice and scoria do the same for the record CAM store (`pumice_core.sv:531`, `scoria_core.sv:501`) and scoria also requires `HAS_STREAK_CAP` 1 (`scoria_core.sv:516`). andesite has no check of its own: its `REC_STORE` parameter and the per-entry branch behind it were removed by MC-063, and its wrapper binds `SCHED_CORE` from `CFG_SCHED_CORE` like the others.
+Every core refuses another pick core. granite, gabbro and diorite stop elaboration unless `CFG_SCHED_CORE` is BANK_PICK with the bank-FIFO store (`granite_core.sv:616`, `gabbro_core.sv:707`, `diorite_core.sv:674-676`); pumice and scoria do the same for the record CAM store (`pumice_core.sv:531`, `scoria_core.sv:501`) and scoria also requires `HAS_STREAK_CAP` 1 (`scoria_core.sv:516`). andesite has no check of its own: its `REC_STORE` parameter and the per-entry branch behind it were removed by MC-063, and its wrapper binds `SCHED_CORE` from `CFG_SCHED_CORE` like the others.
 
 ### How the run-time values reach the plane
 
-| Input | pumice, scoria | andesite | granite, gabbro |
+| Input | pumice, scoria, andesite | granite, gabbro | diorite |
 |---|---|---|---|
-| `knobs_i` | `SCHED_KNOBS`, `SCHED_FR_DIR`, through the knob latch | the settings, through the knob latch | not read (`RUNTIME_POLICY_KNOBS` 0) |
-| `sched_rd_prio_en_i`, `sched_wr_starve_i`, `sched_wr_burst_i` | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP`, through the knob latch | `CFG_RD_PRIO_EN`, `CFG_WR_STARVE`, `CFG_WR_BURST`, through the knob latch | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP`, direct |
-| `dir_adapt_en_i`, `dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i` | `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`, direct | the settings | the settings (`DIR_ADAPT` 0: not read) |
-| `dir_close_i`, `dir_close_excl_i` | `SCHED_DIR_ADAPT.close`, `.close_excl` | 0, 0 | not connected |
-| `fair_en_i`, `fair_cap_i` | `SCHED_FAIR_CFG` (scoria: `fair_en_i && !fair_bc4_otf_i`) | port default (on under `REC_LOCK`), `CFG_FAIR_CAP` | not connected (`HAS_STREAK_CAP` 0) |
-| `dual_issue_en_i` | `SCHED_POLICY.dual_issue` and the core's lane condition | `CFG_DUAL_ISSUE` (0) | `SCHED_POLICY.dual_issue` and the core's lane condition |
-| `fast_rd_en_i`, `fast_rearm_span_i` | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | `CFG_FAST_RD_RELEASE`, `CFG_FAST_REARM_SPAN` | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` |
+| `knobs_i` | `SCHED_KNOBS`, `SCHED_FR_DIR`, through the knob latch | not read (`RUNTIME_POLICY_KNOBS` 0) | not connected (`RUNTIME_POLICY_KNOBS` 0) |
+| `sched_rd_prio_en_i`, `sched_wr_starve_i`, `sched_wr_burst_i` | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP`, through the knob latch | `SCHED_POLICY.dir_mode`, `SCHED_DIR_RP`, direct | as granite (`diorite_top_geared.sv:732-734`) |
+| `dir_adapt_en_i`, `dir_wr_hi_i`, `dir_wr_lo_i`, `dir_idle_i`, `dir_starve_i` | `SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`, direct | the settings (`DIR_ADAPT` 0: not read) | the settings (`diorite_core.sv:1063-1067`; not read) |
+| `dir_close_i`, `dir_close_excl_i` | `SCHED_DIR_ADAPT.close`, `.close_excl` | not connected | not connected |
+| `fair_en_i`, `fair_cap_i` | `SCHED_FAIR_CFG` (scoria: `fair_en_i && !fair_bc4_otf_i`) | not connected (`HAS_STREAK_CAP` 0) | not connected (`HAS_STREAK_CAP` 0) |
+| `dual_issue_en_i` | pumice, scoria: `SCHED_POLICY.dual_issue` and the core's lane condition. andesite: `SCHED_POLICY.dual_issue` directly, inert because `DUAL_ISSUE` is 0 | `SCHED_POLICY.dual_issue` and the core's lane condition | `CFG_DUAL_ISSUE` (0), tied in the core (`diorite_core.sv:1061`); the register bit is not wired |
+| `fast_rd_en_i`, `fast_rearm_span_i` | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | `SCHED_POLICY.fast_rd_release`, `.fast_rearm_span` | the same (`diorite_top_geared.sv:809-810`) |
 
 : Table SP.2e: Where each controller takes the plane's run-time policy inputs from
 
-The registers are described once, in [the scheduler register block](../ch_sched_registers/01_sched_registers.md). andesite has no register map, so every input is tied to its setting.
+The registers are described once, in [the scheduler register block](../ch_sched_registers/01_sched_registers.md).
+
+**andesite, since 2026-12-29.** andesite has a register map (`regs/andesite_csr.rdl`) and a top that holds it (`andesite_top`). `andesite_core` gained 37 run-time scheduler inputs, each declared with its `CFG_*` setting as the port default (`andesite_core.sv:153-195`), and `andesite_scheduler_plane` takes them as ports (`andesite_scheduler_plane.sv:96-114`) where it used to tie the plane's inputs to the settings. `andesite_top` drives all 37 from the scheduler register block (`andesite_top.sv:431-468`). A bench that instantiates the core alone and leaves the inputs unconnected runs the settings, which are also the registers' reset values. Before that day andesite had no map and every one of these inputs was tied to its setting inside the wrapper.
 
 ## Parameters
 
@@ -364,7 +371,7 @@ The lane is a second winner register for row commands only: one demand ACT or PR
 - **Register and hold (`rl:171-189`, `rl:207-209`).** The lane keeps its pair while the class still applies and it is waiting on a timer; otherwise it releases and the decode presents the request again. The pair is masked out of the main select for its life in the lane and the cycle after its fire (`ab:108-109`).
 - **Fire (`rl:192-201`).** Live gate: an ACT needs the bank closed, ACT ready, tFAW and tRRD; a PRE needs the row open and PRE ready. The core adds: a main-lane column fires this cycle, the lane's bank is not the main winner's bank, no demand block on the bank (`ab:2099-2111`). So a word carries at most one row command, and tFAW and tRRD see one ACT per cycle: the plane feeds `evt_act || a2_act` to the global timers (`sp:1055`) and the lane's ACT / PRE to the bank timers on `evt2_*` (`sp:1000-1003`).
 
-`dual_issue_en_i` is the runtime enable on a `DUAL_ISSUE` build; andesite does not build the lane (`CFG_DUAL_ISSUE` 0, its declared drift). The enable resets on in all four register maps (`SCHED_POLICY.dual_issue` 1; scoria and gabbro reset it 0 before MC-063).
+`dual_issue_en_i` is the runtime enable on a `DUAL_ISSUE` build; andesite and diorite do not build the lane (`CFG_DUAL_ISSUE` 0, a declared drift of each: `mc_dfi_4p0_plane` has no row lane, MC-066). The enable resets on in the four DDR2 and DDR3 register maps (`SCHED_POLICY.dual_issue` 1; scoria and gabbro reset it 0 before MC-063) and off in andesite's and diorite's.
 
 ### Waveform SP.1: The row lane, one 8-column row with the lane off and on (drawn, not captured)
 
@@ -397,7 +404,7 @@ The figure is an illustration, not a simulation capture. With the lane off the n
 
 **Row commands follow the direction.** The holder's row requests are preferred; at the batch cap, or when the adaptive switch reports the waiting side starved and that side has only row requests, the preference turns round (`w_row_yield`, `ab:1245`, `ab:1362-1372`). `DIR_OWNS_ROWS` additionally lets the holder close a row the other direction is still hitting, until the batch cap (`ab:953`).
 
-**The adaptive switch (`DIR_ADAPT`, `ab:2388-2488`).** Built by pumice, scoria and andesite. Its thresholds are registers on pumice and scoria (`SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`) and the settings on andesite. Counters and flags, all registered:
+**The adaptive switch (`DIR_ADAPT`, `ab:2388-2488`).** Built by pumice, scoria and andesite. Its thresholds are registers on all three (`SCHED_DIR_ADAPT`, `SCHED_DIR_STARVE`; andesite's since 2026-12-29, the settings before). Counters and flags, all registered:
 
 | State | Meaning | Lines |
 |---|---|---|
@@ -457,7 +464,7 @@ Built with `HAS_STREAK_CAP` (pumice, scoria, andesite). It bounds how long a row
 
 What leaves the block: the blocked-slot masks and "a batch is active" (`sp:1469-1471`); `sch_blk_chg_o` with the banks a change touches, so an exact store resyncs those banks' head records (`sp:1483`, `sp:1510-1511`); the masked per-slot vectors `c_*_sch_valid` and `c_*_sch_pend` (`sp:1464-1467`); the record lock break, registered under `REC_LOCK` (`sp:1524-1533`); and the drain hold `r_blk_live_bank | ins_hold_i`, which keeps a column from carrying a close-on-drain auto-precharge on a bank that holds a blocked record or a record still being inserted (`sp:1513`, `ab:2213`).
 
-andesite leaves `fair_en_i` unconnected, so the enable is the port default, on under `REC_LOCK` (`sp:261`), and ties `fair_cap_i` to `CFG_FAIR_CAP`, 32. pumice and scoria drive both from `SCHED_FAIR_CFG`; scoria passes `fair_en_i && !fair_bc4_otf_i`.
+pumice, scoria and andesite drive both from `SCHED_FAIR_CFG`; scoria passes `fair_en_i && !fair_bc4_otf_i`. andesite's two inputs come through `andesite_core` ports whose defaults are `CFG_HAS_STREAK_CAP` and `CFG_FAIR_CAP`, 32 (`andesite_core.sv:191-192`, `andesite_scheduler_plane.sv:680-681`); until 2026-12-29 andesite left `fair_en_i` unconnected and tied the cap.
 
 ## The policy knob latch: `g_knob_latch`
 
@@ -467,7 +474,7 @@ andesite leaves `fair_en_i` unconnected, so the enable is the port default, on u
 
 **Source:** [sched_knob_latch.dot](../assets/graphviz/sched_knob_latch.dot)
 
-Built with `RUNTIME_POLICY_KNOBS`: the research class (pumice, scoria and andesite, `CFG_RUNTIME_POLICY_KNOBS` 1). granite and gabbro do not build it. Before MC-063 only scoria built it.
+Built with `RUNTIME_POLICY_KNOBS`: the research class (pumice, scoria and andesite, `CFG_RUNTIME_POLICY_KNOBS` 1). granite, gabbro and diorite do not build it. Before MC-063 only scoria built it.
 
 The policy knobs arrive as `knobs_i` (`mc_sched_knobs_t`, `pkg:285-310`) with the read-priority enable, starve and burst values (`sched_rd_prio_en_i`, `sched_wr_starve_i`, `sched_wr_burst_i`). They are copied into the plane's registers only at a quiet point, and no command picked under one setting fires under the other.
 
@@ -479,7 +486,7 @@ So a write to a knob register, or to the read-priority fields, takes effect at t
 
 **Reset.** Until the first quiet point the registers hold their reset values, and every reset value is a parameter: the knobs reset to the plane's own policy parameters (`KNOB_RST`, `sp:1135-1155`), and the read-priority registers `r_rp_en`, `r_rp_starve` and `r_rp_burst` reset to `RD_PRIO_EN`, `WR_STARVE` and `WR_BURST` (`sp:1175-1178`). Before MC-063 those three reset to the literals 0, 512 and 128, so read priority was off from reset to the first quiet point on a controller whose register resets it on. With the settings bound, a controller at its register resets runs from the first cycle as it does after the first quiet point.
 
-**Who feeds it.** pumice and scoria feed it from `SCHED_KNOBS`, `SCHED_FR_DIR`, `SCHED_POLICY.dir_mode` and `SCHED_DIR_RP`. andesite has no register map: `andesite_scheduler_plane` builds `knobs_i` from the same settings the latch reset to (`andesite_scheduler_plane.sv:344-368`), so the latch reloads its reset values at every quiet point.
+**Who feeds it.** pumice, scoria and andesite feed it from `SCHED_KNOBS`, `SCHED_FR_DIR`, `SCHED_POLICY.dir_mode` and `SCHED_DIR_RP`. On andesite the fields arrive as ports of `andesite_core`, which packs `knobs_i` (`andesite_core.sv:797-820`) and hands it to the wrapper (`andesite_scheduler_plane.sv:102`, `:700`). Until 2026-12-29 andesite had no register map and the wrapper built `knobs_i` from the settings, so the latch reloaded its reset values at every quiet point.
 
 Of the latched knobs the BANK_PICK core reads `close_on_drain`, `ap_drain_armed`, `ap_sibling_hold`, `row_fire_stale`, `dir_owns_rows` and `dir_hold_idle` (`ab:597-603`, `ab:1327-1329`). Without the option the parameters apply, the three read-priority inputs pass straight through, and the three reset parameters are not read (`sp:1199-1204`).
 
@@ -528,7 +535,7 @@ The second event set `evt2_*` is the row lane; it is rank 0 and always another b
 - tCCD and tRRD become the larger of the plain value and the same-group value: `w_t_ccd` = max(`t_ccd_i`, `t_ccd_l_i`), `w_t_rrd` = max(`t_rrd_i`, `t_rrd_l_i`) (`sp:1030-1032`). The global timers, the pick core and the release line all read `w_t_ccd` and `w_t_rrd`.
 - `cmd_bg_o` is the upper `BGW_EFF` bits of `cmd_bank_o`, not the field of the command word (`sp:2006-2014`). That is the same slice the per-entry core's `pick_group_o` takes.
 
-Every column pair and every ACT pair then keeps the same-group spacing, which is JEDEC-legal for any pair. The shorter different-group spacing (tCCD_S, tRRD_S) is not used: that is the cost of the stand-in, and ISSUE-030 is the task that removes it. With `NUM_BG` 1, or with the per-entry core, `w_t_ccd` and `w_t_rrd` are `t_ccd_i` and `t_rrd_i` and `cmd_bg_o` is the word's field. Only andesite builds the stand-in. Until MC-063 this logic was in `andesite_scheduler_plane`; the wrapper now passes `t_ccd_i` and `t_rrd_i` straight through and takes `cmd_bg_o` from the plane.
+Every column pair and every ACT pair then keeps the same-group spacing, which is JEDEC-legal for any pair. The shorter different-group spacing (tCCD_S, tRRD_S) is not used: that is the cost of the stand-in, and ISSUE-030 is the task that removes it. With `NUM_BG` 1, or with the per-entry core, `w_t_ccd` and `w_t_rrd` are `t_ccd_i` and `t_rrd_i` and `cmd_bg_o` is the word's field. andesite and diorite build the stand-in, both with `NUM_BANKS` 16 and `NUM_BG` 4, so the slice is `cmd_bank_o[3:2]`; with andesite's earlier 8 banks the slice was `bank[2:1]`, which is not a bank group (BUG-026, fixed 2026-12-29). Until MC-063 this logic was in `andesite_scheduler_plane`; the wrapper now passes `t_ccd_i` and `t_rrd_i` straight through and takes `cmd_bg_o` from the plane.
 
 ## The command release line: `mc_cmd_release`
 
@@ -584,7 +591,7 @@ With `HAS_PAGE_POLICY` 0 the plane uses the pass-through inputs instead (`sp:932
 
 **Source:** [sched_refresh_ctrl.dot](../assets/graphviz/sched_refresh_ctrl.dot)
 
-Built with `HAS_REFRESH_CTRL`: granite and pumice. gabbro, scoria and andesite pass 0 and drive `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i` and `refresh_bank_i` from their own refresh source (see [the init plane chapter](../ch_init_plane/01_init_plane.md) for the DDR3 one). It is enabled by init done (`sp:823-874`).
+Built with `HAS_REFRESH_CTRL`: granite and pumice. gabbro, scoria, andesite and diorite pass 0 and drive `refresh_req_i`, `refresh_drain_i`, `refresh_kind_i` and `refresh_bank_i` from their own refresh source (see [the init plane chapter](../ch_init_plane/01_init_plane.md) for the DDR3 one, and [the DDR4 init and refresh chapter](../ch_xddr4_init_refresh/01_xddr4_init_mode.md) for `mc_xddr4_refresh_ctrl`, which andesite and diorite build). It is enabled by init done (`sp:823-874`).
 
 - **Interval (`rc:128-149`, `rc:197-203`).** A 16-bit countdown reloads interval - 1, so a CSR value N gives a tick every N cycles. In per-bank mode the interval is `trefi_pb_i`, or tREFI / 8 when that is 0. `refi_reload_i` reloads it at once.
 - **Backlog and credit (`rc:205-224`).** A tick uses one pull-in credit if there is one, else adds one pending refresh, saturating at 8. A grant retires one pending refresh, else banks one credit (up to 8).
@@ -616,7 +623,7 @@ Each feature has a build switch (`rc:58-63`); granite builds all four off, so it
 
 ## The per-entry arbiter
 
-`mc_cmd_arb_frfcfs` (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv`, not archived) is still instantiated by the plane's `g_arbiter` branch when `SCHED_CORE` = `MC_SCHED_FRFCFS` (`sp:1738-1907`). No controller builds it. Every instance binds `SCHED_CORE` from `CFG_SCHED_CORE`, which is BANK_PICK in all six settings files; granite, gabbro, pumice and scoria also stop elaboration on any other value. The last path to it, `andesite_scheduler_plane` with `REC_STORE` 0, was removed by MC-063 together with the parameter. Until 2026-12-27 andesite ran on it (memory-controllers MC-060 moved andesite to the record CAM store).
+`mc_cmd_arb_frfcfs` (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv`, not archived) is still instantiated by the plane's `g_arbiter` branch when `SCHED_CORE` = `MC_SCHED_FRFCFS` (`sp:1738-1907`). No controller builds it. Every instance binds `SCHED_CORE` from `CFG_SCHED_CORE`, which is BANK_PICK in all six settings files; granite, gabbro, diorite, pumice and scoria also stop elaboration on any other value. The last path to it, `andesite_scheduler_plane` with `REC_STORE` 0, was removed by MC-063 together with the parameter. Until 2026-12-27 andesite ran on it (memory-controllers MC-060 moved andesite to the record CAM store).
 
 Seventeen of the 57 settings (the 16 of the group "per-entry core only" in Table SP.2c, and `CFG_DEMAND_PIPE`) are parameters this branch reads. They are bound like every other policy parameter so that the binding has one form; on a BANK_PICK build their only effect is as reset values of knob latch fields the BANK_PICK core does not read.
 
@@ -648,8 +655,8 @@ Seventeen of the 57 settings (the 16 of the group "per-entry core only" in Table
 4. `sp:496-498` and `ab:572-574` say the row lane's command may ride "instead of" the main command (`cmd_op_o` = NOP). The BANK_PICK lane fires only beside a main-lane column (`ab:86-97`, `ab:2099-2111`). The comment describes the per-entry arbiter's lane.
 5. `REF_WAIT_RD_RETURN` defaults to 0 in the core (`ab:213`) and the plane does not pass it, so on every controller a refresh is granted without waiting for the read-return window, although the core still builds `r_rd_pipe_busy` (`ab:1712-1719`) and the plane still synchronises `rd_ret_busy_i` (`sp:1087-1096`). Not stated in the RTL whether the term is retired or still wanted for some PHY.
 6. Two scoria settings differ from pumice with the reason "not yet aligned (MC-063)": `CFG_RUNTIME_PICK_MODES` and `CFG_FR_FAST_CLASSIFY`. Both are read by the per-entry core only. Not decided whether to set them to pumice's value or keep them.
-7. andesite leaves `fair_en_i` unconnected and so takes the port default (on under `REC_LOCK`); its cap is tied to `CFG_FAIR_CAP`. There is no setting for the enable itself other than `CFG_HAS_STREAK_CAP`, which is the reset of `SCHED_FAIR_CFG.streak_en` on pumice and scoria.
-8. andesite's wrapper has no elaboration check on `CFG_SCHED_CORE`, while the four cores refuse the per-entry arbiter with an `$error`. With `REC_STORE` gone the only way to reach the per-entry branch is to edit the settings file, which `test_mc_sched_cfg_alignment` would report as undeclared drift.
+7. Closed 2026-12-29: andesite now drives `fair_en_i` and `fair_cap_i` from `SCHED_FAIR_CFG` like pumice and scoria. There is still no setting for the enable itself other than `CFG_HAS_STREAK_CAP`, which is the reset of `SCHED_FAIR_CFG.streak_en` on all three.
+8. andesite's wrapper has no elaboration check on `CFG_SCHED_CORE`, while the five cores (granite, gabbro, diorite, pumice, scoria) refuse the per-entry arbiter with an `$error`. With `REC_STORE` gone the only way to reach the per-entry branch is to edit the settings file, which `test_mc_sched_cfg_alignment` would report as undeclared drift.
 9. `ab:2624-2634` records a speculation-chain case "left as it was there (filed, MC-051)". Not followed up in this chapter.
 10. The plane's `w_wr_fire` ANDs `wr_commit_valid_o` with `wr_commit_ready_now_i` on a BANK_PICK build (`sp:1250-1252`), and the core's fire already requires `wr_commit_ready_now_i` for a write column (`ab:1993`). Redundant, not wrong.
 11. Waveform SP.1 is a drawing from 2026-11-29 and was not re-simulated. The two simulation waveforms of the previous edition (the lane re-take on a lagged store, and the adaptive direction turn) were removed: the first shows a build no controller makes, the second was captured on 2026-12-07 on a lagged store, hand-edited afterwards, and predates the `r_rd_turn` and row-yield changes of 2026-12-16 and 2026-12-18.

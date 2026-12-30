@@ -1,0 +1,37 @@
+// The DDR4 init, mode-register, refresh and ZQ blocks as andesite and diorite build them. Shared MAS (andesite, diorite).
+// This .dot is the source.
+// Classes from the RTL (common-ip/rtl/fub):
+//   MR image fix-up: two assigns in the controller (andesite_scheduler_plane.sv:391-395, diorite_core.sv:798-802) -> Combinational.
+//   mc_xddr4_init_sequencer: named-state sequencer r_state (:107-121) -> FSM.
+//   mc_xddr4_mode_register: MR image register file (:99-123), bit-select outputs -> Storage.
+//   mc_xddr4_refresh_ctrl: counters, every output but refresh_trfc_o a flop (:382-410) -> Registered.
+//   mc_xddr4_zq_ctrl: named-state sequencer r_state (:77-82) -> FSM; its child mc_xddr4_zq_mpc_lpddr4 (:109-122) is named in
+//     the box and drawn in xddr4_zq_ctrl.dot and xddr4_zq_mpc_lpddr4.dot.
+digraph xddr4_init_refresh_overview {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.5, ranksep=1.1, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>DDR4 init, mode registers, refresh and ZQ (andesite and diorite, all on aclk): four common blocks beside the scheduler plane</B>>, labelloc=t, labeljust=c, fontsize=12];
+    csr_i [label="Init register values (levels)\nMR0 .. MR6 images, the init waits,\nmemory type, restart", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    csr_r [label="Refresh register values and demand\ntREFI, tRFC 1x / 2x / 4x, FGR factor, burst,\npostpone / pull-in, elastic, derate;\ndemand = a head record is valid", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    csr_z [label="ZQ register values and demand\nenable, interval, tZQCS, placement,\noverdue bound; tZQ and MPC opcode (LPDDR4)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; csr_i; csr_r; csr_z; }
+    fix   [label="MR image fix-up (comb, in the controller)\nMR0: A8 (DLL reset) ORed in\nMR5: A12 and A11 (DBI) forced to 0", group=L];
+    seq   [label="DDR4 init sequencer\nmc_xddr4_init_sequencer - u_init\nRESET_n, CKE, MR3 MR6 MR5 MR4 MR2 MR1 MR0, ZQCL\nany other memory type: init_err", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    rf    [label="Refresh control\nmc_xddr4_refresh_ctrl - u_refresh\nenable = init done; outputs flopped", peripheries=2, fillcolor="#D6E4F0", group=C];
+    zq    [label="ZQ control\nmc_xddr4_zq_ctrl - u_zq\nenable = ZQ enable and init done\nholds the LPDDR4 child mc_xddr4_zq_mpc_lpddr4 - u_mpc,\nnot reached: init refuses LPDDR4", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; seq; rf; zq; }
+    mr    [label="Mode-register images and decode\nmc_xddr4_mode_register - u_mode_reg\nRTT values, write-leveling enable", shape=cylinder, fillcolor="#E8DFF5", group=L];
+    bar   [label="Controller seams:   mc_scheduler_plane init, refresh and ZQ ports (requests down, grants up)   |   DFI plane: RESET_n, CKE   |   core outputs and training plane: MR decode",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=17, height=0.5, fontsize=12];
+    csr_i -> fix [xlabel="MR images   "];
+    fix   -> seq [xlabel="7 images   \nas sent   "];
+    csr_r -> rf  [xlabel="intervals,   \nlimits, demand   "];
+    csr_z -> zq  [xlabel="interval, hold,   \nplacement, demand   "];
+    seq   -> mr  [xlabel="MR image,   \nload strobe   "];
+    mr    -> bar [style=dashed, color="#777777", xlabel="MR decode   "];
+    seq   -> bar [dir=both, penwidth=1.8, constraint=false, xlabel="INIT: MRS x7, ZQCL\n(accept back);\nRESET_n, CKE"];
+    rf    -> bar [dir=both, xlabel="   REF request,\n   drain, tRFC;\n   grant back"];
+    zq    -> bar [dir=both, xlabel="   ZQCS request;\n   grant back"];
+}

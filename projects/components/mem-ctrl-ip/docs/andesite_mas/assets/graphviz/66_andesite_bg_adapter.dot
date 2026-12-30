@@ -14,7 +14,7 @@ digraph andesite_bg_adapter {
     mrrd [label="w_t_rrd (comb)\nt_rrd_l_i if it is larger than t_rrd_i,\notherwise t_rrd_i", group=R];
     { rank=same; mccd; mrrd; }
     core [label="Pick core, global timers and release line\nmc_cmd_arb_bank, mc_global_timers, mc_cmd_release\nforward tCCD counter from w_t_ccd; tRRD window from w_t_rrd;\nthe per-group L / S windows of mc_global_timers are built but not read;\nthe bank group in the command word is 0 and is discarded", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=9.5, height=1.3, group=C];
-    bg   [label="cmd_bg_o (comb), g_bg_standin\n= cmd_bank_o[BKW-1 -: BGW_EFF]\nbank 8, groups 4: bank bits [2:1]", group=C];
+    bg   [label="cmd_bg_o (comb), g_bg_standin\n= cmd_bank_o[BKW-1 -: BGW_EFF]\n16 flat banks {BG, BA}, 4 groups: bank bits [3:2]", group=C];
     bar  [label="Command to the DFI plane: every column pair and every ACT pair spaced at the same-group value; t_ccd_s_i and t_rrd_s_i unused", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=12, group=C];
     ccd -> mccd [style=dashed, color="#777777", xlabel="plain, _L   \n(_S not used)   "];
     rrd -> mrrd [style=dashed, color="#777777", xlabel="   plain, _L\n   (_S not used)"];

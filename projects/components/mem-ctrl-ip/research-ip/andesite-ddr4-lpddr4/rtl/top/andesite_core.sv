@@ -16,7 +16,7 @@
 //                                   record lock -- wrapped with the DDR4 init
 //                                   sequencer, mode registers, refresh, ZQ
 //                                   and page policy)
-//            3. andesite_training_plane  (DFI training pins + maintenance cmds)
+//            3. mc_xddr4_training_plane  (DFI training pins + maintenance cmds)
 //            4. mc_dfi_4p0_plane       (async CDC + DFI 4.0 datapath)
 //
 //          memory-controllers MC-060 (Micro Architect 2026-12-27: one
@@ -27,17 +27,37 @@
 //          (mc_cmd_arb_bank) has no bank-group view: see the L/S note in
 //          andesite_scheduler_plane.
 //
+//          BANK GROUPS (memory-controllers BUG-026). NUM_BANKS is the flat
+//          bank index {BG, BA}: bank[3:2] is the bank group, bank[1:0] the
+//          bank in it (16 = 4 x 4, a x8 DDR4 part), exactly as diorite_core.
+//          The axi4-plane maps 4 bank bits with HAS_BG = 0: its own bank-group
+//          field (HAS_BG = 1) is dropped by the record intakes, so addresses
+//          that differ only in BG would alias. mc_scheduler_plane's stand-in
+//          takes cmd_bg_o = cmd_bank_o[BKW-1 -: BGW]; dfi_bank_o carries the
+//          4-bit flat index and dfi_bg_o the group, and a PHY takes
+//          BA = dfi_bank_o[1:0]. The init MRS index i (0..6) rides the flat
+//          bank as {1'b0, i}: MR4 = 3'b100 -> BG 2'b01, BA 2'b00, JESD79-4's
+//          MR4 address (BG0 = 1, BA1:BA0 = 00). Until BUG-026 the default was
+//          NUM_BANKS 8 with NUM_BG 4, which no DDR4 part has: the group came
+//          out as bank[2:1] and the init images landed on the wrong mode
+//          registers (MR3 -> MR7, MR5 -> MR1, MR4 -> MR0, MR2 -> MR6). The
+//          g_bad_geo guard below refuses any other geometry.
+//
 //          Host AXI + scheduler + CAMs run on aclk; the DFI phase-packer + PHY
 //          run on dfi_clk; the clock crossings live in mc_dfi_4p0_plane's
-//          CDC and andesite_training_plane's training-pin synchronizers.
+//          CDC and mc_xddr4_training_plane's training-pin synchronizers.
 //          Internal data unit = the DFI word (DFI_DATA_WIDTH); the host AXI
 //          data width is the DFI word too (an external dwidth shim is a
 //          separate edge concern).
 //
-//          Config (timings / phases / policy) is delivered on ports here; a
-//          by-name CSR register block is a clean-rebuild follow-up.
+//          Config (timings / phases / policy) is delivered on ports here;
+//          andesite_top puts the register block (regs/andesite_csr.rdl) in
+//          front of them. The run-time scheduler knob inputs default to the
+//          CFG_* settings, so a bench that leaves them unconnected (the core
+//          suite's andesite_core_tb, through .*) runs the settings, as the
+//          register block's reset values do.
 //
-// Documentation: docs/uarch/ANDESITE_DFI_PLANE_UARCH.md (+ the HAS / scheduler specs)
+// Documentation: docs/shared_mas/ch_dfi_4p0_plane/01_dfi_4p0_plane.md (+ the HAS / scheduler specs)
 `timescale 1ns / 1ps
 
 `include "reset_defs.svh"
@@ -52,7 +72,7 @@ module andesite_core
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
     parameter int NUM_CS         = NUM_RANKS,
-    parameter int NUM_BANKS      = 8,
+    parameter int NUM_BANKS      = 16,   // flat {BG, BA}: 4 bank groups x 4 banks (header)
     parameter int NUM_BG         = 4,
     parameter int ROW_WIDTH      = 14,
     parameter int COL_WIDTH      = 10,
@@ -125,6 +145,54 @@ module andesite_core
     input  logic [1:0]                 sched_prio_sub_i,
     input  logic                       sched_qos_en_i,
     input  logic [7:0]                 sched_age_thresh_i,
+
+    // ---- run-time scheduler knobs (andesite_top: the scheduler register
+    // block, common-ip/regs/mc_sched_csr.rdl; scoria_core's port names).
+    // Each defaults to its CFG_* setting (= the register's reset value). ----
+    // SCHED_POLICY (dual_issue is inert: no row lane, MC-066)
+    input  wire logic        dual_issue_en_i        = CFG_DUAL_ISSUE,
+    input  wire logic        fast_rd_en_i           = CFG_FAST_RD_RELEASE,
+    input  wire logic        fast_rearm_span_i      = CFG_FAST_REARM_SPAN,
+    // SCHED_KNOBS
+    input  wire logic        close_on_drain_i       = CFG_CLOSE_ON_DRAIN,
+    input  wire logic        fr_prepick_ap_last_i   = CFG_PREPICK_AP_LAST,
+    input  wire logic        fr_ap_next_row_early_i = CFG_AP_NEXT_ROW_EARLY,
+    input  wire logic        fr_ap_guard_same_row_i = CFG_AP_GUARD_SAME_ROW,
+    input  wire logic        fr_pre_early_i         = CFG_PRE_EARLY,
+    input  wire logic        fr_ap_on_conflict_i    = CFG_AP_ON_CONFLICT,
+    input  wire logic        fr_ap_drain_open_i     = CFG_FR_AP_DRAIN_OPEN,
+    input  wire logic        fr_anre_lane_i         = CFG_FR_ANRE_LANE,
+    input  wire logic        fr_ref_early_i         = CFG_FR_REF_EARLY,
+    input  wire logic        fr_pre_hold_hit_i      = CFG_FR_PRE_HOLD_HIT,
+    input  wire logic        fr_rd_prio_i           = CFG_FR_RD_PRIO,
+    input  wire logic        pp_open_drain_arm_i    = CFG_PP_OPEN_DRAIN_ARM,
+    input  wire logic        bank_ap_drain_armed_i  = CFG_BANK_AP_DRAIN_ARMED,
+    input  wire logic        bank_ap_sibling_hold_i = CFG_BANK_AP_SIBLING_HOLD,
+    input  wire logic        bank_row_fire_stale_i  = CFG_BANK_ROW_FIRE_STALE,
+    input  wire logic        bank_dir_owns_rows_i   = CFG_DIR_OWNS_ROWS,
+    input  wire logic [7:0]  bank_dir_hold_idle_i   = 8'(CFG_DIR_HOLD_IDLE),
+    // SCHED_FR_DIR
+    input  wire logic [11:0] fr_wr_starve_i         = 12'(CFG_FR_WR_STARVE),
+    input  wire logic [7:0]  fr_wr_burst_i          = 8'(CFG_FR_WR_BURST),
+    input  wire logic [7:0]  fr_dir_idle_i          = 8'(CFG_FR_DIR_IDLE),
+    // SCHED_POLICY.dir_mode, SCHED_DIR_RP
+    input  wire logic        sched_rd_prio_en_i     = CFG_RD_PRIO_EN,
+    input  wire logic [11:0] sched_wr_starve_i      = 12'(CFG_WR_STARVE),
+    input  wire logic [7:0]  sched_wr_burst_i       = 8'(CFG_WR_BURST),
+    // SCHED_DIR_ADAPT, SCHED_DIR_STARVE
+    input  wire logic        dir_adapt_en_i         = CFG_DIR_ADAPT,
+    input  wire logic [5:0]  dir_wr_hi_i            = 6'(CFG_DIR_WR_HI),
+    input  wire logic [5:0]  dir_wr_lo_i            = 6'(CFG_DIR_WR_LO),
+    input  wire logic [7:0]  dir_idle_i             = 8'(CFG_DIR_IDLE),
+    input  wire logic [3:0]  dir_close_i            = 4'd0,
+    input  wire logic        dir_close_excl_i       = 1'b0,
+    input  wire logic [11:0] dir_starve_i           = 12'(CFG_DIR_STARVE),
+    // SCHED_FAIR_CFG
+    input  wire logic        fair_en_i              = CFG_HAS_STREAK_CAP,
+    input  wire logic [7:0]  fair_cap_i             = 8'(CFG_FAIR_CAP),
+    // TIMINGS_RP_AP (default = the register reset = tRP at the sim point)
+    input  wire logic [7:0]  t_rp_ap_rd_i           = 8'd3,
+    input  wire logic [7:0]  t_rp_ap_wr_i           = 8'd3,
 
     // stall-cause attribution
     output logic [31:0]                stall_bp_o,
@@ -211,6 +279,14 @@ module andesite_core
     output logic [NUM_CS-1:0]          dfi_phylvl_req_cs_n_o,
     output logic [NUM_CS-1:0]          dfi_phy_wrlvl_cs_n_o,
     output logic                       dfi_wrlvl_strobe_o,
+    output logic                       wrlvl_en_o,            // MR1[7] decode: in leveling mode
+    output logic                       wrlvl_result_valid_o,
+    output logic                       wrlvl_result_o,
+    output logic [15:0]                wrlvl_attempts_o,
+    output logic [15:0]                wrlvl_flips_o,
+    output logic                       wrlvl_timeout_o,
+    output logic                       wrlvl_ever_done_o,
+    output logic [2:0]                 wrlvl_state_o,
 
     // ----- read leveling ----
     input  logic                       rdlvl_en_i,
@@ -226,6 +302,13 @@ module andesite_core
     input  logic [NUM_CS-1:0]          dfi_phylvl_req_cs_n_i,
     output logic [NUM_CS-1:0]          dfi_phylvl_ack_cs_n_o,
     output logic [NUM_CS-1:0]          dfi_phy_rdlvl_cs_n_o,
+    output logic                       rdlvl_result_valid_o,
+    output logic [NUM_CS-1:0]          rdlvl_result_o,
+    output logic [1:0]                 rdlvl_status_o,
+    output logic [15:0]                rdlvl_attempts_o,
+    output logic [15:0]                rdlvl_results_o,
+    output logic [15:0]                rdlvl_timeouts_o,
+    output logic [2:0]                 rdlvl_state_o,
 
     // ----- CA/WDQ training ----
     input  logic                       ca_train_en_i,
@@ -240,6 +323,13 @@ module andesite_core
     input  logic [15:0]                t_ca_timeout_i,
     input  logic                       ca_sample_i,
     input  logic                       wdq_sample_i,
+    output logic                       ca_train_result_valid_o,
+    output logic [1:0]                 ca_train_result_o,
+    output logic [1:0]                 ca_train_status_o,
+    output logic [15:0]                ca_train_attempts_o,
+    output logic [15:0]                ca_train_results_o,
+    output logic [15:0]                ca_train_timeouts_o,
+    output logic [2:0]                 ca_train_state_o,
 
     // ----- mode-register CSR images ----
     input  logic [15:0]                mr0_i, mr1_i, mr2_i, mr3_i,
@@ -315,6 +405,13 @@ module andesite_core
     output logic                       dfi_init_start_o,
     input  logic                       dfi_init_complete_i
 );
+
+    // The only geometry this controller builds: a real DDR4 x8 part, 4 bank
+    // groups x 4 banks, as the flat bank index {BG, BA} (see the header of
+    // andesite_core). memory-controllers BUG-026.
+    generate if ((NUM_BANKS != 16) || (NUM_BG != 4) || (BKW != 4) || (BGW != 2)) begin : g_bad_geo
+        $error("andesite_core: the bank-group fold needs NUM_BANKS 16 (flat {BG, BA}) and NUM_BG 4");
+    end endgenerate
 
     localparam int PTRW = $clog2(NUM_ENTRIES);
     localparam int CNTW = $clog2(NUM_ENTRIES + 1);
@@ -475,9 +572,7 @@ module andesite_core
         .ROW_WIDTH          (ROW_WIDTH),
         .COL_WIDTH          (COL_WIDTH),
         .BYTE_OFFSET_WIDTH  (BYTE_OFFSET_WIDTH),
-        // ANDESITE BG DELTA: DDR4 bank-group intake mapping
-        .BG_WIDTH           (2),
-        .HAS_BG             (1),
+        .HAS_BG             (0),          // the group is folded into the bank index (header)
         .AXI_BEATS_PER_BURST(BURST_WORDS),
         .NUM_ENTRIES        (NUM_ENTRIES),
         .REC_MAX_BURSTS     (REC_MAX_BURSTS),
@@ -697,6 +792,33 @@ module andesite_core
         .busy_o             ()
     );
 
+    // ---- run-time pick-core knobs (the SCHED_KNOBS / SCHED_FR_DIR ports),
+    // packed for the scheduler plane's knob latch (scoria_core's packing) ----
+    mc_sched_knobs_t w_knobs;
+    always_comb begin
+        w_knobs                   = '0;
+        w_knobs.close_on_drain    = close_on_drain_i;
+        w_knobs.prepick_ap_last   = fr_prepick_ap_last_i;
+        w_knobs.ap_next_row_early = fr_ap_next_row_early_i;
+        w_knobs.ap_guard_same_row = fr_ap_guard_same_row_i;
+        w_knobs.pre_early         = fr_pre_early_i;
+        w_knobs.ap_on_conflict    = fr_ap_on_conflict_i;
+        w_knobs.ap_drain_open     = fr_ap_drain_open_i;
+        w_knobs.anre_lane         = fr_anre_lane_i;
+        w_knobs.ref_early         = fr_ref_early_i;
+        w_knobs.pre_hold_hit      = fr_pre_hold_hit_i;
+        w_knobs.rd_prio           = fr_rd_prio_i;
+        w_knobs.rd_prio_wr_starve = fr_wr_starve_i;
+        w_knobs.rd_prio_wr_burst  = fr_wr_burst_i;
+        w_knobs.rd_prio_idle      = fr_dir_idle_i;
+        w_knobs.ap_drain_armed    = bank_ap_drain_armed_i;
+        w_knobs.ap_sibling_hold   = bank_ap_sibling_hold_i;
+        w_knobs.row_fire_stale    = bank_row_fire_stale_i;
+        w_knobs.dir_owns_rows     = bank_dir_owns_rows_i;
+        w_knobs.dir_hold_idle     = bank_dir_hold_idle_i;
+        w_knobs.pp_open_drain_arm = pp_open_drain_arm_i;
+    end
+
     // ---- training-plane maintenance command channel nets ----
     logic              w_trn_cmd_req, w_trn_cmd_ack;
     dram_op_e          w_trn_cmd_op;
@@ -730,6 +852,24 @@ module andesite_core
         .memtype_i          (memtype_i),
         .page_mode_i        (page_mode_i),
         .page_tr_init_i     (page_tr_init_i),
+        .dual_issue_en_i    (dual_issue_en_i),
+        .fast_rd_en_i       (fast_rd_en_i),
+        .fast_rearm_span_i  (fast_rearm_span_i),
+        .knobs_i            (w_knobs),
+        .sched_rd_prio_en_i (sched_rd_prio_en_i),
+        .sched_wr_starve_i  (sched_wr_starve_i),
+        .sched_wr_burst_i   (sched_wr_burst_i),
+        .dir_adapt_en_i     (dir_adapt_en_i),
+        .dir_wr_hi_i        (dir_wr_hi_i),
+        .dir_wr_lo_i        (dir_wr_lo_i),
+        .dir_idle_i         (dir_idle_i),
+        .dir_starve_i       (dir_starve_i),
+        .dir_close_i        (dir_close_i),
+        .dir_close_excl_i   (dir_close_excl_i),
+        .fair_en_i          (fair_en_i),
+        .fair_cap_i         (fair_cap_i),
+        .t_rp_ap_rd_i       (t_rp_ap_rd_i),
+        .t_rp_ap_wr_i       (t_rp_ap_wr_i),
         .stall_bp_o        (stall_bp_o),
         .stall_refresh_o        (stall_refresh_o),
         .stall_turnaround_o        (stall_turnaround_o),
@@ -904,7 +1044,7 @@ module andesite_core
     // ======================================================================
     // Plane 3: training plane
     // ======================================================================
-    andesite_training_plane #(
+    mc_xddr4_training_plane #(
         .NUM_CS(NUM_CS)
     ) u_train_plane (
         .mc_clk             (aclk),
@@ -955,30 +1095,31 @@ module andesite_core
         .trn_cmd_bank_o       (w_trn_cmd_bank),
         .trn_cmd_addr_o       (w_trn_cmd_addr),
         .trn_cmd_mpc_o        (w_trn_cmd_mpc),
-        .wrlvl_result_valid_o (),
-        .wrlvl_result_o       (),
-        .wrlvl_attempts_o     (),
-        .wrlvl_flips_o        (),
-        .wrlvl_timeout_o      (),
-        .wrlvl_ever_done_o    (),
-        .wrlvl_state_o        (),
-        .rdlvl_result_valid_o (),
-        .rdlvl_result_o       (),
-        .rdlvl_status_o       (),
-        .rdlvl_attempts_o     (),
-        .rdlvl_results_o      (),
-        .rdlvl_timeouts_o     (),
-        .rdlvl_state_o        (),
-        .ca_train_result_valid_o(),
-        .ca_train_result_o    (),
-        .ca_train_status_o    (),
-        .ca_train_attempts_o  (),
-        .ca_train_results_o   (),
-        .ca_train_timeouts_o  (),
-        .ca_train_state_o     ()
+        .wrlvl_result_valid_o (wrlvl_result_valid_o),
+        .wrlvl_result_o       (wrlvl_result_o),
+        .wrlvl_attempts_o     (wrlvl_attempts_o),
+        .wrlvl_flips_o        (wrlvl_flips_o),
+        .wrlvl_timeout_o      (wrlvl_timeout_o),
+        .wrlvl_ever_done_o    (wrlvl_ever_done_o),
+        .wrlvl_state_o        (wrlvl_state_o),
+        .rdlvl_result_valid_o (rdlvl_result_valid_o),
+        .rdlvl_result_o       (rdlvl_result_o),
+        .rdlvl_status_o       (rdlvl_status_o),
+        .rdlvl_attempts_o     (rdlvl_attempts_o),
+        .rdlvl_results_o      (rdlvl_results_o),
+        .rdlvl_timeouts_o     (rdlvl_timeouts_o),
+        .rdlvl_state_o        (rdlvl_state_o),
+        .ca_train_result_valid_o(ca_train_result_valid_o),
+        .ca_train_result_o    (ca_train_result_o),
+        .ca_train_status_o    (ca_train_status_o),
+        .ca_train_attempts_o  (ca_train_attempts_o),
+        .ca_train_results_o   (ca_train_results_o),
+        .ca_train_timeouts_o  (ca_train_timeouts_o),
+        .ca_train_state_o     (ca_train_state_o)
     );
 
     // ---- policy outputs also exposed on core boundary ----
+    assign wrlvl_en_o    = w_wrlvl_en;
     assign rtt_nom_o     = w_rtt_nom;
     assign rtt_wr_o      = w_rtt_wr;
     assign rtt_park_o    = w_rtt_park;
@@ -1024,8 +1165,10 @@ module andesite_core
         .rd_last_o          (w_ret_last),
         .init_busy_i        (w_init_busy),
         .init_done_i        (init_done_o),
-        .rd_dbi_en_i        (w_rd_dbi_en),
-        .wr_dbi_en_i        (w_wr_dbi_en),
+        // DBI is not supported (wd_dbi_i tied 0, rd_dbi_o open above): the
+        // plane's enables are 0 whatever MR5 holds (memory-controllers BUG-028)
+        .rd_dbi_en_i        (1'b0),
+        .wr_dbi_en_i        (1'b0),
         .memtype_i          (memtype_i),
         .parity_en_i        (w_parity_enable),
         .gear_i             (gear_i),

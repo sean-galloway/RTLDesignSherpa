@@ -33,9 +33,10 @@ synchronizers that carry a calibration capture between `mc_clk` and
   [the DDR2 / LPDDR2 training plane chapter](../ch_training_plane_ddr2/01_training_plane.md)
   and not repeated here;
 - `mc_xddr3_training_plane` (DDR3: gabbro and scoria), documented here;
-- `andesite_training_plane` (DDR4 / LPDDR4), which is andesite-local RTL; this
-  chapter records only how it uses the shell. Its own chapter is
-  [andesite: training plane](../../andesite_mas/ch06_training_dfi/01_training_plane.md).
+- `mc_xddr4_training_plane` (DDR4 / LPDDR4: andesite and diorite), which moved
+  from andesite into common-ip on 2026-12-29 (it was `andesite_training_plane`);
+  this chapter records only how it uses the shell. Its own chapter is
+  [the DDR4 training plane chapter](../ch_xddr4_training_plane/01_xddr4_training_plane.md).
 
 The architecture context is in the family HAS
 ([family HAS](../../family_has/family_has_index.md)).
@@ -73,7 +74,9 @@ Short path names used in this chapter:
 - PC = `research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv`
 - BC = `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`
 - SC = `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv`
-- AT = `research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_training_plane.sv`
+- T4 = `common-ip/rtl/macro/mc_xddr4_training_plane.sv`
+- AC = `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv`
+- DC = `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/diorite_core.sv`
 
 The chapter has a different chapter number in each book, so its figures and
 tables are numbered `TG.n` in this source; each book's build replaces `TG.`
@@ -87,11 +90,12 @@ with that book's chapter number.
 | pumice | `mc_training_plane`, PC:1360-1404 | TP:290-319 | as granite | as granite | as granite | as granite |
 | gabbro | `mc_xddr3_training_plane`, BC:1244-1283 | T3:160-189 | periodic ZQCS | tied off | `trn_cmd_*` left open; the ZQ request goes on the scheduler's ZQ port | inputs tied 0, `dfi_clk` is `mc_clk` |
 | scoria | `mc_xddr3_training_plane`, SC:1404-1443 | T3:160-189 | as gabbro | as gabbro | as gabbro | as gabbro |
-| andesite | `andesite_training_plane`, AT | AT:329-358 | read leveling (an MRS command) | CA and write-DQ training (`OP_MPC`) | to the andesite scheduler plane | inputs tied 0 |
+| diorite | `mc_xddr4_training_plane`, DC:1255-1327 | T4:331-337 | read leveling (an MRS command); its enable is tied 0 in the core, so the slot never requests (DC:1268) | CA and write-DQ training (`OP_MPC`); enables tied 0 (DC:1277-1278) | to the core's own maintenance channel `w_trn_cmd_*` (DC:1300-1305) | inputs tied 0 |
+| andesite | `mc_xddr4_training_plane`, AC:1047-1119 | T4:331-337 | read leveling (an MRS command) | CA and write-DQ training (`OP_MPC`) | to the core's own maintenance channel `w_trn_cmd_*` (AC:1092-1097) | inputs tied 0 |
 
 : Table TG.1: Training plane and shell use per controller
 
-| Shell parameter | granite, pumice (TP:290-296; GC:1028-1036, PC:1360-1368) | gabbro, scoria (T3:160-166) | andesite (AT:329-335) |
+| Shell parameter | granite, pumice (TP:290-296; GC:1028-1036, PC:1360-1368) | gabbro, scoria (T3:160-166) | andesite, diorite (T4:331-337) |
 |---|---|---|---|
 | `NUM_SLOTS` | 2 | 2 | 2 |
 | `BKW` | `$clog2(NUM_BANKS)`: 3 at 8 banks | 3 | 3 |

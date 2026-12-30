@@ -1,0 +1,33 @@
+// diorite_core glue on aclk. All five are combinational (diorite_core.sv:411-429, :434, :801-802, :860-865, :899-904, :483-484).
+digraph diorite_core_glue {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.8, ranksep=0.9, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_core glue logic on aclk (combinational): timing select and tCCD floor, init mode-register images, init acknowledge, demand, command word</B>>, labelloc=t, labeljust=c, fontsize=12];
+    i1 [label="Timing ports t_*_i\nand T_* parameters", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    i2 [label="mr0_i, mr5_i\n(MR0, MR5 registers)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+    i3 [label="Scheduler accept\ncmd_accept_o, op", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    i4 [label="Store head records\nvalid bits, 16 banks,\nboth directions", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    i5 [label="Scheduler command\nfields", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    { rank=same; i1; i2; i3; i4; i5; }
+    i1 -> i2 -> i3 -> i4 -> i5 [style=invis];
+    g1 [label="Timing select, then tCCD floor\nFIXED_TIMINGS ? T_* : port;\ntCCD = max(tCCD, BURST_WORDS)", group=A];
+    g2 [label="Init image fix\nMR0 | 0x0100 (DLL reset),\nMR5 & ~0x1800 (DBI off)", group=B];
+    g3 [label="Init acknowledge\naccept of OP_MRS\nor OP_ZQCL", group=C];
+    g4 [label="Demand\nOR of every head\nrecord's valid bit", group=D];
+    g5 [label="Command word pack\n{ap, col, row, bg,\nbank, rank, op}", group=E];
+    { rank=same; g1; g2; g3; g4; g5; }
+    bar [label="To the instances (comb): u_sched_plane timing inputs; u_init MR images and cmd_ack; u_refresh and u_zq demand_i; u_dfi_plane cmd_data_i",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=13];
+    i1 -> g1 [style=dashed, color="#777777", xlabel="19 timing\nvalues  "];
+    i2 -> g2 [style=dashed, color="#777777", xlabel="two 16-bit\nimages  "];
+    i3 -> g3 [style=dashed, color="#777777", xlabel="accept,\nop  "];
+    i4 -> g4 [style=dashed, color="#777777", xlabel="32 valid\nbits  "];
+    i5 -> g5 [penwidth=1.8, xlabel="DDR\ncommand  "];
+    g1 -> bar [style=dashed, color="#777777", xlabel="w_t_*  "];
+    g2 -> bar [style=dashed, color="#777777", xlabel="w_mr0_init,\nw_mr5_init  "];
+    g3 -> bar [style=dashed, color="#777777", xlabel="w_init_cmd_ack  "];
+    g4 -> bar [style=dashed, color="#777777", xlabel="w_demand  "];
+    g5 -> bar [penwidth=1.8, xlabel="w_cmd_data  "];
+}

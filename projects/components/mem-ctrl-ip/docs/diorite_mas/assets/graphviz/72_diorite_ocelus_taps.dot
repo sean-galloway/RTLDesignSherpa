@@ -1,0 +1,21 @@
+// diorite_core.sv:1542-1648 (u_ocelus_plane). Generate-gated by HAS_MON -> Optional; taps -> Interface.
+digraph g_72_diorite_ocelus_taps {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>Ocelus plane in diorite_core (HAS_MON, default 0): AXI taps and internal events in, AXI4-Lite packet writer out</B>>, labelloc=t, labeljust=c, fontsize=12];
+    ax [label="AXI taps (host side of the core)\nAR, R, AW, W last, B channels", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    ev [label="Internal events\nZQ overdue, REF pending, AW SLVERR, return orphan,\ninit done, direction flip, command accept, accept to PRE,\nstore wr / rd full, ring full", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    nu [label="Tied off (no source)\ncal_err 0, rd_beat_lost 0 (MC-066),\ninit_state 0 (sequencer exports none)", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=N];
+    cf [label="MON_* registers\nmon_cfg_i: enables, timeout, thresholds,\nbase / limit addresses, watermarks", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    { rank=same; ax; ev; nu; cf; }
+    ax -> ev -> nu -> cf [style=invis];
+    pl [label="Ocelus plane\nmc_ocelus_plane u_ocelus_plane\nUNIT_ID 0x20, agents 0x10 / 0x11 / 0x12", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", width=7, group=E];
+    bar [label="m_axil_mon_* AXI4-Lite master (64-bit write), mon_irq_o, mon_stat_o to the MON_* statistics registers", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=12];
+    ax -> pl [xlabel="monitored\ntransactions  "];
+    ev -> pl [xlabel="events  "];
+    nu -> pl [style=dashed, color="#777777", xlabel="0  "];
+    cf -> pl [style=dashed, color="#777777", xlabel="config  "];
+    pl -> bar [penwidth=1.8, xlabel="packets  "];
+}

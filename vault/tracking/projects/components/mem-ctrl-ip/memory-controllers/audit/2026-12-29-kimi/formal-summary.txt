@@ -1,0 +1,4 @@
+Canonical make all: addr_mapper PASS, agg_rd PASS, agg_wr nonconvergent after 4h13; stopped to continue independent tasks.
+prove: {'PASS_ORIGINAL': 2, 'NONCONVERGENT_4H13_ORIGINAL': 1, 'RC_2': 6, 'RC_124': 4, 'RC_0': 17} total=30
+cover: {'RC_0': 28, 'RC_2': 2} total=30
+Proof passes=19/30. Structural prove dispatch failures=mc_axi4_rec_plane,mc_bank_timers,mc_cmd_arb_bank,mc_cmd_release,mc_dir_adapt. Nonconvergent=mc_agg_wr,mc_bank_queue,mc_burst_split,mc_rd_return_ring_id,mc_rec_pick,mc_rec_rd_return. Covers=28/30; broken covers=mc_axi4_rec_plane,mc_cmd_release.

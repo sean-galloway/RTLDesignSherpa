@@ -27,7 +27,7 @@
 code: an encoder on write data and a checker on read data. Today it holds
 neither. At every parameter value it wires its two data seams straight
 through, and **no controller instantiates it**: not granite, gabbro, pumice,
-scoria or andesite. This chapter documents the module as it stands so that
+scoria, diorite or andesite. This chapter documents the module as it stands so that
 the reserved interface is on record.
 
 The architecture context is in the family HAS
@@ -68,12 +68,13 @@ with that book's chapter number.
 | gabbro | no | `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:27`; `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/filelists/top/gabbro.f:17` |
 | pumice | no | no instance in the pumice RTL |
 | scoria | no | no instance in the scoria RTL |
-| andesite | no | no instance in the andesite RTL |
+| diorite | no | `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/diorite_core.sv:28` ("No mc_storage_plane, no mc_ras_plane"); the filelist marks it absent (`perf-efficient-ip/diorite-ddr4-lpddr4/rtl/filelists/top/diorite.f:16`) |
+| andesite | no | no instance in the andesite RTL (a search of `research-ip/andesite-ddr4-lpddr4/` finds no `mc_ras_plane`) |
 
 : Table RS.1: `mc_ras_plane` per controller
 
 A search of every `.sv` file under `projects/components/mem-ctrl-ip/` finds
-the module name only in its own file and in the two comments above; outside the RTL it appears in the two core filelists (as absent) and in common-ip's own filelists and lint lists. There is
+the module name only in its own file and in the three core comments above (granite, gabbro, diorite); outside the RTL it appears in the three core filelists (as absent) and in common-ip's own filelists and lint lists. There is
 no unit test and no formal proof for it. Since nothing builds it, there are
 no per-controller parameter values to list.
 

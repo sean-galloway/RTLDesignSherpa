@@ -1,0 +1,33 @@
+// mc_xddr4_training_plane (common-ip/rtl/macro/mc_xddr4_training_plane.sv): plane FSM, three training interfaces, the common training shell, pin synchronizers. Shared MAS chapter ch_xddr4_training_plane.
+// This .dot is the source.
+// Classes from the RTL (mc_xddr4_training_plane.sv): plane FSM (:127-178) -> FSM; u_wrlvl, u_rdlvl, u_ca_train (:203-290) -> FSM;
+//   u_shell mc_training_shell (:331-360) -> pick (fixed-priority slot select); pin mux (:369-387) -> Combinational; synchronizers (:405-471) -> Registered.
+digraph xddr4trn_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_training_plane (DDR4 / LPDDR4): one plane state machine starts one of three training interfaces; commands leave through the common shell, pins through synchronizers</B>>, labelloc=t, labeljust=c, fontsize=12];
+    ctl  [label="Control ports (mc_clk)\nwrlvl_en from MR1[7], wrlvl_strobe_i,\nrdlvl_en_i, ca_train_en_i, wdq_cal_en_i,\nwaits and timeouts", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pf   [label="Plane state machine - r_state\nIDLE, WRLVL, RDLVL, CA\npending flops for read leveling, CA and WDQ;\nwrite leveling first, then read leveling, then CA / WDQ", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    wl   [label="Write leveling\nmc_xddr4_wrlvl_ifc - u_wrlvl\nno DRAM commands", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
+    rl   [label="Read leveling\nmc_xddr4_rdlvl_ifc - u_rdlvl\nMRS to MR3 (MPR on / off)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    ca   [label="CA / WDQ training\nmc_xddr4_ca_train_ifc - u_ca_train\nMPC enter / exit (LPDDR4)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; wl; rl; ca; }
+    sh   [label="Common training shell\nmc_training_shell - u_shell\n2 slots, fixed priority: slot 0 read leveling, slot 1 CA / WDQ", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=7, height=0.9, group=C];
+    sy   [label="Pin synchronizers\ncdc_synchronizer x 7 (3 flops), sync_pulse x 1\nmc_clk to dfi_clk and dfi_clk to mc_clk;\nfed by a comb pin mux on the plane state (ISSUE-036)", peripheries=2, fillcolor="#D6E4F0", group=L];
+    { rank=same; sy; sh; }
+    sched [label="To the scheduler's maintenance port (mc_clk)\ntrn_cmd_req / op / bank / addr / mpc;\ngrant back", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pins [label="DFI training pins (dfi_clk)\ndfi_phylvl_req_cs_n_o / ack_cs_n_i, dfi_phy_wrlvl_cs_n_o,\ndfi_wrlvl_strobe_o, wrlvl_prime_dq_i (write leveling);\ndfi_phylvl_req_cs_n_i / ack_cs_n_o, dfi_phy_rdlvl_cs_n_o", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    { rank=same; pins; sched; }
+    ctl -> pf [xlabel="start requests   "];
+    pf -> wl [xlabel="pins selected   \nin WRLVL   "];
+    pf -> rl [xlabel="start (done back)        "];
+    pf -> ca [xlabel="start        \n(done back)        "];
+    rl -> sh [penwidth=1.8, xlabel="MRS request        "];
+    ca -> sh [xlabel="MPC request        "];
+    wl -> sy [dir=both, xlabel="request, mode, strobe down   \nack, prime DQ up   "];
+    rl -> sy [dir=both, style=dashed, color="#777777", constraint=false, xlabel="ack, mode;\nPHY request"];
+    sh -> sched [dir=both, penwidth=1.8, xlabel="one training command        \n(grant back)        "];
+    sy -> pins [dir=both, xlabel="pins   "];
+}

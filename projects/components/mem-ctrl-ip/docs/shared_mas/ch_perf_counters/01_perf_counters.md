@@ -54,10 +54,12 @@ that follow in this chapter, each at the section that describes it.
 
 ## About this chapter
 
-This chapter is shared by the granite book and the gabbro book. Both
-controllers build the two blocks with the same parameter values, so the block
-is documented once (the Micro Architect, 2026-12-27); the facts that differ
-are in [Per controller](#per-controller).
+This chapter is shared by the granite book, the gabbro book and the diorite
+book. The three controllers build the two blocks with the same taps, so the
+block is documented once (the Micro Architect, 2026-12-27; diorite added
+2026-12-29); the facts that differ are in [Per controller](#per-controller).
+andesite builds neither block (it has no `PERF_*` registers and no generate
+parameter for them), and neither do pumice and scoria.
 
 Citations are `file:line` at repository commit ae51a748f with the fixes of
 2026-12-27 applied. Paths
@@ -556,13 +558,40 @@ values are identical; only the RDL line numbers differ.
 | Store backends that drive the event word 0 | none; every buildable value is the FIFO store (`granite_core.sv:63`) | none; the default is 1 (`gabbro_core.sv:92`) |
 | Store `HAS_AGE` | default 1 (`granite_core.sv:93`, passed `:621`) | default 1 (`gabbro_core.sv:112`, passed `:713`) |
 | Store `HEAD2_EN` | default 1 (`granite_core.sv:78`, passed `:619`) | default 1 (`gabbro_core.sv:98`, passed `:711`) |
-| Bank-queue depth | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`granite_core.sv:77`, passed `:618`) | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`gabbro_core.sv:97`, passed `:709`) |
+| Bank-queue depth | `BANK_FIFO_DEPTH` 0 = `NUM_ENTRIES` (`granite_core.sv:77`, passed `:618`) | `BANK_FIFO_DEPTH` 8 since 2026-12-29 (`gabbro_core.sv:97`, passed `:709`) |
 | Shadows to the top | `perf_stat_o` -> `w_perf`, `perf_age_stat_o` -> `w_perf_age` (`granite_core.sv:248-249`; `granite_top_geared.sv:372-373`, `:665-666`) | The same names (`gabbro_core.sv:317-318`; `gabbro_top_geared.sv:302-303`, `:826-827`) |
 | Shadows to the register block | `granite_top_geared.sv:415-446` (`PERF_INFO.built` at `:413`) | `gabbro_top_geared.sv:546-577` (`PERF_INFO.built` at `:543`) |
 | `DFI_RATE`, `N_SUBCMD` | `DFI_RATE` 2 (`granite_core.sv:39`); `N_SUBCMD` = 1 when `DFI_RATE` does not exceed the burst length (`:149`), which holds at the core defaults and on the Nexys A7 rig | `DFI_RATE` 4 (`gabbro_core.sv:70`, `gabbro_pkg.sv:35`); `N_SUBCMD` 1 (`:166`, `:1400`) |
 | What the command count precedes | The DDR2 / LPDDR2 formatter, so the count is the same for both memory types and for either `DFI_CDC_EN` setting (`granite_core.sv:1183-1187`) | The DFI plane, so the count is the same for either `DFI_CDC_EN` setting (`gabbro_core.sv:1451-1456`) |
 
 : Table PC.9: The two instances, parameter by parameter and tap by tap
+
+### diorite
+
+diorite builds the same two blocks behind `DIORITE_PERF_CNT`, with gabbro's taps. Table PC.14 gives its values against the same items as the table above; no measurement of the counters on diorite is recorded in this book (the gate defaults to 0).
+
+| Item | diorite |
+|---|---|
+| Instance of `mc_perf_counters` | `diorite_core.g_perf.u_perf` (`diorite_core.sv:1478-1522`) |
+| Instance of `mc_age_perf_counters` | `diorite_core.g_perf.u_age_perf` (`diorite_core.sv:1523-1531`) |
+| Generate gate | `DIORITE_PERF_CNT`, default 0 in core and top (`diorite_core.sv:129`, `:1477`; `diorite_top_geared.sv:90`, passed at `:699`) |
+| Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`diorite_core.sv:1532-1537`) |
+| `NUM_BANKS` | 16, the flat {BG, BA} (`diorite_core.sv:1479`, `:87`; `diorite_pkg.sv:40`). The per-bank row-outcome state is 16 wide |
+| `ROW_WIDTH` | 15 (`diorite_core.sv:1480`, `:89`; `diorite_pkg.sv:42`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` = 16, a `DRIFT` line against granite's 8 (`diorite_core.sv:1481`, `:96`; `diorite_sched_cfg.svh:18`) |
+| `AXI_ID_WIDTH` | `IW` = 8 (`diorite_core.sv:1482`) |
+| `HEAD_LAG`, `R_PER_ID` | constants 1 and 0 (`diorite_core.sv:1483-1484`) |
+| `snap_i`, thresholds | `perf_snap_i`, `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` (`diorite_core.sv:309-311`, `:1488`, `:1526-1528`) from `PERF_CTRL.snap` and `PERF_QDEPTH_CFG` (`diorite_top_geared.sv:844-846`) |
+| Command taps | `w_cmd_v && w_cmd_rdy`, `w_cmd_op`, `w_cmd_ap`; the row-lane taps `cmd2_act_i` and `cmd2_pre_i` are tied 0 because `mc_dfi_4p0_plane` has no row lane (`diorite_core.sv:1489-1493`; memory-controllers MC-066). `PERF_CMD_ACT` and `PERF_CMD_PRE` therefore count the main lane only, which is the only lane diorite has |
+| Row-outcome taps | `w_pick_evt` (declared `:480`, driven by the scheduler plane's `pick_evt_o`, `:1233`), `w_rd_head`, `w_rd_head2`, `w_rd_sch_row`, `w_rd_issue_v && w_rd_issue_rdy`, and `w_bank_row_active[0]` (`diorite_core.sv:1494-1500`) |
+| Event word | `w_age_evt` (`diorite_core.sv:482`, `:1529`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:755`) |
+| Store `HAS_AGE`, `HEAD2_EN`, `BANK_FIFO_DEPTH` | 1, 1 and 8 (`diorite_core.sv:122`, `:111`, `:110`) |
+| Shadows to the register block | `diorite_top_geared.sv:552-586` (`PERF_INFO.built` at `:552`) |
+| Register block | `PERF_*` at 0x300-0x384, the same offsets and fields as granite and gabbro (`diorite_csr.rdl:701-914`; generated map `regs/generated/docs/diorite_csr.md`) |
+| `heads0` range | 0 to 32 (2 x 16 banks), not 0 to 16: the diorite RDL still says "0 .. 16" (`diorite_csr.rdl:862`); the field is 8 bits (`:863`), so it holds the value |
+| What the command count precedes | The DFI 4.0 plane `mc_dfi_4p0_plane`, one command per DFI cycle (MC-066) |
+
+: Table PC.14: The performance counters in diorite
 
 The `gabbro_pkg.sv` and `granite_pkg.sv` cited above are
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv` and
@@ -573,7 +602,7 @@ granite rig files are under
 ### Registers
 
 The register names, offsets, field layouts and reset values are the same in
-both controllers. The field-by-field description is in the Registers chapter
+granite and gabbro, and in diorite (Table PC.14 names diorite's RDL lines). The field-by-field description is in the Registers chapter
 of this book.
 
 | Register | Offset (both) | Field, bits | Access and reset | `granite_csr.rdl` | `gabbro_csr.rdl` |
@@ -885,3 +914,5 @@ Open questions:
    (`common-ip/rtl/macro/mc_scheduler_plane.sv:778-780`, `:1645-1647`); the
    path inside the pick core to the stream's output was not. It matters only for reading `cmd_act` and `cmd_pre` over a window
    that includes initialization.
+
+(diorite) The range comment of `PERF_AGE_HEADS0_MAX` is "0 .. 16" (`diorite_csr.rdl:862`); with 16 banks the count of heads at age 0 can reach 32. The field holds it; the comment is stale for this controller.

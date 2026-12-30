@@ -1,0 +1,31 @@
+// common-ip/rtl/fub/mc_xddr4_refresh_ctrl.sv: counters and credit logic, no named states (counters -> Registered); wiring diorite_core.sv:906-950.
+digraph g_63_diorite_refresh_ctrl {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.8, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_refresh_ctrl as diorite wires it (aclk): elastic all-bank refresh with fine granularity, outside the scheduler</B>>, labelloc=t, labeljust=c, fontsize=12];
+    c [label="Refresh CSRs\ntREFI, refresh_burst, postpone / pull-in limits,\nelastic_en and streaks, tcr_en, derate,\nfgr_factor, tRFC 1x / 2x / 4x", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    dm [label="demand (w_demand)\nany store head record valid", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    en [label="enable = init_done\nrefi_reload (test pulse)", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    gr [label="Scheduler grant\nrefresh_grant", style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    { rank=same; c; dm; en; gr; }
+    c -> en -> dm -> gr [style=invis];
+    cnt [label="tREFI down-counter\nreload = tREFI >> FGR shift >> derate shift, minus 1", peripheries=2, fillcolor="#D6E4F0", group=C];
+    cred [label="Pending backlog and credit logic\npending 0..8, postpone limit <= 6, pull-in <= 8,\nidle confirmation (16 cycles, or pullin_idle_streak)", peripheries=2, fillcolor="#D6E4F0", group=D];
+    drn [label="Drain quota and request\nmin(refresh_burst, pending) REFs per drain,\nrefresh_req, drain_active, kind 0 (REFab)", peripheries=2, fillcolor="#D6E4F0", group=G];
+    trfc [label="tRFC select\n1x / 2x / 4x by the FGR factor", group=C];
+    { rank=same; cnt; cred; drn; trfc; }
+    cnt -> cred -> drn -> trfc [style=invis];
+    bar [label="To: u_sched_plane (refresh_req_i, drain, kind, bank; t_rfc_i = tRFC(fgr)) | REF_STATUS and REF_STATS_* registers (pending, refi_cnt, drain_remaining, pull-in credit, grants, postpone and pull-in events)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=15];
+    c -> cnt [xlabel="interval, FGR, derate  "];
+    dm -> cred [xlabel="demand  "];
+    en -> cnt [xlabel="enable, reload  "];
+    gr -> drn [xlabel="grant  "];
+    cnt -> cred [style=invis];
+    cred -> drn [constraint=false, style=invis];
+    drn -> bar [penwidth=1.8, xlabel="REF request  "];
+    cred -> bar [style=dashed, color="#777777", xlabel="telemetry  "];
+    trfc -> bar [xlabel="tRFC(fgr)  "];
+    cnt -> bar [style=dashed, color="#777777", xlabel="refi_cnt  "];
+}

@@ -1,0 +1,25 @@
+// mc_store_bank_fifo at diorite's parameters (diorite_core.sv:678-697). Internals: the shared store chapter.
+// Classes: slot tables, queues (gaxi_age_fifo_sync), write-data buffer -> Storage; head records are registered (shared chapter) -> Registered.
+digraph diorite_store_instance {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_store_bank_fifo at diorite's parameters (aclk): pool 16 per direction, 16 bank queues per direction 8 deep, head and head2 records out</B>>, labelloc=t, labeljust=c, fontsize=12];
+    wd [label="Write data bursts\nwd_* from u_axi_plane\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    rec [label="Write and read records\naw_rec, ar_rec from u_axi_plane\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    { rank=same; wd; rec; }
+    wbuf [label="Write-data buffer\nWR_DATA_BUF_WORDS 16,\none 256-bit word per burst", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    pool [label="Pool: slot tables\nNUM_ENTRIES 16 write + 16 read slots,\none slot per DRAM burst", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; wbuf; pool; }
+    qs [label="Bank queues, each entry with its age\n16 write + 16 read queues (NUM_QUEUES 0: one per bank),\nBANK_FIFO_DEPTH 8, HAS_AGE 1", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    hr [label="Head records\nhead and head2 per bank and direction\n(HEAD2_EN 1, HEAD_BYPASS 1)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    bar [label="To u_sched_plane: 16 x {wr_head, wr_head2, rd_head, rd_head2} (flopped). To u_dfi_plane: write data at commit (wr_cm_rd)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11];
+    wd -> wbuf [xlabel="WR data  "];
+    rec -> pool [penwidth=1.8, xlabel="WR / RD\nrecords  "];
+    pool -> qs [penwidth=1.8, xlabel="slot index\nper bank  "];
+    qs -> hr [penwidth=1.8, xlabel="front two\nentries  "];
+    hr -> bar [penwidth=1.8, xlabel="WR / RD\nhead records  "];
+    wbuf -> bar [xlabel="WR data\nat commit  "];
+}

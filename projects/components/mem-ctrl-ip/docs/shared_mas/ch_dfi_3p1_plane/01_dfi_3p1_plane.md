@@ -50,7 +50,7 @@ History, one paragraph: the plane was extracted from `scoria_dfi_plane` on 2026-
 
 ## Which controller sets what
 
-Both DDR3 cores build the plane as `u_dfi_plane` (`gabbro_core:1255`, `scoria_core:1441`). The values are the core defaults; a top level or board build may override them, which the controller books record.
+The DDR4 controllers, andesite and diorite, build `mc_dfi_4p0_plane` instead, which is not this module ([the DFI 4.0 plane chapter](../ch_dfi_4p0_plane/01_dfi_4p0_plane.md)). Both DDR3 cores build the plane as `u_dfi_plane` (`gabbro_core:1255`, `scoria_core:1441`). The values are the core defaults; a top level or board build may override them, which the controller books record.
 
 | Setting | gabbro | scoria |
 |---|---|---|

@@ -38,13 +38,13 @@ In this chapter "the storage-plane" is `mc_store_bank_fifo` and "the store" or "
 
 **Source:** [store_bank_fifo_pool_age.dot](../assets/graphviz/store_bank_fifo_pool_age.dot)
 
-The figure is the same for granite and gabbro. It reads in three columns. The left column is the write side and the right column is the read side; each is built once per bank, eight times. The middle column is built once per store and is shared by all sixteen queues: the retirement strobe register `r_age_dec`, the youngest register `r_young` and the pushed age. The two sides meet at the head-record registers at the bottom, which carry the write and read records to the scheduler; the table under them is the record type, field by field.
+The figure is the same for granite, gabbro and diorite. It reads in three columns. The left column is the write side and the right column is the read side; each is built once per bank, eight times. The middle column is built once per store and is shared by all sixteen queues: the retirement strobe register `r_age_dec`, the youngest register `r_young` and the pushed age. The two sides meet at the head-record registers at the bottom, which carry the write and read records to the scheduler; the table under them is the record type, field by field.
 
 Every register in the figure is on `aclk`. The registered boundaries are the bank FIFOs (an entry is visible at a FIFO's head the cycle after its push), the retirement strobe `r_age_dec` (a commit or issue of cycle N steps the ages in cycle N + 1), the aged-head counters, and the head-record registers, which are the only thing the scheduler sees. The pick fire that pops a queue arrives combinationally from the scheduler.
 
 The figure shows the queue entries, the pool age and the head records. The other parts have their own figures: the record expanders in front of the core (Figure SB.2), one bank queue inside (Figure SB.3), the write path from admission to the write-data stream and the B release (Figure SB.4), and the read path from admission to the issue (Figure SB.5). The fields of the figure are walked through in the section "The pool age", with the slot fields in Table SB.4 and the queue entry in Table SB.5.
 
-**This chapter is shared.** granite and gabbro build the same module, `mc_store_bank_fifo`, with the same parameter values; only the widths that follow the DRAM device and the build differ (section "Per controller"). The Micro Architect ruled on 2026-12-27 that a plane built the same way by several controllers has one set of Markdown files and one set of figures, so this file and its figures are included by both the granite book and the gabbro book. The mechanism is described once, controller-neutral. Everything that belongs to one controller (instance path, line citations into its core, alternative backends, measurements) is in the section "Per controller" and the two "Measured on" sections, each labelled with the controller it belongs to. No measurement of one controller is used for the other.
+**This chapter is shared.** granite, gabbro and diorite build the same module, `mc_store_bank_fifo`; only the widths that follow the DRAM device and the build differ (section "Per controller"). The Micro Architect ruled on 2026-12-27 that a plane built the same way by several controllers has one set of Markdown files and one set of figures, so this file and its figures are included by both the granite book and the gabbro book. The mechanism is described once, controller-neutral. Everything that belongs to one controller (instance path, line citations into its core, alternative backends, measurements) is in the section "Per controller" and the two "Measured on" sections, each labelled with the controller it belongs to. No measurement of one controller is used for the other.
 
 Citations are `file:line`, read in the working tree of 2026-12-27 (commit `ae51a748f` plus the single axi4-plane change of that day). Paths are relative to `projects/components/mem-ctrl-ip/` unless they start with `rtl/` or `projects/`, in which case they are relative to the repository root. In this chapter a bare `:N` is a line of the core, `common-ip/rtl/fub/mc_bank_fifo_store.sv`; lines of the storage-plane are written out as `mc_store_bank_fifo.sv:N` (`common-ip/rtl/macro/mc_store_bank_fifo.sv`). `granite_core.sv` is `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv` and `gabbro_core.sv` is `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv`. Other chapters of the book are named by title, because their numbers differ between the two books.
 
@@ -58,7 +58,7 @@ The head-record type `mc_head_rec_t` is described field by field in the family p
 
 **Source:** [store_rec_expanders.dot](../assets/graphviz/store_rec_expanders.dot)
 
-The figure is the same for granite and gabbro. The top row is the record interface to the axi4-plane; the bar at the bottom is the edge to the scheduler plane, the DFI plane and the return ring. A write record enters the write record expander and a read record the read record expander. Each expander is a set of registers that holds one record and offers its DRAM bursts to the core one at a time. The W beats and the B do not pass through an expander: the beats go straight into the core and the B comes straight out of it (green). On the right, the read record expander asks the return ring in the axi4-plane for one ticket per burst; the ring's ready and ticket go to the core, which keeps the ticket in the burst's read slot.
+The figure is the same for granite, gabbro and diorite. The top row is the record interface to the axi4-plane; the bar at the bottom is the edge to the scheduler plane, the DFI plane and the return ring. A write record enters the write record expander and a read record the read record expander. Each expander is a set of registers that holds one record and offers its DRAM bursts to the core one at a time. The W beats and the B do not pass through an expander: the beats go straight into the core and the B comes straight out of it (green). On the right, the read record expander asks the return ring in the axi4-plane for one ticket per burst; the ring's ready and ticket go to the core, which keeps the ticket in the burst's read slot.
 
 The registered boundaries in the figure are the expanders' registers (`r_w_*`, `r_r_*`) and, inside the core, everything Figures SB.1 and SB.3 to SB.5 show. The record interface itself is combinational out of the axi4-plane, so a record is registered once here before any of it reaches the core.
 
@@ -186,22 +186,22 @@ Every parameter but `COL_STRIDE` is passed to the core under the same name (`mc_
 
 The scheduler contract, the write-data stream and `age_evt_o` are the core's ports wired straight through (`mc_store_bank_fifo.sv:310-342`). The storage-plane has no `rd_alloc_mlast` port; both cores tie the axi4-plane's `rd_alloc_mlast_i` to 0 and leave its `ar_rec_mlast_o` open (`granite_core.sv:575`, `:582`; `gabbro_core.sv:669`, `:676`).
 
-## Parameters as both controllers set them
+## Parameters as the three controllers set them
 
-Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in both (`gabbro_core.sv:710-730`; `granite_core.sv:618-638`). The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in both controllers except `NUM_ENTRIES` and `BANK_FIFO_DEPTH`, for which the table gives both; the per-controller sources are in Table SB.13.
+granite, gabbro and, since 2026-12-29, diorite build this storage-plane. All three cores instantiate it as `g_fifo_store.u_fifo_store` and pass its parameters by name: the same nineteen in each (`gabbro_core.sv:710-730`; `granite_core.sv:618-638`; `diorite_core.sv:678-698`). diorite's values are gabbro's except the bank count: 16 banks, the flat DDR4 index {BG, BA}, so 16 write queues and 16 read queues where granite and gabbro have 8 and 8. diorite has been simulated only: no synthesis, no timing and no board result exists for it, and every measurement in this chapter is granite's or gabbro's. The storage-plane passes each one on to the core `u_store` except `COL_STRIDE`, which only the expanders read (`mc_store_bank_fifo.sv:244-264`). The values in Table SB.1 are the same in the three controllers except `NUM_ENTRIES`, `BANK_FIFO_DEPTH` and `NUM_BANKS`, for which the table gives each; the per-controller sources are in Table SB.13 (granite, gabbro) and Table SB.36 (diorite).
 
-| Parameter | Value (both) | Meaning |
+| Parameter | Value (all three unless named) | Meaning |
 |---|---|---|
-| `NUM_QUEUES` | 0 | One queue per bank per direction (section "Queue count: `NUM_QUEUES`"). Both cores pass their `STORE_QUEUES`, default 0 |
-| `NUM_ENTRIES` | granite 8, gabbro 16 | Burst slots per direction (the pool); also the write-data buffer in bursts. Both were 16 until 2026-12-29 (memory-controllers MC-065, section "Pool size and queue depth (MC-065, 2026-12-29)") |
-| `BANK_FIFO_DEPTH` | granite 0, so each queue is `NUM_ENTRIES` = 8 deep; gabbro 8, so each queue is 8 deep under a pool of 16 | Per (direction, bank) queue depth; 0 = pool-only admission (`:503-504`) |
+| `NUM_QUEUES` | 0 | One queue per bank per direction (section "Queue count: `NUM_QUEUES`"). Each core passes its `STORE_QUEUES`, default 0 |
+| `NUM_ENTRIES` | granite 8, gabbro 16, diorite 16 | Burst slots per direction (the pool); also the write-data buffer in bursts. Both were 16 until 2026-12-29 (memory-controllers MC-065, section "Pool size and queue depth (MC-065, 2026-12-29)") |
+| `BANK_FIFO_DEPTH` | granite 0, so each queue is `NUM_ENTRIES` = 8 deep; gabbro and diorite 8, so each queue is 8 deep under a pool of 16 | Per (direction, bank) queue depth; 0 = pool-only admission (`:503-504`) |
 | `HEAD2_EN` | 1 | Second record per bank is built |
 | `BANK_CAP_MIXED` | 6 | Per-bank cap while the other direction holds entries |
-| `HAS_AGE` | 1 | Pool age: oldest first across the 16 bank queues, read by the pick as its tie-break (memory-controllers MC-058; the Micro Architect, 2026-12-25 for granite, ported to gabbro 2026-12-26) |
+| `HAS_AGE` | 1 | Pool age: oldest first across the bank queues of both directions (16 on granite and gabbro, 32 on diorite), read by the pick as its tie-break (memory-controllers MC-058; the Micro Architect, 2026-12-25 for granite, ported to gabbro 2026-12-26) |
 | `MERGE_EN` (core only) | 0 | Not a parameter of the storage-plane: it ties the core's `MERGE_EN` to 0 (`mc_store_bank_fifo.sv:250`). Combining and snarf are tied off by the storage-plane |
 | `COL_STRIDE` | `REC_COL_STRIDE` | Column step from one DRAM burst of a record to the next; read by the expanders only (Table SB.13) |
 | `AXI_ID_WIDTH` | `IW` = 8 | ID width |
-| `NUM_RANKS` / `NUM_BANKS` | 1 / 8 | Rank and bank count; 8 write queues and 8 read queues |
+| `NUM_RANKS` / `NUM_BANKS` | 1 / 8 on granite and gabbro; 1 / 16 on diorite | Rank and bank count; one write queue and one read queue per bank: 8 and 8, or 16 and 16 on diorite |
 | `COL_WIDTH` | 10 | Column field width |
 | `WR_DATA_BUF_WORDS` | 16 | Port compatibility only; unused (`:163`) |
 | `HEAD_BYPASS` | 1 | A read entering an empty bank queue is the head record a cycle sooner |
@@ -210,13 +210,13 @@ Both cores instantiate the storage-plane as `g_fifo_store.u_fifo_store` and pass
 | `CAM_LOOKUP` | `'0` (default, not passed) | Must be 0 (`g_bad_cam_lookup`, `:497-499`) |
 | `ROW_WIDTH`, `AXI_DATA_WIDTH`, `AXI_BEATS_PER_BURST`, `RD_RET_DEPTH` | follow the device and the build | Table SB.13 |
 
-: Table SB.1: `u_fifo_store` parameters as the two cores pass them; one value where granite and gabbro agree, both where they differ
+: Table SB.1: `u_fifo_store` parameters as the three cores pass them; one value where granite, gabbro and diorite agree, each where they differ
 
-The four parameters in the last row set widths and the size of the write-beat RAM. They do not change which blocks exist or how they connect, with one exception stated here so it is not missed: at `AXI_BEATS_PER_BURST` = 1 (gabbro, and granite's board build) a write slot holds one beat and the slot's last beat is its only beat; at 4 (granite_core's own default) a slot holds four.
+The four parameters in the last row set widths and the size of the write-beat RAM. They do not change which blocks exist or how they connect, with one exception stated here so it is not missed: at `AXI_BEATS_PER_BURST` = 1 (gabbro, diorite, and granite's board build) a write slot holds one beat and the slot's last beat is its only beat; at 4 (granite_core's own default) a slot holds four.
 
 The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 
-| Localparam | Expression | Follows | granite (pool 8, depth 0) | gabbro (pool 16, depth 8) |
+| Localparam | Expression | Follows | granite (pool 8, depth 0) | gabbro and diorite (pool 16, depth 8) |
 |---|---|---|---|---|
 | `PTRW` | `$clog2(NUM_ENTRIES)` (`:201`) | pool | 3 | 4 |
 | `RTW` | `$clog2(RD_RET_DEPTH)` | ring | 5 at `RD_RET_DEPTH` 32, 6 at 64 (Table SB.13) | 5 |
@@ -231,7 +231,7 @@ The core's localparams that follow (`:197-202`, `:501-521`, `:602-604`):
 | `QDF` | physical queue depth: `QD`, plus 1 at `POP_REG` 1 (`:520-521`) | queue depth | 8 | 8 |
 | `BQ_DEPTH` | `4 * NUM_ENTRIES` (`:602`) | pool | 32 | 64 |
 
-: Table SB.2: Derived sizes of the core `u_store`, per controller. "Follows" says which of the two sizing parameters moves the value: the pool (`NUM_ENTRIES`) or the queue depth (`BANK_FIFO_DEPTH`)
+: Table SB.2: Derived sizes of the core `u_store`, per controller. "Follows" says which of the two sizing parameters moves the value: the pool (`NUM_ENTRIES`) or the queue depth (`BANK_FIFO_DEPTH`). None of them follows the bank count, so diorite's 16 banks change the number of queues and not their size
 
 The age width and the queue entry width follow the pool, not the queue depth: an age ranks an entry among the live entries of both directions' pools, and the entry names a slot of the pool. So gabbro's 8-deep queues carry the same 5-bit entry and 5-bit age as a 16-deep queue would.
 
@@ -284,7 +284,7 @@ Everything the store reads leaves through the read muxes at the bottom, and none
 
 **Source:** [store_wr_data_path.dot](../assets/graphviz/store_wr_data_path.dot)
 
-The figure is the same for granite and gabbro and covers the next four sections. The figure starts at the core's push ports, below the write record expander of Figure SB.2. The burst descriptor comes down the middle: into the one-entry AW hold, and from there, at admission, into a write slot, the fill-order FIFO, the bank write queue of its bank (Figure SB.1) and, for the last DRAM burst of an AW, the B release queue. The write beats come down the left: the fill-order FIFO names the slot each beat belongs to and the beat is written into the write-beat RAM.
+The figure is the same for granite, gabbro and diorite and covers the next four sections. The figure starts at the core's push ports, below the write record expander of Figure SB.2. The burst descriptor comes down the middle: into the one-entry AW hold, and from there, at admission, into a write slot, the fill-order FIFO, the bank write queue of its bank (Figure SB.1) and, for the last DRAM burst of an AW, the B release queue. The write beats come down the left: the fill-order FIFO names the slot each beat belongs to and the beat is written into the write-beat RAM.
 
 The scheduler's commit enters top right and puts the committed slot into the drain queue. The drain fetch reads that slot's beats from the RAM one beat ahead and hands them to the 2-deep skid, which is the write-data stream to the DFI plane at the bottom bar. The green edge is the return: when the AW's last beat leaves the skid its B release entry is marked done, and Bs leave from the head of that queue to the axi4-plane.
 
@@ -321,7 +321,7 @@ Every AW owes one B and takes one entry in the release queue (`BQ_DEPTH` entries
 
 **Source:** [store_rd_path.dot](../assets/graphviz/store_rd_path.dot)
 
-The figure is the same for granite and gabbro and starts at the core's push ports, below the read record expander of Figure SB.2. The burst descriptor, with the return-ring ticket the axi4-plane allocates in the same handshake, comes down the middle into the placement logic. With `AR_DIRECT` = 1 a burst that can be placed goes into its read slot and its bank read queue in the push cycle; only a burst that cannot be placed is parked in the one-entry AR hold on the left and placed from there. The scheduler's issue comes down the right: it names a slot, the slot's ticket is looked up and sent to the read return ring at the bottom bar, and the slot is freed. The only registers on the path are the AR hold and the slot table; the issue is combinational from the scheduler to the ring. The bank read queue's entries and their ages are in Figure SB.1.
+The figure is the same for granite, gabbro and diorite and starts at the core's push ports, below the read record expander of Figure SB.2. The burst descriptor, with the return-ring ticket the axi4-plane allocates in the same handshake, comes down the middle into the placement logic. With `AR_DIRECT` = 1 a burst that can be placed goes into its read slot and its bank read queue in the push cycle; only a burst that cannot be placed is parked in the one-entry AR hold on the left and placed from there. The scheduler's issue comes down the right: it names a slot, the slot's ticket is looked up and sent to the read return ring at the bottom bar, and the slot is freed. The only registers on the path are the AR hold and the slot table; the issue is combinational from the scheduler to the ring. The bank read queue's entries and their ages are in Figure SB.1.
 
 A read is placed in the lowest free read slot, with its ring ticket (`:1104-1114`, `:1222-1233`). An issue pops the bank queue whose live head is the issued slot, frees the slot, and forwards the slot's ticket to the ring: `rd_iss_valid_o = rd_issue_valid_i && rd_iss_ready_i`, `rd_iss_ticket_o = r_rd_ticket[rd_issue_slot_i]` (`:1186-1189`, `:1211-1219`, `:1248`). `rd_issue_ready_o` is the ring's issue-queue room, passed straight through (`:1187`).
 
@@ -474,10 +474,10 @@ What each controller builds since the two rulings:
 
 | | granite | gabbro | diorite |
 |---|---|---|---|
-| Pool, `NUM_ENTRIES` = `CFG_NUM_ENTRIES` | 8 (`granite_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`diorite_sched_cfg.svh:17`); a starting value taken from gabbro, not measured |
-| `BANK_FIFO_DEPTH` | 0: the queue follows the pool, 8 deep (`granite_core.sv:77`, `granite_top_geared.sv:81`) | 8: each queue is 8 deep (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) | no core yet; gabbro's 8 is intended; the store's own default is 0 (`:128`) |
-| Package constant (no core or top reads it; the build uses `CFG_NUM_ENTRIES`) | `GRANITE_SEAM_N` 8 (`granite_pkg.sv:37`) | `GABBRO_SEAM_N` 16 (`gabbro_pkg.sv:61`) | none |
-| Before 2026-12-29 | pool 16, depth 0 | pool 16, depth 0 | pool 16 |
+| Pool, `NUM_ENTRIES` = `CFG_NUM_ENTRIES` | 8 (`granite_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`gabbro_sched_cfg.svh:16`) | 16, with a `DRIFT` comment against granite's 8 (`diorite_sched_cfg.svh:18`); a starting value taken from gabbro, not measured |
+| `BANK_FIFO_DEPTH` | 0: the queue follows the pool, 8 deep (`granite_core.sv:77`, `granite_top_geared.sv:81`) | 8: each queue is 8 deep (`gabbro_core.sv:97`, `gabbro_top_geared.sv:74`) | 8, as gabbro: each queue is 8 deep (`diorite_core.sv:110`, `diorite_top_geared.sv:75`); not measured on diorite |
+| Package constant (no core or top reads it; the build uses `CFG_NUM_ENTRIES`) | `GRANITE_SEAM_N` 8 (`granite_pkg.sv:37`) | `GABBRO_SEAM_N` 16 (`gabbro_pkg.sv:61`) | `DIORITE_SEAM_N` 16 (`diorite_pkg.sv:67`) |
+| Before 2026-12-29 | pool 16, depth 0 | pool 16, depth 0 | a settings file only (pool 16, then 8 for a few hours); the core was written on 2026-12-29 |
 
 : Table SB.28: Pool size and queue depth per controller since 2026-12-29 (MC-065)
 
@@ -793,7 +793,7 @@ Not measured: area, timing and bandwidth with N above 0. Simulated only by the s
 
 ### Which store each core builds
 
-Each core selects the store with `STORE_BACKEND` in one generate block. Backend 1, this chapter's store, is the default and the product build of both controllers.
+Each core selects the store with `STORE_BACKEND` in one generate block. Backend 1, this chapter's store, is the default and the product build of granite and gabbro, and the only build of diorite: `diorite_core` has the same `STORE_BACKEND` parameter (default 1, `diorite_core.sv:104`), builds `g_fifo_store` for any non-zero value with the same BANK_PICK check (`:673-676`), and stops elaboration at 0 (`:775`); `diorite_top_geared` passes it through with default 1 (`diorite_top_geared.sv:74`, `:687`). Table SB.12 gives granite and gabbro.
 
 | `STORE_BACKEND` | Generate branch | Module | granite | gabbro |
 |---|---|---|---|---|
@@ -840,7 +840,33 @@ Each core selects the store with `STORE_BACKEND` in one generate block. Backend 
 
 : Table SB.13: The store instance, per controller
 
-### Archived: `STORE_BACKEND = 0` (both cores)
+diorite's instance, added on 2026-12-29 (memory-controllers MC-066), follows gabbro's line for line; Table SB.36 gives its sources and the two things that differ from gabbro.
+
+| Item | diorite |
+|---|---|
+| Instance of `mc_store_bank_fifo` | `diorite_core.g_fifo_store.u_fifo_store`, `diorite_core.sv:678-756`; the core is `...u_fifo_store.u_store` |
+| `NUM_QUEUES` = 0 | `STORE_QUEUES` (`diorite_core.sv:681`, `:107`) |
+| `NUM_ENTRIES` = 16 | `CFG_NUM_ENTRIES`, with a `DRIFT` comment against granite's 8, equal to `DIORITE_SEAM_N` (`diorite_core.sv:679`, `:96`; `diorite_sched_cfg.svh:18`; `diorite_pkg.sv:67`) |
+| `BANK_FIFO_DEPTH` = 8 | `diorite_core.sv:680`, `:110` |
+| `HEAD2_EN` = 1, `BANK_CAP_MIXED` = 6, `HAS_AGE` = 1 | `diorite_core.sv:682-684`, `:111`, `:119`, `:122` |
+| `COL_STRIDE` = `REC_COL_STRIDE` | `diorite_core.sv:685`, `:536` |
+| **Differs from gabbro:** `NUM_BANKS` = 16 | The flat bank index {BG, BA}, 4 bank groups of 4 banks (`diorite_core.sv:689`, `:87`; `diorite_pkg.sv:40`). 16 write queues and 16 read queues, 32 `gaxi_age_fifo_sync` instances where gabbro has 16; the pool age is the oldest across 32 queue heads. The core stops elaboration on any other DDR4 geometry (`g_bad_geo`, `diorite_core.sv:400-402`) |
+| `NUM_RANKS` / `COL_WIDTH` / `ROW_WIDTH` = 1 / 10 / 15 | `diorite_core.sv:688`, `:690-691`; `diorite_pkg.sv:39`, `:42-43` |
+| `AXI_DATA_WIDTH` (`DW`) = 256, `AXI_BEATS_PER_BURST` (`BURST_WORDS`) = 1 | 64-bit beat, DFI 1:4, 32-bit device, BL8 (`diorite_core.sv:687`, `:692`, `:166`; `diorite_pkg.sv:45-50`) |
+| `RD_RET_DEPTH` = 32 | `diorite_core.sv:693`, `:97`: a 5-bit ticket of the axi4-plane's read return ring (`RD_RETURN_RING` 1, `diorite_core.sv:567`) |
+| `WR_DATA_BUF_WORDS` = 16, `HEAD_BYPASS` = 1, `AR_DIRECT` = 1, `POP_REG` = 0 | `diorite_core.sv:694-697`; `diorite_pkg.sv:71`, `:82-84` |
+| Pass-through at the top | `diorite_top_geared` carries `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `BANK_CAP_MIXED`, `HAS_AGE` with the same defaults (`diorite_top_geared.sv:74-76`, `:81`, `:84`, `:687-689`, `:693-694`) |
+| Age threshold input | `diorite_core.sv:727`; `diorite_top_geared.sv:737` (`SCHED_POLICY.age_thresh`, reset 4) |
+| Write-data stream to the DFI 4.0 plane; `busy_o` open; `age_evt_o` | `diorite_core.sv:749-755` |
+| Event registers kept when | `DIORITE_PERF_CNT` = 1 (default 0, `diorite_core.sv:129`, `:1477`) |
+| Other readers of the head records | The DDR4 refresh controller's and the ZQ controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`diorite_core.sv:900-902`, `:919`, `:958`). **Differs from gabbro:** no restart quiesce counters (`CFG_RESTART_QUIESCE` 0; the DDR4 init sequencer has no restart quiesce, MC-066) |
+| Where the settings come from | Carried from gabbro and not measured: diorite has no model run, no synthesis, no timing and no board (`diorite_pkg.sv:63-67`). A 16-bank device may need a pool of 32 (the `DRIFT` comment, `diorite_sched_cfg.svh:18`) |
+
+: Table SB.36: The store instance in diorite
+
+The shared figures of this chapter are drawn at granite's and gabbro's 8 banks (16 queues). On diorite read every "8 banks" as 16 and every "16 queues" as 32; nothing else in the figures changes.
+
+### Archived: `STORE_BACKEND = 0` (granite and gabbro; diorite never built it)
 
 Backend 0 was the flat pool: `mc_xddr2_entry_store` with two `mc_bank_head_records`. The Micro Architect ruled on 2026-12-27 that it is not an approved storage plane, and it was archived the same day. The module is in `common-ip/rtl/fub/archive/mc_xddr2_entry_store.sv` and its filelist in `common-ip/rtl/filelists/archive/`. Both cores now stop elaboration with a `$error` when `STORE_BACKEND` is 0 (`granite_core.sv:714-719`; `gabbro_core.sv:806-811`), and neither core's filelist compiles the module. The only remaining user is the store and arbiter contract bench (`common-ip/dv/filelists/mc_store_arbiter_macro.f`), which compiles the archived file for its entry-store and FR-FCFS cells.
 

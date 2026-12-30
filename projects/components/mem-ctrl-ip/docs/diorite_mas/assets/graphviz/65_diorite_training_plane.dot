@@ -1,0 +1,32 @@
+// common-ip/rtl/macro/mc_xddr4_training_plane.sv: ST_IDLE/WRLVL/RDLVL/CA :127-132 -> FSM; sync chains :405-466, strobe sync_pulse -> Registered; wiring diorite_core.sv:1255-1330.
+digraph g_65_diorite_training_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_training_plane as diorite wires it: write leveling live, read leveling and CA training built and held off</B>>, labelloc=t, labeljust=c, fontsize=12];
+    c [label="Write-leveling CSRs\nwrlvl_strobe, cs_sel, t_wldqsen, t_wlmrd,\nt_wlmrd_max, t_wlo, t_wloe", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    m [label="wrlvl_en = MR1[7]\nfrom u_mode_reg", style="rounded,filled", fillcolor="#E2EFDA", group=M];
+    h [label="Held off (tied 0 in diorite_core)\nrdlvl_en, ca_train_en, wdq_cal_en,\nMPR and CA timings, samples", style="rounded,filled,dashed", fillcolor="#E2EFDA", group=H];
+    { rank=same; c; m; h; }
+    c -> m -> h [style=invis];
+    arb [label="One-active arbiter\nST_IDLE, ST_WRLVL, ST_RDLVL, ST_CA\npriority write leveling > read leveling > CA", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    wl [label="Write-leveling interface, u_wrlvl\nmc_xddr4_wrlvl_ifc", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    rl [label="Read leveling and CA / WDQ training\nu_rdlvl, u_ca_train: built, never started", style="filled,dashed,diagonals", peripheries=2, fillcolor="#FCE4D6", group=H];
+    { rank=same; wl; rl; }
+    wl -> rl [style=invis];
+    sh [label="Maintenance command shell, u_shell\nmc_training_shell, 2 slots: read leveling, CA / WDQ\nidle in diorite (no slot requests)", group=H];
+    cdc [label="aclk to dfi_clk crossing\n3-flop synchronizers (request, mode, ack, DQ),\nsync_pulse for the strobe", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; cdc; sh; }
+    cdc -> sh [style=invis];
+    bar [label="To: dfi_phylvl_req_cs_n_o, dfi_phy_wrlvl_cs_n_o, dfi_wrlvl_strobe_o (dfi_clk); from the PHY: dfi_phylvl_ack_cs_n_i, dfi_prime_dq_i | maintenance port of u_sched_plane (trn_cmd_*) | WRLVL_STATUS0/1", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=15];
+    c -> wl [xlabel="timings, strobe  "];
+    m -> arb [xlabel="mode  "];
+    arb -> wl [xlabel="owns the pins  "];
+    h -> rl [style=dashed, color="#777777", xlabel="held off  "];
+    wl -> cdc [xlabel="handshake pins  "];
+    rl -> sh [style=dashed, color="#777777", xlabel="maintenance request  "];
+    cdc -> bar [penwidth=1.8, xlabel="DFI leveling  "];
+    sh -> bar [style=dashed, color="#777777", xlabel="trn_cmd_*  "];
+    wl -> bar [style=dashed, color="#777777", constraint=false, xlabel="telemetry  "];
+}

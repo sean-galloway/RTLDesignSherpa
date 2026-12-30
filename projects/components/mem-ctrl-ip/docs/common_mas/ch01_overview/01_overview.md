@@ -63,9 +63,9 @@ two forms that follow the kind of storage-plane.
 common-ip is the directory `projects/components/mem-ctrl-ip/common-ip/`. Its
 RTL is in three places:
 
-- `common-ip/rtl/macro/`: 13 modules, the planes. A plane is one stage of a
+- `common-ip/rtl/macro/`: 14 modules, the planes. A plane is one stage of a
   controller and is what a controller core instantiates.
-- `common-ip/rtl/fub/`: 49 modules, the blocks the planes are built from.
+- `common-ip/rtl/fub/`: 58 modules, the blocks the planes are built from.
   Five of them are instantiated by a core directly and not through a plane
   (Table 3.6 says which).
 - `common-ip/rtl/includes/`: two packages, `mc_common_pkg` and `mc_rec_pkg`
@@ -74,11 +74,11 @@ RTL is in three places:
 A controller is a core module that wires the planes together and passes its
 configuration to them on ports. The CSR block, the top-level wrappers, the
 width converters and the board logic are the controller's own RTL and are
-not part of common-ip. Five controllers have RTL: granite and gabbro in
+not part of common-ip. Six controllers have RTL: granite, gabbro and diorite in
 `perf-efficient-ip/`, and pumice, scoria and andesite in `research-ip/`.
-diorite, the perf-efficient DDR4 controller, has a configuration note
-(`perf-efficient-ip/diorite-ddr4-lpddr4/config/product_config.md`) and no
-RTL, so it builds nothing from common-ip today.
+andesite and diorite are simulation only (2026-12-29).
+diorite and andesite build the DDR4 technology blocks from common-ip
+(`mc_xddr4_*`, since 2026-12-29).
 
 Every core builds the same request path:
 
@@ -122,28 +122,28 @@ the aggregation CAM needs the FIFO; the plane stops at elaboration otherwise
 
 ## Which controller builds which plane
 
-Table 3.1 is read from the five core modules. A line range is the instance
+Table 3.1 is read from the six core modules (diorite's from the working tree of 2026-12-29, not committed). A line range is the instance
 in that controller's core. "Not built" means the core has no such instance.
 
-| Plane or block | granite (DDR2) | gabbro (DDR3) | pumice (DDR2) | scoria (DDR3) | andesite (DDR4) |
-|---|---|---|---|---|---|
-| axi4-plane | `mc_axi4_plane`, `granite_core.sv:491-605` | `mc_axi4_plane`, `gabbro_core.sv:585-699` | `mc_axi4_plane`, `pumice_core.sv:773-858` | `mc_axi4_plane`, `scoria_core.sv:712-797` | `mc_axi4_plane`, `andesite_core.sv:468-586` |
-| Read return, `RD_RETURN_RING` | 1, ring (`:504`) | 1, ring (`:598`) | 0, FIFO (`:787`) | 0, FIFO (`:726`) | 0, FIFO (`:485`) |
-| Aggregation CAM, `AGG_DEPTH` | 0 (`:507`) | 0 (`:601`) | the core parameter `AGG_DEPTH`, default 0 (`:788`, `:76`) | not passed: the plane default 0 (`mc_axi4_plane.sv:79`) | 0 (`:486`) |
-| Narrow pack, `NARROW_EN` | the core parameter, default 0 (`:508`, `:107`) | the core parameter, default 0 (`:602`, `:124`) | 0 (`:789`) | 0 (`:727`) | 0 (`:487`) |
-| Storage-plane | `mc_store_bank_fifo`, `:618-696` | `mc_store_bank_fifo`, `:710-788` | `mc_store_cam`, `:860-964` | `mc_store_cam`, `:799-901` | `mc_store_cam`, `:594-698` |
-| Storage-plane variant | `NUM_QUEUES` = `STORE_QUEUES`, default 0: one queue per bank and direction (`:619`, `:69`) | `NUM_QUEUES` = `STORE_QUEUES`, default 0 (`:713`, `:95`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:876`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:815`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:607`) |
-| Entries per direction, core default | 8 (`:43`, `CFG_NUM_ENTRIES`; the package's `GRANITE_SEAM_N`, `granite_pkg.sv:37`, is also 8); 16 until 2026-12-29 (memory-controllers MC-065) | 16 (`:74`, `CFG_NUM_ENTRIES`; `GABBRO_SEAM_N`, `gabbro_pkg.sv:61`, is also 16), with bank queues 8 deep (`BANK_FIFO_DEPTH` 8, `:97`) since the second ruling of 2026-12-29 (memory-controllers MC-065) | 16 (`:62`) | 16 (`:123`; 8 until 2026-12-28) | 16 (`:64`; 8 until 2026-12-28) |
-| Scheduler plane | `mc_scheduler_plane`, `:762-1023` | `mc_scheduler_plane`, `:978-1239` | `mc_scheduler_plane`, `:1077-1355` | `mc_scheduler_plane`, `:1113-1399` | `mc_scheduler_plane` inside the wrapper `andesite_scheduler_plane` (`andesite_core.sv:710-902`; `andesite_scheduler_plane.sv:554-857`) |
-| Record lock, `REC_LOCK` | `CFG_REC_LOCK`, 0 (`:789`; `granite_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 0 (`:1000`; `gabbro_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1097`; `pumice_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1135`; `scoria_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`andesite_scheduler_plane.sv:602`; `andesite_sched_cfg.svh:20`) |
-| Scheduler settings | `granite_sched_cfg.svh` | `gabbro_sched_cfg.svh` | `pumice_sched_cfg.svh` | `scoria_sched_cfg.svh` | `andesite_sched_cfg.svh` |
-| Init | `mc_init_plane`, `:724-757` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:857-918` | `mc_init_plane`, `:1006-1042` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:991-1053` | andesite's own blocks in its wrapper (`andesite_scheduler_plane.sv:378-457`); nothing from common-ip |
-| Refresh request | `mc_xddr2_refresh_ctrl` inside the scheduler plane (`HAS_REFRESH_CTRL` not passed: 1, `mc_scheduler_plane.sv:128`, `:824-825`) | `mc_xddr3_refresh_ctrl` in the core, `:936-973`; `HAS_REFRESH_CTRL` 0 (`:990`) | as granite | `mc_xddr3_refresh_ctrl` in the core, `:1069-1102`; `HAS_REFRESH_CTRL` 0 (`:1127`) | andesite's own block (`andesite_scheduler_plane.sv:459-497`); `HAS_REFRESH_CTRL` 0 (`:585`) |
-| Training | `mc_training_plane`, `:1028-1072` | `mc_xddr3_training_plane`, `:1244-1283` | `mc_training_plane`, `:1360-1404` | `mc_xddr3_training_plane`, `:1404-1443` | `mc_training_shell` inside andesite's own `andesite_training_plane` (`andesite_core.sv:907-979`; `andesite_training_plane.sv:329-358`) |
-| DFI plane | `mc_dfi_2p1_plane`, `:1106-1177` | `mc_dfi_3p1_plane`, `:1308-1387` | `mc_dfi_2p1_plane`, `:1409-1486` | `mc_dfi_3p1_plane`, `:1472-1550` | `mc_dfi_4p0_plane`, `:992-1060` |
-| RAS plane | not built | not built | not built | not built | not built |
-| Performance counters | `mc_perf_counters` and `mc_age_perf_counters` when `GRANITE_PERF_CNT` is 1, default 0 (`:1194-1250`, `:111`) | both, when `GABBRO_PERF_CNT` is 1, default 0 (`:1466-1522`, `:128`) | `mc_perf_counters` when `PUMICE_PERF_CNT` is 1, default 0 (`:1505-1551`, `:170`) | not built | not built |
-| Ocelus plane | `mc_ocelus_plane`, `:1262-1354`; contents behind `HAS_MON`, default 0 (`:115`) | `mc_ocelus_plane`, `:1534-1626`; `HAS_MON` default 0 (`:130`) | `mc_ocelus_plane`, `:1561-1653`; `HAS_MON` default 0 (`:43`) | `mc_ocelus_plane`, `:1608-1700`; `HAS_MON` default 0 (`:172`) | not built |
+| Plane or block | granite (DDR2) | gabbro (DDR3) | pumice (DDR2) | scoria (DDR3) | andesite (DDR4) | diorite (DDR4) |
+|---|---|---|---|---|---| --- |
+| axi4-plane | `mc_axi4_plane`, `granite_core.sv:491-605` | `mc_axi4_plane`, `gabbro_core.sv:585-699` | `mc_axi4_plane`, `pumice_core.sv:773-858` | `mc_axi4_plane`, `scoria_core.sv:712-797` | `mc_axi4_plane`, `andesite_core.sv:565-682` | `mc_axi4_plane`, `diorite_core.sv:553-574` (`HAS_BG` 0) |
+| Read return, `RD_RETURN_RING` | 1, ring (`:504`) | 1, ring (`:598`) | 0, FIFO (`:787`) | 0, FIFO (`:726`) | 0, FIFO (`:580`) | 1, ring (`:567`) |
+| Aggregation CAM, `AGG_DEPTH` | 0 (`:507`) | 0 (`:601`) | the core parameter `AGG_DEPTH`, default 0 (`:788`, `:76`) | not passed: the plane default 0 (`mc_axi4_plane.sv:79`) | 0 (`:581`) | 0 (`:570`) |
+| Narrow pack, `NARROW_EN` | the core parameter, default 0 (`:508`, `:107`) | the core parameter, default 0 (`:602`, `:124`) | 0 (`:789`) | 0 (`:727`) | 0 (`:582`) | the core parameter, default 0 (`:571`, `:116`) |
+| Storage-plane | `mc_store_bank_fifo`, `:618-696` | `mc_store_bank_fifo`, `:710-788` | `mc_store_cam`, `:860-964` | `mc_store_cam`, `:799-901` | `mc_store_cam`, `:689-795` | `mc_store_bank_fifo`, `:678-698` |
+| Storage-plane variant | `NUM_QUEUES` = `STORE_QUEUES`, default 0: one queue per bank and direction (`:619`, `:69`) | `NUM_QUEUES` = `STORE_QUEUES`, default 0 (`:713`, `:95`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:876`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:815`) | `CAM_LOOKUP` = `HR_LOOKUP` (`:702`) | one queue per bank and direction, 16 banks (`:678`) |
+| Entries per direction, core default | 8 (`:43`, `CFG_NUM_ENTRIES`; the package's `GRANITE_SEAM_N`, `granite_pkg.sv:37`, is also 8); 16 until 2026-12-29 (memory-controllers MC-065) | 16 (`:74`, `CFG_NUM_ENTRIES`; `GABBRO_SEAM_N`, `gabbro_pkg.sv:61`, is also 16), with bank queues 8 deep (`BANK_FIFO_DEPTH` 8, `:97`) since the second ruling of 2026-12-29 (memory-controllers MC-065) | 16 (`:62`) | 16 (`:123`; 8 until 2026-12-28) | 16 (`:64`; 8 until 2026-12-28) | 16 (`CFG_NUM_ENTRIES`, `diorite_sched_cfg.svh:18`, a DRIFT from granite's 8), bank queues 8 deep (`BANK_FIFO_DEPTH` 8, `:110`); not measured (memory-controllers MC-065) |
+| Scheduler plane | `mc_scheduler_plane`, `:762-1023` | `mc_scheduler_plane`, `:978-1239` | `mc_scheduler_plane`, `:1077-1355` | `mc_scheduler_plane`, `:1113-1399` | `mc_scheduler_plane` inside the wrapper `andesite_scheduler_plane` (`andesite_core.sv:832`; `andesite_scheduler_plane.sv:574`) | `mc_scheduler_plane`, `:978-1056` |
+| Record lock, `REC_LOCK` | `CFG_REC_LOCK`, 0 (`:789`; `granite_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 0 (`:1000`; `gabbro_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1097`; `pumice_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`:1135`; `scoria_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 1 (`andesite_scheduler_plane.sv:622`; `andesite_sched_cfg.svh:20`) | `CFG_REC_LOCK`, 0 (`:1001`; `diorite_sched_cfg.svh:22`) |
+| Scheduler settings | `granite_sched_cfg.svh` | `gabbro_sched_cfg.svh` | `pumice_sched_cfg.svh` | `scoria_sched_cfg.svh` | `andesite_sched_cfg.svh` | `diorite_sched_cfg.svh` |
+| Init | `mc_init_plane`, `:724-757` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:857-918` | `mc_init_plane`, `:1006-1042` | `mc_xddr3_init_sequencer` and `mc_xddr3_mode_register` in the core, `:991-1053` | `mc_xddr4_init_sequencer` and `mc_xddr4_mode_register` in its wrapper (`andesite_scheduler_plane.sv:397-451`; they were `andesite_init_sequencer` and `andesite_mode_register` until 2026-12-29) | `mc_xddr4_init_sequencer` and `mc_xddr4_mode_register` in the core, `:804-870` |
+| Refresh request | `mc_xddr2_refresh_ctrl` inside the scheduler plane (`HAS_REFRESH_CTRL` not passed: 1, `mc_scheduler_plane.sv:128`, `:824-825`) | `mc_xddr3_refresh_ctrl` in the core, `:936-973`; `HAS_REFRESH_CTRL` 0 (`:990`) | as granite | `mc_xddr3_refresh_ctrl` in the core, `:1069-1102`; `HAS_REFRESH_CTRL` 0 (`:1127`) | `mc_xddr4_refresh_ctrl` in its wrapper (`andesite_scheduler_plane.sv:479`), and `mc_xddr4_zq_ctrl` (`:519`); `HAS_REFRESH_CTRL` 0 | `mc_xddr4_refresh_ctrl` in the core, `:906-912`; `HAS_REFRESH_CTRL` 0 (`:991`) |
+| Training | `mc_training_plane`, `:1028-1072` | `mc_xddr3_training_plane`, `:1244-1283` | `mc_training_plane`, `:1360-1404` | `mc_xddr3_training_plane`, `:1404-1443` | `mc_xddr4_training_plane` (was `andesite_training_plane`), `andesite_core.sv:1047` | `mc_xddr4_training_plane`, `:1255-1278` (read leveling and CA / write-data training tied off) |
+| DFI plane | `mc_dfi_2p1_plane`, `:1106-1177` | `mc_dfi_3p1_plane`, `:1308-1387` | `mc_dfi_2p1_plane`, `:1409-1486` | `mc_dfi_3p1_plane`, `:1472-1550` | `mc_dfi_4p0_plane`, `:1133-1200` | `mc_dfi_4p0_plane`, `:1346-1363` |
+| RAS plane | not built | not built | not built | not built | not built | not built |
+| Performance counters | `mc_perf_counters` and `mc_age_perf_counters` when `GRANITE_PERF_CNT` is 1, default 0 (`:1194-1250`, `:111`) | both, when `GABBRO_PERF_CNT` is 1, default 0 (`:1466-1522`, `:128`) | `mc_perf_counters` when `PUMICE_PERF_CNT` is 1, default 0 (`:1505-1551`, `:170`) | not built | not built | both, when `DIORITE_PERF_CNT` is 1, default 0 (`:1477-1523`, `:129`) |
+| Ocelus plane | `mc_ocelus_plane`, `:1262-1354`; contents behind `HAS_MON`, default 0 (`:115`) | `mc_ocelus_plane`, `:1534-1626`; `HAS_MON` default 0 (`:130`) | `mc_ocelus_plane`, `:1561-1653`; `HAS_MON` default 0 (`:43`) | `mc_ocelus_plane`, `:1608-1700`; `HAS_MON` default 0 (`:172`) | not built | `mc_ocelus_plane`, `:1542-1552`; `HAS_MON` default 0 (`:131`) |
 
 : Table 3.1: Which controller builds which plane, and in which variant
 
@@ -166,7 +166,8 @@ what the single axi4-plane does not build.
 | gabbro | the same pair of checks (`gabbro_core.sv:707`, `:810`) | `STORE_MERGE_EN`, `HAS_SNARF`, `SHARED_ADDR_MAP` (`:582`) |
 | pumice | the core parameter `SCHED_CORE` must be 1 (`pumice_core.sv:530-532`); the plane is bound from `CFG_SCHED_CORE` (`:1094`) | the non-record head-record settings (`:534`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:537`), `HAS_SNARF` (`:540`), `NARROW_EN` (`:543`), a return other than the issue-order FIFO (`:546`) |
 | scoria | the core parameter `SCHED_CORE` must be 1 (`scoria_core.sv:500-502`); the plane is bound from `CFG_SCHED_CORE` (`:1132`) | the non-record head-record settings (`:504`), `WR_MERGE_EN` / `RD_MERGE_EN` (`:507`), `HAS_SNARF` (`:510`), `NARROW_EN` (`:513`), `HAS_STREAK_CAP` 0 (`:516`) |
-| andesite | no check and no parameter: the wrapper binds `SCHED_CORE` from `CFG_SCHED_CORE`, 1 (`andesite_scheduler_plane.sv:599`; `andesite_sched_cfg.svh:17`). The wrapper's `REC_STORE` parameter and the per-entry branch behind its value 0 were removed by MC-063 | none of these options is a parameter of `andesite_core` |
+| andesite | no check and no parameter: the wrapper binds `SCHED_CORE` from `CFG_SCHED_CORE`, 1 (`andesite_scheduler_plane.sv:619`; `andesite_sched_cfg.svh:17`). The wrapper's `REC_STORE` parameter and the per-entry branch behind its value 0 were removed by MC-063 | none of these options is a parameter of `andesite_core` |
+| diorite | the same binding as gabbro's: `CFG_SCHED_CORE` 1 (`diorite_core.sv:978-1056`; `diorite_sched_cfg.svh:19`); `g_bad_geo` refuses any bank geometry but 16 banks in 4 groups (`diorite_core.sv:400`) | not parameters of `diorite_core` except `NARROW_EN` (`:116`) |
 
 : Table 3.2: How each core fixes the pick core and what it rejects
 
@@ -254,8 +255,8 @@ store forms its records is in the chapters on `mc_store_cam` and
 
 ## Module inventory
 
-Table 3.5 lists the 13 modules of `common-ip/rtl/macro/`; Table 3.6 lists the
-49 modules of `common-ip/rtl/fub/`. "Belongs to" is the plane that
+Table 3.5 lists the 14 modules of `common-ip/rtl/macro/`; Table 3.6 lists the
+58 modules of `common-ip/rtl/fub/`. "Belongs to" is the plane that
 instantiates the module, with the parameter that builds it where there is
 one. "Chapter" is the chapter of this book that documents it, named by the
 block in its title.
@@ -270,6 +271,7 @@ block in its title.
 | `mc_training_plane` | LPDDR2 ZQ and DQ calibration clients on the training shell | training plane (the plane itself) | `mc_training_plane` DDR2 / LPDDR2 |
 | `mc_training_shell` | Fixed-priority maintenance-slot bus, one `trn_cmd` output and the calibration-data clock crossing | training plane | the training shell and DDR3 clients |
 | `mc_xddr3_training_plane` | DDR3 ZQ calibration and the write-leveling interface on the training shell | training plane (the plane itself) | the training shell and DDR3 clients |
+| `mc_xddr4_training_plane` | DDR4 / LPDDR4 write leveling, MPR read leveling and LPDDR4 CA / write-DQ training on the training shell | training plane (the plane itself) | the training shell and DDR3 clients (DDR4 chapters pending) |
 | `mc_ras_plane` | Skeleton transform pair on the write-data and read-return seams; straight wiring at `HAS_ECC` 0 | RAS plane (the plane itself) | `mc_ras_plane` |
 | `mc_dfi_2p1_plane` | DFI 2.1: clock crossing, command path, write serializer, read aligner | DFI plane (the plane itself) | `mc_dfi_2p1_plane` |
 | `mc_dfi_3p1_plane` | DFI 3.1: the same pipeline with the DDR3 command path | DFI plane (the plane itself) | `mc_dfi_3p1_plane` |
@@ -330,6 +332,16 @@ block in its title.
 | `mc_xddr3_wrlvl_ifc` | The DDR3 write-leveling interface (not the search) | training plane (in `mc_xddr3_training_plane`) | the training shell and DDR3 clients |
 | `mc_xddr3_zq_ctrl` | Periodic DDR3 ZQCS requests | training plane (in `mc_xddr3_training_plane`) | the training shell and DDR3 clients |
 
+| `mc_xddr4_ca_train_ifc` | LPDDR4 CA / write-DQ training interface; drops `cmd_req_o` on a handshake timeout (BUG-033) | training plane (in `mc_xddr4_training_plane`) | none yet |
+| `mc_xddr4_dfi_cmd_formatter` | Abstract command to the DFI 4.0 DDR4 pin vector: ACT_n, row bits A16 to A14 on RAS_n / CAS_n / WE_n for an ACT, CA parity; idle is DESELECT (BUG-024, BUG-025) | DFI plane (in `mc_dfi_4p0_cmd_path`) | `mc_dfi_4p0_plane` |
+| `mc_xddr4_init_sequencer` | The JEDEC DDR4 init chain (RESET#, CKE, MR3 to MR0, ZQCL), with the runtime restart | init (in the andesite wrapper and the diorite core) | none yet |
+| `mc_xddr4_mode_register` | DDR4 MR0 to MR6 image store with live decode | init (in the andesite wrapper and the diorite core) | none yet |
+| `mc_xddr4_rdlvl_ifc` | DDR4 MPR read-leveling interface | training plane (in `mc_xddr4_training_plane`) | none yet |
+| `mc_xddr4_refresh_ctrl` | tREFI accumulator and refresh request with fine-granularity refresh | refresh (in the andesite wrapper and the diorite core) | none yet |
+| `mc_xddr4_wrlvl_ifc` | The DDR4 write-leveling interface | training plane (in `mc_xddr4_training_plane`) | none yet |
+| `mc_xddr4_zq_ctrl` | Periodic ZQCS requests (the init ZQCL is the init sequencer's); LPDDR4 through `mc_xddr4_zq_mpc_lpddr4` | refresh / ZQ (in the andesite wrapper and the diorite core) | none yet |
+| `mc_xddr4_zq_mpc_lpddr4` | LPDDR4 multi-purpose-command ZQ calibration sequencer | `mc_xddr4_zq_ctrl` | none yet |
+
 : Table 3.6: The modules of common-ip/rtl/fub
 
 ### Not yet documented
@@ -378,6 +390,7 @@ pooled CAM store to `mc_store_cam` (memory-controllers MC-060).
 - `mc_store_bank_fifo`.
 - `mc_scheduler_plane`.
 - `mc_init_plane`.
+- `mc_xddr4_*`: DDR4 init, mode register, refresh and ZQ.
 - `mc_training_plane` for DDR2 and LPDDR2.
 - The training shell and the DDR3 clients.
 - `mc_ras_plane`.
@@ -411,6 +424,10 @@ The list is in book order.
    `HAS_INIT_SEQUENCER` 0 and `HAS_MODE_REGISTER` 0 (`pumice_core.sv:1088-1089`)
    and takes init from `mc_init_plane`, so the plane's defaults (both 1,
    `mc_scheduler_plane.sv:126-127`) match no controller.
-5. **andesite takes init, mode registers, refresh, ZQ and the leveling
-   interfaces from its own `andesite_*` blocks**, not from common-ip
-   (Table 3.1). This book does not document them.
+5. **The `mc_xddr4_*` blocks have no chapter of this book yet.** They
+   moved from andesite's tree to common-ip on 2026-12-29 and are used by
+   andesite and diorite (Tables 3.1 and 3.6). The shared chapter for init, mode
+   register, refresh and ZQ is `docs/shared_mas/ch_xddr4_init_refresh/`; the
+   one for the training plane (`ch_xddr4_training_plane`) was not yet
+   written when this was checked, and this book's index links only what
+   exists.

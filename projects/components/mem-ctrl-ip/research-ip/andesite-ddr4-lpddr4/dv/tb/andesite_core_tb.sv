@@ -27,7 +27,7 @@ module andesite_core_tb
     parameter int AXI_ADDR_WIDTH = 32,
     parameter int NUM_RANKS      = 1,
     parameter int NUM_CS         = NUM_RANKS,
-    parameter int NUM_BANKS      = 8,
+    parameter int NUM_BANKS      = 16,   // flat {BG, BA}: 4 bank groups x 4 banks
     parameter int NUM_BG         = 4,
     parameter int ROW_WIDTH      = 14,
     parameter int COL_WIDTH      = 10,
@@ -58,7 +58,7 @@ module andesite_core_tb
     parameter int DFI_EN_WIDTH    = DFI_RATE,
     parameter int DFI_VALID_WIDTH = DFI_RATE,
     parameter int DFI_ADDR_BUS_W  = ADDR_WIDTH * DFI_RATE,
-    parameter int DFI_BANK_BUS_W  = BKW * DFI_RATE,
+    parameter int DFI_BANK_BUS_W  = 4 * DFI_RATE,     // device {BG[1:0], BA[1:0]} per phase
     parameter int DFI_BG_BUS_W    = BGW * DFI_RATE,
     parameter int DFI_CTRL_BUS_W  = 1 * DFI_RATE,
     parameter int DFI_CS_BUS_W    = NUM_RANKS * DFI_RATE
@@ -259,13 +259,45 @@ module andesite_core_tb
     logic dfi_wrlvl_strobe_o;
     logic [NUM_CS-1:0] dfi_phylvl_ack_cs_n_o;
     logic [NUM_CS-1:0] dfi_phy_rdlvl_cs_n_o;
+    // training status (andesite_core exports it for andesite_top's
+    // WRLVL / RDLVL / CATRN status registers; observable here, unchecked)
+    logic wrlvl_en_o;
+    logic wrlvl_result_valid_o;
+    logic wrlvl_result_o;
+    logic [15:0] wrlvl_attempts_o;
+    logic [15:0] wrlvl_flips_o;
+    logic wrlvl_timeout_o;
+    logic wrlvl_ever_done_o;
+    logic [2:0] wrlvl_state_o;
+    logic rdlvl_result_valid_o;
+    logic [NUM_CS-1:0] rdlvl_result_o;
+    logic [1:0] rdlvl_status_o;
+    logic [15:0] rdlvl_attempts_o;
+    logic [15:0] rdlvl_results_o;
+    logic [15:0] rdlvl_timeouts_o;
+    logic [2:0] rdlvl_state_o;
+    logic ca_train_result_valid_o;
+    logic [1:0] ca_train_result_o;
+    logic [1:0] ca_train_status_o;
+    logic [15:0] ca_train_attempts_o;
+    logic [15:0] ca_train_results_o;
+    logic [15:0] ca_train_timeouts_o;
+    logic [2:0] ca_train_state_o;
 
     // ---- the DFI 4.0 bus under the names DFISlavePHY binds -----------------
     // Widened to DFI_RATE * per-phase width so the BFM's phase-aware decode
     // sees the controller's phase-0 command in the low slice and NOPs in the
     // upper slices (scoria_core_tb precedent).
     logic [DFI_ADDR_BUS_W-1:0] phy_dfi_address;
+    // phy_dfi_bank is the bank address AS THE DEVICE GETS IT, built from the
+    // pins the way a DDR4 PHY wires them: {BG[1:0], BA[1:0]} = {dfi_bg,
+    // dfi_bank[1:0]}. The DRAM model stores by it, so data lands by the bank
+    // group and bank address on the pins, not by the controller's internal
+    // flat bank index (dfi_bank's upper bits reach no device pin). The
+    // controller's own dfi_bank is ctl_dfi_bank, for the monitors.
     logic [DFI_BANK_BUS_W-1:0] phy_dfi_bank;
+    logic [3:0]                w_dev_bank;
+    logic [BKW-1:0]            ctl_dfi_bank;
     logic [DFI_BG_BUS_W-1:0]   phy_dfi_bg;
     logic [DFI_CTRL_BUS_W-1:0] phy_dfi_act_n;
     logic [DFI_CTRL_BUS_W-1:0] phy_dfi_ras_n;
@@ -286,10 +318,13 @@ module andesite_core_tb
     logic                  core_dfi_we_n;
     logic [NUM_RANKS-1:0]  core_dfi_cs_n;
 
+    assign w_dev_bank   = {2'(core_dfi_bg), 2'(core_dfi_bank)};
+    assign ctl_dfi_bank = core_dfi_bank;
+
     generate
         if (DFI_RATE > 1) begin : g_widen_cmd
             assign phy_dfi_address = { {(DFI_RATE-1){ADDR_WIDTH'(1'b0)}}, core_dfi_address };
-            assign phy_dfi_bank    = { {(DFI_RATE-1){BKW'(1'b0)}},        core_dfi_bank    };
+            assign phy_dfi_bank    = { {(DFI_RATE-1){4'b0000}},           w_dev_bank       };
             assign phy_dfi_bg      = { {(DFI_RATE-1){BGW'(1'b0)}},        core_dfi_bg      };
             assign phy_dfi_act_n   = { {(DFI_RATE-1){1'b1}},              core_dfi_act_n   };
             assign phy_dfi_ras_n   = { {(DFI_RATE-1){1'b1}},              core_dfi_ras_n   };
@@ -298,7 +333,7 @@ module andesite_core_tb
             assign phy_dfi_cs_n    = { {(DFI_RATE-1){1'b1}},              core_dfi_cs_n    };
         end else begin : g_pass_cmd
             assign phy_dfi_address = core_dfi_address;
-            assign phy_dfi_bank    = core_dfi_bank;
+            assign phy_dfi_bank    = w_dev_bank;
             assign phy_dfi_bg      = core_dfi_bg;
             assign phy_dfi_act_n   = core_dfi_act_n;
             assign phy_dfi_ras_n   = core_dfi_ras_n;
@@ -368,6 +403,21 @@ module andesite_core_tb
         .HIST_T_WTR_CORE(HIST_T_WTR_CORE)
     ) u_core (
         .*,
+        // run-time scheduler knobs: left open, so each takes its port default,
+        // the CFG_* setting (= andesite_top's register reset). `.*` alone does
+        // not fall back to a port default in Verilator; an empty connection does.
+        .dual_issue_en_i (), .fast_rd_en_i (), .fast_rearm_span_i (),
+        .close_on_drain_i (), .fr_prepick_ap_last_i (), .fr_ap_next_row_early_i (),
+        .fr_ap_guard_same_row_i (), .fr_pre_early_i (), .fr_ap_on_conflict_i (),
+        .fr_ap_drain_open_i (), .fr_anre_lane_i (), .fr_ref_early_i (),
+        .fr_pre_hold_hit_i (), .fr_rd_prio_i (), .pp_open_drain_arm_i (),
+        .bank_ap_drain_armed_i (), .bank_ap_sibling_hold_i (), .bank_row_fire_stale_i (),
+        .bank_dir_owns_rows_i (), .bank_dir_hold_idle_i (),
+        .fr_wr_starve_i (), .fr_wr_burst_i (), .fr_dir_idle_i (),
+        .sched_rd_prio_en_i (), .sched_wr_starve_i (), .sched_wr_burst_i (),
+        .dir_adapt_en_i (), .dir_wr_hi_i (), .dir_wr_lo_i (), .dir_idle_i (),
+        .dir_close_i (), .dir_close_excl_i (), .dir_starve_i (),
+        .fair_en_i (), .fair_cap_i (), .t_rp_ap_rd_i (), .t_rp_ap_wr_i (),
         .dfi_address_o       (core_dfi_address),
         .dfi_bank_o          (core_dfi_bank),
         .dfi_bg_o            (core_dfi_bg),

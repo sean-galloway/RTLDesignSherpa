@@ -15,7 +15,7 @@ commands they carry the classic RAS/CAS/WE encoding.
 | ACT | 0 | A16 | A15 | A14 | Row[13:0] | Bank | Bank group |
 | RD | 1 | 1 | 0 | 1 | Column + A10=auto-precharge | Bank | Bank group |
 | WR | 1 | 1 | 0 | 0 | Column + A10=auto-precharge | Bank | Bank group |
-| PRE | 1 | 0 | 1 | 1 | A10=precharge-all | Bank | Bank group |
+| PRE | 1 | 0 | 1 | 0 | A10=precharge-all | Bank | Bank group |
 | REF | 1 | 0 | 0 | 1 | - | - | - |
 | MRS | 1 | 0 | 0 | 0 | MR data | MR address | - |
 | DES | 1 | 1 | 1 | 1 | - | - | - |

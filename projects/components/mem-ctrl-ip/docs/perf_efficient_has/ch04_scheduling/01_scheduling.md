@@ -171,18 +171,34 @@ command class is legal. `mc_global_timers` keeps the spacings that cross
 banks (column to column, ACT to ACT, the limit on activates in a window, read
 and write turnaround). Every timing value is a register field, so one bitstream covers
 every speed grade and clock the PHY supports. The plane already carries the
-bank-group timers that DDR4 needs (`NUM_BG`, SP:47, SP:1023-1068); the
-BANK_PICK branch does not use them yet (SP:1691; Chapter 11). Since
+bank-group timers that DDR4 needs (`NUM_BG`, SP:47, SP:1023); the
+BANK_PICK pick has no bank-group view and does not use the shorter
+different-group spacings (SP:1025-1028; Chapter 11). Since
 memory-controllers MC-063 the plane holds a stand-in for a BANK_PICK build
 with more than one bank group: it spaces every pair at the larger,
 same-group value (SP:1029-1032) and drives `cmd_bg_o` from the upper bits
 of the command's bank, because BANK_PICK leaves the bank group in the
-command word at 0 (SP:1972-1980). Neither built member has bank groups, so
-it is not built in granite or gabbro.
+command word at 0 (SP:2006-2011). granite and gabbro have one bank group
+and do not build it; diorite, with 4 bank groups, does (DC:132, Chapter 11).
+
+## diorite
+
+diorite binds the same plane with the same pick core (BANK_PICK,
+`diorite_sched_cfg.svh:19`) and granite's settings but two (Table 3.5).
+The one that changes this chapter is the row lane: diorite does not build
+it (`CFG_DUAL_ISSUE` 0, `diorite_sched_cfg.svh:25`), because the DFI 4.0
+plane takes one command per DFI cycle and has no row-lane port
+(memory-controllers MC-066). Every statement above that begins "both
+members" is about granite and gabbro. diorite's `SCHED_POLICY.dual_issue`
+field is stored and read back and has no effect (`diorite_csr.rdl:511`).
+Its init sequencer, refresh controller and ZQ client sit outside the plane,
+as gabbro's init and refresh do (DC:139-141, DC:804, DC:906, DC:952). None
+of it is measured.
 
 ## What this chapter does not cover
 
 The pick's parameters, the direction rules in full, the auto-precharge rules
 and the waveforms are in each member's scheduler chapter
 ([granite](../../granite_mas/ch05_scheduler/01_scheduler_plane.md),
-[gabbro](../../gabbro_mas/ch05_scheduler/01_scheduler_plane.md)).
+[gabbro](../../gabbro_mas/ch05_scheduler/01_scheduler_plane.md)). diorite's
+book, `docs/diorite_mas/`, was being written on 2026-12-29.

@@ -33,7 +33,7 @@ The unit of data everywhere inside is the DFI word, `DRAM_BEAT_WIDTH x DFI_RATE`
 
 The three DFI planes (2.1, 3.1, 4.0) share the crossing, the write serializer and the read aligner. Those three sub-blocks are documented once, in this chapter. The [DFI 3.1 chapter](../ch_dfi_3p1_plane/01_dfi_3p1_plane.md) and the [DFI 4.0 chapter](../ch_dfi_4p0_plane/01_dfi_4p0_plane.md) document only what differs. Architectural context (why the DFI generation is a plane and not a parameter) is in the family HAS ([family_has](../../family_has/family_has_index.md)).
 
-Citations are `file:line` at HEAD, relative to `projects/components/mem-ctrl-ip/`. Short forms used in this chapter: `2p1` = `common-ip/rtl/macro/mc_dfi_2p1_plane.sv`, `cdc` = `common-ip/rtl/fub/mc_dfi_cdc.sv`, `cmd` = `common-ip/rtl/fub/mc_dfi_cmd_path.sv`, `fmt2` = `common-ip/rtl/fub/mc_xddr2_cmd_formatter.sv`, `ser` = `common-ip/rtl/fub/mc_dfi_wr_serializer.sv`, `aln` = `common-ip/rtl/fub/mc_dfi_rd_aligner.sv`, `granite_core`, `pumice_core`, `gabbro_core`, `scoria_core`, `andesite_core` = the `rtl/top/<name>.sv` of each controller.
+Citations are `file:line` at HEAD, relative to `projects/components/mem-ctrl-ip/`. Short forms used in this chapter: `2p1` = `common-ip/rtl/macro/mc_dfi_2p1_plane.sv`, `cdc` = `common-ip/rtl/fub/mc_dfi_cdc.sv`, `cmd` = `common-ip/rtl/fub/mc_dfi_cmd_path.sv`, `fmt2` = `common-ip/rtl/fub/mc_xddr2_cmd_formatter.sv`, `ser` = `common-ip/rtl/fub/mc_dfi_wr_serializer.sv`, `aln` = `common-ip/rtl/fub/mc_dfi_rd_aligner.sv`, `granite_core`, `pumice_core`, `gabbro_core`, `scoria_core`, `andesite_core`, `diorite_core` = the `rtl/top/<name>.sv` of each controller.
 
 ### Figure DA.1: mc_dfi_2p1_plane block diagram
 
@@ -53,7 +53,8 @@ Each core instantiates exactly one DFI plane as `u_dfi_plane`. The values are th
 | pumice | `mc_dfi_2p1_plane` (`pumice_core:1412`) | 2 (`pumice_core:52`) | 1 (`:282`) | not set, 0 | `HAS_LPDDR2` = 1 (`:104`, `:1429`) | issue-order FIFO (`RD_RETURN_RING` 0, `:845`) |
 | gabbro | `mc_dfi_3p1_plane` (`gabbro_core:1255`) | 4 (`gabbro_pkg.sv:35`) | 1 (`gabbro_core:86`) | 1 (`gabbro_pkg.sv:88`, `gabbro_core:1275`) | none in the 3.1 plane | ring (`:595`) |
 | scoria | `mc_dfi_3p1_plane` (`scoria_core:1441`) | 2 (`scoria_core:115`) | 1 (`:140`) | not set, 0 | none in the 3.1 plane | issue-order FIFO (`:718`) |
-| andesite | `mc_dfi_4p0_plane` (`andesite_core:991`) | 2 (`andesite_core:58`) | not in the 4.0 plane | not in the 4.0 plane | none in the 4.0 plane | issue-order FIFO (`:483`) |
+| diorite | `mc_dfi_4p0_plane` (`diorite_core:1346`) | 4 (`diorite_pkg.sv:45`, `diorite_core:92`) | not in the 4.0 plane (`CFG_DUAL_ISSUE` 0) | not in the 4.0 plane | none in the 4.0 plane | ring (`RD_RETURN_RING` 1, `:567`) |
+| andesite | `mc_dfi_4p0_plane` (`andesite_core:1133`) | 2 (`andesite_core:80`) | not in the 4.0 plane (`CFG_DUAL_ISSUE` 0) | not in the 4.0 plane | none in the 4.0 plane | issue-order FIFO (`RD_RETURN_RING` 0, `:580`) |
 
 : Table DA.1: The DFI plane each controller builds (core defaults)
 

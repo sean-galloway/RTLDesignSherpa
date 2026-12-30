@@ -88,7 +88,7 @@ planes are the same.
 |---|---|---|
 | budget | The least area, for traffic that keeps one or two banks active | aplite (DDR2), planned |
 | PARE-MS | The PARE multi-stream scheduler | rhyolite (DDR2), planned |
-| perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, no RTL) |
+| perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, simulated since 2026-12-29, no board) |
 | research | The proving ground: a new idea is built here first | pumice (DDR2), scoria (DDR3), andesite (DDR4) |
 
 : Table 3.1: The four flavors (`README.md:65-70`)
@@ -134,8 +134,9 @@ Each question has one address.
 A block moves into common-ip when it has two live customers. A block with
 one customer stays with its controller (doctrine 11). This is why the DDR2
 and DDR3 init, mode-register, refresh and training blocks are in common-ip
-(two controllers each) and andesite's DDR4 equivalents are still in
-andesite's own tree (one controller; diorite has no RTL).
+(two controllers each) and, since 2026-12-29, the DDR4 equivalents too: they were andesite's own
+and moved to common-ip as `mc_xddr4_*` when diorite became their second
+customer.
 
 History, in one paragraph: the shared tree was first extracted on
 2026-10-09 to 2026-10-10 from three research controllers that each carried

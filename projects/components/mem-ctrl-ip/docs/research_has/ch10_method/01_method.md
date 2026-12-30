@@ -107,6 +107,7 @@ should gain them is an open question (Chapter 13).
 
 | Suite | Last recorded result | Date | Source |
 |---|---|---|---|
+| DDR4 working tree, func level from clean: common-ip fub; common-ip macro; andesite macro; andesite top; andesite fub | 350 passed; 336 passed, 1 skipped, 6 expected failures; 8 passed; 13 passed; 15 failed, 142 passed (memory-controllers ISSUE-037, standing). Lint 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top`, `andesite_top_geared`. Not run: FULL level, formal, synthesis, timing, any board | 2026-12-29 | working tree, not committed; diorite's suites are in the perf-efficient HAS, Chapter 11 |
 | With the scheduler convergence (memory-controllers MC-063), func level: common-ip macro; pumice macro; scoria macro; scoria top; andesite macro; pumice top and andesite top | 252 passed, 1 skipped, 6 expected failures; 82 passed; 16 passed; 14 passed, 11 skipped; 11 passed, 1 skipped; 311 passed, 4 skipped and 6 passed | 2026-12-28 | from clean, with MC-063 applied; the per-test lists are in each MAS chapter "Configuration and Verification" |
 | With one scheduler settings file per member: pumice top; scoria top; andesite top and macro; common-ip macro | 310 passed, 4 skipped; 13 passed, 11 skipped; 6 passed and 18 passed; 111 passed, 1 skipped, 6 expected failures. Lint 0 errors on every core and top | 2026-12-28 | from clean, on the tree with the settings files (Chapter 3, "One settings file per member") |
 | pumice top, single axi4-plane | 310 passed, 4 skipped | 2026-12-27 | `make clean-all && make run-all-func-parallel` on the documented tree |
@@ -159,7 +160,7 @@ andesite's bank-group handling, which is new, has no model run either
 | scoria on the record store, settings aligned to pumice | Genesys 2, DDR3 | 100 MHz | 189 | 0 | 2026-12-28 (worst setup slack +0.595 ns; 105 cells up by 2 percent or more in total bandwidth against the old build, 0 down; mean total 2,557.0 to 3,569.9 MB/s; Chapter 9) |
 | scoria on the record store, first build | Genesys 2, DDR3 | 100 MHz | 189 | 0 | 2026-12-27 (worst setup slack +0.685 ns; 62 cells rose by 2 percent or more in total bandwidth against the old build, 33 fell; the settings alignment of 2026-12-28 recovered them; Chapter 9). A first pass that day programmed the old bitstream by mistake and was discarded |
 | scoria, before the move | Genesys 2, DDR3 | 100 MHz | 193 records | 0 | 2026-12-06 |
-| andesite | none | | | | |
+| andesite | none (no DDR4 board target exists) | | | | |
 
 : Table 12.3: Board status (Chapters 8 and 9)
 
@@ -168,7 +169,7 @@ axi4-plane tree (2026-12-27, and 2026-12-28 with the scheduler settings
 aligned). No pumice build or board run has been made
 with the fixes of 2026-12-27 or with the single axi4-plane; the pumice
 result above is from a tree before them. andesite has no board: there is
-no DDR4 board in the project.
+no DDR4 board in the project, and nothing of andesite or diorite is synthesized or timed.
 
 ### Formal
 

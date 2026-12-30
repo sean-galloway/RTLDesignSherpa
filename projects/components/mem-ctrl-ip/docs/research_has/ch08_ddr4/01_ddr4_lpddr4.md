@@ -23,33 +23,44 @@
 
 # DDR4 and LPDDR4: andesite
 
-andesite is the DDR4 member. It is a core, not yet a controller: it has
-no top, no register block and no board. Since 2026-12-27 the core is
-built as pumice is built: the single axi4-plane `mc_axi4_plane` with the
+andesite is the DDR4 member. Since 2026-12-29 it is a controller in
+simulation: a core (`andesite_core`), two tops (`andesite_top` with the
+generated register block, `andesite_top_geared` with host-width AXI
+converters) and a register description (`regs/andesite_csr.rdl`). It has no
+board, no PHY, no synthesized build and no timing result, and it is the
+review of 2026-12-29 that found what is open in it. Since 2026-12-27 the
+core is built as pumice is built: the single axi4-plane `mc_axi4_plane` with the
 read return FIFO, the record store `mc_store_cam`, and the BANK_PICK core
 on exact head records with the record lock (memory-controllers MC-060).
 One DDR4 question is open with that structure: the pick core has no view
 of bank groups (memory-controllers ISSUE-030). This chapter records what
 is in the tree and what DDR4 and LPDDR4 ask of the class. Paths are
 relative to `projects/components/mem-ctrl-ip/`; AC stands for
-`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv` and AS for
-`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv`.
+`research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv`, AS for
+`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv`,
+AT for `.../rtl/top/andesite_top.sv`, AG for `.../rtl/top/andesite_top_geared.sv`
+and XD for `common-ip/rtl/` (the shared `mc_xddr4_*` blocks). Line numbers are
+those of the working tree of 2026-12-29, which is not committed.
 
-The Micro Architect's ruling of 2026-12-27 fixed the status: "DDR4 is not
-there in either class: we will work on each ip one at a time." Later the
-same day andesite's turn was taken for the storage structure (MC-060).
-The rest of the ruling stands: neither the research class nor the
-perf-efficient class has a working DDR4 controller.
+The Micro Architect's ruling of 2026-12-27 was "DDR4 is not there in either
+class: we will work on each ip one at a time." Later that day andesite's
+turn was taken for the storage structure (MC-060), and on 2026-12-29 the
+RTL of the top, the registers and the shared DDR4 blocks was written for
+andesite and for diorite (memory-controllers MC-066, step 1). The
+Micro Architect's ruling of 2026-12-30 is "once the review is over we will
+work on andesite/diorite": the RTL is done as simulation, and its review is
+pending. No DDR4 controller of either class has a board, a synthesized
+build, a timing result or a measured throughput.
 
 ## Status
 
 | Technology | Status | Evidence |
 |---|---|---|
-| DDR4 core on the record store | **Simulated.** A core with DDR4 init, mode registers, refresh, ZQ and training interfaces | `AC`. From clean on 2026-12-28, on the tree with the scheduler settings file: top 6 passed, macro 18 passed, lint 0 errors; the same counts as on 2026-12-27 (memory-controllers MC-060). Those counts are from before the scheduler convergence and are superseded. The fub suite was not run. Current, with the scheduler convergence (memory-controllers MC-063) applied, from clean at func level on 2026-12-28: top 6 passed; macro 11 passed, 1 skipped (andesite MAS, `docs/andesite_mas/ch09_configuration/01_configuration_verification.md`, Table 13.2). The former macro scheduler test, which drove the per-entry contract (`REC_STORE` 0), went to the archive with that contract; the record configuration is now exercised at macro level by the shared store and scheduler bench (`test_andesite_store_sched_planes`) and at the top by the top cells. The wrapper-level cases of the archived test are not yet ported; they are tracked as memory-controllers MC-064 (andesite MAS, chapter "Configuration and Verification") |
+| DDR4 controller on the record store | **Simulated, func level, from clean, 2026-12-29.** Core, two tops, register block, DDR4 init, mode registers, refresh, ZQ and write leveling | `AC`, `AT`, `AG`, `regs/andesite_csr.rdl`. andesite macro suite 8 passed, top suite 13 passed; fub suite 15 failed and 142 passed (memory-controllers ISSUE-037, standing). The shared blocks it uses: common fub suite 350 passed; common macro suite 336 passed, 1 skipped, 6 xfailed. Lint 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top` and `andesite_top_geared`. Not run: FULL level, formal, synthesis, timing |
 | DDR4 bank-group timing | **Open ruling.** Every command pair is spaced at the same-group value | memory-controllers ISSUE-030; "Bank groups" below |
-| DDR4 controller top and registers | **Not built.** | "a by-name CSR register block is a clean-rebuild follow-up" (`AC:37-38`); only `andesite_core.sv` exists under `rtl/top/` |
-| DDR4 on a board | **Not started; no FPGA project exists.** | No andesite directory under `projects/fpga-systems/` |
-| LPDDR4 | **RTL incomplete.** Init ends in an error state for any type but DDR4; no LPDDR4 command reaches the pins | `research-ip/andesite-ddr4-lpddr4/rtl/fub/andesite_init_sequencer.sv:150-153`; `andesite_dfi_cmd_formatter.sv:19-21` |
+| DDR4 controller top and registers | **Built, simulation only.** `andesite_top`: the core and the generated `andesite_csr` register block (4 KB map, 115 registers and array elements in `regs/generated/docs/andesite_csr.md`); `andesite_top_geared`: host-width AXI converters in front of it. `andesite_top_geared` was linted and has never been simulated | `AT:8-14`, `AT:324` (`u_csr`), `AT:388` (`u_core`); `AG:242`, `:303`, `:359` |
+| DDR4 on a board | **Not started; no FPGA project exists.** | No andesite directory under `projects/fpga-systems/`; `AT:11` "andesite has no board point" |
+| LPDDR4 | **Does not initialise.** Init ends in an error state for any type but DDR4 (reads back as `STATUS.init_error`); no LPDDR4 command reaches the pins | `AT:29-31`; the shared init sequencer and command formatter in `common-ip/rtl/fub/mc_xddr4_init_sequencer.sv`, `mc_xddr4_dfi_cmd_formatter.sv` |
 | LPDDR4 on a board | **Not started; waits for a board.** | Micro Architect, 2026-12-27: LPDDR work starts only once there is a board for it |
 
 : Table 10.1: andesite status per technology
@@ -69,9 +80,9 @@ Read the centre column top to bottom, and compare it with Figures 8.1 and
 9.1. It is the same column: host AXI4, the axi4-plane, the record store,
 the scheduler plane, a DFI plane, the PHY. Read data returns up the
 right, in green, through the read return FIFO; the dashed arrow is the
-FIFO entry the store asks for when a read burst issues. On the left there
-is no register block; the note and the interface box say that
-configuration arrives on ports. Init and training sit side by side above
+FIFO entry the store asks for when a read burst issues. On the left the
+generated register block `andesite_csr` of `andesite_top` feeds the core's
+configuration ports by name; the note says what the two tops add. Init and training sit side by side above
 the scheduler plane and drop onto its wide edge. The scheduler plane's
 label carries the one DDR4 limit of this structure: one tCCD and one tRRD
 for every pair.
@@ -80,49 +91,59 @@ The core instantiates:
 
 | Instance | Module | Line |
 |---|---|---|
-| `u_axi_plane` | `mc_axi4_plane`, `RD_RETURN_RING` 0, `AGG_DEPTH` 0, `NARROW_EN` 0, `HAS_BG` 1 with `BG_WIDTH` 2 | `AC:468`, `:479-480`, `:485-487` |
-| `u_store` | `mc_store_cam`, 16 records per direction (8 before 2026-12-28) | `AC:594`, `:64` |
-| `u_sched_plane` | `andesite_scheduler_plane` | `AC:710` |
-| `u_train_plane` | `andesite_training_plane` | `AC:907` |
-| `u_dfi_plane` | `mc_dfi_4p0_plane` | `AC:992` |
+| `u_axi_plane` | `mc_axi4_plane`, `RD_RETURN_RING` 0, `AGG_DEPTH` 0, `NARROW_EN` 0, `HAS_BG` 0 (the bank group is folded into the bank index) | `AC:565`, `:575`, `:580-582` |
+| `u_store` | `mc_store_cam`, 16 records per direction (`CFG_NUM_ENTRIES`) | `AC:689`, `:84` |
+| `u_sched_plane` | `andesite_scheduler_plane` | `AC:832` |
+| `u_train_plane` | `mc_xddr4_training_plane` (was `andesite_training_plane`) | `AC:1047` |
+| `u_dfi_plane` | `mc_dfi_4p0_plane` | `AC:1133` |
 
 : Table 10.2: The instances of `andesite_core`
 
 The two host-side planes are compiled from their current filelists
 (`research-ip/andesite-ddr4-lpddr4/rtl/filelists/top/andesite_core.f:43-44`).
 
-andesite's scheduler plane is a wrapper. It instantiates andesite's own
-init sequencer (`AS:382`), mode register (`AS:434`), refresh controller
-(`AS:461`), ZQ controller (`AS:499`) and page policy (`AS:525`), and the
-common `mc_scheduler_plane` as `u_core` (`AS:554-657`). It binds every
+andesite's scheduler plane is a wrapper. It instantiates the shared init
+sequencer `mc_xddr4_init_sequencer` (`AS:397`), mode register
+`mc_xddr4_mode_register` (`AS:451`), refresh controller
+`mc_xddr4_refresh_ctrl` (`AS:479`) and ZQ controller `mc_xddr4_zq_ctrl`
+(`AS:519`), andesite's own page policy `andesite_page_policy` (`AS:541`), and
+the common `mc_scheduler_plane` as `u_core` (`AS:574`). It binds every
 policy parameter of the common plane from the settings file, as
-`.X(CFG_X)` (`AS:598-656`): BANK_PICK, exact head records, the streak
-cap, the record lock and the row-hit lookup (`AS:599-602`, `:626`), as
+`.X(CFG_X)` (`AS:619-659`): BANK_PICK, exact head records, the streak
+cap, the record lock and the row-hit lookup (`AS:619-622`, `:646`), as
 pumice does. That includes the adaptive read / write switch, the
 read-priority register, the later demand veto, the drain-close predictor
 armed in page mode 0, and the fast read release with the span re-arm
 (Table 10.5). Since MC-063 the wrapper also builds the policy knob latch
-(`CFG_RUNTIME_POLICY_KNOBS` 1, `AS:639`). andesite has no register block,
-so the latch's inputs are the settings it reset to (`AS:344-368`,
-`:676`, `:687-689`) and it reloads the same values at every quiet point.
-The streak cap's enable has no andesite control and keeps the common
-plane's port default, on under the record lock
-(`common-ip/rtl/macro/mc_scheduler_plane.sv:261`); the cap is driven
-with `CFG_FAIR_CAP`, 32 (`AS:677`). The row lane is off (`AS:605`,
-`:673`): the DFI 4.0 plane has no row lane.
+(`CFG_RUNTIME_POLICY_KNOBS` 1, `AS:659`). Since 2026-12-29 `andesite_core`
+takes the scheduler knobs as run-time input ports, each defaulting to its
+`CFG_*` setting (`AC:149`, `:795`), and `andesite_scheduler_plane` takes them
+as ports (`AS:88-135`); `andesite_top` drives them from the register block
+by name (`AT:324`). The latch therefore reloads register values, not
+constants, at every quiet point. The row lane is off (`CFG_DUAL_ISSUE` 0,
+`AS:625`): the DFI 4.0 plane has no row lane (MC-066).
 
 The wrapper's `REC_STORE` parameter, and the per-entry branch its value 0
 selected, were removed by MC-063. The wrapper has no scheduling logic of
 its own left: the bank-group stand-in moved into the common plane (see
 "Bank groups" below).
 
-Unlike pumice and scoria, andesite has blocks of its own: its init
-sequencer, mode register, refresh controller, ZQ controller, page policy,
-command formatter and training interfaces live in
-`research-ip/andesite-ddr4-lpddr4/rtl/fub/`. Several further blocks there
-are not instantiated by the core, among them an ODT controller, a
-power-down controller, a DFI signal pack, an address mapper and an
-arbiter wrapper (the andesite MAS counts six).
+Since 2026-12-29 the DDR4 technology blocks are shared and live in
+`common-ip/rtl/`: `mc_xddr4_init_sequencer`, `mc_xddr4_mode_register`,
+`mc_xddr4_refresh_ctrl`, `mc_xddr4_zq_ctrl`, `mc_xddr4_zq_mpc_lpddr4`,
+`mc_xddr4_wrlvl_ifc`, `mc_xddr4_rdlvl_ifc`, `mc_xddr4_ca_train_ifc`,
+`mc_xddr4_dfi_cmd_formatter` (inside `mc_dfi_4p0_cmd_path`, in the DFI 4.0
+plane) and, in `rtl/macro/`, `mc_xddr4_training_plane`. They were
+`andesite_init_sequencer`, `andesite_mode_register`, `andesite_refresh_ctrl`,
+`andesite_zq_ctrl`, `andesite_wrlvl_ifc`, `andesite_rdlvl_ifc`,
+`andesite_ca_train_ifc`, `andesite_dfi_cmd_formatter` and
+`andesite_training_plane`; no shared file depends on andesite's tree any
+more (diorite instantiates the same blocks). What stays in
+`research-ip/andesite-ddr4-lpddr4/rtl/fub/` is andesite's own: the page
+policy (built by the core), and the ODT controller, the power-down
+controller, the DFI signal pack, the address mapper, the arbiter wrapper,
+the command-history checker and a smoke module, which the core does not
+build (the core has no ODT output, memory-controllers BUG-031).
 
 ## The scheduler settings file
 
@@ -148,7 +169,7 @@ On 2026-12-28, before MC-063, andesite's values were set to pumice's:
 | `CFG_DEMAND_PIPE` | 0 | 1 | `AS:633` |
 | `CFG_PP_OPEN_DRAIN_ARM` | 0 | 1 | `AS:632` |
 | Streak cap `fair_cap_i` | the common plane's port default, 32 | driven with `CFG_FAIR_CAP`, 32 | `AS:677` |
-| `CFG_DUAL_ISSUE`, the row lane | 0 | 0, a stated drift from pumice's 1: `mc_dfi_4p0_plane` has no row lane | `andesite_sched_cfg.svh:23`; `AS:605`, `:673` |
+| `CFG_DUAL_ISSUE`, the row lane | 0 | 0, a stated drift from pumice's 1: `mc_dfi_4p0_plane` has no row lane | `andesite_sched_cfg.svh:23`; `AS:625` |
 
 : Table 10.5: andesite's scheduler settings before and after 2026-12-28
 
@@ -169,7 +190,9 @@ except as reset values of knob latch fields that core does not read:
 : Table 10.6: andesite's plane parameters bound by MC-063
 
 The row lane is the one value that differs from pumice, and the file
-carries the reason. No DDR4 model and no DDR4 board exist, so every value
+carries the reason. (The Micro Architect's ruling of 2026-12-29: a setting
+starts at the class reference's value and drifts, with its reason stated,
+where a technology needs it; memory-controllers MC-065.) No DDR4 model and no DDR4 board exist, so every value
 in Tables 10.5 and 10.6 is taken from pumice unmeasured; what is established is
 that the andesite suites pass with them. The test
 `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds the
@@ -180,20 +203,20 @@ its reason in the file.
 
 | Class idea | On andesite in the documented tree | Source |
 |---|---|---|
-| Records | Built. One record per page chunk of an AR or AW | `AC:588-594` |
-| One CAM per direction | Built: `mc_store_cam`, 16 records per direction | `AC:64`, `:602` |
-| Per-bank head records, exact | Built | `AS:600` |
-| BANK_PICK | Built, with one tCCD and one tRRD for every pair | `AS:599`; `common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032` |
-| Record lock | Built | `AS:602` |
-| Streak cap | Built; the enable at the common plane's port default (on), the cap 32 from the settings file; no andesite control | `AS:626`, `:677` |
-| Row lane | Not enabled; the DFI 4.0 plane has none (a stated drift from pumice) | `AS:605`, `:673` |
-| Fast read release, span re-arm | Built and on since 2026-12-28; no andesite control | `AS:606-607`, `:674-675` |
-| Adaptive read / write switch, read priority | Built and on since 2026-12-28, on the settings file's constants; no andesite control | `AS:618-619`, `:624`, `:687-694` |
-| The single axi4-plane | Built | `AC:468` |
-| Read return FIFO | Built | `AC:485` |
-| Aggregation | Not built | `AC:486` |
-| Settings as registers | No register block; the settings are ports, so the rule is kept in form and waits for the block. The scheduler part of the block is already defined for it: the shared scheduler register block (`common-ip/regs/mc_sched_csr.rdl`) | `AC:37-38` |
-| Policy knob latch | Built since MC-063, fed by the settings | `AS:639`, `:344-368`, `:676` |
+| Records | Built. One record per page chunk of an AR or AW | `AC:689` |
+| One CAM per direction | Built: `mc_store_cam`, 16 records per direction | `AC:84`, `:689` |
+| Per-bank head records, exact | Built | `AS:620` |
+| BANK_PICK | Built, with one tCCD and one tRRD for every pair | `AS:619`; `common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032` |
+| Record lock | Built | `AS:622` |
+| Streak cap | Built; the enable at the common plane's port default (on), the cap 32 from the settings file; cap 32 from the settings file; since 2026-12-29 `fair_cap_i` is a register-driven port | `AS:646`, `:681` |
+| Row lane | Not enabled; the DFI 4.0 plane has none (a stated drift from pumice, MC-066) | `AS:625` |
+| Fast read release, span re-arm | Built and on since 2026-12-28; register-driven ports since 2026-12-29 | `AS:626-627`, `:698` |
+| Adaptive read / write switch, read priority | Built and on since 2026-12-28, on the settings file's values, run-time ports since 2026-12-29 | `AS:638-639`, `:644` |
+| The single axi4-plane | Built | `AC:565` |
+| Read return FIFO | Built (`RD_RET_DEPTH` 32) | `AC:90`, `:580` |
+| Aggregation | Not built | `AC:581` |
+| Settings as registers | Built: `andesite_csr` (by name, 4 KB map), driving the core's run-time ports; the scheduler part is the shared block `common-ip/regs/mc_sched_csr.rdl` | `AT:324`, `AC:149`, `:795` |
+| Policy knob latch | Built since MC-063, fed by the registers since 2026-12-29 | `AS:659` |
 
 : Table 10.3: The class ideas on andesite
 
@@ -216,18 +239,20 @@ MC-060).
 
 | Topic | DDR4 | In the andesite RTL |
 |---|---|---|
-| Init sequence | RESET#, CKE, then MR3, MR6, MR5, MR4, MR2, MR1, MR0, a long ZQ calibration, the DLL lock and ZQ waits | `andesite_init_sequencer` (`andesite_init_sequencer.sv:101-117`). A gear-down state exists; its output is left open in the core (`AC:816`) |
-| Mode registers | MR0 to MR6 | `andesite_mode_register`; four bit positions are marked as placeholders to be confirmed |
-| Addressing | Bank groups; ACT_n with the row on the command pins | `NUM_BG` 4 (`AC:56`); the DFI 4.0 plane carries ACT_n and the bank group. The bank group on the pins is the upper bits of the bank number (`common-ip/rtl/macro/mc_scheduler_plane.sv:2006-2011`) |
-| Timings | Long and short forms of the column and activate spacings, by bank group | Ports for both forms on the core (`AC:153-156`); with records only the larger of the plain and the long value is used (`common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032`) |
-| ZQ calibration | Long at init, short periodically | `andesite_zq_ctrl` |
-| Write leveling | Required | `andesite_wrlvl_ifc`, carried from scoria; its DDR4 changes are marked as a later task |
-| Read leveling | Through the multi-purpose register | `andesite_rdlvl_ifc` |
-| ODT | Needed | Not connected: the ODT controller is not instantiated and the core has no ODT pin |
-| CA parity, data bus inversion | Options of the standard | The DFI 4.0 plane has parity and DBI signals; the parity latency output is left open (`AC:826`) |
-| Refresh | Fine-granularity refresh | `andesite_refresh_ctrl` |
-| Burst length | 8 | `DRAM_BL` 8 (`AC:63`) |
-| Gear ratio and PHY | DFI 4.0 | `DFI_RATE` default 2 (`AC:60`); `mc_dfi_4p0_plane` (`AC:992`). No board PHY is chosen |
+| Init sequence | RESET#, CKE, then MR3, MR6, MR5, MR4, MR2, MR1, MR0, a long ZQ calibration, the DLL lock and ZQ waits | `mc_xddr4_init_sequencer` (`AS:397`). A gear-down state exists; its output is left open in the core (`AC:956`). The sequencer starts out of reset and does not wait for the PHY's init-complete (`AT:31-34`, MC-066). The tINIT3 wait is fed from an 8-bit field (memory-controllers BUG-032, open) |
+| Mode registers | MR0 to MR6 | `mc_xddr4_mode_register` (`AS:451`); reset images in the register block (`regs/andesite_csr.rdl:225-248`): MR0 0x0210 (the controller ORs the DLL-reset bit A8 on the wire, 0x0310 on the pins), MR1 0x0001, MR2 0, MR3 0, MR4 0, MR5 0x0400, MR6 0x0400; the set is identical to diorite's (BUG-027, BUG-029) and is a simulation design point at 200 MHz, DDR4-1600 |
+| Addressing | Bank groups; ACT_n with the row on the command pins | 16 flat banks, {BG[1:0], BA[1:0]}, `NUM_BG` 4, `HAS_BG` 0 on the axi4-plane (`AC:75-76`, `:575`); the DFI 4.0 plane carries ACT_n and the bank group, which is the upper bits of the flat bank (`AC:30-44`; `common-ip/rtl/macro/mc_scheduler_plane.sv:2006-2011`). An elaboration guard refuses any other geometry in the core, `andesite_top` and `andesite_top_geared` (`g_bad_geo`, `AC:412`, `AT:177`, `AG:179`; BUG-026) |
+| Timings | Long and short forms of the column and activate spacings, by bank group | Ports for both forms on the core; with records only the larger of the plain and the long value is used (`common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032`) |
+| ZQ calibration | Long at init, short periodically | `mc_xddr4_zq_ctrl` (`AS:519`) |
+| Write leveling | Required | `mc_xddr4_wrlvl_ifc`, inside `mc_xddr4_training_plane` (`AC:1047`); its status goes to the core's outputs (`AC:280-289`) |
+| Read leveling | Through the multi-purpose register | `mc_xddr4_rdlvl_ifc`, inside the training plane |
+| CA and write-DQ training | LPDDR4 only | `mc_xddr4_ca_train_ifc`; since BUG-033 it drops `cmd_req_o` on a timeout, and its timed-out status is still sticky (an open question in that item); the core has 22 training-status outputs (`AC:280-332`) |
+| Command encoding | JESD79-4 truth table | `mc_xddr4_dfi_cmd_formatter`, in `mc_dfi_4p0_cmd_path`. Corrected on 2026-12-29: MRS is ACT_n 1, RAS_n 0, CAS_n 0, WE_n 0 and REF is 1, 0, 0, 1 (they had ACT_n low, BUG-024); an ACT carries row bits A16, A15, A14 on RAS_n, CAS_n, WE_n and parity counts each once (BUG-025); idle is DESELECT (CS_n high), not NOP |
+| ODT | Needed | **Not connected: the core has no ODT output** (memory-controllers BUG-031, open); `lpddr4_odt_o` is left open (`AC:967`) and the ODT controller in `rtl/fub/` is not built by the core |
+| CA parity, data bus inversion | Options of the standard | The DFI 4.0 plane has parity and DBI signals; the CA parity latency output is left open (`AC:966`). **DBI is not supported**: init masks MR5 bits 12:11 and the plane's DBI enables are tied 0 (BUG-028) |
+| Refresh | Fine-granularity refresh | `mc_xddr4_refresh_ctrl` (`AS:479`) |
+| Burst length | 8 | `DRAM_BL` 8 (`AC:83`) |
+| Gear ratio and PHY | DFI 4.0 | `DFI_RATE` default 2 (`AC:80`); `mc_dfi_4p0_plane` (`AC:1133`). No board PHY is chosen. Controller-clock to DFI-clock crossings include a clock-enable on one flop (ISSUE-035), and the training plane's pin multiplexer feeds a synchronizer through a case (ISSUE-036); both open |
 
 : Table 10.4: What DDR4 asks and what the andesite RTL has
 
@@ -255,12 +280,20 @@ suite checks both halves of the stand-in on the shared bench: the timing
 checker uses the larger value, and a bank-group checker compares the pin
 with the upper bits of the command's bank.
 
-A second fact belongs to the same ruling. The axi4-plane is built with a
-2-bit bank-group address field (`AC:479-480`), and both record intakes
-leave the address mapper's bank-group output open. Host addresses that
-differ only in those two bits reach the same DRAM location. The top
-testbench decodes addresses the same way, so no test sees it (ISSUE-030;
-andesite MAS, "Open Questions and Known Gaps", items 1 and 2).
+A second fact belonged to the same ruling and was fixed on 2026-12-29
+(BUG-026). The axi4-plane used to be built with a 2-bit bank-group address
+field that both record intakes dropped, so host addresses differing only in
+those two bits reached the same DRAM location, and the core ran 8 banks
+with 4 groups, a geometry no DDR4 part has: the group came out as bank
+bits [2:1] and the init mode-register images landed on the wrong
+registers (MR3 on MR7, MR5 on MR1, MR4 on MR0, MR2 on MR6). The core now
+has 16 flat banks {BG[1:0], BA[1:0]} with `HAS_BG` 0 (`AC:30-44`, `:75-76`,
+`:575`), as diorite has, and the elaboration guard `g_bad_geo` refuses any
+other geometry. The record intakes still drop a separate group field, which
+no longer matters because the group is part of the bank index. The
+per-bank row-hit observation registers `OBS_ROW_HIT[0..7]` at 0x080 cover
+flat banks 0..7 and `OBS_ROW_HIT_HI[0..7]` at 0x100 flat banks 8..15
+(`regs/generated/docs/andesite_csr.md`).
 
 The choices recorded in ISSUE-030 are: leave it; give the pick core a
 bank-group view, modelled first; and carry the bank group in the record,
@@ -271,8 +304,8 @@ Two further DDR4 facts have not been studied in the tree:
 
 - **Pick width.** A DDR4 device has up to 16 banks in 4 groups of 4. At
   that size the pick would work over 32 pairs, twice DDR2's and DDR3's.
-  The andesite core defaults to 8 banks (`NUM_BANKS` 8, `NUM_BG` 4,
-  `AC:55-56`). The head-record contract is per bank and scales by
+  The andesite core is built at that size since 2026-12-29: `NUM_BANKS`
+  16, `NUM_BG` 4 (`AC:75-76`). The head-record contract is per bank and scales by
   construction; the pick's timing at that width is unmeasured.
 - **Rank.** The record store maps every request to rank 0 today
   (memory-controllers MC-050, open).
@@ -283,27 +316,27 @@ LPDDR4 changes the command bus more than any earlier step: commands are
 multi-cycle words on a CA bus, calibration and training use the
 multi-purpose command, and there are no DDR4-style command pins.
 
-The andesite RTL holds pieces of this and not a path:
+The shared DDR4 blocks hold pieces of this and not a path:
 
 - a ZQ submodule for the multi-purpose command, selected by memory type,
-  with its opcodes marked to be confirmed
-  (`research-ip/andesite-ddr4-lpddr4/rtl/fub/andesite_zq_ctrl.sv:57`,
-  `:103-119`);
-- a CA and write-DQ training interface (`andesite_ca_train_ifc`);
+  with its opcodes marked to be confirmed (`mc_xddr4_zq_mpc_lpddr4`);
+- a CA and write-DQ training interface (`mc_xddr4_ca_train_ifc`), inside
+  `mc_xddr4_training_plane`;
 - a mode register image for LPDDR4.
 
 The command formatter drives the DDR4 pins idle for LPDDR4 and names the
-CA-bus path a follow-on (`andesite_dfi_cmd_formatter.sv:19-21`), and the
-init sequencer goes to its error state for any memory type but DDR4
-(`andesite_init_sequencer.sv:150-153`). LPDDR4 therefore has some parts
-in the tree and no path, and its work starts only once there is a board
-for it (ruling of 2026-12-27).
+CA-bus path a follow-on, and the init sequencer goes to its error state
+for any memory type but DDR4. **LPDDR4 therefore does not initialise** on
+andesite or on diorite, and `andesite_top` reports it as
+`STATUS.init_error` (`AT:29-31`). Its work starts only once there is a
+board for it (ruling of 2026-12-27).
 
 ## Measured results
 
-None. andesite has no board build, no routed area figure and no
-throughput figure in the tree (andesite MAS, chapter "Area and Timing").
-DDR4 has no board in this project.
+None. andesite has no board build, no synthesis run, no timing result and
+no throughput figure; the func-level simulation results of 2026-12-29 are
+in Table 10.1 and are functional, not performance. Nothing is borrowed from
+pumice, scoria or diorite. DDR4 has no board in this project.
 
 ## Open items for andesite
 
@@ -313,30 +346,43 @@ DDR4 has no board in this project.
   bench's bank-group checker, since MC-063), and the command-history
   checker is not given the long and short spacings (ISSUE-030).
 - **Wrapper-level cases went to the archive with the former macro
-  scheduler test** and are not yet ported: init order through the
+  scheduler test** and are not yet ported (MC-064): init order through the
   arbiter, the wrong-memory-type init error, refresh closing banks, ZQCS
   in traffic, elastic refresh and the temperature-compensated refresh,
-  each on andesite's own children. The fub suite was not run on this
-  tree.
-- **The scheduler settings have no andesite control.** The streak cap,
-  the fast read release, the adaptive switch and read priority run on
-  the settings file's constants (`AS:673-677`, `:687-694`);
-  there is no register block to move them at run time.
-- **The settings taken from pumice on 2026-12-28 are unmeasured**
-  (Tables 10.5 and 10.6): no DDR4 model, no DDR4 board.
+  each on andesite's own children.
+- **andesite's fub suite has 15 standing failures** (142 passed;
+  memory-controllers ISSUE-037): the suite cannot say that andesite's own
+  blocks are sound.
+- **`andesite_top_geared` was linted and never simulated** (the top
+  suite covers `andesite_top`, the CSR map and the DFI gear only).
+- **No ODT output** (memory-controllers BUG-031) and **tINIT3 from an
+  8-bit field** (BUG-032): both open, both andesite only (diorite's init
+  waits are 17 bits).
+- **The DDR4 DFI plane (MC-066):** no row lane, one command per DFI cycle,
+  the PHY's init-complete is discarded, no lost-beat event, no read-busy
+  output, `rd_phase` / `wr_phase` unused; step 1 of the item is done. The
+  register fields `DFI_PHASE.rd_phase`, `wr_phase`, `bl` and
+  `SCHED_POLICY.dual_issue` are stored and read back and have no effect.
+- **Clock crossings (ISSUE-035)** and **the training plane's case-mux into
+  a synchronizer (ISSUE-036):** open; no CDC tool was run.
+- **DBI is not supported** (BUG-028); **LPDDR4 does not initialise.**
+- **The scheduler settings taken from pumice on 2026-12-28 are
+  unmeasured** (Tables 10.5 and 10.6): no DDR4 model, no DDR4 board.
+- The mode-register reset images are a simulation design point at 200 MHz,
+  DDR4-1600, not a board point.
 - The andesite MAS chapter "Open Questions and Known Gaps"
   (`docs/andesite_mas/ch11_open_questions/01_open_questions.md`) lists
-  the remaining finds: the MRS and REF command encoding against the
-  standard, clock-domain crossings, training, the mode register, and
-  stale comments.
+  the remaining finds.
 
 ## What is still absent for a DDR4 controller
 
 This is a list of what is absent, read from the tree. It is not a plan:
 no tracker item schedules it.
 
-1. A top and a register block (`andesite_top`, an `.rdl`).
-2. A ruling on bank groups, and the bank group carried through the
+1. A ruling on bank groups, and the bank group carried through the
    record (ISSUE-030).
-3. ODT, and the LPDDR4 command path.
-4. A board and a PHY.
+2. ODT (BUG-031) and the LPDDR4 command path.
+3. A board, a PHY, synthesis and timing.
+4. The review of the 2026-12-29 RTL ("once the review is over we will
+   work on andesite/diorite", ruling of 2026-12-30), then formal and the
+   FULL test level.

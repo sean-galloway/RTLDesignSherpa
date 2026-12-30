@@ -1,0 +1,28 @@
+// mc_xddr4_zq_ctrl with its LPDDR4 MPC child. Shared MAS (andesite, diorite).
+// This .dot is the source.
+// Classes from the RTL (mc_xddr4_zq_ctrl.sv): r_state (:77-82) -> FSM; r_interval, r_hold, r_defer_cnt, r_total -> inside the FSM box;
+//   u_mpc (mc_xddr4_zq_mpc_lpddr4, :109-122) -> FSM, selected only when memtype is LPDDR4 -> Optional in a DDR4 run;
+//   output flops (:240-254) -> Registered; memtype mux (:256-257) -> Combinational.
+digraph mc_xddr4_zq_ctrl {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_zq_ctrl: interval countdown, the DDR4 request / hold machine, the LPDDR4 MPC child, and the memtype select (mc_clk = aclk in both controllers)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    cfg  [label="Ports\nenable_i = ZQ enable and init done and (DDR4 or LPDDR4)\nt_zqcs_interval_i (32 bits), t_zqcs_i,\nplacement_i, overdue_max_i, demand_i", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    cfg2 [label="LPDDR4 ports\nmemtype_i, t_zq_i,\nmpc_opcode_i", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; cfg; cfg2; }
+    fsm  [label="DDR4 calibration machine - r_state\nZQ_IDLE: r_interval counts down to 0\nZQ_DEFER: placement 1 and demand; up to overdue_max_i cycles\nZQ_REQ: wait for the grant; ZQ_HOLD: tZQCS, then reload", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
+    mpc  [label="LPDDR4 MPC machine\nmc_xddr4_zq_mpc_lpddr4 - u_mpc\nIDLE, ISSUE, WAIT (t_zq_i), DONE\nruns only when memtype is LPDDR4", style="filled,diagonals,dashed", peripheries=2, fillcolor="#FCE4D6", group=R];
+    { rank=same; fsm; mpc; }
+    outf [label="Output flops\nr_zq_req, r_obs_busy, obs_zqcs_total_o,\nobs_interval_cnt_o, obs_overdue_o", peripheries=2, fillcolor="#D6E4F0", group=C];
+    sel  [label="Memtype select (comb)\nLPDDR4: the child's request and busy\notherwise: the flops", group=C];
+    bar  [label="To the scheduler core: zq_req_o; zq_grant_i comes back to both machines. Telemetry: busy, total, countdown, overdue", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=11, group=C];
+    cfg  -> fsm [xlabel="interval, hold,   \nplacement, demand   "];
+    cfg2 -> mpc [xlabel="tZQ, opcode image        "];
+    fsm  -> mpc [dir=both, style=dashed, color="#777777", constraint=false, xlabel="expiry (start)        \ndone (reload)        "];
+    fsm  -> outf [penwidth=1.8, xlabel="state, counters   "];
+    outf -> sel [penwidth=1.8, xlabel="DDR4 request, busy   "];
+    mpc  -> sel [constraint=false, xlabel="   LPDDR4 request, busy"];
+    sel  -> bar [dir=both, penwidth=1.8, xlabel="ZQCS request down        \ngrant up        "];
+}

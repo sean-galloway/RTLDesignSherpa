@@ -24,7 +24,7 @@
 # mem-ctrl-ip Family Hardware Architecture Specification Index
 
 **Version:** 0.1
-**Date:** 2026-12-28
+**Date:** 2026-12-30
 **Status:** First edition of the rebuilt book. It replaces the family HAS 0.4
 of 2026-12-21, which described the planes as they were before the single
 axi4-plane. This book is the family-level HAS: the plane stack every

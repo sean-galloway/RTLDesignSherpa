@@ -27,7 +27,7 @@
 |---|---|
 | Document | mem-ctrl-ip Family Hardware Architecture Specification |
 | Version | 0.1 |
-| Date | 2026-12-28 |
+| Date | 2026-12-30 |
 | Status | Pre-release. The book stays at 0.1 until the Micro Architect releases it |
 | Owner | mem-ctrl-ip family (`mem-ctrl-ip/docs/family_has/`) |
 | Audience | Anyone building, porting or configuring a family memory controller |
@@ -40,6 +40,8 @@
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 2026-12-28 | First edition of the rebuilt book. It replaces the family HAS 0.4 of 2026-12-21 (PDF and DOCX archived at `common-ip/docs/Archived/`) and now lives in `mem-ctrl-ip/docs/family_has/` beside the common MAS and the controller books. Written to the RTL after the single axi4-plane of 2026-12-27 (memory-controllers MC-060, MC-062): one `mc_axi4_plane` for every controller, the two approved storage-planes `mc_store_cam` and `mc_store_bank_fifo`, the record interface between them, the read-return parameter, BANK_PICK in every controller. |
+
+| 0.1 | 2026-12-30 | diorite (DDR4) has RTL and andesite has a top and a register block (2026-12-29, uncommitted, simulation only); the DDR4 technology blocks are common-ip's `mc_xddr4_*`. Line-up, plane-stack, DFI and doctrine rows corrected. The book stays at 0.1 |
 
 : Table 2.2: Revision history
 

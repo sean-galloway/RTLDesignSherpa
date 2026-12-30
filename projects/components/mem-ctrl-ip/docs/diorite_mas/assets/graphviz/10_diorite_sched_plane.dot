@@ -1,0 +1,37 @@
+// mc_scheduler_plane as diorite builds it (diorite_core.sv:978-1246). Internals: the shared scheduler chapter.
+// Classes: store head records, timing CSRs -> Interface; u_init / u_zq / u_train_plane -> FSM; u_refresh -> Registered;
+//   the plane's pick core -> Arbiter / pick; bank-group stand-in: assign only (mc_scheduler_plane.sv:1029-1032, :2006-2011) -> Combinational;
+//   mc_cmd_release FIFO (shared chapter) -> Storage; mc_row_lane: not built (CFG_DUAL_ISSUE 0) -> Optional.
+digraph diorite_sched_plane {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite scheduler plane (aclk): head records and maintenance requests in, one command per cycle out through the release FIFO. No row lane</B>>, labelloc=t, labeljust=c, fontsize=12];
+    hd [label="Head and head2 records\nfrom u_fifo_store, 16 banks,\nwrite and read (flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    ini [label="Init MRS / ZQCL\nu_init", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M1];
+    rfc [label="REF request\nu_refresh", peripheries=2, fillcolor="#D6E4F0", group=M2];
+    zq [label="ZQCS request\nu_zq", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M3];
+    trn [label="Training MRS\nu_train_plane", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M4];
+    tm [label="Timing inputs\nt_ccd, t_ccd_l, t_rrd,\nt_rrd_l (CSR, flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    { rank=same; tm; hd; ini; rfc; zq; trn; }
+    tm -> hd -> ini -> rfc -> zq -> trn [style=invis];
+    bg [label="Bank-group stand-in\ntCCD = max(tCCD, tCCD_L),\ntRRD = max(tRRD, tRRD_L)", group=T];
+    pick [label="Pick core: per-bank candidates, timers, direction, page policy\nmc_cmd_arb_bank and its children inside u_sched_plane", shape=invtrapezium, fillcolor="#FFF2CC", width=19, group=C];
+    lane [label="Row lane\nmc_row_lane: not built\n(CFG_DUAL_ISSUE 0)", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=T];
+    rel [label="Command release FIFO\nmc_cmd_release, CMD_DELAY 7,\nfast read release built", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    { rank=same; lane; rel; }
+    bgo [label="Bank group out\ncmd_bg_o = cmd_bank_o[3:2]", group=C];
+    bar [label="To u_dfi_plane: DDR command word {ap, col, row, bg, bank, rank, op}, valid / ready (flopped: release FIFO, then the crossing FIFO)",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11.5, group=C];
+    tm -> bg [style=dashed, color="#777777", xlabel="plain and _L\nvalues  "];
+    bg -> pick [style=dashed, color="#777777", xlabel="one tCCD,\none tRRD  "];
+    hd -> pick [penwidth=1.8, xlabel="WR / RD\ncandidates  "];
+    ini -> pick [xlabel="INIT / MRS\n/ ZQCL  "];
+    rfc -> pick [xlabel="REF  "];
+    zq -> pick [xlabel="ZQCS  "];
+    trn -> pick [xlabel="MRS\n(maintenance)  "];
+    pick -> rel [penwidth=1.8, xlabel="picked\ncommand  "];
+    rel -> bgo [penwidth=1.8, xlabel="command word,\nin order  "];
+    bgo -> bar [penwidth=1.8, xlabel="DDR Command  "];
+}

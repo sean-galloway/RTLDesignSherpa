@@ -1,0 +1,28 @@
+// common-ip/rtl/fub/mc_xddr4_zq_ctrl.sv: ZQ_IDLE / ZQ_REQ / ZQ_HOLD / ZQ_DEFER :77-82 -> FSM; LPDDR4 MPC submodule :113 parked for DDR4 -> Optional. Wiring diorite_core.sv:952-974.
+digraph g_64_diorite_zq_ctrl {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>mc_xddr4_zq_ctrl as diorite wires it (aclk): periodic ZQCS request, deferred under demand when placement is 1</B>>, labelloc=t, labeljust=c, fontsize=12];
+    c [label="ZQ CSRs\nzq_interval (32 bit), t_zqcs hold,\nplacement, overdue_max", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    e [label="enable = zq_enable & init_done\n& memtype DDR4 or LPDDR4\ndemand (w_demand)", style="rounded,filled", fillcolor="#E2EFDA", group=E];
+    g [label="Scheduler ZQ grant\nzq_grant", style="rounded,filled", fillcolor="#E2EFDA", group=G];
+    { rank=same; c; e; g; }
+    c -> e -> g [style=invis];
+    fsm [label="ZQ request sequence, u_zq\nZQ_IDLE (count the interval down), ZQ_REQ (ask, wait for grant),\nZQ_HOLD (tZQCS, then reload), ZQ_DEFER (placement 1, demand high,\nup to overdue_max cycles, then ask anyway)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=9, group=F];
+    mpc [label="LPDDR4 MPC ZQ latch\nmc_xddr4_zq_mpc_lpddr4\nparked on DDR4, outputs open in diorite", style="filled,dashed,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M];
+    { rank=same; fsm; mpc; }
+    fsm -> mpc [style=dashed, color="#777777", minlen=4, label="LPDDR4 only"];
+    o1 [label="ZQCS request\nzq_req (flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=F];
+    o2 [label="Telemetry\nbusy, total, interval_cnt, overdue", style="rounded,filled", fillcolor="#E2EFDA", group=T];
+    { rank=same; o1; o2; }
+    o1 -> o2 [style=invis];
+    bar [label="To: u_sched_plane zq_req_i (HAS_ZQ 1) | ZQ_STATUS, ZQ_OBS_INTERVAL registers | u_ocelus_plane ev_zq_overdue", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11];
+    c -> fsm [xlabel="interval, hold,\nplacement  "];
+    e -> fsm [xlabel="enable, demand  "];
+    g -> fsm [xlabel="grant  "];
+    fsm -> o1 [penwidth=1.8, xlabel="ZQCS  "];
+    fsm -> o2 [xlabel="status  "];
+    o1 -> bar [penwidth=1.8]; o2 -> bar;
+}

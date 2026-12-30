@@ -133,6 +133,17 @@ and `:364`, and
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/constraints/timing.xdc:37`
 and `:45`. Pulses, enables and status stay timed.
 
+diorite has its register description since 2026-12-29
+(`perf-efficient-ip/diorite-ddr4-lpddr4/regs/diorite_csr.rdl`), behind the
+same passthrough bus in `diorite_top_geared`
+(`diorite_top_geared.sv:594`). The class's six scheduler registers sit at
+the class's offsets (`SCHED_POLICY` 0x068, `SCHED_WR_WM` 0x06C,
+`PAGE_POLICY_CFG` 0x070, `PAGE_TIMEOUT_CFG` 0x074, `TIMINGS_RP_AP` 0x078,
+`SCHED_DIR_RP` 0x194; `diorite_csr.rdl:171`, `:509-526`, `:596`). DDR4 adds
+the mode-register images `MR4`, `MR5` and `MR6` at 0x240, 0x244 and 0x248
+(`diorite_csr.rdl:932`, `:954`, `:966`). diorite has no rig and no
+constraint file, so no false-path declaration exists for it.
+
 ## The PHY edge: DFI
 
 One DFI plane per DFI revision: `mc_dfi_2p1_plane` for DDR2 / LPDDR2,
@@ -143,6 +154,19 @@ latency after each WR; open the read-enable window after each RD and capture
 the return; and carry the PHY init handshake. What a revision adds
 (write-leveling pins in 3.1; parity, a gear select and data-bus inversion in
 4.0) is added inside that revision's plane.
+
+The 4.0 plane is not at the level of the other two. diorite builds it
+(DC:1346) and so does the research DDR4 controller, andesite. It takes one
+command per DFI cycle and has no row lane, it discards the PHY's
+init-complete, it has no lost-beat event and no read-busy output, and its
+read and write phase inputs are unused (memory-controllers MC-066; step 1
+of six, moving the DDR4 command formatter into `common-ip` as
+`mc_xddr4_dfi_cmd_formatter`, is done). Data-bus inversion is not supported
+by either DDR4 controller: both tie the plane's inversion enables to 0
+(DC:1385-1386; memory-controllers BUG-028). Its crossings from the
+controller clock to the DFI clock are an open item (memory-controllers
+ISSUE-035). The plane's chapter is
+`docs/shared_mas/ch_dfi_4p0_plane/01_dfi_4p0_plane.md`.
 
 The gear ratio is the one DFI setting that must be chosen with the PHY: the
 controller's phases per cycle must equal the PHY's, set identically on both
@@ -162,6 +186,9 @@ Two blocks watch and never drive.
 - **The Ocelus monitor plane** (`mc_ocelus_plane`): bus monitors on the AXI4
   and DFI sides that emit packets on a monitor bus. A build option
   (`HAS_MON`, GC:115, BC:130), off in both board builds (Chapter 12).
+
+diorite's core has the same two options, both off by default
+(`DIORITE_PERF_CNT`, DC:129; `HAS_MON`, DC:131).
 
 Both are documented once for the two built members in the shared MAS
 chapters

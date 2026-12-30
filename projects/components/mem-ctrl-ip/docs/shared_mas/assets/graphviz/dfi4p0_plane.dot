@@ -4,7 +4,7 @@
 // right; the DDR PHY (DFI pin bus) is the bar.
 digraph mc_dfi_4p0_plane {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
-           nodesep="0.45", ranksep="0.55", splines=ortho,
+           nodesep="1.5", ranksep="0.55", splines=ortho,
            label=<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI</B>>, labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
@@ -21,13 +21,13 @@ digraph mc_dfi_4p0_plane {
     cdc_rd  [label="Read Data FIFO\nmc_dfi_cdc - u_rd_fifo\n(dfi_clk -> ctl_clk; sync FIFO\nwhen DFI_CDC_EN = 0)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
 
     // ---- dfi_clk datapath ----
-    cmd_path [label="DFI 4.0 Command Path\nmc_dfi_4p0_cmd_path - FUB\none command per DFI cycle (no per-phase slots);\nACT_n, bank group, CA parity; WR waits for its\nstaged-burst token, RD for a free aligner slot", peripheries=2, style="filled", fillcolor="#D6E4F0"];
+    cmd_path [label="DFI 4.0 Command Path\nmc_dfi_4p0_cmd_path - FUB\none command per DFI cycle (no per-phase slots);\npins from mc_xddr4_dfi_cmd_formatter: ACT_n,\nbank group, CA parity, DESELECT when idle;\nWR waits for its staged-burst token,\nRD for a free aligner slot", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     wr_ser   [label="Write Serializer\nmc_dfi_wr_serializer - FUB\ndrive t_phy_wrlat cycles after the write fire;\ndata comb from the FIFO head; write DBI (HAS_DBI=1)", peripheries=2, style="filled", fillcolor="#D6E4F0"];
     rd_al    [label="Read Aligner\nmc_dfi_rd_aligner - FUB\ndfi_rddata_en t_rddata_en cycles after the read fire;\ncapture comb into the FIFO; read DBI flags pass through", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- boundary bar (the PHY pins) + parked runtime-inputs legend ----
     bar    [label="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init", fillcolor="white", width=12, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
-    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  gear: active DFI phases (masks the data enables)\l  parity_en: CA parity on the command path\l  wr_dbi_en / rd_dbi_en: data bus inversion\l  cke_i: one flop onto dfi_cke\l  rd_phase / wr_phase are ports but unused here\l", fillcolor="white", shape=note];
+    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  gear: active DFI phases (masks the data enables)\l  parity_en: CA parity on the command path\l  wr_dbi_en / rd_dbi_en: data bus inversion (andesite and diorite tie both 0)\l  cke_i: one flop onto dfi_cke\l  rd_phase / wr_phase are ports but unused here\l", fillcolor="white", shape=note];
 
     // ---- write data: down the left column ----
     p_wd   -> cdc_wd [xlabel="write data + strb + DBI + last"];
@@ -38,8 +38,8 @@ digraph mc_dfi_4p0_plane {
     p_cmd    -> cdc_cmd  [penwidth=1.8, xlabel="DDR Command"];
     cdc_cmd  -> cmd_path [penwidth=1.8, xlabel="DDR Command"];
     cmd_path -> bar      [penwidth=1.8, xlabel="DDR Command"];
-    cmd_path -> wr_ser   [style=dashed, color="#777777", xlabel="write fire (flop)"];
-    cmd_path -> rd_al    [style=dashed, color="#777777", dir=both, xlabel="read fire (flop) /\nslot free"];
+    cmd_path -> wr_ser   [style=dashed, color="#777777", xlabel=" \nwrite fire (flop)"];
+    cmd_path -> rd_al    [style=dashed, color="#777777", dir=both, xlabel=" \nread fire (flop) /\nslot free"];
 
     // ---- read data: back up the right column ----
     rd_al  -> bar    [color="#1A7A1A", dir=back, xlabel="Read from DDR"];

@@ -1,0 +1,21 @@
+// diorite_top_geared.sv:325-349 (u_reset_sync_aclk, u_reset_sync_dfi_clk): flop chains N 3 -> Registered. Pins -> Interface.
+digraph g_22_diorite_top_reset_sync {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_top_geared reset synchronizers: one per clock domain, asynchronous assert, synchronous release</B>>, labelloc=t, labeljust=c, fontsize=12];
+    a [label="aresetn\n(asynchronous input,\nactive low)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    d [label="dfi_rstn\n(asynchronous input,\nactive low)", style="rounded,filled", fillcolor="#E2EFDA", group=D];
+    { rank=same; a; d; }
+    a -> d [style=invis];
+    sa [label="Reset synchronizer, aclk domain\nreset_sync - u_reset_sync_aclk\nN 3, ASYNC_ASSERT 1, REPLICATED_OUT 1", peripheries=2, fillcolor="#D6E4F0", group=A];
+    sd [label="Reset synchronizer, dfi_clk domain\nreset_sync - u_reset_sync_dfi_clk\nN 3, ASYNC_ASSERT 1, REPLICATED_OUT 1", peripheries=2, fillcolor="#D6E4F0", group=D];
+    { rank=same; sa; sd; }
+    sa -> sd [style=invis];
+    bar [label="w_aresetn (aclk): u_wr_conv, u_rd_conv, u_csr (rst = ~w_aresetn), u_core.aresetn.   w_dfi_rstn (dfi_clk): u_core.dfi_rstn", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=12];
+    a -> sa [xlabel="async assert,\nclocked on aclk  "];
+    d -> sd [xlabel="async assert,\nclocked on dfi_clk  "];
+    sa -> bar [penwidth=1.8, xlabel="w_aresetn  "];
+    sd -> bar [penwidth=1.8, xlabel="w_dfi_rstn  "];
+}

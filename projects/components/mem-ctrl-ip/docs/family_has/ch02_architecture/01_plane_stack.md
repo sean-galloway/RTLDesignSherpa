@@ -152,7 +152,7 @@ refuse any other value at elaboration
 `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_core.sv:615-616`,
 `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/gabbro_core.sv:706-708`), and
 andesite's wrapper binds BANK_PICK from its scheduler settings file
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:599`;
+(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:619`;
 its `REC_STORE` parameter was removed by memory-controllers MC-063).
 
 What differs by flavor is what the pick is asked to respect, because the
@@ -182,26 +182,26 @@ The three structural rules of the scheduler hold for every flavor:
 
 Read from the composition cores at HEAD.
 
-| | pumice | scoria | andesite | granite | gabbro |
-|---|---|---|---|---|---|
-| axi4-plane | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` |
-| `RD_RETURN_RING` | 0 | 0 | 0 | 1 | 1 |
-| storage-plane | `mc_store_cam` | `mc_store_cam` | `mc_store_cam` | `mc_store_bank_fifo` | `mc_store_bank_fifo` |
-| Entries per direction (core default, `CFG_NUM_ENTRIES` of each scheduler settings file since 2026-12-28) | 16 | 16 (8 until 2026-12-28) | 16 (8 until 2026-12-28) | 8 (16 until 2026-12-29) | 16, with bank queues 8 deep since 2026-12-29 |
-| scheduler | `mc_scheduler_plane` | `mc_scheduler_plane` | `andesite_scheduler_plane`, a wrapper around `mc_scheduler_plane` | `mc_scheduler_plane` | `mc_scheduler_plane` |
-| Init, mode registers | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core | andesite's own, inside its wrapper | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core |
-| Refresh | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core | andesite's own | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core |
-| Training plane | `mc_training_plane` | `mc_xddr3_training_plane` | `andesite_training_plane` | `mc_training_plane` | `mc_xddr3_training_plane` |
-| DFI plane | `mc_dfi_2p1_plane` | `mc_dfi_3p1_plane` | `mc_dfi_4p0_plane` | `mc_dfi_2p1_plane` | `mc_dfi_3p1_plane` |
-| `mc_ocelus_plane` (build option) | yes | yes | no | yes | yes |
-| `mc_perf_counters` (build option) | yes | no | no | yes, with `mc_age_perf_counters` | yes, with `mc_age_perf_counters` |
-| `mc_ras_plane` | no | no | no | no | no |
+| | pumice | scoria | andesite | granite | gabbro | diorite |
+|---|---|---|---|---|---|---|
+| axi4-plane | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` | `mc_axi4_plane` |
+| `RD_RETURN_RING` | 0 | 0 | 0 | 1 | 1 | 1 |
+| storage-plane | `mc_store_cam` | `mc_store_cam` | `mc_store_cam` | `mc_store_bank_fifo` | `mc_store_bank_fifo` | `mc_store_bank_fifo` |
+| Entries per direction (core default, `CFG_NUM_ENTRIES` of each scheduler settings file since 2026-12-28) | 16 | 16 (8 until 2026-12-28) | 16 (8 until 2026-12-28) | 8 (16 until 2026-12-29) | 16, with bank queues 8 deep since 2026-12-29 | 16, bank queues 8 deep (a starting value from gabbro, not measured; MC-065) |
+| scheduler | `mc_scheduler_plane` | `mc_scheduler_plane` | `andesite_scheduler_plane`, a wrapper around `mc_scheduler_plane` | `mc_scheduler_plane` | `mc_scheduler_plane` | `mc_scheduler_plane` |
+| Init, mode registers | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core | `mc_xddr4_init_sequencer`, `mc_xddr4_mode_register` inside andesite's wrapper | `mc_init_plane` | `mc_xddr3_init_sequencer`, `mc_xddr3_mode_register` in the core | `mc_xddr4_init_sequencer`, `mc_xddr4_mode_register` in the core |
+| Refresh | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core | `mc_xddr4_refresh_ctrl` inside andesite's wrapper | `mc_xddr2_refresh_ctrl` inside the scheduler plane | `mc_xddr3_refresh_ctrl` in the core | `mc_xddr4_refresh_ctrl` in the core |
+| Training plane | `mc_training_plane` | `mc_xddr3_training_plane` | `mc_xddr4_training_plane` | `mc_training_plane` | `mc_xddr3_training_plane` | `mc_xddr4_training_plane` (read leveling and CA / write-data training tied off) |
+| DFI plane | `mc_dfi_2p1_plane` | `mc_dfi_3p1_plane` | `mc_dfi_4p0_plane` | `mc_dfi_2p1_plane` | `mc_dfi_3p1_plane` | `mc_dfi_4p0_plane` |
+| `mc_ocelus_plane` (build option) | yes | yes | no | yes | yes | yes |
+| `mc_perf_counters` (build option) | yes | no | no | yes, with `mc_age_perf_counters` | yes, with `mc_age_perf_counters` | yes, with `mc_age_perf_counters` |
+| `mc_ras_plane` | no | no | no | no | no | no |
 
-: Table 4.5: Which controller builds which plane (`pumice_core.sv:773-787`, `:860`, `:1006`, `:1077`, `:1360`, `:1409`, `:1506`, `:1561`; `scoria_core.sv:712-726`, `:799`, `:991`, `:1030`, `:1069`, `:1113`, `:1404`, `:1472`, `:1608`; `andesite_core.sv:468-485`, `:594`, `:710`, `:907`, `:992`; `granite_core.sv:491-504`, `:618`, `:724`, `:762`, `:1028`, `:1106`, `:1195`, `:1242`, `:1262`; `gabbro_core.sv:585-598`, `:710`, `:857`, `:895`, `:936`, `:978`, `:1244`, `:1308`, `:1467`, `:1514`, `:1534`)
+: Table 4.5: Which controller builds which plane (`pumice_core.sv:773-787`, `:860`, `:1006`, `:1077`, `:1360`, `:1409`, `:1506`, `:1561`; `scoria_core.sv:712-726`, `:799`, `:991`, `:1030`, `:1069`, `:1113`, `:1404`, `:1472`, `:1608`; `andesite_core.sv:565-582`, `:689`, `:832`, `:1047`, `:1133`; `diorite_core.sv:553-574`, `:678`, `:804`, `:867`, `:906`, `:978`, `:1255`, `:1346`, `:1477`, `:1542` (working tree of 2026-12-29); `granite_core.sv:491-504`, `:618`, `:724`, `:762`, `:1028`, `:1106`, `:1195`, `:1242`, `:1262`; `gabbro_core.sv:585-598`, `:710`, `:857`, `:895`, `:936`, `:978`, `:1244`, `:1308`, `:1467`, `:1514`, `:1534`)
 
-diorite has no RTL and is not in the table. The entries per direction are
+diorite is in the table from the working tree of 2026-12-29 (uncommitted, simulation only; its core is `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/diorite_core.sv`). The entries per direction are
 the core defaults (`pumice_core.sv:62`, `scoria_core.sv:123`,
-`andesite_core.sv:64`, `granite_core.sv:43`, `gabbro_core.sv:74`, each
+`andesite_core.sv:84`, `granite_core.sv:43`, `gabbro_core.sv:74`, each
 `CFG_NUM_ENTRIES`, line 16 of the controller's scheduler settings file); a
 board build may set another value, and that value is in the controller's
 MAS. On 2026-12-29 the Micro Architect ruled 8 entries per direction for
@@ -229,9 +229,10 @@ results of 2026-12-27).
 ## What a controller still owns
 
 A controller owns its composition core, its package of defaults, its
-register block and its top. andesite also owns its DDR4 generation blocks
-(init sequencer, mode register, refresh, ZQ, page policy, training
-interfaces) inside `andesite_scheduler_plane` and
-`andesite_training_plane`
-(`research-ip/andesite-ddr4-lpddr4/rtl/macro/andesite_scheduler_plane.sv:378-549`),
-because they have one customer (doctrine 11).
+register block and its top. The DDR4 generation blocks (init sequencer,
+mode register, refresh, ZQ, write and read leveling, CA training, the
+command formatter and the training plane) were andesite's own while they
+had one customer (doctrine 11); since 2026-12-29 diorite is the second, and
+they are common-ip's `mc_xddr4_*`. What andesite still owns is its page
+policy and a set of blocks the core does not build (ODT, power-down, DFI
+signal pack, address mapper, arbiter wrapper, command-history checker).

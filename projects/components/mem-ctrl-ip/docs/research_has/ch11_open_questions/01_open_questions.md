@@ -35,12 +35,22 @@ proposal.
 | Is the aggregation CAM part of the class at its default? | Deferred 2026-12-15. With BL8 and depth 4 it missed 75 MHz; depth 8 did not place | memory-controllers MC-044 |
 | Should the streak cap's reset value be set from a board measurement? | Built; resets on at 32 on pumice and, since 2026-12-28, on scoria (scoria's was 16); andesite drives the same 32 from its settings file | memory-controllers MC-037 (open) |
 | Why is the read latency of four scoria multi-generator cells high? | Open, for latency only. In bandwidth the question is settled: on the aligned build of 2026-12-28 no cell is below the old stack of 2026-12-06 (105 of 189 cells up by 2 percent or more, 0 down; mean total 2,557.0 to 3,569.9 MB/s). The four `col_major_bl8` cells of `multigen` and `concurrent` under `defaults` and `open_page` are at 1,741.2 and 1,680.4 MB/s against 1,614.8 to 1,731.4 and 1,554.6 to 1,662.9 on the old stack, and read at 475.3 and 589.0 cycles mean latency against 126.7 to 180.3. Not root-caused | Chapter 9, "After the settings were aligned"; `projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/results/csv/char_scoria_board_aligned_old_vs_new_2026-12-28.csv` |
-| DDR4 bank groups on BANK_PICK | Needs a ruling. andesite spaces every command pair at the same-group value (legal, slower than DDR4 allows; cost not measured), and the record intakes drop the bank-group address bits, so addresses that differ only there alias | memory-controllers ISSUE-030 (open); Chapter 10 |
+| DDR4 bank groups on BANK_PICK | Needs a ruling. andesite spaces every command pair at the same-group value (legal, slower than DDR4 allows; cost not measured). The aliasing of the bank-group address bits was fixed on 2026-12-29 by folding the group into a flat 16-bank index (BUG-026) | memory-controllers ISSUE-030 (open); Chapter 10 |
 | The three mixed cells that read priority lowers on scoria | The reset value is settled: read priority (`SCHED_POLICY.dir_mode` since memory-controllers MC-063, `SCHED_KNOBS.bank_rd_prio` before) resets to 1 since 2026-12-28, as on pumice, by the class rule of one settings file per member. What stays open is its cost on three `windows` mixed cells against the build of that morning, which reset it to 0: `open_page/mixed_bl8` 4,305.4 to 3,624.5 MB/s, `close_page/mixed_bl8` 4,182.6 to 3,623.4, `defaults/mixed_bl8` 3,756.6 to 3,553.0. All three are above the old stack | memory-controllers MC-060, ISSUE-031; Chapter 9 |
 | scoria's `REC_FAIR_AGE` | To rule. At 2048 the streak cap acts only on a record that has waited 2048 cycles; scoria's top does not expose the parameter, and its adaptive direction switch ran on the settings file's constants with no register until MC-063 gave it `SCHED_DIR_ADAPT` and `SCHED_DIR_STARVE` | memory-controllers MC-060; Chapter 9 |
 | Narrow transfers on scoria | Lost on 2026-12-27: the narrow pack needs the return ring, and the record store uses the FIFO. No item restores them | memory-controllers MC-060; Chapters 7 and 9 |
 | Should the board suite gain read-write-mix and eviction cells? | The model puts pumice ahead of the product there; the board suite under-samples them | memory-controllers MC-053 |
 | Bank hashing on DDR3 and DDR4 | Open | memory-controllers MC-030 |
+| The DDR4 DFI plane to the level of the 3.1 plane | Open. No row lane and one command per DFI cycle; discards the PHY's init-complete; no lost-beat event or read-busy output; `rd_phase` / `wr_phase` unused. Step 1 (the move of the DDR4 blocks into `common-ip`) is done | memory-controllers MC-066 |
+| andesite has no ODT output | Open: the core drives no ODT pin and builds no ODT controller | memory-controllers BUG-031 |
+| andesite's tINIT3 wait comes from an 8-bit field | Open: the init sequencer's RESET_n-high to CKE-high wait does not fit the field at a 5 ns controller clock | memory-controllers BUG-032 |
+| Clock crossings in the DDR4 tops | Open. Signals cross from the controller clock to the DFI clock without a synchronizer or a constraint (CKE on one flop); the training plane feeds a case-mux into a synchronizer; no CDC tool was run | memory-controllers ISSUE-035, ISSUE-036 |
+| andesite's fub suite | 15 standing failures (142 passed), so the suite cannot vouch for andesite's own blocks | memory-controllers ISSUE-037 |
+| `andesite_top_geared` | Linted, never simulated | the 2026-12-29 DDR4 review (the tracker file named ISSUE-041 is a scoria item) |
+| CA-training timeout status | `cmd_req_o` is dropped on a timeout (BUG-033, closed); whether the timed-out status should stay sticky is open | memory-controllers BUG-033 |
+| LPDDR4 | Does not initialise on andesite or diorite; waits for a board | ruling of 2026-12-27 |
+| Settings are tuned per technology | Ruling of the Micro Architect, 2026-12-29: "my view on the settings is a moving target ... Now we know some settings will need to be updated for different technologies." A setting starts at the class reference's value (pumice for this class) and drifts, with its reason stated in the file; andesite's row lane is such a drift. Not measured on DDR4 | memory-controllers MC-065 |
+| Review before further andesite and diorite work | Ruling of the Micro Architect, 2026-12-30: "once the review is over we will work on andesite/diorite". The RTL was written 2026-12-29; its review is pending | the DDR4 review items above |
 | Rank through the record store | Every request maps to rank 0 today | memory-controllers MC-050 (open) |
 
 : Table 13.1: Decisions not yet made
@@ -75,8 +85,8 @@ proposal.
   common-ip fub and macro suites, the scoria top and macro suites and
   the andesite top and macro suites have passing runs of 2026-12-27. The
   scoria fub suite has 3 failing soak cells, of two blocks scoria no
-  longer builds, not root-caused; the andesite fub suite was not run
-  (Table 12.2).
+  longer builds, not root-caused; the andesite fub suite has 15 standing
+  failures on 2026-12-29 (ISSUE-037; Table 12.2).
 - **scoria and andesite in the model.** Neither move was run in
   Ramulator2 (memory-controllers MC-060).
 - **scoria as it stands.** Board-proven with the scheduler settings
@@ -84,7 +94,7 @@ proposal.
   four cells and the three mixed cells above. An open bug (scoria BUG-004, 2026-12-22)
   records failing soak cells. No 80 MHz build and no formal run of this
   tree.
-- **andesite.** Simulated only. The top cells and, since
+- **andesite.** Simulated only (func level, 2026-12-29: macro 8, top 13 passed; fub 15 failed, ISSUE-037). The top cells and, since
   memory-controllers MC-063, the shared store and scheduler bench at
   macro level exercise the record configuration; the bench checks the
   bank-group pin and the same-group spacing. The former macro scheduler
@@ -134,9 +144,9 @@ The book follows the RTL in every case below.
 | scoria HAS 0.13 and scoria `README.md` | The default pick core is the per-entry FR-FCFS core | `SCHED_CORE` must be BANK_PICK; any other value stops elaboration (`scoria_core.sv:141`, `:500-501`) |
 | scoria `PRD.md` | "26 FUBs", "no bitstream; 100 MHz timing open" | scoria has no FUBs of its own; three bitstreams are tracked and 100 MHz closed on 2026-12-06 and again, on the record store, on 2026-12-27 |
 | scoria board `README.md` | "no silicon run yet", an 80 MHz build | Board results at 80 and 100 MHz are in `results/` |
-| Family `README.md` status table | scoria "not board-validated"; andesite "Planned; structure only" | scoria ran on the Genesys 2; andesite has a core and tests. The class table of the same file says "andesite (DDR4, out of scope)" (`README.md:70`) |
-| andesite `README.md` | "No HAS, no RTL" | A core, two macros and 17 FUB files exist |
-| andesite HAS 0.7 | Plans `andesite_top`, `andesite_top_geared`, `andesite_axi4_plane`, `andesite_dfi_plane`; "248 DV tests green" | None of the four exists; the core uses the common planes; the suites that ran on 2026-12-27 are top (6 passed) and macro (18 passed) |
+| Family `README.md` status table | scoria "not board-validated"; andesite "Planned; structure only" | scoria ran on the Genesys 2; andesite has a core, two tops, a register block and tests (simulation only). The class table of the same file says "andesite (DDR4, out of scope)" (`README.md:70`) |
+| andesite `README.md` | "No HAS, no RTL" | A core, two tops, a register block, a scheduler-plane macro and eight FUB files exist (since 2026-12-29), and the DDR4 technology blocks are in `common-ip` as `mc_xddr4_*` |
+| andesite HAS 0.7 | Plans `andesite_top`, `andesite_top_geared`, `andesite_axi4_plane`, `andesite_dfi_plane`; "248 DV tests green" | `andesite_top` and `andesite_top_geared` exist since 2026-12-29; `andesite_axi4_plane` and `andesite_dfi_plane` do not (the core uses the common planes); the suites of 2026-12-29 are macro 8 passed, top 13 passed, fub 15 failed and 142 passed |
 | `common-ip/docs/03_dfi_boundary_lineage.md`, `04_jedec_generation_deltas.md` | Named as the family sources for the generation differences | Both are stubs with no tables; Chapters 8 to 10 were built from the RTL |
 | `scoria_top_geared.sv:97` comment at `RD_RET_DEPTH` | The return is the ring | On the record store it is the FIFO |
 | The pumice board top's comment at `RD_RET_DEPTH` | The return is the ring | On the record store it is the FIFO |

@@ -1,7 +1,10 @@
-// PROPOSED (2026-12-27): one axi4-plane, two storage-planes, one scheduler plane.
+// Proposed 2026-12-27, built since: one axi4-plane, two storage-planes, one scheduler plane.
+// Controller lists as built on 2026-12-29 (scoria and andesite ported by MC-060, diorite added by MC-066).
 digraph axi4_plane_family {
     rankdir=TB;
-    graph [splines=ortho, nodesep=1.4, ranksep=1.0, fontname="Helvetica"];
+    graph [splines=ortho, nodesep=1.4, ranksep=1.0, fontname="Helvetica", bgcolor="white",
+           label=<<B>One axi4-plane in front of either storage-plane; both present head records to the one scheduler plane (as built, 2026-12-29)</B>>,
+           labelloc=t, labeljust=c, fontsize=12];
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
 
@@ -10,8 +13,8 @@ digraph axi4_plane_family {
     axi [label="mc_axi4_plane\nthe same module in every controller\nRD_RETURN_RING per storage-plane",
          shape=box, peripheries=2, fillcolor="#D6E4F0", width=9];
 
-    sbf [label="mc_store_bank_fifo\ngranite, gabbro\nper-bank age FIFOs\nring: 1", shape=cylinder, fillcolor="#E8DFF5"];
-    scm [label="mc_store_cam\npumice (scoria, andesite later)\nrecord CAMs, same-id gate\nring: 0", shape=cylinder, fillcolor="#E8DFF5"];
+    sbf [label="mc_store_bank_fifo\ngranite, gabbro, diorite\nper-bank age FIFOs\nring: 1", shape=cylinder, fillcolor="#E8DFF5"];
+    scm [label="mc_store_cam\npumice, scoria, andesite\nrecord CAMs, same-id gate\nring: 0", shape=cylinder, fillcolor="#E8DFF5"];
     { rank=same; sbf; scm; }
     sbf -> scm [style=invis];
 

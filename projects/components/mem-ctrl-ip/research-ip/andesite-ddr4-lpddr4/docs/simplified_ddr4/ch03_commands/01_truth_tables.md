@@ -32,10 +32,10 @@ A command is latched on each rising CK edge from CS_n, ACT_n, RAS_n/A16, CAS_n/A
 Key mnemonics:
 
 - ACT = ACT_n low; the shared RAS/A16, CAS/A15, WE/A14 pins become address bits for the row.
-- PRE/PREA = ACT_n and RAS/A16 low, CAS/A15 high, WE/A14 low; A10/AP chooses one bank vs all banks.
+- PRE/PREA = ACT_n high, RAS/A16 low, CAS/A15 high, WE/A14 low; A10/AP chooses one bank vs all banks.
 - RD = CAS/A15 low, WE/A14 high; WR = CAS/A15 and WE/A14 low; A10/AP adds auto-precharge.
-- MRS = ACT_n, RAS/A16, CAS/A15, WE/A14 all low; BG1/BG0 and BA1/BA0 select the target mode register.
-- REF = ACT_n, RAS/A16, CAS/A15 low and WE/A14 high; the same encoding with falling CKE becomes self-refresh entry.
+- MRS = ACT_n high with RAS/A16, CAS/A15, WE/A14 all low; BG1/BG0 and BA1/BA0 select the target mode register.
+- REF = ACT_n high, RAS/A16 and CAS/A15 low, WE/A14 high; the same encoding with falling CKE becomes self-refresh entry.
 - A12/BC_n is the burst-length control: H = BL8, L = BC4. It is ignored when the mode register fixes the burst length.
 
 ## CKE truth table

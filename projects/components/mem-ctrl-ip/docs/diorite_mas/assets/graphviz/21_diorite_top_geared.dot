@@ -1,0 +1,39 @@
+// diorite_top_geared. Classes from diorite_top_geared.sv:
+//   reset_sync x2 (:325-349), flop chains -> Registered.
+//   axi4_dwidth_converter_wr / _rd (:376, :435), gaxi_skid_buffer channels inside -> Registered; built at the default (128 != 256).
+//   diorite_csr (:594), field flops -> Registered.
+//   config decode (:615-663): always_comb / assign only -> Combinational.
+//   diorite_core (:668): see its own figure -> Registered (its AXI and DFI outputs are flopped).
+digraph diorite_top_geared {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=1.1, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_top_geared at its defaults: 128-bit host AXI geared to the 256-bit core, the CSR block and its decode, one reset synchronizer per clock</B>>, labelloc=t, labeljust=c, fontsize=12];
+    hwr  [label="Host AXI4 write\nAW, W, B at 128 bits\n(flopped: converter skids)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    hcpu [label="Register bus\nPeakRDL cpuif, 12-bit address\n(flopped in the regblock)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hrd  [label="Host AXI4 read\nAR, R at 128 bits\n(flopped: converter skids)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    hrst [label="aresetn, dfi_rstn\n(asynchronous inputs)", style="rounded,filled", fillcolor="#E2EFDA", group=K];
+    { rank=same; hwr; hcpu; hrd; hrst; }
+    wconv [label="Write width converter\naxi4_dwidth_converter_wr - u_wr_conv\n128 to 256, g_conv", peripheries=2, fillcolor="#D6E4F0", group=W];
+    csr   [label="CSR block\ndiorite_csr - u_csr\nclk aclk, rst ~w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
+    rconv [label="Read width converter\naxi4_dwidth_converter_rd - u_rd_conv\n256 to 128, g_conv", peripheries=2, fillcolor="#D6E4F0", group=R];
+    rsync [label="Reset synchronizers\nreset_sync - u_reset_sync_aclk\nreset_sync - u_reset_sync_dfi_clk\nN = 3", peripheries=2, fillcolor="#D6E4F0", group=K];
+    { rank=same; wconv; csr; rconv; rsync; }
+    glue  [label="Config decode\npage-policy override, tRTW floor,\nmemtype select, DFI phase clamp", group=C];
+    core  [label="Controller core, 256-bit AXI\ndiorite_core - u_core", peripheries=2, fillcolor="#D6E4F0", group=C, width=12];
+    bar   [label="DFI 4.0 pin bus, init_done_o, init_err_o, Ocelus AXI4-Lite master: straight out of the core (flopped)",
+           style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=11.5, group=C];
+    hwr -> wconv  [dir=both, xlabel="AW, W down  \nB back  "];
+    wconv -> core [dir=both, xlabel="c_aw*, c_w* down  \nc_b* back  \nat 256 bits  "];
+    hcpu -> csr   [dir=both, style=dashed, color="#777777", xlabel="register\nread / write  "];
+    csr -> glue   [style=dashed, color="#777777", xlabel="hwif_out\nfields  "];
+    glue -> core  [style=dashed, color="#777777", xlabel="config ports,  \nstatus back (hwif_in)  "];
+    hrd -> rconv  [dir=both, xlabel="  AR down\n  R back"];
+    rconv -> core [dir=both, xlabel="  c_ar* down\n  c_r* back\n  at 256 bits"];
+    hrst -> rsync [style=dashed, color="#777777", xlabel="  async assert"];
+    rsync -> core [style=dashed, color="#777777", xlabel="  w_aresetn, w_dfi_rstn\n  to every block below"];
+    core -> bar   [penwidth=1.8, xlabel="DDR Command, Write to DDR,  \nRead from DDR  "];
+    hwr -> hcpu -> hrd -> hrst [style=invis];
+    wconv -> csr -> rconv -> rsync [style=invis];
+}

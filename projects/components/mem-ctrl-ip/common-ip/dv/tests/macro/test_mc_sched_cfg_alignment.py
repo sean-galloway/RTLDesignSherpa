@@ -117,10 +117,12 @@ def _find(tree, field):
 
 # The controllers that carry a generated register map.
 MAPS = {
-    "pumice":  "regs/generated/pumice_csr_regmap.py",
-    "scoria":  "regs/generated/scoria_csr_regmap.py",
-    "granite": "regs/generated/granite_csr_regmap.py",
-    "gabbro":  "regs/generated/gabbro_csr_regmap.py",
+    "pumice":   "regs/generated/pumice_csr_regmap.py",
+    "scoria":   "regs/generated/scoria_csr_regmap.py",
+    "andesite": "regs/generated/andesite_csr_regmap.py",
+    "granite":  "regs/generated/granite_csr_regmap.py",
+    "gabbro":   "regs/generated/gabbro_csr_regmap.py",
+    "diorite":  "regs/generated/diorite_csr_regmap.py",
 }
 
 # The scheduler register block (common-ip/regs/mc_sched_csr.rdl): every field,
@@ -179,19 +181,29 @@ _PERF_PAGE = "class: the perf-efficient class resets to the hybrid page policy (
 _PERF_TR = ("class: the hybrid page policy's idle timeout (2); the research class resets to 0, "
             "its armed close-on-drain replaced the timer")
 _DDR3_TRP = "technology: the field resets to the map's own tRP reset, 3 on DDR3 and 15 on DDR2"
+_DDR4_TRP = ("technology: the field resets to the map's own tRP reset, 3 on the DDR4 maps "
+             "(DDR4-1600 tRP 13.75 ns at a 5 ns controller cycle) and 15 on DDR2")
 RESET_DRIFT = {
     ("granite", "SCHED_POLICY", "age_thresh"): (4, _PERF_AGE),
     ("gabbro",  "SCHED_POLICY", "age_thresh"): (4, _PERF_AGE),
+    ("diorite", "SCHED_POLICY", "age_thresh"): (4, _PERF_AGE),
     ("granite", "SCHED_WR_WM", "wr_batch_max"): (255, _PERF_BATCH),
     ("gabbro",  "SCHED_WR_WM", "wr_batch_max"): (255, _PERF_BATCH),
+    ("diorite", "SCHED_WR_WM", "wr_batch_max"): (255, _PERF_BATCH),
     ("granite", "PAGE_POLICY_CFG", "policy_mode"): (4, _PERF_PAGE),
     ("gabbro",  "PAGE_POLICY_CFG", "policy_mode"): (4, _PERF_PAGE),
+    ("diorite", "PAGE_POLICY_CFG", "policy_mode"): (4, _PERF_PAGE),
     ("granite", "PAGE_TIMEOUT_CFG", "tr_init"): (2, _PERF_TR),
     ("gabbro",  "PAGE_TIMEOUT_CFG", "tr_init"): (2, _PERF_TR),
+    ("diorite", "PAGE_TIMEOUT_CFG", "tr_init"): (2, _PERF_TR),
     ("scoria",  "TIMINGS_RP_AP", "tRP_AP_RD"): (3, _DDR3_TRP),
     ("scoria",  "TIMINGS_RP_AP", "tRP_AP_WR"): (3, _DDR3_TRP),
     ("gabbro",  "TIMINGS_RP_AP", "tRP_AP_RD"): (3, _DDR3_TRP),
     ("gabbro",  "TIMINGS_RP_AP", "tRP_AP_WR"): (3, _DDR3_TRP),
+    ("andesite", "TIMINGS_RP_AP", "tRP_AP_RD"): (3, _DDR4_TRP),
+    ("andesite", "TIMINGS_RP_AP", "tRP_AP_WR"): (3, _DDR4_TRP),
+    ("diorite",  "TIMINGS_RP_AP", "tRP_AP_RD"): (3, _DDR4_TRP),
+    ("diorite",  "TIMINGS_RP_AP", "tRP_AP_WR"): (3, _DDR4_TRP),
 }
 
 
@@ -306,6 +318,7 @@ INSTANCES = {
     "andesite": "rtl/macro/andesite_scheduler_plane.sv",
     "granite":  "rtl/top/granite_core.sv",
     "gabbro":   "rtl/top/gabbro_core.sv",
+    "diorite":  "rtl/top/diorite_core.sv",
 }
 
 # The documented exceptions to the binding form: (rock, parameter) -> (the
@@ -412,15 +425,32 @@ def test_mc_sched_plane_binds_the_settings(rock):
 # offset, one name. LAYOUT_DIFF lists the fields of a shared register that are
 # absent from a map, or differ in bits or software access: (register, field)
 # -> the reason. An entry that no longer describes a difference fails.
-_G_CTRL = "feature: gabbro has no CSR-started init, power-state requests or soft reset; the bits are holes there"
-_G_STATUS = "feature: gabbro reports no init error, power state, PASR or version match; the bits are holes there"
-_G_INIT = "feature: gabbro's init sequencer takes no tRP / tRFC wait; the bits are holes there"
-_DDR3_PHY = "technology: a DDR3 PHY field; a hole in the DDR2 maps"
-_DDR3_REF = "technology: a DDR3 refresh-controller field; a hole in pumice's map"
-_G_REF = "feature: gabbro builds no per-bank refresh mode; the bits are holes there"
-_DDR3_CL = "technology: DDR3 decodes CL / CWL from the mode registers (read-only); DDR2 programs them"
+# gabbro, and the DDR4 controllers andesite and diorite, start init out of
+# reset and build no power-state FSM: the same holes in all three maps.
+_G_CTRL = ("feature: gabbro, andesite and diorite have no CSR-started init (it starts out of reset), "
+           "no power-state requests and no soft reset; the bits are holes there")
+_G_STATUS = ("feature: gabbro, andesite and diorite report no power state, PASR, init step or version "
+             "match; the bits are holes there")
+_G_INIT_ERR = ("feature: gabbro reports no init error (DDR3 only, nothing can refuse); the bit is a hole "
+               "there. The DDR4 maps keep it: the DDR4 sequencer latches it on a memory type it does not build")
+_G_INIT = ("feature: the init of gabbro and of diorite (gabbro's composition on DDR4) takes no tRP / "
+           "tRFC wait; the bits are holes there")
+_DDR3_PHY = ("technology / feature: the tphy_wrdata delay and static ODT are stages of the DDR3 cores, and "
+             "of diorite_core (gabbro's write path on DDR4); a hole in the DDR2 maps and in andesite's "
+             "(andesite_core builds neither stage and mc_dfi_4p0_plane has neither port)")
+_DDR3_REF = "technology: a DDR3 / DDR4 refresh-controller field; a hole in pumice's map"
+_G_REF = ("feature: gabbro and diorite (the perf-efficient DDR3 / DDR4 controllers) build no per-bank "
+          "refresh mode; the bits are holes there")
+_DDR3_CL = ("technology: DDR3 decodes CL / CWL from the mode registers (read-only); DDR2 programs them; "
+            "a hole in the DDR4 maps (mc_xddr4_mode_register exports no CL / CWL decode)")
 _CL_OVERLAP = ("technology, left as found: DDR3's bl_dec [27:24] and DDR2's tRFCpb [31:24] share bits "
-               "of TIMINGS_CL_CWL_WR")
+               "of TIMINGS_CL_CWL_WR; both are holes in the DDR4 maps")
+_DDR4_ROW = ("technology: mc_dfi_4p0_plane has no row lane (CFG_DUAL_ISSUE 0 on andesite and diorite, "
+             "memory-controllers MC-066), so the row-lane phase is a hole in the DDR4 maps")
+_DDR4_XPR = ("technology: the DDR4 init sequencer's CKE wait is INIT_TIMING3.t_cke_wait; the DDR3 tXPR "
+             "wait is a hole in the DDR4 maps")
+_DDR4_MRWR = ("technology: mc_xddr4_mode_register has no MR0 write-recovery decode; the DDR3 mr_wr "
+              "read-back is a hole in the DDR4 maps")
 LAYOUT_DIFF = {
     ("CTRL", "init_start"): _G_CTRL,
     ("CTRL", "pwr_req_active"): _G_CTRL,
@@ -428,9 +458,13 @@ LAYOUT_DIFF = {
     ("CTRL", "pwr_req_low_power"): _G_CTRL,
     ("CTRL", "pwr_req_self_refresh"): _G_CTRL,
     ("CTRL", "soft_reset"): _G_CTRL,
-    ("CTRL", "restart_quiesce_en"): "class: the restart quiesce is a research-class feature; a hole in the perf-efficient maps",
+    ("CTRL", "restart_quiesce_en"): ("class: the restart quiesce is a research-class feature; a hole in the "
+                                     "perf-efficient maps, and in andesite's (CFG_RESTART_QUIESCE 0 there: "
+                                     "no quiesce built)"),
+    ("DFI_PHASE", "row_phase"): _DDR4_ROW,
     ("INIT_TIMING1", "t_rfc_wait"): _G_INIT,
     ("INIT_TIMING1", "t_rp_wait"): _G_INIT,
+    ("INIT_TIMING2", "t_xpr_wait"): _DDR4_XPR,
     ("PHY_TIMING", "memtype"): ("feature: gabbro is DDR3 only (gabbro_core has no memory-type input and no "
                                "LPDDR3 path), so the bit is a read-only 0 there; writable on the others"),
     ("PHY_TIMING", "odt_static"): _DDR3_PHY,
@@ -442,9 +476,9 @@ LAYOUT_DIFF = {
     ("REF_CTRL", "trefi_derate"): _DDR3_REF,
     ("REF_CTRL", "mode"): _G_REF,
     ("REF_CTRL", "perbank_supported"): _G_REF,
-    ("SCHED_FAIR_CFG", "bc4_otf"): "technology: BC4 on-the-fly is DDR3 only; a hole in pumice's map",
+    ("SCHED_FAIR_CFG", "bc4_otf"): "technology: BC4 on-the-fly is DDR3 only; a hole in pumice's and andesite's maps",
     ("SCHED_WR_WM", "wr_batch_max"): _PERF_BATCH,
-    ("STATUS", "init_error"): _G_STATUS,
+    ("STATUS", "init_error"): _G_INIT_ERR,
     ("STATUS", "init_step_dbg"): _G_STATUS,
     ("STATUS", "pasr_active"): _G_STATUS,
     ("STATUS", "power_state"): _G_STATUS,
@@ -453,6 +487,7 @@ LAYOUT_DIFF = {
     ("TIMINGS_CL_CWL_WR", "CWL"): _DDR3_CL,
     ("TIMINGS_CL_CWL_WR", "bl_dec"): _CL_OVERLAP,
     ("TIMINGS_CL_CWL_WR", "tRFCpb"): _CL_OVERLAP,
+    ("WRLVL_STATUS1", "mr_wr"): _DDR4_MRWR,
 }
 
 

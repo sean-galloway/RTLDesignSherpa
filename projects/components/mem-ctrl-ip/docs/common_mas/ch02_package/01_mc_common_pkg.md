@@ -55,7 +55,7 @@ record box shows both record types: they differ only in the last fields.
 
 Every controller core imports `mc_common_pkg` by name, beside its own
 package: `granite_core.sv:28`, `gabbro_core.sv:56`, `pumice_core.sv:35`,
-`scoria_core.sv:104`, `andesite_core.sv:47`.
+`scoria_core.sv:104`, `andesite_core.sv:67`, `diorite_core.sv:78`.
 
 The three research controllers' packages also import and re-export it
 (`pumice_pkg.sv:30-31`, `scoria_pkg.sv:31-32`, `andesite_pkg.sv:32-33`, in
@@ -80,10 +80,10 @@ Three bits: bit 2 is the low-power axis and bits 1:0 are the generation
 |---|---|---|
 | `MEMTYPE_DDR2` | 3'b000 | granite, pumice |
 | `MEMTYPE_DDR3` | 3'b001 | gabbro, scoria, pumice (`pumice_top`) |
-| `MEMTYPE_DDR4` | 3'b010 | andesite |
+| `MEMTYPE_DDR4` | 3'b010 | andesite, diorite |
 | `MEMTYPE_LPDDR2` | 3'b100 | granite (`granite_top_geared`), pumice (`pumice_top`) |
 | `MEMTYPE_LPDDR3` | 3'b101 | scoria, andesite (`andesite_scheduler_plane`) |
-| `MEMTYPE_LPDDR4` | 3'b110 | andesite |
+| `MEMTYPE_LPDDR4` | 3'b110 | andesite, diorite (carried; LPDDR4 does not initialise) |
 
 : Table 4.1: memtype_e
 
@@ -368,17 +368,19 @@ Since memory-controllers MC-063 pumice, scoria and andesite set
 (`CFG_RUNTIME_POLICY_KNOBS`, line 63 of `pumice_sched_cfg.svh`,
 `scoria_sched_cfg.svh` and `andesite_sched_cfg.svh`; bound at
 `pumice_core.sv:1134`, `scoria_core.sv:1172` and
-`andesite_scheduler_plane.sv:639`). Before MC-063 only scoria did.
+`andesite_scheduler_plane.sv:659`). Before MC-063 only scoria did.
 
 - pumice and scoria drive the struct from their ports, which their
   register blocks drive (`pumice_core.sv:1048-1070`, `:1159`;
   `scoria_core.sv:907-929`, `:1197`). They drive all of the fields, the
   13 that only `mc_cmd_arb_frfcfs` reads included; in a BANK_PICK build
   those 13 reach no logic.
-- andesite has no register block and drives every field with the
-  setting of the same name (`andesite_scheduler_plane.sv:346-368`,
-  `:676`), so its latch reloads the values it reset to.
-- granite and gabbro set the parameter to 0 and leave the struct input
+- andesite takes the knobs as run-time ports of the core and the wrapper,
+  each defaulting to the setting of the same name
+  (`andesite_core.sv:149`, `:795`; `andesite_scheduler_plane.sv:88-135`);
+  `andesite_top` drives them from the register block (`andesite_top.sv:324`)
+  since 2026-12-29, so its latch reloads register values.
+- granite, gabbro and diorite (`CFG_RUNTIME_POLICY_KNOBS` 0, `diorite_sched_cfg.svh`; bound at `diorite_core.sv:1038`) set the parameter to 0 and leave the struct input
   at its default of 0.
 
 The latch resets to the plane's parameters, not to 0, so a controller

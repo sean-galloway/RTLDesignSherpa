@@ -1,33 +1,29 @@
-// andesite_training_plane: plane FSM, three training interfaces, the common training shell, pin synchronizers. andesite MAS.
-// This .dot is the source.
-// Classes from the RTL (andesite_training_plane.sv): plane FSM (:125-176) -> FSM; u_wrlvl, u_rdlvl, u_ca_train (:201-288) -> FSM;
-//   u_shell mc_training_shell (:329-358) -> pick (fixed-priority slot select); synchronizers (:403-469) -> Registered.
+// mc_xddr4_training_plane as andesite_core builds it (u_train_plane, andesite_core.sv:1047-1119) and as
+// andesite_top connects it to the register block (andesite_top.sv:261-284, :543-601). andesite MAS. This .dot is the source.
+// The plane's inside is in the shared chapter (shared_mas/ch_xddr4_training_plane, figure xddr4trn_plane).
+// Classes: the plane holds the plane state machine and three interface state machines -> FSM; everything else here is a
+// boundary of the drawn unit -> Interface.
 digraph andesite_training_plane {
     rankdir=TB;
-    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box, margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
-    graph [splines=ortho, nodesep=0.9, ranksep=1.0, newrank=true, fontname="Helvetica",
-           label=<<B>andesite_training_plane: one plane state machine starts one of three training interfaces; commands leave through the common shell, pins through synchronizers</B>>, labelloc=t, labeljust=c, fontsize=12];
-    ctl  [label="Control ports (aclk)\nwrlvl_en from MR1[7], wrlvl_strobe_i,\nrdlvl_en_i, ca_train_en_i, wdq_cal_en_i,\nwaits and timeouts", style="rounded,filled", fillcolor="#E2EFDA", group=C];
-    pf   [label="Plane state machine - r_state\nIDLE, WRLVL, RDLVL, CA\npending flops for read leveling, CA and WDQ;\nwrite leveling first, then read leveling, then CA / WDQ", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
-    wl   [label="Write leveling\nandesite_wrlvl_ifc - u_wrlvl\nno DRAM commands", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=L];
-    rl   [label="Read leveling\nandesite_rdlvl_ifc - u_rdlvl\nMRS to MR3 (MPR on / off)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=C];
-    ca   [label="CA / WDQ training\nandesite_ca_train_ifc - u_ca_train\nMPC enter / exit (LPDDR4)", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
-    { rank=same; wl; rl; ca; }
-    sh   [label="Common training shell\nmc_training_shell - u_shell\n2 slots, fixed priority: slot 0 read leveling, slot 1 CA / WDQ", shape=polygon, sides=4, distortion=0.08, fillcolor="#FFF2CC", width=7, height=0.9, group=C];
-    sy   [label="Pin synchronizers\ncdc_synchronizer x 7 (3 flops), sync_pulse x 1\naclk to dfi_clk and dfi_clk to aclk", peripheries=2, fillcolor="#D6E4F0", group=L];
-    { rank=same; sy; sh; }
-    sched [label="To andesite_scheduler_plane (aclk)\ntrn_cmd_req / op / bank / addr / mpc;\ngrant back", style="rounded,filled", fillcolor="#E2EFDA", group=C];
-    pins [label="DFI training pins (dfi_clk)\ndfi_phylvl_req_cs_n_o / ack_cs_n_i, dfi_phy_wrlvl_cs_n_o,\ndfi_wrlvl_strobe_o, dfi_prime_dq_i (write leveling);\ndfi_phylvl_req_cs_n_i / ack_cs_n_o, dfi_phy_rdlvl_cs_n_o", style="rounded,filled", fillcolor="#E2EFDA", group=L];
-    { rank=same; pins; sched; }
-    ctl -> pf [xlabel="start requests   "];
-    pf -> wl [xlabel="pins selected   \nin WRLVL   "];
-    pf -> rl [xlabel="   start (done back)"];
-    pf -> ca [xlabel="   start\n   (done back)"];
-    rl -> sh [penwidth=1.8, xlabel="   MRS request"];
-    ca -> sh [xlabel="   MPC request"];
-    wl -> sy [dir=both, xlabel="request, mode, strobe down   \nack, prime DQ up   "];
-    rl -> sy [dir=both, style=dashed, color="#777777", constraint=false, xlabel="ack, mode;\nPHY request"];
-    sh -> sched [dir=both, penwidth=1.8, xlabel="   one training command\n   (grant back)"];
-    sy -> pins [dir=both, xlabel="pins   "];
+    graph [splines=ortho, nodesep=1.3, ranksep=1.0, newrank=true, fontname="Helvetica", bgcolor="white",
+           label=<<B>The DDR4 training plane as andesite builds it: controls from andesite_top's registers, one training command to the scheduler plane,<BR/>the DFI leveling pins, and 22 status signals back to read-only registers</B>>, labelloc=t, labeljust=c, fontsize=12];
+    mr   [label="wrlvl_en (aclk)\nMR1[7] of the mode-register image,\nfrom andesite_scheduler_plane", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    csr  [label="Register fields (aclk, andesite_top)\nWRLVL_CFG, WRLVL_TIMING0..2;\nRDLVL_CFG, RDLVL_MR3, RDLVL_TIMING0..2;\nCATRN_CFG, CATRN_MPC_CA, CATRN_MPC_WDQ, CATRN_TIMING0..1", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    smp  [label="Sample inputs (top-level pins)\nmpr_pattern_i, ca_sample_i, wdq_sample_i\nnot synchronized", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; mr; csr; smp; }
+    mr -> csr -> smp [style=invis];
+    pl   [label="DDR4 training plane\nmc_xddr4_training_plane - u_train_plane\nNUM_CS = the core's NUM_CS (1); runs on aclk,\npin synchronizers to and from dfi_clk inside", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", width=17, group=C];
+    sch  [label="Scheduler plane (aclk)\nandesite_scheduler_plane - u_sched_plane\ntraining command port trn_cmd_*", style="rounded,filled", fillcolor="#E2EFDA", group=L];
+    st   [label="Read-only registers (aclk, andesite_top)\nWRLVL_STATUS0 / 1, RDLVL_STATUS0 / 1,\nCATRN_STATUS0 / 1", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; sch; st; }
+    bar  [label="DFI training pins (dfi_clk): dfi_phylvl_req_cs_n_o, dfi_phylvl_ack_cs_n_i, dfi_phy_wrlvl_cs_n_o, dfi_wrlvl_strobe_o, dfi_prime_dq_i | dfi_phylvl_req_cs_n_i, dfi_phylvl_ack_cs_n_o, dfi_phy_rdlvl_cs_n_o", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, width=13, group=C];
+    mr  -> pl  [style=dashed, color="#777777", xlabel="write-leveling      \nmode      "];
+    csr -> pl  [xlabel="starts, chip selects,      \nimages, waits, timeouts      "];
+    smp -> pl  [xlabel="pattern,      \nsamples      "];
+    pl  -> sch [dir=both, penwidth=1.8, xlabel="MRS / MPC request      \n(grant back)      "];
+    pl  -> st  [style=dashed, color="#777777", xlabel="      22 status signals"];
+    pl  -> bar [dir=both, xlabel="      leveling requests, mode selects, strobe down;\n      PHY ack, PHY request, prime DQ up"];
+    sch -> bar [style=invis];
 }

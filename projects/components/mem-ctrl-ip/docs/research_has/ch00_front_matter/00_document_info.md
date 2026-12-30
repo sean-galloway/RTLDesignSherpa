@@ -65,6 +65,8 @@ in this book presents a plan as built.
 |---|---|---|
 | 0.1 | 2026-12-27 | The generic ideas of the research class and a chapter for each technology. Documents the tree at commit ae51a748f with the fixes of 2026-12-27, the single axi4-plane of the same date and the move of scoria and andesite onto it and onto the record store (memory-controllers MC-060, same date) applied, and carries the Micro Architect's four rulings of 2026-12-27 (record store, one axi4-plane, DDR4, LPDDR). |
 
+| 0.1 | 2026-12-30 | andesite gains a top, a register block and a geared top (2026-12-29), and its DDR4 technology blocks move to `common-ip` as `mc_xddr4_*`; Chapter 8, the DFI-plane table, sizing, method and open-questions rows rewritten from that tree. The book stays at 0.1 |
+
 : Table 2.2: Revision history
 
 ## Chapter conventions
@@ -119,18 +121,31 @@ storage-plane `mc_store_cam`
 suite passed on this tree on 2026-12-27 (Chapter 12); no pumice build,
 board run or formal run has been made with it.
 
+**andesite since 2026-12-29 (working tree, not committed).** andesite has
+`andesite_top` and `andesite_top_geared` (`rtl/top/`) and a register block
+(`regs/andesite_csr.rdl`, generated documents in
+`regs/generated/docs/andesite_csr.md`); its core takes 16 flat banks
+(BUG-026) and run-time scheduler inputs; the DDR4 technology blocks are the
+shared `mc_xddr4_*` of `common-ip/rtl/fub/` and `rtl/macro/`. Simulation
+only: func level from clean, macro 8 passed, top 13 passed, fub 15 failed
+and 142 passed (ISSUE-037); lint 0 errors. Not run: FULL level, formal,
+synthesis, timing, any board. diorite, the perf-efficient DDR4 member,
+exists on the same date and shares those blocks (perf-efficient HAS,
+Chapter 11).
+
 **scoria and andesite on the same structure.** On 2026-12-27 both cores
 were moved to `mc_axi4_plane` with the issue-order FIFO and to
 `mc_store_cam`, with the BANK_PICK core, exact head records and the
 record lock, wired as pumice wires them (memory-controllers MC-060;
 `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:712`, `:799`,
-`:1113`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:468`,
-`:594`, `:710`). Neither builds the pooled per-burst CAM store, the
+`:1113`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:565`,
+`:689`, `:832`). Neither builds the pooled per-burst CAM store, the
 per-burst plane, the per-entry FR-FCFS core, combining or snarf any
 more, and scoria lost narrow transfers. scoria has a board pass of this
 tree (Genesys 2, 100 MHz, 189 cells, 0 mismatched; Chapter 9); andesite
 is simulated only and has one ruling open, on DDR4 bank groups
-(memory-controllers ISSUE-030; Chapter 10). The archived per-burst
+(memory-controllers ISSUE-030; Chapter 10). Chapter 8 (DDR4) additionally
+documents the uncommitted working tree of 2026-12-29 (next paragraph). The archived per-burst
 sources are still compiled by one common-ip test and four formal
 directories (Chapter 12).
 

@@ -33,7 +33,7 @@ digraph lineup {
   <TD BGCOLOR="#E2EFDA"><B>perf-efficient</B><BR/>perf-efficient-ip/</TD>
   <TD BGCOLOR="#D6E4F0"><B>granite</B><BR/>built, board: Nexys A7<BR/>mc_store_bank_fifo, read return ring</TD>
   <TD BGCOLOR="#D6E4F0"><B>gabbro</B><BR/>built, board: Genesys 2<BR/>mc_store_bank_fifo, read return ring</TD>
-  <TD><B>diorite</B><BR/>configuration document only<BR/>no RTL</TD>
+  <TD BGCOLOR="#D6E4F0"><B>diorite</B><BR/>built, simulated, no board<BR/>mc_store_bank_fifo, read return ring</TD>
  </TR>
  <TR>
   <TD BGCOLOR="#E2EFDA"><B>research</B><BR/>research-ip/</TD>
@@ -46,7 +46,7 @@ digraph lineup {
   <TD COLSPAN="3" BGCOLOR="#D6E4F0">mc_axi4_plane (the one axi4-plane)  -  mc_scheduler_plane with BANK_PICK (mc_cmd_arb_bank)  -  mc_common_pkg, mc_rec_pkg</TD>
  </TR>
  <TR>
-  <TD COLSPAN="4" BORDER="0" ALIGN="LEFT">Blue: RTL built.  White: planned, no RTL.  LPDDR is carried in RTL where built and is not board-run: there is no LPDDR board.</TD>
+  <TD COLSPAN="4" BORDER="0" ALIGN="LEFT">Blue: RTL built (andesite and diorite: simulated only, no board).  White: planned, no RTL.  LPDDR is carried in RTL where built and is not board-run: there is no LPDDR board.</TD>
  </TR>
 </TABLE>>];
 }

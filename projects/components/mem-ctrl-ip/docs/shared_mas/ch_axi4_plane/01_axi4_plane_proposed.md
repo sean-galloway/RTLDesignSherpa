@@ -43,6 +43,9 @@ the scheduler plane are already shared in this way. The AXI4 plane is not.
 | gabbro (DDR3) | `mc_axi4_plane` | `mc_bank_fifo_store` | ring, AR order |
 | pumice (DDR2) | `mc_axi4_rec_plane` | record CAMs, inside the plane | FIFO, issue order |
 | scoria (DDR3), andesite (DDR4) | `mc_axi4_plane` | the archived pooled CAM store | ring, AR order |
+| diorite (DDR4), added 2026-12-29 | `mc_axi4_plane` (`diorite_core.sv:553`) | `mc_store_bank_fifo` (`diorite_core.sv:678`) | ring, AR order (`RD_RETURN_RING` 1) |
+
+Table AX.1 is the state of 2026-12-27 when this proposal was written, kept for the record, with diorite added as the one row of a later date. The state as built is Table AX.9 of [the shared axi4-plane chapter](01_axi4_plane.md): pumice, scoria and andesite have since moved to `mc_axi4_plane` on `mc_store_cam` with the ring off (`RD_RETURN_RING` 0; andesite `andesite_core.sv:580`).
 
 `mc_axi4_rec_plane` is two things in one module: pumice's AXI4 side (the write
 and read intakes, the page split and the read return) and pumice's store (the
@@ -75,12 +78,12 @@ line.
 
 | Proposed name | Today | Built by | Keeps reads of one AXI id in AR order |
 |---|---|---|---|
-| `mc_store_bank_fifo` | `mc_bank_fifo_store` | granite, gabbro; the budget build with `NUM_QUEUES` 1 to 3 | no (bank queues, no id term) |
-| `mc_store_cam` | `mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_bank_head_records` | pumice; scoria and andesite when they are taken back up (MC-060) | yes (the same-id issue gate) |
+| `mc_store_bank_fifo` | `mc_bank_fifo_store` | granite, gabbro, diorite; the budget build with `NUM_QUEUES` 1 to 3 | no (bank queues, no id term) |
+| `mc_store_cam` | `mc_rec_wr_cam`, `mc_rec_rd_cam`, `mc_bank_head_records` | pumice; scoria and andesite since MC-060 (2026-12-27) | yes (the same-id issue gate) |
 
 The older pooled CAM store (`mc_storage_plane`, `mc_wr_data_cam`,
 `mc_rd_cmd_cam`) was moved to the `archive/` directories of `common-ip/rtl`
-on 2026-12-27. Scoria and andesite compile it from there until MC-060.
+on 2026-12-27. Scoria and andesite compiled it from there until MC-060 moved them to `mc_store_cam` the same day.
 The entry store (`mc_xddr2_entry_store`), the direction store
 (`mc_dir_fifo_store`), the tag-queue wrapper (`mc_tagq_fifo_store`) and the
 plain return FIFO (`mc_rd_return_fifo`) were archived the same day; the

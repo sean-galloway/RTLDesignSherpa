@@ -1,0 +1,59 @@
+// diorite_core: the planes and what crosses between them. Classes from diorite_core.sv and the instantiated RTL:
+//   u_axi_plane (:553): outputs through skids / FIFOs -> Registered.  u_fifo_store (:678): write-data buffer and bank queues -> Storage.
+//   u_init (:804): named states (mc_xddr4_init_sequencer.sv:107-121) -> FSM.   u_mode_reg (:867): image flops -> drawn with u_init.
+//   u_refresh (:906): counters and strict-flop outputs, no named states (mc_xddr4_refresh_ctrl.sv:232-410) -> Registered.
+//   u_zq (:952): ZQ_IDLE / REQ / HOLD / DEFER (mc_xddr4_zq_ctrl.sv:77-82) -> FSM.
+//   u_train_plane (:1255): ST_IDLE / WRLVL / RDLVL / CA (mc_xddr4_training_plane.sv:127-132) -> FSM.
+//   u_sched_plane (:978): the pick -> Arbiter / pick.   u_dfi_plane (:1346): registered pins -> Registered.
+digraph diorite_core {
+    rankdir=TB;
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+    graph [splines=ortho, nodesep=0.9, ranksep=0.95, newrank=true, fontname="Helvetica",
+           label=<<B>diorite_core at the simulation design point: the planes and what crosses between them (aclk above the DFI plane, dfi_clk below it)</B>>, labelloc=t, labeljust=c, fontsize=12];
+    hw [label="Core AXI W\n256-bit (flopped: plane skid)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    hq [label="Core AXI AW, AR\n(flopped: plane skids)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    hr [label="Core AXI R, B\n(flopped: plane skids)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; hw; hq; hr; }
+    hw -> hq -> hr [style=invis];
+    axi [label="axi4-plane\nmc_axi4_plane - u_axi_plane (RD_RETURN_RING 1, HAS_BG 0)", peripheries=2, fillcolor="#D6E4F0", group=C, width=7.5];
+    wbuf [label="Write-data buffer\nmc_store_bank_fifo -\nu_fifo_store", shape=cylinder, fillcolor="#E8DFF5", group=W];
+    q [label="Bank queues and head records\nmc_store_bank_fifo - u_fifo_store\nNUM_ENTRIES 16, BANK_FIFO_DEPTH 8", shape=cylinder, fillcolor="#E8DFF5", group=C];
+    ret [label="Read return handoff\nrd_dfi_ret (flopped:\ncrossing FIFO)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; wbuf; q; ini; rfc; zq; trn; }
+    wbuf -> q [style=invis];
+    ini [label="DDR4 init + MR shadow\nmc_xddr4_init_sequencer - u_init\nmc_xddr4_mode_register - u_mode_reg", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M1];
+    rfc [label="Elastic refresh\nmc_xddr4_refresh_ctrl -\nu_refresh", peripheries=2, fillcolor="#D6E4F0", group=M2];
+    zq [label="Periodic ZQCS\nmc_xddr4_zq_ctrl - u_zq", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M3];
+    trn [label="Training\nmc_xddr4_training_plane -\nu_train_plane", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=M4];
+    q -> ini -> rfc -> zq -> trn [style=invis];
+    sch [label="Scheduler plane: one command per aclk cycle\nmc_scheduler_plane - u_sched_plane (BANK_PICK, NUM_BG 4, HAS_ZQ 1, no row lane)", shape=invtrapezium, fillcolor="#FFF2CC", width=13];
+    { rank=same; sch; ret; }
+    sch -> ret [style=invis];
+    dfi [label="DFI 4.0 plane, then the core's static ODT and write-data offset stages\nmc_dfi_4p0_plane - u_dfi_plane", peripheries=2, fillcolor="#D6E4F0", group=C, width=8.5];
+    pw [label="DFI write pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=W];
+    pc [label="DFI command pins\n(flopped)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
+    pr [label="DFI read pins\n(sampled on dfi_clk)", style="rounded,filled", fillcolor="#E2EFDA", group=R];
+    { rank=same; pw; pc; pr; }
+    pw -> pc -> pr [style=invis];
+    bar [label="DFI 4.0 pin bus (dfi_clk). Also crossing here: RESET_n as an aclk level from u_init, and the write-leveling pins from u_train_plane",
+         style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.5, fontsize=12, width=12.5];
+    hw -> axi [xlabel="WR data  "];
+    hq -> axi [penwidth=1.8, xlabel="WR / RD\nrequests  "];
+    axi -> hr [color="#1A7A1A", xlabel="  RD data,\n  WR response"];
+    axi -> wbuf [xlabel="WR data bursts\n(wd)  "];
+    axi -> q [penwidth=1.8, xlabel="WR / RD records\n(aw_rec, ar_rec)  "];
+    ret -> axi [color="#1A7A1A", constraint=false, xlabel="  RD data to\n  the return ring"];
+    q -> sch [penwidth=1.8, xlabel="head and head2\nrecords, 16 banks  "];
+    ini -> sch [xlabel="INIT:\nMRS, ZQCL  "];
+    rfc -> sch [xlabel="REF  "];
+    zq -> sch [xlabel="ZQCS  "];
+    trn -> sch [xlabel="training MRS\n(maintenance port)  "];
+    sch -> dfi [penwidth=1.8, xlabel="DDR command word\n{ap, col, row, bg, bank, rank, op}  "];
+    wbuf -> dfi [xlabel="WR data\nat commit  "];
+    dfi -> ret [color="#1A7A1A", constraint=false, xlabel="  RD data words\n  (rd_dfi_ret)"];
+    dfi -> pw [xlabel="Write to DDR  "];
+    dfi -> pc [penwidth=1.8, xlabel="DDR Command  "];
+    pr -> dfi [color="#1A7A1A", xlabel="  Read from DDR"];
+    pw -> bar; pc -> bar [penwidth=1.8]; bar -> pr [color="#1A7A1A"];
+}

@@ -33,7 +33,7 @@ DRAM technology in each class
 |---|---|---|---|---|
 | budget | least area for one or two active banks | aplite (planned) | none named | none named |
 | pare-ms | the PARE multi-stream scheduler | rhyolite (planned) | none named | none named |
-| **perf-efficient** | **high performance at modest area** | **granite** | **gabbro** | **diorite (planned)** |
+| **perf-efficient** | **high performance at modest area** | **granite** | **gabbro** | **diorite (simulation only)** |
 | research | highest performance; where new ideas are proven | pumice | scoria | andesite |
 
 : Table 3.1: The four classes and where perf-efficient sits
@@ -149,14 +149,14 @@ A member owns very little RTL: a composition core, a top that adds AXI width
 gearing and the register block, a package and a register description.
 Everything else is one shared copy in `common-ip/rtl/`.
 
-| Part | Block | granite instance | gabbro instance |
-|---|---|---|---|
-| axi4-plane | `mc_axi4_plane` | GC:491-511 | BC:585-605 |
-| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:618-638 | BC:710-730 |
-| Scheduler plane | `mc_scheduler_plane` | GC:844 | BC:1055 |
-| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` | GC:1131 | BC:1334 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1195, GC:1242 | BC:1467, BC:1514 |
-| Monitor plane | `mc_ocelus_plane` | GC:1272 | BC:1544 |
+| Part | Block | granite instance | gabbro instance | diorite instance |
+|---|---|---|---|---|
+| axi4-plane | `mc_axi4_plane` | GC:491-511 | BC:585-605 | DC:553-574 |
+| Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:618-638 | BC:710-730 | DC:678-698 |
+| Scheduler plane | `mc_scheduler_plane` | GC:844 | BC:1055 | DC:978 |
+| DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` / `mc_dfi_4p0_plane` | GC:1131 | BC:1334 | DC:1346 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1195, GC:1242 | BC:1467, BC:1514 | DC:1478, DC:1523 |
+| Monitor plane | `mc_ocelus_plane` | GC:1272 | BC:1544 | DC:1542 |
 
 : Table 3.3: The shared blocks and where each member builds them
 
@@ -164,7 +164,9 @@ Built with the per-bank FIFO store (`STORE_BACKEND` 1, the default of both
 cores: GC:65, BC:92), both cores refuse to elaborate with any pick core other
 than BANK_PICK (`g_bad_core`, GC:615-617, BC:706-709). Both cores build the
 axi4-plane with the read return ring (`RD_RETURN_RING` 1, GC:504, BC:598)
-and without the aggregation CAM (`AGG_DEPTH` 0, GC:507, BC:601).
+and without the aggregation CAM (`AGG_DEPTH` 0, GC:507, BC:601). diorite's
+core, in the working tree of 2026-12-29, does the same on all four counts
+(DC:104, DC:674-677, DC:567, DC:570).
 
 ## One settings file per member
 
@@ -178,7 +180,7 @@ class has one rule for it.
   each declare the same 57 `CFG_*` constants in the same order (29 until
   memory-controllers MC-063). The file is included at the head of the
   parameter list of the member's core and of its geared top (GC:32,
-  BC:60). Every policy parameter `X` of `mc_scheduler_plane` has its line
+  BC:60, DC:82). Every policy parameter `X` of `mc_scheduler_plane` has its line
   `CFG_X`, and the instance binds it `.X(CFG_X)`, or `.X(X)` where the
   core keeps a parameter `X` whose default is `CFG_X` for a test or a top
   to override; no literal, alias or expression is left in a binding
@@ -186,7 +188,7 @@ class has one rule for it.
   `granite_pkg` and `gabbro_pkg` no longer hold the fast release, direction,
   read-priority and sibling-hold values.
 - **granite is the class reference.** It has the most history of the
-  class. gabbro carries granite's values but two and diorite's file all but one (Table 3.5).
+  class. gabbro carries granite's values but two and diorite granite's but two (Table 3.5).
 - **Drift only with a stated reason, in the file.** A value that differs
   from granite's carries a `DRIFT` comment that names granite's value and
   the reason. If a member must differ for a time, the difference is one
@@ -204,18 +206,19 @@ class has one rule for it.
   0x068, `SCHED_WR_WM` 0x06C, `PAGE_POLICY_CFG` 0x070, `PAGE_TIMEOUT_CFG`
   0x074, `TIMINGS_RP_AP` 0x078, `SCHED_DIR_RP` 0x194); the five
   research-class registers (0x1A0, 0x1A4, 0x1AC, 0x1D0, 0x1D4) are holes
-  in granite's and gabbro's maps, because the class does not build the
+  in granite's, gabbro's and diorite's maps, because the class does not build the
   knob latch, the adaptive direction switch or the streak cap. The block
   is described in
   `docs/shared_mas/ch_sched_registers/01_sched_registers.md`.
 
-The drift that remains in the class is two values, both gabbro's:
+The drift that remains in the class is four values, two of gabbro's and two of diorite's:
 
 | Member | Setting | Member's value | granite's value | Reason stated in the file |
 |---|---|---|---|---|
 | gabbro | `CFG_RESTART_QUIESCE` | 1 | 0 | A DDR3 restart drops RESET#: the banks must be closed first (`gabbro_sched_cfg.svh:34`) |
 | gabbro | `CFG_NUM_ENTRIES` | 16 | 8 | The DDR3 write-to-reopen is 11 controller cycles against granite's 8; a pool of 8 leaves each bank queue one deep, the head sees no follower and every command closes its row (`gabbro_sched_cfg.svh:16`; the Micro Architect, 2026-12-29, "Pool 16, queues 8 deep", memory-controllers MC-065) |
-| diorite | `CFG_NUM_ENTRIES` | 16 | 8 | No RTL yet; the file carries granite's values but this one (`diorite_sched_cfg.svh:14`, `:17`): DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and, once it has a core, gabbro's 8-deep queues; a 16-bank device may need 32; not measured, to be priced in the model first |
+| diorite | `CFG_NUM_ENTRIES` | 16 | 8 | DDR4 revisits a bank no faster than DDR3 in controller cycles, so diorite starts from gabbro's pool of 16 and gabbro's 8-deep queues (`BANK_FIFO_DEPTH` 8, DC:110); a 16-bank device may need 32; not measured, to be priced in the model first (`diorite_sched_cfg.svh:18`) |
+| diorite | `CFG_DUAL_ISSUE` | 0 | 1 | `mc_dfi_4p0_plane` has no row-lane port and takes one command per DFI cycle, so a second command per cycle has nowhere to go (`diorite_sched_cfg.svh:25`; memory-controllers MC-066) |
 
 : Table 3.5: The scheduler settings that differ from the class reference, 2026-12-29
 
@@ -238,14 +241,16 @@ chapter, `docs/shared_mas/ch_scheduler_plane/01_scheduler_plane.md`, section
 | LPDDR2 | granite | Simulated only | Chapter 9 |
 | DDR3 | gabbro | Board-proven, Genesys2, 100 MHz, 2026-12-28, with the single axi4-plane and the scheduler settings aligned to granite | Chapter 10 |
 | LPDDR3 | gabbro | Not built | Chapter 10 |
-| DDR4 | diorite | Planned | Chapter 11 |
-| LPDDR4 | diorite | Planned | Chapter 11 |
+| DDR4 | diorite | Simulated only, 2026-12-29: macro suite 5 passed, top suite 11 passed (func level). No board target, no synthesis, no timing | Chapter 11 |
+| LPDDR4 | diorite | Planned: the memory-type code is carried, no LPDDR4 branch is built | Chapter 11 |
 
-: Table 3.4: Status of the class by technology at commit ae51a748f with the fixes of 2026-12-27 and the scheduler settings files of 2026-12-28 applied
+: Table 3.4: Status of the class by technology at commit ae51a748f with the fixes of 2026-12-27 and the scheduler settings files of 2026-12-28 applied; diorite from the working tree of 2026-12-29
 
 Two rulings of the Micro Architect (2026-12-27) fix the order of the
-remaining work. DDR4 is not built in this class or in any other; each
-controller is worked one at a time, and diorite has not been started. LPDDR
+remaining work. DDR4 was not to be built in this class or in any other, each
+controller being worked one at a time; the Micro Architect then asked for
+diorite's RTL on 2026-12-29 (memory-controllers MC-066), and it exists in
+simulation since that date (Chapter 11). LPDDR
 is worked only once there is a board for it: granite's LPDDR2 paths are
 built and simulated, and board work on LPDDR2, LPDDR3 and LPDDR4 waits for
 an LPDDR board.

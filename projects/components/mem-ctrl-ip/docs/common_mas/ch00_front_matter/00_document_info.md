@@ -49,11 +49,11 @@ Every statement is one of three things:
 |---|---|
 | Document | mem-ctrl-ip common-ip, Micro-Architecture Specification |
 | Version | 0.1 |
-| Date | 2026-12-28 |
+| Date | 2026-12-30 |
 | Status | First edition of the rebuilt book; pre-release |
 | Scope | The family package `mc_common_pkg` (and `mc_rec_pkg`), the axi4-plane, the two storage-planes, the scheduler plane, the init plane, the training planes, the RAS plane, the three DFI planes, the performance counters and the Ocelus plane |
 | Common RTL | `projects/components/mem-ctrl-ip/common-ip/rtl/` (`macro/` planes, `fub/` blocks, `includes/` packages) |
-| Controllers that build it | granite, gabbro (perf-efficient class); pumice, scoria, andesite (research class). diorite has no RTL |
+| Controllers that build it | granite, gabbro (perf-efficient class); pumice, scoria, andesite (research class). diorite builds the common blocks too (simulation only, 2026-12-29, uncommitted) |
 | Documented tree | git commit `e55f22837` (2026-12-27) |
 | Source | `projects/components/mem-ctrl-ip/docs/common_mas/` (index, front matter, overview, package) and `projects/components/mem-ctrl-ip/docs/shared_mas/` (the plane chapters) |
 | File name | `MAS_common-ip_v<rev>.pdf` (and `.docx`), in `projects/components/mem-ctrl-ip/docs/` |
@@ -72,6 +72,22 @@ Every core builds one `mc_axi4_plane`, then one of two storage-planes
 (`mc_store_cam` or `mc_store_bank_fifo`), then `mc_scheduler_plane` with the
 BANK_PICK pick core, then a DFI plane. The chapter "Overview" has the stack,
 the per-controller table and the list of what is archived.
+
+DDR4 addendum, working tree of 2026-12-29 (uncommitted). The DDR4
+technology blocks moved from andesite's tree into `common-ip` as
+`mc_xddr4_dfi_cmd_formatter`, `_init_sequencer`, `_mode_register`,
+`_refresh_ctrl`, `_zq_ctrl`, `_zq_mpc_lpddr4`, `_wrlvl_ifc`, `_rdlvl_ifc`,
+`_ca_train_ifc` (`rtl/fub/`) and `mc_xddr4_training_plane` (`rtl/macro/`);
+`mc_dfi_4p0_cmd_path` instantiates the formatter, and no shared file
+depends on andesite's tree (memory-controllers MC-066, step 1). The
+formatter's command encoding was corrected the same day (BUG-024, BUG-025).
+Simulation of the common RTL from clean at func level on that tree: fub
+suite 350 passed; macro suite 336 passed, 1 skipped, 6 expected failures
+(the new tests are `dv/tests/fub/test_mc_xddr4_*.py`, nine files, and
+`dv/tests/macro/test_mc_xddr4_training_plane.py`). Not run: FULL level,
+formal, synthesis, timing, any board. The chapters written from the
+earlier commit keep their line numbers; the DDR4 rows of Chapter 3 are
+from this tree.
 
 Simulation of the common RTL from clean, as recorded in memory-controllers
 MC-062 on 2026-12-27: the common-ip block suite, 280 tests passed; the
@@ -132,15 +148,17 @@ documented tree. A file is named by its base name when the name is unique:
   `mc_scheduler_plane.sv`, `mc_init_plane.sv`, `mc_training_plane.sv`,
   `mc_training_shell.sv`, `mc_xddr3_training_plane.sv`, `mc_ras_plane.sv`,
   `mc_dfi_2p1_plane.sv`, `mc_dfi_3p1_plane.sv`, `mc_dfi_4p0_plane.sv`,
-  `mc_ocelus_plane.sv`: `common-ip/rtl/macro/`;
+  `mc_xddr4_training_plane.sv`, `mc_ocelus_plane.sv`: `common-ip/rtl/macro/`;
 - every other `mc_*.sv`: `common-ip/rtl/fub/`;
 - `granite_core.sv`: `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/`;
   `gabbro_core.sv`: `perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/top/`;
 - `pumice_core.sv`: `research-ip/pumice-ddr2-lpddr2/rtl/top/`;
   `scoria_core.sv`: `research-ip/scoria-ddr3-lpddr3/rtl/top/`;
   `andesite_core.sv`: `research-ip/andesite-ddr4-lpddr4/rtl/top/`;
-  `andesite_scheduler_plane.sv`, `andesite_training_plane.sv`:
-  `research-ip/andesite-ddr4-lpddr4/rtl/macro/`.
+  `andesite_scheduler_plane.sv`: `research-ip/andesite-ddr4-lpddr4/rtl/macro/`;
+  `andesite_top.sv`, `andesite_top_geared.sv`: `research-ip/andesite-ddr4-lpddr4/rtl/top/`;
+  `diorite_core.sv`, `diorite_top_geared.sv`:
+  `perf-efficient-ip/diorite-ddr4-lpddr4/rtl/top/`.
 
 All of these are relative to `projects/components/mem-ctrl-ip/`. A tracker
 item such as "MC-062" is filed under
@@ -169,8 +187,10 @@ item such as "MC-062" is filed under
 
 : Table 2.3: Related documents
 
-There is no diorite book: diorite (perf-efficient DDR4) has a configuration
-note and no RTL (`perf-efficient-ip/diorite-ddr4-lpddr4/`).
+diorite (perf-efficient DDR4) has RTL since 2026-12-29
+(`perf-efficient-ip/diorite-ddr4-lpddr4/`); its book (`diorite_mas`) is
+written by another party and is not linked here until it exists. Its class
+book is the perf-efficient HAS.
 
 ## Abbreviations
 

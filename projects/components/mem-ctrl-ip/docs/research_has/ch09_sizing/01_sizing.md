@@ -44,16 +44,16 @@ what cannot move: geometry, bus widths, the things that cost area
 | Knob | What it sizes | Supported range | pumice core / board | scoria core / board | andesite core |
 |---|---|---|---|---|---|
 | `NUM_ENTRIES` | Store entries per direction: records, on all three members | up to 256 (slot handle is 8 bits) | 16 / 16 | 16 / 16 (core default 8 before 2026-12-28) | 16 (8 before 2026-12-28) |
-| `NUM_BANKS` | Banks; pairs for the pick are twice this | up to 16 (bank field is 4 bits) | 8 / 8 | 8 / 8 | 8, in 4 bank groups |
+| `NUM_BANKS` | Banks; pairs for the pick are twice this | up to 16 (bank field is 4 bits) | 8 / 8 | 8 / 8 | 16, flat {BG, BA}, 4 bank groups (`andesite_core.sv:75-76`; BUG-026; `g_bad_geo` refuses any other) |
 | `REC_MAX_BURSTS` | Longest record, in DRAM bursts; sizes counters only | up to 256 (`left` is 9 bits) | 255 / 255 | 255 / 255 (the top does not expose it) | 255 |
 | `N_SRAM_SLOTS` | Write data pool, in burst slots | at least 1; default `NUM_ENTRIES` | 16 / 16 | 16 / 16 | 16 |
 | `RD_RET_DEPTH` | Read bursts in flight from issue to R | a power of 2 | 32 / 64 | 32 / 32 | 32 |
-| `AGG_DEPTH` | Aggregation CAM entries per direction | 0 (not built), or 2 to 8 | 0 / 0 | no core parameter; the plane default 0 applies (`scoria_core.sv:761-762`) | 0 (`andesite_core.sv:486`) |
+| `AGG_DEPTH` | Aggregation CAM entries per direction | 0 (not built), or 2 to 8 | 0 / 0 | no core parameter; the plane default 0 applies (`scoria_core.sv:761-762`) | 0 (`andesite_core.sv:581`) |
 | `RD_RETURN_RING` (axi4-plane) | The read return: 0 builds the issue-order FIFO, 1 the ring of tickets | follows the store, not a free knob | 0 / 0 (`pumice_core.sv:787`) | 0 / 0 (`scoria_core.sv:726`) | 0 (`andesite_core.sv:485`) |
 | `DRAM_BL` | DRAM burst length, device beats | 4 or 8 | 8 / 4 | 8 / 8 | 8 |
 | `DFI_RATE` | DRAM clock phases per controller cycle | equal to the PHY's phase count | 2 / 2 | 2 / 4 | 2 |
 | `ROW_WIDTH`, `COL_WIDTH` | Device geometry | row up to 18 bits in a record | 14, 10 / board device | 14, 10 / 15, 10 | 14, 10 |
-| `DUAL_ISSUE` | Builds the row lane | 0 or 1 | 1 / 1 | 1 / 1 | 0, a stated drift from pumice: the DFI 4.0 plane has no row lane (`andesite_scheduler_plane.sv:605`, `:673`) |
+| `DUAL_ISSUE` | Builds the row lane | 0 or 1 | 1 / 1 | 1 / 1 | 0, a stated drift from pumice: the DFI 4.0 plane has no row lane (`andesite_scheduler_plane.sv:625`) |
 | `DFI_CDC_EN` | Builds the clock crossing in the DFI plane | 0 or 1 | 1 / 0 | 1 / 0 | no core parameter; the DFI 4.0 plane's default, 1, applies |
 | `HAS_LPDDR2` (pumice) | Builds the LPDDR2 training clients | 0 or 1 | 1 / 0 | n/a | n/a |
 | Performance counters | `mc_perf_counters` | 0 or 1 | 0 / 0 | not built (no parameter) | not built |
@@ -61,7 +61,7 @@ what cannot move: geometry, bus widths, the things that cost area
 | `STREAK_COL_N` | Column backstop of the streak cap | a power of 2 | 2048 | the plane default, 2048 (not set by the core) | the plane default, 2048 (not set by the wrapper) |
 | `REC_FAIR_AGE` | Age a waiting record needs before the cap triggers | a power of 2 | 2048 | 2048 (the top does not expose it; to rule, MC-060) | 2048 |
 
-: Table 11.1: Build parameters of the class (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:43-106`, `:170`, `:200`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:108-169`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:51-69`; `common-ip/rtl/macro/mc_dfi_4p0_plane.sv:60`; `common-ip/rtl/includes/mc_common_pkg.sv:139-140`, `:205`; `common-ip/rtl/includes/mc_rec_pkg.sv:31-37`; `common-ip/rtl/macro/mc_scheduler_plane.sv:181-187`; board values from Tables 8.4 and 9.6)
+: Table 11.1: Build parameters of the class (`research-ip/pumice-ddr2-lpddr2/rtl/top/pumice_core.sv:43-106`, `:170`, `:200`; `research-ip/scoria-ddr3-lpddr3/rtl/top/scoria_core.sv:108-169`; `research-ip/andesite-ddr4-lpddr4/rtl/top/andesite_core.sv:75-122`; `common-ip/rtl/macro/mc_dfi_4p0_plane.sv:60`; `common-ip/rtl/includes/mc_common_pkg.sv:139-140`, `:205`; `common-ip/rtl/includes/mc_rec_pkg.sv:31-37`; `common-ip/rtl/macro/mc_scheduler_plane.sv:181-187`; board values from Tables 8.4 and 9.6)
 
 `NUM_ENTRIES`, `DUAL_ISSUE`, `REC_FAIR_AGE` and the pick settings that
 are build parameters take their defaults from each member's scheduler
@@ -115,9 +115,10 @@ table below) at the same offsets in both maps, and scoria has the
 adaptive direction switch and the span re-arm as registers too
 (Chapter 9, Tables 9.11 and 9.14); the block is described in
 `docs/shared_mas/ch_sched_registers/01_sched_registers.md`. andesite has
-no register block: its scheduler settings are the constants of its
-settings file, pumice's values except the row lane (Chapter 10, Tables
-10.5 and 10.6). The test
+a register block since 2026-12-29 (`regs/andesite_csr.rdl`); its
+scheduler settings reset to the settings file's values, pumice's except the
+row lane (Chapter 10, Tables 10.5 and 10.6), and the core takes them as
+run-time ports (`andesite_core.sv:149`, `:795`). The test
 `common-ip/dv/tests/macro/test_mc_sched_cfg_alignment.py` holds the
 reset of every scheduler register field equal to the settings files.
 

@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-024** — never recycle a number, even when its item closed.
+**Next ID: BUG-038** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,14 +14,27 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 3 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 9 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 20 | done (kept for history) |
+| [closed/](closed/) | 28 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+- **BUG-034** -- LPDDR3 init waits tDLLK where it should wait tZQinit after ZQ calibration. Reported by the 2026-12-29 external audit, not fixed.
+  [open/BUG-034.md](open/BUG-034.md).
+- **BUG-035** -- granite: LPDDR2 training demand is tied to zero with the bank FIFO store. Reported by the 2026-12-29 external audit, not fixed.
+  [open/BUG-035.md](open/BUG-035.md).
+- **BUG-036** -- DDR3 on-the-fly burst length: column commands leave A12 at 0. Reported by the 2026-12-29 external audit, not fixed.
+  [open/BUG-036.md](open/BUG-036.md).
+- **BUG-037** -- LPDDR2 ZQ deferral counter can wrap and issue ZQCS where ZQCL is due. Reported by the 2026-12-29 external audit, not fixed.
+  [open/BUG-037.md](open/BUG-037.md).
+- **BUG-031** -- andesite has no ODT output on its DFI bus (diorite has `dfi_odt_o`). Found
+  2026-12-29 in the DDR4 review, not fixed. [open/BUG-031.md](open/BUG-031.md).
+- **BUG-032** -- andesite feeds the DDR4 init sequencer's tINIT3 (RESET_n to CKE, 500 us) from the
+  8-bit `t_rp_wait` field: 255 cycles at most. Found 2026-12-29, not fixed.
+  [open/BUG-032.md](open/BUG-032.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
@@ -40,6 +53,33 @@ None.
 
 ## Closed
 
+- **BUG-033** -- `mc_xddr4_ca_train_ifc` left `cmd_req_o` high after an MPC handshake timeout
+  (andesite, diorite; outside audit). CLOSED 2026-12-29: the timeout arm clears it; new cell
+  `timeout_drops_the_command_request`, red then green. [closed/BUG-033.md](closed/BUG-033.md).
+- **BUG-030** -- diorite `TIMINGS_RTP_RTW.tRTW` reset 8 against `diorite_core` `T_RTW` 2. CLOSED
+  2026-12-29: the register resets 2 (the JEDEC term, 8 nCK) and the field is in the top bench's
+  reset-equals-core table. [closed/BUG-030.md](closed/BUG-030.md).
+- **BUG-029** -- MR0 / MR1 / MR6 resets out of range for DDR4-1600 and different on andesite and
+  diorite; no DLL reset in the init MR0. CLOSED 2026-12-29: one derived set in both maps, A8 ORed
+  into the init MR0 (gabbro's convention). [closed/BUG-029.md](closed/BUG-029.md).
+- **BUG-028** -- DBI is not implemented but MR5 could switch it on (andesite, diorite). CLOSED
+  2026-12-29: the init MR5 goes out with A12 / A11 forced to 0 and the DFI plane's DBI enables are
+  tied 0; the registers say so. [closed/BUG-028.md](closed/BUG-028.md).
+- **BUG-027** -- MR5 reset to 0, data mask disabled, on andesite and diorite while the axi4-plane
+  relies on masking. CLOSED 2026-12-29: MR5 resets 0x0400; every top-suite cell holds the init MR5
+  to A10 = 1. [closed/BUG-027.md](closed/BUG-027.md).
+- **BUG-026** -- andesite built 8 banks with 4 bank groups: init wrote MR7 / MR6 / MR1 / MR0 for
+  MR3 / MR6 / MR5 / MR4 and addresses a bank group apart aliased. CLOSED 2026-12-29: 16 flat banks
+  {BG, BA} with diorite's guard; DRAM models keyed by the BG / BA pins; alias probe on both
+  controllers, red under mutation. [closed/BUG-026.md](closed/BUG-026.md).
+- **BUG-025** -- a DDR4 ACTIVATE did not carry row bits A16..A14 on RAS_n / CAS_n / WE_n
+  (`mc_xddr4_dfi_cmd_formatter`; andesite, diorite). CLOSED 2026-12-29: the pins carry the row,
+  parity counts each once, idle is DESELECT; every ACT in the top suites is checked against the
+  pins. [closed/BUG-025.md](closed/BUG-025.md).
+- **BUG-024** -- `mc_xddr4_dfi_cmd_formatter` drove MRS and REF with ACT_n low, a JESD79-4
+  ACTIVATE (andesite, diorite). CLOSED 2026-12-29: only ACT drives ACT_n low; the formatter,
+  command-path and both DFI slave decoders now hold the JESD79-4 table, diorite's
+  `ddr4_encoding` cell passes with no expected-failure marker. [closed/BUG-024.md](closed/BUG-024.md).
 - **BUG-023** -- the knob latch never took a write when the refresh interval was 512
   controller cycles or less. CLOSED 2026-12-28: a refresh or ZQCS no longer restarts the quiet
   count and the take waits out its window; `test_mc_sched_knob_latch.py`.

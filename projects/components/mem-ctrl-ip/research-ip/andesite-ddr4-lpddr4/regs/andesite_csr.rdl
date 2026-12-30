@@ -1,0 +1,848 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2024-2026 sean galloway
+//
+// andesite DDR4/LPDDR4 Memory Controller CSR Register Map (PeakRDL source)
+//
+// Generate (delete regs/generated first; never hand-edit the output):
+//     python3 bin/peakrdl_generate.py \
+//         projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/regs/andesite_csr.rdl \
+//         -o projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/regs/generated --no-html
+//
+// Address Space: 4 KB (12-bit address), 32-bit registers, little-endian.
+// The register block of andesite_top (andesite_core + this block).
+//
+// ADDRESSING RULE (Micro Architect, 2026-12-28; memory-controllers MC-063).
+// An offset means the same register in every controller's map. A register
+// andesite shares with another controller sits at that controller's offset
+// with that controller's field layout (scoria's, where the concept is the
+// same on DDR3 and DDR4); an offset another map uses for a register andesite
+// does not build stays EMPTY here (a hole). The scheduler registers are the
+// shared types of common-ip/regs/mc_sched_csr.rdl, at the shared offsets,
+// with this controller's settings (andesite_sched_cfg.svh) as resets.
+//
+// HOLES (andesite_core builds no such feature, so nothing would drive or read
+// the register):
+//   STATUS_HISTORY 0x008, PASR_* / TEMP_DERATE_* 0x030-0x038 (no power-state
+//   FSM, no PASR), SCHED_TUNING 0x040, INIT_TUNING 0x050, AGG 0x07C,
+//   the LPDDR2 calibration block 0x0A0-0x0F0, LP_MR1..3_OP 0x180-0x188,
+//   STORE_STATS_MERGE / _RD_MERGE 0x18C / 0x190 (mc_store_cam is built
+//   without merge here), REF_STATUS 0x198 (andesite_scheduler_plane does not
+//   export the refresh controller's live state), SCHED_BANK_CNT_* 0x1B0-0x1CC
+//   (the store is built with BANK_CNT = 0), the Ocelus block MON_* 0x200-0x230
+//   (andesite_core builds no mc_ocelus_plane), PERF_* 0x300-0x384.
+//   Fields left as holes in shared registers: CTRL.init_start / pwr_req_* /
+//   soft_reset / restart_quiesce_en (CFG_RESTART_QUIESCE 0: no quiesce built),
+//   STATUS.power_state / pasr_active / init_step_dbg / version_match,
+//   TIMINGS_CL_CWL_WR.CL / CWL / bl_dec (the DDR4 mode register exports no
+//   CL / CWL decode), DFI_PHASE.row_phase (mc_dfi_4p0_plane has no row lane,
+//   memory-controllers MC-066), PHY_TIMING.t_phy_wrdata / odt_static (the
+//   DFI 4.0 plane has neither), INIT_TIMING2.t_xpr_wait (the DDR4 sequencer's
+//   CKE wait is INIT_TIMING3.t_cke_wait), WRLVL_STATUS1.mr_wr,
+//   SCHED_FAIR_CFG.bc4_otf (DDR3 only).
+//
+// DDR4 / LPDDR4 ADDITIONS sit in one block at 0x240-0x2A0, an address range no
+// other controller's map uses: MR4..MR6, the bank-group L/S timings, fine-
+// granularity refresh, the DDR4 init waits, the LPDDR4 MPC ZQ, read leveling,
+// CA / WDQ training and the mode-register policy decode.
+//
+// RESET VALUES. andesite has no board yet, so the resets are the DV design
+// point of dv/tbclasses/andesite_dram_configs.py (ANDESITE_DDR4_1600:
+// DDR4-1600J, 200 MHz controller clock, 5.0 ns per MC cycle, DFI_RATE 2,
+// BL8): every JEDEC timing is ceil(ns / 5.0) MC cycles, tREFI floor(7800 /
+// 5.0). The DDR4 init and ZQ waits are the DDR4-1600 counts at the same
+// clock (tINIT1 200 us -> 50000 with margin, tDLLK 597 nCK -> 150, tXPR
+// tRFC1 + 10 ns -> 54, tMOD 24 nCK -> 6, tZQinit 1024 nCK -> 256, tZQCS
+// 128 nCK -> 32) except tINIT3: its field is 8 bits (INIT_TIMING1.t_rp_wait,
+// the width andesite_scheduler_plane binds), far short of 500 us. The mode-
+// register images reset to the JESD79-4 DDR4-1600 set (MR0 0x0210, MR1
+// 0x0001, MR5 0x0400, MR6 0x0400; MR2, MR3 and MR4 reset to 0) and the
+// leveling timings are scoria's, so a reset-value init programs a DDR4-1600
+// part as is; a host that changes the DRAM speed grade writes the MR images
+// first. The init sequence
+// starts out of reset (mc_xddr4_init_sequencer); a host that changes INIT_* or
+// MRx writes them and then pulses CTRL.init_force_restart (write 1, then 0:
+// the sequencer re-triggers while the bit is held).
+
+`include "../../../common-ip/regs/mc_sched_csr.rdl"
+
+addrmap andesite_csr {
+    name = "DDR4/LPDDR4 Memory Controller CSR";
+    desc = "Configuration and observation registers for the andesite DDR4/LPDDR4 controller";
+
+    default regwidth = 32;
+    default accesswidth = 32;
+    default alignment = 4;
+
+    //=========================================================================
+    // Control and Status (0x000 - 0x00F)
+    //=========================================================================
+
+    reg {
+        name = "Control Register";
+        desc = "Init restart. scoria's layout; the init_start, power-state
+                request, soft-reset and restart-quiesce bits are holes
+                (andesite builds none of them).";
+
+        field { desc = "Reserved (init_start in the DDR2 / DDR3 research maps: andesite's init starts out of reset)"; sw = r; hw = na; } RSVD_0[0:0] = 1'b0;
+
+        field {
+            desc = "Write 1 to re-run the DDR4 init sequence (mc_xddr4_init_sequencer
+                    csr_init_trigger). Taken when the sequencer is idle (READY)
+                    or in ERROR; it re-triggers for as long as the bit is held,
+                    so write 1, then 0. Program INIT_* and MRx first.";
+            sw = rw; hw = r; swmod;
+        } init_force_restart[1:1] = 1'b0;
+
+        field { desc = "Reserved"; sw = r; hw = na; } RSVD_31_2[31:2] = 30'h0;
+
+    } CTRL @ 0x000;
+
+    reg {
+        name = "Status Register";
+        desc = "Init status. scoria's layout; power_state, pasr_active,
+                init_step_dbg and version_match are holes.";
+
+        field { desc = "Init complete";                          sw = r; hw = w; } init_done[0:0];
+        field { desc = "Init error: a memory type the sequencer does not build (P1 is the DDR4 branch)"; sw = r; hw = w; } init_error[1:1];
+        field { desc = "Reserved"; sw = r; hw = na; } RSVD_31_2[31:2] = 30'h0;
+
+    } STATUS @ 0x004;
+
+    //=========================================================================
+    // Timing Parameters (0x010 - 0x01F, 0x054)
+    //=========================================================================
+
+    reg {
+        name = "Timings: tRC / tRCD / tRP / tRAS";
+        desc = "Packed per-bank JEDEC windows, in MC (controller) cycles. EVERY
+                JEDEC timing field in this map is a count of MC cycles of
+                COMMAND SPACING: a window programmed to N is enforced as exactly
+                N cycles between the two commands (MC-003, BUG-004). Program the
+                datasheet value; do not add or subtract a cycle. Resets: the
+                DDR4-1600J design point at 5.0 ns.";
+
+        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd10;
+        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd3;
+        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N"; } tRAS[31:24] = 8'd7;
+
+    } TIMINGS_RC_RCD_RP_RAS @ 0x010;
+
+    reg {
+        name = "Timings: tRFC / tREFI";
+        desc = "All-bank refresh recovery and interval, MC cycles. tRFC is the
+                1x (normal) recovery; the 2x / 4x fine-granularity values are
+                TIMINGS_RFC_FGR.";
+
+        field { sw = rw; hw = r; desc = "tRFC (1x, tRFC1) -- MC cycles"; } tRFC[15:0]  = 16'd52;
+        field { sw = rw; hw = r; desc = "tREFI -- MC cycles (a deadline)"; } tREFI[31:16] = 16'd1560;
+
+    } TIMINGS_RFC_REFI @ 0x014;
+
+    reg {
+        name = "Timings: tRRD / tFAW / tWTR / tCCD";
+        desc = "Inter-bank + bus turn-around. tRRD and tCCD here are the plain
+                values; the DDR4 same / different bank-group values are
+                TIMINGS_BG_LS. The record-contract pick core uses the larger of
+                the plain and the _L value for every pair (andesite_scheduler_plane).";
+
+        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd1;
+        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd6;
+        field { sw = rw; hw = r; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd1;
+        field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N (floored at the burst's DFI words)"; } tCCD[31:24]  = 8'd1;
+
+    } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
+
+    reg {
+        name = "Timings: tWR";
+        desc = "Write recovery. scoria's register; CL, CWL and bl_dec are holes
+                here (the DDR4 mode register exports no CL / CWL decode).";
+
+        field { sw = r;  hw = na; desc = "Reserved (CL decode in the DDR3 maps)"; } RSVD_15_0[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16] = 8'd3;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+
+    } TIMINGS_CL_CWL_WR @ 0x01C;
+
+    reg {
+        name = "Timings: tRTP / tRTW";
+        desc = "Read-to-precharge and read-to-write turn-around, MC cycles.
+                andesite_top floors tRTW at the PHY read window
+                (t_rddata_en + the read's DFI cycles - t_phy_wrlat, pumice
+                BUG-014), so a smaller value here is raised to that floor.";
+
+        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N"; } tRTW[15:8] = 8'd8;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } TIMINGS_RTP_RTW @ 0x054;
+
+    reg {
+        name = "DFI Command Phase Placement";
+        desc = "Which DFI sub-phase carries the READ vs WRITE command, the
+                build's gear, and the JEDEC burst length. scoria's layout; the
+                row_phase field [15:13] is a hole (mc_dfi_4p0_plane has no row
+                lane and takes no row phase, memory-controllers MC-066).
+                Phase fields are clamped to the build's last phase downstream.";
+
+        field { sw = rw; hw = r; desc = "READ command DFI sub-phase. NO EFFECT on DDR4 until memory-controllers MC-066 step 2: mc_dfi_4p0_plane takes the value and does not use it, the READ command always rides phase 0. Kept so the offset and layout match the other maps"; } rd_phase[2:0]   = 3'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3[3:3] = 1'b0;
+        field { sw = rw; hw = r; desc = "WRITE command DFI sub-phase. NO EFFECT on DDR4 until memory-controllers MC-066 step 2: mc_dfi_4p0_plane takes the value and does not use it, the WRITE command always rides phase 0. Kept so the offset and layout match the other maps"; } wr_phase[6:4]   = 3'd0;
+        // gear_ratio = log2(DFI_RATE): 0=1:1, 1=1:2, 2=1:4, 3=1:8. READ-ONLY,
+        // driven by the build (the pumice / granite / scoria form of the
+        // 2026-12-17 CSR reset ruling, converged 2026-12-28): andesite_top
+        // drives it from its DFI_RATE parameter and the DFI plane takes the
+        // same build constant, so the gear software reads and the gear the
+        // plane runs cannot disagree.
+        field { sw = r; hw = w; desc = "gear_ratio = log2(DFI_RATE), read-only: the build's DFI gear (andesite_top DFI_RATE), which the DFI plane runs at. Must equal the PHY's nphases. Writes are ignored."; } gear_ratio[8:7];
+        field { sw = rw; hw = r; desc = "JEDEC burst length (MR0 device beats). NO EFFECT on DDR4 until memory-controllers MC-066 step 2: the DFI 4.0 plane frames at the build's DRAM_BL (8) and nothing reads this field. Kept so the offset and layout match the other maps"; } bl[12:9] = 4'd8;
+        field { sw = r;  hw = na; desc = "Reserved (row_phase in the other maps: no row lane on mc_dfi_4p0_plane, MC-066)"; } RSVD_31_13[31:13] = 19'h0;
+
+    } DFI_PHASE @ 0x060;
+
+    reg {
+        name = "PHY / DFI data timing + memory config";
+        desc = "t_phy_wrlat: WRITE command -> dfi_wrdata_en. t_rddata_en: READ
+                command -> dfi_rddata_en, in DFI cycles. memtype: 0 = DDR4,
+                1 = LPDDR4 (the sequencer builds the DDR4 branch only; LPDDR4
+                latches STATUS.init_error). refresh_burst: REFs drained per
+                request. No board point: the resets are the values the
+                andesite_core suite runs against the DFI slave model.
+                t_phy_wrdata [25:24] and odt_static [28] are holes (the DFI 4.0
+                plane has neither).";
+
+        field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en)"; } t_phy_wrlat[7:0]   = 8'd0;
+        field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en)";  } t_rddata_en[15:8]  = 8'd0;
+        field { sw = rw; hw = r; desc = "0=DDR4, 1=LPDDR4";                    } memtype[16:16]     = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD0[19:17]       = 3'h0;
+        field { sw = rw; hw = r; desc = "REFs drained per request (1..8)";     } refresh_burst[23:20] = 4'd1;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD1[31:24]       = 8'h0;
+
+    } PHY_TIMING @ 0x064;
+
+    //=========================================================================
+    // Mode Register Values (0x020 - 0x02F; MR4..MR6 at 0x240)
+    //=========================================================================
+
+    // MR0..MR6 reset images: one valid DDR4-1600 set (CK 1.25 ns, CL 11, CWL 9,
+    // the 200 MHz design point), the SAME in andesite's and diorite's maps
+    // (memory-controllers BUG-029). Bit meanings: the in-repo JESD79-4 digest,
+    // research-ip/andesite-ddr4-lpddr4/docs/simplified_ddr4/
+    // ch02_initialization_mode_registers/02_mode_registers.md. Sim design
+    // point, not board-validated: ODT, drive strength and VrefDQ are board
+    // values and stay at the lowest-commitment setting.
+
+    reg {
+        name = "Mode Register 0";
+        desc = "MR0 image for the init MRS chain (MR3, MR6, MR5, MR4, MR2, MR1,
+                MR0, then ZQCL). Runtime-writable: write MRx.VAL, then pulse
+                CTRL.init_force_restart. The init MRS carries VAL | 0x0100: the
+                controller ORs in A8, DLL reset, which JESD79-4 requires in the
+                init MR0 and which is self-clearing in the device (andesite_scheduler_plane; the
+                same convention as gabbro's DDR3 map, where the init sequencer
+                ORs it in). Reset 0x0210, bit by bit:
+                A1:A0 = 00 fixed BL8; A2 = 0 with A6:A4 = 001 and A12 = 0: CL 11;
+                A3 = 0 sequential burst; A7 = 0 normal mode (not test);
+                A8 = 0 in the image (ORed to 1 on the wire, above);
+                A11:A9 = 001: WR 12 nCK = tWR 15 ns / 1.25 ns, the same 15 ns the
+                TIMINGS tWR reset holds; A13 = 0. Wire value 0x0310.";
+
+        field { sw = rw; hw = r; desc = "MR0 value (DDR4-1600: BL8, CL 11, WR 12; A8 DLL reset is added on the wire)"; } VAL[15:0] = 16'h0210;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR0 @ 0x020;
+
+    reg {
+        name = "Mode Register 1";
+        desc = "MR1 image for init. Reset 0x0001, bit by bit:
+                A0 = 1 DLL ENABLED (DDR4 sense: 1 = enabled, the reverse of DDR3;
+                0 here would run the part DLL-off, where synchronous ODT is not
+                supported); A2:A1 = 00 output driver RZQ/7; A4:A3 = 00 AL 0;
+                A7 = 0 write leveling off (the leveling sequence sets it itself);
+                A10:A8 = 000 RTT_NOM off; A11 = 0 TDQS off (TDQS on would disable
+                the data mask MR5 enables); A12 = 0 outputs enabled.";
+
+        field { sw = rw; hw = r; desc = "MR1 value (DLL enabled, AL 0, RTT_NOM off, TDQS off)"; } VAL[15:0] = 16'h0001;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR1 @ 0x024;
+
+    reg {
+        name = "Mode Register 2";
+        desc = "MR2 image for init. Reset 0x0000, bit by bit:
+                A5:A3 = 000 CWL 9 (DDR4-1600, 1 tCK write preamble);
+                A7:A6 = 00 manual self-refresh, normal temperature;
+                A11:A9 = 000 RTT_WR (dynamic ODT) off; A12 = 0 write CRC off.";
+
+        field { sw = rw; hw = r; desc = "MR2 value (CWL 9, RTT_WR off, write CRC off)"; } VAL[15:0] = 16'h0000;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR2 @ 0x028;
+
+    reg {
+        name = "Mode Register 3";
+        desc = "MR3 image for init. Reset 0x0000, bit by bit:
+                A1:A0 = 00 MPR page 0 and A2 = 0 MPR off (normal array);
+                A3 = 0 gear-down off (1N); A4 = 0 per-DRAM addressability off;
+                A5 = 0 temperature readout off; A8:A6 = 000 fine-granularity
+                refresh fixed 1x (program it to the mode in REF_FGR_CFG);
+                A10:A9 = 00 write command latency 4 nCK (only used with CRC + DM);
+                A12:A11 = 00 serial MPR read format.";
+
+        field { sw = rw; hw = r; desc = "MR3 value (MPR off, gear-down off, refresh 1x)"; } VAL[15:0] = 16'h0000;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+
+    } MR3 @ 0x02C;
+
+    //=========================================================================
+    // Page / Addr / Init (0x048 - 0x05F)
+    //=========================================================================
+
+    reg {
+        name = "Refresh Tuning";
+        desc = "Page-policy override (scoria's register; the retired refresh fields are reserved).";
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_1_0[1:0] = 2'h0;
+        field { sw = rw; hw = r; desc = "00=build-time (OPEN), 01=OPEN, 10=CLOSE, 11=reserved (maps to build default)"; } page_policy_or[3:2] = 2'h0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_4[31:4] = 28'h0;
+    } REFRESH_TUNING @ 0x048;
+
+    reg {
+        name = "Address Map";
+        desc = "AXI-address -> {rank,row,bank,col} mapping (mc_axi4_plane's
+                mapper). The bank field is the 4-bit flat bank {BG, BA}: the bank
+                group is its upper two bits, there is no separate bank-group
+                field. bank_lsb is where the bank field sits in the
+                device-word address; = COL_WIDTH is ROW_MAJOR. Constraint:
+                log2(DRAM_BL) <= bank_lsb <= COL_WIDTH (the RTL clamps).";
+        field { sw = rw; hw = r; desc = "Bank field LSB in the word address (=COL_WIDTH -> ROW_MAJOR)"; } bank_lsb[4:0] = 5'd10;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_7_5[7:5] = 3'h0;
+        field { sw = rw; hw = r; desc = "Enable bank XOR-hash: bank ^= fold(row) ^ hash_seed"; } hash_en[8:8] = 1'b0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_15_9[15:9] = 7'h0;
+        field { sw = rw; hw = r; desc = "XOR-hash seed"; } hash_seed[23:16] = 8'h00;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
+    } ADDR_MAP @ 0x04C;
+
+    reg {
+        name = "Init Timing 0: tINIT / tDLLK";
+        desc = "DDR4 init waits, MC cycles: the RESET# low time (tINIT1) and DLL lock.";
+        field { sw = rw; hw = r; desc = "RESET# low / tINIT1 settle"; } t_init_wait[15:0]  = 16'd50000;
+        field { sw = rw; hw = r; desc = "DLL lock (tDLLK)";           } t_dll_wait[31:16]  = 16'd150;
+    } INIT_TIMING0 @ 0x058;
+
+    reg {
+        name = "Init Timing 1: tMRD / tINIT3 / tRFC (init)";
+        desc = "DDR4 init waits, MC cycles. t_rp_wait is the sequencer's tINIT3
+                count (RESET# high to CKE), as andesite_scheduler_plane binds it.";
+        field { sw = rw; hw = r; desc = "tMRD (post mode-reg)";        } t_mrd_wait[7:0]   = 8'd4;
+        field { sw = rw; hw = r; desc = "tINIT3 (RESET# high to CKE)"; } t_rp_wait[15:8]   = 8'd8;
+        field { sw = rw; hw = r; desc = "tRFC (post refresh, init)";   } t_rfc_wait[23:16] = 8'd16;
+        field { sw = r;  hw = na; desc = "Reserved";                   } RSVD[31:24] = 8'h0;
+    } INIT_TIMING1 @ 0x05C;
+
+    reg {
+        name = "Init Timings 2";
+        desc = "tZQinit, scoria's field position. [15:0] is a hole (t_xpr_wait
+                in the DDR3 maps; the DDR4 CKE wait is INIT_TIMING3.t_cke_wait).";
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_15_0[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "tZQinit, waited after ZQCL"; } t_zqinit_wait[31:16] = 16'd256;
+    } INIT_TIMING2 @ 0x0C0;
+
+    //=========================================================================
+    // ZQ and write leveling (scoria's block, 0x0C4 - 0x0DC, 0x0F4 - 0x0FC)
+    //=========================================================================
+
+    reg {
+        name = "ZQ Calibration Config";
+        desc = "Periodic ZQCS (DDR4) / MPC ZQ (LPDDR4, ZQ_LP4_CFG). Maintenance traffic: requests the bus, never preempts.";
+        field { sw = rw; hw = r; desc = "1 = issue periodic ZQ calibration";                      } zq_enable[0:0]    = 1'b0;
+        field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand"; } placement[2:1]    = 2'h0;
+        field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                 } overdue_max[15:3] = 13'd0;
+        field { sw = rw; hw = r; desc = "tZQCS, held after a grant";                               } t_zqcs[31:16]     = 16'd32;
+    } ZQ_CFG @ 0x0C4;
+
+    reg {
+        name = "ZQ Calibration Interval";
+        desc = "MC cycles between calibrations. 0 = disabled.";
+        field { sw = rw; hw = r; desc = "ZQ interval"; } zq_interval[31:0] = 32'd0;
+    } ZQ_INTERVAL @ 0x0C8;
+
+    reg {
+        name = "ZQ Calibration Status";
+        field { sw = r; hw = w; desc = "calibrations issued since reset"; } zqcs_total[15:0] = 16'd0;
+        field { sw = r; hw = w; desc = "in the post-grant tZQCS window";  } zq_busy[16:16]   = 1'b0;
+        field { sw = r; hw = w; desc = "interval expired, still no grant"; } zq_overdue[17:17] = 1'b0;
+    } ZQ_STATUS @ 0x0CC;
+
+    reg {
+        name = "Write Leveling Config";
+        desc = "Enable-plus-strobe; the search runs in firmware. wrlvl_strobe is
+                a single pulse: one DQS edge per write.";
+        field { sw = w; hw = r; singlepulse; desc = "pulse: emit ONE DQS edge"; } wrlvl_strobe[0:0] = 1'b0;
+        field { sw = rw; hw = r; desc = "chip select under leveling";    } wrlvl_cs_sel[7:4] = 4'd0;
+    } WRLVL_CFG @ 0x0D0;
+
+    reg {
+        name = "Write Leveling Timings 0";
+        field { sw = rw; hw = r; desc = "tWLDQSEN"; } t_wldqsen[15:0]  = 16'd7;
+        field { sw = rw; hw = r; desc = "tWLMRD";   } t_wlmrd[31:16]   = 16'd11;
+    } WRLVL_TIMING0 @ 0x0D4;
+
+    reg {
+        name = "Write Leveling Timings 1";
+        desc = "t_wlmrd_max is a controller timeout; 0 disables it.";
+        field { sw = rw; hw = r; desc = "tWLMRD max -- our timeout";  } t_wlmrd_max[15:0] = 16'd4096;
+        field { sw = rw; hw = r; desc = "tWLO, result-return delay";  } t_wlo[31:16]      = 16'd2;
+    } WRLVL_TIMING1 @ 0x0D8;
+
+    reg {
+        name = "Write Leveling Timings 2";
+        field { sw = rw; hw = r; desc = "tWLOE"; } t_wloe[15:0] = 16'd1;
+    } WRLVL_TIMING2 @ 0x0DC;
+
+    reg {
+        name = "Write Leveling Status";
+        field { sw = r; hw = w; desc = "strobes emitted";         } wrlvl_attempts[15:0] = 16'd0;
+        field { sw = r; hw = w; desc = "result transitions seen"; } wrlvl_flips[31:16]   = 16'd0;
+    } WRLVL_STATUS0 @ 0x0F4;
+
+    reg {
+        name = "Write Leveling Status 1";
+        desc = "Sampled result and the outcome bits. mr_wr [12:8] is a hole here.";
+        field { sw = r; hw = w; desc = "sampled prime DQ";           } wrlvl_result[0:0]       = 1'b0;
+        field { sw = r; hw = w; desc = "result is valid";            } wrlvl_result_valid[1:1] = 1'b0;
+        field { sw = r; hw = w; desc = "tWLMRD max expired";         } wrlvl_timeout[2:2]      = 1'b0;
+        field { sw = r; hw = w; desc = "a pass has completed";       } wrlvl_ever_done[3:3]    = 1'b0;
+        field { sw = r; hw = w; desc = "interface state";            } wrlvl_state[6:4]        = 3'd0;
+        field { sw = r; hw = w; desc = "MR1[7]: in leveling mode";   } wrlvl_en[16:16]         = 1'b0;
+    } WRLVL_STATUS1 @ 0x0F8;
+
+    reg {
+        name = "ZQ Calibration Interval Observation";
+        desc = "Live countdown to the next ZQ calibration, MC cycles.";
+        field { sw = r; hw = w; desc = "cycles to the next calibration"; } zq_interval_cnt[31:0] = 32'd0;
+    } ZQ_OBS_INTERVAL @ 0x0FC;
+
+    //=========================================================================
+    // Per-Bank Observation -- NUM_BANKS 16 (flat {BG, BA}), rank 0.
+    // Two 8-entry arrays: 0x080 - 0x09F holds flat banks 0..7 (bank groups 0
+    // and 1) where the array has always been; flat banks 8..15 (bank groups 2
+    // and 3) are OBS_ROW_HIT_HI at 0x100 - 0x11F. The array cannot grow in
+    // place: 0x0A0 - 0x0BF is the LPDDR2 calibration block in granite's map,
+    // and one offset holds one register across the family's maps.
+    //=========================================================================
+
+    regfile {
+        name = "Per-Bank Row Hit Observation, flat banks 0..7";
+        desc = "Free-running row-hit count per bank (column ops to a bank whose
+                row was already open), from andesite_page_policy. Read two and
+                subtract; cleared only by reset. Entry b is flat bank b = {BG, BA}:
+                bank groups 0 and 1. Flat banks 8..15 are OBS_ROW_HIT_HI.";
+        reg {
+            field { sw = r; hw = w; desc = "Row-hit count"; } VAL[31:0];
+        } ROW_HIT @ 0x0;
+    } OBS_ROW_HIT[8] @ 0x080 += 0x4;
+
+    regfile {
+        name = "Per-Bank Row Hit Observation, flat banks 8..15";
+        desc = "As OBS_ROW_HIT. Entry b is flat bank 8 + b = {BG, BA}: bank
+                groups 2 and 3.";
+        reg {
+            field { sw = r; hw = w; desc = "Row-hit count"; } VAL[31:0];
+        } ROW_HIT @ 0x0;
+    } OBS_ROW_HIT_HI[8] @ 0x100 += 0x4;
+
+    //=========================================================================
+    // The scheduler register block (common-ip/regs/mc_sched_csr.rdl, MC-063).
+    // Resets are andesite_sched_cfg.svh (the CFG_ name beside each value).
+    //=========================================================================
+    mc_sched_policy_r #(
+        .DUAL_ISSUE_RST      (0),   // CFG_DUAL_ISSUE (no row lane on mc_dfi_4p0_plane)
+        .FAST_RD_RELEASE_RST (1),   // CFG_FAST_RD_RELEASE
+        .FAST_REARM_SPAN_RST (1),   // CFG_FAST_REARM_SPAN
+        .AGE_THRESH_RST      (0),
+        .DIR_MODE_RST        (1)    // CFG_RD_PRIO_EN
+    ) SCHED_POLICY @ 0x068;
+    // The shared type's text describes the row lane; this map has none.
+    SCHED_POLICY.dual_issue->desc = "Dual issue (the row lane). NO EFFECT on DDR4 until memory-controllers MC-066 step 2: mc_dfi_4p0_plane has no row lane, so the bit is stored and read back and changes nothing. Resets 0 (CFG_DUAL_ISSUE). Kept so the offset and layout match the other maps.";
+
+    mc_sched_wr_wm_r #(
+        .WR_HIGH_WM_RST   (2),
+        .WR_LOW_WM_RST    (1),
+        .WR_BATCH_MAX_RST (16),
+        .WR_BATCH_MAX_SW  (rw)
+    ) SCHED_WR_WM @ 0x06C;
+
+    mc_page_policy_cfg_r #(
+        .POLICY_MODE_RST (3)
+    ) PAGE_POLICY_CFG @ 0x070;   // fixed_open
+
+    mc_page_timeout_cfg_r #(
+        .TR_INIT_RST (0)
+    ) PAGE_TIMEOUT_CFG @ 0x074;
+
+    mc_timings_rp_ap_r #(
+        .TRP_AP_RD_RST (3),
+        .TRP_AP_WR_RST (3)
+    ) TIMINGS_RP_AP @ 0x078;   // = tRP's reset
+
+    mc_sched_dir_rp_r #(
+        .WR_STARVE_RST (512),   // CFG_WR_STARVE
+        .WR_BURST_RST  (128)    // CFG_WR_BURST
+    ) SCHED_DIR_RP @ 0x194;
+
+    mc_sched_knobs_r #(
+        .CLOSE_ON_DRAIN_RST       (1),   // CFG_CLOSE_ON_DRAIN
+        .FR_PREPICK_AP_LAST_RST   (0),   // CFG_PREPICK_AP_LAST
+        .FR_AP_NEXT_ROW_EARLY_RST (1),   // CFG_AP_NEXT_ROW_EARLY
+        .FR_AP_GUARD_SAME_ROW_RST (1),   // CFG_AP_GUARD_SAME_ROW
+        .FR_PRE_EARLY_RST         (1),   // CFG_PRE_EARLY
+        .FR_AP_ON_CONFLICT_RST    (1),   // CFG_AP_ON_CONFLICT
+        .FR_AP_DRAIN_OPEN_RST     (0),   // CFG_FR_AP_DRAIN_OPEN
+        .FR_ANRE_LANE_RST         (1),   // CFG_FR_ANRE_LANE
+        .FR_REF_EARLY_RST         (1),   // CFG_FR_REF_EARLY
+        .FR_PRE_HOLD_HIT_RST      (1),   // CFG_FR_PRE_HOLD_HIT
+        .FR_RD_PRIO_RST           (1),   // CFG_FR_RD_PRIO
+        .PP_OPEN_DRAIN_ARM_RST    (1),   // CFG_PP_OPEN_DRAIN_ARM
+        .BANK_AP_DRAIN_ARMED_RST  (1),   // CFG_BANK_AP_DRAIN_ARMED
+        .BANK_AP_SIBLING_HOLD_RST (1),   // CFG_BANK_AP_SIBLING_HOLD
+        .BANK_ROW_FIRE_STALE_RST  (1),   // CFG_BANK_ROW_FIRE_STALE
+        .BANK_DIR_OWNS_ROWS_RST   (0),   // CFG_DIR_OWNS_ROWS
+        .BANK_DIR_HOLD_IDLE_RST   (0)    // CFG_DIR_HOLD_IDLE
+    ) SCHED_KNOBS @ 0x1A0;
+
+    mc_sched_fr_dir_r #(
+        .WR_STARVE_RST (512),   // CFG_FR_WR_STARVE
+        .WR_BURST_RST  (128),   // CFG_FR_WR_BURST
+        .DIR_IDLE_RST  (32)     // CFG_FR_DIR_IDLE
+    ) SCHED_FR_DIR @ 0x1A4;
+
+    // 0x1A8 is empty in every map (SCHED_BANK_DIR became SCHED_DIR_RP, MC-063)
+
+    mc_sched_fair_cfg_r #(
+        .STREAK_EN_RST  (1),      // CFG_HAS_STREAK_CAP
+        .STREAK_CAP_RST (32),     // CFG_FAIR_CAP
+        .HAS_BC4_OTF    (false)   // DDR3 only
+    ) SCHED_FAIR_CFG @ 0x1AC;
+
+    mc_sched_dir_adapt_r #(
+        .EN_RST         (1),    // CFG_DIR_ADAPT
+        .CLOSE_EXCL_RST (0),
+        .CLOSE_RST      (0),
+        .WR_HI_RST      (0),    // CFG_DIR_WR_HI
+        .WR_LO_RST      (4),    // CFG_DIR_WR_LO
+        .IDLE_RST       (32)    // CFG_DIR_IDLE
+    ) SCHED_DIR_ADAPT @ 0x1D0;
+
+    mc_sched_dir_starve_r #(
+        .STARVE_RST (128)    // CFG_DIR_STARVE
+    ) SCHED_DIR_STARVE @ 0x1D4;
+
+    //=========================================================================
+    // Refresh mode + telemetry (scoria's registers and offsets)
+    //=========================================================================
+
+    reg {
+        name = "Refresh Mode Control";
+        desc = "Refresh mode, JEDEC +-8 credit limits and the elastic / TCR /
+                pull-in / postpone selects (mc_xddr4_refresh_ctrl). Per-bank
+                refresh exists on LPDDR4 only; perbank_supported reports it.";
+        field { sw = rw; hw = r; desc = "0=build default (REFab), 1=REFab, 2=REFpb round-robin (LPDDR)"; } mode[1:0] = 2'h0;
+        field { sw = r; hw = na; desc = "Reserved"; } RSVD_3_2[3:2] = 2'h0;
+        field { sw = rw; hw = r; desc = "Max refreshes postponed under demand (0..8; 0 = strict)"; } postpone_limit[7:4] = 4'h0;
+        field { sw = rw; hw = r; desc = "Max refreshes pulled in on idle (0..8; 0 = strict)"; } pullin_limit[11:8] = 4'h0;
+        field { sw = r; hw = w; desc = "Capability strap: 1 = the memory type supports per-bank refresh (LPDDR4)"; } perbank_supported[12:12];
+        field { sw = rw; hw = r; desc = "1 = demand-aware elastic refresh"; } elastic_en[13:13] = 1'b0;
+        field { sw = rw; hw = r; desc = "1 = temperature-compensated refresh"; } tcr_en[14:14] = 1'b0;
+        field { sw = rw; hw = r; desc = "refresh-rate derate: 0=1x, 1=2x, 2=4x (3 clamps to 4x)"; } trefi_derate[16:15] = 2'h0;
+        field { sw = rw; hw = r; desc = "idle streak (MC cycles) before pull-in"; } pullin_idle_streak[24:17] = 8'd16;
+        field { sw = rw; hw = r; desc = "demand streak before postpone engages"; } postpone_demand_streak[31:25] = 7'd1;
+    } REF_CTRL @ 0x140;
+
+    reg {
+        name = "Per-Bank Refresh Timing";
+        desc = "REFpb intervals (MC cycles). All-bank tREFI/tRFC stay in TIMINGS_RFC_REFI.";
+        field { sw = rw; hw = r; desc = "tREFIpb (0 = derive from tREFI)"; } trefi_pb[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "tRFCpb recovery";                 } trfc_pb[23:16] = 8'h0;
+        field { sw = r; hw = na; desc = "Reserved";                        } RSVD[31:24] = 8'h0;
+    } REF_TIMING_PB @ 0x144;
+
+    reg {
+        name = "Page Stats: Column Ops (misnamed 'Hits')";
+        field { sw = r; hw = w; desc = "EVERY column op issued (READ/WRITE, with or without AP). For row hits read OBS_ROW_HIT."; } VAL[31:0];
+    } PAGE_STATS_HIT @ 0x148;
+
+    reg {
+        name = "Page Stats: Misses";
+        field { sw = r; hw = w; desc = "Column ops that required PRE+ACT (conflict)"; } VAL[31:0];
+    } PAGE_STATS_MISS @ 0x14C;
+
+    reg {
+        name = "Page Stats: Empties";
+        field { sw = r; hw = w; desc = "Column ops that required ACT only (bank closed)"; } VAL[31:0];
+    } PAGE_STATS_EMPTY @ 0x150;
+
+    reg {
+        name = "Sched Stats: Activates";
+        field { sw = r; hw = w; desc = "ACT commands issued"; } VAL[31:0];
+    } SCHED_STATS_ACT @ 0x154;
+
+    reg {
+        name = "Sched Stats: Precharges";
+        field { sw = r; hw = w; desc = "PRE + PREA commands issued"; } VAL[31:0];
+    } SCHED_STATS_PRE @ 0x158;
+
+    reg {
+        name = "Refresh Stats: Refreshes";
+        field { sw = r; hw = w; desc = "REFab + REFpb commands issued (free-running)"; } VAL[31:0];
+    } REF_STATS_REF @ 0x15C;
+
+    reg { name = "Stall: DFI backpressure";  field { sw = r; hw = w; desc = "A command was picked and the DFI would not take it"; } VAL[31:0]; } STALL_BP @ 0x160;
+    reg { name = "Stall: refresh";           field { sw = r; hw = w; desc = "Refresh pending or draining owns the bus"; } VAL[31:0]; } STALL_REFRESH @ 0x164;
+    reg { name = "Stall: bus turnaround";    field { sw = r; hw = w; desc = "tWTR or tRTW blocked the opposite direction"; } VAL[31:0]; } STALL_TURNAROUND @ 0x168;
+    reg { name = "Stall: column spacing";    field { sw = r; hw = w; desc = "tCCD blocked the next column op"; } VAL[31:0]; } STALL_TCCD @ 0x16C;
+    reg { name = "Stall: activate rate limit"; field { sw = r; hw = w; desc = "tFAW or tRRD blocked an activate"; } VAL[31:0]; } STALL_ACTLIMIT @ 0x170;
+    reg { name = "Stall: per-bank timer";    field { sw = r; hw = w; desc = "tRCD / tRP / tRAS on the target bank"; } VAL[31:0]; } STALL_BANKTIMER @ 0x174;
+    reg { name = "Stall: nothing pending";   field { sw = r; hw = w; desc = "Both CAMs empty -- requester-bound, not DRAM-bound"; } VAL[31:0]; } STALL_NOREQ @ 0x178;
+    reg { name = "Stall: ZQ calibration";    field { sw = r; hw = w; desc = "ZQ wait or the post-grant tZQCS window"; } VAL[31:0]; } STALL_ZQ @ 0x1E0;
+
+    reg {
+        name = "Refresh Stats: Refreshes with demand";
+        field { sw = r; hw = w; desc = "REF commands issued with work pending"; } VAL[31:0];
+    } REF_STATS_REF_BUSY @ 0x17C;
+
+    reg {
+        name = "Refresh Stats: Postpone Events";
+        field { sw = r; hw = w; desc = "refi-expiry events withheld by sustained-demand postpone"; } VAL[31:0];
+    } REF_STATS_POSTPONE @ 0x1D8;
+
+    reg {
+        name = "Refresh Stats: Pull-In Events";
+        field { sw = r; hw = w; desc = "early grants taken under pull-in credit"; } VAL[31:0];
+    } REF_STATS_PULLIN @ 0x1DC;
+
+    //=========================================================================
+    // DDR4 / LPDDR4 additions (0x240 - 0x2A0): no other map uses this range.
+    //=========================================================================
+
+    reg {
+        name = "Mode Register 4";
+        desc = "MR4 image for init. Reset 0x0000, bit by bit: A1 = 0 maximum
+                power saving off; A2 = 0 / A3 = 0 temperature-controlled refresh
+                off; A4 = 0 internal Vref monitor off; A8:A6 = 000 CS-to-CA
+                latency off; A9 = 0 self-refresh abort off; A10 = 0 read preamble
+                training off; A11 = 0 read preamble 1 tCK; A12 = 0 write preamble
+                1 tCK (the tRTW reset assumes it); A0, A5, A13 = 0 no PPR.";
+        field { sw = rw; hw = r; desc = "MR4 value (1 tCK preambles, CAL off)"; } VAL[15:0] = 16'h0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } MR4 @ 0x240;
+
+    reg {
+        name = "Mode Register 5";
+        desc = "MR5 image for init. Reset 0x0400, bit by bit:
+                A2:A0 = 000 CA parity off; A3 = 0 / A4 = 0 CRC and parity error
+                status clear; A5 = 0 ODT input buffer active in power-down;
+                A8:A6 = 000 RTT_PARK off; A9 = 0 no persistent parity error mode;
+                A10 = 1 DATA MASK ENABLED: the controller relies on it. The
+                axi4-plane pads a partial burst with zero-strobe beats and passes
+                narrow writes as strobes, and those reach the device as
+                dfi_wrdata_mask; with A10 = 0 a device ignores DM_n and every
+                masked byte is overwritten (memory-controllers BUG-027). Keep
+                A10 = 1 (and MR1 A11 TDQS = 0) on any part with DM_n pins;
+                A11 = 0 write DBI and A12 = 0 read DBI: DBI IS NOT SUPPORTED.
+                The controller does not compute write DBI and does not undo
+                read DBI, so these two bits are IGNORED: the init MRS carries
+                VAL with A12 and A11 forced to 0, and the DFI plane's DBI
+                enables are tied off, whatever is written here (andesite_scheduler_plane and andesite_core;
+                memory-controllers BUG-028).";
+        field { sw = rw; hw = r; desc = "MR5 value (data mask on; A12 / A11 DBI are not supported and are sent as 0)"; } VAL[15:0] = 16'h0400;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } MR5 @ 0x244;
+
+    reg {
+        name = "Mode Register 6";
+        desc = "MR6 image for init. Reset 0x0400, bit by bit:
+                A5:A0 = 0 VrefDQ training value and A6 = 0 range 1 (a board
+                value: the PHY or software trains it); A7 = 0 VrefDQ training
+                mode off; A12:A10 = 001 tCCD_L 5 nCK / tDLLK 597 nCK, the
+                DDR4-1600 pair (000 is tCCD_L 4, below the DDR4-1600 minimum of
+                5; memory-controllers BUG-029).";
+        field { sw = rw; hw = r; desc = "MR6 value (tCCD_L 5 / tDLLK 597, VrefDQ untrained)"; } VAL[15:0] = 16'h0400;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } MR6 @ 0x248;
+
+    reg {
+        name = "Timings: DDR4 bank-group L / S";
+        desc = "Same (_L) and different (_S) bank-group column and activate
+                spacing, MC cycles. The record-contract pick core has no
+                bank-group view (memory-controllers ISSUE-030): it spaces every
+                pair at the larger of the plain value and _L, so _S is carried
+                to the scheduler plane and not used for a shorter spacing.";
+        field { sw = rw; hw = r; desc = "tCCD_L -- same bank group"; } tCCD_L[7:0]   = 8'd2;
+        field { sw = rw; hw = r; desc = "tCCD_S -- different bank group"; } tCCD_S[15:8] = 8'd1;
+        field { sw = rw; hw = r; desc = "tRRD_L -- same bank group"; } tRRD_L[23:16] = 8'd2;
+        field { sw = rw; hw = r; desc = "tRRD_S -- different bank group"; } tRRD_S[31:24] = 8'd1;
+    } TIMINGS_BG_LS @ 0x24C;
+
+    reg {
+        name = "Fine-Granularity Refresh Config";
+        desc = "DDR4 fine-granularity refresh mode (mc_xddr4_refresh_ctrl
+                fgr_factor): 0 = 1x (tRFC), 1 = 2x (tRFC_2x), 2 = 4x (tRFC_4x).
+                Program MR3's FGR field to the same mode.";
+        field { sw = rw; hw = r; desc = "FGR mode: 0=1x, 1=2x, 2=4x"; } fgr_factor[1:0] = 2'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:2] = 30'h0;
+    } REF_FGR_CFG @ 0x250;
+
+    reg {
+        name = "Timings: tRFC 2x / 4x";
+        desc = "Fine-granularity refresh recovery, MC cycles (tRFC2 / tRFC4).";
+        field { sw = rw; hw = r; desc = "tRFC_2x"; } tRFC_2x[15:0]  = 16'd32;
+        field { sw = rw; hw = r; desc = "tRFC_4x"; } tRFC_4x[31:16] = 16'd22;
+    } TIMINGS_RFC_FGR @ 0x254;
+
+    reg {
+        name = "Init Timing 3: DDR4 CKE / tMOD";
+        desc = "The DDR4 init waits scoria's map has no field for, MC cycles:
+                CKE high to the first MRS (tINIT4 / tXPR), and MRS to non-MRS (tMOD).";
+        field { sw = rw; hw = r; desc = "tINIT4 / tXPR: CKE high to the first MRS"; } t_cke_wait[15:0] = 16'd54;
+        field { sw = rw; hw = r; desc = "tMOD: MRS to the next non-MRS command";      } t_mod_wait[31:16] = 16'd6;
+    } INIT_TIMING3 @ 0x258;
+
+    reg {
+        name = "ZQ Calibration: LPDDR4 MPC";
+        desc = "LPDDR4 ZQ calibration through MPC: the latch wait and the MPC opcode.";
+        field { sw = rw; hw = r; desc = "tZQ (MPC ZQ latch) -- MC cycles"; } t_zq[15:0] = 16'd16;
+        field { sw = rw; hw = r; desc = "MPC opcode for ZQ calibration";   } zq_mpc_opcode[21:16] = 6'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:22] = 10'h0;
+    } ZQ_LP4_CFG @ 0x25C;
+
+    reg {
+        name = "Read Leveling Config";
+        desc = "MPR-based read leveling (mc_xddr4_training_plane).";
+        field { sw = rw; hw = r; desc = "1 = run read leveling"; } rdlvl_en[0:0] = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_3_1[3:1] = 3'h0;
+        field { sw = rw; hw = r; desc = "chip select under leveling"; } rdlvl_cs_sel[7:4] = 4'd0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD_31_8[31:8] = 24'h0;
+    } RDLVL_CFG @ 0x260;
+
+    reg {
+        name = "Read Leveling MR3 Images";
+        desc = "The MR3 values that enter and exit MPR mode.";
+        field { sw = rw; hw = r; desc = "MR3 image: MPR enter"; } mr3_mpr_enter[15:0] = 16'h0004;
+        field { sw = rw; hw = r; desc = "MR3 image: MPR exit";  } mr3_mpr_exit[31:16] = 16'h0000;
+    } RDLVL_MR3 @ 0x264;
+
+    reg {
+        name = "Read Leveling Timings 0";
+        field { sw = rw; hw = r; desc = "MPR enter wait"; } t_mpr_enter[15:0] = 16'd24;
+        field { sw = rw; hw = r; desc = "MPR exit wait";  } t_mpr_exit[31:16] = 16'd24;
+    } RDLVL_TIMING0 @ 0x268;
+
+    reg {
+        name = "Read Leveling Timings 1";
+        field { sw = rw; hw = r; desc = "MPR readout wait"; } t_mpr_readout[15:0] = 16'd16;
+        field { sw = rw; hw = r; desc = "tMOD for the leveling MRS"; } tmod[31:16] = 16'd6;
+    } RDLVL_TIMING1 @ 0x26C;
+
+    reg {
+        name = "Read Leveling Timings 2";
+        field { sw = rw; hw = r; desc = "read-leveling timeout; 0 disables it"; } t_rdlvl_timeout[15:0] = 16'd4096;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } RDLVL_TIMING2 @ 0x270;
+
+    reg {
+        name = "Read Leveling Status 0";
+        field { sw = r; hw = w; desc = "leveling attempts"; } rdlvl_attempts[15:0] = 16'd0;
+        field { sw = r; hw = w; desc = "results seen";      } rdlvl_results[31:16] = 16'd0;
+    } RDLVL_STATUS0 @ 0x274;
+
+    reg {
+        name = "Read Leveling Status 1";
+        field { sw = r; hw = w; desc = "result is valid";            } rdlvl_result_valid[0:0] = 1'b0;
+        field { sw = r; hw = w; desc = "per-CS result (CS 0..3)";    } rdlvl_result[7:4]       = 4'd0;
+        field { sw = r; hw = w; desc = "status code";                } rdlvl_status[9:8]       = 2'd0;
+        field { sw = r; hw = w; desc = "interface state";            } rdlvl_state[14:12]      = 3'd0;
+        field { sw = r; hw = w; desc = "timeouts";                   } rdlvl_timeouts[31:16]   = 16'd0;
+    } RDLVL_STATUS1 @ 0x278;
+
+    reg {
+        name = "CA / WDQ Training Config";
+        desc = "LPDDR4 CA training and write-DQ calibration through MPC.";
+        field { sw = rw; hw = r; desc = "1 = run CA training";     } ca_train_en[0:0] = 1'b0;
+        field { sw = rw; hw = r; desc = "1 = run WDQ calibration"; } wdq_cal_en[1:1]  = 1'b0;
+        field { sw = rw; hw = r; desc = "LPDDR4 channel select";   } chan_sel[2:2]    = 1'b0;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:3] = 29'h0;
+    } CATRN_CFG @ 0x280;
+
+    reg {
+        name = "CA Training MPC Images";
+        field { sw = rw; hw = r; desc = "MPC image: CA training enter"; } mpc_ca_enter[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "MPC image: CA training exit";  } mpc_ca_exit[31:16] = 16'h0;
+    } CATRN_MPC_CA @ 0x284;
+
+    reg {
+        name = "WDQ Calibration MPC Images";
+        field { sw = rw; hw = r; desc = "MPC image: WDQ calibration enter"; } mpc_wdq_enter[15:0] = 16'h0;
+        field { sw = rw; hw = r; desc = "MPC image: WDQ calibration exit";  } mpc_wdq_exit[31:16] = 16'h0;
+    } CATRN_MPC_WDQ @ 0x288;
+
+    reg {
+        name = "CA / WDQ Training Timings 0";
+        field { sw = rw; hw = r; desc = "CA training wait"; } t_ca_train[15:0] = 16'd16;
+        field { sw = rw; hw = r; desc = "WDQ calibration wait"; } t_wdq_cal[31:16] = 16'd16;
+    } CATRN_TIMING0 @ 0x28C;
+
+    reg {
+        name = "CA / WDQ Training Timings 1";
+        field { sw = rw; hw = r; desc = "training timeout; 0 disables it"; } t_ca_timeout[15:0] = 16'd4096;
+        field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+    } CATRN_TIMING1 @ 0x290;
+
+    reg {
+        name = "CA / WDQ Training Status 0";
+        field { sw = r; hw = w; desc = "training attempts"; } ca_train_attempts[15:0] = 16'd0;
+        field { sw = r; hw = w; desc = "results seen";      } ca_train_results[31:16] = 16'd0;
+    } CATRN_STATUS0 @ 0x294;
+
+    reg {
+        name = "CA / WDQ Training Status 1";
+        field { sw = r; hw = w; desc = "result is valid"; } ca_train_result_valid[0:0] = 1'b0;
+        field { sw = r; hw = w; desc = "result";          } ca_train_result[5:4]       = 2'd0;
+        field { sw = r; hw = w; desc = "status code";     } ca_train_status[9:8]       = 2'd0;
+        field { sw = r; hw = w; desc = "interface state"; } ca_train_state[14:12]      = 3'd0;
+        field { sw = r; hw = w; desc = "timeouts";        } ca_train_timeouts[31:16]   = 16'd0;
+    } CATRN_STATUS1 @ 0x298;
+
+    reg {
+        name = "Mode-Register Policy Decode";
+        desc = "Read-only decode of the MR images the init sequence wrote
+                (mc_xddr4_mode_register): ODT, DBI and CA parity enables. DBI is
+                not supported: the init sequence sends MR5 with A12 and A11
+                forced to 0, so rd_dbi_en and wr_dbi_en read 0 whatever MR5.VAL
+                holds, and the DFI plane's DBI enables are tied to 0
+                (memory-controllers BUG-028).";
+        field { sw = r; hw = w; desc = "RTT_NOM (MR1)";            } rtt_nom[2:0]        = 3'd0;
+        field { sw = r; hw = w; desc = "RTT_WR (MR2)";             } rtt_wr[6:4]         = 3'd0;
+        field { sw = r; hw = w; desc = "RTT_PARK (MR5)";           } rtt_park[10:8]      = 3'd0;
+        field { sw = r; hw = w; desc = "read DBI enable as sent (MR5 A12): always 0, DBI is not supported and the bit is ignored";  } rd_dbi_en[12:12]    = 1'b0;
+        field { sw = r; hw = w; desc = "write DBI enable as sent (MR5 A11): always 0, DBI is not supported and the bit is ignored"; } wr_dbi_en[13:13]    = 1'b0;
+        field { sw = r; hw = w; desc = "CA parity enable";         } parity_enable[14:14] = 1'b0;
+    } MR_DECODE @ 0x2A0;
+
+    //=========================================================================
+    // Module Identification (0xFF0 - 0xFFC)
+    //=========================================================================
+
+    reg {
+        name = "Module ID";
+        field { sw = r; hw = na; desc = "Build version";          } version[7:0]    = 8'h01;
+        field { sw = r; hw = na; desc = "0=DDR4, 1=LPDDR4 (the default build)"; } memtype[15:8] = 8'h00;
+        field { sw = r; hw = na; desc = "DFI phases of the default build (2); DFI_PHASE.gear_ratio is the build's own"; } n_phases[23:16] = 8'h02;
+        field { sw = r; hw = na; desc = "Fixed 0xD5 (andesite; pumice and granite 0xD2, gabbro 0xD3, scoria 0xD4)"; } module_id[31:24] = 8'hD5;
+    } ID @ 0xFF0;
+
+    reg {
+        name = "Build Hash";
+        field { sw = r; hw = na; desc = "Build hash word"; } VAL[31:0] = 32'h0;
+    } BUILD @ 0xFF4;
+
+};
