@@ -164,7 +164,7 @@ Not run: the FULL level, formal, synthesis, timing and any board. There is no DD
 ## Open questions and doubts
 
 - **LPDDR4 does not initialise.** The sequencer errors on any other memory type; the LPDDR4 image bank, the LPDDR4 MPC child and the LPDDR4 ZQ path are unreachable until it does.
-- **andesite tINIT3 is 8 cycles (BUG-032, open).** `INIT_TIMING1.t_rp_wait` is an 8-bit field of pumice's DDR2 map feeding a 16-bit sequencer port; the longest wait is 255 cycles and the reset is 8, not 500 us. diorite does not have the defect (a 17-bit counter, 2 x `t_init_wait`). The fix is diorite's wiring plus a check of the register reset at the design clock.
+- **andesite tINIT3 (BUG-032, closed 2026-12-30).** andesite fed tINIT3 from `INIT_TIMING1.t_rp_wait`, an 8-bit field of pumice's DDR2 map: the longest wait was 255 cycles and the reset 8, not 500 us. It now takes diorite's wiring, 2 x `INIT_TIMING0.t_init_wait` in 17-bit counters (reset 50000, so 100000 cycles, 500 us at 200 MHz); `INIT_TIMING1[15:8]` is a hole. Test: `tinit3_is_twice_t_init_wait`.
 - **The wait resets are 200 MHz values.** They are not a board characterisation; no number in this chapter is measured on hardware.
 - **The mode-register bit positions MR3 [2:1], MR5 [12:11] and the LPDDR4 image 11 are placeholders** in the RTL header (`mreg:92-97`) and the MR3 page position disagrees with the RDL's own description (A1:A0).
 - **DBI is not supported (BUG-028 closed by making it impossible to switch on).** If DBI is wanted it is a feature to specify, not a defect.

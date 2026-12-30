@@ -159,10 +159,12 @@ module andesite_scheduler_plane
     input  logic [1:0]                ref_mode_i,
     input  logic [15:0]               ref_trefi_pb_i,
     input  logic [7:0]                ref_trfc_pb_i,
+    // RESET# low (tINIT1) = t_init_wait; RESET# high to CKE (tINIT3) =
+    // 2 x t_init_wait, as diorite_core (a 16-bit field cannot hold 500 us at
+    // 200 MHz; memory-controllers BUG-032)
     input  logic [15:0]               t_init_wait_i,
     input  logic [15:0]               t_dll_wait_i,
     input  logic [7:0]                t_mrd_wait_i,
-    input  logic [7:0]                t_rp_wait_i,
     input  logic [7:0]                t_rfc_wait_i,
     input  logic [15:0]               t_cke_wait_i,
     input  logic [15:0]               t_mod_wait_i,
@@ -305,6 +307,12 @@ module andesite_scheduler_plane
     logic [5:0]       mr_seq_wr_addr;
     logic             mr_seq_we; logic [15:0] mr_seq_data;
 
+    // the init sequencer's counters: 17 bits hold tINIT3 = 2 x t_init_wait
+    // (100000 MC cycles at the 50000 reset: 500 us at 200 MHz), as diorite_core
+    localparam int TINIT_W = 17;
+    logic [TINIT_W-1:0] w_tinit3;
+    assign w_tinit3 = {t_init_wait_i, 1'b0};   // 2 x t_init_wait
+
     logic refresh_req, refresh_drain, refresh_grant;
     logic [15:0] w_refresh_trfc;
 
@@ -395,7 +403,7 @@ module andesite_scheduler_plane
     assign w_mr5_init = mr5_i & ~MR5_DBI_BITS;
 
     mc_xddr4_init_sequencer #(
-        .TINIT_WIDTH(16),
+        .TINIT_WIDTH(TINIT_W),
         .ADDR_WIDTH (18),
         .DATA_WIDTH (16)
     ) u_init (
@@ -405,13 +413,13 @@ module andesite_scheduler_plane
         .csr_init_trigger   (init_restart_i),
         .csr_geardown_en    (1'b0),
         .csr_parity_en      (1'b0),
-        .tinit1_csr         (t_init_wait_i),
-        .tinit3_csr         (16'(t_rp_wait_i)),
-        .tinit4_csr         (t_cke_wait_i),
-        .tdllk_csr          (t_dll_wait_i),
-        .tzqinit_csr        (t_zqinit_wait_i),
-        .tmrd_csr           (16'(t_mrd_wait_i)),
-        .tmod_csr           (t_mod_wait_i),
+        .tinit1_csr         (TINIT_W'(t_init_wait_i)),
+        .tinit3_csr         (w_tinit3),
+        .tinit4_csr         (TINIT_W'(t_cke_wait_i)),
+        .tdllk_csr          (TINIT_W'(t_dll_wait_i)),
+        .tzqinit_csr        (TINIT_W'(t_zqinit_wait_i)),
+        .tmrd_csr           (TINIT_W'(t_mrd_wait_i)),
+        .tmod_csr           (TINIT_W'(t_mod_wait_i)),
         .csr_mr0_image      (w_mr0_init),      // + A8 DLL reset
         .csr_mr1_image      (mr1_i),
         .csr_mr2_image      (mr2_i),
@@ -758,7 +766,9 @@ module andesite_scheduler_plane
         .t_init_wait_i      (t_init_wait_i),
         .t_dll_wait_i       (t_dll_wait_i),
         .t_mrd_wait_i       (t_mrd_wait_i),
-        .t_rp_wait_i        (t_rp_wait_i),
+        // the DDR2 init's tRP wait: unused here (HAS_INIT_SEQUENCER 0) and
+        // the DDR4 init has none; tied as diorite_core (BUG-032)
+        .t_rp_wait_i        (8'd0),
         .t_rfc_wait_i       (t_rfc_wait_i),
         .mr0_i              (mr0_i),
         .mr1_i              (mr1_i),

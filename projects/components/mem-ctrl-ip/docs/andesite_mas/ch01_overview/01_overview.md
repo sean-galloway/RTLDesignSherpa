@@ -108,9 +108,12 @@ Lines are `andesite_core.sv` unless stated.
 - **No row lane.** `mc_dfi_4p0_plane` issues one command per DFI cycle;
   `CFG_DUAL_ISSUE` is 0 and `SCHED_POLICY.dual_issue` has no effect
   (MC-066, open).
-- **No ODT output** (BUG-031, open) and **no data bus inversion**: DBI is
-  not supported, the init MRS masks MR5 bits 12:11 and the plane's DBI
-  enables are tied to 0 (`andesite_scheduler_plane.sv:387-395`;
+- **A static ODT window, no per-command ODT, and no data bus inversion.**
+  `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, built beside the
+  DFI plane (`andesite_core.sv:1224-1231`; BUG-031, closed); it is high from
+  init done whatever the command, and `andesite_odt_ctrl.sv` is still not
+  instantiated. DBI is not supported, the init MRS masks MR5 bits 12:11 and
+  the plane's DBI enables are tied to 0 (`andesite_scheduler_plane.sv:387-395`;
   `andesite_core.sv:1170-1171`; BUG-028).
 - **No LPDDR4.** The directory name says LPDDR4; the init sequencer builds
   the DDR4 branch only and an LPDDR4 memory type raises `init_err`.

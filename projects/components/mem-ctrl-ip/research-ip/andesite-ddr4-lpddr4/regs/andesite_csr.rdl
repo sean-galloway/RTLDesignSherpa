@@ -35,9 +35,12 @@
 //   STATUS.power_state / pasr_active / init_step_dbg / version_match,
 //   TIMINGS_CL_CWL_WR.CL / CWL / bl_dec (the DDR4 mode register exports no
 //   CL / CWL decode), DFI_PHASE.row_phase (mc_dfi_4p0_plane has no row lane,
-//   memory-controllers MC-066), PHY_TIMING.t_phy_wrdata / odt_static (the
-//   DFI 4.0 plane has neither), INIT_TIMING2.t_xpr_wait (the DDR4 sequencer's
-//   CKE wait is INIT_TIMING3.t_cke_wait), WRLVL_STATUS1.mr_wr,
+//   memory-controllers MC-066), PHY_TIMING.t_phy_wrdata (the DFI 4.0 plane
+//   has no write-data offset; odt_static [28] is diorite's field, the static
+//   ODT stage andesite_core builds beside the plane, BUG-031),
+//   INIT_TIMING1.t_rp_wait (tINIT3 is 2 x
+//   INIT_TIMING0.t_init_wait, BUG-032), INIT_TIMING2.t_xpr_wait (the DDR4
+//   sequencer's CKE wait is INIT_TIMING3.t_cke_wait), WRLVL_STATUS1.mr_wr,
 //   SCHED_FAIR_CFG.bc4_otf (DDR3 only).
 //
 // DDR4 / LPDDR4 ADDITIONS sit in one block at 0x240-0x2A0, an address range no
@@ -52,8 +55,10 @@
 // 5.0). The DDR4 init and ZQ waits are the DDR4-1600 counts at the same
 // clock (tINIT1 200 us -> 50000 with margin, tDLLK 597 nCK -> 150, tXPR
 // tRFC1 + 10 ns -> 54, tMOD 24 nCK -> 6, tZQinit 1024 nCK -> 256, tZQCS
-// 128 nCK -> 32) except tINIT3: its field is 8 bits (INIT_TIMING1.t_rp_wait,
-// the width andesite_scheduler_plane binds), far short of 500 us. The mode-
+// 128 nCK -> 32). tINIT3 (RESET# high to CKE, >= 500 us) has no field of its
+// own: it is 2 x INIT_TIMING0.t_init_wait, as diorite's, so the 50000 reset
+// is 500 us (memory-controllers BUG-032; until then it was the 8-bit
+// INIT_TIMING1.t_rp_wait, now a hole as in diorite's map). The mode-
 // register images reset to the JESD79-4 DDR4-1600 set (MR0 0x0210, MR1
 // 0x0001, MR5 0x0400, MR6 0x0400; MR2, MR3 and MR4 reset to 0) and the
 // leveling timings are scoria's, so a reset-value init programs a DDR4-1600
@@ -208,15 +213,19 @@ addrmap andesite_csr {
                 latches STATUS.init_error). refresh_burst: REFs drained per
                 request. No board point: the resets are the values the
                 andesite_core suite runs against the DFI slave model.
-                t_phy_wrdata [25:24] and odt_static [28] are holes (the DFI 4.0
-                plane has neither).";
+                t_phy_wrdata [25:24] is a hole (the DFI 4.0 plane has no
+                write-data offset). odt_static: drive DFI ODT high on every
+                rank once init is done (diorite's static ODT stage, in
+                andesite_core beside the plane; memory-controllers BUG-031).";
 
         field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en)"; } t_phy_wrlat[7:0]   = 8'd0;
         field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en)";  } t_rddata_en[15:8]  = 8'd0;
         field { sw = rw; hw = r; desc = "0=DDR4, 1=LPDDR4";                    } memtype[16:16]     = 1'b0;
         field { sw = r;  hw = na; desc = "Reserved";                           } RSVD0[19:17]       = 3'h0;
         field { sw = rw; hw = r; desc = "REFs drained per request (1..8)";     } refresh_burst[23:20] = 4'd1;
-        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD1[31:24]       = 8'h0;
+        field { sw = r;  hw = na; desc = "Reserved (t_phy_wrdata [25:24] in the DDR3 / diorite maps)"; } RSVD1[27:24] = 4'h0;
+        field { sw = rw; hw = r; desc = "1 = static ODT: DFI ODT high on every rank once init is done"; } odt_static[28:28] = 1'b1;
+        field { sw = r;  hw = na; desc = "Reserved";                           } RSVD2[31:29]       = 3'h0;
 
     } PHY_TIMING @ 0x064;
 
@@ -324,17 +333,24 @@ addrmap andesite_csr {
 
     reg {
         name = "Init Timing 0: tINIT / tDLLK";
-        desc = "DDR4 init waits, MC cycles: the RESET# low time (tINIT1) and DLL lock.";
-        field { sw = rw; hw = r; desc = "RESET# low / tINIT1 settle"; } t_init_wait[15:0]  = 16'd50000;
+        desc = "DDR4 init waits, MC cycles: the RESET# low time (tINIT1) and DLL lock.
+                t_init_wait is RESET# low (tINIT1, >= 200 us), and TWICE it is
+                RESET# high to CKE (tINIT3, >= 500 us): a 16-bit field cannot
+                hold 500 us at 200 MHz (100000), so andesite_scheduler_plane
+                feeds the sequencer 2 x t_init_wait, as diorite. Reset 50000 =
+                250 us, so tINIT3 = 500 us (memory-controllers BUG-032).";
+        field { sw = rw; hw = r; desc = "RESET# low (tINIT1); 2x = RESET# high to CKE (tINIT3) (250 us -> 50000)"; } t_init_wait[15:0]  = 16'd50000;
         field { sw = rw; hw = r; desc = "DLL lock (tDLLK)";           } t_dll_wait[31:16]  = 16'd150;
     } INIT_TIMING0 @ 0x058;
 
     reg {
-        name = "Init Timing 1: tMRD / tINIT3 / tRFC (init)";
-        desc = "DDR4 init waits, MC cycles. t_rp_wait is the sequencer's tINIT3
-                count (RESET# high to CKE), as andesite_scheduler_plane binds it.";
+        name = "Init Timing 1: tMRD / tRFC (init)";
+        desc = "DDR4 init waits, MC cycles. [15:8] is a hole (t_rp_wait in the
+                other maps): it was the sequencer's tINIT3 here, which an 8-bit
+                field cannot make 500 us; tINIT3 is 2 x INIT_TIMING0.t_init_wait,
+                as diorite (memory-controllers BUG-032).";
         field { sw = rw; hw = r; desc = "tMRD (post mode-reg)";        } t_mrd_wait[7:0]   = 8'd4;
-        field { sw = rw; hw = r; desc = "tINIT3 (RESET# high to CKE)"; } t_rp_wait[15:8]   = 8'd8;
+        field { sw = r;  hw = na; desc = "Reserved (t_rp_wait in the other maps)"; } RSVD_15_8[15:8] = 8'h0;
         field { sw = rw; hw = r; desc = "tRFC (post refresh, init)";   } t_rfc_wait[23:16] = 8'd16;
         field { sw = r;  hw = na; desc = "Reserved";                   } RSVD[31:24] = 8'h0;
     } INIT_TIMING1 @ 0x05C;

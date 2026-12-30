@@ -434,10 +434,12 @@ _G_STATUS = ("feature: gabbro, andesite and diorite report no power state, PASR,
 _G_INIT_ERR = ("feature: gabbro reports no init error (DDR3 only, nothing can refuse); the bit is a hole "
                "there. The DDR4 maps keep it: the DDR4 sequencer latches it on a memory type it does not build")
 _G_INIT = ("feature: the init of gabbro and of diorite (gabbro's composition on DDR4) takes no tRP / "
-           "tRFC wait; the bits are holes there")
+           "tRFC wait; the bits are holes there. andesite's DDR4 init has no tRP wait either: its "
+           "t_rp_wait is a hole too (tINIT3 is 2 x INIT_TIMING0.t_init_wait, memory-controllers BUG-032)")
 _DDR3_PHY = ("technology / feature: the tphy_wrdata delay and static ODT are stages of the DDR3 cores, and "
-             "of diorite_core (gabbro's write path on DDR4); a hole in the DDR2 maps and in andesite's "
-             "(andesite_core builds neither stage and mc_dfi_4p0_plane has neither port)")
+             "of diorite_core (gabbro's write path on DDR4); a hole in the DDR2 maps. andesite_core builds "
+             "the static ODT stage (memory-controllers BUG-031) but no tphy_wrdata delay "
+             "(mc_dfi_4p0_plane has no port for it), so only t_phy_wrdata is a hole in andesite's map")
 _DDR3_REF = "technology: a DDR3 / DDR4 refresh-controller field; a hole in pumice's map"
 _G_REF = ("feature: gabbro and diorite (the perf-efficient DDR3 / DDR4 controllers) build no per-bank "
           "refresh mode; the bits are holes there")

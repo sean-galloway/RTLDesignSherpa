@@ -150,6 +150,7 @@ module andesite_top_geared
     output logic                       dfi_cke_o,
     output logic                       dfi_parity_in_o,
     output logic                       dfi_reset_n_o,     // DDR4 RESET# (aclk-domain level)
+    output logic [NUM_RANKS-1:0]       dfi_odt_o,         // PHY_TIMING.odt_static (BUG-031)
     output logic [DFI_DATA_WIDTH-1:0]  dfi_wrdata_o,
     output logic [DFI_EN_WIDTH-1:0]    dfi_wrdata_en_o,
     output logic [DFI_STRB_WIDTH-1:0]  dfi_wrdata_mask_o,
@@ -460,6 +461,7 @@ module andesite_top_geared
         .dfi_cke_o             (dfi_cke_o),
         .dfi_parity_in_o       (dfi_parity_in_o),
         .dfi_reset_n_o         (dfi_reset_n_o),
+        .dfi_odt_o             (dfi_odt_o),
         .dfi_wrdata_o          (dfi_wrdata_o),
         .dfi_wrdata_en_o       (dfi_wrdata_en_o),
         .dfi_wrdata_mask_o     (dfi_wrdata_mask_o),

@@ -79,7 +79,7 @@ settings file as resets. The shared block is described in
 | `ADDR_MAP` | `0x04C` | Address Map |
 | `TIMINGS_RTP_RTW` | `0x054` | Timings: tRTP / tRTW |
 | `INIT_TIMING0` | `0x058` | Init Timing 0: tINIT / tDLLK |
-| `INIT_TIMING1` | `0x05C` | Init Timing 1: tMRD / tINIT3 / tRFC (init) |
+| `INIT_TIMING1` | `0x05C` | Init Timing 1: tMRD / tRFC (init); [15:8] a hole |
 | `DFI_PHASE` | `0x060` | DFI Command Phase Placement |
 | `PHY_TIMING` | `0x064` | PHY / DFI data timing + memory config |
 | `SCHED_POLICY` | `0x068` | Scheduler Policy |
@@ -181,8 +181,9 @@ The `.rdl` header names three more ranges that other controllers' maps use and a
 `pasr_active`, `init_step_dbg`, `version_match`;
 `TIMINGS_CL_CWL_WR.CL`, `CWL`, `bl_dec` (the DDR4 mode register exports no
 CL / CWL decode; only `tWR` remains); `DFI_PHASE.row_phase` (no row lane,
-MC-066); `PHY_TIMING.t_phy_wrdata`, `odt_static` (the DFI 4.0 plane has
-neither); `INIT_TIMING2.t_xpr_wait` (the DDR4 sequencer's CKE wait is
+MC-066); `INIT_TIMING1.t_rp_wait` (reserved, `RSVD_15_8`: tINIT3 is
+2 x `INIT_TIMING0.t_init_wait`, BUG-032); `PHY_TIMING.t_phy_wrdata` (the DFI 4.0
+plane has no write-data offset); `INIT_TIMING2.t_xpr_wait` (the DDR4 sequencer's CKE wait is
 `INIT_TIMING3.t_cke_wait`); `WRLVL_STATUS1.mr_wr`;
 `SCHED_FAIR_CFG.bc4_otf` (DDR3 only).
 
@@ -210,6 +211,7 @@ cycle, `DFI_RATE` 2, BL8):
 | `TIMINGS_CL_CWL_WR.tWR` | 5 | 3 |
 | `MR0`, `MR1`, `MR2` | 0x0420, 0x0006, 0x0200 | 0x0210, 0x0001, 0x0000 |
 | `INIT_TIMING0.t_dll_wait` | 0x0080 | 0x0096 |
+| `INIT_TIMING1` (whole register) | 0x00100804 | 0x00100004 (`t_rp_wait` is a hole; `regs/generated/docs/andesite_csr.md`) |
 | `INIT_TIMING2.t_zqinit_wait` | 0x0080 | 0x0100 |
 | `ZQ_CFG.t_zqcs` | 0x0010 | 0x0020 |
 | `PHY_TIMING.t_phy_wrlat`, `t_rddata_en` | 1, 6 | 0, 0 |
@@ -246,6 +248,8 @@ shared chapter. The fields below are specific to this map.
 | `SCHED_POLICY.dual_issue` | stored and read back, **no effect**: `mc_dfi_4p0_plane` has no row lane (MC-066) |
 | `DFI_PHASE.rd_phase`, `wr_phase`, `bl` | stored, passed to the core (the top clamps the phases to `DFI_RATE` - 1); **no effect** on DDR4: the plane takes the values and does not use them (`mc_dfi_4p0_plane.sv:383-384`; MC-066) |
 | `DFI_PHASE.gear_ratio` | read-only, the build's `log2(DFI_RATE)` |
+| `PHY_TIMING.odt_static` | live: 1 (reset) drives DFI ODT high on every rank from init done, through `andesite_core.sv:1224-1231`; 0 holds it low. A static window, not a per-command policy (BUG-031, closed) |
+| `INIT_TIMING1.t_rfc_wait` | stored, **no effect**: it reaches only the DDR2 init that `andesite_scheduler_plane` does not build (diorite makes it a hole; open item) |
 | `PHY_TIMING.memtype` | 0 is DDR4, 1 is LPDDR4; LPDDR4 raises `STATUS.init_error` and init does not complete |
 | `PHY_TIMING.refresh_burst` | live |
 | `MR_DECODE.rd_dbi_en`, `wr_dbi_en` | always 0 (DBI unsupported) |
@@ -302,7 +306,6 @@ bits, access (r read-only, rw read-write, wo write-only) and reset.
 | `INIT_TIMING0` | `0x058` | `t_init_wait` | 15:0 | rw | 0xC350 |
 | `INIT_TIMING0` | `0x058` | `t_dll_wait` | 31:16 | rw | 0x0096 |
 | `INIT_TIMING1` | `0x05C` | `t_mrd_wait` | 7:0 | rw | 0x04 |
-| `INIT_TIMING1` | `0x05C` | `t_rp_wait` | 15:8 | rw | 0x08 |
 | `INIT_TIMING1` | `0x05C` | `t_rfc_wait` | 23:16 | rw | 0x10 |
 | `DFI_PHASE` | `0x060` | `rd_phase` | 2:0 | rw | 0x0 |
 | `DFI_PHASE` | `0x060` | `wr_phase` | 6:4 | rw | 0x0 |
@@ -312,6 +315,7 @@ bits, access (r read-only, rw read-write, wo write-only) and reset.
 | `PHY_TIMING` | `0x064` | `t_rddata_en` | 15:8 | rw | 0x00 |
 | `PHY_TIMING` | `0x064` | `memtype` | 16 | rw | 0x0 |
 | `PHY_TIMING` | `0x064` | `refresh_burst` | 23:20 | rw | 0x1 |
+| `PHY_TIMING` | `0x064` | `odt_static` | 28 | rw | 0x1 |
 | `SCHED_POLICY` | `0x068` | `order_mode` | 1:0 | rw | 0x0 |
 | `SCHED_POLICY` | `0x068` | `prio_sub` | 3:2 | rw | 0x0 |
 | `SCHED_POLICY` | `0x068` | `row_sel` | 5:4 | rw | 0x0 |
@@ -481,6 +485,6 @@ bits, access (r read-only, rw read-write, wo write-only) and reset.
 
 - The register block's reset values for the timing fields are a DDR4-1600
   simulation point; there is no board value (the last chapter).
-- `INIT_TIMING1.t_rp_wait`, the field that feeds tINIT3, is 8 bits; tINIT3 is
-  500 us, far more than 8 bits of controller cycles (BUG-032, open).
+- `INIT_TIMING1.t_rfc_wait` has no effect on andesite (see Table 8.4); the
+  open-questions chapter lists it.
 - The `.rdl` header's sentence on the mode-register resets is stale (above).

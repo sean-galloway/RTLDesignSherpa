@@ -1,6 +1,7 @@
 // mc_dfi_4p0_plane as andesite_core builds it. andesite MAS. This .dot is the source.
 // Classes (mc_dfi_4p0_plane.sv): u_cdc mc_dfi_cdc (:221-261) -> Storage (async FIFOs); u_cmd_path (:268-299) -> Registered;
 //   u_wr mc_dfi_wr_serializer (:304-323) -> Registered; u_rd mc_dfi_rd_aligner (:328-361) -> Storage (read FIFO); cke flop (:374-380) -> Registered.
+// Static ODT stage (andesite_core.sv:1224-1231, outside the plane) -> Registered (3-flop synchronizer, then a fan-out).
 digraph andesite_dfi_plane {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
@@ -14,7 +15,8 @@ digraph andesite_dfi_plane {
     rd   [label="Read aligner\nmc_dfi_rd_aligner - u_rd\nread FIFO RD_RET_DEPTH x BURST_WORDS;\nHAS_CAL_CAPTURE 0", shape=cylinder, fillcolor="#E8DFF5", group=R];
     { rank=same; cmdp; wr; rd; }
     cke  [label="CKE flop\ndfi_cke_o: cke_i (aclk) into\none dfi_clk flop, no synchronizer", peripheries=2, fillcolor="#D6E4F0", group=L];
-    bar  [label="DFI 4.0 pins (dfi_clk): command and address (one phase), write data and enable, read enable and data; dfi_wrdata_cs_o and dfi_rddata_cs_o tied to 0; no dfi_odt (BUG-031)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=13.5, group=C];
+    odt  [label="Static ODT stage (andesite_core, beside the plane)\nodt_static_i AND init_done_o (aclk),\n3-flop synchronizer u_odt_sync into dfi_clk,\ndfi_odt_o = {NUM_RANKS{w_odt_on}}", peripheries=2, fillcolor="#D6E4F0", group=R];
+    bar  [label="DFI 4.0 pins (dfi_clk): command and address (one phase), write data and enable, read enable and data; dfi_wrdata_cs_o and dfi_rddata_cs_o tied to 0; dfi_odt_o from the static ODT stage beside the plane (BUG-031, closed)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, height=0.45, fontsize=12, width=13.5, group=C];
     ctl -> cdc [dir=both, penwidth=1.8, xlabel="command, write data down   \nread beats up   "];
     cdc -> cmdp [penwidth=1.8, xlabel="command word   "];
     cdc -> wr [xlabel="   write data,\n   token"];
@@ -26,4 +28,6 @@ digraph andesite_dfi_plane {
     wr -> bar [xlabel="   write data, enable"];
     bar -> rd [color="#1A7A1A", xlabel="   read data, valid"];
     cke -> bar [xlabel="dfi_cke_o   "];
+    odt -> bar [xlabel="   dfi_odt_o"];
+    rd -> odt [style=invis];
 }

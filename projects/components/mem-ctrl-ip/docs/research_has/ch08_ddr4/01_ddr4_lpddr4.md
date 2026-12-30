@@ -56,7 +56,7 @@ build, a timing result or a measured throughput.
 
 | Technology | Status | Evidence |
 |---|---|---|
-| DDR4 controller on the record store | **Simulated, func level, from clean, 2026-12-29.** Core, two tops, register block, DDR4 init, mode registers, refresh, ZQ and write leveling | `AC`, `AT`, `AG`, `regs/andesite_csr.rdl`. andesite macro suite 8 passed, top suite 13 passed; fub suite 15 failed and 142 passed (memory-controllers ISSUE-037, standing). The shared blocks it uses: common fub suite 350 passed; common macro suite 336 passed, 1 skipped, 6 xfailed. Lint 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top` and `andesite_top_geared`. Not run: FULL level, formal, synthesis, timing |
+| DDR4 controller on the record store | **Simulated, func level, from clean, 2026-12-29.** Core, two tops, register block, DDR4 init, mode registers, refresh, ZQ and write leveling | `AC`, `AT`, `AG`, `regs/andesite_csr.rdl`. andesite macro suite 8 passed, top suite 16 passed (13 before BUG-031 / BUG-032); fub suite 15 failed and 142 passed (memory-controllers ISSUE-037, standing). The shared blocks it uses: common fub suite 350 passed; common macro suite 336 passed, 1 skipped, 6 xfailed. Lint 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top` and `andesite_top_geared`. Not run: FULL level, formal, synthesis, timing |
 | DDR4 bank-group timing | **Open ruling.** Every command pair is spaced at the same-group value | memory-controllers ISSUE-030; "Bank groups" below |
 | DDR4 controller top and registers | **Built, simulation only.** `andesite_top`: the core and the generated `andesite_csr` register block (4 KB map, 115 registers and array elements in `regs/generated/docs/andesite_csr.md`); `andesite_top_geared`: host-width AXI converters in front of it. `andesite_top_geared` was linted and has never been simulated | `AT:8-14`, `AT:324` (`u_csr`), `AT:388` (`u_core`); `AG:242`, `:303`, `:359` |
 | DDR4 on a board | **Not started; no FPGA project exists.** | No andesite directory under `projects/fpga-systems/`; `AT:11` "andesite has no board point" |
@@ -143,7 +143,7 @@ more (diorite instantiates the same blocks). What stays in
 policy (built by the core), and the ODT controller, the power-down
 controller, the DFI signal pack, the address mapper, the arbiter wrapper,
 the command-history checker and a smoke module, which the core does not
-build (the core has no ODT output, memory-controllers BUG-031).
+build (ODT is a static stage in the core instead, memory-controllers BUG-031, closed).
 
 ## The scheduler settings file
 
@@ -239,7 +239,7 @@ MC-060).
 
 | Topic | DDR4 | In the andesite RTL |
 |---|---|---|
-| Init sequence | RESET#, CKE, then MR3, MR6, MR5, MR4, MR2, MR1, MR0, a long ZQ calibration, the DLL lock and ZQ waits | `mc_xddr4_init_sequencer` (`AS:397`). A gear-down state exists; its output is left open in the core (`AC:956`). The sequencer starts out of reset and does not wait for the PHY's init-complete (`AT:31-34`, MC-066). The tINIT3 wait is fed from an 8-bit field (memory-controllers BUG-032, open) |
+| Init sequence | RESET#, CKE, then MR3, MR6, MR5, MR4, MR2, MR1, MR0, a long ZQ calibration, the DLL lock and ZQ waits | `mc_xddr4_init_sequencer` (`AS:397`). A gear-down state exists; its output is left open in the core (`AC:956`). The sequencer starts out of reset and does not wait for the PHY's init-complete (`AT:31-34`, MC-066). The tINIT3 wait is 2 x `INIT_TIMING0.t_init_wait` in 17-bit counters, 500 us at the reset (memory-controllers BUG-032, closed 2026-12-30) |
 | Mode registers | MR0 to MR6 | `mc_xddr4_mode_register` (`AS:451`); reset images in the register block (`regs/andesite_csr.rdl:225-248`): MR0 0x0210 (the controller ORs the DLL-reset bit A8 on the wire, 0x0310 on the pins), MR1 0x0001, MR2 0, MR3 0, MR4 0, MR5 0x0400, MR6 0x0400; the set is identical to diorite's (BUG-027, BUG-029) and is a simulation design point at 200 MHz, DDR4-1600 |
 | Addressing | Bank groups; ACT_n with the row on the command pins | 16 flat banks, {BG[1:0], BA[1:0]}, `NUM_BG` 4, `HAS_BG` 0 on the axi4-plane (`AC:75-76`, `:575`); the DFI 4.0 plane carries ACT_n and the bank group, which is the upper bits of the flat bank (`AC:30-44`; `common-ip/rtl/macro/mc_scheduler_plane.sv:2006-2011`). An elaboration guard refuses any other geometry in the core, `andesite_top` and `andesite_top_geared` (`g_bad_geo`, `AC:412`, `AT:177`, `AG:179`; BUG-026) |
 | Timings | Long and short forms of the column and activate spacings, by bank group | Ports for both forms on the core; with records only the larger of the plain and the long value is used (`common-ip/rtl/macro/mc_scheduler_plane.sv:1029-1032`) |
@@ -248,7 +248,7 @@ MC-060).
 | Read leveling | Through the multi-purpose register | `mc_xddr4_rdlvl_ifc`, inside the training plane |
 | CA and write-DQ training | LPDDR4 only | `mc_xddr4_ca_train_ifc`; since BUG-033 it drops `cmd_req_o` on a timeout, and its timed-out status is still sticky (an open question in that item); the core has 22 training-status outputs (`AC:280-332`) |
 | Command encoding | JESD79-4 truth table | `mc_xddr4_dfi_cmd_formatter`, in `mc_dfi_4p0_cmd_path`. Corrected on 2026-12-29: MRS is ACT_n 1, RAS_n 0, CAS_n 0, WE_n 0 and REF is 1, 0, 0, 1 (they had ACT_n low, BUG-024); an ACT carries row bits A16, A15, A14 on RAS_n, CAS_n, WE_n and parity counts each once (BUG-025); idle is DESELECT (CS_n high), not NOP |
-| ODT | Needed | **Not connected: the core has no ODT output** (memory-controllers BUG-031, open); `lpddr4_odt_o` is left open (`AC:967`) and the ODT controller in `rtl/fub/` is not built by the core |
+| ODT | Needed | **A static window only** (memory-controllers BUG-031, closed 2026-12-30): `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, through a three-flop synchronizer into `dfi_clk` (`AC:1224-1231`), high from init done whatever the command; no per-command RTT_WR / RTT_NOM switching. `lpddr4_odt_o` is left open (`AC:971`) and the ODT controller in `rtl/fub/` is not built by the core. Moving the stage into the shared plane awaits a ruling |
 | CA parity, data bus inversion | Options of the standard | The DFI 4.0 plane has parity and DBI signals; the CA parity latency output is left open (`AC:966`). **DBI is not supported**: init masks MR5 bits 12:11 and the plane's DBI enables are tied 0 (BUG-028) |
 | Refresh | Fine-granularity refresh | `mc_xddr4_refresh_ctrl` (`AS:479`) |
 | Burst length | 8 | `DRAM_BL` 8 (`AC:83`) |
@@ -355,9 +355,11 @@ pumice, scoria or diorite. DDR4 has no board in this project.
   blocks are sound.
 - **`andesite_top_geared` was linted and never simulated** (the top
   suite covers `andesite_top`, the CSR map and the DFI gear only).
-- **No ODT output** (memory-controllers BUG-031) and **tINIT3 from an
-  8-bit field** (BUG-032): both open, both andesite only (diorite's init
-  waits are 17 bits).
+- **ODT is a static window, not a per-command policy** (memory-controllers
+  BUG-031, closed 2026-12-30; the shared-plane placement and the CDC form
+  of the stage are open). BUG-032 (tINIT3 from an 8-bit field) is closed:
+  andesite now forms tINIT3 as 2 x `t_init_wait` in 17 bits, as diorite.
+  `INIT_TIMING1.t_rfc_wait` has no effect on andesite (open).
 - **The DDR4 DFI plane (MC-066):** no row lane, one command per DFI cycle,
   the PHY's init-complete is discarded, no lost-beat event, no read-busy
   output, `rd_phase` / `wr_phase` unused; step 1 of the item is done. The
@@ -381,7 +383,7 @@ no tracker item schedules it.
 
 1. A ruling on bank groups, and the bank group carried through the
    record (ISSUE-030).
-2. ODT (BUG-031) and the LPDDR4 command path.
+2. Per-command ODT (the static window of BUG-031 is built) and the LPDDR4 command path.
 3. A board, a PHY, synthesis and timing.
 4. The review of the 2026-12-29 RTL ("once the review is over we will
    work on andesite/diorite", ruling of 2026-12-30), then formal and the

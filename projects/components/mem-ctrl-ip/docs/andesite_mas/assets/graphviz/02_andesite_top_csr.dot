@@ -24,7 +24,7 @@ digraph andesite_top_csr {
     { rank=same; dec; stat; }
     dec -> stat [style=invis];
     core [label="andesite_core - u_core\nevery configuration port driven by name from hwif_out or the glue;\ntakes the raw aresetn and dfi_rstn", peripheries=2, fillcolor="#D6E4F0", width=9, group=C];
-    bar  [label="DFI 4.0 pins to the PHY", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.45, fontsize=12, group=C];
+    bar  [label="DFI 4.0 pins to the PHY, including dfi_odt_o (odt_static_i comes from PHY_TIMING.odt_static)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=10, height=0.45, fontsize=12, group=C];
     rsts -> sync [xlabel="aresetn   "];
     cpu -> csr [dir=both, xlabel="   register read / write"];
     sync -> csr [style=dashed, color="#777777"];

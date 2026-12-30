@@ -145,6 +145,7 @@ module andesite_top
     output logic                       dfi_cke_o,
     output logic                       dfi_parity_in_o,
     output logic                       dfi_reset_n_o,     // DDR4 RESET# (aclk-domain level)
+    output logic [NUM_RANKS-1:0]       dfi_odt_o,         // PHY_TIMING.odt_static (BUG-031)
     output logic [DFI_DATA_WIDTH-1:0]  dfi_wrdata_o,
     output logic [DFI_EN_WIDTH-1:0]    dfi_wrdata_en_o,
     output logic [DFI_STRB_WIDTH-1:0]  dfi_wrdata_mask_o,
@@ -515,7 +516,6 @@ module andesite_top
         .t_init_wait_i               (hwif_out.INIT_TIMING0.t_init_wait.value),
         .t_dll_wait_i                (hwif_out.INIT_TIMING0.t_dll_wait.value),
         .t_mrd_wait_i                (hwif_out.INIT_TIMING1.t_mrd_wait.value),
-        .t_rp_wait_i                 (hwif_out.INIT_TIMING1.t_rp_wait.value),
         .t_rfc_wait_i                (hwif_out.INIT_TIMING1.t_rfc_wait.value),
         .t_cke_wait_i                (hwif_out.INIT_TIMING3.t_cke_wait.value),
         .t_mod_wait_i                (hwif_out.INIT_TIMING3.t_mod_wait.value),
@@ -611,6 +611,7 @@ module andesite_top
         .wr_phase_i                  (w_wr_phase),
         .t_phy_wrlat_i               (hwif_out.PHY_TIMING.t_phy_wrlat.value),
         .t_rddata_en_i               (hwif_out.PHY_TIMING.t_rddata_en.value),
+        .odt_static_i                (hwif_out.PHY_TIMING.odt_static.value),
         .gear_i                      (2'(GEAR_RATIO)),
         .bl_i                        (hwif_out.DFI_PHASE.bl.value),
         .init_done_o                 (init_done_o),
@@ -675,6 +676,7 @@ module andesite_top
         .dfi_cs_o                    (dfi_cs_o),
         .dfi_cke_o                   (dfi_cke_o),
         .dfi_parity_in_o             (dfi_parity_in_o),
+        .dfi_odt_o                   (dfi_odt_o),
         .dfi_wrdata_o                (dfi_wrdata_o),
         .dfi_wrdata_en_o             (dfi_wrdata_en_o),
         .dfi_wrdata_mask_o           (dfi_wrdata_mask_o),

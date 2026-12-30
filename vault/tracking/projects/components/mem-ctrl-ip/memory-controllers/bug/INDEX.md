@@ -14,9 +14,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 9 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 7 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 28 | done (kept for history) |
+| [closed/](closed/) | 30 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -30,11 +30,6 @@ exactly one state by construction rather than by discipline.
   [open/BUG-036.md](open/BUG-036.md).
 - **BUG-037** -- LPDDR2 ZQ deferral counter can wrap and issue ZQCS where ZQCL is due. Reported by the 2026-12-29 external audit, not fixed.
   [open/BUG-037.md](open/BUG-037.md).
-- **BUG-031** -- andesite has no ODT output on its DFI bus (diorite has `dfi_odt_o`). Found
-  2026-12-29 in the DDR4 review, not fixed. [open/BUG-031.md](open/BUG-031.md).
-- **BUG-032** -- andesite feeds the DDR4 init sequencer's tINIT3 (RESET_n to CKE, 500 us) from the
-  8-bit `t_rp_wait` field: 255 cycles at most. Found 2026-12-29, not fixed.
-  [open/BUG-032.md](open/BUG-032.md).
 - **BUG-010** -- AXI starts not aligned to a DRAM burst issue a burst-unaligned
   column from `mc_axi_burst_chopper`: R hang near a row end, misplaced data across
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
@@ -53,6 +48,11 @@ None.
 
 ## Closed
 
+- **BUG-032** -- andesite fed the DDR4 init sequencer's tINIT3 (500 us) from the 8-bit `t_rp_wait`
+  field. CLOSED 2026-12-30: 2 x `INIT_TIMING0.t_init_wait` on a 17-bit sequencer, as diorite;
+  `INIT_TIMING1.t_rp_wait` is a hole. [closed/BUG-032.md](closed/BUG-032.md).
+- **BUG-031** -- andesite had no ODT output. CLOSED 2026-12-30: `dfi_odt_o` from `odt_static` and
+  init-done, as diorite; the shared-plane form still needs a ruling. [closed/BUG-031.md](closed/BUG-031.md).
 - **BUG-033** -- `mc_xddr4_ca_train_ifc` left `cmd_req_o` high after an MPC handshake timeout
   (andesite, diorite; outside audit). CLOSED 2026-12-29: the timeout arm clears it; new cell
   `timeout_drops_the_command_request`, red then green. [closed/BUG-033.md](closed/BUG-033.md).

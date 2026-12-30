@@ -21,8 +21,8 @@
 
 # Open Questions and Known Gaps
 
-This chapter collects every open item of the book. The first is an open
-ruling for the Micro Architect. The rest are gaps and oddities read from the
+This chapter collects every open item of the book. The first (and the ODT
+placement in section 3) are open rulings for the Micro Architect. The rest are gaps and oddities read from the
 RTL; each names the lines that show it or the tracker id. Tracker items are
 under `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/`
 (`bug/`, `issue/`, `task/`).
@@ -80,22 +80,33 @@ cell.
 Step 1 (the formatter into common-ip) is done; the later steps are open in
 the tracker.
 
-## 3. Missing ODT output (BUG-031, open)
+## 3. The static ODT stage: where it lives, and its CDC form (open)
 
-andesite has no ODT output on its DFI bus. The plane has no `dfi_odt` pin
-here, `andesite_odt_ctrl.sv` is not instantiated, and the mode register's
-RTT outputs go only to ports of the core (`rtt_nom_o`, `rtt_wr_o`,
-`rtt_park_o`). diorite has an ODT output beside its plane.
+BUG-031 is closed (section 13): `andesite_core` drives `dfi_odt_o`. Two
+questions remain.
 
-## 4. tINIT3 from an 8-bit field (BUG-032, open)
+- **Ruling for the Micro Architect: move the stage into the shared plane?**
+  The stage is built beside `mc_dfi_4p0_plane` in `andesite_core`
+  (`A/rtl/top/andesite_core.sv:1224-1231`), a copy of diorite's. Putting it
+  in the plane would serve both DDR4 controllers from one block, but it
+  changes a shared module; it is not done and needs a ruling.
+- **The CDC form.** `w_odt_on_src = odt_static_i & init_done_o` is a
+  combinational AND of two `aclk` flops, and it feeds the three-flop
+  synchronizer `u_odt_sync` directly (`:1224-1230`); that is diorite's form.
+  Registering the AND on `aclk` first would hand the synchronizer a glitch-free
+  single-flop source. Not changed; no CDC tool was run.
+- It is a static window, high from init done whatever the command, not a
+  per-command policy. `andesite_odt_ctrl.sv` is still not instantiated, and
+  the mode registers keep the RTT fields off (BUG-029).
 
-`andesite_scheduler_plane` feeds the init sequencer's tINIT3 (RESET_n high to
-CKE high, 500 us) from `16'(t_rp_wait_i)`
-(`A/rtl/macro/andesite_scheduler_plane.sv:409`), the 8-bit
-`INIT_TIMING1.t_rp_wait` of the DDR2 design. The longest wait it can make is
-255 controller cycles; 500 us at a 5 ns clock is 100,000 cycles. The
-sequencer is also built with `TINIT_WIDTH` 16 (`:398`), which cannot hold
-that value. Simulation uses short waits, so no test sees it.
+## 4. `INIT_TIMING1.t_rfc_wait` is dead (open)
+
+With BUG-032 closed, `INIT_TIMING1.t_rfc_wait` is the one init-wait field left
+that reaches no live logic: it goes to the shared `mc_scheduler_plane`'s
+DDR2 init, which andesite does not build (`HAS_INIT_SEQUENCER` 0;
+`A/rtl/macro/andesite_scheduler_plane.sv:772`). diorite makes the field a
+hole. andesite keeps it as a stored, read-back register; whether to make it a
+hole too is not decided.
 
 ## 5. LPDDR4 does not initialise
 
@@ -259,4 +270,6 @@ Listed so that a reader of the old text knows what was dropped:
 | `cmd_req_o` high after a CA-training MPC timeout | BUG-033 |
 | The mode register's write address truncated to `BKW` bits | the write address is `{3'b000, idx}` (`andesite_scheduler_plane.sv:449`) |
 | "There is no CSR block and no wrapper above `andesite_core`" | `andesite_csr`, `andesite_top`, `andesite_top_geared` (2026-12-29) |
+| BUG-031: no ODT output | 2026-12-30: `andesite_core` takes `odt_static_i` (`:347`) and drives `dfi_odt_o[NUM_RANKS-1:0]` (`:400`), built beside the DFI plane as diorite's (`w_odt_on_src = odt_static_i & init_done_o`, a three-flop `u_odt_sync` into `dfi_clk`, `{NUM_RANKS{w_odt_on}}`; `:1224-1231`); `andesite_top` drives it from `PHY_TIMING.odt_static` (`:614`, reset 1) and exports the pin (`:148`, `:679`); `andesite_top_geared` passes it (`:153`, `:464`). Cells `odt_static_follows_init_done` (core) and `odt_static_from_phy_timing` (top); the placement and CDC questions stay open (section 3) |
+| BUG-032: tINIT3 from an 8-bit field | 2026-12-30: `TINIT_W` 17 and `w_tinit3 = {t_init_wait_i, 1'b0}` (`andesite_scheduler_plane.sv:312-314`), `TINIT_WIDTH(TINIT_W)` (`:406`), `tinit3_csr (w_tinit3)` (`:417`): tINIT3 is 2 x `INIT_TIMING0.t_init_wait`, reset 50000 gives 100000 cycles, 500 us at 200 MHz, as diorite. `t_rp_wait_i` is removed from plane, core and top; the shared plane's is tied `8'd0` (`:771`); `INIT_TIMING1.t_rp_wait` is a hole (`RSVD_15_8`) and the register resets to 0x00100004. Cell `tinit3_is_twice_t_init_wait` (t_init_wait 200: gap 400 > 255); the top init cell now waits 152000 cycles |
 | Training result and counter outputs left open at the core | the 22 status outputs are connected and carried by registers |

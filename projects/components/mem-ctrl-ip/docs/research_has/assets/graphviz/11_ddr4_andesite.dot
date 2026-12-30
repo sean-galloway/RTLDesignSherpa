@@ -39,7 +39,7 @@ mc_rec_wr_cam, mc_rec_rd_cam
     sched [label="Scheduler plane\nandesite_scheduler_plane -> mc_scheduler_plane: BANK_PICK on exact head records with the record lock, streak cap;\none tCCD and one tRRD for every pair (no bank-group view); no row lane; mc_xddr4 refresh (FGR), ZQ, andesite page policy inside", shape=polygon, sides=4, distortion=0.06, fillcolor="#FFF2CC", width=17, height=1.1, group=C];
     { rank=same; init; train; store; }
     init -> train -> store [style=invis, weight=10];
-    dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane\nmc_xddr4_dfi_cmd_formatter (ACT_n, BG, parity),\nwrite serializer, read aligner, FIFOs. No ODT output, no DBI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
+    dfi  [label="DFI 4.0 plane\nmc_dfi_4p0_plane\nmc_xddr4_dfi_cmd_formatter (ACT_n, BG, parity),\nwrite serializer, read aligner, FIFOs. Static ODT stage beside it (dfi_odt_o), no DBI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
     phy  [label="DFI 4.0 pin bus to the PHY (dfi_*; flopped in the DFI plane)", shape=box, style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.5, fontsize=12, group=C];
 
     host -> axi [dir=both, minlen=2, xlabel="AXI4 bursts down\nB back"];

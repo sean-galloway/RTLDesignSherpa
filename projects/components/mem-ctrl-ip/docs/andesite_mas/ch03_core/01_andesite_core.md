@@ -134,17 +134,17 @@ Every configuration value is an input port. The groups, in file order:
 | DRAM timings | `t_rcd_i`, `t_rp_i`, `t_ras_i`, `t_rc_i`, `t_wr_i`, `t_rtp_i`, `t_faw_i`, `t_rrd_i`, `t_wtr_i`, `t_rtw_i`, `t_ccd_i` | `:218-219` |
 | Bank-group timings | `t_ccd_l_i`, `t_ccd_s_i`, `t_rrd_l_i`, `t_rrd_s_i` | `:220-224` |
 | Refresh | `t_refi_i`, `refi_reload_i`, `t_rfc_i`, `fgr_factor_i`, `t_rfc_2x_i`, `t_rfc_4x_i`, `refresh_burst_i`, `ref_postpone_i`, `ref_pullin_i`, `ref_mode_i`, the per-bank values | `:225-237` |
-| Init waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rp_wait_i`, `t_rfc_wait_i`, `t_cke_wait_i`, `t_mod_wait_i`, `t_zqinit_wait_i`; output `dfi_reset_n_o` | `:239-244` |
+| Init waits | `t_init_wait_i`, `t_dll_wait_i`, `t_mrd_wait_i`, `t_rfc_wait_i`, `t_cke_wait_i`, `t_mod_wait_i`, `t_zqinit_wait_i`; output `dfi_reset_n_o`. There is no `t_rp_wait_i`: tINIT3 is 2 x `t_init_wait_i`, formed in the scheduler plane (BUG-032, closed) | `:238-245` |
 | ZQ | `zq_enable_i`, `zq_interval_i`, `t_zqcs_i`, `t_zq_i`, `zq_mpc_opcode_i`; outputs `zq_busy_o`, `zq_total_o`, `zq_interval_cnt_o`, `zq_overdue_o` | `:246-257` |
 | Refresh and ZQ modes | `ref_elastic_en_i`, the two streak values, `ref_tcr_en_i`, `ref_trefi_derate_i`, `zq_placement_i`, `zq_overdue_max_i`; outputs `obs_ref_postpone_events_o`, `obs_ref_pullin_events_o` | `:258-267` |
 | Write leveling | `wrlvl_strobe_i`, `wrlvl_cs_sel_i`, five waits, `dfi_prime_dq_i`, the DFI leveling pins; **status outputs** `wrlvl_en_o`, `wrlvl_result_valid_o`, `wrlvl_result_o`, `wrlvl_attempts_o`, `wrlvl_flips_o`, `wrlvl_timeout_o`, `wrlvl_ever_done_o`, `wrlvl_state_o` | `:269-290` |
 | Read leveling | `rdlvl_en_i`, `rdlvl_cs_sel_i`, the two MR3 images, four waits, `t_rdlvl_timeout_i`, `mpr_pattern_i`, the DFI leveling pins; **status outputs** `rdlvl_result_valid_o`, `rdlvl_result_o`, `rdlvl_status_o`, `rdlvl_attempts_o`, `rdlvl_results_o`, `rdlvl_timeouts_o`, `rdlvl_state_o` | `:291-312` |
 | CA and write-DQ training | `ca_train_en_i`, `wdq_cal_en_i`, `chan_sel_i`, four MPC images, three waits, `ca_sample_i`, `wdq_sample_i`; **status outputs** `ca_train_result_valid_o`, `ca_train_result_o`, `ca_train_status_o`, `ca_train_attempts_o`, `ca_train_results_o`, `ca_train_timeouts_o`, `ca_train_state_o` | `:313-333` |
 | Mode-register images | `mr0_i` to `mr6_i`, `init_restart_i` | `:334-338` |
-| PHY placement | `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `gear_i`, `bl_i` | `:339-345` |
+| PHY placement | `rd_phase_i`, `wr_phase_i`, `t_phy_wrlat_i`, `t_rddata_en_i`, `odt_static_i` (`PHY_TIMING.odt_static`, `:347`), `gear_i`, `bl_i` | `:339-350` |
 | Status and policy outputs | `init_done_o`, `init_err_o`, `rtt_nom_o`, `rtt_wr_o`, `rtt_park_o`, `rd_dbi_en_o`, `wr_dbi_en_o`, `parity_enable_o` | `:347-358` |
 | Host AXI4 | `s_axi_*`, data width `DW` | `:359-384` |
-| DFI 4.0 pins | `dfi_address_o`, `dfi_bank_o`, `dfi_bg_o`, `dfi_act_n_o`, `dfi_ras_n_o`, `dfi_cas_n_o`, `dfi_we_n_o`, `dfi_cs_o`, `dfi_cke_o`, `dfi_parity_in_o`, write data, read data, `dfi_init_start_o`, `dfi_init_complete_i` | `:385-406` |
+| DFI 4.0 pins | `dfi_address_o`, `dfi_bank_o`, `dfi_bg_o`, `dfi_act_n_o`, `dfi_ras_n_o`, `dfi_cas_n_o`, `dfi_we_n_o`, `dfi_cs_o`, `dfi_cke_o`, `dfi_parity_in_o`, `dfi_odt_o` (`NUM_RANKS` bits, `dfi_clk` domain, `:400`), write data, read data, `dfi_init_start_o`, `dfi_init_complete_i` | `:385-410` |
 
 : Table 4.3: Port groups of `andesite_core` (`andesite_core.sv:123-406`)
 

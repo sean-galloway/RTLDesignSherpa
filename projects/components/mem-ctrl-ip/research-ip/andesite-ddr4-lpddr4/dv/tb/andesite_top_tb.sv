@@ -178,7 +178,7 @@ module andesite_top_tb
     logic                  phy_dfi_training_active, phy_dfi_training_phase;
     logic [DFI_CS_BUS_W-1:0] phy_dfi_dram_clk_disable;
 
-    assign phy_dfi_odt              = '0;
+    // phy_dfi_odt: the controller's dfi_odt_o, connected below (BUG-031)
     assign phy_dfi_error            = 1'b0;
     assign phy_dfi_error_info       = 1'b0;
     assign phy_dfi_crc_alert        = 1'b0;
@@ -221,6 +221,7 @@ module andesite_top_tb
         .dfi_cke_o           (phy_dfi_cke),
         .dfi_parity_in_o     (phy_dfi_parity_in),
         .dfi_reset_n_o       (phy_dfi_reset_n),
+        .dfi_odt_o           (phy_dfi_odt),
         .dfi_wrdata_o        (phy_dfi_wrdata),
         .dfi_wrdata_en_o     (phy_dfi_wrdata_en),
         .dfi_wrdata_mask_o   (phy_dfi_wrdata_mask),

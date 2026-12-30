@@ -42,8 +42,8 @@ proposal.
 | Should the board suite gain read-write-mix and eviction cells? | The model puts pumice ahead of the product there; the board suite under-samples them | memory-controllers MC-053 |
 | Bank hashing on DDR3 and DDR4 | Open | memory-controllers MC-030 |
 | The DDR4 DFI plane to the level of the 3.1 plane | Open. No row lane and one command per DFI cycle; discards the PHY's init-complete; no lost-beat event or read-busy output; `rd_phase` / `wr_phase` unused. Step 1 (the move of the DDR4 blocks into `common-ip`) is done | memory-controllers MC-066 |
-| andesite has no ODT output | Open: the core drives no ODT pin and builds no ODT controller | memory-controllers BUG-031 |
-| andesite's tINIT3 wait comes from an 8-bit field | Open: the init sequencer's RESET_n-high to CKE-high wait does not fit the field at a 5 ns controller clock | memory-controllers BUG-032 |
+| andesite's ODT is a static window | BUG-031 closed 2026-12-30: `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done. Open: the stage is not per-command, is not in the shared plane (needs a ruling), and its CDC form is diorite's | memory-controllers BUG-031 |
+| andesite's tINIT3 wait | Closed 2026-12-30: 2 x `INIT_TIMING0.t_init_wait` in 17-bit counters (500 us at the reset). Open: `INIT_TIMING1.t_rfc_wait` has no effect on andesite | memory-controllers BUG-032 |
 | Clock crossings in the DDR4 tops | Open. Signals cross from the controller clock to the DFI clock without a synchronizer or a constraint (CKE on one flop); the training plane feeds a case-mux into a synchronizer; no CDC tool was run | memory-controllers ISSUE-035, ISSUE-036 |
 | andesite's fub suite | 15 standing failures (142 passed), so the suite cannot vouch for andesite's own blocks | memory-controllers ISSUE-037 |
 | `andesite_top_geared` | Linted, never simulated | the 2026-12-29 DDR4 review (the tracker file named ISSUE-041 is a scoria item) |

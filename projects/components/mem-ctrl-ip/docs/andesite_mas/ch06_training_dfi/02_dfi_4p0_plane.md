@@ -115,9 +115,14 @@ Bank index on the pins: the command path puts the 4-bit flat bank index on
   to 0 and the read DBI output is open (`andesite_core.sv:1158`, `:1163`);
   both enable inputs are tied to 0 whatever MR5 holds (`:1170-1171`,
   BUG-028).
-- **No ODT pin.** The plane has no `dfi_odt` output in andesite
-  (BUG-031, open); `dfi_wrdata_cs_o` and `dfi_rddata_cs_o` are tied to 0
-  (`mc_dfi_4p0_plane.sv:366-367`).
+- **ODT is beside the plane, not in it.** `mc_dfi_4p0_plane` has no
+  `dfi_odt` output. `andesite_core` builds the static ODT stage after it, as
+  diorite does: `w_odt_on_src = odt_static_i & init_done_o` (`:1224`), a
+  three-flop `cdc_synchronizer` `u_odt_sync` into `dfi_clk` (`:1225-1230`),
+  and `dfi_odt_o = {NUM_RANKS{w_odt_on}}` (`:1231`; BUG-031, closed). It is a
+  window, high from init done whatever the command, not a per-command policy:
+  no RTT_WR or RTT_NOM switching around a write. `dfi_wrdata_cs_o` and
+  `dfi_rddata_cs_o` are tied to 0 (`mc_dfi_4p0_plane.sv:366-367`).
 - **Testbench.** The top testbench widens the single-phase pins to the
   multi-phase bus of its PHY model
   (`research-ip/andesite-ddr4-lpddr4/dv/tb/andesite_core_tb.sv`).
@@ -134,7 +139,7 @@ does not look for them in the design.
 | `andesite_cmd_arbiter.sv` | The common scheduler core does the pick |
 | `andesite_dfi_signal_pack.sv` | |
 | `andesite_powerdown_ctrl.sv` | andesite has no power-down control in the built design |
-| `andesite_odt_ctrl.sv` | andesite drives no ODT pin (BUG-031) |
+| `andesite_odt_ctrl.sv` | The per-rank ODT policy form; the pin is driven by the static stage in `andesite_core.sv:1224-1231` instead (BUG-031) |
 | `andesite_addr_mapper.sv` | Compiled by `andesite_core.f`; the address map in use is the common `mc_addr_mapper` inside the axi4-plane |
 | `andesite_smoke.sv` | |
 

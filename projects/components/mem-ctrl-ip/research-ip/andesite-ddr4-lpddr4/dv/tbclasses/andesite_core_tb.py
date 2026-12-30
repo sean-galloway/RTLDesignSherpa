@@ -94,6 +94,67 @@ MEMTYPE_DDR4 = 0b010
 PAGE_OPEN = 0
 
 
+async def watch_power_up_pins(dut, clk, *, max_cycles: int) -> dict:
+    """First rise of RESET#, CKE, ODT and init_done, in `clk` cycles from the
+    call, and whether ODT was ever high before init_done rose.
+
+    Samples the DFI pins as the slave sees them (`phy_dfi_reset_n`,
+    `phy_dfi_cke`, `phy_dfi_odt`, any rank) on every rising edge. Start it
+    before RESET# rises. Used by the tINIT3 checks (memory-controllers
+    BUG-032: RESET# high to CKE high is the sequencer's tINIT3) and the ODT
+    checks (BUG-031: ODT low until init is done).
+    """
+    ev = {"reset_n_initial": int(dut.phy_dfi_reset_n.value) & 1,
+          "cke_initial": int(dut.phy_dfi_cke.value) & 1,
+          "odt_before_init_done": 0}
+    for cyc in range(max_cycles):
+        await RisingEdge(clk)
+        if "reset_n_rise" not in ev and int(dut.phy_dfi_reset_n.value) & 1:
+            ev["reset_n_rise"] = cyc
+        if "cke_rise" not in ev and int(dut.phy_dfi_cke.value) & 1:
+            ev["cke_rise"] = cyc
+        odt = int(dut.phy_dfi_odt.value) != 0
+        if "odt_rise" not in ev and odt:
+            ev["odt_rise"] = cyc
+        if "init_done_rise" not in ev:
+            if int(dut.init_done_o.value):
+                ev["init_done_rise"] = cyc
+            elif odt:
+                ev["odt_before_init_done"] += 1
+        if all(k in ev for k in ("reset_n_rise", "cke_rise", "init_done_rise",
+                                 "odt_rise")):
+            break
+    return ev
+
+
+async def odt_over_writes(dut, clk, write, *, want: int) -> dict:
+    """Run `write()` (a coroutine) and count, on every `clk` edge while it
+    runs, the cycles DFI wrdata_en is up and how many of them carried an ODT
+    other than `want` on every rank (memory-controllers BUG-031)."""
+    n_ranks = len(dut.phy_dfi_odt)
+    want_word = ((1 << n_ranks) - 1) if want else 0
+    seen = {"wrdata_en": 0, "odt_wrong": 0, "odt_wrong_any": 0}
+    done = []
+
+    async def sample():
+        while not done:
+            await RisingEdge(clk)
+            odt = int(dut.phy_dfi_odt.value)
+            if odt != want_word:
+                seen["odt_wrong_any"] += 1
+            if int(dut.phy_dfi_wrdata_en.value):
+                seen["wrdata_en"] += 1
+                if odt != want_word:
+                    seen["odt_wrong"] += 1
+    task = cocotb.start_soon(sample())
+    await write()
+    for _ in range(40):              # the write data trails the AXI response
+        await RisingEdge(clk)
+    done.append(1)
+    await task
+    return seen
+
+
 class AndesiteDFISlavePHY(Ddr4ActRowCheckMixin, DFISlavePHY):
     """DFISlavePHY variant that decodes DDR4 ACT_n command encodings.
 
@@ -139,8 +200,14 @@ class AndesiteCoreTB:
                  col_width: int = 10, num_banks: int = 16, num_bg: int = 4,
                  num_ranks: int = 1, axi_id_width: int = 8,
                  axi_addr_width: int = 32, dram_beat_width: int = 64,
-                 dram_device_width: int = 64, cl: int = 11, cwl: int = 9):
+                 dram_device_width: int = 64, cl: int = 11, cwl: int = 9,
+                 t_init_wait: int = 4, odt_static: int = 1):
         self.dut = dut
+        # INIT_TIMING0.t_init_wait: RESET# low (tINIT1), and twice it is
+        # RESET# high to CKE (tINIT3, memory-controllers BUG-032)
+        self.t_init_wait = t_init_wait
+        # PHY_TIMING.odt_static (reset 1): DFI ODT high once init is done
+        self.odt_static = odt_static
         self.log = logging.getLogger("andesite_core_tb")
         self.log.setLevel(logging.INFO)
         self.spacing, self.prog, self.meta = dram_config(config)
@@ -275,10 +342,9 @@ class AndesiteCoreTB:
         d.ref_mode_i.value = 0
         d.ref_trefi_pb_i.value = p['tREFI']
         d.ref_trfc_pb_i.value = p['tRFC']
-        d.t_init_wait_i.value = 4
+        d.t_init_wait_i.value = self.t_init_wait
         d.t_dll_wait_i.value = 4
         d.t_mrd_wait_i.value = 2
-        d.t_rp_wait_i.value = 2
         d.t_rfc_wait_i.value = 2
         d.t_cke_wait_i.value = 4
         d.t_mod_wait_i.value = 4
@@ -331,6 +397,7 @@ class AndesiteCoreTB:
         d.wr_phase_i.value = 0
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
+        d.odt_static_i.value = self.odt_static
         d.gear_i.value = 1
         d.bl_i.value = self.dram_bl
 

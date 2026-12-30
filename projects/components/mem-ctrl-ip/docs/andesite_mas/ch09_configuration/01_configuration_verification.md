@@ -86,7 +86,7 @@ DDR4 technology blocks are tested in the common-ip suites.
 
 | Suite | Directory | Result, from clean, func level, 2026-12-29 |
 |---|---|---|
-| andesite top | `dv/tests/top` | 13 passed |
+| andesite top | `dv/tests/top` | 16 passed (13 before BUG-031 and BUG-032 were fixed) |
 | andesite macro | `dv/tests/macro` | 8 passed |
 | andesite fub | `dv/tests/fub` | 142 passed, 15 failed: standing failures (ISSUE-037) |
 | common-ip fub (holds the `mc_xddr4_*` block tests) | `common-ip/dv/tests/fub` | 350 passed |
@@ -142,12 +142,12 @@ build:
 
 ### The top suite
 
-Four test files, 13 cells at the func level.
+Four test files, 16 cells at the func level.
 
 | Test file | Device under test | Cells |
 |---|---|---|
-| `test_andesite_core.py` | `andesite_core_tb` (the core, DDR4 PHY model) | 7: `init_then_write_read_roundtrip` and `write_lands_where_the_dram_thinks_it_lives` (gate); `bank_group_and_bank_address_do_not_alias`, `read_returns_preloaded_data`, `several_banks_round_trip`, `multi_burst_records_land_and_read_back`, `concurrent_ids_across_banks` (func) |
-| `test_andesite_top.py` | `andesite_top_tb` (`andesite_top` with the DFI bus aliased for the PHY model), configuration through the CSR port only | 3: `reset_values_init_round_trip` (gate; the init runs from the register resets alone, then a write / read pair and the counters `SCHED_STATS_ACT`, `PAGE_STATS_HIT` through the CSR); `restart_takes_new_init_timings`; `lpddr4_memtype_is_an_init_error` |
+| `test_andesite_core.py` | `andesite_core_tb` (the core, DDR4 PHY model) | 9: `init_then_write_read_roundtrip` and `write_lands_where_the_dram_thinks_it_lives` (gate); `bank_group_and_bank_address_do_not_alias`, `read_returns_preloaded_data`, `several_banks_round_trip`, `multi_burst_records_land_and_read_back`, `concurrent_ids_across_banks`, `tinit3_is_twice_t_init_wait` (t_init_wait 200: RESET# high to CKE high is 400 cycles, more than the old 8-bit field; BUG-032) and `odt_static_follows_init_done` (DFI ODT low through power-up and init, high within the synchronizer of init done, through a write's `dfi_wrdata_en`, low and high again with `odt_static_i`; BUG-031) (func) |
+| `test_andesite_top.py` | `andesite_top_tb` (`andesite_top` with the DFI bus aliased for the PHY model), configuration through the CSR port only | 4: `reset_values_init_round_trip` (gate; the init runs from the register resets alone, which now takes 100000 cycles of tINIT3 (`RESET_INIT_CYCLES` 152000, was 52000), then a write / read pair and the counters `SCHED_STATS_ACT`, `PAGE_STATS_HIT` through the CSR); `restart_takes_new_init_timings`; `odt_static_from_phy_timing` (DFI ODT follows `PHY_TIMING.odt_static`, reset 1, through the CSR port); `lpddr4_memtype_is_an_init_error` |
 | `test_andesite_top_csr.py` | `andesite_top` on its CSR port only | 1: every field of the scheduler block, by name: reset, a write arrives at the core's port, no neighbour moves, the knob latch takes the value |
 | `test_andesite_top_dfi_gear.py` | `andesite_top` on its CSR port only | 2 (`DFI_RATE` 2 and 4): `DFI_PHASE.gear_ratio` is read-only and equals log2(`DFI_RATE`); the phase fields stay writable |
 

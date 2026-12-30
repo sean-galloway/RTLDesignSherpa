@@ -120,7 +120,7 @@ The sequencer comes out of reset in `ST_POR`, so init starts by itself when rese
 | Wait | Port | Register field | Reset (cycles, at 5 ns) | Notes |
 |---|---|---|---|---|
 | RESET_n low, tINIT1 | `tinit1_csr` | `INIT_TIMING0.t_init_wait` @0x058 [15:0] | 50000 (250 us) | `diorite_core:815`, `asp:408` |
-| RESET_n high to CKE, tINIT3 | `tinit3_csr` | diorite: 2 x `INIT_TIMING0.t_init_wait` (`diorite_core:503`) = 100000 (500 us). andesite: `INIT_TIMING1.t_rp_wait` @0x05C [15:8] | diorite 100000; andesite 8 | diorite widens the counter to 17 bits (`TINIT_W`, `diorite_core:398`). andesite feeds the 16-bit port from an 8-bit field, 8 cycles = 40 ns, not 500 us: **BUG-032, open** |
+| RESET_n high to CKE, tINIT3 | `tinit3_csr` | diorite: 2 x `INIT_TIMING0.t_init_wait` (`diorite_core:503`) = 100000 (500 us). andesite: the same, 2 x `INIT_TIMING0.t_init_wait` (`asp:314`, `:417`) | both 100000 | both widen the counter to 17 bits (`TINIT_W`: `diorite_core:398`, `asp:312`). andesite fed the port from the 8-bit `INIT_TIMING1.t_rp_wait` (8 cycles = 40 ns, not 500 us) until 2026-12-30: BUG-032, closed; `INIT_TIMING1[15:8]` is now a hole |
 | CKE high to first MRS, tINIT4 / tXPR | `tinit4_csr` | `INIT_TIMING3.t_cke_wait` @0x258 [15:0] | 54 (270 ns) | |
 | MRS to MRS, tMRD | `tmrd_csr` | `INIT_TIMING1.t_mrd_wait` @0x05C [7:0] | diorite 2 (10 ns); andesite 4 | |
 | MR0 to ZQCL, tMOD | `tmod_csr` | `INIT_TIMING3.t_mod_wait` @0x258 [31:16] | 6 (30 ns) | only after MR0 |
@@ -129,7 +129,7 @@ The sequencer comes out of reset in `ST_POR`, so init starts by itself when rese
 
 : Table XI.4: The init waits and their register fields (`diorite_rdl:355-388`, `:1003`; `andesite_rdl:324-346`, `:706`; wiring `diorite_core:804-830`, `asp:397-425`)
 
-**The residency watchdog.** Every state except `ST_READY` and `ST_ERROR` counts its own residency in `r_residency`; a state that holds until the counter is all ones goes to `ST_ERROR` (`seq:186-194`). That is 65535 cycles at `TINIT_WIDTH` 16 (andesite) and 131071 at 17 (diorite). The usual trigger is a withheld `cmd_ack`, but the cap also bounds the waits: on andesite a wait value above 65535 is not expressible, and on diorite tINIT3 = 100000 fits under 131071 only because the field is 17 bits wide.
+**The residency watchdog.** Every state except `ST_READY` and `ST_ERROR` counts its own residency in `r_residency`; a state that holds until the counter is all ones goes to `ST_ERROR` (`seq:186-194`). That is 131071 cycles at `TINIT_WIDTH` 17 (both controllers; the sequencer's own default of 16 gives 65535). The usual trigger is a withheld `cmd_ack`, but the cap also bounds the waits: tINIT3 = 100000 fits under 131071 only because the counters are 17 bits wide.
 
 **Unreached branches.** `csr_geardown_en` and `csr_parity_en` are tied 0 by both controllers (`diorite_core:813-814`, `asp:406-407`), so `ST_GEARDOWN_ENTRY`, `ST_GEAR_SYNC_WAIT` and `parity_enable_out` are never taken; `ca_train_start` is never asserted by any state of the sequencer; `zq_cal_start` is left open on diorite (`diorite_core:847`) and exported on andesite (`asp:440`, `:337`), as is `ca_train_start` (`asp:443`). The CA-parity recovery state machine (`seq:322-385`: `RCV_IDLE`, `RCV_ALERT_SEEN`, `RCV_RESENDING`) is entered only by `parity_alert_i`, which both controllers tie to 0 (`diorite_core:830`, `asp:423`), so it never leaves idle and its observation outputs are open.
 
@@ -137,7 +137,7 @@ The sequencer comes out of reset in `ST_POR`, so init starts by itself when rese
 
 | Parameter | Default | andesite | diorite | Meaning |
 |---|---|---|---|---|
-| `TINIT_WIDTH` | 16 | 16 (`asp:398`) | 17 (`diorite_core:805`) | Width of every wait value, `r_cnt` and `r_residency` |
+| `TINIT_WIDTH` | 16 | 17 (`asp:406`) | 17 (`diorite_core:805`) | Width of every wait value, `r_cnt` and `r_residency` |
 | `ADDR_WIDTH` | 18 | 18 | 18 | Width of `cmd_addr` |
 | `BANK_WIDTH` | 2 | not set | not set | Declared; no port or signal uses it (`cmd_bank` is fixed at 3 bits for the MR number, `seq:76-78`) |
 | `DATA_WIDTH` | 16 | 16 | 16 | Width of the MR images |

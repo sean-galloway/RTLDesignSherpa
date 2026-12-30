@@ -583,15 +583,10 @@ package andesite_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } andesite_csr__INIT_TIMING1__t_rp_wait__out_t;
-
-    typedef struct {
-        logic [7:0] value;
     } andesite_csr__INIT_TIMING1__t_rfc_wait__out_t;
 
     typedef struct {
         andesite_csr__INIT_TIMING1__t_mrd_wait__out_t t_mrd_wait;
-        andesite_csr__INIT_TIMING1__t_rp_wait__out_t t_rp_wait;
         andesite_csr__INIT_TIMING1__t_rfc_wait__out_t t_rfc_wait;
     } andesite_csr__INIT_TIMING1__out_t;
 
@@ -630,10 +625,15 @@ package andesite_csr_pkg;
     } andesite_csr__PHY_TIMING__refresh_burst__out_t;
 
     typedef struct {
+        logic value;
+    } andesite_csr__PHY_TIMING__odt_static__out_t;
+
+    typedef struct {
         andesite_csr__PHY_TIMING__t_phy_wrlat__out_t t_phy_wrlat;
         andesite_csr__PHY_TIMING__t_rddata_en__out_t t_rddata_en;
         andesite_csr__PHY_TIMING__memtype__out_t memtype;
         andesite_csr__PHY_TIMING__refresh_burst__out_t refresh_burst;
+        andesite_csr__PHY_TIMING__odt_static__out_t odt_static;
     } andesite_csr__PHY_TIMING__out_t;
 
     typedef struct {

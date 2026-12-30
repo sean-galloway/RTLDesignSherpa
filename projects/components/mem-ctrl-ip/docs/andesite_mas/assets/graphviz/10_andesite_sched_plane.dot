@@ -13,7 +13,7 @@ digraph andesite_sched_plane {
     store [label="From mc_store_cam\nhead records, slot facts,\nins_hold (flops)", style="rounded,filled", fillcolor="#E2EFDA", group=C];
     tim   [label="Timing and knob ports\nt_ccd_i, t_ccd_l_i, t_rrd_i, t_rrd_l_i;\nknobs_i, read priority, adaptive switch,\nstreak cap, tRP_AP (from andesite_core)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
     trn   [label="From the training plane\ntrn_cmd_* (req, op, MR index,\naddr, mpc)", style="rounded,filled", fillcolor="#E2EFDA", group=T];
-    init  [label="Init sequencer\nmc_xddr4_init_sequencer - u_init\nRESET_n, CKE, 7 x MRS, ZQCL\nMR0 sent with A8 set, MR5 with DBI bits 0", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=I];
+    init  [label="Init sequencer\nmc_xddr4_init_sequencer - u_init\nRESET_n, CKE, 7 x MRS, ZQCL\ntINIT3 = 2 x t_init_wait (17-bit counters)\nMR0 sent with A8 set, MR5 with DBI bits 0", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=I];
     { rank=same; init; tim; store; trn; }
     init -> tim -> store -> trn [style=invis];
 

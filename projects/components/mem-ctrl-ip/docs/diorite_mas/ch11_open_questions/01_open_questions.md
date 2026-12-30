@@ -37,8 +37,8 @@ this list is as of 2026-12-30 and each item names its tracker entry.
 | ISSUE-036 | training plane combinational mux into `cdc_synchronizer` | not simulated; a registered mux output is the safe form | 12 |
 | ISSUE-038 | ZQCS starved under open-page or hybrid paging | 2 ZQCS in 2,553 cycles at interval 150 where about 17 are expected; mechanism not diagnosed | 11 |
 | ISSUE-037 | andesite's fub suite has 15 standing failures (bank_timer 9, burst_chopper 2, wr_splitter 1, cmd_arbiter 3) | diorite shares the DDR4 technology blocks through common-ip; its own suites do not run those fub tests | 22 |
-| BUG-031 | andesite has no ODT output | diorite builds its own static ODT stage (Chapter 13) | 13 |
-| BUG-032 | andesite feeds tINIT3 from an 8-bit field | diorite derives tINIT3 as 2 x `INIT_TIMING0.t_init_wait` (17-bit, `TINIT_W`) | 10 |
+| BUG-031 | andesite had no ODT output (closed 2026-12-30: andesite builds diorite's stage; shared-plane placement open) | diorite builds its own static ODT stage (Chapter 13) | 13 |
+| BUG-032 | andesite fed tINIT3 from an 8-bit field (closed 2026-12-30: andesite takes diorite's 2 x `t_init_wait`) | diorite derives tINIT3 as 2 x `INIT_TIMING0.t_init_wait` (17-bit, `TINIT_W`) | 10 |
 
 : Table 24.1: Open tracker items
 

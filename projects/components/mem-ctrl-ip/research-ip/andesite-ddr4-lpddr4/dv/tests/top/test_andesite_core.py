@@ -8,6 +8,17 @@ The four-test suite carried from `test_scoria_core.py`:
   write_lands_where_the_dram_thinks_it_lives
   read_returns_preloaded_data
   several_banks_round_trip
+  tinit3_is_twice_t_init_wait
+      memory-controllers BUG-032: INIT_TIMING0.t_init_wait = 200, so tINIT3
+      (RESET# high to CKE high) is 400 MC cycles, more than an 8-bit field
+      holds. CKE must rise no earlier than 400 cycles after RESET#, and within
+      the DFI plane's CKE crossing of it.
+  odt_static_follows_init_done
+      memory-controllers BUG-031, diorite_core's static ODT: dfi_odt_o is low
+      on every rank until init_done, high from init_done (within the
+      dfi_clk synchronizer) while odt_static_i is 1, through every cycle of a
+      write's dfi_wrdata_en; odt_static_i 0 takes it low on every rank,
+      through a write too, and 1 brings it back.
 
 Run at the andesite DDR4 design point -- row 14 / col 10 / 16 flat banks {BG, BA} / BL8 /
 DFI_RATE 2 -- because the framework's MemoryModel is sparse enough to take it.
@@ -31,7 +42,7 @@ if _DV_DIR not in sys.path:
 
 from tbclasses.andesite_core_tb import (  # noqa: E402
     AndesiteCoreTB, ddr4_bank_probe, ddr4_init_image_errors,
-    ddr4_init_mrs_errors,
+    ddr4_init_mrs_errors, odt_over_writes, watch_power_up_pins,
 )
 from tbclasses.andesite_dram_configs import dram_config  # noqa: E402
 
@@ -44,6 +55,18 @@ DFI_RATE, DRAM_BL = 2, 8
 _SPACING, _PROG, _META = dram_config()
 
 BEAT_BYTES = (DRAM_BEAT_WIDTH * DFI_RATE) // 8
+# tinit3_is_twice_t_init_wait: t_init_wait 200 -> tINIT3 400 (> 255, the
+# 8-bit INIT_TIMING1.t_rp_wait the sequencer took before BUG-032)
+TINIT3_T_INIT_WAIT = 200
+# CKE reaches the pins through mc_dfi_4p0_plane's command crossing, RESET#
+# straight from the sequencer: the slack the RESET#-to-CKE spacing may carry
+# above tINIT3 (the sequencer's own +1 and the crossing)
+CKE_PATH_SLACK = 16
+_TB_KW = {"tinit3_is_twice_t_init_wait": {"t_init_wait": TINIT3_T_INIT_WAIT}}
+_INIT_CYCLES = {"tinit3_is_twice_t_init_wait": 4000}
+# ODT reaches the pins through a 3-flop dfi_clk synchronizer (diorite_core's
+# g_odt_sync): the cycles a change of init_done / odt_static_i may take
+ODT_SYNC_SLACK = 8
 
 
 def _pattern(seed, nbytes=BEAT_BYTES):
@@ -58,15 +81,19 @@ async def cocotb_test_andesite_core(dut):
     tb = AndesiteCoreTB(dut, row_width=ROW_WIDTH, col_width=COL_WIDTH,
                         num_banks=NUM_BANKS, num_bg=NUM_BG,
                         dram_beat_width=DRAM_BEAT_WIDTH,
-                        dram_device_width=DRAM_DEVICE_WIDTH)
+                        dram_device_width=DRAM_DEVICE_WIDTH,
+                        **_TB_KW.get(tt, {}))
     await tb.start()
+    init_cycles = _INIT_CYCLES.get(tt, 600)
+    pins = cocotb.start_soon(watch_power_up_pins(dut, dut.aclk,
+                                                 max_cycles=init_cycles + 200))
     fails = []
 
     def chk(c, m):
         if not c:
             fails.append(m); tb.log.error(m)
 
-    ok = await tb.complete_init()
+    ok = await tb.complete_init(max_cycles=init_cycles)
     chk(ok, "init never completed, so nothing below it can be measured")
     if not ok:
         assert not fails, "\n  ".join(fails)
@@ -254,6 +281,62 @@ async def cocotb_test_andesite_core(dut):
         acts = tb.stat('stat_act_o')
         chk(acts >= NUM_BANKS,
             f"stat_act is {acts} after traffic on all {NUM_BANKS} banks")
+    elif tt == "tinit3_is_twice_t_init_wait":
+        ev = await pins
+        tinit3 = 2 * TINIT3_T_INIT_WAIT
+        rr, cr = ev.get("reset_n_rise"), ev.get("cke_rise")
+        chk(ev["reset_n_initial"] == 0 and ev["cke_initial"] == 0,
+            f"RESET#/CKE must start low, saw {ev['reset_n_initial']}/"
+            f"{ev['cke_initial']}")
+        chk(rr is not None and cr is not None,
+            f"RESET# rise {rr}, CKE rise {cr}: one of them never rose")
+        if rr is not None and cr is not None:
+            gap = cr - rr
+            tb.log.info(f"RESET# rose at {rr}, CKE at {cr}: {gap} MC cycles, "
+                        f"tINIT3 = 2 x t_init_wait = {tinit3}")
+            chk(tinit3 <= gap <= tinit3 + CKE_PATH_SLACK,
+                f"RESET# high to CKE high is {gap} MC cycles; t_init_wait "
+                f"{TINIT3_T_INIT_WAIT} programs tINIT3 = {tinit3} (BUG-032), so "
+                f"the gap must be in [{tinit3}, {tinit3 + CKE_PATH_SLACK}]")
+    elif tt == "odt_static_follows_init_done":
+        ev = await pins
+        nr = len(dut.phy_dfi_odt)
+        dr, orr = ev.get("init_done_rise"), ev.get("odt_rise")
+        chk(ev["odt_before_init_done"] == 0,
+            f"DFI ODT was high on {ev['odt_before_init_done']} cycles before "
+            f"init_done: it must stay low through power-up and the init MRS")
+        chk(dr is not None and orr is not None and dr <= orr <= dr + ODT_SYNC_SLACK,
+            f"init_done rose at {dr}, DFI ODT at {orr}: with odt_static 1 ODT "
+            f"must rise within {ODT_SYNC_SLACK} cycles of init_done (BUG-031)")
+        addr = 0x0002_0000
+
+        async def wr(a, seed):
+            await tb.axi_wr.single_write(a, _pattern(seed))
+        on = await odt_over_writes(dut, dut.dfi_clk, lambda: wr(addr, 11), want=1)
+        tb.log.info(f"odt_static 1: {on}")
+        chk(on["wrdata_en"] > 0, "the write never raised dfi_wrdata_en")
+        chk(on["odt_wrong_any"] == 0,
+            f"odt_static 1 after init: DFI ODT was not high on all {nr} rank(s) "
+            f"on {on['odt_wrong_any']} cycles, {on['odt_wrong']} of the "
+            f"{on['wrdata_en']} write-data cycles among them")
+        dut.odt_static_i.value = 0
+        for _ in range(ODT_SYNC_SLACK):
+            await RisingEdge(dut.dfi_clk)
+        off = await odt_over_writes(dut, dut.dfi_clk, lambda: wr(addr + 0x40, 12),
+                                    want=0)
+        tb.log.info(f"odt_static 0: {off}")
+        chk(off["wrdata_en"] > 0, "the write never raised dfi_wrdata_en")
+        chk(off["odt_wrong_any"] == 0,
+            f"odt_static 0: DFI ODT was high on {off['odt_wrong_any']} cycles, "
+            f"{off['odt_wrong']} of the {off['wrdata_en']} write-data cycles")
+        dut.odt_static_i.value = 1
+        for _ in range(ODT_SYNC_SLACK):
+            await RisingEdge(dut.dfi_clk)
+        chk(int(dut.phy_dfi_odt.value) == (1 << nr) - 1,
+            f"odt_static back to 1: DFI ODT reads {int(dut.phy_dfi_odt.value):b}")
+        got = await tb.axi_rd.single_read(addr)
+        chk(got == _pattern(11), f"read back 0x{got:X} at 0x{addr:X}, wrote "
+                                 f"0x{_pattern(11):X}")
     else:
         raise ValueError(f"Unknown TEST_TYPE: {tt}")
 
@@ -267,7 +350,9 @@ _GATE = ["init_then_write_read_roundtrip",
 _FUNC = _GATE + ["bank_group_and_bank_address_do_not_alias",
                  "read_returns_preloaded_data", "several_banks_round_trip",
                  "multi_burst_records_land_and_read_back",
-                 "concurrent_ids_across_banks"]
+                 "concurrent_ids_across_banks",
+                 "tinit3_is_twice_t_init_wait",
+                 "odt_static_follows_init_done"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)

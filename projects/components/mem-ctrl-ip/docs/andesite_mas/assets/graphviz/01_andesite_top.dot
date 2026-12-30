@@ -39,7 +39,7 @@ digraph andesite_top {
     { rank=same; dfi; train; }
     dfi -> train [style=invis, weight=10];
 
-    bar [label="DFI 4.0 pins to the PHY (dfi_clk)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
+    bar [label="DFI 4.0 pins to the PHY (dfi_clk), including dfi_odt_o", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
 
     host -> axi  [dir=both, penwidth=1.8, xlabel="AW, W, AR down   \nB, R up   "];
     axi  -> store [dir=both, penwidth=1.8, xlabel="records, padded W beats down   \nB release, return entries up   "];

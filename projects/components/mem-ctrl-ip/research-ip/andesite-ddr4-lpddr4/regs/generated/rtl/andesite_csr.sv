@@ -394,10 +394,6 @@ module andesite_csr (
             struct {
                 logic [7:0] next;
                 logic load_next;
-            } t_rp_wait;
-            struct {
-                logic [7:0] next;
-                logic load_next;
             } t_rfc_wait;
         } INIT_TIMING1;
         struct {
@@ -431,6 +427,10 @@ module andesite_csr (
                 logic [3:0] next;
                 logic load_next;
             } refresh_burst;
+            struct {
+                logic next;
+                logic load_next;
+            } odt_static;
         } PHY_TIMING;
         struct {
             struct {
@@ -1036,9 +1036,6 @@ module andesite_csr (
             } t_mrd_wait;
             struct {
                 logic [7:0] value;
-            } t_rp_wait;
-            struct {
-                logic [7:0] value;
             } t_rfc_wait;
         } INIT_TIMING1;
         struct {
@@ -1065,6 +1062,9 @@ module andesite_csr (
             struct {
                 logic [3:0] value;
             } refresh_burst;
+            struct {
+                logic value;
+            } odt_static;
         } PHY_TIMING;
         struct {
             struct {
@@ -2036,29 +2036,6 @@ module andesite_csr (
         end
     end
     assign hwif_out.INIT_TIMING1.t_mrd_wait.value = field_storage.INIT_TIMING1.t_mrd_wait.value;
-    // Field: andesite_csr.INIT_TIMING1.t_rp_wait
-    always_comb begin
-        automatic logic [7:0] next_c;
-        automatic logic load_next_c;
-        next_c = field_storage.INIT_TIMING1.t_rp_wait.value;
-        load_next_c = '0;
-        if(decoded_reg_strb.INIT_TIMING1 && decoded_req_is_wr) begin // SW write
-            next_c = (field_storage.INIT_TIMING1.t_rp_wait.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
-            load_next_c = '1;
-        end
-        field_combo.INIT_TIMING1.t_rp_wait.next = next_c;
-        field_combo.INIT_TIMING1.t_rp_wait.load_next = load_next_c;
-    end
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            field_storage.INIT_TIMING1.t_rp_wait.value <= 8'h8;
-        end else begin
-            if(field_combo.INIT_TIMING1.t_rp_wait.load_next) begin
-                field_storage.INIT_TIMING1.t_rp_wait.value <= field_combo.INIT_TIMING1.t_rp_wait.next;
-            end
-        end
-    end
-    assign hwif_out.INIT_TIMING1.t_rp_wait.value = field_storage.INIT_TIMING1.t_rp_wait.value;
     // Field: andesite_csr.INIT_TIMING1.t_rfc_wait
     always_comb begin
         automatic logic [7:0] next_c;
@@ -2243,6 +2220,29 @@ module andesite_csr (
         end
     end
     assign hwif_out.PHY_TIMING.refresh_burst.value = field_storage.PHY_TIMING.refresh_burst.value;
+    // Field: andesite_csr.PHY_TIMING.odt_static
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.PHY_TIMING.odt_static.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.PHY_TIMING && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.PHY_TIMING.odt_static.value & ~decoded_wr_biten[28:28]) | (decoded_wr_data[28:28] & decoded_wr_biten[28:28]);
+            load_next_c = '1;
+        end
+        field_combo.PHY_TIMING.odt_static.next = next_c;
+        field_combo.PHY_TIMING.odt_static.load_next = load_next_c;
+    end
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            field_storage.PHY_TIMING.odt_static.value <= 1'h1;
+        end else begin
+            if(field_combo.PHY_TIMING.odt_static.load_next) begin
+                field_storage.PHY_TIMING.odt_static.value <= field_combo.PHY_TIMING.odt_static.next;
+            end
+        end
+    end
+    assign hwif_out.PHY_TIMING.odt_static.value = field_storage.PHY_TIMING.odt_static.value;
     // Field: andesite_csr.SCHED_POLICY.order_mode
     always_comb begin
         automatic logic [1:0] next_c;
@@ -4721,7 +4721,7 @@ module andesite_csr (
     assign readback_array[13][15:0] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_init_wait.value : '0;
     assign readback_array[13][31:16] = (decoded_reg_strb.INIT_TIMING0 && !decoded_req_is_wr) ? field_storage.INIT_TIMING0.t_dll_wait.value : '0;
     assign readback_array[14][7:0] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_mrd_wait.value : '0;
-    assign readback_array[14][15:8] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_rp_wait.value : '0;
+    assign readback_array[14][15:8] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? 8'h0 : '0;
     assign readback_array[14][23:16] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? field_storage.INIT_TIMING1.t_rfc_wait.value : '0;
     assign readback_array[14][31:24] = (decoded_reg_strb.INIT_TIMING1 && !decoded_req_is_wr) ? 8'h0 : '0;
     assign readback_array[15][2:0] = (decoded_reg_strb.DFI_PHASE && !decoded_req_is_wr) ? field_storage.DFI_PHASE.rd_phase.value : '0;
@@ -4735,7 +4735,9 @@ module andesite_csr (
     assign readback_array[16][16:16] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.memtype.value : '0;
     assign readback_array[16][19:17] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
     assign readback_array[16][23:20] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.refresh_burst.value : '0;
-    assign readback_array[16][31:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 8'h0 : '0;
+    assign readback_array[16][27:24] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 4'h0 : '0;
+    assign readback_array[16][28:28] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? field_storage.PHY_TIMING.odt_static.value : '0;
+    assign readback_array[16][31:29] = (decoded_reg_strb.PHY_TIMING && !decoded_req_is_wr) ? 3'h0 : '0;
     assign readback_array[17][1:0] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.order_mode.value : '0;
     assign readback_array[17][3:2] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.prio_sub.value : '0;
     assign readback_array[17][5:4] = (decoded_reg_strb.SCHED_POLICY && !decoded_req_is_wr) ? field_storage.SCHED_POLICY.row_sel.value : '0;

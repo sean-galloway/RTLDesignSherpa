@@ -28,7 +28,7 @@ Don't override. Generated from: $root
 | 0x04C|        ADDR_MAP       |                  Address Map                 |
 | 0x054|    TIMINGS_RTP_RTW    |             Timings: tRTP / tRTW             |
 | 0x058|      INIT_TIMING0     |         Init Timing 0: tINIT / tDLLK         |
-| 0x05C|      INIT_TIMING1     |  Init Timing 1: tMRD / tINIT3 / tRFC (init)  |
+| 0x05C|      INIT_TIMING1     |       Init Timing 1: tMRD / tRFC (init)      |
 | 0x060|       DFI_PHASE       |          DFI Command Phase Placement         |
 | 0x064|       PHY_TIMING      |     PHY / DFI data timing + memory config    |
 | 0x068|      SCHED_POLICY     |               Scheduler Policy               |
@@ -509,7 +509,12 @@ BUG-014), so a smaller value here is raised to that floor.</p>
 - Base Offset: 0x58
 - Size: 0x4
 
-<p>DDR4 init waits, MC cycles: the RESET# low time (tINIT1) and DLL lock.</p>
+<p>DDR4 init waits, MC cycles: the RESET# low time (tINIT1) and DLL lock.
+t_init_wait is RESET# low (tINIT1, &gt;= 200 us), and TWICE it is
+RESET# high to CKE (tINIT3, &gt;= 500 us): a 16-bit field cannot
+hold 500 us at 200 MHz (100000), so andesite_scheduler_plane
+feeds the sequencer 2 x t_init_wait, as diorite. Reset 50000 =
+250 us, so tINIT3 = 500 us (memory-controllers BUG-032).</p>
 
 | Bits| Identifier|Access| Reset|Name|
 |-----|-----------|------|------|----|
@@ -518,7 +523,7 @@ BUG-014), so a smaller value here is raised to that floor.</p>
 
 #### t_init_wait field
 
-<p>RESET# low / tINIT1 settle</p>
+<p>RESET# low (tINIT1); 2x = RESET# high to CKE (tINIT3) (250 us -&gt; 50000)</p>
 
 #### t_dll_wait field
 
@@ -530,13 +535,15 @@ BUG-014), so a smaller value here is raised to that floor.</p>
 - Base Offset: 0x5C
 - Size: 0x4
 
-<p>DDR4 init waits, MC cycles. t_rp_wait is the sequencer's tINIT3
-count (RESET# high to CKE), as andesite_scheduler_plane binds it.</p>
+<p>DDR4 init waits, MC cycles. [15:8] is a hole (t_rp_wait in the
+other maps): it was the sequencer's tINIT3 here, which an 8-bit
+field cannot make 500 us; tINIT3 is 2 x INIT_TIMING0.t_init_wait,
+as diorite (memory-controllers BUG-032).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
 | 7:0 |t_mrd_wait|  rw  | 0x4 |  — |
-| 15:8| t_rp_wait|  rw  | 0x8 |  — |
+| 15:8| RSVD_15_8|   r  | 0x0 |  — |
 |23:16|t_rfc_wait|  rw  | 0x10|  — |
 |31:24|   RSVD   |   r  | 0x0 |  — |
 
@@ -544,9 +551,9 @@ count (RESET# high to CKE), as andesite_scheduler_plane binds it.</p>
 
 <p>tMRD (post mode-reg)</p>
 
-#### t_rp_wait field
+#### RSVD_15_8 field
 
-<p>tINIT3 (RESET# high to CKE)</p>
+<p>Reserved (t_rp_wait in the other maps)</p>
 
 #### t_rfc_wait field
 
@@ -613,8 +620,10 @@ command -&gt; dfi_rddata_en, in DFI cycles. memtype: 0 = DDR4,
 latches STATUS.init_error). refresh_burst: REFs drained per
 request. No board point: the resets are the values the
 andesite_core suite runs against the DFI slave model.
-t_phy_wrdata [25:24] and odt_static [28] are holes (the DFI 4.0
-plane has neither).</p>
+t_phy_wrdata [25:24] is a hole (the DFI 4.0 plane has no
+write-data offset). odt_static: drive DFI ODT high on every
+rank once init is done (diorite's static ODT stage, in
+andesite_core beside the plane; memory-controllers BUG-031).</p>
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|
@@ -623,7 +632,9 @@ plane has neither).</p>
 |  16 |   memtype   |  rw  | 0x0 |  — |
 |19:17|    RSVD0    |   r  | 0x0 |  — |
 |23:20|refresh_burst|  rw  | 0x1 |  — |
-|31:24|    RSVD1    |   r  | 0x0 |  — |
+|27:24|    RSVD1    |   r  | 0x0 |  — |
+|  28 |  odt_static |  rw  | 0x1 |  — |
+|31:29|    RSVD2    |   r  | 0x0 |  — |
 
 #### t_phy_wrlat field
 
@@ -646,6 +657,14 @@ plane has neither).</p>
 <p>REFs drained per request (1..8)</p>
 
 #### RSVD1 field
+
+<p>Reserved (t_phy_wrdata [25:24] in the DDR3 / diorite maps)</p>
+
+#### odt_static field
+
+<p>1 = static ODT: DFI ODT high on every rank once init is done</p>
+
+#### RSVD2 field
 
 <p>Reserved</p>
 

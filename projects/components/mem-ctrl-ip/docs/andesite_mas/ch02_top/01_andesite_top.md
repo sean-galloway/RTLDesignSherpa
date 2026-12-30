@@ -94,7 +94,10 @@ The ports (`:89-172`) are the two clocks and resets, the register port
 `s_cpuif_*` (a PeakRDL passthrough interface, address width `CSR_ADDR_W` =
 12, `:87`), `init_done_o`, the test input `refi_reload_i`, the DW-bit AXI4
 slave port, the DFI 4.0 pins and the per-chip-select leveling and training
-pins. There is no monitor port and no ODT pin (BUG-031, open).
+pins. There is no monitor port. The top exports `dfi_odt_o`
+(`NUM_RANKS` bits, `:148`) and drives the core's `odt_static_i` from
+`PHY_TIMING.odt_static` (`:614`; `andesite_top_geared.sv:153`, `:464`
+pass the pin through; BUG-031, closed).
 
 ### Reset synchronizer
 
