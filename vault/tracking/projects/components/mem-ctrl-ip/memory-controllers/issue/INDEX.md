@@ -15,9 +15,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 20 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 19 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 24 | done (kept for history) |
+| [closed/](closed/) | 25 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -49,9 +49,6 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-029** -- the model's AR-order column gate (`argate`) livelocks at 6 or more tag-bound
   queues per direction (bi `mixed_bl8` 2 MB/s at 7); not buildable today, explain before GATED_ROW on a
   lagged store. [open/ISSUE-029.md](open/ISSUE-029.md).
-- **ISSUE-030** -- andesite on the BANK_PICK core has no bank-group view: every pair is
-  spaced at tCCD_L / tRRD_L, and the bank-group address bits are dropped by the record
-  intakes. Needs a ruling. [open/ISSUE-030.md](open/ISSUE-030.md).
 - **ISSUE-031** -- scoria on the single axi4-plane and `mc_store_cam`: 33 of 189 board
   cells slower than the 2026-12-06 pass (column-major under open_page, single-burst
   cells under close_page); not root-caused. [open/ISSUE-031.md](open/ISSUE-031.md).
@@ -79,6 +76,8 @@ None.
 
 ## Closed
 
+- **ISSUE-030** -- andesite on the BANK_PICK core has no bank-group view. CLOSED 2026-12-31 by
+  ruling: DDR3 and DDR4 follow the DDR2 usage, no change. [closed/ISSUE-030.md](closed/ISSUE-030.md).
 - **ISSUE-033** -- scheduler register fields that were false paths and could be written under
   traffic. CLOSED 2026-12-28: the two fast-release bits (all four boards) and the knob latch
   inputs (pumice, scoria) are timed paths. [closed/ISSUE-033.md](closed/ISSUE-033.md).

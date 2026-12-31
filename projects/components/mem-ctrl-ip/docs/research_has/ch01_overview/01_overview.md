@@ -122,7 +122,7 @@ storage and scheduling structure and differ in what surrounds it.
 | axi4-plane | The single `mc_axi4_plane`: records | The same | The same |
 | Store | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) | Record store (`mc_store_cam`) |
 | Head records | Exact | Exact | Exact |
-| Pick core | BANK_PICK with the record lock | BANK_PICK with the record lock | BANK_PICK with the record lock; one tCCD and one tRRD for every pair (bank groups: ISSUE-030, open); 16 flat banks {BG, BA} |
+| Pick core | BANK_PICK with the record lock | BANK_PICK with the record lock | BANK_PICK with the record lock; one tCCD and one tRRD for every pair (no bank-group view, ruled: ISSUE-030); 16 flat banks {BG, BA} |
 | Row lane | Built, DDR2 only | Built, DDR3 only | Not enabled: the DFI 4.0 plane has none (MC-066) |
 | Records per direction | 16 | 16 | 16 |
 | Scheduler settings | `pumice_sched_cfg.svh`, the class reference | pumice's values, except the restart quiesce | pumice's values, except the row lane; unmeasured |
@@ -151,8 +151,8 @@ now and what waits:
 - **DDR4 is not there in either class** (ruling of 2026-12-27, one IP at
   a time). It was followed on 2026-12-29 by the RTL of andesite (core,
   two tops, register block) and of diorite (the perf-efficient member),
-  both simulation only: no board, no synthesis, no timing result, a
-  bank-group ruling open (ISSUE-030). The Micro Architect's ruling of
+  both simulation only: no board, no synthesis, no timing result.
+  Bank groups were ruled on 2026-12-31 (ISSUE-030: as DDR2). The Micro Architect's ruling of
   2026-12-30 is "once the review is over we will work on
   andesite/diorite": the RTL exists, its review is pending.
 - **LPDDR2 is simulated only**, on both DDR2 controllers. LPDDR work on

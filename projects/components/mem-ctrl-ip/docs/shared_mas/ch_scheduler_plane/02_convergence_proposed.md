@@ -112,7 +112,7 @@ them "today" means before the change. "What was built and measured" follows.
    The bank-group stand-in (bank group from the bank's upper bits, the larger
    of the plain and the same-group spacing) moves from the wrapper into
    `mc_scheduler_plane` under `NUM_BG > 1`, so the wrapper no longer holds
-   scheduling logic. ISSUE-030 (a real bank-group view) stays open.
+   scheduling logic. ISSUE-030 (a real bank-group view) was ruled out on 2026-12-31.
    The wrapper stays: it packages andesite's init, refresh, ZQ and page
    policy children, which is the init and refresh packaging step, not this one.
 
@@ -531,7 +531,8 @@ not an effect of the constraint change.
     gabbro and 32 on pumice, scoria and granite. gabbro's field is 32 bits
     now; its counter is still 16 bits and wraps, zero-extended into the field.
 - **ISSUE-030** (a real bank-group view for andesite, and since 2026-12-29
-  for diorite, which builds the same stand-in) stays open.
+  for diorite, which builds the same stand-in): closed 2026-12-31, not
+  taken. DDR3 and DDR4 follow the DDR2 usage.
 
 ## Abbreviations
 

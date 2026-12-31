@@ -382,8 +382,7 @@ the `SCHED_BANK_CNT_*` registers.
 
 - `pumice_top_geared.sv:73` "`SCHED_CORE` ... 0 = FRFCFS", `:125-127` (`RD_PER_ID`,
   `RD_RET_BYPASS`, `RD_RET_FALLTHRU` described as options of the return
-  ring), `:122` "reads in flight (return ring)" and `:85-91` (research
-  configuration through `PUMICE_RESEARCH_CFG`): all describe paths the
+  ring) and `:122` "reads in flight (return ring)": all describe paths the
   record store retired. `pumice_top.sv:44-55`, `:70`, `:74` carry the
   current wording for the same parameters.
 - A comment in the board top (`ddr2_char_top.sv:235-237`) says the gear

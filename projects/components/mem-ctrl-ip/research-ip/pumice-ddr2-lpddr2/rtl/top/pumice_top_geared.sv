@@ -88,7 +88,7 @@ module pumice_top_geared
     parameter bit NARROW_EN      = 1'b0, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 is an elaboration error since MC-043 (not built on the record store)
     // performance counters (PERF_* CSRs); 0 = not built, the registers read 0
     parameter bit PUMICE_PERF_CNT = 1'b0,
-    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES, // 0 = the FPGA SKU, THE configuration since 2026-11-08; PUMICE_RESEARCH_CFG=1 builds the research value (1)
+    parameter bit RUNTIME_PICK_MODES = CFG_RUNTIME_PICK_MODES, // 0 = the FPGA SKU, THE configuration since 2026-11-08; 1 has no test or board build
     // Ocelus observability (passed to pumice_top; MON_* CSRs at 0x200)
     parameter bit          HAS_MON        = 1'b0,
     parameter int          MON_ACLK_MHZ   = 100,

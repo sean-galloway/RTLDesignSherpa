@@ -104,13 +104,11 @@ row and column.
 Now every one of the four bank bits reaches the record. The scheduler plane's
 bank-group stand-in takes the group from the upper two bits of the bank
 (the scheduler plane chapter, section "The bank-group stand-in"), `dfi_bank_o`
-carries all 4 bank bits, and a PHY takes BA from `dfi_bank_o[1:0]`. What stays
-open is the timing consequence (ISSUE-030, last chapter): every pair of
-column commands and ACTs is spaced at the same-group value.
+carries all 4 bank bits, and a PHY takes BA from `dfi_bank_o[1:0]`. The
+timing consequence is kept by ruling (ISSUE-030, last chapter): every pair
+of column commands and ACTs is spaced at the same-group value.
 
 ## Open questions
 
-- The spacing consequence of the flat bank index (ISSUE-030); see the last
-  chapter.
 - The shared chapter's table "What each controller sets" is where other
   controllers' values are; andesite's column is Table 5.1 of this chapter.

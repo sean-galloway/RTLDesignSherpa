@@ -186,9 +186,9 @@ it (`NUM_BG` 4, `andesite_scheduler_plane.sv:595`). The wrapper passes
 `t_rrd_i` and `t_ccd_i` through (`:750`, `:753`) and takes `cmd_bg_o`
 from the common core (`:859`).
 
-**This behaviour is an open ruling** (tracker ISSUE-030, open). It is
-described here exactly as the RTL builds it, and it is the first item of
-the last chapter.
+**This behaviour is ruled** (tracker ISSUE-030, closed 2026-12-31): andesite
+schedules as pumice does, on flat banks with no bank-group view. The first
+item of the last chapter has the detail.
 
 ### Figure 9.8: Bank-group stand-in inside mc_scheduler_plane (BANK_PICK, NUM_BG above 1): one tCCD and one tRRD for the pick core, and the bank group taken from the bank
 
@@ -353,5 +353,4 @@ mode register, the CA parity latency, the LPDDR4 ODT value, and `busy_o`.
 
 ## Open questions
 
-The open items of this chapter are collected in the last chapter. The
-bank-group stand-in (ISSUE-030) is the first.
+The open items of this chapter are collected in the last chapter.

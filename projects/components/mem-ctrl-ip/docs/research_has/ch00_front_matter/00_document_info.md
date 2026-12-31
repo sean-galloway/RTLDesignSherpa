@@ -143,7 +143,7 @@ record lock, wired as pumice wires them (memory-controllers MC-060;
 per-burst plane, the per-entry FR-FCFS core, combining or snarf any
 more, and scoria lost narrow transfers. scoria has a board pass of this
 tree (Genesys 2, 100 MHz, 189 cells, 0 mismatched; Chapter 9); andesite
-is simulated only and has one ruling open, on DDR4 bank groups
+is simulated only; DDR4 bank groups were ruled on 2026-12-31
 (memory-controllers ISSUE-030; Chapter 10). Chapter 8 (DDR4) additionally
 documents the uncommitted working tree of 2026-12-29 (next paragraph). The archived per-burst
 sources are still compiled by one common-ip test and four formal

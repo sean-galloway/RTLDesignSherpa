@@ -538,9 +538,6 @@ The result is from clean at the func level on 2026-12-28.
   points at `rtl/fub/addr_mapper.sv`; no file under `mem-ctrl-ip` or the
   board project references either type, and pumice's `rtl/fub/` holds no
   file.
-- `geared:85-88` and `geared:91` say `PUMICE_RESEARCH_CFG=1` builds the
-  research value of each parameter. The project script refuses that knob
-  (`tcl:209-217`) and the board top has no branch for it.
 - `harness:44-46` says the merge parameters default on and the board top
   turns them off under `PUMICE_FPGA_SKU`; the defaults at `harness:47-51`
   are 0 and the board top passes none of them. `harness:763-768`

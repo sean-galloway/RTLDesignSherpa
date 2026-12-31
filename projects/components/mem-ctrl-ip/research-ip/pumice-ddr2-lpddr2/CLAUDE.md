@@ -181,7 +181,7 @@ or `SCHED_CORE = 1, HEAD_REC_STORE = 0`).
   after a demand precharge closes on its last visible column, a bank whose
   closed row gets reopened stays open; nothing arms outside the fixed_open
   timer mode, and a bank's first ACT is no evidence. The
-  sched_order / paging_sched_cross / close_drain cells pin this core
+  close_drain cells pin this core
   explicitly (redundant with the default, kept as the statement of the
   dependency). Perf of the two cores on the same harness: Phase 3 report
   §5.1 / §5.5 (pumice FR-FCFS vs granite BANK_PICK vs LiteDRAM, 1/2/4/8

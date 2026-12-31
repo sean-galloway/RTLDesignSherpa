@@ -30,7 +30,7 @@ under `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/`
 In this chapter, `A/` stands for `research-ip/andesite-ddr4-lpddr4/` and `C/`
 for `common-ip/`.
 
-## 1. Open ruling: bank-group timing under BANK_PICK (ISSUE-030, open)
+## 1. Ruled: bank-group timing under BANK_PICK (ISSUE-030, closed 2026-12-31)
 
 **The question.** andesite's pick core is BANK_PICK, which has one tCCD and
 one tRRD and no bank group. DDR4 has two of each: a longer one inside a
@@ -54,10 +54,10 @@ than one bank group.
 spaced at the same-group value, including pairs in different groups. No DRAM
 timing is violated; the shorter different-group spacing is never used.
 
-**What needs a ruling.** Is "the long value for every pair" the intended
-behaviour, or should the pick core apply the two spacings by group? A ruling
-changes `mc_scheduler_plane` for every controller that builds BANK_PICK with
-more than one group (andesite and diorite). Test cover: the `bg` checker
+**The ruling (Micro Architect, 2026-12-31).** The DDR3 and DDR4 controllers
+follow the DDR2 usage of the scheduler, so andesite schedules as pumice does:
+flat banks, one tCCD and one tRRD, no bank-group view. The long value for
+every pair is the intended behaviour, for andesite and diorite. Test cover: the `bg` checker
 checks `cmd_bg_o` against the bank, with tCCD_L and tRRD_L one above the
 plain values; `dfi_bg_o` at the pins is covered only by the BUG-026 alias
 cell.

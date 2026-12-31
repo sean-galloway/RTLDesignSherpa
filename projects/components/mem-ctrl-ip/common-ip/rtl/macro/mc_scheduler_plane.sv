@@ -15,7 +15,7 @@
 //
 //          - NUM_BG > 1 enables DDR4 bank-group L/S timing and carries cmd_bg_o.
 //            The FR-FCFS core admits on the L/S windows and reports the
-//            picked group. The BANK_PICK core has no bank-group view yet
+//            picked group. The BANK_PICK core has no bank-group view, by ruling
 //            (memory-controllers ISSUE-030), so for it the plane holds the
 //            STAND-IN (g_bg_standin, moved here from andesite_scheduler_plane
 //            by MC-063): tCCD / tRRD become the larger of the plain and the
@@ -1021,7 +1021,7 @@ module mc_scheduler_plane
     // plus optional L/S pair windows (per-(rank,group) ACT, per-group column).
     // ======================================================================
     localparam bit HAS_LS_PAIRS = (NUM_BG > 1);
-    // ---- the BANK_PICK bank-group stand-in (MC-063; ISSUE-030 stays open) ----
+    // ---- the BANK_PICK bank-group stand-in (MC-063; ISSUE-030: kept, by ruling) ----
     // BANK_PICK enforces one tCCD and one tRRD and has no bank-group view:
     // with bank groups built, give the plane the same-group (_L) value when
     // that is the larger, so no column / ACT pair is closer than JEDEC allows.

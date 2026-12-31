@@ -5,10 +5,10 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 11 | accepted, not started |
-| [active/](active/) | 11 | in progress right now |
+| [active/](active/) | 10 | in progress right now |
 | [closed/](closed/) | 36 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
-| [deferred/](deferred/) | 4 | parked pending a named condition |
+| [deferred/](deferred/) | 5 | parked pending a named condition |
 
 ## Active
 
@@ -28,8 +28,6 @@
 
 - **MC-057** -- one MAS per controller in `mem-ctrl-ip/docs` (`MAS_ddr2-perf-efficient-granite_v0.1`
   drafted 2026-12-24; gabbro, pumice, scoria, aplite, rhyolite to follow). [active/MC-057.md](active/MC-057.md).
-- **MC-065** -- the bank FIFO store at 8 entries per direction (granite, gabbro, diorite), ruled
-  2026-12-29. [active/MC-065.md](active/MC-065.md).
 - **MC-066** -- the DFI 4.0 plane (DDR4 / LPDDR4) brought to the level of the 3.1 plane; proposal
   written 2026-12-29, no RTL yet. [active/MC-066.md](active/MC-066.md).
 - **MC-063** -- converge the scheduler plane binding, the scheduler register block and the DV
@@ -87,6 +85,8 @@
 
 ## Deferred
 
+- **MC-065** -- the bank FIFO store at 8 entries per direction. DEFERRED 2026-12-31 until the RTL
+  of every controller is ready (Micro Architect). [deferred/MC-065.md](deferred/MC-065.md).
 - **MC-047** -- record store on scoria. Deferred 2026-12-21 (Micro Architect) until the
   scoria hold lifts. [deferred/MC-047.md](deferred/MC-047.md).
 - **MC-044** -- AXI4-plane aggregation CAM in front of the record store: gathers

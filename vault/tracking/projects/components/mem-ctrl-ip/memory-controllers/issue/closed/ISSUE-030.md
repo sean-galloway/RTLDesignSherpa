@@ -1,7 +1,7 @@
 # ISSUE-030: andesite on the BANK_PICK core has no bank-group view (every pair spaced at the same-group value)
 
 **Priority:** P3
-**Status:** open, needs a ruling from the Micro Architect
+**Status:** closed 2026-12-31 (ruled: choice 1, no change)
 **Owner:** TBD
 **Filed:** 2026-12-27 (MC-060, andesite port to the single axi4-plane and `mc_store_cam`)
 
@@ -51,3 +51,16 @@ DRAM and slower than DDR4 allows: tCCD_S and tRRD_S are never used.
 
 The Micro Architect has ruled, and the bank-group field is either carried and
 tested or removed from the address map.
+
+## Ruling, 2026-12-31
+
+The Micro Architect: "this should be the same a[s] pumice. For consistency, the
+ddr3/dr4 models should follow the ddr2 usage." Choice 1: andesite and diorite
+schedule on flat banks with one tCCD and one tRRD, as the DDR2 controllers do;
+no bank-group view in `mc_cmd_arb_bank`. The stand-in in `mc_scheduler_plane`
+stays because it is what keeps the flat view JEDEC-legal on DDR4.
+
+The bank-group address field is off the address map since BUG-026 (2026-12-29):
+the group is part of the 16-bank flat index, tested by
+`bank_group_and_bank_address_do_not_alias` (andesite) and `bank_groups`
+(diorite). RTL comments and book sources updated; PDFs not rebuilt yet.

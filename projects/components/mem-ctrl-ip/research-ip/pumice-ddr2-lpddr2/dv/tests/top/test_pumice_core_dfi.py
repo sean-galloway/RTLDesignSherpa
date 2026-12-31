@@ -678,75 +678,6 @@ async def cocotb_test_pumice_core_fixed_open(dut):
                   "clean reopen, disarms")
 
 
-
-
-@cocotb.test(timeout_time=60, timeout_unit="ms")
-async def cocotb_test_pumice_core_sched_order(dut):
-    """TASK-001 Axis 1: SCHED_POLICY.order_mode integrity sweep + the
-    parked-victim WEDGE sentinel.
-
-    The pick-level semantics of in_order / age_threshold are verified in the
-    fub arbiter test (hand-driven vectors — deterministic); the rd reorder
-    CAM releases AXI reads in AR order BY DESIGN, so completion order at this
-    level cannot show scheduling differences. What this test pins:
-
-      * the parked-victim pattern (a same-bank CONFLICT read held in the CAM
-        while row-hits stream) completes with GOLDEN data under EVERY order
-        mode. Before the column-guard fix this pattern WEDGED the read path
-        at default FR-FCFS: a conflict-PRE fired in a column-readiness gap,
-        a column picked against the 2-cycle-stale row-open image landed on
-        the closed row, its data never returned, and the AR-order drain
-        blocked behind it forever (rd-return checker DROP).
-      * every mode drains the full pattern (no wedge, no data loss) and the
-        overlay disarms back to mode 0.
-    """
-    _memory, slave = await _bring_up(dut, page_policy=0)   # OPEN
-    rng = random.Random(int(os.environ.get("SEED", "13")))
-
-    BANK, ROW_H, ROW_V = 2, 3, 9
-    N = 12                                   # row-hit stream length
-    VICTIM_ID = 7
-
-    # ---- preload golden data (writes; hits row H cols 0..N-1, victim row V) --
-    hit_addr = [_mkaddr(BANK, ROW_H, c * BL) for c in range(N)]
-    vic_addr = _mkaddr(BANK, ROW_V, 0)
-    golden = {}
-    for addr in hit_addr + [_mkaddr(BANK, ROW_V, 0)]:
-        golden[addr] = [rng.randrange(1 << DW) for _ in range(BL_WORDS)]
-        await _write(dut, addr, golden[addr], 0)
-    await ClockCycles(dut.aclk, 300)         # drain all writes
-
-    async def _run_arm(mode, thresh, row_sel=0, col_sel=0):
-        dut.sched_order_mode_i.value = mode
-        dut.sched_age_thresh_i.value = thresh
-        dut.sched_row_sel_i.value = row_sel
-        dut.sched_col_sel_i.value = col_sel
-        # ONE ordered read sequence: row-H opener, then the parked
-        # conflict victim, then the rest of the row-H stream. The BFM
-        # issues them in order and reports every completion, so the
-        # wedge check is "did all N+1 come back" with no hand-driving.
-        seq = AXI4Sequence("parked_victim", data_width=DW)
-        seq.add_read(hit_addr[0], length=BL_WORDS, axid=1)
-        seq.add_read(vic_addr,    length=BL_WORDS, axid=VICTIM_ID)
-        for c in range(1, N):
-            seq.add_read(hit_addr[c], length=BL_WORDS, axid=1 + (c % 6))
-        res = await _run_seq(dut, seq)
-
-        assert len(res) == N + 1, (
-            f"mode {mode}: only {len(res)}/{N+1} reads returned -- the "
-            f"parked-victim pattern wedged the read path")
-        vic = [list(d["data"]) for d in res if d.get("addr") == vic_addr]
-        assert vic and vic[0][:BL_WORDS] == golden[vic_addr], (
-            f"mode {mode}: victim data not golden")
-
-    for mode, thresh, rs, cs in ((0, 0, 0, 0), (3, 2, 0, 0), (1, 0, 0, 0),
-                                 (0, 0, 1, 1), (0, 0, 2, 2), (0, 0, 0, 0)):
-        await _run_arm(mode, thresh, rs, cs)
-    dut._log.info(f"PASS sched_order: parked-victim pattern clean under "
-                  f"fr_fcfs / age_threshold / in_order / most_pending / "
-                  f"fewest_pending / disarm")
-
-
 @cocotb.test(timeout_time=60, timeout_unit="ms")
 async def cocotb_test_pumice_core_refresh_credit(dut):
     """TASK-001 Axis 3: REF_CTRL postpone/pullin JEDEC +-8 credits.
@@ -1048,77 +979,6 @@ async def cocotb_test_pumice_core_b2b(dut):
         assert got[:BL_WORDS] == data, \
             f"B2B read {k} @ {addr:#x}: {[hex(x) for x in got[:BL_WORDS]]} != {[hex(x) for x in data]}"
     dut._log.info(f"PASS: back-to-back — {n} tightly-issued bursts round-trip vs golden (DQ pacing)")
-
-
-@cocotb.test(timeout_time=60, timeout_unit="ms")
-async def cocotb_test_pumice_core_merge_ids(dut):
-    """TASK-060 combiners never merge across AXI ids (Micro Architect's rule, 2026-11-03).
-
-    Phase 1, one id per pair: back-to-back write pairs to one burst, then
-    back-to-back read pairs. Some must merge (stat_merge / stat_rd_merge move),
-    which proves the counters and the merge window are live -- without that
-    the two-id phase below would pass on a design that never merges.
-    Phase 2, the same traffic with the two halves of each pair on DIFFERENT
-    ids: both counters must not move. Every read is checked against the golden
-    DRAM model. With one id the younger write wins (AXI same-id order); with two
-    ids AXI orders nothing (a master needing it waits for the first B), so
-    FR-FCFS may commit either last -- the two reads of the pair must then agree
-    on one of the two writes."""
-    await _bring_up(dut, page_policy=0)
-    rng = random.Random(int(os.environ.get("SEED", "6")))
-    n = {"gate": 8, "basic": 8, "func": 16, "medium": 16, "full": 32}.get(
-        os.environ.get("TEST_LEVEL", "basic").lower(), 8)
-    seen = set()
-
-    def addrs(k):
-        out = []
-        while len(out) < k:
-            a = _mkaddr(rng.randint(0, NUM_BANKS - 1), rng.randint(0, 63), rng.randint(0, 63) * BL)
-            if a not in seen:
-                seen.add(a)
-                out.append(a)
-        return out
-
-    async def phase(tag, ids, same_id):
-        # ids(k) -> (id of the first half, id of the second) for pair k. Pairs use
-        # disjoint ids so no pair's merge is blocked by another pair's same-id
-        # write (the wr CAM's same-id B-order guard).
-        pa = addrs(n)
-        reqs, rds, want, older = [], [], {}, {}
-        for k, a in enumerate(pa):
-            d1 = [rng.randrange(1 << DW) for _ in range(BL_WORDS)]
-            d2 = [rng.randrange(1 << DW) for _ in range(BL_WORDS)]
-            reqs += [(a, d1), (a, d2)]
-            want[a], older[a] = d2, d1
-            rds += [a, a]
-        idv = [i for k in range(n) for i in ids(k)]
-        w0, r0 = int(dut.stat_merge.value), int(dut.stat_rd_merge.value)
-        await _BFM['b'].write_many(reqs, axid_fn=lambda j: idv[j])
-        await ClockCycles(dut.aclk, 400)
-        w1 = int(dut.stat_merge.value)
-        got = await _BFM['b'].read_many(rds, axid_fn=lambda j: idv[j])
-        r1 = int(dut.stat_rd_merge.value)
-        assert len(got) == len(rds), f"{tag}: {len(got)} of {len(rds)} reads returned"
-        seen_val = {}
-        for a, beats in got:
-            v = beats[:BL_WORDS]
-            ok = v == want[a] or (not same_id and v == older[a])
-            assert ok, \
-                f"{tag}: read @ {a:#x} returned {[hex(x) for x in v]}, want " \
-                + ("the younger write" if same_id else "one of the pair's writes") \
-                + f" {[hex(x) for x in want[a]]}"
-            assert seen_val.setdefault(a, v) == v, \
-                f"{tag}: the two reads @ {a:#x} disagree ({seen_val[a]} vs {v})"
-        dut._log.info("%s: %d pairs, write merges %d, read merges %d", tag, n, w1 - w0, r1 - r0)
-        return w1 - w0, r1 - r0
-
-    wm, rm = await phase("one id per pair", lambda k: (2 * k, 2 * k), same_id=True)
-    assert wm > 0 and rm > 0, \
-        f"same-id pairs must merge (writes {wm}, reads {rm}): the two-id phase proves nothing otherwise"
-    wm, rm = await phase("two ids per pair", lambda k: (2 * k, 2 * k + 1), same_id=False)
-    assert wm == 0, f"{wm} write(s) merged across two AXI ids"
-    assert rm == 0, f"{rm} read(s) merged across two AXI ids"
-    dut._log.info("PASS: combiners merge within an id and never across ids")
 
 
 @cocotb.test(timeout_time=60, timeout_unit="ms")
@@ -2250,236 +2110,6 @@ async def cocotb_test_pumice_core_perf_paging_sweep(dut):
                   len(rows), spread)
 
 
-# Axis-1 scheduling knobs (mc_cmd_arb_frfcfs). Each entry is one NON-DEFAULT
-# setting; encoding 0 is the build default, covered by the "default" row.
-# order_mode 2 is unused in the RTL (only 1 and 3 decode). access_pref 0 is
-# bank preparation since TASK-045; 1 is the old column_first order.
-_SCHED_SETTINGS = [
-    ("default",        {}),
-    ("order_in_order", {'sched_order_mode_i': 1}),
-    ("order_age_thr",  {'sched_order_mode_i': 3}),
-    ("row_most_pend",  {'sched_row_sel_i': 1}),
-    ("row_fewest",     {'sched_row_sel_i': 2}),
-    ("col_most_pend",  {'sched_col_sel_i': 1}),
-    ("col_fewest",     {'sched_col_sel_i': 2}),
-    ("pref_col_first", {'sched_access_pref_i': 1}),   # the pre-TASK-045 default
-    ("pref_row_first", {'sched_access_pref_i': 2}),
-    ("pref_pre_first", {'sched_access_pref_i': 3}),
-    ("qos_en",         {'sched_qos_en_i': 1}),
-]
-
-_SCHED_KNOBS = ('sched_order_mode_i', 'sched_row_sel_i', 'sched_col_sel_i',
-                'sched_access_pref_i', 'sched_qos_en_i')
-
-
-@cocotb.test(timeout_time=300, timeout_unit="ms")
-async def cocotb_test_pumice_core_perf_paging_sched_cross(dut):
-    """TASK-002: 100% write utilization across ALL paging x ALL scheduling.
-
-    The second half of the goal (Sean, 2026-08-28): "ensure 100% utilization
-    for all paging programming. Then all paging and all scheduling."
-
-    Every Axis-2 paging mode (8) crossed with every Axis-1 scheduling setting
-    (11 -- the build default plus each non-default value of order_mode,
-    row_sel, col_sel, access_pref and qos_en; access_pref 1, column_first,
-    is the pre-TASK-045 default and must stay at 100% like the default,
-    which now prepares banks -- a row command follows a column only inside
-    that column's tCCD, so no column loses its slot). Refresh parked, page-hit
-    stream, writes only, AW+W back-to-back, 8-way bank rotation.
-
-    Knobs are swept ONE AT A TIME against the default rather than as a full
-    Cartesian product: 8 x 3 x 3 x 3 x 3 would be 648 windows for little
-    extra information, since these compose by narrowing WHO is a candidate
-    rather than interacting. A full product belongs in the characterization
-    sweep (TASK-002 proper), not in a pass/fail gate.
-
-    NOTE this is the 8-bank spread, which is the "should be 100%" gate. The
-    paging sweep's 1-bank column is what exposes cost differences between
-    modes; see paging_util_sweep.out.
-    """
-    _memory, slave = await _bring_up(dut, page_policy=0)      # OPEN
-
-    dut.t_refi_i.value       = 0xFFFF
-    dut.ref_postpone_i.value = 0
-    dut.ref_pullin_i.value   = 0
-    dut.ref_mode_i.value     = 0
-    dut.refi_reload_i.value  = 1
-    await ClockCycles(dut.aclk, 2)
-    dut.refi_reload_i.value  = 0
-    await ClockCycles(dut.aclk, 4)
-
-    rows, tag = [], 0
-    for mode, pname in _PAGE_MODES:
-        for sname, sched in _SCHED_SETTINGS:
-            dut.page_mode_i.value = mode
-            for k in _SCHED_KNOBS:          # reset every knob, then apply
-                getattr(dut, k).value = 0
-            for k, v in sched.items():
-                getattr(dut, k).value = v
-            await ClockCycles(dut.aclk, 64)
-            tag += 1
-            util, bp, refs, run, beats, _cmds, cpa, _st = await _util_window(
-                dut, slave, tag=tag, n=96)
-            rows.append((pname, sname, util, bp, refs, run, beats, cpa))
-            if util < 1.0 or refs:
-                dut._log.warning("%-13s x %-14s: util=%6.2f%% stall=%d REF=%d",
-                                 pname, sname, 100.0 * util, bp, refs)
-
-    try:
-        with open("paging_sched_cross.out", "w") as f:
-            f.write("# TASK-002: write utilization, ALL paging x ALL scheduling\n")
-            f.write("# refresh parked, page-hit stream, writes only, AW+W b2b,\n")
-            f.write("# 8-way bank rotation. util = beats / cycles WVALID high.\n\n")
-            f.write("| {:<13} | {:<14} | {:>7} | {:>6} | {:>3} |\n".format(
-                "paging", "scheduling", "util%", "stall", "REF"))
-            f.write("|{}|{}|{}|{}|{}|\n".format(
-                "-" * 15, "-" * 16, "-" * 9, "-" * 8, "-" * 5))
-            for pn, sn, u, bp, r, _, _, _ in rows:
-                f.write("| {:<13} | {:<14} | {:>7.2f} | {:>6} | {:>3} |\n".format(
-                    pn, sn, 100.0 * u, bp, r))
-    except Exception as e:                                    # noqa: BLE001
-        dut._log.warning("paging_sched_cross.out dump failed: %s", e)
-
-    leaked = [(p_, s_, r) for p_, s_, _, _, r, _, _, _ in rows if r]
-    assert not leaked, "refresh fired during cross windows: {}".format(leaked[:5])
-
-    # order_in_order is EXPECTED to cost throughput and is excluded from the
-    # 100% gate: it forces strict in-order issue, which disables the very
-    # out-of-order bank-parallel picking that hides ACT/PRE. Trading
-    # bandwidth for ordering is the mode's purpose. Measured 2026-08-29:
-    #   open-page modes                    89.30%  (46 stall cycles)
-    #   rbl_dyn                            66.90%  (190)
-    #   static_close / rbl_static          56.30%  (298)
-    # It compounds with the precharge-per-access modes, which is why those
-    # fall furthest. EVERY other setting is 100% under EVERY paging mode.
-    ORDERED = "order_in_order"
-    # pref_row_first (ACT beats COL) is likewise an intended trade under the
-    # close-biased paging modes ONLY: every access needs its own ACT, so an
-    # ACT-ready entry keeps taking the one cycle in tCCD (4 at BL8) when the
-    # next column becomes eligible, and the column slides one cycle -- a
-    # 5-cycle period, 4/5 = 80%. Under the open-page modes no ACT competes
-    # and the row stays 100%. It measured 100% only while this test poked
-    # the unphysical tCCD=1 (a column eligible every cycle cannot lose its
-    # slot); the physical tCCD exposed the cost (2026-09-09, pumice ISSUE-006 (was PUMICE-021)).
-    ROW_FIRST = "pref_row_first"
-    # 0.75 is the BL_WORDS=4 number: ACT-over-COL costs one column slot in
-    # five there (a 5-cycle period, 4/5 = 80%). Measured 76.34% at HEAD
-    # (2026-10-08) -- still "one slot in five" minus a little tFAW (BUG-021) --
-    # so the default-geometry floor is unchanged. At BL_WORDS=1 an access is
-    # ONE column and one ACT, so under row_first they alternate and the column
-    # can win at most every other slot -- a ~50% ceiling by construction, not
-    # a stall. That argument priced the ACTs as free; BUG-021 (2026-10-03)
-    # then enforced tFAW/tRRD at the fire stage, and the board measurement
-    # fell to 33.57% (measured 2026-10-03, re-measured unchanged 2026-10-08).
-    # The windows are legal and formal-proven, so 33.57% IS the compliant
-    # number and the 0.40 floor encoded the pre-compliant stream. Re-pinned
-    # per ISSUE-020 option 1 to 0.30, ~11% under the measured point -- it
-    # catches a step change below it, not drift.
-    ROW_FIRST_FLOOR = 0.75 if GEOM_UTIL_SCALE >= 1.0 else 0.30
-    # Same command-bus ceiling as the paging sweep: one DFI command per cycle
-    # caps beats/cycle at BL_WORDS / commands_per_access. At BL_WORDS=4 that
-    # is >= 1.0 for every combination here, so the exact-100% claim stands --
-    # for every combination except static_close, which BUG-021 carved out
-    # (below). At BL_WORDS=1 a combination whose paging mode precharges per
-    # access cannot reach it, and demanding 100% there measures the geometry.
-    short, short_ceil = [], []
-    for p_, s_, u, _, _, _, _, cpa in rows:
-        if s_ in (ORDERED, ROW_FIRST):
-            continue
-        ceil = min(1.0, BL_WORDS / cpa) if cpa > 0 else 1.0
-        if ceil >= 1.0:
-            if u < 1.0:
-                short.append((p_, s_, round(100.0 * u, 2)))
-        elif u < 0.85 * ceil:
-            short_ceil.append((p_, s_, round(100.0 * u, 2),
-                               round(100.0 * ceil, 1)))
-    # Same ISSUE-020 / BUG-021 re-pin as the paging sweep: static_close is
-    # exempt from the exact-100% claim and floored instead. The 8-bank
-    # close-page stream front-loads ACTs into the enforced tFAW window, and
-    # the held ACT parks head-of-line in front of ready columns. Measured
-    # 2026-10-08 at HEAD, default geometry: 92.53% (default scheduling) /
-    # 94.81% (the other non-default knobs) across the 8 non-exempt
-    # static_close combinations. Floor 0.80 is the same margin shape as the
-    # sweep floor (~12% under the measured worst point).
-    short_close = [r for r in short if r[0] == "static_close"]
-    short = [r for r in short if r[0] != "static_close"]
-    assert not short, (
-        "{} of {} paging x scheduling combinations below 100% write "
-        "utilization: {}. With bank parallelism and refresh parked, no "
-        "scheduling policy except {} should stall the write channel.".format(
-            len(short), len(rows), short[:10], ORDERED))
-    CLOSE_SHORT_FLOOR = 0.80
-    short_close = [r for r in short_close if r[2] / 100.0 < CLOSE_SHORT_FLOOR]
-    assert not short_close, (
-        "static_close combination(s) below the ISSUE-020 floor "
-        "({:.0%} write utilization; tFAW/tRRD enforced at the fire stage "
-        "since BUG-021): {}. The measured compliant point is 92-95%; under "
-        "the floor is a step change, not the accepted shortfall.".format(
-            CLOSE_SHORT_FLOOR, short_close))
-    # Same accepted floor as the paging sweep -- see ISSUE-002 there.
-    ACCEPTED_CEILING_FRAC = 0.55
-    sc_regressed = [r for r in short_ceil if r[2] < ACCEPTED_CEILING_FRAC * r[3]]
-    if short_ceil:
-        print(f"[sched_cross] below command-bus ceiling (accepted, "
-              f"ISSUE-002): {len(short_ceil)} of {len(rows)}")
-    assert not sc_regressed, (
-        "{} of {} combinations below the ACCEPTED close-page floor ({:.0%} of "
-        "their command-bus ceiling): {}. The shortfall itself is accepted; "
-        "this catches a step change below it.".format(
-            len(sc_regressed), len(rows), ACCEPTED_CEILING_FRAC,
-            sc_regressed[:10]))
-
-    # ...but in_order must still be REPORTED and floored, so a regression that
-    # tanks it further is caught rather than excused by the exemption.
-    # in_order floors, SPLIT BY MECHANISM. Measured on this exact window with
-    # a command-cadence probe (2026-09-09, pumice ISSUE-006 (was PUMICE-021)):
-    #   non-AP paging: one ACT per row, then a column every tCCD. ONE command
-    #     per access, every gap 4 cycles -> 80-90%.
-    #   AP paging (static_close, rbl_*): every access is ACT + column-with-
-    #     auto-precharge, TWO DEPENDENT commands. ACT->col is tRCD (gap 4);
-    #     col->next ACT is the head advancing through the arbiter's 3-stage
-    #     pick pipeline (gap 8). A 12-cycle period instead of 4 -> ~1/3 the
-    #     utilization. Probe: static_open ops={ACT:8, WR:64} gaps 4x63/8x8 at
-    #     89.5%; static_close ops={ACT:26, WRA:26} gaps 4x25/8x34 at 36.9%.
-    # Under FR-FCFS other banks' entries fill those gaps (hence the 100% gate
-    # above); strict ordering cannot, so this is the honest cost of the mode,
-    # not a stall defect. The old blanket 0.45 floor and its "expected ~56.3%"
-    # note predate the pipelined arbiter, which is why every AP mode sat just
-    # under it. Shortening the col->ACT head-advance would lift these numbers
-    # and is a performance item, not a correctness one.
-    # rbl_static/rbl_dyn retired 2026-09-26 (TASK-011); static_close is the
-    # only mode left that auto-precharges every access.
-    AP_PAGING = {"static_close"}
-    # Geometry-scaled for the same reason as the single-bank floor: these are
-    # beats-per-access numbers. Board (BL_WORDS=1) measures 23.47% against the
-    # 0.75 tuned at BL_WORDS=4, and 11.64% against the 0.30 -- both comfortably
-    # above the scaled floors, both far below the unscaled ones.
-    FLOOR_AP = 0.30 * GEOM_UTIL_SCALE
-    FLOOR_NOAP = 0.75 * GEOM_UTIL_SCALE
-    io = [(p_, round(100.0 * u, 2)) for p_, s_, u, _, _, _, _, _ in rows if s_ == ORDERED]
-    assert io, "in_order rows missing -- the exemption would hide everything"
-    assert AP_PAGING.issubset({p_ for p_, _ in io}), (
-        "the AP-driving paging modes are missing from the in_order rows: "
-        "{}".format(sorted({p_ for p_, _ in io})))
-    low = [(p_, v, FLOOR_AP if p_ in AP_PAGING else FLOOR_NOAP) for p_, v in io
-           if v / 100.0 < (FLOOR_AP if p_ in AP_PAGING else FLOOR_NOAP)]
-    assert not low, (
-        "in_order below its floor (mode, measured%, floor): {}. Ordering costs "
-        "bandwidth by design -- two dependent commands per access under the "
-        "auto-precharge modes, one under the rest -- but not this much.".format(low))
-    rf = [(p_, round(100.0 * u, 2)) for p_, s_, u, _, _, _, _, _ in rows if s_ == ROW_FIRST]
-    assert rf, "pref_row_first rows missing -- the exemption would hide everything"
-    low = [x for x in rf if x[1] / 100.0 < ROW_FIRST_FLOOR]
-    assert not low, (
-        "pref_row_first below the {:.0%} floor: {}. ACT-over-COL costs one "
-        "column slot in five under the close-biased modes, not more.".format(
-            ROW_FIRST_FLOOR, low))
-    dut._log.info("PASS: %d of %d combinations at 100%%; in_order (exempt, "
-                  "trades bandwidth for ordering) at %s; pref_row_first "
-                  "(exempt under close-biased paging) at %s",
-                  len(rows) - len(io) - len(rf), len(rows), io, rf)
-
-
 def _echo_seed(tag):
     # pumice BUG-009 (was PUMICE-019): pytest shows captured stdout for FAILING tests, so a
     # one-off red is reproducible with SEED=<n> after the fact.
@@ -2488,20 +2118,14 @@ def _echo_seed(tag):
     return sd
 
 
-def _run(request, testcase, params_over=None, enhanced=False, tag_sfx=""):
-    # enhanced=True builds the arbiter with +define+PUMICE_ENHANCED so the
-    # in_order / age_threshold order-mode overlays are present. Basic pumice
-    # (the board build + every FR-FCFS test) leaves them compiled out, which is
-    # what lets the board close timing; only tests that actually drive
-    # order_mode != 0 need the enhanced arbiter.
+def _run(request, testcase, params_over=None, tag_sfx=""):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "pumice_core_tb_top"
     verilog_sources, includes = get_sources_from_filelist(repo_root=repo_root, filelist_path=_FILELIST)
-    # The enhanced and base builds of one testcase are different netlists;
-    # give them separate build trees so they cannot race (a shared tree
-    # produced a g++ segfault when both compiled at once, 2026-09-09).
+    # Two netlists of one testcase need separate build trees: a shared tree
+    # produced a g++ segfault when both compiled at once (2026-09-09).
     dual = os.environ.get("PUMICE_DUAL", "0") == "1"
-    sfx = ("" if enhanced else "_base") + ("_dual" if dual else "") + tag_sfx
+    sfx = ("_dual" if dual else "") + tag_sfx
     sim_build = sim_build_path(tests_dir, testcase + sfx)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
@@ -2519,12 +2143,7 @@ def _run(request, testcase, params_over=None, enhanced=False, tag_sfx=""):
                  if os.environ.get("PUMICE_CLOSE_ON_DRAIN") else {}),
               # PUMICE_DUAL=1 builds the TASK-047 row lane and runs every cell
               # with it on (bring-up drives dual_issue_en_i / row_phase_i)
-              **({"DUAL_ISSUE": "1"} if dual else {}),
-              # The RTL defaults are the FPGA SKU (combiners, snarf, narrow pack,
-              # runtime pick modes off) since 2026-11-08. PUMICE_RESEARCH_CFG=1
-              # runs every cell in the research configuration instead.
-              **({"WR_MERGE_EN": "1", "RD_MERGE_EN": "1", "HAS_SNARF": "1", "NARROW_EN": "1", "RUNTIME_PICK_MODES": "1"}
-                 if os.environ.get("PUMICE_RESEARCH_CFG", "0") == "1" else {})}
+              **({"DUAL_ISSUE": "1"} if dual else {})}
     if params_over:
         params.update(params_over)
     tag = testcase + sfx
@@ -2538,7 +2157,6 @@ def _run(request, testcase, params_over=None, enhanced=False, tag_sfx=""):
         toplevel=dut_name, module=module, testcase=testcase,
         sim_build=sim_build, simulator="verilator", extra_env=extra_env, parameters=params,
         compile_args=(["+define+USE_ASYNC_RESET"]
-                      + (["+define+PUMICE_ENHANCED"] if enhanced else [])
                       + ["--public-flat-rw", "--assert"]),
         waves=(os.environ.get("WAVES", "0") == "1"),
         plus_args=(["--trace"] if os.environ.get("WAVES", "0") == "1" else []),
@@ -2550,21 +2168,9 @@ def test_pumice_core_fixed_open(request):
     _run(request, "cocotb_test_pumice_core_fixed_open")
 
 
-
-
-
-
 def test_pumice_core_refresh_credit(request):
     _run(request, "cocotb_test_pumice_core_refresh_credit")
 
-
-# FRFCFS research-core cells. The order modes, row/col selectors, access
-# preference and QoS were features of mc_cmd_arb_frfcfs. memory-controllers
-# MC-043 package 5 retired the per-entry arbiter for pumice (pumice is on the
-# record store outright); _FRFCFS stays only for the research-configuration
-# cells below, which skip on the default and no longer elaborate (pumice_core
-# refuses SCHED_CORE 0 and the research knobs).
-_FRFCFS = {"SCHED_CORE": "0"}
 
 # MC-043 package 5: the per-entry FR-FCFS cells (test_pumice_core_frfcfs), the
 # plain-BANK_PICK cells without head records (test_pumice_core_bank_mc034,
@@ -2597,27 +2203,6 @@ def test_pumice_core_head_rec(request, testcase, store):
     _run(request, testcase, params_over=_HEAD_REC_CELLS[store], tag_sfx="_" + store)
 
 
-def test_pumice_core_sched_order(request):
-    # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
-    # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are
-    # constants and the inputs are ignored by design, so the sweep only
-    # measures something in the research configuration.
-    if os.environ.get("PUMICE_RESEARCH_CFG", "0") != "1":
-        pytest.skip("needs the research configuration (PUMICE_RESEARCH_CFG=1): pick modes are constants on the FPGA SKU, the default")
-    _run(request, "cocotb_test_pumice_core_sched_order", params_over=_FRFCFS, enhanced=True)
-def test_pumice_core_sched_order_base(request):
-    # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
-    # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are
-    # constants and the inputs are ignored by design, so the sweep only
-    # measures something in the research configuration.
-    if os.environ.get("PUMICE_RESEARCH_CFG", "0") != "1":
-        pytest.skip("needs the research configuration (PUMICE_RESEARCH_CFG=1): pick modes are constants on the FPGA SKU, the default")
-    # BASE build (no PUMICE_ENHANCED): in_order is per-channel FIFO and
-    # age_threshold uses the CAMs' registered flags (2026-09-09). Same
-    # parked-victim sweep, so the base bitstream's order modes are covered.
-    _run(request, "cocotb_test_pumice_core_sched_order", params_over=_FRFCFS, enhanced=False)
-
-
 def test_pumice_core_refresh_collide(request):
     # CMD_HISTORY_EN arms the scheduler's command-history scoreboard -- the
     # sequencing half of the pumice BUG-007 (was PUMICE-004) detector. Without it the docstring's
@@ -2629,13 +2214,6 @@ def test_pumice_core_refresh_collide(request):
 def test_pumice_core_close(request): _run(request, "cocotb_test_pumice_core_close")
 def test_pumice_core_waw(request):   _run(request, "cocotb_test_pumice_core_waw")
 def test_pumice_core_b2b(request):   _run(request, "cocotb_test_pumice_core_b2b")
-def test_pumice_core_merge_ids(request):
-    # The cell asserts that same-id pairs DO merge. The FPGA SKU (the default)
-    # builds WR_MERGE_EN = RD_MERGE_EN = 0, where zero merges is the
-    # specification; the cell runs in the research configuration.
-    if os.environ.get("PUMICE_RESEARCH_CFG", "0") != "1":
-        pytest.skip("needs the research configuration (PUMICE_RESEARCH_CFG=1): combining is off on the FPGA SKU, the default")
-    _run(request, "cocotb_test_pumice_core_merge_ids")
 def test_pumice_core_b_stall(request): _run(request, "cocotb_test_pumice_core_b_stall")
 def test_pumice_core_bank_mix(request): _run(request, "cocotb_test_pumice_core_bank_mix")
 def test_pumice_core_perf_read_ceiling(request):
@@ -2653,14 +2231,6 @@ def test_pumice_core_perf_refresh_bubbles(request):
     _run(request, "cocotb_test_pumice_core_perf_refresh_bubbles")
 def test_pumice_core_perf_paging_sweep(request):
     _run(request, "cocotb_test_pumice_core_perf_paging_sweep")
-def test_pumice_core_perf_paging_sched_cross(request):
-    # Sweeps the SCHED_POLICY pick knobs through the arbiter's CSR inputs.
-    # The FPGA SKU (the default) builds RUNTIME_PICK_MODES=0: the knobs are
-    # constants and the inputs are ignored by design, so the sweep only
-    # measures something in the research configuration.
-    if os.environ.get("PUMICE_RESEARCH_CFG", "0") != "1":
-        pytest.skip("needs the research configuration (PUMICE_RESEARCH_CFG=1): pick modes are constants on the FPGA SKU, the default")
-    _run(request, "cocotb_test_pumice_core_perf_paging_sched_cross", params_over=_FRFCFS, enhanced=True)
 
 # ---------------------------------------------------------------------------
 # adapt_access (paging mode 5) and its test RETIRED 2026-09-27, together with

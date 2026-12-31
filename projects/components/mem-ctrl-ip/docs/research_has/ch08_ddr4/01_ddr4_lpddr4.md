@@ -57,7 +57,7 @@ build, a timing result or a measured throughput.
 | Technology | Status | Evidence |
 |---|---|---|
 | DDR4 controller on the record store | **Simulated, func level, from clean, 2026-12-29.** Core, two tops, register block, DDR4 init, mode registers, refresh, ZQ and write leveling | `AC`, `AT`, `AG`, `regs/andesite_csr.rdl`. andesite macro suite 8 passed, top suite 16 passed (13 before BUG-031 / BUG-032); fub suite 15 failed and 142 passed (memory-controllers ISSUE-037, standing). The shared blocks it uses: common fub suite 350 passed; common macro suite 336 passed, 1 skipped, 6 xfailed. Lint 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top` and `andesite_top_geared`. Not run: FULL level, formal, synthesis, timing |
-| DDR4 bank-group timing | **Open ruling.** Every command pair is spaced at the same-group value | memory-controllers ISSUE-030; "Bank groups" below |
+| DDR4 bank-group timing | **Ruled 2026-12-31: as pumice, no bank-group view.** Every command pair is spaced at the same-group value | memory-controllers ISSUE-030; "Bank groups" below |
 | DDR4 controller top and registers | **Built, simulation only.** `andesite_top`: the core and the generated `andesite_csr` register block (4 KB map, 115 registers and array elements in `regs/generated/docs/andesite_csr.md`); `andesite_top_geared`: host-width AXI converters in front of it. `andesite_top_geared` was linted and has never been simulated | `AT:8-14`, `AT:324` (`u_csr`), `AT:388` (`u_core`); `AG:242`, `:303`, `:359` |
 | DDR4 on a board | **Not started; no FPGA project exists.** | No andesite directory under `projects/fpga-systems/`; `AT:11` "andesite has no board point" |
 | LPDDR4 | **Does not initialise.** Init ends in an error state for any type but DDR4 (reads back as `STATUS.init_error`); no LPDDR4 command reaches the pins | `AT:29-31`; the shared init sequencer and command formatter in `common-ip/rtl/fub/mc_xddr4_init_sequencer.sv`, `mc_xddr4_dfi_cmd_formatter.sv` |
@@ -256,7 +256,7 @@ MC-060).
 
 : Table 10.4: What DDR4 asks and what the andesite RTL has
 
-### Bank groups (memory-controllers ISSUE-030, open)
+### Bank groups (memory-controllers ISSUE-030, closed)
 
 DDR4 has two column-to-column and two activate-to-activate spacings: a
 short one between different bank groups (tCCD_S, tRRD_S) and a long one
@@ -298,7 +298,8 @@ flat banks 0..7 and `OBS_ROW_HIT_HI[0..7]` at 0x100 flat banks 8..15
 The choices recorded in ISSUE-030 are: leave it; give the pick core a
 bank-group view, modelled first; and carry the bank group in the record,
 which is needed whatever is chosen for the spacing. The Micro Architect
-has not ruled.
+ruled on 2026-12-31 to leave it: DDR3 and DDR4 follow the DDR2 usage. The
+flat bank index (BUG-026) already carries the group.
 
 Two further DDR4 facts have not been studied in the tree:
 
@@ -340,8 +341,6 @@ pumice, scoria or diorite. DDR4 has no board in this project.
 
 ## Open items for andesite
 
-- **Bank-group timing and the dropped bank-group address field**
-  (ISSUE-030, above): needs a ruling.
 - **The bank-group pin is checked at macro level only** (the shared
   bench's bank-group checker, since MC-063), and the command-history
   checker is not given the long and short spacings (ISSUE-030).
@@ -381,10 +380,8 @@ pumice, scoria or diorite. DDR4 has no board in this project.
 This is a list of what is absent, read from the tree. It is not a plan:
 no tracker item schedules it.
 
-1. A ruling on bank groups, and the bank group carried through the
-   record (ISSUE-030).
-2. Per-command ODT (the static window of BUG-031 is built) and the LPDDR4 command path.
-3. A board, a PHY, synthesis and timing.
+1. Per-command ODT (the static window of BUG-031 is built) and the LPDDR4 command path.
+2. A board, a PHY, synthesis and timing.
 4. The review of the 2026-12-29 RTL ("once the review is over we will
    work on andesite/diorite", ruling of 2026-12-30), then formal and the
    FULL test level.
