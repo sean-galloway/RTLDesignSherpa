@@ -1,4 +1,4 @@
-// diorite_core.sv:1542-1648 (u_ocelus_plane). Generate-gated by HAS_MON -> Optional; taps -> Interface.
+// diorite_core.sv:1521-1627 (u_ocelus_plane). Generate-gated by HAS_MON -> Optional; taps -> Interface.
 digraph g_72_diorite_ocelus_taps {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];

@@ -642,7 +642,7 @@ STATUS.init_error). refresh_burst: 1..8 REFs drained per
 refresh request. t_phy_wrdata: DFI tphy_wrdata, the DFI cycles
 dfi_wrdata / dfi_wrdata_mask trail dfi_wrdata_en (0 = data with
 its enable). odt_static: drive DFI ODT high on every rank once
-init is done (gabbro's static ODT stage, in diorite_core).</p>
+init is done (the static ODT window in mc_dfi_4p0_plane).</p>
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|

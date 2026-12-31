@@ -36,8 +36,8 @@
 //   TIMINGS_CL_CWL_WR.CL / CWL / bl_dec (the DDR4 mode register exports no
 //   CL / CWL decode), DFI_PHASE.row_phase (mc_dfi_4p0_plane has no row lane,
 //   memory-controllers MC-066), PHY_TIMING.t_phy_wrdata (the DFI 4.0 plane
-//   has no write-data offset; odt_static [28] is diorite's field, the static
-//   ODT stage andesite_core builds beside the plane, BUG-031),
+//   has no write-data offset; odt_static [28] is live: the static ODT window
+//   is in mc_dfi_4p0_plane, BUG-031),
 //   INIT_TIMING1.t_rp_wait (tINIT3 is 2 x
 //   INIT_TIMING0.t_init_wait, BUG-032), INIT_TIMING2.t_xpr_wait (the DDR4
 //   sequencer's CKE wait is INIT_TIMING3.t_cke_wait), WRLVL_STATUS1.mr_wr,
@@ -215,8 +215,8 @@ addrmap andesite_csr {
                 andesite_core suite runs against the DFI slave model.
                 t_phy_wrdata [25:24] is a hole (the DFI 4.0 plane has no
                 write-data offset). odt_static: drive DFI ODT high on every
-                rank once init is done (diorite's static ODT stage, in
-                andesite_core beside the plane; memory-controllers BUG-031).";
+                rank once init is done (the static ODT window in
+                mc_dfi_4p0_plane; memory-controllers BUG-031).";
 
         field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en)"; } t_phy_wrlat[7:0]   = 8'd0;
         field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en)";  } t_rddata_en[15:8]  = 8'd0;

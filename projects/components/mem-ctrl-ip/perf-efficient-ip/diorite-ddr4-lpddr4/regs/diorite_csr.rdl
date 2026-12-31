@@ -33,8 +33,8 @@
 //   INIT_TIMING3, ZQ_LP4_CFG and MR_DECODE are added at andesite's offsets.
 // DIFFERENCES FROM andesite_csr on shared registers: CTRL.init_force_restart
 //   is a single pulse (gabbro's), not swmod; PHY_TIMING keeps gabbro's
-//   t_phy_wrdata [25:24] and odt_static [28] (diorite_core builds both
-//   stages); INIT_TIMING1.t_rp_wait / t_rfc_wait are holes (diorite's tINIT3 is
+//   t_phy_wrdata [25:24] (diorite_core builds that stage) and odt_static
+//   [28] (the static ODT window is in mc_dfi_4p0_plane); INIT_TIMING1.t_rp_wait / t_rfc_wait are holes (diorite's tINIT3 is
 //   2 x INIT_TIMING0.t_init_wait, see INIT_TIMING0); diorite keeps gabbro's
 //   REF_STATS / REF_STATUS / Ocelus / PERF blocks.
 //
@@ -223,7 +223,7 @@ addrmap diorite_csr {
                 refresh request. t_phy_wrdata: DFI tphy_wrdata, the DFI cycles
                 dfi_wrdata / dfi_wrdata_mask trail dfi_wrdata_en (0 = data with
                 its enable). odt_static: drive DFI ODT high on every rank once
-                init is done (gabbro's static ODT stage, in diorite_core).";
+                init is done (the static ODT window in mc_dfi_4p0_plane).";
 
         field { sw = rw; hw = r; desc = "t_phy_wrlat (WR cmd -> wrdata_en), DFI cycles"; } t_phy_wrlat[7:0]   = 8'd0;
         field { sw = rw; hw = r; desc = "t_rddata_en (RD cmd -> rddata_en), DFI cycles";  } t_rddata_en[15:8]  = 8'd0;

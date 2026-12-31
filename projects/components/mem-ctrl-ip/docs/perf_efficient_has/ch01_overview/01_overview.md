@@ -155,8 +155,8 @@ Everything else is one shared copy in `common-ip/rtl/`.
 | Storage-plane | `mc_store_bank_fifo`; the queues are its core `mc_bank_fifo_store` (`u_store`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:243-265`) | GC:618-638 | BC:710-730 | DC:678-698 |
 | Scheduler plane | `mc_scheduler_plane` | GC:844 | BC:1055 | DC:978 |
 | DFI plane | `mc_dfi_2p1_plane` / `mc_dfi_3p1_plane` / `mc_dfi_4p0_plane` | GC:1131 | BC:1334 | DC:1346 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1195, GC:1242 | BC:1467, BC:1514 | DC:1478, DC:1523 |
-| Monitor plane | `mc_ocelus_plane` | GC:1272 | BC:1544 | DC:1542 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | GC:1195, GC:1242 | BC:1467, BC:1514 | DC:1457, DC:1502 |
+| Monitor plane | `mc_ocelus_plane` | GC:1272 | BC:1544 | DC:1521 |
 
 : Table 3.3: The shared blocks and where each member builds them
 

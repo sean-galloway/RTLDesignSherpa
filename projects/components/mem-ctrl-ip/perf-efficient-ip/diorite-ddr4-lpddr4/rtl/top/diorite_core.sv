@@ -1380,6 +1380,7 @@ module diorite_core
         .rd_last_o          (w_ret_last),
         .init_busy_i        (~init_done_o),
         .init_done_i        (init_done_o),
+        .odt_static_i       (odt_static_i),
         // DBI is not supported (wd_dbi_i tied 0, rd_dbi_o open above): the
         // plane's enables are 0 whatever MR5 holds (memory-controllers BUG-028)
         .rd_dbi_en_i        (1'b0),
@@ -1404,6 +1405,7 @@ module diorite_core
         .dfi_cs_o           (dfi_cs_o),
         .dfi_cke_o          (dfi_cke_o),
         .dfi_parity_in_o    (dfi_parity_in_o),
+        .dfi_odt_o          (dfi_odt_o),
         .dfi_wrdata_o       (w_plane_dfi_wrdata),
         .dfi_wrdata_en_o    (dfi_wrdata_en_o),
         .dfi_wrdata_mask_o  (w_plane_dfi_wrdata_mask),
@@ -1420,32 +1422,9 @@ module diorite_core
     );
 
     // ======================================================================
-    // DFI-side stages (dfi_clk): static ODT and the write-data offset, as
-    // gabbro_core (mc_dfi_4p0_plane drives neither)
+    // DFI-side stage (dfi_clk): the write-data offset, as gabbro_core
+    // (mc_dfi_4p0_plane does not drive it). Static ODT is in the plane.
     // ======================================================================
-    // STATIC ODT: odt_static_i gated by init_done -- low through power-up and
-    // the init MRS chain, high from init done, low again the cycle a restart
-    // drops init_done. Synchronized on a crossing build, one register on a
-    // one-clock build.
-    logic w_odt_on_src, w_odt_on;
-    assign w_odt_on_src = odt_static_i & init_done_o;
-    generate if (DFI_CDC_EN) begin : g_odt_sync
-        cdc_synchronizer #(.WIDTH(1), .FLOP_COUNT(3)) u_odt_sync (
-            .clk      (dfi_clk),
-            .rst_n    (dfi_rstn),
-            .async_in (w_odt_on_src),
-            .sync_out (w_odt_on)
-        );
-    end else begin : g_odt_reg
-        logic r_odt_on;
-        `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
-            if (`RST_ASSERTED(dfi_rstn)) r_odt_on <= 1'b0;
-            else                         r_odt_on <= w_odt_on_src;
-        )
-        assign w_odt_on = r_odt_on;
-    end endgenerate
-    assign dfi_odt_o = {NUM_RANKS{w_odt_on}};
-
     // WRITE-DATA OFFSET (DFI tphy_wrdata): dfi_wrdata / dfi_wrdata_mask from a
     // T_PHY_WRDATA_MAX-deep delay line, tap t_phy_wrdata_i (0..3); the enable
     // is not delayed. Data-path flops with no reset (only cycles an enable

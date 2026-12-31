@@ -48,7 +48,7 @@ This chapter keeps only what is andesite's.
 | `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH`; 32 | `:1145` |
 | `RD_FIFO_DEPTH` | `RD_RET_DEPTH * BURST_WORDS`; 128 at the defaults | `:1146` |
 | `WD_FIFO_DEPTH` | 32 | `:1147` |
-| `DFI_CDC_EN` | not passed: the module default, 1 (`mc_dfi_4p0_plane.sv:60`) | |
+| `DFI_CDC_EN` | not passed: the module default, 1 (`mc_dfi_4p0_plane.sv:63`) | |
 
 : Table 11.1: `u_dfi_plane` parameters in andesite_core
 
@@ -104,25 +104,28 @@ Bank index on the pins: the command path puts the 4-bit flat bank index on
 - **One command phase.** The command pins are single-phase although
   `DFI_RATE` is 2: one command per `dfi_clk` cycle, no row lane (MC-066).
   `DFI_PHASE.rd_phase` and `wr_phase` reach the plane and are unused there
-  (`mc_dfi_4p0_plane.sv:383-384`).
+  (`mc_dfi_4p0_plane.sv:417-418`).
 - **`dfi_cke_o`.** `cke_i` is an `aclk` level from the init sequencer; one
   `dfi_clk` flop captures it with no synchronizer
-  (`mc_dfi_4p0_plane.sv:373-379`; ISSUE-035).
+  (`mc_dfi_4p0_plane.sv:379-385`; ISSUE-035).
 - **`dfi_init_complete_i`.** It crosses to `aclk` through `u_cdc` and the
-  result is dropped (`mc_dfi_4p0_plane.sv:173`, `:245`, `:383`); the init
+  result is dropped (`mc_dfi_4p0_plane.sv:179`, `:251`, `:417`); the init
   sequencer does not wait for the PHY (MC-066).
 - **DBI.** The serializer is built with DBI support, its DBI input is tied
   to 0 and the read DBI output is open (`andesite_core.sv:1158`, `:1163`);
   both enable inputs are tied to 0 whatever MR5 holds (`:1170-1171`,
   BUG-028).
-- **ODT is beside the plane, not in it.** `mc_dfi_4p0_plane` has no
-  `dfi_odt` output. `andesite_core` builds the static ODT stage after it, as
-  diorite does: `w_odt_on_src = odt_static_i & init_done_o` (`:1224`), a
-  three-flop `cdc_synchronizer` `u_odt_sync` into `dfi_clk` (`:1225-1230`),
-  and `dfi_odt_o = {NUM_RANKS{w_odt_on}}` (`:1231`; BUG-031, closed). It is a
+- **ODT is in the plane.** `mc_dfi_4p0_plane` drives `dfi_odt_o`
+  (`mc_dfi_4p0_plane.sv:151`): `w_odt_on_src = odt_static_i & init_done_i`
+  (`:399`), a three-flop `cdc_synchronizer` `u_odt_sync` into `dfi_clk`
+  (`:401-406`; the plane is built crossing here, `DFI_CDC_EN` at its default
+  1), and `dfi_odt_o = {NUM_RANKS{w_odt_on}}` (`:415`). `andesite_core` only
+  wires `odt_static_i` and `dfi_odt_o` (`andesite_core.sv:1172`, `:1197`).
+  The window moved from `andesite_core` into the plane on 2026-12-30 by the
+  Micro Architect's ruling (BUG-031); behaviour is unchanged. It is a
   window, high from init done whatever the command, not a per-command policy:
   no RTT_WR or RTT_NOM switching around a write. `dfi_wrdata_cs_o` and
-  `dfi_rddata_cs_o` are tied to 0 (`mc_dfi_4p0_plane.sv:366-367`).
+  `dfi_rddata_cs_o` are tied to 0 (`mc_dfi_4p0_plane.sv:372-373`).
 - **Testbench.** The top testbench widens the single-phase pins to the
   multi-phase bus of its PHY model
   (`research-ip/andesite-ddr4-lpddr4/dv/tb/andesite_core_tb.sv`).
@@ -139,7 +142,7 @@ does not look for them in the design.
 | `andesite_cmd_arbiter.sv` | The common scheduler core does the pick |
 | `andesite_dfi_signal_pack.sv` | |
 | `andesite_powerdown_ctrl.sv` | andesite has no power-down control in the built design |
-| `andesite_odt_ctrl.sv` | The per-rank ODT policy form; the pin is driven by the static stage in `andesite_core.sv:1224-1231` instead (BUG-031) |
+| `andesite_odt_ctrl.sv` | The per-rank ODT policy form; the pin is driven by the static ODT window in `mc_dfi_4p0_plane.sv:389-415` instead (BUG-031) |
 | `andesite_addr_mapper.sv` | Compiled by `andesite_core.f`; the address map in use is the common `mc_addr_mapper` inside the axi4-plane |
 | `andesite_smoke.sv` | |
 

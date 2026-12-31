@@ -28,6 +28,9 @@
 // registered onto dfi_cke_o. dfi_init_start_o is the CDC's registered
 // init_busy_i.
 //
+// Static ODT window (dfi_odt_o): odt_static_i & init_done_i, synchronized into
+// dfi_clk; see the STATIC ODT block below.
+//
 // Single-rank design point: dfi_wrdata_cs_o and dfi_rddata_cs_o are driven
 // constant zero, matching the scoria v3.1 precedent.
 //
@@ -109,6 +112,8 @@ module mc_dfi_4p0_plane
     // init status from the macro
     input  logic                       init_busy_i,
     input  logic                       init_done_i,
+    // 1 = static ODT window: dfi_odt_o high on every rank once init is done
+    input  logic                       odt_static_i,
 
     // policy from the macro mode-register outputs
     input  logic                       rd_dbi_en_i,
@@ -143,6 +148,7 @@ module mc_dfi_4p0_plane
     output logic [NUM_RANKS-1:0]       dfi_cs_o,
     output logic                       dfi_cke_o,
     output logic                       dfi_parity_in_o,
+    output logic [NUM_RANKS-1:0]       dfi_odt_o,
 
     // DFI write data
     output logic [DFI_DATA_WIDTH-1:0]  dfi_wrdata_o,
@@ -380,8 +386,36 @@ module mc_dfi_4p0_plane
         end
     )
 
+    // ======================================================================
+    // STATIC ODT window (dfi_clk): odt_static_i gated by init_done_i -- low
+    // through power-up and the init MRS chain, high from init done, low again
+    // the cycle a restart drops init_done_i -- on every rank. Not a per-command
+    // window: no RTT_WR / RTT_NOM switching around a write. Taken into dfi_clk
+    // by a 3-flop synchronizer on a crossing build (DFI_CDC_EN = 1), one
+    // register on a one-clock build. Moved here from diorite_core and
+    // andesite_core (memory-controllers BUG-031 ruling, 2026-12-30).
+    // ======================================================================
+    logic w_odt_on_src, w_odt_on;
+    assign w_odt_on_src = odt_static_i & init_done_i;
+    generate if (DFI_CDC_EN) begin : g_odt_sync
+        cdc_synchronizer #(.WIDTH(1), .FLOP_COUNT(3)) u_odt_sync (
+            .clk      (dfi_clk),
+            .rst_n    (dfi_rstn),
+            .async_in (w_odt_on_src),
+            .sync_out (w_odt_on)
+        );
+    end else begin : g_odt_reg
+        logic r_odt_on;
+        `ALWAYS_FF_RST(dfi_clk, dfi_rstn,
+            if (`RST_ASSERTED(dfi_rstn)) r_odt_on <= 1'b0;
+            else                         r_odt_on <= w_odt_on_src;
+        )
+        assign w_odt_on = r_odt_on;
+    end endgenerate
+    assign dfi_odt_o = {NUM_RANKS{w_odt_on}};
+
     // ---- silence unused/placeholder warnings ----
-    wire unused = &{1'b0, w_fire_rank, init_done_i, rd_phase_i, wr_phase_i,
+    wire unused = &{1'b0, w_fire_rank, rd_phase_i, wr_phase_i,
                     w_cmd_cke, w_init_complete_unused, 1'b0};
 
 endmodule : mc_dfi_4p0_plane

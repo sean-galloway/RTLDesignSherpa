@@ -1,15 +1,15 @@
-// diorite_core.sv:1425-1447. cdc_synchronizer (3 flops) / one flop -> Registered; the AND is Logic.
+// common-ip/rtl/macro/mc_dfi_4p0_plane.sv:389-415 (moved there from diorite_core 2026-12-30). cdc_synchronizer (3 flops) / one flop -> Registered; the AND is Logic.
 digraph g_68_diorite_dfi_static_odt {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
     edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
     graph [splines=ortho, nodesep=1.0, ranksep=0.95, newrank=true, fontname="Helvetica",
-           label=<<B>diorite_core static ODT stage: one level, gated by init done, onto every rank, synchronized to dfi_clk</B>>, labelloc=t, labeljust=c, fontsize=12];
-    a [label="PHY_TIMING.odt_static\n(CSR, reset 1)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
-    b [label="init_done_o\n(u_init, aclk)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
+           label=<<B>static ODT window in mc_dfi_4p0_plane: one level, gated by init done, onto every rank, synchronized to dfi_clk</B>>, labelloc=t, labeljust=c, fontsize=12];
+    a [label="PHY_TIMING.odt_static -> odt_static_i\n(CSR, reset 1)", style="rounded,filled", fillcolor="#E2EFDA", group=A];
+    b [label="init_done_i\n(the core's init_done_o, aclk)", style="rounded,filled", fillcolor="#E2EFDA", group=B];
     { rank=same; a; b; }
     a -> b [style=invis];
-    g [label="Gate\nw_odt_on_src = odt_static & init_done", group=A];
+    g [label="Gate\nw_odt_on_src = odt_static_i & init_done_i", group=A];
     s [label="Synchronizer, u_odt_sync (g_odt_sync, DFI_CDC_EN 1)\ncdc_synchronizer, 3 flops, dfi_clk", peripheries=2, fillcolor="#D6E4F0", group=A];
     r [label="One flop (g_odt_reg, DFI_CDC_EN 0)\ndfi_clk", style="filled,dashed", peripheries=2, fillcolor="#D6E4F0", group=R];
     { rank=same; s; r; }

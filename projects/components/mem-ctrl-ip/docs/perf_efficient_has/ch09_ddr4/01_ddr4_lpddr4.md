@@ -79,10 +79,11 @@ member's own RTL is the core, the top, the package and the register block.
 | Periodic ZQCS | `mc_xddr4_zq_ctrl`, `u_zq` | runs once init is done | DC:949-952 |
 | Scheduler | `mc_scheduler_plane`, `u_sched_plane` | BANK_PICK, `NUM_BG` 4, `HAS_ZQ` 1, init and refresh external, no row lane (`CFG_DUAL_ISSUE` 0) | DC:978-1056, `diorite_sched_cfg.svh:19`, `:25` |
 | Training plane | `mc_xddr4_training_plane`, `u_train_plane` | write leveling connected; read leveling and command / write-data training built and tied off | DC:1255-1257, DC:1268, DC:1277-1278 |
-| DFI plane | `mc_dfi_4p0_plane`, `u_dfi_plane` | gear 1:4, data-bus inversion enables tied 0 | DC:1346-1363, DC:1385-1386 |
-| Static ODT, write-data offset | logic in the core, on `dfi_clk` | ODT from a register field once init is done; the write data delayed 0 to 3 DFI cycles | DC:1426-1447, DC:1450-1470 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters`, in `g_perf` | built or not (`DIORITE_PERF_CNT`, default 0) | DC:129, DC:1477-1523 |
-| Monitor plane | `mc_ocelus_plane`, `u_ocelus_plane` | built or not (`HAS_MON`, default 0) | DC:131, DC:1542-1552 |
+| DFI plane | `mc_dfi_4p0_plane`, `u_dfi_plane` | gear 1:4, data-bus inversion enables tied 0 | DC:1346-1363, DC:1386-1387 |
+| Static ODT window | inside `mc_dfi_4p0_plane` (moved from the core, 2026-12-30), on `dfi_clk` | ODT from a register field once init is done; the core wires `odt_static_i` and `dfi_odt_o` | DC:1383, DC:1408, `mc_dfi_4p0_plane.sv:389-415` |
+| Write-data offset | logic in the core, on `dfi_clk` | the write data delayed 0 to 3 DFI cycles | DC:1429-1449 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters`, in `g_perf` | built or not (`DIORITE_PERF_CNT`, default 0) | DC:129, DC:1456-1502 |
+| Monitor plane | `mc_ocelus_plane`, `u_ocelus_plane` | built or not (`HAS_MON`, default 0) | DC:131, DC:1521-1531 |
 | Register block and host width | `diorite_csr`, the AXI width converters, one reset synchronizer per clock | in `diorite_top_geared` | `diorite_top_geared.sv:325`, `:338`, `:594`, `:668` |
 
 : Table 11.1: What diorite builds, working tree of 2026-12-29

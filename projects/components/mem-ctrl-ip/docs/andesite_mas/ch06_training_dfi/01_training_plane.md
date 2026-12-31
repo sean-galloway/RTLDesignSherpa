@@ -65,7 +65,9 @@ the common-ip suite (configuration chapter).
 - The plane's pin synchronizers take a combinational case-mux
   (ISSUE-036, open).
 - `mc_xddr4_ca_train_ifc` drops `cmd_req_o` on a timeout (BUG-033, closed);
-  its timed-out status stays sticky, which BUG-033 records as a question.
+  its status is the last result, cleared when a new sweep starts (ruled
+  2026-12-30, BUG-033 "Left"); `mc_xddr4_rdlvl_ifc` keeps a sticky timed-out
+  status.
 - Write leveling is entered by MR1 bit 7 of the image the init sequencer
   writes, and by nothing else, so the plane cannot leave it without a
   re-run of init with the bit clear.

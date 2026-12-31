@@ -1,4 +1,4 @@
-// diorite_core.sv:1449-1472. Data-path flops with no reset (:1457-1466) -> Registered; the tap mux is Logic.
+// diorite_core.sv:1428-1451. Data-path flops with no reset (:1436-1445) -> Registered; the tap mux is Logic.
 digraph g_69_diorite_dfi_wrdata_offset {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];

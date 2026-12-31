@@ -37,7 +37,7 @@ this list is as of 2026-12-30 and each item names its tracker entry.
 | ISSUE-036 | training plane combinational mux into `cdc_synchronizer` | not simulated; a registered mux output is the safe form | 12 |
 | ISSUE-038 | ZQCS starved under open-page or hybrid paging | 2 ZQCS in 2,553 cycles at interval 150 where about 17 are expected; mechanism not diagnosed | 11 |
 | ISSUE-037 | andesite's fub suite has 15 standing failures (bank_timer 9, burst_chopper 2, wr_splitter 1, cmd_arbiter 3) | diorite shares the DDR4 technology blocks through common-ip; its own suites do not run those fub tests | 22 |
-| BUG-031 | andesite had no ODT output (closed 2026-12-30: andesite builds diorite's stage; shared-plane placement open) | diorite builds its own static ODT stage (Chapter 13) | 13 |
+| BUG-031 | andesite had no ODT output (closed 2026-12-30: the static ODT window moved into the shared `mc_dfi_4p0_plane`, ruled 2026-12-30 by the Micro Architect; its CDC form is still open) | the window is the plane's, wired from `PHY_TIMING.odt_static` (Chapter 13) | 13 |
 | BUG-032 | andesite fed tINIT3 from an 8-bit field (closed 2026-12-30: andesite takes diorite's 2 x `t_init_wait`) | diorite derives tINIT3 as 2 x `INIT_TIMING0.t_init_wait` (17-bit, `TINIT_W`) | 10 |
 
 : Table 24.1: Open tracker items
@@ -46,7 +46,7 @@ this list is as of 2026-12-30 and each item names its tracker entry.
 
 - **Row lane and dual issue.** The DFI 4.0 plane takes one command per DFI cycle
   (MC-066). `CFG_DUAL_ISSUE` is 0 and the counters' second-command taps are
-  tied off (`diorite_core.sv:1492-1493`).
+  tied off (`diorite_core.sv:1471-1472`).
 - **Bank-group addressing.** The axi4-plane maps the 16 banks as one flat
   index with `HAS_BG` 0 (Chapter 5). The same-group and different-group
   spacings (tCCD_L/S, tRRD_L/S) are registers wired to the scheduler plane

@@ -143,7 +143,7 @@ more (diorite instantiates the same blocks). What stays in
 policy (built by the core), and the ODT controller, the power-down
 controller, the DFI signal pack, the address mapper, the arbiter wrapper,
 the command-history checker and a smoke module, which the core does not
-build (ODT is a static stage in the core instead, memory-controllers BUG-031, closed).
+build (ODT is a static window inside `mc_dfi_4p0_plane` instead, memory-controllers BUG-031, closed).
 
 ## The scheduler settings file
 
@@ -246,9 +246,9 @@ MC-060).
 | ZQ calibration | Long at init, short periodically | `mc_xddr4_zq_ctrl` (`AS:519`) |
 | Write leveling | Required | `mc_xddr4_wrlvl_ifc`, inside `mc_xddr4_training_plane` (`AC:1047`); its status goes to the core's outputs (`AC:280-289`) |
 | Read leveling | Through the multi-purpose register | `mc_xddr4_rdlvl_ifc`, inside the training plane |
-| CA and write-DQ training | LPDDR4 only | `mc_xddr4_ca_train_ifc`; since BUG-033 it drops `cmd_req_o` on a timeout, and its timed-out status is still sticky (an open question in that item); the core has 22 training-status outputs (`AC:280-332`) |
+| CA and write-DQ training | LPDDR4 only | `mc_xddr4_ca_train_ifc`; since BUG-033 it drops `cmd_req_o` on a timeout, and its status is the last result, cleared when a sweep starts (ruled 2026-12-30); the core has 22 training-status outputs (`AC:280-332`) |
 | Command encoding | JESD79-4 truth table | `mc_xddr4_dfi_cmd_formatter`, in `mc_dfi_4p0_cmd_path`. Corrected on 2026-12-29: MRS is ACT_n 1, RAS_n 0, CAS_n 0, WE_n 0 and REF is 1, 0, 0, 1 (they had ACT_n low, BUG-024); an ACT carries row bits A16, A15, A14 on RAS_n, CAS_n, WE_n and parity counts each once (BUG-025); idle is DESELECT (CS_n high), not NOP |
-| ODT | Needed | **A static window only** (memory-controllers BUG-031, closed 2026-12-30): `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, through a three-flop synchronizer into `dfi_clk` (`AC:1224-1231`), high from init done whatever the command; no per-command RTT_WR / RTT_NOM switching. `lpddr4_odt_o` is left open (`AC:971`) and the ODT controller in `rtl/fub/` is not built by the core. Moving the stage into the shared plane awaits a ruling |
+| ODT | Needed | **A static window only** (memory-controllers BUG-031, closed 2026-12-30): `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, through a three-flop synchronizer into `dfi_clk` (`mc_dfi_4p0_plane.sv:389-415`; the core wires it at `AC:1172`, `:1197`), high from init done whatever the command; no per-command RTT_WR / RTT_NOM switching. `lpddr4_odt_o` is left open (`AC:971`) and the ODT controller in `rtl/fub/` is not built by the core. The window moved into the shared plane on 2026-12-30 (ruling by the Micro Architect); its CDC form is still open |
 | CA parity, data bus inversion | Options of the standard | The DFI 4.0 plane has parity and DBI signals; the CA parity latency output is left open (`AC:966`). **DBI is not supported**: init masks MR5 bits 12:11 and the plane's DBI enables are tied 0 (BUG-028) |
 | Refresh | Fine-granularity refresh | `mc_xddr4_refresh_ctrl` (`AS:479`) |
 | Burst length | 8 | `DRAM_BL` 8 (`AC:83`) |
@@ -356,8 +356,8 @@ pumice, scoria or diorite. DDR4 has no board in this project.
 - **`andesite_top_geared` was linted and never simulated** (the top
   suite covers `andesite_top`, the CSR map and the DFI gear only).
 - **ODT is a static window, not a per-command policy** (memory-controllers
-  BUG-031, closed 2026-12-30; the shared-plane placement and the CDC form
-  of the stage are open). BUG-032 (tINIT3 from an 8-bit field) is closed:
+  BUG-031, closed 2026-12-30; the window is in the shared plane by the
+  ruling of 2026-12-30, and its CDC form is open). BUG-032 (tINIT3 from an 8-bit field) is closed:
   andesite now forms tINIT3 as 2 x `t_init_wait` in 17 bits, as diorite.
   `INIT_TIMING1.t_rfc_wait` has no effect on andesite (open).
 - **The DDR4 DFI plane (MC-066):** no row lane, one command per DFI cycle,

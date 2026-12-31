@@ -246,9 +246,9 @@ shared chapter. The fields below are specific to this map.
 | Field | State |
 |---|---|
 | `SCHED_POLICY.dual_issue` | stored and read back, **no effect**: `mc_dfi_4p0_plane` has no row lane (MC-066) |
-| `DFI_PHASE.rd_phase`, `wr_phase`, `bl` | stored, passed to the core (the top clamps the phases to `DFI_RATE` - 1); **no effect** on DDR4: the plane takes the values and does not use them (`mc_dfi_4p0_plane.sv:383-384`; MC-066) |
+| `DFI_PHASE.rd_phase`, `wr_phase`, `bl` | stored, passed to the core (the top clamps the phases to `DFI_RATE` - 1); **no effect** on DDR4: the plane takes the values and does not use them (`mc_dfi_4p0_plane.sv:417-418`; MC-066) |
 | `DFI_PHASE.gear_ratio` | read-only, the build's `log2(DFI_RATE)` |
-| `PHY_TIMING.odt_static` | live: 1 (reset) drives DFI ODT high on every rank from init done, through `andesite_core.sv:1224-1231`; 0 holds it low. A static window, not a per-command policy (BUG-031, closed) |
+| `PHY_TIMING.odt_static` | live: 1 (reset) drives DFI ODT high on every rank from init done, through the static ODT window in `mc_dfi_4p0_plane.sv:389-415`; 0 holds it low. A static window, not a per-command policy (BUG-031, closed) |
 | `INIT_TIMING1.t_rfc_wait` | stored, **no effect**: it reaches only the DDR2 init that `andesite_scheduler_plane` does not build (diorite makes it a hole; open item) |
 | `PHY_TIMING.memtype` | 0 is DDR4, 1 is LPDDR4; LPDDR4 raises `STATUS.init_error` and init does not complete |
 | `PHY_TIMING.refresh_burst` | live |

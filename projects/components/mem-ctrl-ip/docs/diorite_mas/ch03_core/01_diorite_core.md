@@ -61,11 +61,10 @@ The instances, in the order of the file:
 | 6 | `u_zq` | `mc_xddr4_zq_ctrl` | `:952-974` |
 | 7 | `u_sched_plane` | `mc_scheduler_plane` | `:978-1246` |
 | 8 | `u_train_plane` | `mc_xddr4_training_plane` | `:1255-1330` |
-| 9 | `u_dfi_plane` | `mc_dfi_4p0_plane` | `:1346-1420` |
-| 10 | `g_odt_sync.u_odt_sync` or `g_odt_reg` | `cdc_synchronizer` or a flop | `:1432-1447` |
-| 11 | write-data offset | delay line (`r_wrdata_dly`) | `:1449-1472` |
-| 12 | `g_perf.u_perf`, `u_age_perf` or `g_no_perf` | `mc_perf_counters`, `mc_age_perf_counters` | `:1477-1540` |
-| 13 | `u_ocelus_plane` | `mc_ocelus_plane` | `:1542-1635` |
+| 9 | `u_dfi_plane` | `mc_dfi_4p0_plane` | `:1346-1422` |
+| 10 | write-data offset | delay line (`r_wrdata_dly`) | `:1428-1451` |
+| 11 | `g_perf.u_perf`, `u_age_perf` or `g_no_perf` | `mc_perf_counters`, `mc_age_perf_counters` | `:1456-1519` |
+| 12 | `u_ocelus_plane` | `mc_ocelus_plane` | `:1521-1614` |
 
 : Table 5.1: Instances in `diorite_core`
 
@@ -227,7 +226,7 @@ The core has two clocks, `aclk` and `dfi_clk`, and two resets, `aresetn` and
 `dfi_rstn`, used as given: the top synchronizes them (Chapter 4). At the
 design point the two clocks are one clock. The core still builds the crossing
 FIFOs of `mc_dfi_4p0_plane`, the aclk-to-dfi_clk synchronizers inside the
-training plane and the ODT synchronizer. `dfi_cke_o` is registered onto
+training plane and, inside `mc_dfi_4p0_plane`, the ODT synchronizer. `dfi_cke_o` is registered onto
 `dfi_clk` inside the DFI plane; `dfi_reset_n_o` is not, it is an `aclk`-domain
 level, and a split-clock integration must treat RESET_n as a quasi-static
 level (`diorite_core.sv:59-64`).
@@ -242,13 +241,13 @@ these is wired as the block allows and named MC-066 where it sits below
 |---|---|---|
 | `csr_geardown_en`, `csr_parity_en` | `u_init` | 0 (no geardown, no CA parity on this SKU, `:814`) |
 | `parity_alert_i` | `u_init` | 0: the init sequencer's recovery sub-FSM is never entered (`:830`) |
-| `ev_init_state_i` | `u_ocelus_plane` | 5'd0: the sequencer exports no state (`:1585`) |
-| `ev_rd_beat_lost_i` | `u_ocelus_plane` | 1'b0: the DFI 4.0 plane has no lost-beat event (`:1582`) |
+| `ev_init_state_i` | `u_ocelus_plane` | 5'd0: the sequencer exports no state (`:1564`) |
+| `ev_rd_beat_lost_i` | `u_ocelus_plane` | 1'b0: the DFI 4.0 plane has no lost-beat event (`:1561`) |
 | `rd_ret_busy_i` | `u_sched_plane` | 1'b0: no read-return busy (`:1190`) |
 | rdlvl, CA-training inputs | `u_train_plane` | 0 |
 | `stat_wr_merge_o`, `stat_rd_merge_o` | core outputs | 0: diorite does not combine |
 | `ref_postpone_i`, `ref_pullin_i` | `u_sched_plane` | 4'd0 (the refresh controller is external, `:1113-1114`) |
-| `wd_dbi_i`, `rd_dbi_en_i`, `wr_dbi_en_i` | `u_dfi_plane` | 0; `rd_dbi_o` open (BUG-028, `:1373-1386`) |
+| `wd_dbi_i`, `rd_dbi_en_i`, `wr_dbi_en_i` | `u_dfi_plane` | 0; `rd_dbi_o` open (BUG-028, `:1373-1387`) |
 
 : Table 5.8: Tie-offs in `diorite_core`
 

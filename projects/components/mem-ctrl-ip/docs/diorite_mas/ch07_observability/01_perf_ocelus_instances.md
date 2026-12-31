@@ -51,7 +51,7 @@ command stream, the pick event, the read heads and the AXI read handshakes;
 end in `perf_stat_o` and `perf_age_stat_o`, which the top maps to the `PERF_*`
 registers.
 
-`g_perf` is at `diorite_core.sv:1477-1540`:
+`g_perf` is at `diorite_core.sv:1456-1519`:
 
 | Instance | Parameters | Taps |
 |---|---|---|
@@ -61,7 +61,7 @@ registers.
 : Table 18.1: Performance-counter instances
 
 When not built, `perf_stat_o` and `perf_age_stat_o` are 0 (`g_no_perf`,
-`:1532`) and `PERF_INFO.built` reads 0. The registers are `PERF_CTRL` (0x300,
+`:1511`) and `PERF_INFO.built` reads 0. The registers are `PERF_CTRL` (0x300,
 the snapshot control), `PERF_INFO` (0x304), `PERF_CYCLES_LO/HI` to
 `PERF_RD_LAT_CNT` (0x308 to 0x34C), the pool-age counters `PERF_AGE_*`
 (0x350 to 0x370) and the queue-depth counters `PERF_QDEPTH_*` (0x374 to 0x384);
@@ -82,7 +82,7 @@ configuration. They all end in `u_ocelus_plane`, which packs events into
 packets and writes them out through an AXI4-Lite master, with an interrupt and
 statistics back to the `MON_*` registers.
 
-`u_ocelus_plane` is at `diorite_core.sv:1542-1635` and is instantiated whether
+`u_ocelus_plane` is at `diorite_core.sv:1521-1614` and is instantiated whether
 or not it is built (`HAS_MON` selects inside the plane):
 
 | Group | Connection |

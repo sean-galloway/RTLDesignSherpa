@@ -858,7 +858,7 @@ diorite's instance, added on 2026-12-29 (memory-controllers MC-066), follows gab
 | Pass-through at the top | `diorite_top_geared` carries `STORE_BACKEND`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `BANK_CAP_MIXED`, `HAS_AGE` with the same defaults (`diorite_top_geared.sv:74-76`, `:81`, `:84`, `:687-689`, `:693-694`) |
 | Age threshold input | `diorite_core.sv:727`; `diorite_top_geared.sv:737` (`SCHED_POLICY.age_thresh`, reset 4) |
 | Write-data stream to the DFI 4.0 plane; `busy_o` open; `age_evt_o` | `diorite_core.sv:749-755` |
-| Event registers kept when | `DIORITE_PERF_CNT` = 1 (default 0, `diorite_core.sv:129`, `:1477`) |
+| Event registers kept when | `DIORITE_PERF_CNT` = 1 (default 0, `diorite_core.sv:129`, `:1456`) |
 | Other readers of the head records | The DDR4 refresh controller's and the ZQ controller's demand term, which ORs every bank's `wr_head.vld` and `rd_head.vld` (`diorite_core.sv:900-902`, `:919`, `:958`). **Differs from gabbro:** no restart quiesce counters (`CFG_RESTART_QUIESCE` 0; the DDR4 init sequencer has no restart quiesce, MC-066) |
 | Where the settings come from | Carried from gabbro and not measured: diorite has no model run, no synthesis, no timing and no board (`diorite_pkg.sv:63-67`). A 16-bank device may need a pool of 32 (the `DRIFT` comment, `diorite_sched_cfg.svh:18`) |
 

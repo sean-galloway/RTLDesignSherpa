@@ -961,39 +961,39 @@ bit 7 and bits 15:12 of `MON_CTRL` undeclared (PMR:1006-1014).
 
 ### diorite
 
-diorite builds the plane the way gabbro does (the instance comment says "gabbro's wiring", `diorite_core.sv:1540`): `u_ocelus_plane` at `diorite_core.sv:1542-1635`, `HAS_MON` 0 by default in the core and in `diorite_top_geared` (`diorite_core.sv:131`; `diorite_top_geared.sv:92`, passed at `:700`). No diorite test sets `HAS_MON` 1 and no diorite board exists, so nothing here has been observed; the taps below are read from the RTL only.
+diorite builds the plane the way gabbro does (the instance comment says "gabbro's wiring", `diorite_core.sv:1519`): `u_ocelus_plane` at `diorite_core.sv:1521-1614`, `HAS_MON` 0 by default in the core and in `diorite_top_geared` (`diorite_core.sv:131`; `diorite_top_geared.sv:92`, passed at `:700`). No diorite test sets `HAS_MON` 1 and no diorite board exists, so nothing here has been observed; the taps below are read from the RTL only.
 
 | Parameter | Resolved value | diorite: passed as, default | diorite source |
 |---|---|---|---|
-| `HAS_MON` | 0 | `HAS_MON`, `1'b0` | `diorite_core.sv:1543`, `:131`; `diorite_top_geared.sv:92`, `:700` |
-| `AXI_ID_WIDTH` | 8 | `IW` = `AXI_ID_WIDTH`, 8 | `diorite_core.sv:1544`, `:174`, `:83` |
-| `AXI_ADDR_WIDTH` | 32 | `AW` = `AXI_ADDR_WIDTH`, 32 | `diorite_core.sv:1545` |
-| `MON_ADDR_WIDTH` | 32 | literal 32 | `diorite_core.sv:1546` |
-| `ACLK_MHZ` | 200 | `MON_ACLK_MHZ`, `DIORITE_ACLK_MHZ` = 200 | `diorite_core.sv:1547`, `:132`; `diorite_pkg.sv:57`; `diorite_top_geared.sv:93`, `:701` |
-| `UNIT_ID`, `AGENT_RD`, `AGENT_WR`, `AGENT_CORE` | `8'h20`, `16'h0010`, `16'h0011`, `16'h0012` | `MON_UNIT_ID`, `MON_AGENT_RD`, `MON_AGENT_WR`, `MON_AGENT_CORE` | `diorite_core.sv:1548-1551`, `:133-136`; `diorite_top_geared.sv:94-97`, `:702-705` |
+| `HAS_MON` | 0 | `HAS_MON`, `1'b0` | `diorite_core.sv:1522`, `:131`; `diorite_top_geared.sv:92`, `:700` |
+| `AXI_ID_WIDTH` | 8 | `IW` = `AXI_ID_WIDTH`, 8 | `diorite_core.sv:1523`, `:174`, `:83` |
+| `AXI_ADDR_WIDTH` | 32 | `AW` = `AXI_ADDR_WIDTH`, 32 | `diorite_core.sv:1524` |
+| `MON_ADDR_WIDTH` | 32 | literal 32 | `diorite_core.sv:1525` |
+| `ACLK_MHZ` | 200 | `MON_ACLK_MHZ`, `DIORITE_ACLK_MHZ` = 200 | `diorite_core.sv:1526`, `:132`; `diorite_pkg.sv:57`; `diorite_top_geared.sv:93`, `:701` |
+| `UNIT_ID`, `AGENT_RD`, `AGENT_WR`, `AGENT_CORE` | `8'h20`, `16'h0010`, `16'h0011`, `16'h0012` | `MON_UNIT_ID`, `MON_AGENT_RD`, `MON_AGENT_WR`, `MON_AGENT_CORE` | `diorite_core.sv:1527-1530`, `:133-136`; `diorite_top_geared.sv:94-97`, `:702-705` |
 | `MAX_TRANSACTIONS`, `REF_BACKLOG_MAX` | 8, `4'd8` | not passed, plane default | OP:65-66 |
 
 : Table OC.19: Parameters of `u_ocelus_plane` in diorite. `ACLK_MHZ` is 200 where granite and gabbro resolve 100: diorite's sim point is a 200 MHz controller clock (`diorite_pkg.sv`)
 
 | Code | Event | diorite tap | Can fire in diorite |
 |---|---|---|---|
-| 0x00 | `CAL_ERR` | tied `1'b0` (`diorite_core.sv:1577`) | Never: no LPDDR2 DQ calibration |
-| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o`, the `obs_overdue_o` of `mc_xddr4_zq_ctrl` (`diorite_core.sv:1578`, `:971`) | Wired and live; whether it fires at DDR4 intervals has not been observed (ISSUE-038: ZQCS starved under open-page paging on diorite) |
-| 0x02 | `REF_BACKLOG` | `w_ref_pending`, `pending_refreshes_o` of `mc_xddr4_refresh_ctrl` (`diorite_core.sv:1579`, `:933`) | Yes; the backlog stops at `MAX_PENDING` 8 (`mc_xddr4_refresh_ctrl.sv:119`), the monitor's trip level |
-| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (`diorite_core.sv:1580`, `:658`) | Yes |
-| 0x04 | `RD_BEAT_LOST` | tied `1'b0` (`diorite_core.sv:1581-1582`): `mc_dfi_4p0_plane` exports no lost-beat event (MC-066) | Never, until MC-066 adds the event |
-| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o` (`diorite_core.sv:1583`, `:660`) | Yes |
-| 0x08 | `INIT_DONE` | `init_done_o` (`diorite_core.sv:1584`) | Yes |
-| 0x09 | `INIT_STATE` | tied `5'd0`: the DDR4 init sequencer exports no state (`diorite_core.sv:1585`) | Never |
-| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (`diorite_core.sv:1586-1589`, `:1235`) | Yes |
-| 0x0B, 0x0C | `REFRESH`, `ZQ` | `w_ev_accept` with a REF, ZQCS or ZQCL op (`diorite_core.sv:1590-1591`, `:1232-1234`) | Yes |
-| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre` (`diorite_core.sv:1592`, `:1240`) | Yes |
-| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`, the storage-plane's expander stalls (`diorite_core.sv:1593-1594`, `:723-724`) | Yes |
-| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (`diorite_core.sv:1595`, `:657`) | Yes |
+| 0x00 | `CAL_ERR` | tied `1'b0` (`diorite_core.sv:1556`) | Never: no LPDDR2 DQ calibration |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o`, the `obs_overdue_o` of `mc_xddr4_zq_ctrl` (`diorite_core.sv:1557`, `:971`) | Wired and live; whether it fires at DDR4 intervals has not been observed (ISSUE-038: ZQCS starved under open-page paging on diorite) |
+| 0x02 | `REF_BACKLOG` | `w_ref_pending`, `pending_refreshes_o` of `mc_xddr4_refresh_ctrl` (`diorite_core.sv:1558`, `:933`) | Yes; the backlog stops at `MAX_PENDING` 8 (`mc_xddr4_refresh_ctrl.sv:119`), the monitor's trip level |
+| 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (`diorite_core.sv:1559`, `:658`) | Yes |
+| 0x04 | `RD_BEAT_LOST` | tied `1'b0` (`diorite_core.sv:1560-1561`): `mc_dfi_4p0_plane` exports no lost-beat event (MC-066) | Never, until MC-066 adds the event |
+| 0x05 | `RET_ORPHAN` | `w_ev_ret_orphan`, the axi4-plane's `dbg_ret_orphan_o` (`diorite_core.sv:1562`, `:660`) | Yes |
+| 0x08 | `INIT_DONE` | `init_done_o` (`diorite_core.sv:1563`) | Yes |
+| 0x09 | `INIT_STATE` | tied `5'd0`: the DDR4 init sequencer exports no state (`diorite_core.sv:1564`) | Never |
+| 0x0A | `DIR_FLIP` | `w_ev_dir_flip`, `_dir`, `_dir_cause`, `_dir_batch` from the scheduler plane (`diorite_core.sv:1565-1568`, `:1235`) | Yes |
+| 0x0B, 0x0C | `REFRESH`, `ZQ` | `w_ev_accept` with a REF, ZQCS or ZQCL op (`diorite_core.sv:1569-1570`, `:1232-1234`) | Yes |
+| 0x0D | `PAGE_TO_PRE` | `w_ev_to_pre` (`diorite_core.sv:1571`, `:1240`) | Yes |
+| 0x0E | `STORE_FULL` | `w_ev_aw_stall`, `w_ev_ar_stall`, the storage-plane's expander stalls (`diorite_core.sv:1572-1573`, `:723-724`) | Yes |
+| 0x0F | `RING_FULL` | `w_ev_ring_full`, the axi4-plane's `ev_ring_full_o` (`diorite_core.sv:1574`, `:657`) | Yes |
 
 : Table OC.20: Internal-event taps in diorite
 
-The `MON_*` registers are at 0x200 to 0x230 in `diorite_csr.rdl` (`:609-687`), the same names, offsets and fields as granite's block; `diorite_top_geared` builds `mc_mon_cfg_t` from them (`diorite_top_geared.sv:492-511`) and returns the status counts (`:585-591`). The core's `_unused_core` sink (`diorite_core.sv:1639-1640`) names the signals the plane does not use.
+The `MON_*` registers are at 0x200 to 0x230 in `diorite_csr.rdl` (`:609-687`), the same names, offsets and fields as granite's block; `diorite_top_geared` builds `mc_mon_cfg_t` from them (`diorite_top_geared.sv:492-511`) and returns the status counts (`:585-591`). The core's `_unused_core` sink (`diorite_core.sv:1618-1619`) names the signals the plane does not use.
 
 ## Measured results
 

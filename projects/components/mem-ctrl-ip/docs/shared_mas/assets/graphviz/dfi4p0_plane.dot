@@ -5,7 +5,7 @@
 digraph mc_dfi_4p0_plane {
     graph [rankdir=TB, bgcolor="white", fontname="Helvetica", fontsize=11,
            nodesep="1.5", ranksep="0.55", splines=ortho,
-           label=<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI</B>>, labelloc=t, labeljust=c];
+           label=<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI + static ODT window</B>>, labelloc=t, labeljust=c];
     node  [fontname="Helvetica", fontsize=10, shape=box, style=filled,
            fillcolor="white", color="black", margin="0.12,0.06"];
     edge  [fontname="Helvetica", fontsize=9, color="black", arrowsize=0.7];
@@ -14,6 +14,8 @@ digraph mc_dfi_4p0_plane {
     p_wd  [label="Write data in (ctl_clk, into a FIFO)\nfrom the storage-plane's write-data drain", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
     p_cmd [group=C, label="DDR Command in (ctl_clk, into a FIFO)\nfrom mc_scheduler_plane", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
     p_rd  [label="Read data out (ctl_clk, flopped FIFO)\nto mc_axi4_plane's read return", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    p_odt [label="Static ODT level in (aclk level)\nodt_static_i and init_done_i", fillcolor="white", style="rounded,filled", fillcolor="#E2EFDA"];
+    odt_win [label="Static ODT Window\nodt_static_i AND init_done_i (comb) ->\n3-flop cdc_synchronizer u_odt_sync (DFI_CDC_EN 1)\nor one flop g_odt_reg (DFI_CDC_EN 0), dfi_clk;\nreplicated onto every rank", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- the single CDC: mc_dfi_cdc (gaxi_fifo_async; gaxi_fifo_sync at DFI_CDC_EN=0) ----
     cdc_wd  [label="Write Data FIFO + staged-burst tokens\nmc_dfi_cdc - u_wd_fifo, u_wtok_fifo\n(ctl_clk -> dfi_clk; sync FIFOs\nwhen DFI_CDC_EN = 0)", shape=cylinder, style="filled", fillcolor="#E8DFF5"];
@@ -26,8 +28,8 @@ digraph mc_dfi_4p0_plane {
     rd_al    [label="Read Aligner\nmc_dfi_rd_aligner - FUB\ndfi_rddata_en t_rddata_en cycles after the read fire;\ncapture comb into the FIFO; read DBI flags pass through", peripheries=2, style="filled", fillcolor="#D6E4F0"];
 
     // ---- boundary bar (the PHY pins) + parked runtime-inputs legend ----
-    bar    [label="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init", fillcolor="white", width=12, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
-    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  gear: active DFI phases (masks the data enables)\l  parity_en: CA parity on the command path\l  wr_dbi_en / rd_dbi_en: data bus inversion (andesite and diorite tie both 0)\l  cke_i: one flop onto dfi_cke\l  rd_phase / wr_phase are ports but unused here\l", fillcolor="white", shape=note];
+    bar    [label="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init, dfi_odt", fillcolor="white", width=12, height=0.5, fontsize=11, style="rounded,filled,bold", fillcolor="#E2EFDA"];
+    legend [label="Runtime inputs (dfi_clk side, CSR-driven)\l  t_phy_wrlat: write serializer launch delay\l  t_rddata_en: read aligner enable delay\l  gear: active DFI phases (masks the data enables)\l  parity_en: CA parity on the command path\l  wr_dbi_en / rd_dbi_en: data bus inversion (andesite and diorite tie both 0)\l  cke_i: one flop onto dfi_cke\l  odt_static: static ODT window level (init_done gated)\l  rd_phase / wr_phase are ports but unused here\l", fillcolor="white", shape=note];
 
     // ---- write data: down the left column ----
     p_wd   -> cdc_wd [xlabel="write data + strb + DBI + last"];
@@ -45,14 +47,17 @@ digraph mc_dfi_4p0_plane {
     rd_al  -> bar    [color="#1A7A1A", dir=back, xlabel="Read from DDR"];
     cdc_rd -> rd_al  [color="#1A7A1A", dir=back, xlabel="read data"];
     p_rd   -> cdc_rd [color="#1A7A1A", dir=back, xlabel="read data + DBI + resp + last"];
+    // ---- static ODT window: straight dashed lane, far-right margin ----
+    p_odt   -> odt_win [style=dashed, xlabel="odt_static_i AND   \ninit_done_i   "];
+    odt_win -> bar     [xlabel="dfi_odt_o\n(NUM_RANKS bits)"];
 
     // ---- ranks: three straight columns; legend parked at the bar rank ----
-    { rank=same; p_wd; p_cmd; p_rd;  }
-    { rank=same; cdc_wd; cdc_cmd; cdc_rd;  }
+    { rank=same; p_wd; p_cmd; p_rd; p_odt; }
+    { rank=same; cdc_wd; cdc_cmd; cdc_rd; odt_win; }
     { rank=same; wr_ser; cmd_path; rd_al; }
     wr_ser -> cmd_path -> rd_al [style=invis];
     { rank=same; bar; legend; }
-    p_wd -> p_cmd -> p_rd [style=invis];
-    cdc_wd -> cdc_cmd -> cdc_rd [style=invis];
+    p_wd -> p_cmd -> p_rd -> p_odt [style=invis];
+    cdc_wd -> cdc_cmd -> cdc_rd -> odt_win [style=invis];
     bar -> legend [style=invis];
 }

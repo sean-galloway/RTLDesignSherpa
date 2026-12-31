@@ -22,10 +22,9 @@ digraph andesite_core {
     store [label="mc_store_cam - u_store\non aclk, reset w_aresetn", shape=cylinder, fillcolor="#E8DFF5", width=4.5, group=C];
     sched [label="andesite_scheduler_plane - u_sched_plane\non aclk, reset w_aresetn", peripheries=2, fillcolor="#D6E4F0", group=C];
     train [label="mc_xddr4_training_plane - u_train_plane\ncontrol on aclk; pin synchronizers\ninto and out of dfi_clk", style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=R];
-    dfi  [label="mc_dfi_4p0_plane - u_dfi_plane\nctl side on aclk, pin side on dfi_clk\n(async FIFOs inside)", peripheries=2, fillcolor="#D6E4F0", group=C];
-    odt  [label="Static ODT stage - u_odt_sync\nodt_static_i AND init_done_o (aclk),\n3-flop synchronizer into dfi_clk", peripheries=2, fillcolor="#D6E4F0", group=C];
-    { rank=same; dfi; train; odt; }
-    dfi -> train -> odt [style=invis, weight=10];
+    dfi  [label="mc_dfi_4p0_plane - u_dfi_plane\nctl side on aclk, pin side on dfi_clk\n(async FIFOs inside); static ODT window\ninside (odt_static_i AND init_done_o)", peripheries=2, fillcolor="#D6E4F0", group=C];
+    { rank=same; dfi; train; }
+    dfi -> train [style=invis, weight=10];
     bar [label="DFI 4.0 pins, dfi_odt_o and DFI training pins (dfi_clk); dfi_reset_n_o from the init sequencer (aclk flop)", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=12, height=0.45, fontsize=12, group=C];
 
     host -> axi [dir=both, penwidth=1.8, xlabel="AW, W, AR / B, R   "];
@@ -37,6 +36,5 @@ digraph andesite_core {
     store -> dfi [xlabel="   w_cm_*\n   write data"];
     dfi -> bar [dir=both, penwidth=1.8, xlabel="DFI 4.0   "];
     train -> bar [dir=both, xlabel="   leveling pins"];
-    odt -> bar [xlabel="   dfi_odt_o"];
     dfi -> axi [color="#1A7A1A", constraint=false, xlabel="   w_ret_*\n   read beats"];
 }

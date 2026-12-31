@@ -21,8 +21,8 @@
 
 # Open Questions and Known Gaps
 
-This chapter collects every open item of the book. The first (and the ODT
-placement in section 3) are open rulings for the Micro Architect. The rest are gaps and oddities read from the
+This chapter collects every open item of the book. The first is an open ruling for the Micro Architect (the ODT placement in
+section 3 was ruled 2026-12-30; its CDC form stays open). The rest are gaps and oddities read from the
 RTL; each names the lines that show it or the tracker id. Tracker items are
 under `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/`
 (`bug/`, `issue/`, `task/`).
@@ -70,29 +70,33 @@ cell.
 - **No row lane**: one command per DFI cycle on one pin vector.
   `CFG_DUAL_ISSUE` is 0 and `SCHED_POLICY.dual_issue` is stored and has no
   effect.
-- **It discards** the PHY's init-complete (`C/rtl/macro/mc_dfi_4p0_plane.sv:173`,
-  `:245`, `:383`), the lost-beat indication and the read-busy indication.
+- **It discards** the PHY's init-complete (`C/rtl/macro/mc_dfi_4p0_plane.sv:179`,
+  `:251`, `:417`), the lost-beat indication and the read-busy indication.
   The init sequencer therefore starts out of reset and does not wait for the
   PHY.
-- **`rd_phase` and `wr_phase` are unused** (`:383-384`);
+- **`rd_phase` and `wr_phase` are unused** (`:417-418`);
   `DFI_PHASE.rd_phase`, `wr_phase` and `bl` have no effect on DDR4.
 
 Step 1 (the formatter into common-ip) is done; the later steps are open in
 the tracker.
 
-## 3. The static ODT stage: where it lives, and its CDC form (open)
+## 3. The static ODT window: placement done 2026-12-30, CDC form open
 
 BUG-031 is closed (section 13): `andesite_core` drives `dfi_odt_o`. Two
 questions remain.
 
-- **Ruling for the Micro Architect: move the stage into the shared plane?**
-  The stage is built beside `mc_dfi_4p0_plane` in `andesite_core`
-  (`A/rtl/top/andesite_core.sv:1224-1231`), a copy of diorite's. Putting it
-  in the plane would serve both DDR4 controllers from one block, but it
-  changes a shared module; it is not done and needs a ruling.
+- **Moving the window into the shared plane: DONE 2026-12-30 (ruling by the
+  Micro Architect).** The window was built beside `mc_dfi_4p0_plane` in
+  `andesite_core`, a copy of diorite's. It is now in the plane
+  (`C/rtl/macro/mc_dfi_4p0_plane.sv:389-415`), so both DDR4 controllers take
+  it from one block; the cores only wire `odt_static_i` and `dfi_odt_o`
+  (`A/rtl/top/andesite_core.sv:1172`, `:1197`). Behaviour is unchanged. The
+  plane test `common-ip/dv/tests/macro/test_mc_dfi_4p0_plane.py` has 8
+  cells.
 - **The CDC form.** `w_odt_on_src = odt_static_i & init_done_o` is a
   combinational AND of two `aclk` flops, and it feeds the three-flop
-  synchronizer `u_odt_sync` directly (`:1224-1230`); that is diorite's form.
+  synchronizer `u_odt_sync` directly (`C/rtl/macro/mc_dfi_4p0_plane.sv:399-406`);
+  both controllers share this form.
   Registering the AND on `aclk` first would hand the synchronizer a glitch-free
   single-flop source. Not changed; no CDC tool was run.
 - It is a static window, high from init done whatever the command, not a
@@ -131,7 +135,7 @@ bank rotor are present and unreachable in a working configuration.
 
 - ISSUE-035: signals cross from `aclk` to `dfi_clk` without a synchronizer
   or a constraint: `dfi_cke_o` is an `aclk` value captured by one `dfi_clk`
-  flop (`C/rtl/macro/mc_dfi_4p0_plane.sv:373-379`); `dfi_reset_n_o` is an
+  flop (`C/rtl/macro/mc_dfi_4p0_plane.sv:379-385`); `dfi_reset_n_o` is an
   `aclk` flop driven to the pin (`andesite_core.sv:524`); quasi-static
   controls (parity enable, memory type, gear, the PHY delay fields) are read
   raw in `dfi_clk`. With one MMCM and phase-aligned clocks these are
@@ -156,7 +160,7 @@ reader of this book needs, read from the source of 2026-12-29:
 - The write-leveling interface does not read the PHY's acknowledge
   (`dfi_phylvl_ack_cs_n_i` is a port with no reader), and `t_wloe_i` is marked
   unused (`C/rtl/fub/mc_xddr4_wrlvl_ifc.sv:48`, `:52`).
-- BUG-033 is closed (`cmd_req_o` after a CA-training timeout). Whether the timed-out status of the CA and read-leveling interfaces stays set until the next flow was not re-read for this book; the tracker item is the reference.
+- BUG-033 is closed (`cmd_req_o` after a CA-training timeout). The CA interface's status became last-result on 2026-12-30 (cleared when a sweep starts; ruling by the Micro Architect). The read-leveling interface still keeps a sticky timed-out status; that stays open.
 - `ST_MPC_EXIT` of the CA training interface is declared and never entered
   (`C/rtl/fub/mc_xddr4_ca_train_ifc.sv:80`).
 - No test starts a training flow in the integrated core, and no PHY has
@@ -270,6 +274,6 @@ Listed so that a reader of the old text knows what was dropped:
 | `cmd_req_o` high after a CA-training MPC timeout | BUG-033 |
 | The mode register's write address truncated to `BKW` bits | the write address is `{3'b000, idx}` (`andesite_scheduler_plane.sv:449`) |
 | "There is no CSR block and no wrapper above `andesite_core`" | `andesite_csr`, `andesite_top`, `andesite_top_geared` (2026-12-29) |
-| BUG-031: no ODT output | 2026-12-30: `andesite_core` takes `odt_static_i` (`:347`) and drives `dfi_odt_o[NUM_RANKS-1:0]` (`:400`), built beside the DFI plane as diorite's (`w_odt_on_src = odt_static_i & init_done_o`, a three-flop `u_odt_sync` into `dfi_clk`, `{NUM_RANKS{w_odt_on}}`; `:1224-1231`); `andesite_top` drives it from `PHY_TIMING.odt_static` (`:614`, reset 1) and exports the pin (`:148`, `:679`); `andesite_top_geared` passes it (`:153`, `:464`). Cells `odt_static_follows_init_done` (core) and `odt_static_from_phy_timing` (top); the placement and CDC questions stay open (section 3) |
+| BUG-031: no ODT output | 2026-12-30: `andesite_core` takes `odt_static_i` (`:347`) and drives `dfi_odt_o[NUM_RANKS-1:0]` (`:400`), built beside the DFI plane as diorite's, and since 2026-12-30 inside `mc_dfi_4p0_plane` (`w_odt_on_src = odt_static_i & init_done_i`, a three-flop `u_odt_sync` into `dfi_clk`, `{NUM_RANKS{w_odt_on}}`; `C/rtl/macro/mc_dfi_4p0_plane.sv:399-415`; the core wires it at `:1172`, `:1197`); `andesite_top` drives it from `PHY_TIMING.odt_static` (`:614`, reset 1) and exports the pin (`:148`, `:679`); `andesite_top_geared` passes it (`:153`, `:464`). Cells `odt_static_follows_init_done` (core) and `odt_static_from_phy_timing` (top); the placement is ruled and done (section 3); the CDC form stays open |
 | BUG-032: tINIT3 from an 8-bit field | 2026-12-30: `TINIT_W` 17 and `w_tinit3 = {t_init_wait_i, 1'b0}` (`andesite_scheduler_plane.sv:312-314`), `TINIT_WIDTH(TINIT_W)` (`:406`), `tinit3_csr (w_tinit3)` (`:417`): tINIT3 is 2 x `INIT_TIMING0.t_init_wait`, reset 50000 gives 100000 cycles, 500 us at 200 MHz, as diorite. `t_rp_wait_i` is removed from plane, core and top; the shared plane's is tied `8'd0` (`:771`); `INIT_TIMING1.t_rp_wait` is a hole (`RSVD_15_8`) and the register resets to 0x00100004. Cell `tinit3_is_twice_t_init_wait` (t_init_wait 200: gap 400 > 255); the top init cell now waits 152000 cycles |
 | Training result and counter outputs left open at the core | the 22 status outputs are connected and carried by registers |

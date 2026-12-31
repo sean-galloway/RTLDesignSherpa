@@ -27,14 +27,15 @@
 
 ## Overview
 
-`mc_dfi_4p0_plane` is the last plane of the two DDR4 controllers, andesite (research class) and diorite (perf-efficient class). Like the 2.1 and 3.1 planes it takes the scheduler's command word and the storage-plane's write data on `ctl_clk`, returns read data on `ctl_clk`, and drives and samples the DFI pins on `dfi_clk`, with the crossing `mc_dfi_cdc`, a command path, the write serializer `mc_dfi_wr_serializer` and the read aligner `mc_dfi_rd_aligner` between them (`common-ip/rtl/macro/mc_dfi_4p0_plane.sv:8-33`, `:221`, `:268`, `:304`, `:328`). It holds no JEDEC timing.
+`mc_dfi_4p0_plane` is the last plane of the two DDR4 controllers, andesite (research class) and diorite (perf-efficient class). Like the 2.1 and 3.1 planes it takes the scheduler's command word and the storage-plane's write data on `ctl_clk`, returns read data on `ctl_clk`, and drives and samples the DFI pins on `dfi_clk`, with the crossing `mc_dfi_cdc`, a command path, the write serializer `mc_dfi_wr_serializer` and the read aligner `mc_dfi_rd_aligner` between them (`common-ip/rtl/macro/mc_dfi_4p0_plane.sv:8-36`, `:227`, `:274`, `:310`, `:334`). It holds no JEDEC timing.
 
 This chapter documents only what differs from the 2.1 plane:
 
 - its own command path, `mc_dfi_4p0_cmd_path`, which drives one DDR4 command per `dfi_clk` cycle on a single pin vector (no per-phase command slots), with bank group, `ACT_n` and command/address parity, through the shared DDR4 pin encoder `mc_xddr4_dfi_cmd_formatter`;
 - data bus inversion (DBI) is built into the serializer and the aligner (`HAS_DBI` = 1), and the write and read streams are separate ports and not packed buses. Neither controller uses it: DBI is not supported (BUG-028), and both cores tie the plane's DBI inputs to 0;
 - a registered `dfi_cke_o`;
-- no row lane, no sub-word packing, no `CMD_FALLTHRU`, no calibration capture, no read-busy output, no lost-beat output and no ODT output (both controllers build a static ODT stage beside the plane).
+- a static ODT window, `dfi_odt_o`: `odt_static_i` gated by `init_done_i`, taken into `dfi_clk` by a three-flop `cdc_synchronizer` (`u_odt_sync`) on a two-clock build or one flop on a one-clock build, and replicated onto every rank (`4p0:389-416`). It was built in each controller's core until 2026-12-30 and moved into the plane by the Micro Architect's ruling (BUG-031);
+- no row lane, no sub-word packing, no `CMD_FALLTHRU`, no calibration capture, no read-busy output and no lost-beat output.
 
 The crossing, the write serializer and the read aligner are documented, with their block diagrams, in the [DFI 2.1 chapter](../ch_dfi_2p1_plane/01_dfi_2p1_plane.md): see its sections "Crossing `mc_dfi_cdc`", "Write serializer `mc_dfi_wr_serializer`" and "Read aligner `mc_dfi_rd_aligner`". Architectural context is in the family HAS ([family_has](../../family_has/family_has_index.md)).
 
@@ -50,7 +51,7 @@ History, one paragraph: the plane was extracted from `andesite_dfi_plane` on 202
 
 ## What each controller sets
 
-Both DDR4 controllers build the plane as `u_dfi_plane`: andesite at `andesite_core:1133-1203`, diorite at `diorite_core:1346-1420`. The values below are at each core's default parameters.
+Both DDR4 controllers build the plane as `u_dfi_plane`: andesite at `andesite_core:1133-1205`, diorite at `diorite_core:1346-1422`. The values below are at each core's default parameters.
 
 | Setting | andesite | diorite |
 |---|---|---|
@@ -62,20 +63,20 @@ Both DDR4 controllers build the plane as `u_dfi_plane`: andesite at `andesite_co
 | `RD_MAX_OUTSTANDING` | `RD_RET_DEPTH` = 32 (`andesite_core:90`, `:1145`) | `RD_RET_DEPTH` = 32 (`diorite_core:97`, `:1359`) |
 | `RD_FIFO_DEPTH` | `RD_RET_DEPTH x BURST_WORDS` = 32 x 4 = 128 (`andesite_core:1146`) | `DFI_RD_FIFO_EFF` = `RD_RET_DEPTH x BURST_WORDS` = 32 x 1 = 32 on a two-clock build (`diorite_core:1334-1335`, `:1358`) |
 | `WD_FIFO_DEPTH` | 32 (`andesite_core:1147`) | `DFI_WD_FIFO_EFF` = 16: the parameter 16 already covers the need of `CMD_DELAY_EFF` + 1 + `BURST_WORDS` = 9 (`diorite_core:140`, `:396`, `:1336-1338`, `:1357`) |
-| `CMD_FIFO_DEPTH` | not set: plane default 8 (`4p0:51`) | `DFI_CMD_FIFO_EFF` = 32 on a two-clock build (`diorite_core:1339-1340`, `:1356`) |
-| `DFI_CDC_EN` | not set: plane default 1, two clocks (`4p0:60`) | the core's `DFI_CDC_EN`, default 1 (`diorite_core:113`, `:1362`) |
+| `CMD_FIFO_DEPTH` | not set: plane default 8 (`4p0:54`) | `DFI_CMD_FIFO_EFF` = 32 on a two-clock build (`diorite_core:1339-1340`, `:1356`) |
+| `DFI_CDC_EN` | not set: plane default 1, two clocks (`4p0:63`) | the core's `DFI_CDC_EN`, default 1 (`diorite_core:113`, `:1362`) |
 | `wd_dbi_i`, `rd_dbi_o` | tied 0, left open (`andesite_core:1158`, `:1163`) | tied 0, left open (`diorite_core:1373`, `:1378`) |
-| `rd_dbi_en_i`, `wr_dbi_en_i` | tied 0, BUG-028 (`andesite_core:1170-1171`) | tied 0, BUG-028 (`diorite_core:1385-1386`) |
+| `rd_dbi_en_i`, `wr_dbi_en_i` | tied 0, BUG-028 (`andesite_core:1170-1171`) | tied 0, BUG-028 (`diorite_core:1386-1387`) |
 | `init_busy_i` | NOT of the core's `init_done_o` (`andesite_core:523`, `:1166`) | NOT of the core's `init_done_o` (`diorite_core:1381`) |
-| `cke_i` | the init sequencer's CKE, an `aclk` level, through `andesite_scheduler_plane` (`andesite_core:925`, `:1179`) | the init sequencer's CKE, an `aclk` level (`diorite_core:842`, `:1394`) |
-| `ctl_rstn`, `dfi_rstn` | the core's own two `reset_sync` outputs (`andesite_core:432-456`, `:1150`, `:1181`) | the core's `aresetn` and `dfi_rstn` ports as they arrive (`diorite_core:1365`, `:1396`) |
-| ODT | none in the plane; `andesite_core` builds the same stage beside it (`andesite_core:1224-1231`, BUG-031 closed 2026-12-30) | beside the plane: `dfi_odt_o` = the `PHY_TIMING.odt_static` field gated by init done, through `u_odt_sync` (`diorite_core:1430-1447`, synchronizer at `:1433`) |
-| Write-data offset (DFI `tphy_wrdata`) | none: the plane's `dfi_wrdata_o` is the pin | beside the plane: a delay line of up to 3 `dfi_clk` cycles on `dfi_wrdata` and its mask, tap `PHY_TIMING.t_phy_wrdata` (`diorite_core:1449-1472`) |
+| `cke_i` | the init sequencer's CKE, an `aclk` level, through `andesite_scheduler_plane` (`andesite_core:925`, `:1180`) | the init sequencer's CKE, an `aclk` level (`diorite_core:842`, `:1395`) |
+| `ctl_rstn`, `dfi_rstn` | the core's own two `reset_sync` outputs (`andesite_core:432-456`, `:1150`, `:1182`) | the core's `aresetn` and `dfi_rstn` ports as they arrive (`diorite_core:1365`, `:1397`) |
+| ODT | in the plane: the core wires `odt_static_i` and takes `dfi_odt_o` (`andesite_core:1172`, `:1197`; `odt_static_i` is `PHY_TIMING.odt_static`, from `andesite_top`) | in the plane: the core wires `odt_static_i` from `PHY_TIMING.odt_static` and takes `dfi_odt_o` (`diorite_core:1383`, `:1408`) |
+| Write-data offset (DFI `tphy_wrdata`) | none: the plane's `dfi_wrdata_o` is the pin | beside the plane: a delay line of up to 3 `dfi_clk` cycles on `dfi_wrdata` and its mask, tap `PHY_TIMING.t_phy_wrdata` (`diorite_core:1428-1451`) |
 | Read return of `mc_axi4_plane` | issue-order FIFO, `RD_RETURN_RING` 0 (`andesite_core:580`) | the read-return ring, `RD_RETURN_RING` 1 (`diorite_core:567`) |
 
 : Table DC.1: mc_dfi_4p0_plane settings per controller (core defaults)
 
-`PHY_TIMING` is at 0x064 in both register maps (`research-ip/andesite-ddr4-lpddr4/regs/generated/andesite_csr_regmap.py`, `perf-efficient-ip/diorite-ddr4-lpddr4/regs/generated/diorite_csr_regmap.py`); the `odt_static` and `t_phy_wrdata` fields exist only in diorite's.
+`PHY_TIMING` is at 0x064 in both register maps (`research-ip/andesite-ddr4-lpddr4/regs/generated/andesite_csr_regmap.py`, `perf-efficient-ip/diorite-ddr4-lpddr4/regs/generated/diorite_csr_regmap.py`); `odt_static` [28] is a live field in both; `t_phy_wrdata` [25:24] exists only in diorite's.
 
 The DBI path is built in the plane and carries nothing in either controller: the write flags and both enables are 0 and the read flags are discarded. Whatever MR5 holds, each core masks MR5 bits 12:11 before the init sequencer sends it (BUG-028), so the device is never asked to invert either.
 
@@ -85,24 +86,24 @@ The flat bank index: both cores pass `NUM_BANKS` 16, so the plane's `dfi_bank_o`
 
 | Instance | Module | Difference from the 2.1 plane |
 |---|---|---|
-| `u_cdc` (`4p0:221-261`) | `mc_dfi_cdc` | `init_start_i` is driven by `init_busy_i` (`4p0:241`); `init_complete_o` is discarded (`4p0:245`); `CMD_FALLTHRU` is not passed, so 0 |
-| `u_wr` (`4p0:304-323`) | `mc_dfi_wr_serializer` | `HAS_DBI` = 1 |
-| `u_rd` (`4p0:328-361`) | `mc_dfi_rd_aligner` | `HAS_DBI` = 1, `HAS_CAL_CAPTURE` = 0; `rd_ret_busy_o` and `err_beat_lost_o` left open (`4p0:350`, `:360`) |
-| Gear mask (`4p0:183-196`) | plane logic | None: active rate = `1 << gear_i`, applied to `dfi_wrdata_en_o` and `dfi_rddata_en_o` only |
+| `u_cdc` (`4p0:227-267`) | `mc_dfi_cdc` | `init_start_i` is driven by `init_busy_i` (`4p0:247`); `init_complete_o` is discarded (`4p0:251`); `CMD_FALLTHRU` is not passed, so 0 |
+| `u_wr` (`4p0:310-329`) | `mc_dfi_wr_serializer` | `HAS_DBI` = 1 |
+| `u_rd` (`4p0:334-367`) | `mc_dfi_rd_aligner` | `HAS_DBI` = 1, `HAS_CAL_CAPTURE` = 0; `rd_ret_busy_o` and `err_beat_lost_o` left open (`4p0:356`, `:366`) |
+| Gear mask (`4p0:189-202`) | plane logic | None: active rate = `1 << gear_i`, applied to `dfi_wrdata_en_o` and `dfi_rddata_en_o` only |
 
 : Table DC.2: Sub-blocks shared with the DFI 2.1 plane
 
-**DBI in the serializer (`HAS_DBI` = 1).** The write FIFO word is `{last, strb, dbi, data}` (`4p0:76`, `:204-216`). When write DBI is enabled (`wr_dbi_en_i`), `dfi_wrdata_o` is the data XORed with the per-byte DBI flags expanded to bits, and `dfi_wrdata_mask_o` carries the flags; otherwise the mask carries the inverted strobes as in the 2.1 plane (`ser:103-115`). With the enable tied 0 in both cores, the second form is the only one in use.
+**DBI in the serializer (`HAS_DBI` = 1).** The write FIFO word is `{last, strb, dbi, data}` (`4p0:79`, `:210-222`). When write DBI is enabled (`wr_dbi_en_i`), `dfi_wrdata_o` is the data XORed with the per-byte DBI flags expanded to bits, and `dfi_wrdata_mask_o` carries the flags; otherwise the mask carries the inverted strobes as in the 2.1 plane (`ser:103-115`). With the enable tied 0 in both cores, the second form is the only one in use.
 
-**DBI in the aligner (`HAS_DBI` = 1).** The read FIFO word is `{last, resp, dbi, data}` (`4p0:78`); the aligner passes `dfi_rddata_dbi_i` beside the data as `rd_dbi_o` (`aln:182`).
+**DBI in the aligner (`HAS_DBI` = 1).** The read FIFO word is `{last, resp, dbi, data}` (`4p0:81`); the aligner passes `dfi_rddata_dbi_i` beside the data as `rd_dbi_o` (`aln:182`).
 
-**Fixed outputs.** `dfi_wrdata_cs_o` and `dfi_rddata_cs_o` are tied to 0 (`4p0:366-367`).
+**Fixed outputs.** `dfi_wrdata_cs_o` and `dfi_rddata_cs_o` are tied to 0 (`4p0:372-373`).
 
-**`dfi_cke_o`.** One flop on `dfi_clk` from `cke_i` (`4p0:374-380`). The formatter's own CKE output is not used (`4p0:383-384`).
+**`dfi_cke_o`.** One flop on `dfi_clk` from `cke_i` (`4p0:380-386`). The formatter's own CKE output is not used (`4p0:417-418`).
 
 ## Command path `mc_dfi_4p0_cmd_path`
 
-`mc_dfi_4p0_cmd_path` (`u_cmd_path`, `4p0:268-299`) presents one command per `dfi_clk` cycle to the DDR4 pin encoder and drives one registered pin vector (`cmd4:8-23`). The command pins are single width: `dfi_address_o` is `ADDR_WIDTH` bits and the control pins are one bit each (`4p0:135-144`), not multiplied by `DFI_RATE`.
+`mc_dfi_4p0_cmd_path` (`u_cmd_path`, `4p0:274-305`) presents one command per `dfi_clk` cycle to the DDR4 pin encoder and drives one registered pin vector (`cmd4:8-23`). The command pins are single width: `dfi_address_o` is `ADDR_WIDTH` bits and the control pins are one bit each (`4p0:140-149`), not multiplied by `DFI_RATE`.
 
 ### Figure DC.2: mc_dfi_4p0_cmd_path block diagram
 
@@ -110,7 +111,7 @@ The flat bank index: both cores pass `NUM_BANKS` 16, so the plane's `dfi_bank_o`
 
 **Source:** [dfi4p0_cmd_path.dot](../assets/graphviz/dfi4p0_cmd_path.dot)
 
-**Command word.** `{ap, col, row, bg, bank, rank, op}` (`4p0:74-75`, `cmd4:99`). The bank group `bg` is the field added over the 3.1 word.
+**Command word.** `{ap, col, row, bg, bank, rank, op}` (`4p0:77-78`, `cmd4:99`). The bank group `bg` is the field added over the 3.1 word.
 
 **Structural holds.** The same two as the other planes, and no timing: a read waits for a free aligner slot, a write waits for a staged-burst token, every other operation is always accepted (`cmd4:108-111`).
 
@@ -173,7 +174,7 @@ Three properties of the table, each a defect fixed on 2026-12-29:
 |---|---|---|
 | Command FIFO head to the DFI command pins | 1 (the encoder flop) | `fmt4:185-216` |
 | Accept to `wr_fire` / `rd_fire` | 1, the same cycle as the pins | `cmd4:191-201` |
-| `cke_i` to `dfi_cke_o` | 1 | `4p0:374-380` |
+| `cke_i` to `dfi_cke_o` | 1 | `4p0:380-386` |
 | Write and read data paths, crossing | as in "Latencies" of the DFI 2.1 chapter | - |
 
 : Table DC.5: Latencies of the DFI 4.0 plane
@@ -182,22 +183,22 @@ Three properties of the table, each a defect fixed on 2026-12-29:
 
 | Parameter | Default | Meaning | Source |
 |---|---|---|---|
-| `NUM_RANKS` | 1 | Ranks | `4p0:41-79` |
-| `NUM_BANKS` | 8 | Width of the bank field of the command word and of `dfi_bank_o`; both controllers pass 16, the flat `{BG, BA}` index | `4p0:41-79` |
-| `NUM_BG` | 4 | Bank groups | `4p0:41-79` |
-| `ROW_WIDTH`, `COL_WIDTH` | 14, 10 | Row and column widths | `4p0:41-79` |
-| `ADDR_WIDTH` | 18 | DFI address width | `4p0:41-79` |
-| `DFI_RATE` | 2 | DRAM beats per DFI word (data and enables only) | `4p0:41-79` |
-| `DRAM_BEAT_WIDTH` | 64 | Bits of one DRAM beat | `4p0:41-79` |
-| `CMD_FIFO_DEPTH` / `WD_FIFO_DEPTH` / `RD_FIFO_DEPTH` | 8 / 16 / 32 | FIFO depths of `mc_dfi_cdc` | `4p0:41-79` |
-| `RD_MAX_OUTSTANDING` | 16 | Reads the aligner tracks | `4p0:41-79` |
-| `RD_EN_CYC` | 4 | Width of the `dfi_rddata_en` window | `4p0:41-79` |
-| `BL_WORDS` | `RD_EN_CYC` | DFI words per read | `4p0:41-79` |
-| `N_FLOP_CROSS`, `USE_JOHNSON` | 2, 0 | Async FIFO synchronizer stages and pointer code | `4p0:41-79` |
-| `DFI_CDC_EN` | 1 | 1 = two clocks; 0 = one clock | `4p0:60` |
-| `CMD_DW` | derived | `{ap, col, row, bg, bank, rank, op}` | `4p0:74-75` |
-| `WD_DW` | derived | `{last, strb, dbi, data}` | `4p0:76` |
-| `RD_DW` | derived | `{last, resp, dbi, data}` | `4p0:78` |
+| `NUM_RANKS` | 1 | Ranks | `4p0:44-82` |
+| `NUM_BANKS` | 8 | Width of the bank field of the command word and of `dfi_bank_o`; both controllers pass 16, the flat `{BG, BA}` index | `4p0:44-82` |
+| `NUM_BG` | 4 | Bank groups | `4p0:44-82` |
+| `ROW_WIDTH`, `COL_WIDTH` | 14, 10 | Row and column widths | `4p0:44-82` |
+| `ADDR_WIDTH` | 18 | DFI address width | `4p0:44-82` |
+| `DFI_RATE` | 2 | DRAM beats per DFI word (data and enables only) | `4p0:44-82` |
+| `DRAM_BEAT_WIDTH` | 64 | Bits of one DRAM beat | `4p0:44-82` |
+| `CMD_FIFO_DEPTH` / `WD_FIFO_DEPTH` / `RD_FIFO_DEPTH` | 8 / 16 / 32 | FIFO depths of `mc_dfi_cdc` | `4p0:44-82` |
+| `RD_MAX_OUTSTANDING` | 16 | Reads the aligner tracks | `4p0:44-82` |
+| `RD_EN_CYC` | 4 | Width of the `dfi_rddata_en` window | `4p0:44-82` |
+| `BL_WORDS` | `RD_EN_CYC` | DFI words per read | `4p0:44-82` |
+| `N_FLOP_CROSS`, `USE_JOHNSON` | 2, 0 | Async FIFO synchronizer stages and pointer code | `4p0:44-82` |
+| `DFI_CDC_EN` | 1 | 1 = two clocks; 0 = one clock | `4p0:63` |
+| `CMD_DW` | derived | `{ap, col, row, bg, bank, rank, op}` | `4p0:77-78` |
+| `WD_DW` | derived | `{last, strb, dbi, data}` | `4p0:79` |
+| `RD_DW` | derived | `{last, resp, dbi, data}` | `4p0:81` |
 
 : Table DC.6: mc_dfi_4p0_plane parameters
 
@@ -213,41 +214,43 @@ The plane has no `CMD_FALLTHRU`, `DUAL_ISSUE`, `N_SUBCMD`, `HAS_CAL_CAPTURE` or 
 | `wd_data_i`, `wd_strb_i`, `wd_dbi_i`, `wd_last_i` | in | data, strobes, strobes, 1 | `ctl_clk` | Write data, byte strobes, DBI flags, last word of the burst |
 | `rd_valid_o`, `rd_ready_i` | out / in | 1 | `ctl_clk` | Read data handshake |
 | `rd_data_o`, `rd_dbi_o`, `rd_resp_o`, `rd_last_o` | out | data, strobes, 2, 1 | `ctl_clk` | Read data, DBI flags, response, last word |
-| `init_busy_i` | in | 1 | `ctl_clk` | Crossed as the init-start token to `dfi_init_start_o` (`4p0:109`, `:241`) |
-| `init_done_i` | in | 1 | - | Unused (`4p0:110`, `:383`) |
-| `rd_dbi_en_i`, `wr_dbi_en_i` | in | 1 | used on `dfi_clk` | DBI enables (`4p0:113-114`); 0 in both controllers |
-| `memtype_i`, `parity_en_i` | in | `memtype_e`, 1 | used on `dfi_clk` | Memory type; command/address parity enable (`4p0:118`) |
-| `gear_i` | in | 2 | used on `dfi_clk` | Active rate = `1 << gear_i` (`4p0:119`) |
-| `rd_phase_i`, `wr_phase_i` | in | `PHW` | - | Unused (`4p0:120-121`, `:383`) |
+| `init_busy_i` | in | 1 | `ctl_clk` | Crossed as the init-start token to `dfi_init_start_o` (`4p0:112`, `:247`) |
+| `init_done_i` | in | 1 | used on `dfi_clk` | Gates the static ODT window (`4p0:399`); the PHY's init-complete is a different signal and is discarded |
+| `odt_static_i` | in | 1 | an `aclk` level, taken into `dfi_clk` | 1 = static ODT window on (`4p0:116`, `:399`) |
+| `rd_dbi_en_i`, `wr_dbi_en_i` | in | 1 | used on `dfi_clk` | DBI enables (`4p0:118-119`); 0 in both controllers |
+| `memtype_i`, `parity_en_i` | in | `memtype_e`, 1 | used on `dfi_clk` | Memory type; command/address parity enable (`4p0:123`) |
+| `gear_i` | in | 2 | used on `dfi_clk` | Active rate = `1 << gear_i` (`4p0:124`) |
+| `rd_phase_i`, `wr_phase_i` | in | `PHW` | - | Unused (`4p0:125-126`, `:417`) |
 | `t_phy_wrlat_i`, `t_rddata_en_i` | in | 8 | used on `dfi_clk` | WR to `dfi_wrdata_en` delay; RD to `dfi_rddata_en` delay |
-| `cke_i` | in | 1 | an `aclk` level in both controllers | CKE from the init sequencer (`4p0:126`) |
+| `cke_i` | in | 1 | an `aclk` level in both controllers | CKE from the init sequencer (`4p0:131`) |
 | `dfi_clk`, `dfi_rstn` | in | 1 | - | PHY clock and active-low reset |
-| `dfi_address_o`, `dfi_bank_o`, `dfi_bg_o` | out | `ADDR_WIDTH`, bank, bank group | `dfi_clk` | Address pins, flopped (`4p0:135-144`) |
+| `dfi_address_o`, `dfi_bank_o`, `dfi_bg_o` | out | `ADDR_WIDTH`, bank, bank group | `dfi_clk` | Address pins, flopped (`4p0:140-149`) |
 | `dfi_act_n_o`, `dfi_ras_n_o`, `dfi_cas_n_o`, `dfi_we_n_o` | out | 1 each | `dfi_clk` | Command pins, flopped |
 | `dfi_cs_o` | out | `NUM_RANKS` | `dfi_clk` | Chip select, active low, flopped; high on every cycle that carries no command |
 | `dfi_cke_o` | out | 1 | `dfi_clk` | CKE, flopped from `cke_i` |
 | `dfi_parity_in_o` | out | 1 | `dfi_clk` | Command/address parity, flopped |
+| `dfi_odt_o` | out | `NUM_RANKS` | `dfi_clk` | Static ODT window: `odt_static_i & init_done_i` through `u_odt_sync` (three flops, `DFI_CDC_EN` 1) or `r_odt_on` (one flop, `DFI_CDC_EN` 0), the same bit on every rank (`4p0:151`, `:399-415`) |
 | `dfi_wrdata_o`, `dfi_wrdata_en_o`, `dfi_wrdata_mask_o` | out | data, `DFI_RATE`, strobes | `dfi_clk` | Write pins, combinational from the FIFO head |
-| `dfi_wrdata_cs_o`, `dfi_rddata_cs_o` | out | `NUM_RANKS` | - | Tied 0 (`4p0:150`, `:157`, `:366-367`) |
+| `dfi_wrdata_cs_o`, `dfi_rddata_cs_o` | out | `NUM_RANKS` | - | Tied 0 (`4p0:156`, `:163`, `:372-373`) |
 | `dfi_rddata_en_o` | out | `DFI_RATE` | `dfi_clk` | Read enable |
-| `dfi_rddata_i`, `dfi_rddata_valid_i`, `dfi_rddata_dbi_i` | in | data, `DFI_RATE`, strobes | `dfi_clk` | Read pins (`4p0:156`) |
+| `dfi_rddata_i`, `dfi_rddata_valid_i`, `dfi_rddata_dbi_i` | in | data, `DFI_RATE`, strobes | `dfi_clk` | Read pins (`4p0:162`) |
 | `dfi_init_start_o`, `dfi_init_complete_i` | out / in | 1 | `dfi_clk` | DFI init handshake |
 
 : Table DC.7: mc_dfi_4p0_plane ports
 
 ## Verification
 
-Simulation, func level, from a clean build, 2026-12-29:
+Simulation, func level, from a clean build, 2026-12-30:
 
 | Suite | What it holds for this plane | Result |
 |---|---|---|
 | common-ip fub | `common-ip/dv/tests/fub/test_mc_xddr4_dfi_cmd_formatter.py`: every opcode against the JESD79-4 table, ACT rows with A14 = 0 and A14 = 1, idle and an unencoded opcode as DESELECT, the parity bit against a reference | 350 passed (whole suite) |
-| common-ip macro | no test of `mc_dfi_4p0_plane` itself (MC-066 step 6) | 336 passed, 1 skipped, 6 expected failures (whole suite) |
+| common-ip macro | `common-ip/dv/tests/macro/test_mc_dfi_4p0_plane.py`, 8 cells, covers the static ODT window only (MC-066 step 6, partly started) | 344 passed, 1 skipped, 6 expected failures (whole suite) |
 | andesite fub | `test_andesite_dfi_cmd_path.py`, the command path with the formatter | 142 passed, 15 failed; the 15 are standing failures, ISSUE-037 |
-| andesite macro, top | `test_andesite_dfi_plane_smoke.py`; the DFI slave model checks every ACT's pin row against its address row | macro 8 passed, top 13 passed |
+| andesite macro, top | `test_andesite_dfi_plane_smoke.py`; the DFI slave model checks every ACT's pin row against its address row | macro 8 passed, top 16 passed |
 | diorite macro, top | the top suite re-decodes the raw pins by JESD79-4 without the BFM | macro 5 passed, top 11 passed |
 
-: Table DC.8: Simulation results that cover the DFI 4.0 plane (func level, from clean, 2026-12-29)
+: Table DC.8: Simulation results that cover the DFI 4.0 plane (func level, from clean, 2026-12-30)
 
 Lint: 0 errors on `mc_xddr4_dfi_cmd_formatter`, `andesite_core`, `andesite_top`, `andesite_top_geared`, `diorite_core` and `diorite_top_geared`.
 
@@ -276,7 +279,7 @@ This plane was last worked at its extraction from andesite on 2026-10-10 and lag
 | 3. Status to the controller | Init-complete, the lost-beat event and read-busy are discarded | All three returned, as on the 3.1 plane |
 | 4. Open defects | The chip-select-on-idle question is settled (DESELECT, with BUG-025). `cke_i` still crosses on one flop (ISSUE-035) | The crossing settled |
 | 5. LPDDR4 | Not built: the formatter deselects, LPDDR4 does not initialise | Same plane, selected by `memtype_i`; simulation only until a board exists |
-| 6. Tests | The formatter test moved with the file into the common fub suite. No plane-level test in the common macro suite; the command-path test is still in andesite's fub suite | A plane-level test added; the command-path test moved |
+| 6. Tests | The formatter test moved with the file into the common fub suite. A plane-level test exists since 2026-12-30 but covers only the ODT window (`test_mc_dfi_4p0_plane.py`, 8 cells); the command, write and read paths have none, and the command-path test is still in andesite's fub suite | A plane-level test added; the command-path test moved |
 
 : Table DC.10: Steps for the DFI 4.0 plane (MC-066): step 1 done, steps 2 to 6 proposed
 
@@ -284,12 +287,12 @@ No DDR4 board target exists under `projects/fpga-systems`, so none of this can b
 
 ## Open questions and doubts
 
-- **No row lane and one command per DFI cycle (MC-066).** The command surface has one slot per `dfi_clk` cycle, and `rd_phase_i` / `wr_phase_i` are unused (`4p0:383`), so a command cannot be placed on a chosen phase of the DFI word and a row command cannot ride beside a column command. Both controllers run with `CFG_DUAL_ISSUE` 0 for this reason. diorite builds the plane at `DFI_RATE` 4, so three of every four command phases are never used.
-- **The PHY's init-complete is discarded (MC-066)** (`4p0:245`) and `init_done_i` is unused: the plane does not return init-complete to the controller, and neither DDR4 init sequencer waits for it (`diorite_core:1417-1419`).
-- **No lost-beat event and no read-busy (MC-066).** `err_beat_lost_o` and `rd_ret_busy_o` of the aligner are left open (`4p0:350`, `:360`): a read word lost at a full read FIFO raises nothing on this plane.
-- **The static ODT window is built twice, beside the plane (BUG-031, closed 2026-12-30; the placement is open).** The plane carries no ODT. diorite adds a static ODT window beside it (`u_odt_sync`, `diorite_core:1433`), and since 2026-12-30 `andesite_core` builds the same stage (`w_odt_on_src = odt_static_i & init_done_o`, three-flop `u_odt_sync`, `dfi_odt_o = {NUM_RANKS{w_odt_on}}`, `andesite_core:1224-1231`), driven from `PHY_TIMING.odt_static` in `andesite_top` and exported by `andesite_top` and `andesite_top_geared`. Whether that window moves into the shared plane, so that both controllers take it from one place, needs a ruling; so does the CDC form (the combinational AND of two `aclk` flops feeds the synchronizer; registering it first would be cleaner). The reset mode registers keep RTT_NOM, RTT_WR and RTT_PARK off, so nothing in simulation depends on the pin.
-- **`aclk` to `dfi_clk` crossings without a synchronizer or a constraint (ISSUE-035, open).** The plane registers `cke_i`, an `aclk` level in both controllers, once onto `dfi_clk` (`4p0:374-380`): a single-flop crossing when the two clocks are unrelated. `rd_dbi_en_i`, `wr_dbi_en_i` (tied 0 today), `memtype_i`, `parity_en_i`, `gear_i` and the two PHY delays are used by `dfi_clk` logic as they arrive; they must be quasi-static. Outside the plane, each core's `dfi_reset_n_o` leaves from an `aclk` flop without being retimed (`andesite_core:524`; `diorite_core:59-61`, `:841`). If `aclk` and `dfi_clk` are phase-aligned from one clock source these are synchronous paths; whether a DDR4 board would have that arrangement is the open question. No CDC tool was run.
+- **No row lane and one command per DFI cycle (MC-066).** The command surface has one slot per `dfi_clk` cycle, and `rd_phase_i` / `wr_phase_i` are unused (`4p0:417`), so a command cannot be placed on a chosen phase of the DFI word and a row command cannot ride beside a column command. Both controllers run with `CFG_DUAL_ISSUE` 0 for this reason. diorite builds the plane at `DFI_RATE` 4, so three of every four command phases are never used.
+- **The PHY's init-complete is discarded (MC-066)** (`4p0:251`) and the plane's `init_done_i` is the controller's own init-done (it gates ODT), not the PHY's: the plane does not return init-complete to the controller, and neither DDR4 init sequencer waits for it (`diorite_core:1419-1421`).
+- **No lost-beat event and no read-busy (MC-066).** `err_beat_lost_o` and `rd_ret_busy_o` of the aligner are left open (`4p0:356`, `:366`): a read word lost at a full read FIFO raises nothing on this plane.
+- **The static ODT window is in the plane; its CDC form is open (BUG-031, closed 2026-12-30; placement ruled 2026-12-30).** The window was built in `diorite_core` and, from the BUG-031 fix, in `andesite_core`; on 2026-12-30 the Micro Architect ruled it into this plane, so both controllers take `dfi_odt_o` from one place (`4p0:389-416`; the cores only wire `odt_static_i` and `dfi_odt_o`). Still open: the source `odt_static_i & init_done_i` is a combinational AND of two `aclk` levels going straight into the synchronizer (`4p0:399`, `:401-406`); registering it first would be cleaner. The reset mode registers keep RTT_NOM, RTT_WR and RTT_PARK off, so nothing in simulation depends on the pin.
+- **`aclk` to `dfi_clk` crossings without a synchronizer or a constraint (ISSUE-035, open).** The plane registers `cke_i`, an `aclk` level in both controllers, once onto `dfi_clk` (`4p0:380-386`): a single-flop crossing when the two clocks are unrelated. `rd_dbi_en_i`, `wr_dbi_en_i` (tied 0 today), `memtype_i`, `parity_en_i`, `gear_i` and the two PHY delays are used by `dfi_clk` logic as they arrive; they must be quasi-static. Outside the plane, each core's `dfi_reset_n_o` leaves from an `aclk` flop without being retimed (`andesite_core:524`; `diorite_core:59-61`, `:841`). If `aclk` and `dfi_clk` are phase-aligned from one clock source these are synchronous paths; whether a DDR4 board would have that arrangement is the open question. No CDC tool was run.
 - **DBI is built and carries nothing** (Table DC.1; BUG-028 closed by making it impossible to switch on). If DBI is wanted it is a feature to be specified, not a defect.
 - **LPDDR4 does not initialise.** The formatter has no LPDDR4 encoding (`fmt4:56-58`, `:169-172`): with a non-DDR4 `memtype_i` the bus is deselected on every cycle.
-- **Stale comments.** The plane header describes `dfi_init_start_o` as "the CDC's registered init_busy_i" and points at `docs/uarch/PUMICE_DFI_PLANE_UARCH.md` (`4p0:27-33`); the command-path header calls the formatter "the rock-local P1 single-shot formatter" (`cmd4:10`, `:21`), which it no longer is; the formatter header points at andesite's in-tree MAS for its documentation and names the tables that were wrong (`fmt4:13-16`, `:35-37`).
+- **Stale comments.** The plane header describes `dfi_init_start_o` as "the CDC's registered init_busy_i" and points at `docs/uarch/PUMICE_DFI_PLANE_UARCH.md` (`4p0:27-30`); the command-path header calls the formatter "the rock-local P1 single-shot formatter" (`cmd4:10`, `:21`), which it no longer is; the formatter header points at andesite's in-tree MAS for its documentation and names the tables that were wrong (`fmt4:13-16`, `:35-37`).
 - **Not verified:** nothing here has run on a board or through a CDC, formal, synthesis or timing tool. The andesite HAS statements the first edition cited by section number (gear-down entry, alert handling, low-power requests, parity-error counting) are not visible in this plane's RTL.

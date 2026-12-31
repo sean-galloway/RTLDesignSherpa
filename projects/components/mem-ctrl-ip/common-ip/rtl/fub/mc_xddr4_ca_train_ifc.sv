@@ -136,6 +136,11 @@ module mc_xddr4_ca_train_ifc
                         r_exit        <= 1'b0;
                         r_cnt         <= 16'd0;
                         r_timeout_cnt <= 16'd0;
+                        // status is the LAST result, not sticky: a new sweep
+                        // clears the previous sweep's timed-out / converged
+                        // status (memory-controllers BUG-033 'Left', ruled
+                        // 2026-12-30). The counters keep the history.
+                        r_status      <= TELEM_NEVER;
                         if (r_attempts != 16'hFFFF) begin
                             r_attempts <= r_attempts + 16'd1;
                         end

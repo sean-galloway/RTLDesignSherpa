@@ -109,8 +109,9 @@ Lines are `andesite_core.sv` unless stated.
   `CFG_DUAL_ISSUE` is 0 and `SCHED_POLICY.dual_issue` has no effect
   (MC-066, open).
 - **A static ODT window, no per-command ODT, and no data bus inversion.**
-  `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, built beside the
-  DFI plane (`andesite_core.sv:1224-1231`; BUG-031, closed); it is high from
+  `dfi_odt_o` is `PHY_TIMING.odt_static` gated by init done, built inside the
+  DFI plane (`mc_dfi_4p0_plane.sv:389-415`, moved there from `andesite_core`
+  on 2026-12-30; BUG-031, closed); it is high from
   init done whatever the command, and `andesite_odt_ctrl.sv` is still not
   instantiated. DBI is not supported, the init MRS masks MR5 bits 12:11 and
   the plane's DBI enables are tied to 0 (`andesite_scheduler_plane.sv:387-395`;

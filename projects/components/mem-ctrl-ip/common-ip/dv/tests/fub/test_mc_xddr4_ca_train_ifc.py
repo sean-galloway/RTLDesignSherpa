@@ -175,6 +175,12 @@ async def cocotb_test_mc_xddr4_ca_train_ifc(dut):
         chk(rep, "the sweep after a timeout never reported")
         chk(imgs == [0x09, 0x19],
             f"the sweep after a timeout drove {imgs}, expected [enter, exit]")
+        # The status is the LAST result, not sticky (BUG-033 'Left', ruled
+        # 2026-12-30): the clean second sweep reports converged and counts.
+        chk(tb.status() == 1,
+            f"status {tb.status()} != converged(1) after the clean sweep")
+        chk(tb.results() == 1 and tb.timeouts() == 1,
+            f"results/timeouts {tb.results()}/{tb.timeouts()} != 1/1 after the clean sweep")
 
     elif tt == "attempts_count_both_flows":
         await tb.setup()

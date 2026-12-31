@@ -572,19 +572,19 @@ diorite builds the same two blocks behind `DIORITE_PERF_CNT`, with gabbro's taps
 
 | Item | diorite |
 |---|---|
-| Instance of `mc_perf_counters` | `diorite_core.g_perf.u_perf` (`diorite_core.sv:1478-1522`) |
-| Instance of `mc_age_perf_counters` | `diorite_core.g_perf.u_age_perf` (`diorite_core.sv:1523-1531`) |
-| Generate gate | `DIORITE_PERF_CNT`, default 0 in core and top (`diorite_core.sv:129`, `:1477`; `diorite_top_geared.sv:90`, passed at `:699`) |
-| Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`diorite_core.sv:1532-1537`) |
-| `NUM_BANKS` | 16, the flat {BG, BA} (`diorite_core.sv:1479`, `:87`; `diorite_pkg.sv:40`). The per-bank row-outcome state is 16 wide |
-| `ROW_WIDTH` | 15 (`diorite_core.sv:1480`, `:89`; `diorite_pkg.sv:42`) |
-| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` = 16, a `DRIFT` line against granite's 8 (`diorite_core.sv:1481`, `:96`; `diorite_sched_cfg.svh:18`) |
-| `AXI_ID_WIDTH` | `IW` = 8 (`diorite_core.sv:1482`) |
-| `HEAD_LAG`, `R_PER_ID` | constants 1 and 0 (`diorite_core.sv:1483-1484`) |
-| `snap_i`, thresholds | `perf_snap_i`, `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` (`diorite_core.sv:309-311`, `:1488`, `:1526-1528`) from `PERF_CTRL.snap` and `PERF_QDEPTH_CFG` (`diorite_top_geared.sv:844-846`) |
-| Command taps | `w_cmd_v && w_cmd_rdy`, `w_cmd_op`, `w_cmd_ap`; the row-lane taps `cmd2_act_i` and `cmd2_pre_i` are tied 0 because `mc_dfi_4p0_plane` has no row lane (`diorite_core.sv:1489-1493`; memory-controllers MC-066). `PERF_CMD_ACT` and `PERF_CMD_PRE` therefore count the main lane only, which is the only lane diorite has |
-| Row-outcome taps | `w_pick_evt` (declared `:480`, driven by the scheduler plane's `pick_evt_o`, `:1233`), `w_rd_head`, `w_rd_head2`, `w_rd_sch_row`, `w_rd_issue_v && w_rd_issue_rdy`, and `w_bank_row_active[0]` (`diorite_core.sv:1494-1500`) |
-| Event word | `w_age_evt` (`diorite_core.sv:482`, `:1529`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:755`) |
+| Instance of `mc_perf_counters` | `diorite_core.g_perf.u_perf` (`diorite_core.sv:1457-1501`) |
+| Instance of `mc_age_perf_counters` | `diorite_core.g_perf.u_age_perf` (`diorite_core.sv:1502-1510`) |
+| Generate gate | `DIORITE_PERF_CNT`, default 0 in core and top (`diorite_core.sv:129`, `:1456`; `diorite_top_geared.sv:90`, passed at `:699`) |
+| Gate at 0 | `g_no_perf` drives `perf_stat_o` and `perf_age_stat_o` to 0 and names the unread inputs unused (`diorite_core.sv:1511-1516`) |
+| `NUM_BANKS` | 16, the flat {BG, BA} (`diorite_core.sv:1458`, `:87`; `diorite_pkg.sv:40`). The per-bank row-outcome state is 16 wide |
+| `ROW_WIDTH` | 15 (`diorite_core.sv:1459`, `:89`; `diorite_pkg.sv:42`) |
+| `NUM_ENTRIES` | `CFG_NUM_ENTRIES` = 16, a `DRIFT` line against granite's 8 (`diorite_core.sv:1460`, `:96`; `diorite_sched_cfg.svh:18`) |
+| `AXI_ID_WIDTH` | `IW` = 8 (`diorite_core.sv:1461`) |
+| `HEAD_LAG`, `R_PER_ID` | constants 1 and 0 (`diorite_core.sv:1462-1463`) |
+| `snap_i`, thresholds | `perf_snap_i`, `perf_qd_wr_thresh_i`, `perf_qd_rd_thresh_i` (`diorite_core.sv:309-311`, `:1467`, `:1505-1507`) from `PERF_CTRL.snap` and `PERF_QDEPTH_CFG` (`diorite_top_geared.sv:844-846`) |
+| Command taps | `w_cmd_v && w_cmd_rdy`, `w_cmd_op`, `w_cmd_ap`; the row-lane taps `cmd2_act_i` and `cmd2_pre_i` are tied 0 because `mc_dfi_4p0_plane` has no row lane (`diorite_core.sv:1468-1472`; memory-controllers MC-066). `PERF_CMD_ACT` and `PERF_CMD_PRE` therefore count the main lane only, which is the only lane diorite has |
+| Row-outcome taps | `w_pick_evt` (declared `:480`, driven by the scheduler plane's `pick_evt_o`, `:1233`), `w_rd_head`, `w_rd_head2`, `w_rd_sch_row`, `w_rd_issue_v && w_rd_issue_rdy`, and `w_bank_row_active[0]` (`diorite_core.sv:1473-1479`) |
+| Event word | `w_age_evt` (`diorite_core.sv:482`, `:1508`), driven by `g_fifo_store.u_fifo_store.age_evt_o` (`:755`) |
 | Store `HAS_AGE`, `HEAD2_EN`, `BANK_FIFO_DEPTH` | 1, 1 and 8 (`diorite_core.sv:122`, `:111`, `:110`) |
 | Shadows to the register block | `diorite_top_geared.sv:552-586` (`PERF_INFO.built` at `:552`) |
 | Register block | `PERF_*` at 0x300-0x384, the same offsets and fields as granite and gabbro (`diorite_csr.rdl:701-914`; generated map `regs/generated/docs/diorite_csr.md`) |

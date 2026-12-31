@@ -163,7 +163,7 @@ read and write phase inputs are unused (memory-controllers MC-066; step 1
 of six, moving the DDR4 command formatter into `common-ip` as
 `mc_xddr4_dfi_cmd_formatter`, is done). Data-bus inversion is not supported
 by either DDR4 controller: both tie the plane's inversion enables to 0
-(DC:1385-1386; memory-controllers BUG-028). Its crossings from the
+(DC:1386-1387; memory-controllers BUG-028). Its crossings from the
 controller clock to the DFI clock are an open item (memory-controllers
 ISSUE-035). The plane's chapter is
 `docs/shared_mas/ch_dfi_4p0_plane/01_dfi_4p0_plane.md`.

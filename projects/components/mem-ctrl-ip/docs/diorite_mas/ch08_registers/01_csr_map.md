@@ -547,7 +547,6 @@ LPDDR4 ends in `STATUS.init_error`.
 | `INIT_TIMING1.t_mrd_wait` | 0x02 | 0x04 |
 | `INIT_TIMING1.t_rfc_wait` | hole in diorite | 0x10 |
 | `INIT_TIMING1.t_rp_wait` | hole in diorite | 0x08 |
-| `PHY_TIMING.odt_static` | 0x1 | hole in andesite |
 | `PHY_TIMING.t_phy_wrdata` | 0x0 | hole in andesite |
 | `SCHED_POLICY.age_thresh` | 0x04 | 0x00 |
 | `SCHED_POLICY.dir_mode` | 0x0 | 0x1 |
@@ -562,9 +561,10 @@ LPDDR4 ends in `STATUS.init_error`.
 : Table 21.17: Field resets and holes of diorite against andesite (registers present in both)
 
 `ID.n_phases` is 4 on diorite (a 1:4 DFI) against 2 on andesite.
-`PHY_TIMING` gains `t_phy_wrdata` [25:24] and `odt_static` [28] on diorite,
-because `diorite_core` builds the write-data offset and the static ODT stage
-(Chapter 13). `SCHED_POLICY.dir_mode` resets 0 on diorite (read priority off)
+`PHY_TIMING` gains `t_phy_wrdata` [25:24] on diorite, because `diorite_core`
+builds the write-data offset (Chapter 13); `odt_static` [28] is live on both
+(reset 0x1), the static ODT window being in the shared `mc_dfi_4p0_plane`
+since 2026-12-30. `SCHED_POLICY.dir_mode` resets 0 on diorite (read priority off)
 and 1 on andesite, and `SCHED_WR_WM.wr_batch_max` reads 0xFF (the package
 value `DIR_BATCH_MAX`, read-only) against andesite's writable 0x10.
 

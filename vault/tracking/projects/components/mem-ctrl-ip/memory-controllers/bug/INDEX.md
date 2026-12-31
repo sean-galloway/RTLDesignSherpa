@@ -52,10 +52,10 @@ None.
   field. CLOSED 2026-12-30: 2 x `INIT_TIMING0.t_init_wait` on a 17-bit sequencer, as diorite;
   `INIT_TIMING1.t_rp_wait` is a hole. [closed/BUG-032.md](closed/BUG-032.md).
 - **BUG-031** -- andesite had no ODT output. CLOSED 2026-12-30: `dfi_odt_o` from `odt_static` and
-  init-done, as diorite; the shared-plane form still needs a ruling. [closed/BUG-031.md](closed/BUG-031.md).
+  init-done, as diorite; the window moved into the shared plane `mc_dfi_4p0_plane` 2026-12-30 (ruled). [closed/BUG-031.md](closed/BUG-031.md).
 - **BUG-033** -- `mc_xddr4_ca_train_ifc` left `cmd_req_o` high after an MPC handshake timeout
   (andesite, diorite; outside audit). CLOSED 2026-12-29: the timeout arm clears it; new cell
-  `timeout_drops_the_command_request`, red then green. [closed/BUG-033.md](closed/BUG-033.md).
+  `timeout_drops_the_command_request`, red then green; 2026-12-30: status ruled last-result, cleared at sweep start, same cell extended. [closed/BUG-033.md](closed/BUG-033.md).
 - **BUG-030** -- diorite `TIMINGS_RTP_RTW.tRTW` reset 8 against `diorite_core` `T_RTW` 2. CLOSED
   2026-12-29: the register resets 2 (the JEDEC term, 8 nCK) and the field is in the top bench's
   reset-equals-core table. [closed/BUG-030.md](closed/BUG-030.md).

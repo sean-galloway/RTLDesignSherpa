@@ -1169,6 +1169,7 @@ module andesite_core
         .rd_last_o          (w_ret_last),
         .init_busy_i        (w_init_busy),
         .init_done_i        (init_done_o),
+        .odt_static_i       (odt_static_i),
         // DBI is not supported (wd_dbi_i tied 0, rd_dbi_o open above): the
         // plane's enables are 0 whatever MR5 holds (memory-controllers BUG-028)
         .rd_dbi_en_i        (1'b0),
@@ -1193,6 +1194,7 @@ module andesite_core
         .dfi_cs_o           (dfi_cs_o),
         .dfi_cke_o          (dfi_cke_o),
         .dfi_parity_in_o    (dfi_parity_in_o),
+        .dfi_odt_o          (dfi_odt_o),
         .dfi_wrdata_o       (dfi_wrdata_o),
         .dfi_wrdata_en_o    (dfi_wrdata_en_o),
         .dfi_wrdata_mask_o  (dfi_wrdata_mask_o),
@@ -1205,29 +1207,5 @@ module andesite_core
         .dfi_init_start_o   (dfi_init_start_o),
         .dfi_init_complete_i(dfi_init_complete_i)
     );
-
-    // ======================================================================
-    // DFI ODT (dfi_clk): diorite_core's static ODT (memory-controllers
-    // BUG-031). mc_dfi_4p0_plane carries no ODT, so it is built beside the
-    // plane, as diorite does: odt_static_i gated by init_done -- low through
-    // power-up and the init MRS chain, high from init done, low again the
-    // cycle a restart drops init_done -- on every rank. mc_dfi_4p0_plane is
-    // always built crossing here (DFI_CDC_EN at its default), so this is
-    // diorite's g_odt_sync form: a 3-flop synchronizer into dfi_clk. Not a
-    // per-command window: no RTT_WR / RTT_NOM switching around a write (the
-    // reset mode registers keep the RTT fields off, BUG-029). Moving the stage
-    // into the shared plane for both DDR4 controllers is pending a ruling.
-    // andesite_odt_ctrl (fub/) is the per-rank policy form; it is not used
-    // (it asserts ODT in its park state and runs on aclk).
-    // ======================================================================
-    logic w_odt_on_src, w_odt_on;
-    assign w_odt_on_src = odt_static_i & init_done_o;
-    cdc_synchronizer #(.WIDTH(1), .FLOP_COUNT(3)) u_odt_sync (
-        .clk      (dfi_clk),
-        .rst_n    (w_aresetn_dfi),
-        .async_in (w_odt_on_src),
-        .sync_out (w_odt_on)
-    );
-    assign dfi_odt_o = {NUM_RANKS{w_odt_on}};
 
 endmodule : andesite_core

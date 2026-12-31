@@ -1,4 +1,4 @@
-// diorite_core.sv:1477-1540. mc_perf_counters / mc_age_perf_counters: counter flops -> Registered; the generate gate -> Optional.
+// diorite_core.sv:1456-1519. mc_perf_counters / mc_age_perf_counters: counter flops -> Registered; the generate gate -> Optional.
 digraph g_71_diorite_perf_counters {
     rankdir=TB;
     node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];

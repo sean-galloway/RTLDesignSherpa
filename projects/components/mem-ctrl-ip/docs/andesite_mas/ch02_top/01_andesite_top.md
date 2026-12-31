@@ -128,7 +128,7 @@ glue (`:417-615`). The glue is combinational:
 
 The phase clamp has no effect downstream today: `mc_dfi_4p0_plane` does not
 read `rd_phase_i` or `wr_phase_i`
-(`common-ip/rtl/macro/mc_dfi_4p0_plane.sv:383-384`; MC-066, open).
+(`common-ip/rtl/macro/mc_dfi_4p0_plane.sv:417-418`; MC-066, open).
 
 Status travels the other way (`:248-322`). `hwif_in` is first set to all
 zeros (`'{default: '0}`, `:249`) and the connected fields are then

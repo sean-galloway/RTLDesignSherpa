@@ -622,8 +622,8 @@ request. No board point: the resets are the values the
 andesite_core suite runs against the DFI slave model.
 t_phy_wrdata [25:24] is a hole (the DFI 4.0 plane has no
 write-data offset). odt_static: drive DFI ODT high on every
-rank once init is done (diorite's static ODT stage, in
-andesite_core beside the plane; memory-controllers BUG-031).</p>
+rank once init is done (the static ODT window in
+mc_dfi_4p0_plane; memory-controllers BUG-031).</p>
 
 | Bits|  Identifier |Access|Reset|Name|
 |-----|-------------|------|-----|----|

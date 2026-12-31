@@ -109,10 +109,10 @@ default parameters.
 | ZQ controller | `mc_xddr4_zq_ctrl` | `u_zq` (`:952`) | yes | 11, 15 | Figure 11.2 |
 | Training plane | `mc_xddr4_training_plane` | `u_train_plane` (`:1255`) | yes, write leveling live | 12, 17 | Figures 12.1, 12.2 |
 | DFI 4.0 plane | `mc_dfi_4p0_plane` | `u_dfi_plane` (`:1346`) | yes | 13, 16 | Figure 13.1 |
-| Static ODT | `cdc_synchronizer` | `u_odt_sync` (`:1433`) | yes | 13 | Figure 13.2 |
-| Write-data offset | delay line | `r_wrdata_dly` (`:1453-1472`) | yes | 13 | Figure 13.3 |
-| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | `u_perf`, `u_age_perf` (`:1478`, `:1523`) | no (`DIORITE_PERF_CNT` 0) | 18, 19 | Figure 18.1 |
-| Ocelus plane | `mc_ocelus_plane` | `u_ocelus_plane` (`:1542`) | no (`HAS_MON` 0) | 18, 20 | Figure 18.2 |
+| Static ODT window | `cdc_synchronizer`, inside `mc_dfi_4p0_plane` | `u_dfi_plane.u_odt_sync` (`mc_dfi_4p0_plane.sv:401`) | yes | 13 | Figure 13.2 |
+| Write-data offset | delay line | `r_wrdata_dly` (`:1432-1451`) | yes | 13 | Figure 13.3 |
+| Performance counters | `mc_perf_counters`, `mc_age_perf_counters` | `u_perf`, `u_age_perf` (`:1457`, `:1502`) | no (`DIORITE_PERF_CNT` 0) | 18, 19 | Figure 18.1 |
+| Ocelus plane | `mc_ocelus_plane` | `u_ocelus_plane` (`:1521`) | no (`HAS_MON` 0) | 18, 20 | Figure 18.2 |
 
 : Table 3.1: Every block `diorite_core` and `diorite_top_geared` instantiate
 

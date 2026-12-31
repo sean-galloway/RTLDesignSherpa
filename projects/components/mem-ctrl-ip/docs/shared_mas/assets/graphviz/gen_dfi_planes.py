@@ -185,23 +185,27 @@ PLANES = {
     "dfi4p0_plane": dict(
         name="mc_dfi_4p0_plane", bar_w=12, nodesep="1.5",
         rd_dst="to mc_axi4_plane's read return",
-        title="mc_dfi_4p0_plane - DFI 4.0 boundary:\\nthe shared pipeline + DDR4 / LPDDR4 command path + DBI",
-        title_attr='<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI</B>>',
+        title="mc_dfi_4p0_plane - DFI 4.0 boundary:\\nthe shared pipeline + DDR4 / LPDDR4 command path + DBI + static ODT window",
+        title_attr='<<B>mc_dfi_4p0_plane - DFI 4.0 boundary: the shared DFI pipeline + the DDR4 command path<BR/>(one command per DFI cycle) + DBI + static ODT window</B>>',
         wd_src="from the storage-plane's write-data drain",
         wd_lbl="write data + strb + DBI + last",
         rd_lbl="read data + DBI + resp + last",
         legend=(COMMON_LEGEND + "  parity_en: CA parity on the command path\\l"
                 "  wr_dbi_en / rd_dbi_en: data bus inversion (andesite and diorite tie both 0)\\l"
                 "  cke_i: one flop onto dfi_cke\\l"
+                "  odt_static: static ODT window level (init_done gated)\\l"
                 "  rd_phase / wr_phase are ports but unused here\\l"),
         cmd_label="DFI 4.0 Command Path\\nmc_dfi_4p0_cmd_path - FUB\\none command per DFI cycle (no per-phase slots);\\npins from mc_xddr4_dfi_cmd_formatter: ACT_n,\\nbank group, CA parity, DESELECT when idle;\\nWR waits for its staged-burst token,\\nRD for a free aligner slot",
         wr_note="drive t_phy_wrlat cycles after the write fire;\\ndata comb from the FIFO head; write DBI (HAS_DBI=1)",
         rd_note="dfi_rddata_en t_rddata_en cycles after the read fire;\\ncapture comb into the FIFO; read DBI flags pass through",
-        bar="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init",
-        extra_nodes="",
-        extra_edges='',
-        r0_extra="", r0_chain="",
-        r1_extra="", r1_chain="",
+        bar="DDR PHY (DFI 4.0 pin bus, dfi_clk) - command + ACT_n / BG / parity / CKE (flopped), dfi_wrdata (comb), dfi_rddata, dfi_init, dfi_odt",
+        extra_nodes=('    p_odt [label="Static ODT level in (aclk level)\\nodt_static_i and init_done_i", fillcolor="white"];\n'
+                     '    odt_win [label="Static ODT Window\\nodt_static_i AND init_done_i (comb) ->\\n3-flop cdc_synchronizer u_odt_sync (DFI_CDC_EN 1)\\nor one flop g_odt_reg (DFI_CDC_EN 0), dfi_clk;\\nreplicated onto every rank"];\n'),
+        extra_edges=('    // ---- static ODT window: straight dashed lane, far-right margin ----\n'
+                     '    p_odt   -> odt_win [style=dashed, xlabel="odt_static_i AND   \\ninit_done_i   "];\n'
+                     '    odt_win -> bar     [xlabel="dfi_odt_o\\n(NUM_RANKS bits)"];\n'),
+        r0_extra="p_odt;", r0_chain="-> p_odt ",
+        r1_extra="odt_win;", r1_chain="-> odt_win ",
     ),
 }
 
@@ -243,7 +247,8 @@ CLASSES = {"dfi2p1_plane": dict(BASE, fmt_main="registered",
                                        fmt_row2="registered_opt", merge="logic"),
            "dfi3p1_plane": dict(BASE, fmt_main="registered",
                                        fmt_row2="registered_opt", merge="logic"),
-           "dfi4p0_plane": dict(BASE, cmd_path="registered")}
+           "dfi4p0_plane": dict(BASE, cmd_path="registered", p_odt="interface",
+                                       odt_win="registered")}
 RETURNS = {("p_rd", "cdc_rd"), ("cdc_rd", "rd_al"), ("rd_al", "bar")}
 
 
