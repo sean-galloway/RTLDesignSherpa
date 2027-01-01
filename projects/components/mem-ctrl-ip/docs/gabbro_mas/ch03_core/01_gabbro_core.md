@@ -820,8 +820,6 @@ source calls it quasi-static (`:1425`). On the board the delay line is 3 x
   (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:15-17`).
   The values in Tables 5.4 to 5.7 are therefore inherited settings, not
   gabbro measurements.
-- **No board has run `FIXED_TIMINGS` 1 yet.** It is the board build's default
-  since 2026-12-31, checked in simulation and synthesis only.
 - **`dfi_reset_n_o` and `dfi_cke_o` are `aclk`-domain levels** presented on
   the DFI bus without a synchronizer (`:42-46`, `:535`, `:865`). On a
   split-clock build (`DFI_CDC_EN` 1, the core default) the integrator must

@@ -562,6 +562,22 @@ Suites, func level, from clean, at pool 8 / depth 8: gabbro macro 4 passed; gabb
 
 **Realistic and unrealistic cells.** The Micro Architect ruled on 2026-12-29 that every cell is always run and that the unrealistic cells are reported in a table of their own; the tags and the reasons are in the store chapter and in `cell_realism_tags_2026-12-29.csv`. gabbro at the ruled pool 16 / depth 8, on the 285-cell suite it shares with granite since 2026-12-29 (the fixed-id half-burst cells added), against pool 16 / depth 16 run the same day, 0 mismatches in both: realistic cells (28) write -0.2 %, read -0.1 %, total -0.2 %, worst cell -0.8 %, none down 2 percent or more; unrealistic cells (257) write -0.3 %, read 0.0 %, total -0.2 %, worst -5.4 % (`every/*/col_major_interleaved_bl16`), 7 down 2 percent or more and 1 up.
 
+## The fixed-timing build, 2026-12-31 (MC-051)
+
+The board build now carries the JEDEC timings as constants (`FIXED_TIMINGS` 1). Two bitstreams from one commit, 4feb35150, 100 MHz: the shipped build, and a control with `GABBRO_FIXED_TIMINGS=0`. The control has the same LUT, FF and slack as the pool 16 / depth 8 build above.
+
+| Routed, Genesys2, 100 MHz | Runtime registers | Fixed timings |
+|---|---|---|
+| Controller, LUT / FF | 14,033 / 10,953 | 12,635 / 10,429 |
+| Whole board design, LUT / FF | 52,644 / 49,692 | 51,060 / 49,166 |
+| Worst setup / hold slack, ns | +0.771 / +0.051 | +0.504 / +0.047 |
+
+: Table 18.16: gabbro with runtime and fixed timings
+
+The worst path is a reset in both builds: the recovery of the controller's reset into the narrow packer on the fixed build, the harness reset into the traffic generator's registers on the control.
+
+Board, `--txn-scale 4000`, the 289-cell run, each bitstream programmed twice, images read back and verified: 0 mismatches in all four runs. Fixed (two runs) against runtime (two runs and `sku100p16d8f`), mean per-cell change: realistic cells (28) write -0.08 %, read +0.04 %, worst -1.7 %; unrealistic cells (261) write +0.01 %, read -0.04 %, worst -2.6 %. Single cells of `half_burst8` and `half_gap` swing more than that between runs of one bitstream: up to 10.4 % on the runtime build, 8.6 % on the fixed one (ISSUE-019). No cell is outside the runtime build's range in both fixed runs.
+
 ## Status
 
 | Item | State |

@@ -1,0 +1,5 @@
+controller,board,mc_clk_mhz,FIXED_TIMINGS,commit,ctrl_lut,ctrl_ff,board_lut,board_ff,wns_ns,whs_ns,bit_sha256_16
+granite,NexysA7,75,0,4feb35150,8607,5871,40934,36533,0.909,0.024,538b1928690adc54
+granite,NexysA7,75,1,4feb35150,7318,5322,39524,35979,0.668,0.014,b7664e9386db1722
+gabbro,Genesys2,100,0,4feb35150,14033,10953,52644,49692,0.771,0.051,caa9af1e710063b8
+gabbro,Genesys2,100,1,4feb35150,12635,10429,51060,49166,0.504,0.047,1ff602eb7e95a50a

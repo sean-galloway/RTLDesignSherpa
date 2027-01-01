@@ -76,3 +76,14 @@ live granite case.
   this swing.
 - Next as before: repeat programmings of one bitstream, granite and gabbro,
   and test the refresh-phase and host-timing candidates.
+
+## Data point 2026-12-31: two bitstreams, repeated programmings (MC-051)
+
+- gabbro, runtime timings, two programmings of one bitstream plus the
+  2026-12-29 build of the same design: up to 10.4 % on a read cell, 15 read
+  cells over 1 %. Fixed timings, two programmings: 8.6 %, 11 cells. All in
+  `half_burst8` and `half_gap`; the realistic cells move too little to matter
+  except `half_pair_gap0_fid` (3.5 %).
+- granite, `half_gap` at gap 0: two levels, writes 283.1 or 288.2 MB/s, reads
+  281.8 or 286.3, on both builds. Which one a cell reads changes per run.
+- So compile-time timings do not remove it: the timing registers are not the mechanism.

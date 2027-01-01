@@ -279,3 +279,19 @@ Suites at 8 entries, func level, from clean: granite macro 4 passed; granite top
 The loss is on the write side and is largest where the traffic is spread across many banks at once. The run halved the pool and the per-queue depth together, so it does not separate the two. The store chapter has the same numbers in tables, with gabbro's, in the section "Pool size and queue depth (MC-065, 2026-12-29)".
 
 **Realistic and unrealistic cells.** The Micro Architect ruled on 2026-12-29 that every cell is always run and that the unrealistic cells are reported in a table of their own; the tags and the reasons are in the store chapter and in `cell_realism_tags_2026-12-29.csv`. granite at pool 8: realistic cells (28) write -0.4 %, read -0.1 %, total -0.3 % at 75 MHz and -0.3 %, 0.0 %, -0.2 % at 100 MHz, worst cell -7.5 % (`windows/defaults/random_bl8`), 1 cell down 2 percent or more at each clock; unrealistic cells (257) total -3.3 % at both clocks, worst -24.5 %, 95 and 102 cells down 2 percent or more.
+
+## The fixed-timing build, 2026-12-31 (MC-051)
+
+The board build now carries the JEDEC timings as constants (`FIXED_TIMINGS` 1). Two bitstreams from one commit, 4feb35150, 75 MHz, `ExtraTimingOpt`: the shipped build, and a control with `GRANITE_FIXED_TIMINGS=0`. The control has the same LUT, FF and slack as the 2026-12-29 build above, so the `sku75e8` board results stand for the runtime registers.
+
+| Routed, Nexys A7, 75 MHz | Runtime registers | Fixed timings |
+|---|---|---|
+| Controller, LUT / FF | 8,607 / 5,871 | 7,318 / 5,322 |
+| Whole board design, LUT / FF | 40,934 / 36,533 | 39,524 / 35,979 |
+| Worst setup / hold slack, ns | +0.909 / +0.024 | +0.668 / +0.014 |
+
+: Table 17.9: granite with runtime and fixed timings
+
+The worst path of the fixed build is inside the pick core (`r_is_col` to `r_win_cls`); the control's is in the traffic generator's registers.
+
+Board, `--txn-scale 4000`, the eight profiles, image read back and verified, 128 MB memory test clean: 289 cells, 0 mismatches. Against `sku75e8`, per cell: realistic cells (28) write -0.03 %, read 0.00 % on average, worst -0.7 %; unrealistic cells (261) write 0.00 %, read 0.00 %, worst -1.8 %. The only cells that move more than 1 % are `half_gap` at gap 0, which read one of two levels; repeating the profile on both builds showed the same 1.6 to 1.8 % step between two runs of the runtime build (ISSUE-019). The set at 100 MHz has not been built or run.
