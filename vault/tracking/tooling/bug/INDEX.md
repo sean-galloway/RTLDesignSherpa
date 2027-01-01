@@ -2,7 +2,7 @@
 
 # tooling — bugs
 
-**Next ID: BUG-019** — never recycle a number, even when its item closed.
+**Next ID: BUG-021** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 17 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,6 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
+- **BUG-020** — the golden DRAM model dates the last write beat BL cycles after a write, not BL/2, so its hard tWR / tWTR checks refuse legal BL8 traffic
 - **BUG-018** — concurrent agents on the shared trunk truncate each other's
   `__pycache__` bytecode: `EOFError: marshal data too short` at import,
   masquerading as DV/move regressions (traceback paths can predate a move —

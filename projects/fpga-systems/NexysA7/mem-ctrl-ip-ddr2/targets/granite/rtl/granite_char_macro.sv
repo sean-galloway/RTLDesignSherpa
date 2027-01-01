@@ -707,6 +707,34 @@ module granite_char_macro
 
     // Host AXI is AXI_DATA_WIDTH; controller core + DFI run at DRAM_BEAT_WIDTH*DFI_RATE.
     // granite_top_geared bridges host<->core widths with the formal converters.
+`ifdef APLITE
+    // the aplite target (memory-controllers MC-051): aplite fixes its own build
+    // options, so only geometry and the timing set go in
+    aplite_top_geared #(
+        .HOST_AXI_DATA_WIDTH (AXI_DATA_WIDTH),
+        .AXI_ID_WIDTH    (AXI_ID_WIDTH),
+        .AXI_ADDR_WIDTH  (AXI_ADDR_WIDTH),
+        .NUM_RANKS       (NUM_RANKS),
+        .NUM_BANKS       (NUM_BANKS),
+        .ROW_WIDTH       (ROW_WIDTH),
+        .COL_WIDTH       (COL_WIDTH),
+        .DFI_RATE        (DFI_RATE),
+        .DRAM_BEAT_WIDTH (DRAM_BEAT_WIDTH),
+        .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
+        .DRAM_BL         (DRAM_BL),
+        .CSR_ADDR_W      (APB_ADDR_WIDTH),
+        .HAS_LPDDR2      (HAS_LPDDR2),
+        .DFI_CDC_EN      (DFI_CDC_EN),
+        .APLITE_PERF_CNT (GRANITE_PERF_CNT),
+        .FIXED_TIMINGS   (FIXED_TIMINGS),
+        .T_RCD      (int'(FIXED_T[111:104])), .T_RP       (int'(FIXED_T[103:96])),
+        .T_RP_AP_RD (int'(FIXED_T[95:88])),   .T_RP_AP_WR (int'(FIXED_T[87:80])),
+        .T_RAS      (int'(FIXED_T[79:72])),   .T_RC       (int'(FIXED_T[71:64])),
+        .T_WR       (int'(FIXED_T[63:56])),   .T_RTP      (int'(FIXED_T[55:48])),
+        .T_FAW      (int'(FIXED_T[47:40])),   .T_RRD      (int'(FIXED_T[39:32])),
+        .T_WTR      (int'(FIXED_T[31:24])),   .T_RTW      (int'(FIXED_T[23:16])),
+        .T_CCD      (int'(FIXED_T[15:8])),    .T_RFC      (int'(FIXED_T[7:0]))
+`else
     granite_top_geared #(
         .HOST_AXI_DATA_WIDTH (AXI_DATA_WIDTH),
         .AXI_ID_WIDTH    (AXI_ID_WIDTH),
@@ -755,6 +783,7 @@ module granite_char_macro
         .T_FAW      (int'(FIXED_T[47:40])),   .T_RRD      (int'(FIXED_T[39:32])),
         .T_WTR      (int'(FIXED_T[31:24])),   .T_RTW      (int'(FIXED_T[23:16])),
         .T_CCD      (int'(FIXED_T[15:8])),    .T_RFC      (int'(FIXED_T[7:0]))
+`endif
     ) u_ctrl (
         .aclk                  (mc_clk),
         .aresetn               (mc_rst_n),

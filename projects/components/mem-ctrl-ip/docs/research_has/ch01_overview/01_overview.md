@@ -31,7 +31,7 @@ answers a different question
 
 | Class | What it is for | Members |
 |---|---|---|
-| Budget | Least area, for one or two active banks | aplite (DDR2, planned) |
+| Budget | Least area, for one or two active banks | aplite (DDR2) |
 | PARE-MS | The PARE multi-stream scheduler | rhyolite (DDR2, planned) |
 | Perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, simulated since 2026-12-29, no board) |
 | Research | The proving ground | pumice (DDR2), scoria (DDR3), andesite (DDR4) |

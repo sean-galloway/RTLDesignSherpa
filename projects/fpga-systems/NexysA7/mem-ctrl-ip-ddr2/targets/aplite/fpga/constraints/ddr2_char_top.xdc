@@ -1,0 +1,1 @@
+../../../granite/fpga/constraints/ddr2_char_top.xdc

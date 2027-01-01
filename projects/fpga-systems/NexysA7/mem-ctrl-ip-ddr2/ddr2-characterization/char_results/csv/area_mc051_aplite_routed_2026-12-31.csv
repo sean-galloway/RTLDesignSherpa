@@ -1,0 +1,2 @@
+controller,board,mc_clk_mhz,FIXED_TIMINGS,ctrl_lut,ctrl_ff,board_lut,board_ff,wns_ns,whs_ns,bit_sha256_16
+aplite,NexysA7,75,1,3927,3209,36129,33888,0.474,0.021,f6bf9ff3cc7ffde7

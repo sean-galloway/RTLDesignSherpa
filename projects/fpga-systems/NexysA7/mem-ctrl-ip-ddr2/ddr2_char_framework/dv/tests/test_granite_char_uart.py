@@ -178,6 +178,9 @@ async def _dfi_rd_trace_granite(dut, log, limit=60):
 
 @cocotb.test(timeout_time=50, timeout_unit="ms")
 async def cocotb_test_granite_uart_smoke(dut):
+    if os.environ.get("TEST_APLITE") == "1":
+        # a lost APLITE define would build granite and pass everything below
+        assert int(dut.u_dut.u_dut.u_ctrl.u_granite.STORE_QUEUES.value) == 2, "not an aplite build"
     """Board-failing shape: multi-beat (blen=4) wr+rd through the REAL
     engines and the REAL UART path. On the A7 this wedges with zero DFI
     commands; here it must pass once the entry-store seam is fixed."""
@@ -292,16 +295,23 @@ def test_granite_uart_smoke_fixed_timings(request):
          {"TEST_FIXED_TIMINGS": "1"})
 
 
+def test_aplite_uart_smoke(request):
+    """aplite (memory-controllers MC-051): the same harness and host program with
+    aplite_top_geared as the controller, its timings fixed."""
+    _run(request, "cocotb_test_granite_uart_smoke", {"FIXED_TIMINGS": "1"},
+         {"TEST_FIXED_TIMINGS": "1", "TEST_APLITE": "1"}, controller="aplite")
+
+
 def test_granite_uart_ocelus(request):
     """The Ocelus plane on the board harness (HAS_MON = 1); its OFF state is the smoke."""
     _run(request, "cocotb_test_granite_uart_ocelus", {"HAS_MON": "1"})
 
 
-def _run(request, testcase, extra_params, more_env=None):
+def _run(request, testcase, extra_params, more_env=None, controller="granite"):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_char_uart_tb_top"
     filelist_path = ("projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/"
-                     "ddr2_char_framework/dv/filelists/granite_char_uart_tb_top.f")
+                     f"ddr2_char_framework/dv/filelists/{controller}_char_uart_tb_top.f")
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root, filelist_path=filelist_path)
 
@@ -339,7 +349,7 @@ def _run(request, testcase, extra_params, more_env=None):
               "DFI_RATE": str(DFI_RATE),
               "DRAM_BL": str(DRAM_BL), **extra_params}
     compile_args = [
-        "+define+USE_ASYNC_RESET",
+        "+define+USE_ASYNC_RESET", *(["+define+APLITE"] if controller == "aplite" else []),
         FIELD_COMBO_VLT, "-Wno-UNUSED", "-Wno-UNDRIVEN", "-Wno-WIDTH",
         "-Wno-CASEINCOMPLETE", "-Wno-SELRANGE", "-Wno-DECLFILENAME",
         "-Wno-UNUSEDSIGNAL", "-Wno-VARHIDDEN", "-Wno-IMPLICIT",

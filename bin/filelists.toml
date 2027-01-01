@@ -334,6 +334,18 @@ filelist_dirs = [
 ]
 
 [[area]]
+name = "aplite"
+kind = "component"
+# DDR2/LPDDR2 BUDGET product: granite_top_geared with its build options fixed in
+# one wrapper (memory-controllers MC-051). No other RTL.
+rtl_roots = ["projects/components/mem-ctrl-ip/budget-ip/aplite-ddr2-lpddr2/rtl"]
+filelist_dirs = [
+    "projects/components/mem-ctrl-ip/budget-ip/aplite-ddr2-lpddr2/rtl/filelists",
+    "projects/components/mem-ctrl-ip/budget-ip/aplite-ddr2-lpddr2/dv/filelists",
+    "projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/aplite/rtl/filelists",
+]
+
+[[area]]
 name = "gabbro"
 kind = "component"
 # DDR3 PRODUCT (v3): granite's composition on the DDR3 stack (common-ip

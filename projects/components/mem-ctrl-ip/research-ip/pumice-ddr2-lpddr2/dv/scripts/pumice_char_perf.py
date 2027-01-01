@@ -307,7 +307,7 @@ def main() -> int:
     ap.add_argument("--dram-bl", default="4", choices=("4", "8"),
                     help="DDR2 burst length of the build (4 = the SKU; 8 = the MC-044 gate "
                          "geometry, one DRAM burst = 2 AXI beats)")
-    ap.add_argument("--controller", default="pumice", choices=("pumice", "granite"),
+    ap.add_argument("--controller", default="pumice", choices=("pumice", "granite", "aplite"),
                     help="which char harness is the DUT (memory-controllers MC-045: granite "
                          "runs the same profiles and cells); names the model and the CSV")
     ap.add_argument("--agg-depth", default="0",

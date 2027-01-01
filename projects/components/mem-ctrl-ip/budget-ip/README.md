@@ -28,10 +28,11 @@ active at a time. aplite (DDR2) is the first controller here. Like the
 perf-efficient line it is a configuration of the
 [`common-ip`](../common-ip/) stack, not a new RTL tree.
 
-aplite has no directory yet. Its store and pick are being settled in the
-Ramulator2 model first, then in RTL as a granite build option
-(`STORE_BACKEND`). It gets `aplite-ddr2-lpddr2/` here when it has its own
-core, CSR block and tests.
+aplite's whole RTL is one wrapper,
+[`aplite_top_geared`](aplite-ddr2-lpddr2/rtl/top/aplite_top_geared.sv), which
+instantiates `granite_top_geared` with aplite's options fixed. There is no aplite
+core, CSR block or register map: software drives it as granite.
 
+- Product: [`aplite-ddr2-lpddr2/`](aplite-ddr2-lpddr2/README.md)
 - Proposal: [`../docs/aplite_uarch_proposal.md`](../docs/aplite_uarch_proposal.md)
 - Tracker: `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/active/MC-051.md`

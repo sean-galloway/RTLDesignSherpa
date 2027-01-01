@@ -9,6 +9,8 @@
 //          pumice_top_csr_tb_top, so the pumice TB class drives it unchanged.
 //          The geometry parameters are forwarded to the DUT, nothing else is
 //          overridden: every other knob stays at the granite default (the SKU).
+//          +define+APLITE builds aplite_top_geared instead (budget-ip, memory-
+//          controllers MC-051), same ports, from aplite's own tests.
 `timescale 1ns / 1ps
 
 module granite_top_tb_top
@@ -23,6 +25,22 @@ module granite_top_tb_top
     parameter int DRAM_BEAT_WIDTH = 64,
     parameter int DRAM_BL             = 8,
     parameter int DRAM_DEVICE_WIDTH = DRAM_BEAT_WIDTH,  // physical device word (x16 => 16)
+    // the timing constants of a FIXED_TIMINGS build; the defaults are granite_csr's resets
+    parameter bit FIXED_TIMINGS  = 1'b0,
+    parameter int T_RCD = 15,
+    parameter int T_RP = 15,
+    parameter int T_RAS = 31,
+    parameter int T_RC = 31,
+    parameter int T_WR = 15,
+    parameter int T_RTP = 4,
+    parameter int T_FAW = 35,
+    parameter int T_RRD = 6,
+    parameter int T_WTR = 4,
+    parameter int T_RTW = 6,
+    parameter int T_CCD = 4,
+    parameter int T_RFC = 16,
+    parameter int T_RP_AP_RD = 15,
+    parameter int T_RP_AP_WR = 15,
     parameter int DW  = DRAM_BEAT_WIDTH * DFI_RATE,
     parameter int SW  = DW / 8,
     parameter int IW  = AXI_ID_WIDTH,
@@ -94,12 +112,19 @@ module granite_top_tb_top
     assign phy_dfi_phymstr_req=0; assign phy_dfi_training_active=0; assign phy_dfi_training_phase=0;
     assign phy_dfi_cke='1; assign phy_dfi_dram_clk_disable=0;
 
+`ifdef APLITE
+    aplite_top_geared #(
+`else
     granite_top_geared #(
+`endif
         .HOST_AXI_DATA_WIDTH(DW), .AXI_USER_WIDTH(1),
         .AXI_ID_WIDTH(IW), .AXI_ADDR_WIDTH(AW), .NUM_RANKS(NUM_RANKS),
         .NUM_BANKS(NUM_BANKS), .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH), .DRAM_BL(DRAM_BL),
-        .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH), .CSR_ADDR_W(12)
+        .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH), .CSR_ADDR_W(12),
+        .FIXED_TIMINGS(FIXED_TIMINGS),
+        .T_RCD(T_RCD), .T_RP(T_RP), .T_RAS(T_RAS), .T_RC(T_RC), .T_WR(T_WR), .T_RTP(T_RTP), .T_FAW(T_FAW),
+        .T_RRD(T_RRD), .T_WTR(T_WTR), .T_RTW(T_RTW), .T_CCD(T_CCD), .T_RFC(T_RFC), .T_RP_AP_RD(T_RP_AP_RD), .T_RP_AP_WR(T_RP_AP_WR)
     ) u_top (
         .aclk(aclk), .aresetn(aresetn), .dfi_clk(dfi_clk), .dfi_rstn(dfi_rstn),
         .s_cpuif_req(s_cpuif_req), .s_cpuif_req_is_wr(s_cpuif_req_is_wr),

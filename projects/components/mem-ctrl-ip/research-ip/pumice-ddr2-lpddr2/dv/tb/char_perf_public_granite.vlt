@@ -6,3 +6,5 @@ public_flat_rw -module "granite_char_uart_tb_top" -var "*"
 public_flat_rw -module "uart_axil_bridge" -var "tb_m_axil_*"
 public_flat_rd -module "granite_char_macro" -var "wr_aw*"
 public_flat_rd -module "granite_char_macro" -var "rd_ar*"
+// which controller the macro built (the aplite check in test_pumice_char_perf)
+public_flat_rd -module "granite_top_geared" -var "STORE_QUEUES"

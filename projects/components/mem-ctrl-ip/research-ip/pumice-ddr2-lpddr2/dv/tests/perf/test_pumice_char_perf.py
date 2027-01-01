@@ -70,7 +70,7 @@ Knobs (the Makefile `perf` target and dv/scripts/pumice_char_perf.py set them):
   PERF_AGG_DEPTH    MC-044 aggregation CAM entries per direction (0 = not built)
   PERF_RD_ISS_PIPE  MC-048 registered read head-record lookup (0 = the c31 controller)
   PERF_AGG          "enable=1,age=16,bypass_thresh=0": the AGG CSR (unset = resets)
-  PERF_CONTROLLER   pumice (default) or granite: which char harness is the DUT
+  PERF_CONTROLLER   pumice (default), granite or aplite: which char harness is the DUT
                     (_CONTROLLERS: filelist, TB top, VPI scope, elaboration,
                     the host's CSR regmap). memory-controllers MC-045 runs
                     granite through the same suite as pumice.
@@ -138,6 +138,16 @@ _CONTROLLERS = {
         "top": "granite_char_uart_tb_top",
         "vlt": os.path.join(_PUMICE_DV, "tb", "char_perf_public_granite.vlt"),
         "params": {"RD_RET_DEPTH": "64", "HAS_LPDDR2": "0", "STORE_MERGE_EN": "0"},
+    },
+    # aplite (memory-controllers MC-051): granite's harness and register map with
+    # aplite_top_geared as the controller
+    "aplite": {
+        "filelist": _FL_DIR + "aplite_char_uart_tb_top.f",
+        "top": "granite_char_uart_tb_top",
+        "vlt": os.path.join(_PUMICE_DV, "tb", "char_perf_public_granite.vlt"),
+        "params": {"HAS_LPDDR2": "0", "STORE_MERGE_EN": "0", "FIXED_TIMINGS": "1"},
+        "defines": ["+define+APLITE"],
+        "host": "granite",
     },
 }
 _CTRL = os.environ.get("PERF_CONTROLLER", "pumice")
@@ -351,7 +361,7 @@ async def _bringup(dut):
     host = DirectAxilHost(dut.u_dut.u_uart, dut.aclk,
                           host_clks_per_bit=float(os.environ.get("PERF_HOST_CLKS_PER_BIT", "0.25")),
                           log=dut._log)
-    drv = dc.DDR2CharDriver(bridge=host, controller=_CTRL)
+    drv = dc.DDR2CharDriver(bridge=host, controller=_CONTROLLERS[_CTRL].get("host", _CTRL))
     ra = os.environ.get("PERF_REF_ALIGN", "16").strip().lower()
     if ra not in ("off", "none", ""):
         host.pre_write[drv.chargen.addr("GO")] = _make_ref_align(dut, int(ra, 0))
@@ -418,6 +428,9 @@ def _lat(side: str, lat, hist) -> dict:
 
 @cocotb.test(timeout_time=60000, timeout_unit="ms")
 async def cocotb_test_pumice_char_perf(dut):
+    if _CTRL == "aplite":
+        # a lost APLITE define would measure granite under aplite's name
+        assert int(dut.u_dut.u_dut.u_ctrl.u_granite.STORE_QUEUES.value) == 2, "not an aplite build"
     drv, host, dfi = await _bringup(dut)
     prof = os.environ["PERF_PROFILE"]
     clk_mhz = hp.CLK_ACTUAL_HZ / 1e6
@@ -660,6 +673,7 @@ def test_pumice_char_perf(request):
         params["RD_ISS_PIPE"] = os.environ["PERF_RD_ISS_PIPE"]
     compile_args = [
         "+define+USE_ASYNC_RESET", FIELD_COMBO_VLT, _PUBLIC_VLT,
+        *_CONTROLLERS[_CTRL].get("defines", []),
         "-Wno-UNUSED", "-Wno-UNDRIVEN", "-Wno-WIDTH", "-Wno-CASEINCOMPLETE",
         "-Wno-SELRANGE", "-Wno-DECLFILENAME", "-Wno-UNUSEDSIGNAL", "-Wno-VARHIDDEN",
         "-Wno-IMPLICIT", "-Wno-CASEOVERLAP", "-Wno-MODDUP", "-Wno-PINMISSING",

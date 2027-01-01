@@ -57,7 +57,7 @@ rock; its directory is the compound `<codename>-<protocols>`.
 | **pumice** | research | DDR2 / LPDDR2 | `mc_dfi_2p1_plane` | Built; board: Nexys A7 |
 | **scoria** | research | DDR3 / LPDDR3 | `mc_dfi_3p1_plane` | Built; board: Genesys 2 |
 | **andesite** | research | DDR4 / LPDDR4 | `mc_dfi_4p0_plane` | Built and simulated (core, two tops, register block, 2026-12-29); no board; LPDDR4 does not initialise |
-| aplite | budget | DDR2 | `mc_dfi_2p1_plane` | Planned (memory-controllers MC-051): no directory; its store is a granite build option today (`granite_core.sv:66-69`) |
+| aplite | budget | DDR2 | `mc_dfi_2p1_plane` | granite's RTL with its build options fixed in one wrapper (`budget-ip/aplite-ddr2-lpddr2/`, memory-controllers MC-051); runs on the Nexys A7 at 75 MHz |
 | rhyolite | PARE-MS | DDR2 | `mc_dfi_2p1_plane` | Planned (memory-controllers MC-052): no RTL |
 
 : Table 9.2: The controllers

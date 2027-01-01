@@ -70,7 +70,7 @@ The four controller flavors of the family are:
 
 | Flavor | DDR2 controller | Folder |
 |---|---|---|
-| budget | aplite (planned, MC-051) | `budget-ip/` |
+| budget | aplite (MC-051) | `budget-ip/` |
 | PARE-MS | rhyolite (planned, MC-052) | `pare-ms-ip/` |
 | perf-efficient | **granite** | `perf-efficient-ip/` |
 | research | pumice | `research-ip/` |

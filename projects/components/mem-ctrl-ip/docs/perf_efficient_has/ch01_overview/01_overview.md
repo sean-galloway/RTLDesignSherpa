@@ -31,7 +31,7 @@ DRAM technology in each class
 
 | Class | Aim | DDR2 / LPDDR2 | DDR3 / LPDDR3 | DDR4 / LPDDR4 |
 |---|---|---|---|---|
-| budget | least area for one or two active banks | aplite (planned) | none named | none named |
+| budget | least area for one or two active banks | aplite | none named | none named |
 | pare-ms | the PARE multi-stream scheduler | rhyolite (planned) | none named | none named |
 | **perf-efficient** | **high performance at modest area** | **granite** | **gabbro** | **diorite (simulation only)** |
 | research | highest performance; where new ideas are proven | pumice | scoria | andesite |

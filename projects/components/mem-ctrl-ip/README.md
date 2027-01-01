@@ -64,7 +64,7 @@ per controller inside it. The four DDR2 flavors set the names.
 
 | Folder | Flavor | Controllers |
 |---|---|---|
-| [`budget-ip/`](budget-ip/) | budget: least area for one or two active banks | aplite (DDR2, planned; MC-051) |
+| [`budget-ip/`](budget-ip/) | budget: least area for one or two active banks | aplite (DDR2; MC-051) |
 | [`pare-ms-ip/`](pare-ms-ip/) | PARE-MS: the PARE multi-stream scheduler | rhyolite (DDR2, planned; MC-052) |
 | [`perf-efficient-ip/`](perf-efficient-ip/) | high performance at modest area | granite (DDR2), gabbro (DDR3), diorite (DDR4, not built) |
 | [`research-ip/`](research-ip/) | research: the proving ground | pumice (DDR2), scoria (DDR3), andesite (DDR4, out of scope) |

@@ -86,7 +86,7 @@ planes are the same.
 
 | Flavor | What it is for | Controllers |
 |---|---|---|
-| budget | The least area, for traffic that keeps one or two banks active | aplite (DDR2), planned |
+| budget | The least area, for traffic that keeps one or two banks active | aplite (DDR2) |
 | PARE-MS | The PARE multi-stream scheduler | rhyolite (DDR2), planned |
 | perf-efficient | High performance at modest area: the products | granite (DDR2), gabbro (DDR3), diorite (DDR4, simulated since 2026-12-29, no board) |
 | research | The proving ground: a new idea is built here first | pumice (DDR2), scoria (DDR3), andesite (DDR4) |
