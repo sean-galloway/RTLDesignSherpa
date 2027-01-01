@@ -1,0 +1,3 @@
+controller,board,mc_clk_mhz,FIXED_TIMINGS,commit,ctrl_lut,ctrl_ff,board_lut,board_ff,wns_ns,whs_ns,bit_sha256_16
+granite,NexysA7,100,0,077ca1947,8836,5871,41254,36532,0.019,0.018,27a04b50d52ee284
+granite,NexysA7,100,1,077ca1947,7784,5368,40237,36029,0.004,0.018,f6535e4581bbd018

@@ -294,4 +294,16 @@ The board build now carries the JEDEC timings as constants (`FIXED_TIMINGS` 1). 
 
 The worst path of the fixed build is inside the pick core (`r_is_col` to `r_win_cls`); the control's is in the traffic generator's registers.
 
-Board, `--txn-scale 4000`, the eight profiles, image read back and verified, 128 MB memory test clean: 289 cells, 0 mismatches. Against `sku75e8`, per cell: realistic cells (28) write -0.03 %, read 0.00 % on average, worst -0.7 %; unrealistic cells (261) write 0.00 %, read 0.00 %, worst -1.8 %. The only cells that move more than 1 % are `half_gap` at gap 0, which read one of two levels; repeating the profile on both builds showed the same 1.6 to 1.8 % step between two runs of the runtime build (ISSUE-019). The set at 100 MHz has not been built or run.
+Board, `--txn-scale 4000`, the eight profiles, image read back and verified, 128 MB memory test clean: 289 cells, 0 mismatches. Against `sku75e8`, per cell: realistic cells (28) write -0.03 %, read 0.00 % on average, worst -0.7 %; unrealistic cells (261) write 0.00 %, read 0.00 %, worst -1.8 %. The only cells that move more than 1 % are `half_gap` at gap 0, which read one of two levels; repeating the profile on both builds showed the same 1.6 to 1.8 % step between two runs of the runtime build (ISSUE-019).
+
+At 100 MHz (2027-01-01, commit 077ca1947, `Explore` placement, the same pair of builds):
+
+| Routed, Nexys A7, 100 MHz | Runtime registers | Fixed timings |
+|---|---|---|
+| Controller, LUT / FF | 8,836 / 5,871 | 7,784 / 5,368 |
+| Whole board design, LUT / FF | 41,254 / 36,532 | 40,237 / 36,029 |
+| Worst setup / hold slack, ns | +0.019 / +0.018 | +0.004 / +0.018 |
+
+: Table 17.10: granite with runtime and fixed timings at 100 MHz
+
+Both meet timing without margin, under the 0.2 ns budget, as the earlier 100 MHz builds did; the worst path of each starts inside the pick core. Board, same eight profiles, 128 MB memory test clean: 289 cells, 0 mismatches. Against `sku100e8`, per cell: realistic cells (28) write 0.00 %, read 0.00 % on average, worst -0.2 %; unrealistic cells (261) write 0.00 %, read -0.01 %, worst -1.8 %. The five cells that move more than 1 % are again `half_gap` reads at gap 0, two up and three down between the same two levels; that profile was not repeated at 100 MHz.

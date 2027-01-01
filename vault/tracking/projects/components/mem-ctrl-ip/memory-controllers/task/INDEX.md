@@ -5,16 +5,13 @@
 | State | Count | What |
 |---|---|---|
 | [open/](open/) | 11 | accepted, not started |
-| [active/](active/) | 10 | in progress right now |
-| [closed/](closed/) | 36 | done (kept for history) |
+| [active/](active/) | 9 | in progress right now |
+| [closed/](closed/) | 37 | done (kept for history) |
 | [dropped/](dropped/) | 4 | ended without completing |
 | [deferred/](deferred/) | 5 | parked pending a named condition |
 
 ## Active
 
-- **MC-051** -- aplite, the DDR2 budget product (single-threaded storage plane). Active
-  2026-12-18; no step started. Step 0 rescoped 2026-12-21 (Micro Architect) to sizing the
-  per-bank FIFO store; granite baseline 7,982 LUT / 5,715 FF at 75 MHz. [active/MC-051.md](active/MC-051.md).
 - **MC-052** -- rhyolite, the DDR2 PARE-MS research build (record FIFO + MS-PARE guard).
   Step 0 proposal done 2026-12-18 (dbaa76035, `docs/rhyolite_uarch_proposal.md`);
   awaiting the Micro Architect's ruling, which now also covers overlap with granite's
@@ -128,6 +125,12 @@
   Dropped: no timing gain, 277 LUT against a measured loss.
 
 ## Closed
+
+- **MC-051** -- aplite, the DDR2 budget product: granite's RTL with its build options
+  fixed in one wrapper, and build-time DRAM timings for granite, gabbro and diorite.
+  CLOSED 2027-01-01: aplite 3,927 LUT / 3,209 FF routed at 75 MHz (budget 4,300 to
+  5,000), realistic one- and two-thread cells 0.4 % under granite on average; board 0 mismatches on aplite,
+  granite (75 and 100 MHz) and gabbro. [closed/MC-051.md](closed/MC-051.md).
 
 - **MC-045** -- record store on granite (Nexys A7). CLOSED 2026-12-16: sim
   285 cells 0 below -1%, board 289 / 285 cells 0 mismatched, formal

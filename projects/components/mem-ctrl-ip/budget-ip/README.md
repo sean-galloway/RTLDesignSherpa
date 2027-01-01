@@ -35,4 +35,4 @@ core, CSR block or register map: software drives it as granite.
 
 - Product: [`aplite-ddr2-lpddr2/`](aplite-ddr2-lpddr2/README.md)
 - Proposal: [`../docs/aplite_uarch_proposal.md`](../docs/aplite_uarch_proposal.md)
-- Tracker: `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/active/MC-051.md`
+- Tracker: `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/closed/MC-051.md`

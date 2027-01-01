@@ -49,4 +49,4 @@ average, 7.6 % slower at worst.
 - **Board target:** `projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/targets/aplite/`.
 - **How granite works, and so aplite:** `../../docs/granite_mas/`.
 - **Results and history:**
-  `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/active/MC-051.md`.
+  `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/task/closed/MC-051.md`.
