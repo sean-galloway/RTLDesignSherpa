@@ -83,7 +83,7 @@
       TDEST = 16 (RAPIDS)
 
 11. DELTA routes PKT_DATA from Tile 7 to RAPIDS:
-    R7 -> R11 -> R15 -> R14 -> R13 -> R12 -> RAPIDS
+    R7 -> R6 -> R5 -> R4 -> R8 -> R12 -> RAPIDS
     (TID=7 preserved throughout)
 
 12. RAPIDS S2MM receives packet:
@@ -103,6 +103,10 @@
 - RAPIDS uses TID=7 to select S2MM Channel 7
 - Descriptor on Channel 7 specifies DDR write address
 - Complete isolation: each tile's results go to separate channel/memory region
+
+HIVE-C keeps one transfer outstanding per receiving channel and releases a
+source buffer only after the receiver reports the full length, so that a
+[lost transfer can be retried](02_context_switching.md).
 
 ## 4.3 Packet Type Routing Summary
 

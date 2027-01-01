@@ -49,7 +49,7 @@ DELTA supports multiple routing modes via virtual contexts:
 
 ### Context 3 - Custom/Debug
 
-- User-programmable routing tables
+- User-programmable [route tables](../ch02_blocks/06_dynamic_rerouting.md), also used for rerouting
 - Supports arbitrary topologies
 - Enables experimentation with novel routing algorithms
 

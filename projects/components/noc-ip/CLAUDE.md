@@ -32,7 +32,7 @@
 ## Quick Context
 
 **What:** DELTA (Distributed Execution Layer for Tensor Acceleration) - Mesh Network-on-Chip with intelligent packet routing
-**Status:** Design draft (v0.3) — NOT implemented in this tree; the live mesh cell RTL exists under `projects/components/fabric-gen-ip/delta/` (see the README in this directory)
+**Status:** Design draft (v1.1) — NOT implemented in this tree; the live mesh cell RTL exists under `projects/components/fabric-gen-ip/delta/` (see the README in this directory)
 **Your Role:** Help users understand NoC architecture, routing algorithms, and system integration
 
 **Complete Specification:** `projects/components/noc-ip/delta_spec/` ← **Always reference this for technical details**
@@ -69,8 +69,8 @@ cat projects/components/noc-ip/delta_spec/ch02_blocks/01_router_architecture.md
 
 2. **Delta AXIS Crossbar** (the implemented component)
    - Location: `projects/components/fabric-gen-ip/delta/`
-   - Python-based AXI4-Stream flat crossbar generator with generated SystemVerilog
-   - Flat topology only (tree retired 2026-10-12)
+   - Python-based AXI4-Stream flat crossbar generator with generated SystemVerilog, plus mesh cell and fabric RTL
+   - Generated crossbar: flat topology only (tree retired 2026-10-12)
 
 **When the user mentions "delta":** today they almost always mean the working
 crossbar in fabric-gen-ip. Treat this NoC draft as reference material — do not
@@ -89,13 +89,13 @@ DELTA Network Architecture (4×4 Mesh)
 │   ├── Network Interface (NI)
 │   ├── Packet Classifier
 │   ├── Virtual Channel Allocator
-│   ├── Crossbar Switch (5×5)
+│   ├── Crossbar Switch (10×5)
 │   ├── HIVE monitor tap (SERV in this draft; one gatling context per engine since 2026-11-25)
 │   └── Compute Element
 │
 ├── Virtual Tiles
-│   ├── Tile 16 (RAPIDS DMA) - via Router 12 south
-│   └── Tile 17 (HIVE-C) - via Router 3 north
+│   ├── Tile 16 (RAPIDS DMA) - Router 12 south (standby: Router 15 south)
+│   └── Tile 17 (HIVE-C) - Router 3 north (standby: Router 0 north)
 │
 └── Packet Types
     ├── PKT_DATA (00) - Compute traffic
@@ -118,7 +118,7 @@ DELTA Network Architecture (4×4 Mesh)
 // X-dimension first, then Y-dimension
 if (dest_x < curr_x) route_WEST;
 else if (dest_x > curr_x) route_EAST;
-else if (dest_y < curr_y) route_NORTH;
+else if (dest_y < curr_y) route_NORTH;  // signed: virtual rows -1 and 4
 else if (dest_y > curr_y) route_SOUTH;
 else route_LOCAL;  // Arrived
 ```
@@ -152,7 +152,7 @@ else route_LOCAL;  // Arrived
 logic [127:0] rapids_tx_tdata;
 logic         rapids_tx_tvalid;
 logic         rapids_tx_tready;
-logic [3:0]   rapids_tx_tdest;  // Target tile 0-15
+logic [4:0]   rapids_tx_tdest;  // Target tile 0-15
 
 // DELTA -> RAPIDS RX
 logic [127:0] rapids_rx_tdata;
@@ -177,9 +177,8 @@ logic [3:0]   rapids_rx_tid;    // Source tile ID
 
 ### Project Files
 
-- `PRD.md` - Requirements overview (older AXIS crossbar project)
-- `README.md` - Quick start guide (older AXIS crossbar project)
-- `docs/Delta_Specification_v1.1.pdf` - Rendered specification (built from `delta_spec/` chapters; the original flat v0.25 markdown spec was migrated into the chapter structure and removed)
+- `README.md` - What this directory holds
+- `delta_spec/Delta_Specification_v1.1.pdf` - Rendered specification (built from `delta_spec/` chapters; the original flat v0.25 markdown spec was migrated into the chapter structure and removed)
 
 ---
 

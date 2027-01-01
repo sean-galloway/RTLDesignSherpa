@@ -42,8 +42,8 @@
 | T0 -> T5 | 2 | 6-8 | XY: East, then South |
 | T0 -> T15 | 6 | 18-24 | Worst case (diagonal) |
 | T7 -> T12 | 5 | 15-20 | Example peer-to-peer |
-| Any -> RAPIDS (avg) | 3.5 | 10-14 | Average to virtual tile 16 |
-| Any -> HIVE-C (avg) | 3.5 | 10-14 | Average to virtual tile 17 |
+| Any -> RAPIDS (avg) | 4.0 | 12-16 | Average to virtual tile 16, exit link included |
+| Any -> HIVE-C (avg) | 4.0 | 12-16 | Average to virtual tile 17, exit link included |
 
 ### Context-Dependent Latency
 
@@ -69,9 +69,9 @@
 
 ### Network Aggregate
 
-- 40 total links (24 H + 16 V) in 4×4 mesh
-- 40 × 1.6 GB/s = 64 GB/s aggregate
-- Actual sustained: 60-70% (38-45 GB/s) due to contention
+- 24 internal links (12 H + 12 V) in 4×4 mesh, 48 directed
+- 48 × 1.6 GB/s = 76.8 GB/s aggregate
+- Estimated sustained: 60-70% (46-54 GB/s) due to contention, not simulated
 
 ### Per-Tile Injection/Reception
 
@@ -79,6 +79,9 @@
 - Practical: 1.2-1.4 GB/s (accounting for flow control)
 
 ## C.3 Resource Utilization
+
+**Estimates only.** No RTL built from this draft has been synthesized; the
+resource, power and scaling figures below are hypotheses.
 
 ### Per Router (LUTs/FFs/BRAM)
 
@@ -143,7 +146,7 @@
 
 **Back to:** [Index](delta_index.md)
 
-**Document Version:** 0.3 (Early Draft - Proof of Concept)
-**Last Updated:** 2025-10-19
+**Document Version:** 1.1 (Early Draft - Proof of Concept)
+**Last Updated:** 2027-01-01
 **Status:** Preliminary specification, subject to significant change
 **Maintained By:** DELTA Development Team

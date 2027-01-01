@@ -27,16 +27,23 @@
 
 | Code | Command | Payload | Description |
 |------|---------|---------|-------------|
-| 0x0001 | SET_ROUTING_MODE | context_id[1:0] | Change routing context (mesh/systolic/tree/custom) |
-| 0x0002 | UPDATE_ROUTE_TABLE | table_idx[7:0], entry[31:0] | Update custom routing table entry |
-| 0x0004 | SET_PRIORITY_WEIGHTS | vc0_wt[7:0], vc1_wt[7:0] | Adjust VC arbitration weights |
-| 0x0008 | FLUSH_BUFFERS | none | Drain all router buffers |
+| 0x0001 | SET_ROUTING_MODE | context_id[1:0] | Set the routing context taken up at the next commit |
+| 0x0002 | UPDATE_ROUTE_TABLE | bank, in_port[2:0], 18 ports | Write one input port's row of the shadow table |
+| 0x0004 | SET_PRIORITY_WEIGHTS | vc0_wt[7:0], vc1_wt[7:0], thresh[15:0] | Set VC weights and starvation threshold |
+| 0x0008 | FLUSH_BUFFERS | none | Last resort: discard everything in flight |
 | 0x0010 | RESET_STATISTICS | none | Clear packet counters |
 | 0x0020 | SET_CONGESTION_THRESHOLD | threshold[7:0] | Set buffer occupancy threshold for congestion flag |
-| 0x0040 | CONFIG_PREPARE | none | Prepare for context switch (quiesce network) |
-| 0x0080 | CONFIG_ACTIVATE | none | Resume operation after context switch |
+| 0x0040 | CONFIG_PREPARE | none | Stop injection before a drain |
+| 0x0080 | CONFIG_ACTIVATE | none | Resume injection |
 | 0x0100 | ENABLE_FILTER | types[3:0] | Enable packet type filtering |
 | 0x0200 | DISABLE_FILTER | none | Disable packet type filtering |
+| 0x0400 | DRAIN_COUNT | none | Collect created and retired packet counts |
+| 0x0800 | CONFIG_COMMIT | bank | Make the named bank active |
+| 0x1000 | FENCE_PORT | router[3:0], port[2:0] | Fence a link and close open packets from it |
+| 0x2000 | UNBLOCK_PORT | router[3:0], port[2:0] | Return a port to arbitration |
+| 0x4000 | READ_RX_COUNT | channel[3:0] | Read a receiver's byte count |
+| 0x4001 | CANCEL_RX | channel[3:0] | Reset a receiver before a retry |
+| 0x4002 | RESEND | destination[4:0] | Ask a tile to send a transfer again |
 
 ## B.2 Broadcast vs Unicast
 
@@ -56,36 +63,29 @@
 
 ### Example 1: Global Context Switch
 
-```c
-// Switch all tiles to systolic mode
-pkt_config_t cmd;
-cmd.tile_mask = 0xFFFF;              // All tiles
-cmd.command = CMD_SET_ROUTING_MODE;
-cmd.payload = CONTEXT_SYSTOLIC;      // Mode 1
-send_config_packet(&cmd);
-```
+Use the sequence in [Drain and Reconfiguration](ch04_programming_models/02_context_switching.md);
+`SET_ROUTING_MODE` alone changes nothing until `CONFIG_COMMIT`.
 
-### Example 2: Configure Row 2 for Higher Priority
+### Example 2: VC Arbitration for Row 2
 
 ```c
-// Set VC0 weight higher for tiles 8-11
+// After VC1 waits 32 cycles, run a round of 8 VC0 and 2 VC1 flits
 pkt_config_t cmd;
 cmd.tile_mask = 0x0F00;              // Tiles 8-11 (row 2)
 cmd.command = CMD_SET_PRIORITY_WEIGHTS;
-cmd.payload = (8 << 8) | 2;          // VC0=8, VC1=2
+cmd.payload = (32 << 16) | (2 << 8) | 8;  // thresh=32, VC1=2, VC0=8
 send_config_packet(&cmd);
 ```
 
-### Example 3: Update Custom Route on Tile 7
+### Example 3: Update Routes on Tile 7
 
 ```c
-// Custom route: Tile 7 sends PKT_DATA to tile 10 via EAST port
-pkt_config_t cmd;
-cmd.tile_mask = 0x0080;              // Tile 7 only
-cmd.command = CMD_UPDATE_ROUTE_TABLE;
-cmd.payload = (0 << 8) | (2 << 0) | (10 << 3) | (PKT_DATA << 7);
-//             ^table  ^port E   ^dest 10   ^pkt type
-send_config_packet(&cmd);
+// Row of the shadow table for packets arriving from the local port (4).
+// 18 ports of 3 bits, one per destination.
+uint64_t body = (uint64_t)shadow_bank | (4u << 1);
+for (int dest = 0; dest < 18; dest++)
+    body |= (uint64_t)port_for[dest] << (4 + 3 * dest);
+flood_to(CMD_UPDATE_ROUTE_TABLE, 7, body);   // control channel, router 7
 ```
 
 ---

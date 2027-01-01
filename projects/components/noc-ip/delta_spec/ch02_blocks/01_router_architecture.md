@@ -54,8 +54,8 @@ West <------+------> East
 |                                                            |
 |  +----------+  +----------+  +----------+    (×5 ports)    |
 |  |  Input   |  |  Input   |  |  Input   |                 |
-|  |  Buffer  |  |  Buffer  |  |  Buffer  |                 |
-|  | (8 flits)|  | (8 flits)|  | (8 flits)|                 |
+|  | VC0, VC1 |  | VC0, VC1 |  | VC0, VC1 |                 |
+|  |  FIFOs   |  |  FIFOs   |  |  FIFOs   |                 |
 |  +-----+----+  +-----+----+  +-----+----+                 |
 |        |             |             |                       |
 |        +-------------+-------------+                       |
@@ -63,7 +63,7 @@ West <------+------> East
 |           +----------------------+                         |
 |           |  Packet Classifier   |                         |
 |           |  - Reads TUSER[1:0]  |                         |
-|           |  - Reads TDEST[3:0]  |                         |
+|           |  - Reads TDEST[4:0]  |                         |
 |           |  - Computes next hop |                         |
 |           +----------+-----------+                         |
 |                      v                                     |
@@ -76,15 +76,15 @@ West <------+------> East
 |                      v                                     |
 |           +----------------------+                         |
 |           |   Crossbar Switch    |                         |
-|           |   5×5 non-blocking   |                         |
+|           |   10×5, per output   |                         |
 |           +----------+-----------+                         |
 |                      |                                     |
 |        +-------------+-------------+                       |
 |        v             v             v                       |
 |  +----------+  +----------+  +----------+    (×5 ports)    |
 |  |  Output  |  |  Output  |  |  Output  |                 |
-|  |  Buffer  |  |  Buffer  |  |  Buffer  |                 |
-|  | (4 flits)|  | (4 flits)|  | (4 flits)|                 |
+|  | Register |  | Register |  | Register |                 |
+|  | (1 flit) |  | (1 flit) |  | (1 flit) |                 |
 |  +----+-----+  +----+-----+  +----+-----+                 |
 |       |            |            |                          |
 +-------+------------+------------+-------------------------+
@@ -97,27 +97,28 @@ West <------+------> East
 
 ```verilog
 function [2:0] compute_output_port(
-    input [3:0] current_tile,  // 0-15 for mesh, 16=RAPIDS, 17=HIVE-C
-    input [3:0] dest_tile,
+    input [4:0] current_tile,  // 0-15: a router is always a physical tile
+    input [4:0] dest_tile,     // 0-15 mesh, 16=RAPIDS, 17=HIVE-C
     input [1:0] pkt_type
 );
-    logic [1:0] curr_x, curr_y;
-    logic [1:0] dest_x, dest_y;
+    // Signed, 4 bits: virtual tiles sit at row 4 and row -1
+    logic signed [3:0] curr_x, curr_y;
+    logic signed [3:0] dest_x, dest_y;
 
     // Extract coordinates (4x4 mesh)
-    curr_x = current_tile[1:0];  // Column
-    curr_y = current_tile[3:2];  // Row
+    curr_x = $signed({2'b00, current_tile[1:0]});  // Column
+    curr_y = $signed({2'b00, current_tile[3:2]});  // Row
 
     // Handle virtual tiles
     if (dest_tile == 16) begin  // RAPIDS
-        dest_x = 2'd0;  // Column 0
-        dest_y = 2'd4;  // Virtual row 4 (south of row 3)
+        dest_x = 4'sd0;  // Column 0
+        dest_y = 4'sd4;  // Virtual row 4 (south of row 3)
     end else if (dest_tile == 17) begin  // HIVE-C
-        dest_x = 2'd3;  // Column 3
-        dest_y = 2'd255; // Virtual row -1 (north of row 0)
+        dest_x = 4'sd3;  // Column 3
+        dest_y = -4'sd1; // Virtual row -1 (north of row 0)
     end else begin
-        dest_x = dest_tile[1:0];
-        dest_y = dest_tile[3:2];
+        dest_x = $signed({2'b00, dest_tile[1:0]});
+        dest_y = $signed({2'b00, dest_tile[3:2]});
     end
 
     // XY routing: X-dimension first
@@ -135,13 +136,16 @@ function [2:0] compute_output_port(
 endfunction
 ```
 
+This is the boot routing. [Route tables](06_dynamic_rerouting.md) replace it
+when software reroutes.
+
 ## 1.4 Routing Latency
 
 **Single-hop latency:**
 - Input buffering: 1 cycle
 - Routing decision: 1 cycle
 - Crossbar traversal: 1 cycle
-- Output buffering: 1 cycle (optional)
+- Output register: 1 cycle
 - **Total: 3-4 cycles per hop**
 
 **Multi-hop examples (4×4 mesh):**
@@ -150,8 +154,8 @@ endfunction
 | T0 -> T1 | 1 | 3-4 |
 | T0 -> T5 | 2 | 6-8 |
 | T0 -> T15 | 6 | 18-24 (worst case) |
-| Any -> RAPIDS (avg) | 3.5 | 10-14 |
-| Any -> HIVE-C (avg) | 3.5 | 10-14 |
+| Any -> RAPIDS (avg) | 4.0 | 12-16 |
+| Any -> HIVE-C (avg) | 4.0 | 12-16 |
 
 ---
 

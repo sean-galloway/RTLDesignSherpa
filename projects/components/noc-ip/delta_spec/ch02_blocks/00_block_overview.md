@@ -37,8 +37,8 @@ Per-Tile Architecture
 |  |  - Input Buffers (5×8)    |  |   - Processing logic    |   |
 |  |  - Packet Classifier      |  |   - Local memory        |   |
 |  |  - VC Allocator           |  |   - Instruction decode  |   |
-|  |  - Crossbar Switch (5×5)  |  +------------+------------+   |
-|  |  - Output Buffers (5×4)   |               |                |
+|  |  - Crossbar Switch (10×5) |  +------------+------------+   |
+|  |  - Output Registers (5)   |               |                |
 |  +------------+--------------+               |                |
 |               |                              |                |
 |               |        +---------------------+                |
@@ -64,8 +64,8 @@ Per-Tile Architecture
   - Input buffers (8 flits per port)
   - Packet classifier (TUSER/TDEST decode)
   - Virtual channel allocator (2 VCs per link)
-  - 5×5 non-blocking crossbar
-  - Output buffers (4 flits per port)
+  - 10×5 crossbar with per-output arbitration
+  - One output register per port
 - **Details**: [Router Architecture](01_router_architecture.md)
 
 ### 2. Network Interface (NI)
@@ -81,7 +81,7 @@ Per-Tile Architecture
 - **Purpose**: Determine routing based on packet type and destination
 - **Key Functions**:
   - Read TUSER[1:0] (packet type)
-  - Read TDEST[3:0] (destination tile)
+  - Read TDEST[4:0] (destination tile)
   - Compute output port via XY routing
   - Handle virtual tile mapping
 - **Details**: [Packet Classifier](03_packet_classifier.md)
@@ -90,14 +90,14 @@ Per-Tile Architecture
 - **Purpose**: Arbitrate between virtual channels for output port access
 - **Key Functions**:
   - Manage credit-based flow control
-  - Prioritize control traffic (VC0) over data (VC1)
+  - Prioritize control traffic (VC0) over data (VC1), with a starvation bound
   - Prevent deadlock via VC separation
 - **Details**: [Virtual Channel Allocator](04_virtual_channel_allocator.md)
 
 ### 5. Crossbar Switch
 - **Purpose**: Connect any input port to any output port
 - **Key Functions**:
-  - 5×5 non-blocking routing
+  - 10×5 routing, one input per VC FIFO
   - Single-cycle traversal
   - Conflict-free simultaneous transfers
 - **Details**: [Crossbar Switch](05_crossbar_switch.md)
@@ -105,7 +105,7 @@ Per-Tile Architecture
 ## Block Interaction Flow
 
 ```
-Packet arrives at North input port:
+Packet arrives at tile 1's West input port:
 
 1. Input Buffer receives packet
    - Stores 8 flits deep
@@ -113,8 +113,8 @@ Packet arrives at North input port:
 
 2. Packet Classifier examines header
    - Reads TUSER = PKT_DATA
-   - Reads TDEST = 5 (tile 5)
-   - Computes: current tile = 1, dest = 5
+   - Reads TDEST = 6 (tile 6)
+   - Computes: current tile = 1, dest = 6
    - XY routing: go East (column 1 -> 2)
 
 3. VC Allocator checks East output
@@ -122,17 +122,19 @@ Packet arrives at North input port:
    - Credits available for VC1? Yes (6/8)
    - Grant packet to crossbar
 
-4. Crossbar routes North -> East
+4. Crossbar routes West -> East
    - Single cycle transfer
    - No conflicts with other ports
 
-5. Output Buffer stages packet
+5. Output register stages the flit
    - Dequeues from East buffer
    - Sends to East neighbor
-   - Returns credit to North input
+   - Returns credit to West input
 ```
 
 ## Resource Budget (Per Router)
+
+Unvalidated estimates: nothing here has been synthesized from this draft.
 
 | Component | LUTs | FFs | BRAM (36Kb) |
 |-----------|------|-----|-------------|

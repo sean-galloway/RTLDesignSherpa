@@ -83,6 +83,9 @@
      [DDR Memory]
 ```
 
+RAPIDS and HIVE-C each also have a standby attachment, not drawn above; see
+[External Entity Integration](../ch03_interfaces/03_external_entities.md).
+
 ## 2.2 Packet Flow Matrix
 
 | Source | Packet Type | Destination(s) | Path Through DELTA |

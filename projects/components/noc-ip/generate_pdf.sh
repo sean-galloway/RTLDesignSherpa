@@ -8,14 +8,14 @@ set -euo pipefail
 #   ./generate_pdf.sh [--rev <version>] [--help]
 #
 # Example:
-#   ./generate_pdf.sh --rev 0.25
+#   ./generate_pdf.sh --rev 1.1
 #
 # This script builds the Delta specification document
 # (DOCX and PDF) from Markdown sources using md_to_docx.py.
 # ------------------------------------------------------------
 
 # Default values
-REV="0.25"
+REV="1.1"
 ASSETS="delta_spec/assets"
 SPEC_INDEX="delta_spec/delta_index.md"
 
@@ -35,7 +35,7 @@ Options:
   -h, --help             Show this help message and exit
 
 Example:
-  $0 --rev 0.30
+  $0 --rev 1.2
 
 Description:
   This script generates a DOCX and PDF version of the Delta specification

@@ -36,7 +36,7 @@ Packet arrives at input buffer
 +------------------+
 | Extract Header   |
 | - TUSER[1:0]     |
-| - TDEST[3:0]     |
+| - TDEST[4:0]     |
 | - TID[3:0]       |
 +--------+---------+
          |
@@ -67,12 +67,12 @@ Packet arrives at input buffer
 Route to compute tile or RAPIDS based on TDEST:
 
 ```verilog
-if (pkt_tdest == 4'd16) begin
+if (pkt_tdest == 5'd16) begin
     // Destination: RAPIDS DMA (virtual tile 16)
     route_to_virtual_tile(16);  // Via tile 12 south port
-end else if (pkt_tdest < 4'd16) begin
+end else if (pkt_tdest < 5'd16) begin
     // Destination: Physical tile 0-15
-    route_via_xy_algorithm(current_tile, pkt_tdest);
+    route_via_xy_algorithm(current_tile, pkt_tdest[3:0]);
 end else begin
     // Invalid destination
     drop_packet();
@@ -95,7 +95,7 @@ Route to tile(s) based on tile mask in payload:
 
 ```verilog
 // Extract tile mask from payload
-logic [31:0] tile_mask = pkt_data[127:96];
+logic [31:0] tile_mask = pkt_data[31:0];
 
 // Check if this tile is targeted
 if (tile_mask[MY_TILE_ID] == 1'b1) begin
@@ -161,7 +161,7 @@ Special logic for virtual tiles (RAPIDS=16, HIVE-C=17):
 
 ```verilog
 function [2:0] route_to_virtual_tile(
-    input [3:0] virtual_id
+    input [4:0] virtual_id
 );
     if (virtual_id == 16) begin
         // RAPIDS: Route to tile 12, then south

@@ -28,12 +28,9 @@
 Each router/tile has configuration registers:
 
 ```
-Base + 0x00: MODE_SELECT       (RW) - Active context [1:0]
+Base + 0x00: MODE_SELECT       (RO) - Active context [1:0]
 Base + 0x04: ROUTE_TABLE_BASE  (RO) - Current routing table address
-Base + 0x08: CUSTOM_ROUTE_0    (RW) - User routing entry 0
-Base + 0x0C: CUSTOM_ROUTE_1    (RW) - User routing entry 1
-     ...
-Base + 0x1C: CUSTOM_ROUTE_7    (RW) - User routing entry 7
+Base + 0x08-0x1C: Reserved
 Base + 0x20: FILTER_ENABLE     (RW) - Enable packet type filtering
 Base + 0x24: ALLOWED_TYPES     (RW) - Permitted TUSER values (bitmask)
 Base + 0x28: RATE_LIMIT        (RW) - Max injection rate (pkts/1000 cyc)
@@ -43,6 +40,9 @@ Base + 0x34: PKT_COUNT_TX      (RO) - Packets transmitted (this tile)
 Base + 0x38: PKT_COUNT_RX      (RO) - Packets received (this tile)
 Base + 0x3C: VC0_CREDITS       (RO) - Available VC0 credits
 Base + 0x40: VC1_CREDITS       (RO) - Available VC1 credits
+Base + 0x44: ARB_CONFIG        (RW) - VC weights and starvation threshold
+Base + 0x48: PATH_TIMEOUT      (RW) - cfg_path_timeout in cycles (0 = off)
+Base + 0x4C: PORT_BLOCKED      (RO) - Blocked ports [3:0] = W,E,S,N
 ```
 
 ## 1.2 MODE_SELECT Register (Offset 0x00)
@@ -57,21 +57,13 @@ Bits [1:0]: context_id
 Bits [31:2]: Reserved (write 0)
 ```
 
-**Write:** Changes active routing context (takes effect immediately)
+**Change:** only through SET_ROUTING_MODE and CONFIG_COMMIT
 **Read:** Returns current context ID
 
-## 1.3 CUSTOM_ROUTE_x Registers (Offsets 0x08-0x1C)
+## 1.3 Route Tables
 
-```
-Custom routing table entries (8 total):
-
-Bits [2:0]:   output_port (0=N, 1=S, 2=E, 3=W, 4=L)
-Bits [6:3]:   dest_tile (0-15)
-Bits [8:7]:   packet_type (00=DATA, 01=DESC, 10=CONFIG, 11=STATUS)
-Bits [31:9]:  Reserved
-```
-
-**Use Case:** Context 3 (Custom) uses these entries for user-defined routing
+Route tables are not mapped as registers. They are written into the shadow bank
+with UPDATE_ROUTE_TABLE; see [Dynamic Rerouting](../ch02_blocks/06_dynamic_rerouting.md).
 
 ## 1.4 FILTER_ENABLE Register (Offset 0x20)
 
@@ -96,6 +88,16 @@ Default: 0xF (allow all)
 ```
 
 **Note:** FILTER_ENABLE must be 1 for this to take effect
+
+## 1.6 ARB_CONFIG Register (Offset 0x44)
+
+```
+Bits [7:0]:   vc0_weight     (reset 4)
+Bits [15:8]:  vc1_weight     (reset 1)
+Bits [31:16]: starve_thresh  (reset 64; 0 = pure strict priority)
+```
+
+Same layout as the SET_PRIORITY_WEIGHTS payload.
 
 ---
 

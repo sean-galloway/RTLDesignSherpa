@@ -33,7 +33,7 @@ TKEEP  = 16'hFFFF            (all bytes valid)
 TLAST  = 1                   (single flit, or =1 on final)
 TUSER  = 2'b00               (PKT_DATA)
 TID    = 4'd2                (priority level - set by RAPIDS MM2S)
-TDEST  = 4'd5                (destination: tile 5)
+TDEST  = 5'd5                (destination: tile 5)
 ```
 
 ### PKT_DATA (Results from Tile 7 back to RAPIDS)
@@ -44,7 +44,7 @@ TKEEP  = 16'hFFFF
 TLAST  = 1
 TUSER  = 2'b00               (PKT_DATA)
 TID    = 4'd7                (CRITICAL: source tile ID - set by Tile 7 NI)
-TDEST  = 4'd16               (destination: RAPIDS virtual tile)
+TDEST  = 5'd16               (destination: RAPIDS virtual tile)
 
 // RAPIDS receives this and uses TID=7 to route to S2MM Channel 7
 ```
@@ -57,7 +57,7 @@ TDATA  = descriptor[127:0]
 TLAST  = 0
 TUSER  = 2'b01               (PKT_DESC)
 TID    = 4'd0                (high priority)
-TDEST  = 4'd16               (destination: RAPIDS)
+TDEST  = 5'd16               (destination: RAPIDS)
 
 Beat 1:
 TDATA  = descriptor[255:128]
@@ -67,22 +67,22 @@ TLAST  = 1
 ### PKT_CONFIG (Broadcast to All Tiles)
 
 ```
-TDATA  = {tile_mask[31:0], command[31:0], payload[63:0]}
+TDATA  = {payload[63:0], command[31:0], tile_mask[31:0]}
 TLAST  = 1
 TUSER  = 2'b10               (PKT_CONFIG)
 TID    = 4'd0                (broadcast identifier)
-TDEST  = 4'd15               (doesn't matter for broadcast)
+TDEST  = 5'd15               (doesn't matter for broadcast)
                               (tile_mask determines actual targets)
 ```
 
 ### PKT_STATUS (SERV Report from Tile 3 to HIVE-C)
 
 ```
-TDATA  = {tile_id[7:0], status_type[7:0], timestamp[47:0], data[63:0]}
+TDATA  = {data[63:0], timestamp[47:0], status_type[7:0], tile_id[7:0]}
 TLAST  = 1
 TUSER  = 2'b11               (PKT_STATUS)
-TID    = 4'd3                (reporting tile ID - matches TDATA[127:120])
-TDEST  = 4'd17               (destination: HIVE-C)
+TID    = 4'd3                (reporting tile ID - matches TDATA[7:0])
+TDEST  = 5'd17               (destination: HIVE-C)
 ```
 
 ## 2.2 Payload Structure by Packet Type

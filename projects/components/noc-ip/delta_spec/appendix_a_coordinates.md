@@ -42,6 +42,10 @@ ID   Col  Row  |  ID   Col  Row
 Virtual tiles:
 16   0    4  (RAPIDS - south of tile 12)
 17   3   -1  (HIVE-C - north of tile 3)
+
+Standby attachments (reached by route table):
+16   3    4  (RAPIDS - south of tile 15)
+17   0   -1  (HIVE-C - north of tile 0)
 ```
 
 ## A.2 Coordinate Extraction

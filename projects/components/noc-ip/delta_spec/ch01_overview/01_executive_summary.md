@@ -37,9 +37,9 @@ DELTA is a configurable mesh Network-on-Chip (NoC) that routes four distinct pac
 
 ## Design Goals
 
-1. **Protocol Isolation**: Four packet types routed independently without interference
+1. **Protocol Isolation**: Four packet types routed by type, with control and data on separate virtual channels
 2. **Flexible Topologies**: Virtual contexts support mesh, systolic, tree, and custom modes
-3. **Deadlock-Free**: XY routing with virtual channels guarantees forward progress
+3. **Deadlock-Free**: XY routing is deadlock-free, and a starvation threshold bounds how long VC0 can hold off VC1 on a link
 4. **Educational Focus**: Clear architecture with hooks for experimentation
 5. **Integration**: Seamless connection to RAPIDS DMA and HIVE control plane
 

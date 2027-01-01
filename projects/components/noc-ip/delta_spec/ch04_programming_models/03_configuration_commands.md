@@ -30,12 +30,13 @@ Command Code: 0x0001 - SET_ROUTING_MODE
   Payload[1:0] = context_id (0-3)
   
 Command Code: 0x0002 - UPDATE_ROUTE_TABLE
-  Payload[7:0]  = table_index
-  Payload[39:8] = route_entry
+  Control channel only: one message writes one input port's 18 entries
+  (output port 7 = no route)
   
 Command Code: 0x0004 - SET_PRIORITY_WEIGHTS
   Payload[7:0]   = vc0_weight
   Payload[15:8]  = vc1_weight
+  Payload[31:16] = starve_thresh (cycles; 0 = pure strict priority)
   
 Command Code: 0x0008 - FLUSH_BUFFERS
   No payload
@@ -47,13 +48,31 @@ Command Code: 0x0020 - SET_CONGESTION_THRESHOLD
   Payload[7:0] = threshold (buffer occupancy)
 
 Command Code: 0x0040 - CONFIG_PREPARE
-  No payload (prepares for context switch)
+  No payload (stop injection before a drain)
 
 Command Code: 0x0080 - CONFIG_ACTIVATE
-  No payload (activates after context switch)
+  No payload (resume injection)
+
+Command Code: 0x0400 - DRAIN_COUNT
+  No payload (echo returns created, retired, router count)
+
+Command Code: 0x0800 - CONFIG_COMMIT
+  Payload[0] = bank to make active
+
+Command Code: 0x1000 - FENCE_PORT
+  Payload[3:0]  = router_id
+  Payload[6:4]  = port (0=N, 1=S, 2=E, 3=W)
+
+Command Code: 0x2000 - UNBLOCK_PORT
+  Payload as FENCE_PORT
 ```
 
 ## 3.2 Command Packet Structure
+
+The commands used for [drain and reconfiguration](02_context_switching.md),
+including table and mode writes, travel on the control channel with these codes
+rather than as PKT_CONFIG packets. Their layout there is in the
+[control channel](../ch02_blocks/07_control_channel.md) chapter.
 
 ```
 TDATA[127:0]:

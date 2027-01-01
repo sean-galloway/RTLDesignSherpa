@@ -39,17 +39,17 @@ typedef enum logic [1:0] {
 
 ## 3.2 Routing Decision Logic
 
-Each router examines TUSER[1:0] and TDEST[3:0]:
+Each router examines TUSER[1:0] and TDEST[4:0]:
 
 ```verilog
 always_comb begin
     case (pkt_tuser)
         PKT_DATA: begin
             // Route to compute tile or RAPIDS
-            if (pkt_tdest == 4'd16) begin
+            if (pkt_tdest == 5'd16) begin
                 route_to_rapids();  // Virtual tile 16
-            end else if (pkt_tdest < 4'd16) begin
-                route_to_tile(pkt_tdest);  // Tile 0-15
+            end else if (pkt_tdest < 5'd16) begin
+                route_to_tile(pkt_tdest[3:0]);  // Tile 0-15
             end else begin
                 drop_packet();  // Invalid destination
             end
@@ -81,14 +81,16 @@ DELTA extends the 4x4 physical mesh with virtual tiles:
 | Tile ID | Type | Location | Purpose |
 |---------|------|----------|---------|
 | 0-15 | Physical | Mesh positions (0,0) to (3,3) | Compute tiles |
-| 16 | Virtual | External (south of tile 12) | RAPIDS DMA |
-| 17 | Virtual | External (north of tile 3) | HIVE-C controller |
+| 16 | Virtual | South of tile 12 (standby: tile 15) | RAPIDS DMA |
+| 17 | Virtual | North of tile 3 (standby: tile 0) | HIVE-C controller |
 
 ## Routing to Virtual Tiles
 
-- Tile 16 (RAPIDS): Reached via tile 12 south port
-- Tile 17 (HIVE-C): Reached via tile 3 north port
+- Tile 16 (RAPIDS): tile 12 south port; standby tile 15 south port
+- Tile 17 (HIVE-C): tile 3 north port; standby tile 0 north port
+- See [External Entity Integration](../ch03_interfaces/03_external_entities.md)
 - Physical routing unaffected (XY still works)
+- Destination IDs span 0-17, so TDEST and every routing ID is 5 bits wide
 
 ---
 

@@ -34,7 +34,7 @@ logic [15:0]  TKEEP;   // Byte enables (usually all 1's)
 logic         TLAST;   // End of packet marker
 logic [1:0]   TUSER;   // Packet type (PKT_DATA/DESC/CONFIG/STATUS)
 logic [3:0]   TID;     // Source tile ID (for PKT_DATA) or priority/sequence
-logic [3:0]   TDEST;   // Destination tile (0-17)
+logic [4:0]   TDEST;   // Destination tile (0-17)
 logic         TVALID;  // Data valid
 logic         TREADY;  // Receiver ready (backpressure)
 ```
@@ -88,8 +88,9 @@ Beat 1: TDATA[127:0] = payload[255:128]
 Beat N: TDATA[127:0] = payload[...]
         TLAST = 1  (final beat)
 
-Note: TUSER, TDEST carried only on first beat
-      Router caches for subsequent beats
+TUSER, TDEST and TID are held on every beat. Flits of the two virtual
+channels share a link, and TUSER tells them apart. A packet is at most
+MAX_PKT_FLITS (64) flits.
 ```
 
 ## 1.4 AXIS Handshaking
