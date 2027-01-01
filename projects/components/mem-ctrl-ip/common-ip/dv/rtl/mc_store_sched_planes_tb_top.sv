@@ -472,6 +472,7 @@ module mc_store_sched_planes_tb_top
             .rd_alloc_skip_o    (),
             .rd_alloc_keep_o    (),
             .rd_alloc_last_o    (rda_last),
+            .rd_alloc_lane_o    (),
             .rd_alloc_ticket_i  (r_tk_wr),
             .rd_iss_valid_o     (rd_iss_valid),
             .rd_iss_ready_i     (1'b1),

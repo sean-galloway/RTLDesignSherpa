@@ -173,6 +173,15 @@ async def cocotb_test_gabbro_top_geared(dut):
         chk(csr.field_default(reg, fld) == tb.t[t_name],
             f"{reg}.{fld} resets to {csr.field_default(reg, fld)}, "
             f"gabbro_core {t_name} = {tb.t[t_name]}")
+    # FIXED_TIMINGS (memory-controllers MC-051): a write to a timing field is dropped
+    # and the constant reads back; tREFI, and every field of a runtime build, takes it
+    fixed = os.environ.get("GABBRO_FIXED_TIMINGS", "0") == "1"
+    for reg, fld in RESET_EQ_CORE_T:
+        was = csr.field_default(reg, fld)
+        await csr.write(reg, **{fld: was ^ 1})
+        got, want = await csr.read_field(reg, fld), was if fixed and fld != "tREFI" else was ^ 1
+        chk(got == want, f"{reg}.{fld} reads {got} after writing {was ^ 1}, want {want} (FIXED_TIMINGS {int(fixed)})")
+        await csr.write(reg, **{fld: was})
     chk(await csr.read_field("STATUS", "init_done") == 0,
         "STATUS.init_done set before the PHY reported init complete")
 
@@ -568,6 +577,8 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 @pytest.mark.parametrize("test_type", _PARAMS)
 def test_gabbro_top_geared(request, test_type):
+    if test_type == "rtw_floor" and os.environ.get("GABBRO_FIXED_TIMINGS", "0") == "1":
+        pytest.skip("the tRTW floor applies to the register, which FIXED_TIMINGS replaces")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "gabbro_top_geared_tb"     # the DV wrapper (phy_dfi_* aliases)
     test_name = f"test_gabbro_top_geared_{test_type}"
@@ -589,7 +600,8 @@ def test_gabbro_top_geared(request, test_type):
                     "DRAM_BEAT_WIDTH": str(DRAM_BEAT_WIDTH),
                     "DRAM_DEVICE_WIDTH": str(DRAM_DEVICE_WIDTH),
                     "DFI_RATE": str(DFI_RATE), "DRAM_BL": str(DRAM_BL),
-                    "DFI_CDC_EN": str(cell["cdc"])},
+                    "DFI_CDC_EN": str(cell["cdc"]),
+                    "FIXED_TIMINGS": os.environ.get("GABBRO_FIXED_TIMINGS", "0")},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",
                    "GABBRO_KNOBS": json.dumps(cell["knobs"]),

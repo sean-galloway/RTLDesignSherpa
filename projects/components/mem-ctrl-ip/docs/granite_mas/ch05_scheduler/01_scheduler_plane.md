@@ -863,8 +863,8 @@ The blocks that enforce the timings are drawn in Figures 9.4 and 9.5 (per-bank),
 
 granite_core drives every plane timing input through a mux (GC:322-345).
 With `FIXED_TIMINGS = 0` (the default, GC:136) the input is the CSR. With
-`FIXED_TIMINGS = 1` it is the `T_*` constant, and both AP-path tRPs take
-`T_RP` (GC:330-331). The tCCD the plane sees is floored to `BURST_WORDS`
+`FIXED_TIMINGS = 1`, the board build, it is the `T_*` constant, the two
+AP-path tRPs included; tREFI stays the register. The tCCD the plane sees is floored to `BURST_WORDS`
 (GC:344-345): 4 at the default geometry, 1 on the board SKU. The tRTW the core sees is floored at the top to
 `t_rddata_en + ceil(DRAM_BL / DFI_RATE) - t_phy_wrlat`, formed as a 9-bit sum
 and clamped to 0 through 255 (GT:496-513).
@@ -875,16 +875,16 @@ and clamped to 0 through 255 (GT:496-513).
 | tRP | `mc_bank_timer` rp timer gates `safe_act` | mc_bank_timer.sv:23, mc_bank_timer.sv:330 | `TIMINGS_RC_RCD_RP_RAS.tRP` (RDL:199) | `T_RP` = 2 |
 | tRAS | `mc_bank_timer` ras timer gates `safe_pre` and the AP self-close | mc_bank_timer.sv:21, mc_bank_timer.sv:335 | `TIMINGS_RC_RCD_RP_RAS.tRAS` (RDL:200) | `T_RAS` = 4 |
 | tRC | `mc_bank_timer` rc timer gates `safe_act` | mc_bank_timer.sv:22, mc_bank_timer.sv:330 | `TIMINGS_RC_RCD_RP_RAS.tRC` (RDL:197) | `T_RC` = 5 |
-| tWR | `mc_bank_timer` preblk timer (WR) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_CL_CWL_WR.tWR` (RDL:233) | `T_WR` = 4 |
-| tRTP | `mc_bank_timer` preblk timer (RD) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_RTP_RTW.tRTP` (RDL:244) | `T_RTP` = 2 |
-| tRP after RDA / WRA | `mc_bank_timer` rp timer, loaded with the path's value at the self-close | mc_bank_timer.sv:229, mc_bank_timers.sv:154-161 | `TIMINGS_RP_AP.tRP_AP_RD` / `tRP_AP_WR` (0x078; RDL:250-253, fields at `common-ip/regs/mc_sched_csr.rdl:220-241`) | `T_RP` |
+| tWR | `mc_bank_timer` preblk timer (WR) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_CL_CWL_WR.tWR` (RDL:233) | `T_WR` = 3 |
+| tRTP | `mc_bank_timer` preblk timer (RD) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_RTP_RTW.tRTP` (RDL:244) | `T_RTP` = 1 |
+| tRP after RDA / WRA | `mc_bank_timer` rp timer, loaded with the path's value at the self-close | mc_bank_timer.sv:229, mc_bank_timers.sv:154-161 | `TIMINGS_RP_AP.tRP_AP_RD` / `tRP_AP_WR` (0x078; RDL:250-253, fields in `common-ip/regs/mc_sched_csr.rdl`) | `T_RP_AP_RD` = 1 / `T_RP_AP_WR` = 2 |
 | tFAW | `mc_global_timers` four-slot window gates the ACT fire (`tfaw_ok`) | mc_global_timers.sv:7-11, mc_global_timers.sv:281, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tFAW` (RDL:221) | `T_FAW` = 4 |
-| tRRD | `mc_global_timers` counter gates the ACT fire (`trrd_ok`) | mc_global_timers.sv:27-28, mc_global_timers.sv:284-285, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD` (RDL:220) | `T_RRD` = 2 |
-| tWTR | `mc_global_timers` counter (`twtr_ok`) plus the core's one-cycle write-fire history gate a read column | mc_global_timers.sv:287, AB:2000 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR` (RDL:222) | `T_WTR` = 4 |
-| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, floored at the top (RDL:245, GT:511-513) | `T_RTW` = 20 |
+| tRRD | `mc_global_timers` counter gates the ACT fire (`trrd_ok`) | mc_global_timers.sv:27-28, mc_global_timers.sv:284-285, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD` (RDL:220) | `T_RRD` = 1 |
+| tWTR | `mc_global_timers` counter (`twtr_ok`) plus the core's one-cycle write-fire history gate a read column | mc_global_timers.sv:287, AB:2000 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR` (RDL:222) | `T_WTR` = 3 |
+| tRTW | `mc_global_timers` counter (`trtw_ok`) plus the core's one-cycle read-fire history gate a write column | mc_global_timers.sv:288, AB:1999 | `TIMINGS_RTP_RTW.tRTW`, floored at the top (RDL:245, GT:511-513) | `T_RTW` = 21 |
 | tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1730 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, floored to `BURST_WORDS` (RDL:223, GC:345) | `T_CCD` = 1, floored |
-| tREFI | `mc_xddr2_refresh_ctrl` countdown, reloaded with tREFI - 1 | mc_xddr2_refresh_ctrl.sv:148-204 | `TIMINGS_RFC_REFI.tREFI` (RDL:212) | `T_REFI` = 585 |
-| tRFC | The core's 16-bit `r_rfc_cnt`, loaded at the REF grant. While it runs it blocks demand to the refreshed banks, and REF is held until it is idle | AB:828-865, AB:1731 | `TIMINGS_RFC_REFI.tRFC` (RDL:211) | `T_RFC` = 11 |
+| tREFI | `mc_xddr2_refresh_ctrl` countdown, reloaded with tREFI - 1 | mc_xddr2_refresh_ctrl.sv:148-204 | `TIMINGS_RFC_REFI.tREFI` (RDL:212) | none (always the CSR) |
+| tRFC | The core's 16-bit `r_rfc_cnt`, loaded at the REF grant. While it runs it blocks demand to the refreshed banks, and REF is held until it is idle | AB:828-865, AB:1731 | `TIMINGS_RFC_REFI.tRFC` (RDL:211) | `T_RFC` = 10 |
 
 : Table 9.6: Which block enforces each JEDEC constraint in granite
 

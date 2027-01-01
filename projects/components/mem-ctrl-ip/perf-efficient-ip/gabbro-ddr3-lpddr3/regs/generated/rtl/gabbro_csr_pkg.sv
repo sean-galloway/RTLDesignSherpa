@@ -17,11 +17,79 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRC__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRCD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRP__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRAS__in_t;
+
+    typedef struct {
+        gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRC__in_t tRC;
+        gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRCD__in_t tRCD;
+        gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRP__in_t tRP;
+        gabbro_csr__TIMINGS_RC_RCD_RP_RAS__tRAS__in_t tRAS;
+    } gabbro_csr__TIMINGS_RC_RCD_RP_RAS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RFC_REFI__tRFC__in_t;
+
+    typedef struct {
+        gabbro_csr__TIMINGS_RFC_REFI__tRFC__in_t tRFC;
+    } gabbro_csr__TIMINGS_RFC_REFI__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tRRD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tFAW__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tWTR__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tCCD__in_t;
+
+    typedef struct {
+        gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tRRD__in_t tRRD;
+        gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tFAW__in_t tFAW;
+        gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tWTR__in_t tWTR;
+        gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__tCCD__in_t tCCD;
+    } gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
     } gabbro_csr__TIMINGS_CL_CWL_WR__CL__in_t;
 
     typedef struct {
         logic [7:0] next;
     } gabbro_csr__TIMINGS_CL_CWL_WR__CWL__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_CL_CWL_WR__tWR__in_t;
 
     typedef struct {
         logic [3:0] next;
@@ -30,8 +98,24 @@ package gabbro_csr_pkg;
     typedef struct {
         gabbro_csr__TIMINGS_CL_CWL_WR__CL__in_t CL;
         gabbro_csr__TIMINGS_CL_CWL_WR__CWL__in_t CWL;
+        gabbro_csr__TIMINGS_CL_CWL_WR__tWR__in_t tWR;
         gabbro_csr__TIMINGS_CL_CWL_WR__bl_dec__in_t bl_dec;
     } gabbro_csr__TIMINGS_CL_CWL_WR__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RTP_RTW__tRTP__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } gabbro_csr__TIMINGS_RTP_RTW__tRTW__in_t;
+
+    typedef struct {
+        gabbro_csr__TIMINGS_RTP_RTW__tRTP__in_t tRTP;
+        gabbro_csr__TIMINGS_RTP_RTW__tRTW__in_t tRTW;
+    } gabbro_csr__TIMINGS_RTP_RTW__in_t;
 
     typedef struct {
         logic [1:0] next;
@@ -40,6 +124,21 @@ package gabbro_csr_pkg;
     typedef struct {
         gabbro_csr__DFI_PHASE__gear_ratio__in_t gear_ratio;
     } gabbro_csr__DFI_PHASE__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__in_t;
+
+    typedef struct {
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__in_t tRP_AP_RD;
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__in_t tRP_AP_WR;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__in_t;
 
     typedef struct {
         logic [15:0] next;
@@ -486,8 +585,13 @@ package gabbro_csr_pkg;
 
     typedef struct {
         gabbro_csr__STATUS__in_t STATUS;
+        gabbro_csr__TIMINGS_RC_RCD_RP_RAS__in_t TIMINGS_RC_RCD_RP_RAS;
+        gabbro_csr__TIMINGS_RFC_REFI__in_t TIMINGS_RFC_REFI;
+        gabbro_csr__TIMINGS_RRD_FAW_WTR_CCD__in_t TIMINGS_RRD_FAW_WTR_CCD;
         gabbro_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
+        gabbro_csr__TIMINGS_RTP_RTW__in_t TIMINGS_RTP_RTW;
         gabbro_csr__DFI_PHASE__in_t DFI_PHASE;
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__in_t TIMINGS_RP_AP;
         gabbro_csr__ZQ_STATUS__in_t ZQ_STATUS;
         gabbro_csr__WRLVL_STATUS0__in_t WRLVL_STATUS0;
         gabbro_csr__WRLVL_STATUS1__in_t WRLVL_STATUS1;
@@ -848,16 +952,16 @@ package gabbro_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t;
 
     typedef struct {
-        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t tRP_AP_RD;
-        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t tRP_AP_WR;
-    } mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t;
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_RD__out_t tRP_AP_RD;
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__tRP_AP_WR__out_t tRP_AP_WR;
+    } mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t;
 
     typedef struct {
         logic [15:0] value;
@@ -1170,7 +1274,7 @@ package gabbro_csr_pkg;
         mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t SCHED_WR_WM;
         mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t PAGE_POLICY_CFG;
         mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t PAGE_TIMEOUT_CFG;
-        mc_timings_rp_ap_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t TIMINGS_RP_AP;
+        mc_timings_rp_ap_fixable_r_TRP_AP_RD_RST_3_TRP_AP_WR_RST_3__out_t TIMINGS_RP_AP;
         gabbro_csr__INIT_TIMING2__out_t INIT_TIMING2;
         gabbro_csr__ZQ_CFG__out_t ZQ_CFG;
         gabbro_csr__ZQ_INTERVAL__out_t ZQ_INTERVAL;

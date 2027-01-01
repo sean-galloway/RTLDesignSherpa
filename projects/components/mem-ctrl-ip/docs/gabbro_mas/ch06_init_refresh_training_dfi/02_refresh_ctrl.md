@@ -106,7 +106,7 @@ limit (RC:192).
 | Port | Direction | Connected to | Source |
 |---|---|---|---|
 | `mc_clk`, `mc_rst_n` | in | `aclk`, `aresetn` | GC:939-940 |
-| `t_refi_i` | in | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI`, or the constant `T_REFI` under `FIXED_TIMINGS` | GC:941, GC:428; GT:749 |
+| `t_refi_i` | in | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI`, in every build | GC:941, GC:428; GT:749 |
 | `trefi_pb_i` | in | tied 0 (per-bank refresh interval, not DDR3) | GC:942 |
 | `refresh_burst_i` | in | `PHY_TIMING.refresh_burst` | GC:943; GT:752 |
 | `refpb_mode_i` | in | tied 0: all-bank refresh | GC:944 |
@@ -358,8 +358,8 @@ Table 16.36).
 The tREFI reset of 624 is the 7.8 us interval counted at the 80 MHz build's
 clock. At 100 MHz it gives a refresh every 6.24 us; the RDL says a host
 that derives its timings from the build clock writes 780 (RDL:37-40,
-RDL:144). The same value is the core's `T_REFI` default, used when
-`FIXED_TIMINGS` is 1 (GC:148-149, GC:159, GC:428).
+RDL:144). tREFI stays a register under `FIXED_TIMINGS` 1, since the interval
+halves above 85 C.
 
 The Genesys2 host accepts postpone and pull-in limits and rejects a
 refresh mode other than 0, because the map has no mode field

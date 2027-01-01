@@ -130,15 +130,18 @@ module granite_core
     // does not retune at runtime, and a comparator against a constant is a
     // fraction of one against a register. 0 = the CSR inputs (research
     // default; every TB programs its own set). The defaults are the Nexys A7
-    // DDR2 part at the 75 MHz board clock, pumice_device.ddr2_timings_
-    // mc_cycles(75e6) with the board read-path alignment (t_rddata_en 6,
-    // rddata_delay 7, t_phy_wrlat 1); tRTW carries the PHY DQ-occupancy floor.
+    // DDR2 part at the 75 MHz board clock exactly as the board host derives
+    // it: pumice_device.ddr2_timings_mc_cycles(75e6), phase-exact on DFI
+    // phases 0 / 0 / 1 (RD / WR / row), with the board read-path alignment
+    // (t_rddata_en 1, rddata_delay 2, t_phy_wrlat 1, cmd_delay 1); tRTW
+    // carries the PHY DQ-occupancy floor. Another clock, part, burst length
+    // or alignment needs its own set (memory-controllers MC-051).
     parameter bit FIXED_TIMINGS  = 1'b0,
     parameter int T_RCD  = 2,   parameter int T_RP  = 2,  parameter int T_RAS = 4,
-    parameter int T_RC   = 5,   parameter int T_WR  = 4,  parameter int T_RTP = 2,
-    parameter int T_FAW  = 4,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
-    parameter int T_RTW  = 20,  parameter int T_CCD = 1,
-    parameter int T_REFI = 585, parameter int T_RFC = 11,
+    parameter int T_RC   = 5,   parameter int T_WR  = 3,  parameter int T_RTP = 1,
+    parameter int T_FAW  = 4,   parameter int T_RRD = 1,  parameter int T_WTR = 3,
+    parameter int T_RTW  = 21,  parameter int T_CCD = 1,  parameter int T_RFC = 10,
+    parameter int T_RP_AP_RD = 1, parameter int T_RP_AP_WR = 2,
 
 
     parameter int BYTE_OFFSET_WIDTH = $clog2(DRAM_DEVICE_WIDTH / 8),
@@ -327,8 +330,8 @@ module granite_core
     logic [15:0] w_t_refi, w_t_rfc;
     assign w_t_rcd     = FIXED_TIMINGS ? 8'(T_RCD)   : t_rcd_i;
     assign w_t_rp      = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_i;
-    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_rd_i;   // fixed: the shared tRP
-    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_wr_i;
+    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP_AP_RD) : t_rp_ap_rd_i;
+    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP_AP_WR) : t_rp_ap_wr_i;
     assign w_t_ras     = FIXED_TIMINGS ? 8'(T_RAS)   : t_ras_i;
     assign w_t_rc      = FIXED_TIMINGS ? 8'(T_RC)    : t_rc_i;
     assign w_t_wr      = FIXED_TIMINGS ? 8'(T_WR)    : t_wr_i;
@@ -338,7 +341,7 @@ module granite_core
     assign w_t_wtr     = FIXED_TIMINGS ? 8'(T_WTR)   : t_wtr_i;
     assign w_t_rtw     = FIXED_TIMINGS ? 8'(T_RTW)   : t_rtw_i;
     assign w_t_ccd_raw = FIXED_TIMINGS ? 8'(T_CCD)   : t_ccd_i;
-    assign w_t_refi    = FIXED_TIMINGS ? 16'(T_REFI) : t_refi_i;
+    assign w_t_refi    = t_refi_i;   // a register in every build: the interval halves above 85 C
     assign w_t_rfc     = FIXED_TIMINGS ? 16'(T_RFC)  : t_rfc_i;
 
     logic [7:0] w_t_ccd_eff;
@@ -482,6 +485,10 @@ module granite_core
     logic [REC_BCW-1:0]     w_rda_skip, w_rda_keep;
     logic [$clog2(RD_RET_DEPTH)-1:0] rt_alloc_ticket, rd_iss_ticket;
     logic                   rd_iss_valid, rd_iss_ready;
+    // two or more tag-bound queues per direction (the budget build, MC-051):
+    // a return FIFO per read queue in place of the ring
+    localparam int RD_LANES = (STORE_QUEUES > 1) ? STORE_QUEUES : 0;
+    logic [((RD_LANES > 1) ? $clog2(RD_LANES) : 1)-1:0] w_rda_lane;
     logic                   w_ev_aw_stall, w_ev_ar_stall, w_ev_ring_full;
 
     generate if (STORE_MERGE_EN || HAS_SNARF || SHARED_ADDR_MAP) begin : g_bad_axi_opt
@@ -502,6 +509,7 @@ module granite_core
         .NUM_ENTRIES        (NUM_ENTRIES),
         .RD_RET_DEPTH       (RD_RET_DEPTH),
         .RD_RETURN_RING     (1'b1),
+        .RD_LANES           (RD_LANES),
         .RD_RET_BYPASS      (GRANITE_RD_RET_BYPASS),
         .RD_RET_FALLTHRU    (GRANITE_RD_RET_FALLTHRU),
         .AGG_DEPTH          (0),
@@ -579,6 +587,7 @@ module granite_core
         .rd_alloc_skip_i    (w_rda_skip),
         .rd_alloc_keep_i    (w_rda_keep),
         .rd_alloc_last_i    (w_rda_last),
+        .rd_alloc_lane_i    (w_rda_lane),
         .rd_alloc_mlast_i   ('0),
         .rd_alloc_ticket_o  (rt_alloc_ticket),
         .rd_iss_valid_i     (rd_iss_valid),
@@ -656,6 +665,7 @@ module granite_core
             .rd_alloc_skip_o    (w_rda_skip),
             .rd_alloc_keep_o    (w_rda_keep),
             .rd_alloc_last_o    (w_rda_last),
+            .rd_alloc_lane_o    (w_rda_lane),
             .rd_alloc_ticket_i  (rt_alloc_ticket),
             .rd_iss_valid_o     (rd_iss_valid),
             .rd_iss_ready_i     (rd_iss_ready),

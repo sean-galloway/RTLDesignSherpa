@@ -304,38 +304,7 @@ class MeterCounts:
         return (self.prod / total) if total else 0.0
 
 
-# =============================================================================
-# Driver
-# =============================================================================
-# ---- Read-path data-vs-valid offset, per clock plan ---------------------------
-# rddata_delay - t_rddata_en: the sys cycles between the a7ddrphy presenting a
-# read's DATA and asserting its rddata_valid. MEASURED per clock plan, not
-# derived. The DRAM's read round trip (CL, flight time, ISERDES capture) is a
-# fixed number of ns, so which sys cycle the data lands in depends on the sys
-# period:
-#     1 at 50 / 66.67 / 75 MHz   (bring-up 2026-07-21 at 6/7; the joint sweep
-#                                 behind pumice ISSUE-012 / ISSUE-015 at 1/2)
-#     0 at 100 MHz, DDR2-400     (granite TASK-003 joint probe 2026-10-29: the
-#                                 one clean cell was wrlat 1 / rden 1 / delay 1)
-# Until 2026-11-09 the 100 MHz value lived in three TEST_* environment
-# variables that every 100 MHz run had to export; the default was the 75 MHz
-# pair, and a run without the exports swept 8 bitslips x 32 taps and found no
-# eye, 512 of 512 beats wrong (granite ISSUE-002: a day of a design blamed for
-# its host). The table is read through DDR2CharDriver.clk_mhz() (BUILD_CLK_HZ,
-# the bitstream's own constant); an unknown clock (an older bitstream, a
-# driver with no build registers) gets the legacy 1. A7Leveling verifies the
-# pair and, finding no eye at it, sweeps the other offsets and names the one
-# it finds, so a plan this table has not seen still levels -- slowly, and
-# loudly enough that the table gets extended.
-READ_PATH_OFFSET_FAST_MHZ = 90.0   # at and above: 0; below: 1
-
-
-def read_path_offset(clk_mhz: Optional[float]) -> int:
-    """sys cycles of rddata_delay above t_rddata_en for the sys clock `clk_mhz`
-    (None = unknown -> the legacy 1). See the table above."""
-    if clk_mhz is None:
-        return 1
-    return 0 if float(clk_mhz) >= READ_PATH_OFFSET_FAST_MHZ else 1
+from ddr2_timings import READ_PATH_OFFSET_FAST_MHZ, read_path_offset  # noqa: E402,F401  (re-exported)
 
 
 class DDR2CharDriver:
@@ -585,11 +554,26 @@ class DDR2CharDriver:
             print(f"[geometry] build registers unreadable ({exc!r}); "
                   f"falling back to BOARD_* constants")
 
+        # A FIXED_TIMINGS build's set is counted from row commands on
+        # FIXED_ROW_PHASE, and at the reset value 0 its tWR is one CK short: the
+        # phase goes out here, with the geometry, so every flow carries it.
+        row = self.fixed_row_phase()
         self.set_dfi_phase(rd_phase=rd_phase, wr_phase=wr_phase,
-                           gear_ratio=gear, bl=bl)
+                           gear_ratio=gear, bl=bl,
+                           **({} if row is None else {"row_phase": row}))
         self.set_mr0(mr0)
         if restart_init:
             self.init_restart()
+
+    #: DFI_PHASE.row_phase a FIXED_TIMINGS set is derived for
+    #: (granite_fixed_timings.BOARD); None = the driver's set needs none.
+    FIXED_ROW_PHASE: Optional[int] = 1
+
+    def fixed_row_phase(self) -> Optional[int]:
+        """The row phase this bitstream's constants need, None on runtime timings."""
+        if self.FIXED_ROW_PHASE is None or not self.pumice.timings_fixed():
+            return None
+        return self.FIXED_ROW_PHASE
 
     def soft_reset(self, restore_geometry: bool = True,
                    rd_phase: int = None, wr_phase: int = None) -> None:

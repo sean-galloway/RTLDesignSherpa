@@ -68,6 +68,10 @@ module gabbro_char_top #(
     parameter int DRAM_BEAT_WIDTH   = 64,   // DFI data per phase (2 x DQ)
     parameter int DRAM_DEVICE_WIDTH = 32,   // the DQ bus
     parameter int AXI_DATA_WIDTH = 256,
+    // JEDEC timings built in (memory-controllers MC-051): create_project.tcl passes
+    // both, with the set derived for CLK_HZ. 0 = the runtime TIMINGS registers.
+    parameter bit FIXED_TIMINGS  = 1'b0,
+    parameter logic [111:0] FIXED_T = 112'h010201010405050205010407011a, // the FIXED_TIMINGS set, host/gabbro_fixed_timings.py's order; default = 100 MHz board
     parameter bit NARROW_EN      = 1'b1,
     parameter bit GABBRO_PERF_CNT = 1'b0
 ) (
@@ -485,6 +489,8 @@ module gabbro_char_top #(
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .NARROW_EN         (NARROW_EN),
+        .FIXED_TIMINGS     (FIXED_TIMINGS),
+        .FIXED_T           (FIXED_T),
         .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .EXT_AXI           (EXT_CLIENT),
         .CLK_HZ            (CLK_HZ)

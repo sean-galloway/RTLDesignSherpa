@@ -106,7 +106,8 @@ module diorite_top_geared
     parameter int T_FAW  = 5,   parameter int T_RRD = 1,  parameter int T_WTR = 5,
     parameter int T_RTW  = 2,   parameter int T_CCD = 1,
     parameter int T_RRD_L = 2,  parameter int T_CCD_L = 2,
-    parameter int T_REFI = 1560, parameter int T_RFC = 52,
+    parameter int T_RFC = 52,   parameter int T_RFC_2X = 32, parameter int T_RFC_4X = 22,
+    parameter int T_RP_AP_RD = 3, parameter int T_RP_AP_WR = 3,
 
     // ---- derived ----
     parameter int DW   = DRAM_BEAT_WIDTH * DFI_RATE,
@@ -513,6 +514,30 @@ module diorite_top_geared
 
     always_comb begin
         hwif_in = '{default: '0};
+        // FIXED_TIMINGS: the registers hold what the scheduler was built with,
+        // so a host write is ignored and a read-back tells the truth.
+        if (FIXED_TIMINGS) begin
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRCD = '{next: 8'(T_RCD), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRP = '{next: 8'(T_RP), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRAS = '{next: 8'(T_RAS), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRC = '{next: 8'(T_RC), we: 1'b1};
+            hwif_in.TIMINGS_RP_AP.tRP_AP_RD = '{next: 8'(T_RP_AP_RD), we: 1'b1};
+            hwif_in.TIMINGS_RP_AP.tRP_AP_WR = '{next: 8'(T_RP_AP_WR), we: 1'b1};
+            hwif_in.TIMINGS_CL_CWL_WR.tWR = '{next: 8'(T_WR), we: 1'b1};
+            hwif_in.TIMINGS_RTP_RTW.tRTP = '{next: 8'(T_RTP), we: 1'b1};
+            hwif_in.TIMINGS_RTP_RTW.tRTW = '{next: 8'(T_RTW), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tFAW = '{next: 8'(T_FAW), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tRRD = '{next: 8'(T_RRD), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tWTR = '{next: 8'(T_WTR), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tCCD = '{next: 8'(T_CCD), we: 1'b1};
+            hwif_in.TIMINGS_RFC_REFI.tRFC = '{next: 16'(T_RFC), we: 1'b1};
+            hwif_in.TIMINGS_RFC_FGR.tRFC_2x = '{next: 16'(T_RFC_2X), we: 1'b1};
+            hwif_in.TIMINGS_RFC_FGR.tRFC_4x = '{next: 16'(T_RFC_4X), we: 1'b1};
+            hwif_in.TIMINGS_BG_LS.tCCD_L = '{next: 8'(T_CCD_L), we: 1'b1};
+            hwif_in.TIMINGS_BG_LS.tCCD_S = '{next: 8'(T_CCD), we: 1'b1};
+            hwif_in.TIMINGS_BG_LS.tRRD_L = '{next: 8'(T_RRD_L), we: 1'b1};
+            hwif_in.TIMINGS_BG_LS.tRRD_S = '{next: 8'(T_RRD), we: 1'b1};
+        end
         hwif_in.STATUS.init_done.next                  = init_done_o;
         hwif_in.STATUS.init_error.next                 = init_err_o;
         // mode-register shadow policy decode (MR_DECODE)
@@ -710,7 +735,7 @@ module diorite_top_geared
         .T_RCD (T_RCD), .T_RP (T_RP),   .T_RAS (T_RAS), .T_RC  (T_RC),  .T_WR  (T_WR),
         .T_RTP (T_RTP), .T_FAW (T_FAW), .T_RRD (T_RRD), .T_WTR (T_WTR), .T_RTW (T_RTW),
         .T_CCD (T_CCD), .T_RRD_L (T_RRD_L), .T_CCD_L (T_CCD_L),
-        .T_REFI (T_REFI), .T_RFC (T_RFC)
+        .T_RFC (T_RFC), .T_RFC_2X (T_RFC_2X), .T_RFC_4X (T_RFC_4X), .T_RP_AP_RD (T_RP_AP_RD), .T_RP_AP_WR (T_RP_AP_WR)
     ) u_core (
         .aclk                        (aclk),
         .aresetn                     (w_aresetn),

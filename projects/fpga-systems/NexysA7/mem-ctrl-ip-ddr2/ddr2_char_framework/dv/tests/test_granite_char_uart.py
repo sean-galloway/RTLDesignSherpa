@@ -196,6 +196,12 @@ async def cocotb_test_granite_uart_smoke(dut):
         drv.set_dfi_phase(rd_phase=int(os.environ.get("TEST_RD_PHASE", "0")),
                           wr_phase=int(os.environ.get("TEST_WR_PHASE", "0")),
                           gear_ratio=GEAR_RATIO, bl=DRAM_BL)
+        if os.environ.get("TEST_FIXED_TIMINGS", "0") == "1":
+            row = drv.pumice.get_dfi_phase()[2]
+            assert row == drv.FIXED_ROW_PHASE, f"row_phase {row} on a FIXED_TIMINGS build"
+            # raises unless the controller holds the set the board host derives
+            # for the phases it reads back (75 MHz, the board's alignment)
+            drv.set_jedec_timings(75e6, t_rddata_en=1, rddata_delay=2, t_phy_wrlat=1, cmd_delay=1)
         seed = 0xABCD1234
         stride = 4 * 8
         drv.program_wr_engine(start_addr=0x0, burst_len=4, txn_count=4,
@@ -278,12 +284,20 @@ def test_granite_uart_smoke(request):
     _run(request, "cocotb_test_granite_uart_smoke", {})
 
 
+def test_granite_uart_smoke_fixed_timings(request):
+    """The shipped FIXED_TIMINGS bitstream (memory-controllers MC-051) through the
+    smoke's own reset path: the geometry step must bring the row phase the
+    constants were derived for, and the board host must then accept them."""
+    _run(request, "cocotb_test_granite_uart_smoke", {"FIXED_TIMINGS": "1"},
+         {"TEST_FIXED_TIMINGS": "1"})
+
+
 def test_granite_uart_ocelus(request):
     """The Ocelus plane on the board harness (HAS_MON = 1); its OFF state is the smoke."""
     _run(request, "cocotb_test_granite_uart_ocelus", {"HAS_MON": "1"})
 
 
-def _run(request, testcase, extra_params):
+def _run(request, testcase, extra_params, more_env=None):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_char_uart_tb_top"
     filelist_path = ("projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/"
@@ -315,6 +329,7 @@ def _run(request, testcase, extra_params):
         "TEST_RD_PHASE": os.environ.get("TEST_RD_PHASE", "0"),
         "TEST_WR_PHASE": os.environ.get("TEST_WR_PHASE", "0"),
         "TEST_T_RDDATA_EN": os.environ.get("TEST_T_RDDATA_EN", "4"),
+        **(more_env or {}),
     }
     params = {"FPGA_CLK_HZ": str(FPGA_CLK_HZ),
               "UART_BAUD": str(UART_BAUD),

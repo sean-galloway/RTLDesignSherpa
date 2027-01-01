@@ -47,6 +47,7 @@ module gabbro_core_tb
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL        = GABBRO_DRAM_BL,
     parameter bit DFI_CDC_EN     = 1'b1,
+    parameter bit FIXED_TIMINGS  = 1'b0,   // 1 = the T_* constants (memory-controllers MC-051)
     parameter bit DUAL_ISSUE     = 1'b1,   // gabbro_core's default (the FPGA SKU)
     // Derived, mirroring gabbro_core so the net declarations below match its
     // ports exactly.
@@ -314,7 +315,7 @@ module gabbro_core_tb
         .ROW_WIDTH(ROW_WIDTH), .COL_WIDTH(COL_WIDTH),
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH), .DRAM_BL(DRAM_BL),
-        .DFI_CDC_EN(DFI_CDC_EN), .DUAL_ISSUE(DUAL_ISSUE),
+        .DFI_CDC_EN(DFI_CDC_EN), .FIXED_TIMINGS(FIXED_TIMINGS), .DUAL_ISSUE(DUAL_ISSUE),
         .FAST_REARM_SPAN(FAST_REARM_SPAN)
     ) u_core (
         .*,

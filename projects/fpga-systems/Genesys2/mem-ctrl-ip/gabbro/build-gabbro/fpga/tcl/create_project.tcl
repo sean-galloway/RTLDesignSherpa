@@ -75,6 +75,14 @@ if {[info exists ::env(SYS_CLK_HZ)]} {
 if {[info exists ::env(GABBRO_PERF_CNT)]} {
     lappend _gen "GABBRO_PERF_CNT=$::env(GABBRO_PERF_CNT)"
 }
+# JEDEC timings are constants in the shipped build (Micro Architect, 2026-12-31;
+# memory-controllers MC-051), derived for this clock by the host's own function.
+# GABBRO_FIXED_TIMINGS=0 builds the runtime registers.
+if {![info exists ::env(GABBRO_FIXED_TIMINGS)] || $::env(GABBRO_FIXED_TIMINGS) ne "0"} {
+    set _clk_hz [expr {[info exists ::env(SYS_CLK_HZ)] ? $::env(SYS_CLK_HZ) : 100000000}]
+    set _fixed_t [string trim [exec python3 "$rds_root/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/host/gabbro_fixed_timings.py" --clk-hz $_clk_hz]]
+    lappend _gen "FIXED_TIMINGS=1'b1" "FIXED_T=$_fixed_t"
+}
 if {[llength $_gen] > 0} {
     set_property generic [join $_gen " "] $src_fs
     puts "  generic [join $_gen " "]"

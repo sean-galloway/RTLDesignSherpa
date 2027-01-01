@@ -239,26 +239,33 @@ The `CFG_*` defaults in Tables 5.3 to 5.5, and the scheduler-plane values in Tab
 
 ### Timings
 
-`FIXED_TIMINGS` (default 0, board 0) selects compile-time JEDEC timings: at
+`FIXED_TIMINGS` (default 0, board 1) selects compile-time JEDEC timings: at
 1 the scheduler sees the `T_*` constants and the TIMINGS CSR inputs are
-ignored (`:127-136`, `:328-342`). The defaults are the Nexys A7 DDR2 part at
-75 MHz with the board read-path alignment (`:132-135`).
+ignored. The defaults are what the board host derives for the Nexys A7 DDR2
+part at 75 MHz; a board build passes the set for its own clock, from the same
+function (`build-perf/host/granite_fixed_timings.py`). The set is counted from
+row commands on DFI phase 1, and `DFI_PHASE.row_phase` resets to 0, where
+tWR 3 is one CK short: software must program `row_phase` 1 before traffic. The
+host does so with the geometry, after every reset
+(`DDR2CharDriver.program_geometry`).
+tREFI is a register in every build: the interval halves above 85 C, so it is not a constant of the part.
 
 | Parameter | Default (mc_clk cycles) | Replaces input |
 |---|---|---|
 | `T_RCD` | 2 | `t_rcd_i` |
-| `T_RP` | 2 | `t_rp_i`, `t_rp_ap_rd_i`, `t_rp_ap_wr_i` |
+| `T_RP` | 2 | `t_rp_i` |
+| `T_RP_AP_RD` | 1 | `t_rp_ap_rd_i` |
+| `T_RP_AP_WR` | 2 | `t_rp_ap_wr_i` |
 | `T_RAS` | 4 | `t_ras_i` |
 | `T_RC` | 5 | `t_rc_i` |
-| `T_WR` | 4 | `t_wr_i` |
-| `T_RTP` | 2 | `t_rtp_i` |
+| `T_WR` | 3 | `t_wr_i` |
+| `T_RTP` | 1 | `t_rtp_i` |
 | `T_FAW` | 4 | `t_faw_i` |
-| `T_RRD` | 2 | `t_rrd_i` |
-| `T_WTR` | 4 | `t_wtr_i` |
-| `T_RTW` | 20 | `t_rtw_i` |
+| `T_RRD` | 1 | `t_rrd_i` |
+| `T_WTR` | 3 | `t_wtr_i` |
+| `T_RTW` | 21 | `t_rtw_i` |
 | `T_CCD` | 1 | `t_ccd_i` (then floored to `BURST_WORDS`) |
-| `T_REFI` | 585 | `t_refi_i` |
-| `T_RFC` | 11 | `t_rfc_i` |
+| `T_RFC` | 10 | `t_rfc_i` |
 
 : Table 5.8: Compile-time timing constants (`:137-141`)
 
@@ -429,8 +436,8 @@ instance.
 ### Timing selection
 
 Each JEDEC timing the scheduler sees is `FIXED_TIMINGS ? T_x : t_x_i`
-(`:325-342`). Under `FIXED_TIMINGS` both auto-precharge tRP inputs take
-`T_RP` (`:330-331`). The CSR ports stay connected either way, so the top's
+except tREFI, always the register. The auto-precharge tRP inputs have their
+own constants, `T_RP_AP_RD` and `T_RP_AP_WR`. The CSR ports stay connected either way, so the top's
 wiring does not change (`:322-324`).
 
 ### tCCD floor

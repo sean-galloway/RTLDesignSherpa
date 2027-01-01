@@ -86,6 +86,7 @@ module granite_char_uart_tb_top
     parameter int DFI_RD_FIFO_DEPTH  = 4,   // DFI plane read-return FIFO (0 = RD_RET_DEPTH x BURST_WORDS, the whole window, before); 4 holds the
                                             // return in the same-clock form where the ring is always ready; 2 loses beats where dfi_clk runs at 2x aclk
     parameter bit FIXED_TIMINGS   = 1'b0,
+    parameter logic [111:0] FIXED_T = 112'h020201020405030104010315010a, // the FIXED_TIMINGS set, build-perf/host/granite_fixed_timings.py's order; default = 75 MHz board
     // The board build's values (granite_char_top passes both): reads in
     // flight 64, the LPDDR2 training plane compiled out. Until MC-045 this TB
     // took the harness defaults (32, built in), so the proxy ran a design the
@@ -184,6 +185,7 @@ module granite_char_uart_tb_top
         .DFI_WD_FIFO_DEPTH (DFI_WD_FIFO_DEPTH),
         .DFI_RD_FIFO_DEPTH (DFI_RD_FIFO_DEPTH),
         .FIXED_TIMINGS   (FIXED_TIMINGS),
+        .FIXED_T         (FIXED_T),
         .RD_RET_DEPTH    (RD_RET_DEPTH),
         .HAS_LPDDR2      (HAS_LPDDR2)
     ) u_dut (

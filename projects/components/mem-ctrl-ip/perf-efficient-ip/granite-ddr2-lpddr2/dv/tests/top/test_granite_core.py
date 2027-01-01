@@ -630,6 +630,10 @@ def _core_params():
     """The granite_core parameter set every runner in this file builds with."""
     return {"AXI_ID_WIDTH": "8", "AXI_ADDR_WIDTH": "32", "NUM_RANKS": "1",
             "STORE_BACKEND": os.environ.get("GRANITE_STORE_BACKEND", "1"),
+            # the budget build (memory-controllers MC-051): N tag-bound queues per
+            # direction, and the row lane out
+            "STORE_QUEUES": os.environ.get("GRANITE_STORE_QUEUES", "0"),
+            "DUAL_ISSUE": os.environ.get("GRANITE_DUAL_ISSUE", "1"),
             "BANK_FIFO_DEPTH": os.environ.get("GRANITE_BANK_FIFO_DEPTH", "0"),
             "HEAD2_EN": os.environ.get("GRANITE_HEAD2_EN", "1"),
             "DFI_CDC_EN": os.environ.get("GRANITE_DFI_CDC_EN", "1"),
@@ -657,7 +661,7 @@ def _core_params():
             "FIXED_TIMINGS": os.environ.get("GRANITE_FIXED_TIMINGS", "0"),
             "T_RCD": "2", "T_RP": "2", "T_RAS": "3", "T_RC": "4", "T_WR": "2",
             "T_RTP": "2", "T_FAW": "4", "T_RRD": "1", "T_WTR": "1", "T_RTW": "1",
-            "T_CCD": "1", "T_REFI": str(0x7FFF), "T_RFC": "8",
+            "T_CCD": "1", "T_RFC": "8", "T_RP_AP_RD": "2", "T_RP_AP_WR": "2",
             "NUM_BANKS": "8", "ROW_WIDTH": "14", "COL_WIDTH": "10",
             "DFI_RATE": str(DFI_RATE), "DRAM_BEAT_WIDTH": str(DRAM_BEAT), "DRAM_BL": str(BL)}
 
@@ -915,6 +919,8 @@ async def cocotb_test_granite_core_page_mode(dut):
 @pytest.mark.parametrize("page_mode", [0, 1, 3, 4])
 def test_granite_core_page_mode(request, page_mode, stim):
     """Page modes 0 / 1 / 3 / 4 told apart on the DFI command stream (FUNC level)."""
+    if page_mode and _core_params()["HAS_PAGE_POLICY"] == "0":
+        pytest.skip("page modes 1 / 3 / 4 are the page-policy engine, built out by HAS_PAGE_POLICY 0")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "granite_core"
     test_name = f"cocotb_test_granite_core_page_mode_{page_mode}_{stim}"

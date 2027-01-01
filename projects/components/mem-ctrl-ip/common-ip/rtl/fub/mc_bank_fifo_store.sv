@@ -199,7 +199,9 @@ module mc_bank_fifo_store
     parameter int SW   = AXI_DATA_WIDTH / 8,
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1,
-    parameter int RTW  = $clog2(RD_RET_DEPTH)
+    parameter int RTW  = $clog2(RD_RET_DEPTH),
+    // read queue number, NUM_QUEUES above 1; one bit, constant 0, otherwise
+    parameter int LNW  = (NUM_QUEUES > 1) ? $clog2(NUM_QUEUES) : 1
 ) (
     input  logic                     aclk,
     input  logic                     aresetn,
@@ -258,6 +260,9 @@ module mc_bank_fifo_store
     output logic                rd_iss_valid_o,
     output logic [RTW-1:0]      rd_iss_ticket_o,
     output logic                rd_cam_ins_ready_o,
+    // the queue the AR being pushed goes to (the burst's lane in
+    // mc_rd_return_lanes): valid with ar_push_valid_i && rd_cam_ins_ready_o
+    output logic [LNW-1:0]      rd_alloc_lane_o,
 
     // Scheduler commit / issue
     input  logic [7:0]          sched_age_thresh_i,
@@ -348,6 +353,7 @@ module mc_bank_fifo_store
         assign w_q_ar_valid    = ar_push_valid_i;
         assign ar_push_ready_o = w_q_ar_ready;
         assign w_q_ar_gate     = 1'b1;
+        assign rd_alloc_lane_o = '0;
         assign w_q_ar_bank     = ar_push_bank_i;
         assign w_q_snarf_bank  = snarf_probe_bank_i;
         assign w_q_cand_bank   = cand_bank_i;
@@ -407,6 +413,7 @@ module mc_bank_fifo_store
         assign aw_push_ready_o = w_q_aw_ready && w_aw_ok;
         assign ar_push_ready_o = w_q_ar_ready && w_ar_ok;
         assign w_q_ar_gate     = w_ar_ok;
+        assign rd_alloc_lane_o = w_ar_q;
         assign w_aw_take       = aw_push_valid_i && aw_push_ready_o;
         assign w_ar_take       = ar_push_valid_i && ar_push_ready_o;
         assign w_q_aw_bank     = QBW'(w_aw_q);

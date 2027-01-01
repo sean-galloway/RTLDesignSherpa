@@ -146,17 +146,18 @@ module gabbro_core
     // the (1 - 1/4) mc-cycle phase margin pumice_device.ddr2_timings_mc_cycles
     // uses; command-to-command for tWR / tWTR (WL 5 + BL/2 4 + the JEDEC term).
     // Each is also safe on the 80 MHz build (a count derived at 10 ns is
-    // longer at 12.5 ns); T_REFI, a maximum, is the 80 MHz count (624).
+    // longer at 12.5 ns). tREFI is a register in every build.
     // T_RTW is the PHY read window floor (t_rddata_en 6 + RD_EN_CYC 1, +1
     // margin, on the scoria board point's t_rddata_en). T_FAW: 50 ns (2 KB
-    // page, DDR3-800 bin) -> 6. NOT board-validated: FIXED_TIMINGS stays 0 until
-    // the gabbro board point derives and measures them.
+    // page, DDR3-800 bin) -> 6. These defaults equal the RDL resets; the
+    // board build passes its own set (host/gabbro_fixed_timings.py).
     parameter bit FIXED_TIMINGS  = 1'b0,
     parameter int T_RCD  = 3,   parameter int T_RP  = 3,  parameter int T_RAS = 5,
     parameter int T_RC   = 6,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
     parameter int T_FAW  = 6,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
     parameter int T_RTW  = 8,   parameter int T_CCD = 1,
-    parameter int T_REFI = 624, parameter int T_RFC = 27,
+    parameter int T_RFC = 27,
+    parameter int T_RP_AP_RD = 3, parameter int T_RP_AP_WR = 3,
 
     parameter int BYTE_OFFSET_WIDTH = $clog2(DRAM_DEVICE_WIDTH / 8),
     parameter int BL_SHIFT   = (DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH)
@@ -414,8 +415,8 @@ module gabbro_core
     logic [15:0] w_t_refi, w_t_rfc;
     assign w_t_rcd     = FIXED_TIMINGS ? 8'(T_RCD)   : t_rcd_i;
     assign w_t_rp      = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_i;
-    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_rd_i;   // fixed: the shared tRP
-    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP)   : t_rp_ap_wr_i;
+    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP_AP_RD) : t_rp_ap_rd_i;
+    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP_AP_WR) : t_rp_ap_wr_i;
     assign w_t_ras     = FIXED_TIMINGS ? 8'(T_RAS)   : t_ras_i;
     assign w_t_rc      = FIXED_TIMINGS ? 8'(T_RC)    : t_rc_i;
     assign w_t_wr      = FIXED_TIMINGS ? 8'(T_WR)    : t_wr_i;
@@ -425,7 +426,7 @@ module gabbro_core
     assign w_t_wtr     = FIXED_TIMINGS ? 8'(T_WTR)   : t_wtr_i;
     assign w_t_rtw     = FIXED_TIMINGS ? 8'(T_RTW)   : t_rtw_i;
     assign w_t_ccd_raw = FIXED_TIMINGS ? 8'(T_CCD)   : t_ccd_i;
-    assign w_t_refi    = FIXED_TIMINGS ? 16'(T_REFI) : t_refi_i;
+    assign w_t_refi    = t_refi_i;   // a register in every build: the interval halves above 85 C
     assign w_t_rfc     = FIXED_TIMINGS ? 16'(T_RFC)  : t_rfc_i;
 
     // tCCD never below a column's DQ occupancy (load-bearing: mc_dfi_3p1_cmd_path
@@ -748,6 +749,7 @@ module gabbro_core
             .rd_alloc_skip_o    (w_rda_skip),
             .rd_alloc_keep_o    (w_rda_keep),
             .rd_alloc_last_o    (w_rda_last),
+            .rd_alloc_lane_o    (),
             .rd_alloc_ticket_i  (rt_alloc_ticket),
             .rd_iss_valid_o     (rd_iss_valid),
             .rd_iss_ready_i     (rd_iss_ready),

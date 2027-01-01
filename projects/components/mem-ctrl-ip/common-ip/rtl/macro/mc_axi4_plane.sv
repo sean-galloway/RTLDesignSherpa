@@ -74,6 +74,10 @@ module mc_axi4_plane
     parameter int REC_MAX_BURSTS      = 255,
     parameter int RD_RET_DEPTH        = 32,
     parameter bit RD_RETURN_RING      = 1'b1,
+    // RD_LANES (MC-051): 0 = mc_rd_return_ring. N of 2 or more, a store with N
+    // read queues = mc_rd_return_lanes, a FIFO per read queue, same AR order;
+    // rd_alloc_lane_i names the queue and the ticket is the lane number.
+    parameter int RD_LANES            = 0,
     parameter bit RD_RET_BYPASS       = 1'b0,   // mc_rd_return_ring RET_BYPASS
     parameter bit RD_RET_FALLTHRU     = 1'b0,   // mc_rd_return_ring RET_FALLTHRU
     parameter int AGG_DEPTH           = 0,
@@ -155,7 +159,8 @@ module mc_axi4_plane
     input  logic [BCW-1:0]           rd_alloc_keep_i,   // index of the last beat kept
     input  logic                     rd_alloc_last_i,   // RLAST rides beat keep
     input  wire logic [AXI_BEATS_PER_BURST-1:0] rd_alloc_mlast_i = '0,
-    output logic [RTW-1:0]           rd_alloc_ticket_o, // ring only
+    output logic [RTW-1:0]           rd_alloc_ticket_o, // ring only (RD_LANES: the lane number)
+    input  wire logic [((RD_LANES > 1) ? $clog2(RD_LANES) : 1)-1:0] rd_alloc_lane_i = '0, // RD_LANES only: the burst's read queue
     // ring only: the burst's read command issued
     input  wire logic                rd_iss_valid_i  = 1'b0,
     output logic                     rd_iss_ready_o,
@@ -613,6 +618,39 @@ module mc_axi4_plane
 
         assign rd_alloc_ready_o = w_ring_room && w_wq_room;
 
+        if (RD_LANES > 0) begin : g_lanes
+            localparam int LNW = (RD_LANES > 1) ? $clog2(RD_LANES) : 1;
+            assign rd_alloc_ticket_o = RTW'(rd_alloc_lane_i);
+            mc_rd_return_lanes #(
+                .NUM_LANES          (RD_LANES),
+                .DEPTH              (RD_RET_DEPTH),
+                .AXI_DATA_WIDTH     (DW),
+                .AXI_BEATS_PER_BURST(AXI_BEATS_PER_BURST)
+            ) u_rd_lanes (
+                .aclk            (aclk),
+                .aresetn         (aresetn),
+                .alloc_valid_i   (rd_alloc_valid_i && w_wq_room),
+                .alloc_ready_o   (w_ring_room),
+                .alloc_lane_i    (rd_alloc_lane_i),
+                .issue_valid_i   (rd_iss_valid_i),
+                .issue_ready_o   (rd_iss_ready_o),
+                .issue_lane_i    (LNW'(rd_iss_ticket_i)),
+                .dfi_ret_valid_i (rd_dfi_ret_valid_i),
+                .dfi_ret_ready_o (rd_dfi_ret_ready_o),
+                .dfi_ret_data_i  (rd_dfi_ret_data_i),
+                .dfi_ret_resp_i  (rd_dfi_ret_resp_i),
+                .dfi_ret_last_i  (rd_dfi_ret_last_i),
+                .drain_valid_o   (w_dr_valid),
+                .drain_ready_i   (w_dr_ready),
+                .drain_data_o    (w_r_data),
+                .drain_resp_o    (w_r_resp),
+                .drain_last_o    (w_dr_last),
+                .occ_o           (),
+                .busy_o          (w_rdr_busy),
+                .err_orphan_o    (dbg_ret_orphan_o)
+            );
+        end else begin : g_slots
+        wire _unused_lane = &{1'b0, rd_alloc_lane_i};
         mc_rd_return_ring #(
             .DEPTH              (RD_RET_DEPTH),
             .AXI_DATA_WIDTH     (DW),
@@ -650,6 +688,7 @@ module mc_axi4_plane
             .busy_o          (w_rdr_busy),
             .err_orphan_o    (dbg_ret_orphan_o)
         );
+        end
 
         gaxi_fifo_sync #(.DATA_WIDTH(WQW), .DEPTH(RD_RET_DEPTH)) u_win_q (
             .axi_aclk   (aclk),

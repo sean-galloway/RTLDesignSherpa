@@ -535,7 +535,8 @@ module granite_char_top #(
         .BURST_LEN_MULTIPLE (BURST_LEN_MULTIPLE),
         .HAS_LPDDR2         (1'b0),   // DDR2 board: LPDDR2 training plane compiled out (report 5.10)
 `ifdef GRANITE_FIXED_TIMINGS
-        .FIXED_TIMINGS      (1'b1),   // report 5.10 item 3: T_* constants, TIMINGS CSRs ignored
+        .FIXED_TIMINGS      (`GRANITE_FIXED_TIMINGS),   // 1 = the constants, TIMINGS CSRs read-only (memory-controllers MC-051)
+        .FIXED_T            (`GRANITE_FIXED_T),         // create_project.tcl derives the set for the build's clock
 `endif
 `ifdef GRANITE_NUM_ENTRIES
         .NUM_ENTRIES        (`GRANITE_NUM_ENTRIES),

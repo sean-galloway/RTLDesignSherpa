@@ -246,18 +246,20 @@ Since memory-controllers MC-063 the `u_sched_plane` instance binds every policy 
 
 ### Timings
 
-`FIXED_TIMINGS` (default 0, board 0) selects compile-time JEDEC timings: at
-1 the scheduler and the refresh controller see the `T_*` constants and the
-timing CSR inputs are ignored (`:141-154`, `:409-429`). The defaults are
-derived for the Genesys2 part at the 100 MHz board clock, each also safe at
-the 80 MHz build, and the source states they are not board-validated:
-`FIXED_TIMINGS` stays 0 until the board point derives and measures them
-(`:144-153`).
+`FIXED_TIMINGS` (default 0, board 1) selects compile-time JEDEC timings: at
+1 the scheduler sees the `T_*` constants and the timing CSR inputs are
+ignored. The defaults equal the register resets: the 100 MHz set with a full
+phase margin, safe at 80 MHz too. A board build does not use them; it passes
+the phase-exact set the host derives for its clock
+(`host/gabbro_fixed_timings.py`, Table 4.2).
+tREFI is a register in every build: the interval halves above 85 C, so it is not a constant of the part.
 
 | Parameter | Default (mc_clk cycles) | Replaces input |
 |---|---|---|
 | `T_RCD` | 3 | `t_rcd_i` |
-| `T_RP` | 3 | `t_rp_i`, `t_rp_ap_rd_i`, `t_rp_ap_wr_i` |
+| `T_RP` | 3 | `t_rp_i` |
+| `T_RP_AP_RD` | 3 | `t_rp_ap_rd_i` |
+| `T_RP_AP_WR` | 3 | `t_rp_ap_wr_i` |
 | `T_RAS` | 5 | `t_ras_i` |
 | `T_RC` | 6 | `t_rc_i` |
 | `T_WR` | 5 | `t_wr_i` |
@@ -267,7 +269,6 @@ the 80 MHz build, and the source states they are not board-validated:
 | `T_WTR` | 4 | `t_wtr_i` |
 | `T_RTW` | 8 | `t_rtw_i` |
 | `T_CCD` | 1 | `t_ccd_i` (then floored to `BURST_WORDS`) |
-| `T_REFI` | 624 | `t_refi_i` |
 | `T_RFC` | 27 | `t_rfc_i` |
 
 : Table 5.8: Compile-time timing constants (`:155-159`)
@@ -498,8 +499,8 @@ Centre column: the two in-flight counters `r_rd_infl` and `r_wr_infl` count what
 ### Timing selection
 
 Each JEDEC timing the scheduler sees is `FIXED_TIMINGS ? T_x : t_x_i`
-(`:411-429`). Under `FIXED_TIMINGS` both auto-precharge tRP inputs take
-`T_RP` (`:417-418`). `w_t_refi` feeds the refresh controller and the
+except tREFI, always the register. The auto-precharge tRP inputs have their
+own constants, `T_RP_AP_RD` and `T_RP_AP_WR`. `w_t_refi` feeds the refresh controller and the
 scheduler plane, `w_t_rfc` the scheduler plane (`:941`, `:1107`, `:1109`).
 The CSR ports stay connected either way, so the top's wiring does not
 change.
@@ -819,8 +820,8 @@ source calls it quasi-static (`:1425`). On the board the delay line is 3 x
   (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:15-17`).
   The values in Tables 5.4 to 5.7 are therefore inherited settings, not
   gabbro measurements.
-- **`T_*` constants are not board-validated** (`:152-153`). `FIXED_TIMINGS`
-  1 is an untested configuration on the board.
+- **No board has run `FIXED_TIMINGS` 1 yet.** It is the board build's default
+  since 2026-12-31, checked in simulation and synthesis only.
 - **`dfi_reset_n_o` and `dfi_cke_o` are `aclk`-domain levels** presented on
   the DFI bus without a synchronizer (`:42-46`, `:535`, `:865`). On a
   split-clock build (`DFI_CDC_EN` 1, the core default) the integrator must

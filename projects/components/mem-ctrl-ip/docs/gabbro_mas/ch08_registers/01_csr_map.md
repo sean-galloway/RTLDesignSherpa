@@ -539,7 +539,7 @@ per-bank timers (`BANK_TW = 5`, `gabbro_top_geared.sv:86`,
 `gabbro_core.sv:119-121`). A value above 31 is still enforced in full but
 arms the bank timers' out-of-range guard, which costs a large amount of
 throughput; every reset value is far below 31 (`gabbro_csr.rdl:119-129`).
-Under `FIXED_TIMINGS = 1` every field in this group is replaced by a build
+Under `FIXED_TIMINGS = 1` every field in this group except tREFI is replaced by a build
 constant (see "Registers ignored in some builds").
 
 Table 16.13 decodes the resets. The "JEDEC source" column is the value the
@@ -553,7 +553,7 @@ RDL states for the Genesys2 part at 100 MHz (10 ns per controller cycle,
 | tRP | 3 | 13.75 ns (`gabbro_csr.rdl:133`) | `T_RP` 3 (`gabbro_core.sv:155`) |
 | tRAS | 5 | 35 ns (`gabbro_csr.rdl:134`) | `T_RAS` 5 (`gabbro_core.sv:155`) |
 | tRFC | 27 | 260 ns, 4 Gb part (`gabbro_csr.rdl:143`) | `T_RFC` 27 (`gabbro_core.sv:159`) |
-| tREFI | 624 | 7.8 us at the 80 MHz build's cycle; 780 at 100 MHz (`gabbro_csr.rdl:144`) | `T_REFI` 624 (`gabbro_core.sv:159`) |
+| tREFI | 624 | 7.8 us at the 80 MHz build's cycle; 780 at 100 MHz (`gabbro_csr.rdl:144`) | none: a register in every build |
 | tRRD | 2 | not stated (`gabbro_csr.rdl:152`) | `T_RRD` 2 (`gabbro_core.sv:157`) |
 | tFAW | 6 | 50 ns (`gabbro_csr.rdl:153`) | `T_FAW` 6 (`gabbro_core.sv:157`) |
 | tWTR | 4 | command to command: WL + BL/2 + tWTR (`gabbro_csr.rdl:154`) | `T_WTR` 4 (`gabbro_core.sv:157`) |
@@ -926,7 +926,7 @@ the host has written the board phases (read 2, write 3) the reset
 
 | Build setting | Registers affected | Behaviour | Source |
 |---|---|---|---|
-| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tREFI, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers stay readable and writable but have no effect. Both tRP_AP_* fields take `T_RP`. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply. The `T_*` defaults are not board-validated | `gabbro_core.sv:141-159`, `gabbro_core.sv:409-434`. Default 0 in the top (`gabbro_top_geared.sv:103`) and on the rig (`gabbro_char_macro.sv:90`) |
+| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers read back the constants and ignore writes (`hw=rw; we`, driven by the top). tREFI is not affected: it is a register in every build. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply. | `gabbro_core.sv:141-159`, `gabbro_core.sv:409-434`. Default 0 in the RTL; the board build passes 1 (`build-gabbro/fpga/tcl/create_project.tcl`), `GABBRO_FIXED_TIMINGS=0` turns it off |
 | `HAS_MON = 0` (the top's default, `gabbro_top_geared.sv:93`, and the rig, `gabbro_char_macro.sv:89`) | MON_CTRL to MON_WATERMARK; MON_ERR_STATUS to MON_CORE_STATS | Configuration fields hold what is written and drive nothing; the block is inert | `gabbro_csr.rdl:613`, `gabbro_core.sv:1534-1535` |
 | `GABBRO_PERF_CNT = 0` (the top's default, `gabbro_top_geared.sv:91`, and the rig macro's own default, `gabbro_char_macro.sv:92`; not the board build, which sets 1) | PERF_CTRL, PERF_CYCLES_* to PERF_RD_LAT_CNT, PERF_AGE_*, PERF_QDEPTH_* | Not built: `perf_stat_o` and `perf_age_stat_o` are 0, the snap and both depth thresholds are unread, and PERF_INFO.built reads 0. PERF_QDEPTH_CFG still holds what is written | `gabbro_core.sv:1523-1528`, `gabbro_top_geared.sv:546` |
 | `STORE_BACKEND = 0` (archived 2026-12-27) | none | Not buildable: an elaboration error | `gabbro_core.sv:806-811` |

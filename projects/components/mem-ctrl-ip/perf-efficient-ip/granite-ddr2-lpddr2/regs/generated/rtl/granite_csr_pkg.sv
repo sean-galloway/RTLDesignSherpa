@@ -41,12 +41,114 @@ package granite_csr_pkg;
     } granite_csr__STATUS__in_t;
 
     typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RC_RCD_RP_RAS__tRC__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RC_RCD_RP_RAS__tRCD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RC_RCD_RP_RAS__tRP__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RC_RCD_RP_RAS__tRAS__in_t;
+
+    typedef struct {
+        granite_csr__TIMINGS_RC_RCD_RP_RAS__tRC__in_t tRC;
+        granite_csr__TIMINGS_RC_RCD_RP_RAS__tRCD__in_t tRCD;
+        granite_csr__TIMINGS_RC_RCD_RP_RAS__tRP__in_t tRP;
+        granite_csr__TIMINGS_RC_RCD_RP_RAS__tRAS__in_t tRAS;
+    } granite_csr__TIMINGS_RC_RCD_RP_RAS__in_t;
+
+    typedef struct {
+        logic [15:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RFC_REFI__tRFC__in_t;
+
+    typedef struct {
+        granite_csr__TIMINGS_RFC_REFI__tRFC__in_t tRFC;
+    } granite_csr__TIMINGS_RFC_REFI__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tRRD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tFAW__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tWTR__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tCCD__in_t;
+
+    typedef struct {
+        granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tRRD__in_t tRRD;
+        granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tFAW__in_t tFAW;
+        granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tWTR__in_t tWTR;
+        granite_csr__TIMINGS_RRD_FAW_WTR_CCD__tCCD__in_t tCCD;
+    } granite_csr__TIMINGS_RRD_FAW_WTR_CCD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_CL_CWL_WR__tWR__in_t;
+
+    typedef struct {
+        granite_csr__TIMINGS_CL_CWL_WR__tWR__in_t tWR;
+    } granite_csr__TIMINGS_CL_CWL_WR__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RTP_RTW__tRTP__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } granite_csr__TIMINGS_RTP_RTW__tRTW__in_t;
+
+    typedef struct {
+        granite_csr__TIMINGS_RTP_RTW__tRTP__in_t tRTP;
+        granite_csr__TIMINGS_RTP_RTW__tRTW__in_t tRTW;
+    } granite_csr__TIMINGS_RTP_RTW__in_t;
+
+    typedef struct {
         logic [1:0] next;
     } granite_csr__DFI_PHASE__gear_ratio__in_t;
 
     typedef struct {
         granite_csr__DFI_PHASE__gear_ratio__in_t gear_ratio;
     } granite_csr__DFI_PHASE__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } mc_timings_rp_ap_fixable_r__tRP_AP_RD__in_t;
+
+    typedef struct {
+        logic [7:0] next;
+        logic we;
+    } mc_timings_rp_ap_fixable_r__tRP_AP_WR__in_t;
+
+    typedef struct {
+        mc_timings_rp_ap_fixable_r__tRP_AP_RD__in_t tRP_AP_RD;
+        mc_timings_rp_ap_fixable_r__tRP_AP_WR__in_t tRP_AP_WR;
+    } mc_timings_rp_ap_fixable_r__in_t;
 
     typedef struct {
         logic [31:0] next;
@@ -426,7 +528,13 @@ package granite_csr_pkg;
 
     typedef struct {
         granite_csr__STATUS__in_t STATUS;
+        granite_csr__TIMINGS_RC_RCD_RP_RAS__in_t TIMINGS_RC_RCD_RP_RAS;
+        granite_csr__TIMINGS_RFC_REFI__in_t TIMINGS_RFC_REFI;
+        granite_csr__TIMINGS_RRD_FAW_WTR_CCD__in_t TIMINGS_RRD_FAW_WTR_CCD;
+        granite_csr__TIMINGS_CL_CWL_WR__in_t TIMINGS_CL_CWL_WR;
+        granite_csr__TIMINGS_RTP_RTW__in_t TIMINGS_RTP_RTW;
         granite_csr__DFI_PHASE__in_t DFI_PHASE;
+        mc_timings_rp_ap_fixable_r__in_t TIMINGS_RP_AP;
         granite_csr__CAL_MRR32_DATA__in_t CAL_MRR32_DATA[4];
         granite_csr__CAL_MRR40_DATA__in_t CAL_MRR40_DATA[4];
         granite_csr__CAL_STATUS__in_t CAL_STATUS;
@@ -835,16 +943,16 @@ package granite_csr_pkg;
 
     typedef struct {
         logic [7:0] value;
-    } mc_timings_rp_ap_r__tRP_AP_RD__out_t;
+    } mc_timings_rp_ap_fixable_r__tRP_AP_RD__out_t;
 
     typedef struct {
         logic [7:0] value;
-    } mc_timings_rp_ap_r__tRP_AP_WR__out_t;
+    } mc_timings_rp_ap_fixable_r__tRP_AP_WR__out_t;
 
     typedef struct {
-        mc_timings_rp_ap_r__tRP_AP_RD__out_t tRP_AP_RD;
-        mc_timings_rp_ap_r__tRP_AP_WR__out_t tRP_AP_WR;
-    } mc_timings_rp_ap_r__out_t;
+        mc_timings_rp_ap_fixable_r__tRP_AP_RD__out_t tRP_AP_RD;
+        mc_timings_rp_ap_fixable_r__tRP_AP_WR__out_t tRP_AP_WR;
+    } mc_timings_rp_ap_fixable_r__out_t;
 
     typedef struct {
         logic value;
@@ -1114,7 +1222,7 @@ package granite_csr_pkg;
         mc_sched_wr_wm_r_WR_BATCH_MAX_RST_ff_WR_BATCH_MAX_SW_r__out_t SCHED_WR_WM;
         mc_page_policy_cfg_r_POLICY_MODE_RST_4__out_t PAGE_POLICY_CFG;
         mc_page_timeout_cfg_r_TR_INIT_RST_2__out_t PAGE_TIMEOUT_CFG;
-        mc_timings_rp_ap_r__out_t TIMINGS_RP_AP;
+        mc_timings_rp_ap_fixable_r__out_t TIMINGS_RP_AP;
         granite_csr__CAL_CTRL__out_t CAL_CTRL;
         granite_csr__CAL_ZQ_INTERVAL__out_t CAL_ZQ_INTERVAL;
         granite_csr__CAL_ZQ_TIMING__out_t CAL_ZQ_TIMING;

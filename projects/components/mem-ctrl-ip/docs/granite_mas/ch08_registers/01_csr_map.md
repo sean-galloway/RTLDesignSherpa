@@ -463,8 +463,8 @@ windows (tRC, tRCD, tRP, tRAS, tWR, tRTP, tRP_AP_RD, tRP_AP_WR) run in 5-bit
 per-bank timers (`BANK_TW = CFG_BANK_TW = 5`, `granite_top_geared.sv:60`). A value above
 31 is still enforced in full but arms the bank timers' out-of-range guard,
 which costs a large amount of throughput; every reset value is 31 or less
-(`granite_csr.rdl:178-195`). Under `FIXED_TIMINGS = 1` every field in this
-group is replaced by a build constant (see "Registers ignored in some
+(`granite_csr.rdl:178-195`). Under `FIXED_TIMINGS = 1`, the board build, every field in this
+group except tREFI is replaced by a build constant (see "Registers ignored in some
 builds").
 
 | Field | Bits | Access | Reset | Meaning | Core port |
@@ -778,7 +778,7 @@ configuration programs, which is the same for every cell.
 
 | Build setting | Registers affected | Behaviour | Source |
 |---|---|---|---|
-| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tREFI, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers stay readable and writable but have no effect. Both tRP_AP_* fields take `T_RP`. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply | `granite_core.sv:328-345`. The board top sets it only under the `GRANITE_FIXED_TIMINGS` define (`granite_char_top.sv:537-539`) |
+| `FIXED_TIMINGS = 1` | every TIMINGS_* field that has a core port: tRC, tRCD, tRP, tRAS, tRFC, tRRD, tFAW, tWTR, tCCD, tWR, tRTP, tRTW, tRP_AP_RD, tRP_AP_WR | The core replaces each CSR value with its `T_*` build constant; the registers read back the constants and ignore writes (`hw=rw; we`, driven by the top). tREFI is not affected: it is a register in every build. `T_CCD` still goes through the BURST_WORDS floor; `T_RTW` replaces the top's floored tRTW, so the floor does not apply | `granite_core.sv:328-345`. The board build sets it by default (`targets/granite/fpga/tcl/create_project.tcl`); `GRANITE_FIXED_TIMINGS=0` turns it off |
 | `HAS_MON = 0` (the top's default, `granite_top_geared.sv:67`) | MON_CTRL to MON_WATERMARK; MON_ERR_STATUS to MON_CORE_STATS | Configuration fields hold what is written and drive nothing; every status field reads 0; the packet writer is idle and `mon_irq_o` is 0 | `mc_ocelus_plane.sv:526-541` |
 | `GRANITE_PERF_CNT = 0` (the top's default, `granite_top_geared.sv:65`) | PERF_CTRL, PERF_CYCLES_* to PERF_RD_LAT_CNT, PERF_AGE_*, PERF_QDEPTH_* | Not built: `perf_stat_o` and `perf_age_stat_o` are 0, the snap is unread, PERF_QDEPTH_CFG holds what is written and drives nothing, and PERF_INFO.built reads 0 | `granite_core.sv:1251-1255`, `granite_top_geared.sv:415` |
 | Every build (`STORE_MERGE_EN` must be 0: 1 stops elaboration, `granite_core.sv:487-489`) | STORE_STATS_MERGE, STORE_STATS_RD_MERGE | No combining is built in any granite build; the core assigns both sources 0, so both registers read 0 | `granite_csr.rdl:762`, `granite_core.sv:697-698` |

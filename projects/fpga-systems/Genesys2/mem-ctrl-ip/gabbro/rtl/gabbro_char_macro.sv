@@ -88,6 +88,7 @@ module gabbro_char_macro
     // ---- controller build knobs (gabbro_top_geared's defaults) ----
     parameter bit HAS_MON          = 1'b0,
     parameter bit FIXED_TIMINGS    = 1'b0,
+    parameter logic [111:0] FIXED_T = 112'h010201010405050205010407011a, // the FIXED_TIMINGS set, host/gabbro_fixed_timings.py's order; default = 100 MHz board
     parameter bit NARROW_EN        = 1'b1,
     parameter bit GABBRO_PERF_CNT  = 1'b0,
     // the pick core's row lane (gabbro TASK-001); 1 = the FPGA SKU. Runtime
@@ -681,6 +682,13 @@ module gabbro_char_macro
         .DFI_CDC_EN          (1'b0),
         .HAS_MON             (HAS_MON),
         .FIXED_TIMINGS       (FIXED_TIMINGS),
+        .T_RCD      (int'(FIXED_T[111:104])), .T_RP       (int'(FIXED_T[103:96])),
+        .T_RP_AP_RD (int'(FIXED_T[95:88])),   .T_RP_AP_WR (int'(FIXED_T[87:80])),
+        .T_RAS      (int'(FIXED_T[79:72])),   .T_RC       (int'(FIXED_T[71:64])),
+        .T_WR       (int'(FIXED_T[63:56])),   .T_RTP      (int'(FIXED_T[55:48])),
+        .T_FAW      (int'(FIXED_T[47:40])),   .T_RRD      (int'(FIXED_T[39:32])),
+        .T_WTR      (int'(FIXED_T[31:24])),   .T_RTW      (int'(FIXED_T[23:16])),
+        .T_CCD      (int'(FIXED_T[15:8])),    .T_RFC      (int'(FIXED_T[7:0])),
         .NARROW_EN           (NARROW_EN),
         .GABBRO_PERF_CNT     (GABBRO_PERF_CNT),
         .DUAL_ISSUE          (DUAL_ISSUE),

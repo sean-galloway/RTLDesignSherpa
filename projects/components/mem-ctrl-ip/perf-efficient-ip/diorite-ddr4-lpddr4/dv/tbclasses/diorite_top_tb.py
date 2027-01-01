@@ -65,6 +65,8 @@ RESET_EQ_CORE_T = {
     ("TIMINGS_RTP_RTW", "tRTW"): "T_RTW",
     ("TIMINGS_RP_AP", "tRP_AP_RD"): "T_RP",
     ("TIMINGS_RP_AP", "tRP_AP_WR"): "T_RP",
+    ("TIMINGS_RFC_FGR", "tRFC_2x"): "T_RFC_2X",
+    ("TIMINGS_RFC_FGR", "tRFC_4x"): "T_RFC_4X",
     ("TIMINGS_BG_LS", "tCCD_L"): "T_CCD_L",
     ("TIMINGS_BG_LS", "tCCD_S"): "T_CCD",
     ("TIMINGS_BG_LS", "tRRD_L"): "T_RRD_L",

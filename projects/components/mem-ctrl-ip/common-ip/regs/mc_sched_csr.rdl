@@ -240,6 +240,26 @@ reg mc_timings_rp_ap_r #(
     field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 };
 
+// The same register for a controller with a FIXED_TIMINGS build (the
+// perf-efficient class, memory-controllers MC-051): the build drives `we` and
+// the field reads back the constant the scheduler was built with, whatever the
+// host writes. With `we` low it is mc_timings_rp_ap_r. A separate type because
+// SystemRDL has no per-instance override of `hw`.
+reg mc_timings_rp_ap_fixable_r #(
+    longint unsigned TRP_AP_RD_RST = 15,      // the controller's tRP reset
+    longint unsigned TRP_AP_WR_RST = 15
+) {
+    name = "Timings: auto-precharge tRP per column path";
+    desc = "mc_timings_rp_ap_r (memory-controllers MC-020 decision 2): the tRP
+            the bank timer's auto-precharge self-close reloads, in MC cycles,
+            per column path. A FIXED_TIMINGS build ignores writes and reads
+            back its constants.";
+
+    field { sw = rw; hw = rw; we; precedence = hw; desc = "tRP after an RDA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_RD[7:0]  = TRP_AP_RD_RST;
+    field { sw = rw; hw = rw; we; precedence = hw; desc = "tRP after a WRA's self-close -- MC cycles to the ACT, enforced as exactly N"; } tRP_AP_WR[15:8] = TRP_AP_WR_RST;
+    field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
+};
+
 //=============================================================================
 // SCHED_DIR_RP @ 0x194
 //=============================================================================

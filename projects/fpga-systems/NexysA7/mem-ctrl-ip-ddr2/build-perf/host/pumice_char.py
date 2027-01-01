@@ -593,7 +593,7 @@ class ControllerConfig:
                                rddata_delay=self.rddata_delay)
         # Program the read-capture phase every scenario for the same reason.
         lane = self.lane_on(drv)
-        row_phase = self.row_phase if (lane or self.row_phase_set) else None
+        row_phase = self.row_phase if (lane or self.row_phase_set) else drv.fixed_row_phase()
         drv.set_dfi_phase(rd_phase=self.rd_phase, wr_phase=self.wr_phase,
                           row_phase=row_phase)
         drv.set_dfi_cmd_delay(self.cmd_delay)

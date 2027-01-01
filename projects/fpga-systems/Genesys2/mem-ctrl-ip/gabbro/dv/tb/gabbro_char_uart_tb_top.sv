@@ -27,6 +27,8 @@ module gabbro_char_uart_tb_top
     parameter int CLK_HZ            = 100_000_000,
     parameter int AXI_DATA_WIDTH    = 256,
     parameter int NUM_GEN           = 4,
+    parameter bit FIXED_TIMINGS     = 1'b1,   // as the board build; the host refuses a set it did not derive
+    parameter logic [111:0] FIXED_T     = 112'h010201010405050205010407011a, // the FIXED_TIMINGS set, host/gabbro_fixed_timings.py's order; default = 100 MHz board
     // the board build's value (build-gabbro/Makefile GABBRO_PERF_CNT ?= 1)
     parameter bit GABBRO_PERF_CNT   = 1'b1,
     parameter int NUM_RANKS         = GABBRO_NUM_RANKS,
@@ -100,7 +102,9 @@ module gabbro_char_uart_tb_top
         .AXI_DATA_WIDTH    (AXI_DATA_WIDTH),
         .CLK_HZ            (CLK_HZ),
         .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
-        .NUM_GEN           (NUM_GEN)
+        .NUM_GEN           (NUM_GEN),
+        .FIXED_TIMINGS     (FIXED_TIMINGS),
+        .FIXED_T           (FIXED_T)
     ) u_dut (
         .aclk              (aclk),
         .aresetn           (aresetn),

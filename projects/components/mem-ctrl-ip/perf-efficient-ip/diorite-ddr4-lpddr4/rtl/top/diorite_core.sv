@@ -149,15 +149,16 @@ module diorite_core
     // 25 nCK = 31.25 ns -> 7; tWTR_L 7.5 ns -> 19 nCK = 23.75 ns -> 5. T_FAW
     // 25 ns -> 5; T_RRD / T_CCD the different-group values (1), the
     // same-group values are T_RRD_L / T_CCD_L (2, 2). T_RTW = (RL + BL/2 + 2
-    // - WL) nCK = 8 nCK = 10 ns -> 2. NOT board-validated: FIXED_TIMINGS stays
-    // 0 until a diorite board point measures them.
+    // - WL) nCK = 8 nCK = 10 ns -> 2. These defaults equal the RDL resets; no
+    // diorite board exists, so none is board-validated.
     parameter bit FIXED_TIMINGS  = 1'b0,
     parameter int T_RCD  = 3,    parameter int T_RP  = 3,  parameter int T_RAS = 7,
     parameter int T_RC   = 10,   parameter int T_WR  = 7,  parameter int T_RTP = 2,
     parameter int T_FAW  = 5,    parameter int T_RRD = 1,  parameter int T_WTR = 5,
     parameter int T_RTW  = 2,    parameter int T_CCD = 1,
     parameter int T_RRD_L = 2,   parameter int T_CCD_L = 2,
-    parameter int T_REFI = 1560, parameter int T_RFC = 52,
+    parameter int T_RFC = 52,   parameter int T_RFC_2X = 32, parameter int T_RFC_4X = 22,
+    parameter int T_RP_AP_RD = 3, parameter int T_RP_AP_WR = 3,
 
     parameter int BYTE_OFFSET_WIDTH = $clog2(DRAM_DEVICE_WIDTH / 8),
     parameter int BL_SHIFT   = (DRAM_BEAT_WIDTH > DRAM_DEVICE_WIDTH)
@@ -410,8 +411,8 @@ module diorite_core
     logic [15:0] w_t_refi, w_t_rfc;
     assign w_t_rcd      = FIXED_TIMINGS ? 8'(T_RCD)   : t_rcd_i;
     assign w_t_rp       = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_i;
-    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_ap_rd_i;   // fixed: the shared tRP
-    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP)    : t_rp_ap_wr_i;
+    assign w_t_rp_ap_rd = FIXED_TIMINGS ? 8'(T_RP_AP_RD) : t_rp_ap_rd_i;
+    assign w_t_rp_ap_wr = FIXED_TIMINGS ? 8'(T_RP_AP_WR) : t_rp_ap_wr_i;
     assign w_t_ras      = FIXED_TIMINGS ? 8'(T_RAS)   : t_ras_i;
     assign w_t_rc       = FIXED_TIMINGS ? 8'(T_RC)    : t_rc_i;
     assign w_t_wr       = FIXED_TIMINGS ? 8'(T_WR)    : t_wr_i;
@@ -425,7 +426,7 @@ module diorite_core
     assign w_t_ccd_s    = FIXED_TIMINGS ? 8'(T_CCD)   : t_ccd_s_i;
     assign w_t_rrd_l    = FIXED_TIMINGS ? 8'(T_RRD_L) : t_rrd_l_i;
     assign w_t_rrd_s    = FIXED_TIMINGS ? 8'(T_RRD)   : t_rrd_s_i;
-    assign w_t_refi     = FIXED_TIMINGS ? 16'(T_REFI) : t_refi_i;
+    assign w_t_refi     = t_refi_i;   // a register in every build: the interval halves above 85 C
     assign w_t_rfc      = FIXED_TIMINGS ? 16'(T_RFC)  : t_rfc_i;
 
     // tCCD never below a column's DQ occupancy (load-bearing: the DFI command
@@ -716,6 +717,7 @@ module diorite_core
             .rd_alloc_skip_o    (w_rda_skip),
             .rd_alloc_keep_o    (w_rda_keep),
             .rd_alloc_last_o    (w_rda_last),
+            .rd_alloc_lane_o    (),
             .rd_alloc_ticket_i  (rt_alloc_ticket),
             .rd_iss_valid_o     (rd_iss_valid),
             .rd_iss_ready_i     (rd_iss_ready),
@@ -924,8 +926,8 @@ module diorite_core
         .trefi_derate_i          (ref_trefi_derate_i),
         .fgr_factor_i            (fgr_factor_i),
         .t_rfc_1x_i              (w_t_rfc),
-        .t_rfc_2x_i              (t_rfc_2x_i),
-        .t_rfc_4x_i              (t_rfc_4x_i),
+        .t_rfc_2x_i              (FIXED_TIMINGS ? 16'(T_RFC_2X) : t_rfc_2x_i),
+        .t_rfc_4x_i              (FIXED_TIMINGS ? 16'(T_RFC_4X) : t_rfc_4x_i),
         .refresh_trfc_o          (w_ref_trfc),
         .refresh_req_o   (w_ref_req),
         .refresh_grant_i (w_ref_grant),

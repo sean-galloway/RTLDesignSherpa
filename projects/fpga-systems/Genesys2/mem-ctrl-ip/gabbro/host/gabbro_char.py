@@ -405,6 +405,10 @@ class GabbroCharDriver(DDR3CharDriver):
         self.ctrl._wr("DFI_PHASE", row_phase=row_phase)
         self.row_phase = row_phase
 
+    def fixed_row_phase(self) -> None:
+        """None: gabbro's FIXED_TIMINGS set counts from row_phase 0, the reset value."""
+        return None
+
     def set_dfi_phase(self, rd_phase: int, wr_phase: int = 0, gear_ratio=None,
                       bl=None, row_phase=None) -> None:
         """rd / wr are the alignment's (set_controller_cfg wrote them). The row

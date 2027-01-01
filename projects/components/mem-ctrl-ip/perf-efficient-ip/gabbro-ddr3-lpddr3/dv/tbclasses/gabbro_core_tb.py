@@ -91,6 +91,7 @@ def core_default_timings() -> Dict[str, int]:
         out[name] = int(val)
     need = {"T_RCD", "T_RP", "T_RAS", "T_RC", "T_WR", "T_RTP", "T_FAW", "T_RRD",
             "T_WTR", "T_RTW", "T_CCD", "T_REFI", "T_RFC"}
+    out["T_REFI"] = 624    # a register in every build, not a core parameter; the RDL reset must match
     missing = need - set(out)
     if missing:
         raise RuntimeError(f"gabbro_core.sv T_* parse missed {sorted(missing)}")

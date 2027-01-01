@@ -49,6 +49,11 @@
 
 `include "../../../common-ip/regs/mc_sched_csr.rdl"
 
+// FIXED_TIMINGS builds (memory-controllers MC-051): the JEDEC spacing fields of
+// the TIMINGS_* registers are held by hardware at the T_* constants the
+// scheduler was built with, so a write is ignored and a read returns what the
+// design enforces. tREFI stays a register in every build: the interval halves
+// above 85 C.
 addrmap diorite_csr {
     name = "DDR4 Memory Controller CSR (diorite SKU)";
     desc = "Configuration and observation registers for the diorite DDR4 product SKU. gabbro's map with the DDR4 treatment of the shared registers, plus andesite's DDR4 registers.";
@@ -119,10 +124,10 @@ addrmap diorite_csr {
                 controller then issues one command per guard window, a large
                 throughput loss.";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (48.75 ns -> 10)";   } tRC[7:0]    = 8'd10;
-        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)"; } tRCD[15:8]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)";  } tRP[23:16]  = 8'd3;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (35 ns -> 7)";    } tRAS[31:24] = 8'd7;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRC -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (48.75 ns -> 10)";   } tRC[7:0]    = 8'd10;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)"; } tRCD[15:8]  = 8'd3;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRP -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (13.75 ns -> 3)";  } tRP[23:16]  = 8'd3;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow) (35 ns -> 7)";    } tRAS[31:24] = 8'd7;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -133,7 +138,7 @@ addrmap diorite_csr {
                 TIMINGS_RFC_FGR, the mode REF_FGR_CFG. The elastic refresh
                 options are REF_CTRL.";
 
-        field { sw = rw; hw = r; desc = "tRFC (1x, tRFC1) -- REF to the next ACT/REF (4 Gb: 260 ns -> 52). The recovery counter is the full 16 bits: enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd52;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRFC (1x, tRFC1) -- REF to the next ACT/REF (4 Gb: 260 ns -> 52). The recovery counter is the full 16 bits: enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd52;
         field { sw = rw; hw = r; desc = "tREFI -- average refresh interval (7.8 us -> 1560)"; } tREFI[31:16] = 16'd1560;
 
     } TIMINGS_RFC_REFI @ 0x014;
@@ -146,10 +151,10 @@ addrmap diorite_csr {
                 (BANK_PICK, NUM_BG > 1) spaces EVERY pair at the larger of the
                 plain and the _L value.";
 
-        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N (tRRD_S 5 ns -> 1)"; } tRRD[7:0]    = 8'd1;
-        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window (25 ns -> 5)"; } tFAW[15:8]   = 8'd5;
-        field { sw = rw; hw = r; desc = "tWTR -- WR to RD, command to command (CWL + BL/2 + tWTR_L: 19 nCK -> 5)"; } tWTR[23:16]  = 8'd5;
-        field { sw = rw; hw = r; desc = "tCCD -- MC cycles; the core floors it at one burst's DQ occupancy"; } tCCD[31:24]  = 8'd1;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N (tRRD_S 5 ns -> 1)"; } tRRD[7:0]    = 8'd1;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window (25 ns -> 5)"; } tFAW[15:8]   = 8'd5;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tWTR -- WR to RD, command to command (CWL + BL/2 + tWTR_L: 19 nCK -> 5)"; } tWTR[23:16]  = 8'd5;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tCCD -- MC cycles; the core floors it at one burst's DQ occupancy"; } tCCD[31:24]  = 8'd1;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
 
@@ -160,12 +165,12 @@ addrmap diorite_csr {
                 (MC-066).";
 
         field { sw = r;  hw = na; desc = "Reserved (CL / CWL decode in the DDR3 maps)"; } RSVD_15_0[15:0] = 16'h0;
-        field { sw = rw; hw = r; desc = "tWR -- WR to PRE, command to command (CWL + BL/2 + tWR: 25 nCK -> 7) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tWR[23:16] = 8'd7;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tWR -- WR to PRE, command to command (CWL + BL/2 + tWR: 25 nCK -> 7) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tWR[23:16] = 8'd7;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;
 
-    mc_timings_rp_ap_r #(
+    mc_timings_rp_ap_fixable_r #(
         .TRP_AP_RD_RST (3),
         .TRP_AP_WR_RST (3)
     ) TIMINGS_RP_AP @ 0x078;   // = tRP's reset
@@ -182,8 +187,8 @@ addrmap diorite_csr {
                 preamble). It was 8 until memory-controllers BUG-030, against
                 the core's 2.";
 
-        field { sw = rw; hw = r; desc = "Read to precharge (tRTP 7.5 ns -> 2) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tRTP[7:0]  = 8'd2;
-        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N (floored at the PHY read window)"; } tRTW[15:8] = 8'd2;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "Read to precharge (tRTP 7.5 ns -> 2) -- MC cycles of command spacing, enforced as exactly N up to 31, never shorter above it (out-of-range guard, slow)"; } tRTP[7:0]  = 8'd2;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N (floored at the PHY read window)"; } tRTW[15:8] = 8'd2;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD[31:16] = 16'h0;
 
     } TIMINGS_RTP_RTW @ 0x054;
@@ -972,10 +977,10 @@ addrmap diorite_csr {
                 stand-in spaces EVERY pair at the larger of the plain value and
                 _L, so _S is carried to the scheduler plane and not used for a
                 shorter spacing (MC-066).";
-        field { sw = rw; hw = r; desc = "tCCD_L -- same bank group"; } tCCD_L[7:0]   = 8'd2;
-        field { sw = rw; hw = r; desc = "tCCD_S -- different bank group"; } tCCD_S[15:8] = 8'd1;
-        field { sw = rw; hw = r; desc = "tRRD_L -- same bank group"; } tRRD_L[23:16] = 8'd2;
-        field { sw = rw; hw = r; desc = "tRRD_S -- different bank group"; } tRRD_S[31:24] = 8'd1;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tCCD_L -- same bank group"; } tCCD_L[7:0]   = 8'd2;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tCCD_S -- different bank group"; } tCCD_S[15:8] = 8'd1;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRRD_L -- same bank group"; } tRRD_L[23:16] = 8'd2;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRRD_S -- different bank group"; } tRRD_S[31:24] = 8'd1;
     } TIMINGS_BG_LS @ 0x24C;
 
     reg {
@@ -990,8 +995,8 @@ addrmap diorite_csr {
     reg {
         name = "Timings: tRFC 2x / 4x";
         desc = "Fine-granularity refresh recovery, MC cycles (tRFC2 / tRFC4).";
-        field { sw = rw; hw = r; desc = "tRFC_2x"; } tRFC_2x[15:0]  = 16'd32;
-        field { sw = rw; hw = r; desc = "tRFC_4x"; } tRFC_4x[31:16] = 16'd22;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRFC_2x"; } tRFC_2x[15:0]  = 16'd32;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRFC_4x"; } tRFC_4x[31:16] = 16'd22;
     } TIMINGS_RFC_FGR @ 0x254;
 
     reg {

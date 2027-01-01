@@ -29,7 +29,8 @@
 //   - COL_STRIDE: column step per DRAM burst, in mapper column units
 // Notes:
 //   - Needs RD_RETURN_RING = 1 on the axi4-plane: the queues issue reads of
-//     one id out of AR order across banks.
+//     one id out of AR order across banks. With NUM_QUEUES above 1 the plane
+//     may build RD_LANES = NUM_QUEUES (mc_rd_return_lanes) on rd_alloc_lane_o.
 //   - The store never pads. No snarf and no combining (MERGE_EN is 0).
 `timescale 1ns / 1ps
 
@@ -66,6 +67,7 @@ module mc_store_bank_fifo
     parameter int BKW  = $clog2(NUM_BANKS),
     parameter int PTRW = (NUM_ENTRIES > 1) ? $clog2(NUM_ENTRIES) : 1,
     parameter int RTW  = $clog2(RD_RET_DEPTH),
+    parameter int LNW  = (NUM_QUEUES > 1) ? $clog2(NUM_QUEUES) : 1,
     parameter int BCW  = (AXI_BEATS_PER_BURST > 1) ? $clog2(AXI_BEATS_PER_BURST) : 1
 ) (
     input  logic                     aclk,
@@ -95,6 +97,7 @@ module mc_store_bank_fifo
     output logic [BCW-1:0]           rd_alloc_skip_o,
     output logic [BCW-1:0]           rd_alloc_keep_o,
     output logic                     rd_alloc_last_o,
+    output logic [LNW-1:0]           rd_alloc_lane_o,   // the burst's read queue (NUM_QUEUES > 1; else 0)
     input  logic [RTW-1:0]           rd_alloc_ticket_i,
     // the burst's read command issued
     output logic                     rd_iss_valid_o,
@@ -307,6 +310,7 @@ module mc_store_bank_fifo
         .rd_iss_valid_o     (rd_iss_valid_o),
         .rd_iss_ticket_o    (rd_iss_ticket_o),
         .rd_cam_ins_ready_o (w_cam_ins_ready),
+        .rd_alloc_lane_o    (rd_alloc_lane_o),
         .sched_age_thresh_i (sched_age_thresh_i),
         .wr_commit_valid_i  (wr_commit_valid_i),
         .wr_commit_ready_o  (wr_commit_ready_o),

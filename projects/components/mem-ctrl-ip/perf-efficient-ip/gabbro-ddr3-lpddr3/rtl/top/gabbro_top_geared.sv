@@ -105,7 +105,8 @@ module gabbro_top_geared
     parameter int T_RC   = 6,   parameter int T_WR  = 5,  parameter int T_RTP = 2,
     parameter int T_FAW  = 6,   parameter int T_RRD = 2,  parameter int T_WTR = 4,
     parameter int T_RTW  = 8,   parameter int T_CCD = 1,
-    parameter int T_REFI = 624, parameter int T_RFC = 27,
+    parameter int T_RFC = 27,
+    parameter int T_RP_AP_RD = 3, parameter int T_RP_AP_WR = 3,
 
     // ---- derived ----
     parameter int DW   = DRAM_BEAT_WIDTH * DFI_RATE,
@@ -510,6 +511,24 @@ module gabbro_top_geared
 
     always_comb begin
         hwif_in = '{default: '0};
+        // FIXED_TIMINGS: the registers hold what the scheduler was built with,
+        // so a host write is ignored and a read-back tells the truth.
+        if (FIXED_TIMINGS) begin
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRCD = '{next: 8'(T_RCD), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRP = '{next: 8'(T_RP), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRAS = '{next: 8'(T_RAS), we: 1'b1};
+            hwif_in.TIMINGS_RC_RCD_RP_RAS.tRC = '{next: 8'(T_RC), we: 1'b1};
+            hwif_in.TIMINGS_RP_AP.tRP_AP_RD = '{next: 8'(T_RP_AP_RD), we: 1'b1};
+            hwif_in.TIMINGS_RP_AP.tRP_AP_WR = '{next: 8'(T_RP_AP_WR), we: 1'b1};
+            hwif_in.TIMINGS_CL_CWL_WR.tWR = '{next: 8'(T_WR), we: 1'b1};
+            hwif_in.TIMINGS_RTP_RTW.tRTP = '{next: 8'(T_RTP), we: 1'b1};
+            hwif_in.TIMINGS_RTP_RTW.tRTW = '{next: 8'(T_RTW), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tFAW = '{next: 8'(T_FAW), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tRRD = '{next: 8'(T_RRD), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tWTR = '{next: 8'(T_WTR), we: 1'b1};
+            hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tCCD = '{next: 8'(T_CCD), we: 1'b1};
+            hwif_in.TIMINGS_RFC_REFI.tRFC = '{next: 16'(T_RFC), we: 1'b1};
+        end
         hwif_in.STATUS.init_done.next                  = init_done_o;
         // mode-register shadow decode (cross-check of MR0..MR3.VAL)
         hwif_in.TIMINGS_CL_CWL_WR.CL.next              = 8'(w_cl);
@@ -703,7 +722,7 @@ module gabbro_top_geared
         .FIXED_TIMINGS     (FIXED_TIMINGS),
         .T_RCD (T_RCD), .T_RP (T_RP),   .T_RAS (T_RAS), .T_RC  (T_RC),  .T_WR  (T_WR),
         .T_RTP (T_RTP), .T_FAW (T_FAW), .T_RRD (T_RRD), .T_WTR (T_WTR), .T_RTW (T_RTW),
-        .T_CCD (T_CCD), .T_REFI (T_REFI), .T_RFC (T_RFC)
+        .T_CCD (T_CCD), .T_RFC (T_RFC), .T_RP_AP_RD (T_RP_AP_RD), .T_RP_AP_WR (T_RP_AP_WR)
     ) u_core (
         .aclk                        (aclk),
         .aresetn                     (w_aresetn),

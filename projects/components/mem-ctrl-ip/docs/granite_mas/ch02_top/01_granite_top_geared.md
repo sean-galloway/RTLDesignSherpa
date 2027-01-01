@@ -141,8 +141,8 @@ lists each parameter's top default and what the Nexys A7 board build passes
 | `DIR_BATCH_MAX` | `GRANITE_DIR_BATCH_MAX` (255) | 255 | core port `sched_wr_batch_max_i` (`:80`, `:582`) |
 | `BANK_FIFO_DEPTH` | 0 | 0 | core (`:81`) |
 | `HEAD2_EN` | 1 | 1 | core (`:82`) |
-| `FIXED_TIMINGS` | 0 | 0 | core (`:83`) |
-| `T_RCD` .. `T_RFC` (13) | 2, 2, 4, 5, 4, 2, 4, 2, 4, 20, 1, 585, 11 | defaults (not overridden) | core (`:84-88`) |
+| `FIXED_TIMINGS` | 0 | 1 (`GRANITE_FIXED_TIMINGS=0` builds the registers) | core |
+| `T_RCD` .. `T_RP_AP_WR` (14) | 2, 2, 4, 5, 3, 1, 4, 1, 3, 21, 1, 10, 1, 2 | derived for the build clock by `build-perf/host/granite_fixed_timings.py` | core |
 | `RD_RET_DEPTH` | 32 | 64 | core (`:89`) |
 | `CMD_DELAY` | 0 | 0 (not overridden) | core (`:90`) |
 | `AGE_WIDTH` | 16 | 16 (not overridden) | core (`:91`) |
@@ -156,7 +156,7 @@ The six scheduler defaults in Table 4.1 (`NUM_ENTRIES`, `HAS_PAGE_POLICY`, `PP_T
 Line numbers in Table 4.1 are in
 `perf-efficient-ip/granite-ddr2-lpddr2/rtl/top/granite_top_geared.sv`. The
 `T_*` order is `T_RCD, T_RP, T_RAS, T_RC, T_WR, T_RTP, T_FAW, T_RRD, T_WTR,
-T_RTW, T_CCD, T_REFI, T_RFC`. The derived bus widths `DW`, `CSW = DW/8`,
+T_RTW, T_CCD, T_RFC, T_RP_AP_RD, T_RP_AP_WR`. The derived bus widths `DW`, `CSW = DW/8`,
 `HSW = HOST_AXI_DATA_WIDTH/8`, `DFI_DATA_WIDTH = DW`, `DFI_STRB_WIDTH = DW/8`,
 `DFI_EN_WIDTH = DFI_VALID_WIDTH = DFI_RATE`, `DFI_ADDR_BUS_W = ROW_WIDTH *
 DFI_RATE`, `DFI_BANK_BUS_W = $clog2(NUM_BANKS) * DFI_RATE`,

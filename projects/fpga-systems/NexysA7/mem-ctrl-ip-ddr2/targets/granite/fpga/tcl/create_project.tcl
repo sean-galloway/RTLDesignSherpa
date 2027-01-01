@@ -156,7 +156,7 @@ lappend current_defines "USE_ASYNC_RESET"
 # in ddr2_char_top (sim path aliases all clocks to CLK100MHZ instead).
 lappend current_defines "DDR2_CHAR_SYNTH"
 # granite storage / timing knobs (mem-ctrl recovery Phase 3 report 5.10 / 5.11):
-# GRANITE_FIXED_TIMINGS=1 builds the T_* constants in place of the TIMINGS CSRs;
+# GRANITE_FIXED_TIMINGS is handled after the clock profile below;
 # GRANITE_NUM_ENTRIES and GRANITE_BANK_FIFO_DEPTH size the FIFO store; GRANITE_DIR_BATCH_MAX
 # is the pick core's direction batch cap (memory-controllers MC-017; package 255);
 # GRANITE_HEAD2_EN=0 is the one-record-per-bank variant. Unset =
@@ -173,7 +173,7 @@ if {[info exists ::env(GRANITE_RESEARCH_CFG)] && $::env(GRANITE_RESEARCH_CFG) ne
 if {[info exists ::env(GRANITE_FPGA_SKU)] && $::env(GRANITE_FPGA_SKU) ne ""} {
     puts "GRANITE_FPGA_SKU is the default since 2026-11-08; the env knob does nothing"
 }
-foreach knob {GRANITE_FIXED_TIMINGS GRANITE_STORE_BACKEND GRANITE_STORE_QUEUES GRANITE_NUM_ENTRIES GRANITE_DIR_BATCH_MAX GRANITE_BANK_FIFO_DEPTH GRANITE_HEAD2_EN GRANITE_DFI_CDC_EN GRANITE_HAS_SNARF GRANITE_INTAKE_FIFO_DEPTH GRANITE_AXI_SKID_DEPTH GRANITE_SHARED_ADDR_MAP GRANITE_HAS_PAGE_POLICY GRANITE_DFI_CMD_FIFO_DEPTH GRANITE_DFI_WD_FIFO_DEPTH GRANITE_DFI_RD_FIFO_DEPTH GRANITE_BANK_TW GRANITE_BANK_CAP_MIXED GRANITE_HAS_AGE GRANITE_PP_TIMEOUT_CLOSE GRANITE_STORE_MERGE_EN GRANITE_HAS_MON} {
+foreach knob {GRANITE_STORE_BACKEND GRANITE_STORE_QUEUES GRANITE_NUM_ENTRIES GRANITE_DIR_BATCH_MAX GRANITE_BANK_FIFO_DEPTH GRANITE_HEAD2_EN GRANITE_DFI_CDC_EN GRANITE_HAS_SNARF GRANITE_INTAKE_FIFO_DEPTH GRANITE_AXI_SKID_DEPTH GRANITE_SHARED_ADDR_MAP GRANITE_HAS_PAGE_POLICY GRANITE_DFI_CMD_FIFO_DEPTH GRANITE_DFI_WD_FIFO_DEPTH GRANITE_DFI_RD_FIFO_DEPTH GRANITE_BANK_TW GRANITE_BANK_CAP_MIXED GRANITE_HAS_AGE GRANITE_PP_TIMEOUT_CLOSE GRANITE_STORE_MERGE_EN GRANITE_HAS_MON GRANITE_RD_RET_DEPTH} {
     if {[info exists ::env($knob)] && $::env($knob) ne ""} {
         lappend current_defines "$knob=$::env($knob)"
         puts "verilog_define: $knob=$::env($knob)"
@@ -239,6 +239,32 @@ if {$_dfi4 ne ""} {
         set _freq_note "75.00 MHz, DFI 1:4, BL8, CK 300 MHz = DDR2-600 (GRANITE_DFI4)"
     }
     puts "verilog_define: $_dfi4 (four-phase a7ddrphy: $a7ddrphy_gen)"
+}
+# PUMICE_SYS_75=0 means 66.67 MHz; granite_char_top selects it on its own define.
+if {!$_sys75 && $_dfi4 eq "" && [lsearch -exact $current_defines "GRANITE_SYS_100"] < 0} {
+    lappend current_defines "GRANITE_SYS_66"
+}
+# JEDEC timings are constants in the shipped build (Micro Architect, 2026-12-31;
+# memory-controllers MC-051), derived for this clock by the host's own function.
+# GRANITE_FIXED_TIMINGS=0 builds the runtime registers. The four-phase builds
+# have no derived set, so they keep the registers.
+set _fixed [expr {$_dfi4 eq ""}]
+if {[info exists ::env(GRANITE_FIXED_TIMINGS)] && $::env(GRANITE_FIXED_TIMINGS) ne ""} {
+    set _fixed [expr {$::env(GRANITE_FIXED_TIMINGS) ne "0"}]
+}
+if {$_fixed} {
+    if {$_dfi4 ne ""} {
+        puts stderr "ERROR: GRANITE_FIXED_TIMINGS=1 has no derived set for the DFI 1:4 builds"
+        exit 1
+    }
+    set _clk_hz 66666667
+    if {$_sys75} { set _clk_hz 75000000 }
+    if {[lsearch -exact $current_defines "GRANITE_SYS_100"] >= 0} { set _clk_hz 100000000 }
+    set _fixed_t [string trim [exec python3 "$::env(REPO_ROOT)/projects/fpga-systems/NexysA7/mem-ctrl-ip-ddr2/build-perf/host/granite_fixed_timings.py" --clk-hz $_clk_hz]]
+    lappend current_defines "GRANITE_FIXED_TIMINGS=1" "GRANITE_FIXED_T=$_fixed_t"
+    puts "verilog_define: GRANITE_FIXED_TIMINGS=1 GRANITE_FIXED_T=$_fixed_t (derived for $_clk_hz Hz)"
+} else {
+    puts "GRANITE_FIXED_TIMINGS=0: runtime TIMINGS registers"
 }
 # Say it loudly and unconditionally. "Which clock is this .bit" must never be
 # inferred from a board log two hundred lines in.

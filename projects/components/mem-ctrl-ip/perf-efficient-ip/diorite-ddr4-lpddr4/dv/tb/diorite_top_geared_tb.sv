@@ -42,6 +42,7 @@ module diorite_top_geared_tb
     parameter int DRAM_DEVICE_WIDTH = DIORITE_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL        = DIORITE_DRAM_BL,
     parameter bit DFI_CDC_EN     = 1'b1,
+    parameter bit FIXED_TIMINGS  = 1'b0,   // 1 = the T_* constants (memory-controllers MC-051)
     parameter bit DIORITE_PERF_CNT = 1'b0,  // the performance counters (PERF_* CSRs)
     parameter int CSR_ADDR_W     = 12,
     // Derived, mirroring diorite_top_geared.
@@ -258,7 +259,7 @@ module diorite_top_geared_tb
         .DRAM_BEAT_WIDTH    (DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH  (DRAM_DEVICE_WIDTH),
         .DRAM_BL            (DRAM_BL),
-        .DFI_CDC_EN         (DFI_CDC_EN),
+        .DFI_CDC_EN         (DFI_CDC_EN), .FIXED_TIMINGS(FIXED_TIMINGS),
         .DIORITE_PERF_CNT   (DIORITE_PERF_CNT),
         .CSR_ADDR_W         (CSR_ADDR_W)
     ) u_top (

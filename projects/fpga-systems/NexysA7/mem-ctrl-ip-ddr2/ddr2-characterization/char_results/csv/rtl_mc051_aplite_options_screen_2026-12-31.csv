@@ -1,0 +1,281 @@
+config,params,profile,cell,wr_mbs,rd_mbs,union_mbs,mismatches
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_bl4,499.7,561.5,1061.2,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_bl8,507.3,571.4,1078.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_bl16,541.2,574.1,1115.3,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_bl8_multiid,507.3,571.4,1078.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/incremental_bl4,577.2,579.2,1156.4,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/incremental_bl8,577.4,579.3,1156.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/incremental_bl16,577.7,580.2,1157.9,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/incremental_bl8_multiid,577.4,579.3,1156.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_interleaved_bl4,511.9,576.6,1088.5,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_interleaved_bl8,516.6,580.5,1097.1,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_interleaved_bl16,546.3,580.4,1126.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,every,defaults/col_major_interleaved_bl8_multiid,516.6,580.5,1097.1,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,concurrent,defaults/incremental_bl8,283.5,283.5,567.0,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,concurrent,defaults/row_major_bl8,284.9,284.9,569.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,concurrent,defaults/col_major_interleaved_bl8,248.6,248.6,497.2,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,multigen,defaults/incremental_bl8,139.4,278.9,418.3,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,multigen,defaults/row_major_bl8,189.2,378.3,567.5,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,multigen,defaults/col_major_interleaved_bl8,145.7,291.4,437.1,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,windows,defaults/mixed_bl8,234.0,415.6,649.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,windows,defaults/row_thrash_bl8,516.0,579.7,1095.7,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,windows,defaults/random_bl8,475.9,540.1,1016.0,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_burst,defaults/half_pair,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_burst,defaults/half_pair_fid,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_burst,defaults/half_oct,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_burst,defaults/half_oct_fid,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_pair_thr1,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_pair_thr2,288.7,289.1,577.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_pair_thr1_fid,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_pair_thr2_fid,288.7,289.1,577.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_oct_thr1,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_oct_thr2,288.7,289.1,577.8,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_oct_thr1_fid,289.5,290.1,579.6,0
+q0,NUM_ENTRIES=8 STORE_QUEUES=0,half_threads,defaults/half_oct_thr2_fid,288.7,289.1,577.8,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_bl4,378.7,495.4,874.1,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_bl8,506.7,571.0,1077.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_bl16,541.2,574.1,1115.3,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_bl8_multiid,506.7,571.0,1077.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/incremental_bl4,577.2,579.3,1156.5,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/incremental_bl8,577.4,579.3,1156.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/incremental_bl16,577.7,580.2,1157.9,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/incremental_bl8_multiid,577.4,579.3,1156.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_interleaved_bl4,386.5,417.2,803.7,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_interleaved_bl8,516.6,579.6,1096.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_interleaved_bl16,546.3,580.5,1126.8,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,every,defaults/col_major_interleaved_bl8_multiid,516.6,579.6,1096.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,concurrent,defaults/incremental_bl8,283.5,283.5,567.0,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,concurrent,defaults/row_major_bl8,284.9,284.9,569.8,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,concurrent,defaults/col_major_interleaved_bl8,247.7,247.7,495.4,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,multigen,defaults/incremental_bl8,139.4,278.9,418.3,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,multigen,defaults/row_major_bl8,189.2,378.3,567.5,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,multigen,defaults/col_major_interleaved_bl8,145.7,291.4,437.1,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,windows,defaults/mixed_bl8,234.0,415.6,649.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,windows,defaults/row_thrash_bl8,516.0,579.1,1095.1,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,windows,defaults/random_bl8,475.9,539.1,1015.0,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_burst,defaults/half_pair,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_burst,defaults/half_pair_fid,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_burst,defaults/half_oct,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_burst,defaults/half_oct_fid,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_pair_thr1,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_pair_thr2,285.8,287.4,573.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_pair_thr1_fid,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_pair_thr2_fid,285.8,287.4,573.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_oct_thr1,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_oct_thr2,285.8,287.4,573.2,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_oct_thr1_fid,289.5,290.1,579.6,0
+q2,NUM_ENTRIES=8 STORE_QUEUES=2,half_threads,defaults/half_oct_thr2_fid,285.8,287.4,573.2,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_bl4,378.7,495.9,874.6,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_bl8,506.7,572.3,1079.0,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_bl16,541.4,577.1,1118.5,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_bl8_multiid,506.7,572.3,1079.0,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/incremental_bl4,577.5,581.1,1158.6,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/incremental_bl8,577.6,582.0,1159.6,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/incremental_bl16,578.0,582.3,1160.3,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/incremental_bl8_multiid,577.6,582.0,1159.6,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_interleaved_bl4,386.5,430.0,816.5,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_interleaved_bl8,516.6,581.9,1098.5,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_interleaved_bl16,546.4,582.3,1128.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,every,defaults/col_major_interleaved_bl8_multiid,516.6,581.9,1098.5,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,concurrent,defaults/incremental_bl8,284.1,284.1,568.2,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,concurrent,defaults/row_major_bl8,284.9,284.9,569.8,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,concurrent,defaults/col_major_interleaved_bl8,247.7,247.7,495.4,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,multigen,defaults/incremental_bl8,138.9,277.8,416.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,multigen,defaults/row_major_bl8,175.4,350.8,526.2,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,multigen,defaults/col_major_interleaved_bl8,145.7,291.4,437.1,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,windows,defaults/mixed_bl8,234.5,415.4,649.9,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,windows,defaults/row_thrash_bl8,516.0,580.6,1096.6,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,windows,defaults/random_bl8,481.0,544.8,1025.8,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_burst,defaults/half_pair,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_burst,defaults/half_pair_fid,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_burst,defaults/half_oct,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_burst,defaults/half_oct_fid,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_pair_thr1,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_pair_thr2,285.3,287.4,572.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_pair_thr1_fid,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_pair_thr2_fid,285.3,287.4,572.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_oct_thr1,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_oct_thr2,285.3,287.4,572.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_oct_thr1_fid,289.6,291.1,580.7,0
+pp0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0,half_threads,defaults/half_oct_thr2_fid,285.3,287.4,572.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_bl4,377.6,492.7,870.3,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_bl8,505.4,570.7,1076.1,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_bl16,541.3,575.6,1116.9,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_bl8_multiid,505.4,570.7,1076.1,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/incremental_bl4,577.2,579.1,1156.3,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/incremental_bl8,577.4,579.3,1156.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/incremental_bl16,577.7,580.2,1157.9,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/incremental_bl8_multiid,577.4,579.3,1156.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_interleaved_bl4,385.6,408.1,793.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_interleaved_bl8,516.4,577.7,1094.1,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_interleaved_bl16,545.7,580.6,1126.3,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,every,defaults/col_major_interleaved_bl8_multiid,516.4,577.7,1094.1,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,concurrent,defaults/incremental_bl8,283.5,283.5,567.0,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,concurrent,defaults/row_major_bl8,284.9,284.9,569.8,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,concurrent,defaults/col_major_interleaved_bl8,247.3,247.3,494.6,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,multigen,defaults/incremental_bl8,139.4,278.9,418.3,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,multigen,defaults/row_major_bl8,189.2,378.3,567.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,multigen,defaults/col_major_interleaved_bl8,145.4,290.7,436.1,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,windows,defaults/mixed_bl8,234.2,416.2,650.4,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,windows,defaults/row_thrash_bl8,515.6,578.1,1093.7,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,windows,defaults/random_bl8,474.8,537.5,1012.3,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_burst,defaults/half_pair,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_burst,defaults/half_pair_fid,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_burst,defaults/half_oct,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_burst,defaults/half_oct_fid,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_pair_thr1,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_pair_thr2,286.7,287.5,574.2,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_pair_thr1_fid,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_pair_thr2_fid,286.7,287.5,574.2,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_oct_thr1,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_oct_thr2,286.7,287.5,574.2,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_oct_thr1_fid,289.5,290.0,579.5,0
+age0,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_AGE=0,half_threads,defaults/half_oct_thr2_fid,286.7,287.5,574.2,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_bl4,330.7,417.9,748.6,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_bl8,503.0,509.0,1012.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_bl16,539.6,541.5,1081.1,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_bl8_multiid,503.0,509.0,1012.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/incremental_bl4,576.6,576.9,1153.5,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/incremental_bl8,576.8,577.4,1154.2,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/incremental_bl16,577.3,577.7,1155.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/incremental_bl8_multiid,576.8,577.4,1154.2,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_interleaved_bl4,332.8,373.0,705.8,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_interleaved_bl8,516.4,515.9,1032.3,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_interleaved_bl16,544.0,545.4,1089.4,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,every,defaults/col_major_interleaved_bl8_multiid,516.4,515.9,1032.3,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,concurrent,defaults/incremental_bl8,283.1,283.1,566.2,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,concurrent,defaults/row_major_bl8,284.7,284.7,569.4,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,concurrent,defaults/col_major_interleaved_bl8,247.9,247.9,495.8,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,multigen,defaults/incremental_bl8,138.9,277.8,416.7,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,multigen,defaults/row_major_bl8,189.0,377.9,566.9,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,multigen,defaults/col_major_interleaved_bl8,145.9,291.9,437.8,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,windows,defaults/mixed_bl8,225.3,387.3,612.6,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,windows,defaults/row_thrash_bl8,512.5,514.5,1027.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,windows,defaults/random_bl8,474.2,490.1,964.3,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_burst,defaults/half_pair,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_burst,defaults/half_pair_fid,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_burst,defaults/half_oct,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_burst,defaults/half_oct_fid,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_pair_thr1,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_pair_thr2,286.4,287.2,573.6,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_pair_thr1_fid,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_pair_thr2_fid,286.4,287.2,573.6,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_oct_thr1,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_oct_thr2,286.4,287.2,573.6,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_oct_thr1_fid,289.5,289.5,579.0,0
+single,NUM_ENTRIES=8 STORE_QUEUES=2 DUAL_ISSUE=0,half_threads,defaults/half_oct_thr2_fid,286.4,287.2,573.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_bl4,378.7,495.4,874.1,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_bl8,506.7,571.0,1077.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_bl16,541.2,574.1,1115.3,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_bl8_multiid,506.7,571.0,1077.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/incremental_bl4,577.2,579.3,1156.5,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/incremental_bl8,577.4,579.3,1156.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/incremental_bl16,577.7,580.2,1157.9,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/incremental_bl8_multiid,577.4,579.3,1156.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl4,386.5,417.2,803.7,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl8,516.6,579.6,1096.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl16,546.3,580.5,1126.8,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl8_multiid,516.6,579.6,1096.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,concurrent,defaults/incremental_bl8,283.5,283.5,567.0,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,concurrent,defaults/row_major_bl8,284.9,284.9,569.8,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,concurrent,defaults/col_major_interleaved_bl8,247.7,247.7,495.4,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,multigen,defaults/incremental_bl8,139.4,278.9,418.3,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,multigen,defaults/row_major_bl8,189.2,378.3,567.5,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,multigen,defaults/col_major_interleaved_bl8,145.7,291.4,437.1,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,windows,defaults/mixed_bl8,234.0,415.6,649.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,windows,defaults/row_thrash_bl8,516.0,579.1,1095.1,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,windows,defaults/random_bl8,475.9,539.1,1015.0,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_burst,defaults/half_pair,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_burst,defaults/half_pair_fid,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_burst,defaults/half_oct,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_burst,defaults/half_oct_fid,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr1,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr2,285.8,287.4,573.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr1_fid,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr2_fid,285.8,287.4,573.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr1,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr2,285.8,287.4,573.2,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr1_fid,289.5,290.1,579.6,0
+ret32,NUM_ENTRIES=8 STORE_QUEUES=2 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr2_fid,285.8,287.4,573.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_bl4,330.3,417.5,747.8,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_bl8,506.7,510.8,1017.5,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_bl16,541.4,544.2,1085.6,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_bl8_multiid,506.7,510.8,1017.5,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_bl8_gap,282.2,299.8,582.0,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/incremental_bl4,577.5,578.7,1156.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/incremental_bl8,577.6,579.3,1156.9,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/incremental_bl16,578.0,579.9,1157.9,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/incremental_bl8_multiid,577.6,579.3,1156.9,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/row_major_bl4,579.6,581.1,1160.7,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/row_major_bl8,579.7,582.1,1161.8,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/row_major_bl16,580.4,582.3,1162.7,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/row_major_bl8_multiid,579.7,582.1,1161.8,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl4,333.1,372.7,705.8,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl8,515.1,516.2,1031.3,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl16,546.3,546.7,1093.0,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,every,defaults/col_major_interleaved_bl8_multiid,515.1,516.2,1031.3,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,concurrent,defaults/col_major_bl8,178.1,178.1,356.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,multigen,defaults/col_major_bl8,120.5,241.0,361.5,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,concurrent,defaults/incremental_bl8,283.8,283.8,567.6,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,concurrent,defaults/row_major_bl8,284.7,284.7,569.4,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,concurrent,defaults/col_major_interleaved_bl8,248.1,248.1,496.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,multigen,defaults/incremental_bl8,139.1,278.2,417.3,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,multigen,defaults/row_major_bl8,175.2,350.4,525.6,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,multigen,defaults/col_major_interleaved_bl8,146.0,291.9,437.9,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,windows,defaults/mixed_bl8,225.2,385.5,610.7,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,windows,defaults/row_thrash_bl8,514.5,515.3,1029.8,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,windows,defaults/random_bl8,481.2,494.2,975.4,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_burst,defaults/half_pair,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_burst,defaults/half_pair_fid,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_burst,defaults/half_oct,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_burst,defaults/half_oct_fid,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr1,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr2,285.8,287.4,573.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr1_fid,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_pair_thr2_fid,285.8,287.4,573.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr1,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr2,285.8,287.4,573.2,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr1_fid,289.6,290.5,580.1,0
+lean,NUM_ENTRIES=8 STORE_QUEUES=2 HAS_PAGE_POLICY=0 HAS_AGE=0 DUAL_ISSUE=0 RD_RET_DEPTH=32,half_threads,defaults/half_oct_thr2_fid,285.8,287.4,573.2,0

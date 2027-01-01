@@ -875,18 +875,10 @@ live field; the adapt_time clamps and step retired 2026-09-27.</p>
 - Base Offset: 0x78
 - Size: 0x4
 
-<p>The tRP the bank timer's auto-precharge self-close reloads, in
-MC cycles, per column path (memory-controllers MC-020 decision
-2). The self-close fires the cycle its later counter reaches
-zero -- tRAS from the ACT, or the column's recovery (tRTP / tWR)
--- and the DRAM starts its internal precharge at the CK that
-recovery ends, so the distance from the fire to the next ACT is
-not the explicit PRE's tRP. The host derives each field as the
-exact hop to an ACT on the row phase. Enforced as exactly N from
-the fire. Reset = the controller's tRP reset, so an unprogrammed
-register is the shared tRP. At 0x078 in every map since MC-063
-(granite and gabbro had it at 0x050, INIT_TUNING's offset in the
-research class).</p>
+<p>mc_timings_rp_ap_r (memory-controllers MC-020 decision 2): the tRP
+the bank timer's auto-precharge self-close reloads, in MC cycles,
+per column path. A FIXED_TIMINGS build ignores writes and reads
+back its constants.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|

@@ -118,10 +118,11 @@ def core_default_timings() -> Dict[str, int]:
     """The T_* defaults from diorite_core.sv's parameter list, as ints."""
     src = open(_CORE_SV).read()
     out = {}
-    for name, val in re.findall(r"parameter\s+int\s+(T_[A-Z_]+)\s*=\s*(\d+)", src):
+    for name, val in re.findall(r"parameter\s+int\s+(T_[A-Z0-9_]+)\s*=\s*(\d+)", src):
         out[name] = int(val)
     need = {"T_RCD", "T_RP", "T_RAS", "T_RC", "T_WR", "T_RTP", "T_FAW", "T_RRD",
-            "T_WTR", "T_RTW", "T_CCD", "T_RRD_L", "T_CCD_L", "T_REFI", "T_RFC"}
+            "T_WTR", "T_RTW", "T_CCD", "T_RRD_L", "T_CCD_L", "T_REFI", "T_RFC", "T_RFC_2X", "T_RFC_4X"}
+    out["T_REFI"] = 1560    # a register in every build, not a core parameter; the RDL reset must match
     missing = need - set(out)
     if missing:
         raise RuntimeError(f"diorite_core.sv T_* parse missed {sorted(missing)}")
@@ -325,8 +326,8 @@ class DioriteCoreTB:
         d.refi_reload_i.value = 0
         d.t_rfc_i.value = t["T_RFC"]
         d.fgr_factor_i.value = int(k.get("fgr_factor", 0))
-        d.t_rfc_2x_i.value = int(k.get("t_rfc_2x", 32))
-        d.t_rfc_4x_i.value = int(k.get("t_rfc_4x", 22))
+        d.t_rfc_2x_i.value = int(k.get("t_rfc_2x", t["T_RFC_2X"]))
+        d.t_rfc_4x_i.value = int(k.get("t_rfc_4x", t["T_RFC_4X"]))
         d.refresh_burst_i.value = 1
         d.ref_postpone_i.value = 0
         d.ref_pullin_i.value = 0

@@ -109,6 +109,40 @@ def test_set_jedec_timings_programs_the_ap_fields_on_pumice():
     assert applied == {"tRP": 2, "tRP_AP_RD": 1, "tRP_AP_WR": 2}
 
 
+class _FixedTimingsBridge(_MockBridge):
+    """A FIXED_TIMINGS controller: writes to ``held`` addresses are ignored."""
+
+    def __init__(self, held):
+        super().__init__()
+        self.held = dict(held)
+        self.mem.update(self.held)
+
+    def write(self, addr, val):
+        return True if addr in self.held else super().write(addr, val)
+
+
+def test_fixed_timings_bitstream_that_disagrees_is_refused():
+    """memory-controllers MC-051: such a build keeps its constants whatever the host writes. The matching set
+    passes, another set stops the host, and tREFI (always a register) is not compared."""
+    addr = pd.build_ddr2_bus(_MockBridge())["pumice"].addr("TIMINGS_RP_AP")
+    p = pd.build_ddr2_bus(_FixedTimingsBridge({addr: 0x0201}))["pumice"]
+    assert p.set_jedec_timings(dict(tRP_AP_RD=1, tRP_AP_WR=2, tREFI=585))["tRP_AP_WR"] == 2
+    with pytest.raises(ValueError, match="tRP_AP_WR.*FIXED_TIMINGS"):
+        p.set_jedec_timings(dict(tRP_AP_RD=1, tRP_AP_WR=3))
+
+
+def test_fixed_timing_set_is_the_board_hosts_own_derivation():
+    """The literal create_project.tcl builds with, against the driver's derivation on the board's phases."""
+    import granite_fixed_timings as gft
+    assert gft.pack(gft.board_timings(75e6)) == "112'h020201020405030104010315010a"
+    for hz in (75e6, 100e6):
+        want = pd.ddr2_timings_mc_cycles(hz, t_rddata_en=1, rddata_delay=1 if hz == 100e6 else 2, t_phy_wrlat=1,
+                                         cmd_delay=1, rd_phase=0, wr_phase=0, row_phase=1, phase_exact=True)
+        assert gft.board_timings(hz) == want
+    with pytest.raises(ValueError, match="tRFC"):
+        gft.pack({**want, "tRFC": 256})
+
+
 
 def _granite_bus(bridge):
     """The granite controller regmap as a Pumice device (the char driver's granite composition)."""

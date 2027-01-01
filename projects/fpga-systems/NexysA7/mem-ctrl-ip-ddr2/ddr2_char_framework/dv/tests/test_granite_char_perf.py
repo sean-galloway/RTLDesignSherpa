@@ -1334,6 +1334,15 @@ def _run_granite_perf(request, over=None):
               "DFI_WD_FIFO_DEPTH": _g("TEST_DFI_WD_FIFO_DEPTH", "16"),
               "DFI_RD_FIFO_DEPTH": _g("TEST_DFI_RD_FIFO_DEPTH", "4"),
               "FIXED_TIMINGS": _g("TEST_FIXED_TIMINGS", "0")}
+    if params["FIXED_TIMINGS"] != "0":
+        # the constants are what drv.set_jedec_timings() will derive for this alignment
+        import granite_fixed_timings as gft
+        params["FIXED_T"] = gft.pack(gft.ddr2_timings_mc_cycles(
+            float(clk_hz), ck_per_mc=DFI_RATE, dram_bl=DRAM_BL, cl=(int(dc.DDR2CharDriver.BOARD_MR0) >> 4) & 7,
+            t_rddata_en=int(_g("TEST_T_RDDATA_EN", "4")), rddata_delay=int(_g("TEST_RDDATA_DELAY", "0")),
+            t_phy_wrlat=int(_g("TEST_T_PHY_WRLAT", "0")), rd_phase=int(_g("TEST_RD_PHASE", "0")),
+            wr_phase=int(_g("TEST_WR_PHASE", "0")), row_phase=1 if _g("TEST_DUAL", "1") == "1" else 0,
+            phase_exact=_g("TEST_PHASE_EXACT", "1") != "0"))
     compile_args = [
         "+define+USE_ASYNC_RESET",
         # expose internal scheduler signals to the gate/cmd trace probes

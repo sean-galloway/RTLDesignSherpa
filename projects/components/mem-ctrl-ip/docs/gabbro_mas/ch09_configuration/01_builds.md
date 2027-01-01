@@ -259,10 +259,11 @@ With `FIXED_TIMINGS` 1 the scheduler compares against the `T_*` constants and
 the `TIMINGS_*` registers are ignored; with 0, the default, it uses the CSR
 inputs (`core:409-429`). The `T_*` defaults are derived for the Genesys2 part
 (MT41J256M16, DDR3-1600 bin run at DDR3-800) at the 100 MHz board clock, and
-each is also safe on the 80 MHz build; `T_REFI`, a maximum, is the 80 MHz
-count (`core:141-153`). The core's comment states they are not
-board-validated and that `FIXED_TIMINGS` stays 0 until the board point
-derives and measures them (`core:152-153`).
+each is also safe on the 80 MHz build. The board build passes 1 and the
+phase-exact set `host/gabbro_fixed_timings.py` derives for its clock, the
+function the host itself programs from; the host reads the registers back and
+refuses a bitstream built with another set. tREFI is a register in every build: the interval halves above 85 C, so it is not a constant of the part. No board
+has run a fixed build yet.
 
 | Constant | Value (controller cycles) | Constant | Value |
 |---|---|---|---|
@@ -270,14 +271,14 @@ derives and measures them (`core:152-153`).
 | `T_RP` | 3 | `T_WTR` | 4 |
 | `T_RAS` | 5 | `T_RTW` | 8 |
 | `T_RC` | 6 | `T_CCD` | 1 |
-| `T_WR` | 5 | `T_REFI` | 624 |
-| `T_RTP` | 2 | `T_RFC` | 27 |
-| `T_FAW` | 6 | | |
+| `T_WR` | 5 | `T_RFC` | 27 |
+| `T_RTP` | 2 | `T_RP_AP_RD` | 3 |
+| `T_FAW` | 6 | `T_RP_AP_WR` | 3 |
 
 : Table 17.4: `T_*` defaults (`core:155-159`, `geared:104-108`)
 
-Under `FIXED_TIMINGS` both auto-precharge tRP paths take `T_RP`
-(`core:417-418`).
+With `FIXED_TIMINGS` 1 the `TIMINGS_*` fields read back the constants and
+ignore writes.
 
 ## What `product_config.md` chose
 
@@ -401,7 +402,7 @@ parameter not listed takes the `gabbro_top_geared` default (Table 17.3).
 | `DRAM_BEAT_WIDTH`, `DRAM_DEVICE_WIDTH` | 64, 32 | `char_top:68-69` |
 | `DFI_CDC_EN` | 0 | `macro:681` |
 | `HAS_MON` | 0 | `macro:89` (macro default; the harness does not pass it), `macro:682` |
-| `FIXED_TIMINGS` | 0 | `harness:99`, `macro:683` |
+| `FIXED_TIMINGS`, `FIXED_T` | 1 and the clock's set (`GABBRO_FIXED_TIMINGS=0`: runtime registers) | `tcl`, `char_top`, `harness`, `macro` |
 | `NARROW_EN` | 1 | `char_top:71`, `harness:90`, `macro:684` |
 | `GABBRO_PERF_CNT` | 1 in the `make` flow (the top's own default is 0) | `mk:45-49`, `tcl:75-77`, `char_top:72`, `macro:685` |
 | `DUAL_ISSUE` | 1 | `harness:92` (the board top does not pass it), `macro:686` |
@@ -591,7 +592,7 @@ logic and the CSR selects it. Field-level detail is in
 | Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue` (reset 1 since MC-063), `DFI_PHASE.row_phase`; the core gate also needs the row phase off both column phases and one column per DFI word (`core:518-521`) |
 | Page policy | `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE` | `PAGE_POLICY_CFG`, `PAGE_TIMEOUT_CFG`, `REFRESH_TUNING` |
 | Address map | none | `ADDR_MAP.{bank_lsb, hash_en, hash_seed}` |
-| JEDEC timings | `FIXED_TIMINGS`, `T_*` | `TIMINGS_*` (ignored at `FIXED_TIMINGS` 1) |
+| JEDEC timings | `FIXED_TIMINGS`, `T_*` | `TIMINGS_*` (read-only constants at `FIXED_TIMINGS` 1, except tREFI) |
 | Refresh | none (the elastic controller is always built, `core:936`) | `TIMINGS_RFC_REFI`, `REF_CTRL`, `REFRESH_TUNING` |
 | Init | none | `INIT_TIMING0..2`, `MR0..MR3`, `CTRL.init_force_restart` |
 | DFI gear and burst | `DFI_RATE`, `DRAM_BL` | `DFI_PHASE.{rd_phase, wr_phase, row_phase}`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en, t_phy_wrdata, odt_static}`; `DFI_PHASE.gear_ratio` is read-only and reports log2(`DFI_RATE`), driven by the build (`rdl:221`, `geared:541`) |

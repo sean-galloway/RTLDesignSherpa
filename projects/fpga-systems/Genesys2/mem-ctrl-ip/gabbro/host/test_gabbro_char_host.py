@@ -363,3 +363,17 @@ def test_perf_tracker_windows_and_no_op_without_counters():
     off = gp.PerfTracker(_FakeCtrl(built=0))
     off.open()
     assert off.close() is None and off.ctrl.writes == []
+
+
+def test_fixed_timing_set_is_the_hosts_own_derivation():
+    """memory-controllers MC-051: the literal create_project.tcl builds with is what jedec_timings_for() programs,
+    MR0's write recovery and the row phase included."""
+    import gabbro_char as gc
+    import gabbro_fixed_timings as gft
+    c = _ctrl()
+    code = (c.field_default("MR0", "VAL") >> 9) & 0x7
+    assert gft.BOARD_MR0_WR_CK == {0: 16, 1: 5, 2: 6, 3: 7, 4: 8, 5: 10, 6: 12, 7: 14}[code]
+    assert gft.BOARD_ROW_PHASE == gc.GABBRO_ROW_PHASE
+    assert gft.board_timings(100e6) == _derive(100e6, exact=True)[1]
+    assert gft.pack(gft.board_timings(100e6)) == "112'h010201010405050205010407011a"
+    assert gft.pack(gft.board_timings(80e6)) == "112'h0102020203040502040104070115"

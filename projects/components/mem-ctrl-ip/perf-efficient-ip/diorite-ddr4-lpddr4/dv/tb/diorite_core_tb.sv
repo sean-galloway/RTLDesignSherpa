@@ -50,6 +50,7 @@ module diorite_core_tb
     parameter int DRAM_DEVICE_WIDTH = DIORITE_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL        = DIORITE_DRAM_BL,
     parameter bit DFI_CDC_EN     = 1'b1,
+    parameter bit FIXED_TIMINGS  = 1'b0,   // 1 = the T_* constants (memory-controllers MC-051)
     // Derived, mirroring diorite_core so the net declarations below match its
     // ports exactly.
     parameter int BKW  = $clog2(NUM_BANKS),
@@ -381,7 +382,7 @@ module diorite_core_tb
         .ADDR_WIDTH(ADDR_WIDTH),
         .DFI_RATE(DFI_RATE), .DRAM_BEAT_WIDTH(DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH(DRAM_DEVICE_WIDTH), .DRAM_BL(DRAM_BL),
-        .DFI_CDC_EN(DFI_CDC_EN), .FAST_REARM_SPAN(FAST_REARM_SPAN)
+        .DFI_CDC_EN(DFI_CDC_EN), .FIXED_TIMINGS(FIXED_TIMINGS), .FAST_REARM_SPAN(FAST_REARM_SPAN)
     ) u_core (
         .*,
         .mon_cfg_i           (w_mon_cfg),

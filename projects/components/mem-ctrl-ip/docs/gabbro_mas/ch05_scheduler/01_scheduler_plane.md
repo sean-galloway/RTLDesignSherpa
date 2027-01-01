@@ -953,8 +953,8 @@ sequencer's side of the handshake is Chapter 10.
 
 `gabbro_core` drives every plane timing input through a mux (GC:409-429).
 With `FIXED_TIMINGS = 0` (the default, GC:154) the input is the CSR. With
-`FIXED_TIMINGS = 1` it is the `T_*` constant, and both AP-path tRPs take
-`T_RP` (GC:417-418). The tCCD the plane sees is floored to `BURST_WORDS`,
+`FIXED_TIMINGS = 1`, the board build, it is the `T_*` constant, the two
+AP-path tRPs included; tREFI stays the register. The tCCD the plane sees is floored to `BURST_WORDS`,
 which is 1 at the board geometry (GC:433-434). The tRTW the core sees is
 floored at the top to `t_rddata_en + RD_EN_CYC_TOP - t_phy_wrlat`, clamped
 to 0..255 (GT:617-636, GT:746).
@@ -967,7 +967,7 @@ to 0..255 (GT:617-636, GT:746).
 | tRC | `mc_bank_timer` rc timer gates `safe_act` | mc_bank_timer.sv:22, mc_bank_timer.sv:330 | `TIMINGS_RC_RCD_RP_RAS.tRC`, 6 (RDL:131) | `T_RC` = 6 |
 | tWR | `mc_bank_timer` preblk timer (WR) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_CL_CWL_WR.tWR`, 5 (RDL:169) | `T_WR` = 5 |
 | tRTP | `mc_bank_timer` preblk timer (RD) gates `safe_pre` | mc_bank_timer.sv:24, mc_bank_timer.sv:335 | `TIMINGS_RTP_RTW.tRTP`, 2 (RDL:187) | `T_RTP` = 2 |
-| tRP after RDA / WRA | `mc_bank_timer` rp timer, loaded with the path's value at the self-close | mc_bank_timer.sv:229, mc_bank_timers.sv:154-161 | `TIMINGS_RP_AP.tRP_AP_RD` / `tRP_AP_WR`, 3 / 3 (RDL:175-178) | `T_RP` |
+| tRP after RDA / WRA | `mc_bank_timer` rp timer, loaded with the path's value at the self-close | mc_bank_timer.sv:229, mc_bank_timers.sv:154-161 | `TIMINGS_RP_AP.tRP_AP_RD` / `tRP_AP_WR`, 3 / 3 (RDL:175-178) | `T_RP_AP_RD` = 3 / `T_RP_AP_WR` = 3 |
 | tFAW | `mc_global_timers` four-slot window gates the ACT fire (`tfaw_ok`) | mc_global_timers.sv:7-11, mc_global_timers.sv:281, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tFAW`, 6 (RDL:153) | `T_FAW` = 6 |
 | tRRD | `mc_global_timers` counter gates the ACT fire (`trrd_ok`) | mc_global_timers.sv:27-28, mc_global_timers.sv:284-285, AB:2003 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD`, 2 (RDL:152) | `T_RRD` = 2 |
 | tWTR | `mc_global_timers` counter (`twtr_ok`) plus the core's one-cycle write-fire history gate a read column | mc_global_timers.sv:287, AB:2000 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR`, 4 (RDL:154) | `T_WTR` = 4 |
@@ -975,7 +975,7 @@ to 0..255 (GT:617-636, GT:746).
 | tCCD | The core's forward counter `r_tccd_fwd`, loaded with tCCD - 1 on a column fire (the global tCCD window is unused) | AB:1940-1963, SP:1730 | `TIMINGS_RRD_FAW_WTR_CCD.tCCD`, 1, floored to `BURST_WORDS` (RDL:155, GC:434) | `T_CCD` = 1, floored |
 | tRFC | The core's 16-bit `r_rfc_cnt`, loaded at the REF grant. While it runs it blocks demand to every bank, and REF and ZQCS are held until it is idle | AB:828-865, AB:1731, AB:1742 | `TIMINGS_RFC_REFI.tRFC`, 27 (RDL:143) | `T_RFC` = 27 |
 | tZQCS | The core's 16-bit `r_zqcs_cnt`, loaded at the ZQCS grant. While it runs it blocks every demand command, REF and a further ZQCS | AB:866-878, AB:794-799, AB:860-865 | `ZQ_CFG.t_zqcs`, 16 (RDL:407) | none (always the CSR, GC:1238) |
-| tREFI | Not in the plane: `mc_xddr3_refresh_ctrl` (Chapter 11) | GC:941 | `TIMINGS_RFC_REFI.tREFI`, 624 (RDL:144) | `T_REFI` = 624 (GC:428) |
+| tREFI | Not in the plane: `mc_xddr3_refresh_ctrl` (Chapter 11) | GC:941 | `TIMINGS_RFC_REFI.tREFI`, 624 (RDL:144) | none (always the CSR) |
 
 : Table 9.6: Which block enforces each JEDEC constraint in gabbro
 
@@ -983,9 +983,9 @@ The lookahead twins (`*_la`) of the bank timers let a request reach the
 fire stage exactly as the live gate opens. They are advisory, and the fire
 stage reads only the live bits (AB:22-26, AB:39-41). The refresh override
 issues REF only when every bank is live ACT-ready, which covers tRP and tRC
-before the REF (AB:1721-1732). The `T_*` defaults are derived for the
-Genesys2 part at the 100 MHz board clock and, by the RTL comment, are not
-board-validated: `FIXED_TIMINGS` stays 0 (GC:141-154). Bank groups do not
+before the REF (AB:1721-1732). The constants in Table 9.6 are the
+RTL defaults, equal to the register resets; the board build passes the set
+its host derives (Table 4.2). No board has run it yet. Bank groups do not
 exist on DDR3; the four L/S timing inputs are 0 (GC:1101-1104).
 
 ## CSR inputs the plane consumes

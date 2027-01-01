@@ -96,7 +96,7 @@ seam
   builds the budget form (`mc_store_bank_fifo` `NUM_QUEUES`). Storage "off"
   shrinks toward one, never to zero. `HAS_LPDDR2=0` compiles the LPDDR2 training plane out of a
   DDR2-only build; `FIXED_TIMINGS=1` replaces the TIMINGS CSRs with the
-  `T_*` constants (one-part product). Measured in the mem-ctrl recovery
+  `T_*` constants (tREFI stays a register; the board build's default). Measured in the mem-ctrl recovery
   Phase 3 report, section 5.10.
 - **RAS plane absent** — true bypass: no transform pair instantiated, no
   scrub; only the reserved CSR decode.

@@ -30,6 +30,12 @@
 //   Other GRANITE_* package parameters (SEAM_N, ENTRY_STORE_DEPTH, ACLK_MHZ)
 //   do not have direct CSR field mappings in this map.
 //
+// FIXED_TIMINGS builds (memory-controllers MC-051): the twelve JEDEC spacing
+// fields below and TIMINGS_RP_AP are held by hardware at the T_* constants the
+// scheduler was built with, so a write is ignored and a read returns what the
+// design enforces. tREFI stays a register in every build: the interval halves
+// above 85 C.
+//
 // Live page policy: PAGE_POLICY_CFG.policy_mode stays live and resets to 4
 // (hybrid, granite only; pumice resets to 3, fixed_open). PAGE_TIMEOUT_CFG.tr_init
 // stays live and resets to 2; the hybrid's idle timeout uses it.
@@ -194,10 +200,10 @@ addrmap granite_csr {
                 any MC clock up to ~500 MHz. The host still programs the
                 derived timings before traffic (the board host does).";
 
-        field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 60 ns)";  } tRC[7:0]    = 8'd31;
-        field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd15;
-        field { sw = rw; hw = r; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd15;
-        field { sw = rw; hw = r; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 45 ns)"; } tRAS[31:24] = 8'd31;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRC -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 60 ns)";  } tRC[7:0]    = 8'd31;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd15;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRP -- MC cycles of command spacing, enforced as exactly N";  } tRP[23:16]  = 8'd15;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRAS -- MC cycles of command spacing, enforced as exactly N. Reset 31 (310 ns at 100 MHz >= 45 ns)"; } tRAS[31:24] = 8'd31;
 
     } TIMINGS_RC_RCD_RP_RAS @ 0x010;
 
@@ -208,7 +214,7 @@ addrmap granite_csr {
         // Mission-mode REF->ACT/REF recovery, MC cycles (consumed by the
         // arbiter's r_rfc_cnt; init-time refreshes use INIT_TIMING1.t_rfc_wait).
         // 16 covers DDR2 127.5ns up to ~125MHz MC clock.
-        field { sw = rw; hw = r; desc = "tRFC (or tRFCab); the recovery counter is the full 16 bits, enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd16;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRFC (or tRFCab); the recovery counter is the full 16 bits, enforced as exactly N over the whole field (ISSUE-010)"; } tRFC[15:0]  = 16'd16;
         field { sw = rw; hw = r; desc = "tREFI";            } tREFI[31:16] = 16'd1950;
 
     } TIMINGS_RFC_REFI @ 0x014;
@@ -217,10 +223,10 @@ addrmap granite_csr {
         name = "Timings: tRRD / tFAW / tWTR / tCCD";
         desc = "Inter-bank + bus turn-around";
 
-        field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd6;
-        field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd35;
-        field { sw = rw; hw = r; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
-        field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd4;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd6;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd35;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd4;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
 
@@ -230,7 +236,7 @@ addrmap granite_csr {
 
         field { sw = rw; hw = r; desc = "CAS latency";        } CL[7:0]        = 8'd6;
         field { sw = rw; hw = r; desc = "CAS write latency";  } CWL[15:8]      = 8'd4;
-        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd15;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd15;
         field { sw = rw; hw = r; desc = "LPDDR2 per-bank tRFC"; } tRFCpb[31:24] = 8'd70;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;
@@ -241,13 +247,13 @@ addrmap granite_csr {
                 cycles. Previously tRTP was hardcoded (8'd4, 'not yet in CSR map')
                 and tRTW was tied to tRTP; now both are independent configs.";
 
-        field { sw = rw; hw = r; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd4;
-        field { sw = rw; hw = r; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N"; } tRTW[15:8] = 8'd6;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "Read to precharge (tRTP) -- MC cycles of command spacing, enforced as exactly N"; } tRTP[7:0]  = 8'd4;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "Read to write (tRTW) -- MC cycles of command spacing, enforced as exactly N"; } tRTW[15:8] = 8'd6;
         field { sw = r;  hw = na; desc = "Reserved";         } RSVD[31:16] = 16'h0;
 
     } TIMINGS_RTP_RTW @ 0x054;
 
-    mc_timings_rp_ap_r #(
+    mc_timings_rp_ap_fixable_r #(
         .TRP_AP_RD_RST (15),
         .TRP_AP_WR_RST (15)
     ) TIMINGS_RP_AP @ 0x078;   // = tRP's reset

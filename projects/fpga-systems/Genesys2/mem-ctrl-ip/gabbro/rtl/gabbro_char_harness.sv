@@ -97,6 +97,7 @@ module gabbro_char_harness
     parameter int CLK_HZ         = 100_000_000,
     parameter int NUM_GEN        = 4,
     parameter bit FIXED_TIMINGS  = 1'b0,
+    parameter logic [111:0] FIXED_T = 112'h010201010405050205010407011a, // the FIXED_TIMINGS set, host/gabbro_fixed_timings.py's order; default = 100 MHz board
     // ---- tuning ranges (as scoria / pumice: 8 keeps the clamp live) -------
     parameter int CMD_MAX_DELAY  = 8,
     parameter int RDDATA_MAX_DELAY = 8,
@@ -532,6 +533,7 @@ module gabbro_char_harness
         .DRAM_DEVICE_WIDTH (DRAM_DEVICE_WIDTH),
         .DRAM_BL           (DRAM_BL),
         .FIXED_TIMINGS     (FIXED_TIMINGS),
+        .FIXED_T           (FIXED_T),
         .NARROW_EN         (NARROW_EN),
         .GABBRO_PERF_CNT   (GABBRO_PERF_CNT),
         .DUAL_ISSUE        (DUAL_ISSUE),

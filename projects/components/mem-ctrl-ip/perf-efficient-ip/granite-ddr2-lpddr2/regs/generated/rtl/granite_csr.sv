@@ -1292,7 +1292,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RC_RCD_RP_RAS.tRC.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RC_RCD_RP_RAS.tRC.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RC_RCD_RP_RAS.tRC.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
             load_next_c = '1;
         end
@@ -1315,7 +1318,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RC_RCD_RP_RAS.tRCD.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RC_RCD_RP_RAS.tRCD.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RC_RCD_RP_RAS.tRCD.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RC_RCD_RP_RAS.tRCD.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
             load_next_c = '1;
         end
@@ -1338,7 +1344,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RC_RCD_RP_RAS.tRP.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RC_RCD_RP_RAS.tRP.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RC_RCD_RP_RAS.tRP.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RC_RCD_RP_RAS.tRP.value & ~decoded_wr_biten[23:16]) | (decoded_wr_data[23:16] & decoded_wr_biten[23:16]);
             load_next_c = '1;
         end
@@ -1361,7 +1370,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RC_RCD_RP_RAS.tRAS.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RC_RCD_RP_RAS.tRAS.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RC_RCD_RP_RAS && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RC_RCD_RP_RAS.tRAS.value & ~decoded_wr_biten[31:24]) | (decoded_wr_data[31:24] & decoded_wr_biten[31:24]);
             load_next_c = '1;
         end
@@ -1384,7 +1396,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RFC_REFI.tRFC.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RFC_REFI && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RFC_REFI.tRFC.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RFC_REFI.tRFC.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RFC_REFI && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RFC_REFI.tRFC.value & ~decoded_wr_biten[15:0]) | (decoded_wr_data[15:0] & decoded_wr_biten[15:0]);
             load_next_c = '1;
         end
@@ -1430,7 +1445,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RRD_FAW_WTR_CCD.tRRD.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tRRD.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tRRD.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RRD_FAW_WTR_CCD.tRRD.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
             load_next_c = '1;
         end
@@ -1453,7 +1471,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RRD_FAW_WTR_CCD.tFAW.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tFAW.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tFAW.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RRD_FAW_WTR_CCD.tFAW.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
             load_next_c = '1;
         end
@@ -1476,7 +1497,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RRD_FAW_WTR_CCD.tWTR.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tWTR.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tWTR.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RRD_FAW_WTR_CCD.tWTR.value & ~decoded_wr_biten[23:16]) | (decoded_wr_data[23:16] & decoded_wr_biten[23:16]);
             load_next_c = '1;
         end
@@ -1499,7 +1523,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RRD_FAW_WTR_CCD.tCCD.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tCCD.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RRD_FAW_WTR_CCD.tCCD.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RRD_FAW_WTR_CCD && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RRD_FAW_WTR_CCD.tCCD.value & ~decoded_wr_biten[31:24]) | (decoded_wr_data[31:24] & decoded_wr_biten[31:24]);
             load_next_c = '1;
         end
@@ -1568,7 +1595,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_CL_CWL_WR.tWR.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_CL_CWL_WR && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_CL_CWL_WR.tWR.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_CL_CWL_WR.tWR.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_CL_CWL_WR && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_CL_CWL_WR.tWR.value & ~decoded_wr_biten[23:16]) | (decoded_wr_data[23:16] & decoded_wr_biten[23:16]);
             load_next_c = '1;
         end
@@ -1798,7 +1828,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RTP_RTW.tRTP.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RTP_RTW && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RTP_RTW.tRTP.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RTP_RTW.tRTP.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RTP_RTW && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RTP_RTW.tRTP.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
             load_next_c = '1;
         end
@@ -1821,7 +1854,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RTP_RTW.tRTW.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RTP_RTW && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RTP_RTW.tRTW.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RTP_RTW.tRTW.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RTP_RTW && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RTP_RTW.tRTW.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
             load_next_c = '1;
         end
@@ -2489,7 +2525,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RP_AP.tRP_AP_RD.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RP_AP.tRP_AP_RD.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RP_AP.tRP_AP_RD.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_RD.value & ~decoded_wr_biten[7:0]) | (decoded_wr_data[7:0] & decoded_wr_biten[7:0]);
             load_next_c = '1;
         end
@@ -2512,7 +2551,10 @@ module granite_csr (
         automatic logic load_next_c;
         next_c = field_storage.TIMINGS_RP_AP.tRP_AP_WR.value;
         load_next_c = '0;
-        if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
+        if(hwif_in.TIMINGS_RP_AP.tRP_AP_WR.we) begin // HW Write - we
+            next_c = hwif_in.TIMINGS_RP_AP.tRP_AP_WR.next;
+            load_next_c = '1;
+        end else if(decoded_reg_strb.TIMINGS_RP_AP && decoded_req_is_wr) begin // SW write
             next_c = (field_storage.TIMINGS_RP_AP.tRP_AP_WR.value & ~decoded_wr_biten[15:8]) | (decoded_wr_data[15:8] & decoded_wr_biten[15:8]);
             load_next_c = '1;
         end

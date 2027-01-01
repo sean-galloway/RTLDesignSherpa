@@ -63,6 +63,7 @@ class LiteDRAMCharDriver(DDR2CharDriver):
     def set_controller_cfg(self, **_) -> None: pass
     def set_jedec_timings(self, mc_clk_hz: float) -> dict: return {}
     def set_dfi_phase(self, *_, **__) -> None: pass
+    def fixed_row_phase(self) -> None: return None
     def set_dfi_cmd_delay(self, *_, **__) -> None: pass
     def set_dfi_rddata_delay(self, *_, **__) -> None: pass
     def set_mr(self, *_, **__) -> None: pass

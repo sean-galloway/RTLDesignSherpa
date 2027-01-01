@@ -371,7 +371,7 @@ def _configure(drv, dfi):
     drv.set_dfi_phase(rd_phase=0, wr_phase=0, gear_ratio=hp.GEAR_RATIO,
                       bl=hp.DRAM_BL, row_phase=1)
     timings = drv.set_jedec_timings(float(_FPGA_CLK_HZ), t_rddata_en=4,
-                                    rddata_delay=0, t_phy_wrlat=0)
+                                    rddata_delay=0, t_phy_wrlat=0, cmd_delay=0)
     dfi.dram.wr_to_pre_cycles = int(timings["tWR"])
     drv.set_refresh_interval(int(os.environ.get("TEST_TREFI", "585"), 0))
     # PERF_AGG="enable=1,age=16,bypass_thresh=0": the MC-044 AGG CSR (a build
@@ -646,6 +646,12 @@ def test_pumice_char_perf(request):
     for kv in filter(None, os.environ.get("PERF_PARAMS", "").split(",")):
         k, v = kv.split("=", 1)
         params[k.strip()] = v.strip()
+    if params.get("FIXED_TIMINGS", "0") != "0" and "FIXED_T" not in params:
+        # granite FIXED_TIMINGS (memory-controllers MC-051): the constants for THIS
+        # bench's alignment; the host reads them back and stops on any other set
+        import granite_fixed_timings as gft
+        params["FIXED_T"] = gft.pack(gft.board_timings(
+            _FPGA_CLK_HZ, rddata_delay=int(extra_env["TEST_RDDATA_DELAY"])))
     # memory-controllers MC-044: the aggregation CAM (0 = not built, the SKU)
     if os.environ.get("PERF_AGG_DEPTH", "0") != "0":
         params["AGG_DEPTH"] = os.environ["PERF_AGG_DEPTH"]

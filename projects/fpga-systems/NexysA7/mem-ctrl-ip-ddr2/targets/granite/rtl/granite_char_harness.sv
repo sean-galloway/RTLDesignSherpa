@@ -89,6 +89,7 @@ module granite_char_harness
     parameter int BANK_FIFO_DEPTH    = 0,  // 0 = NUM_ENTRIES
     parameter bit HEAD2_EN           = 1'b1,  // 0 = one head record per bank (FIFO store)
     parameter bit FIXED_TIMINGS      = 1'b0, // 1 = T_* constants replace the TIMINGS CSRs
+    parameter logic [111:0] FIXED_T = 112'h020201020405030104010315010a, // the FIXED_TIMINGS set, build-perf/host/granite_fixed_timings.py's order; default = 75 MHz board
     // Insertion point for a client between the engines and the controller
     // (basalt TASK-001 rig (b)); 0 on every granite build. With it the
     // engines leave on m_eng_axi_*, the controller is fed from s_ext_axi_*,
@@ -729,6 +730,7 @@ module granite_char_harness
         .BANK_FIFO_DEPTH   (BANK_FIFO_DEPTH),
         .HEAD2_EN          (HEAD2_EN),
         .FIXED_TIMINGS     (FIXED_TIMINGS),
+        .FIXED_T           (FIXED_T),
         .EXT_AXI           (EXT_AXI)
     ) u_dut (
         .mc_clk   (aclk),

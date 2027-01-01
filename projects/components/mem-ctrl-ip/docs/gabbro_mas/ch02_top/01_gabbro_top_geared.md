@@ -155,15 +155,15 @@ column is what `gabbro_char_macro` passes to `u_ctrl`
 | `DFI_WD_FIFO_DEPTH` | 16 | default | core (`:100`) |
 | `DFI_RD_FIFO_DEPTH` | 4 | default | core (`:101`) |
 | `DIR_BATCH_MAX` | `GABBRO_DIR_BATCH_MAX` (255) | default | core port `sched_wr_batch_max_i` (`:102`, `:722`) |
-| `FIXED_TIMINGS` | 0 | 0 | core (`:103`) |
-| `T_RCD` .. `T_RFC` (13) | 3, 3, 5, 6, 5, 2, 6, 2, 4, 8, 1, 624, 27 | default | core (`:104-108`) |
+| `FIXED_TIMINGS` | 0 | 1 (`GABBRO_FIXED_TIMINGS=0` builds the registers) | core |
+| `T_RCD` .. `T_RP_AP_WR` (14) | 3, 3, 5, 6, 5, 2, 6, 2, 4, 8, 1, 27, 3, 3 | 1, 2, 4, 5, 5, 2, 5, 1, 4, 7, 1, 26, 1, 1 at 100 MHz, derived by `host/gabbro_fixed_timings.py` | core |
 | `CSR_ADDR_W` | 12 | 12 (`APB_ADDR_WIDTH`) | `s_cpuif_addr` width (`:124`, `:138`) |
 | `GEAR_RATIO` | `$clog2(DFI_RATE)`, 0 at `DFI_RATE` 1 | default (2) | core `gear_i` (`:128`, `:795`) and `DFI_PHASE.gear_ratio` (`:541`) |
 
 : Table 4.2: `gabbro_top_geared` parameters, defaults and board values
 
 The `T_*` order is `T_RCD, T_RP, T_RAS, T_RC, T_WR, T_RTP, T_FAW, T_RRD,
-T_WTR, T_RTW, T_CCD, T_REFI, T_RFC`. The board values of `NARROW_EN` and
+T_WTR, T_RTW, T_CCD, T_RFC, T_RP_AP_RD, T_RP_AP_WR`. The board values of `NARROW_EN` and
 `GABBRO_PERF_CNT` come from
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/rtl/gabbro_char_harness.sv:90-91`,
 `projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/rtl/gabbro_char_top.sv:71-72`

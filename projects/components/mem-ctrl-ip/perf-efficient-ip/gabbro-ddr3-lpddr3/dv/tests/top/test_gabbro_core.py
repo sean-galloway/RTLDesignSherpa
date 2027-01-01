@@ -293,6 +293,8 @@ _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 @pytest.mark.parametrize("test_type", _PARAMS)
 def test_gabbro_core(request, test_type):
+    if test_type == "timing_ceiling" and os.environ.get("GABBRO_FIXED_TIMINGS", "0") == "1":
+        pytest.skip("programs the timing inputs, which FIXED_TIMINGS replaces")
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "gabbro_core_tb"          # the DV wrapper, not gabbro_core
     test_name = f"test_gabbro_core_{test_type}"
@@ -313,7 +315,8 @@ def test_gabbro_core(request, test_type):
                     "DRAM_BEAT_WIDTH": str(DRAM_BEAT_WIDTH),
                     "DRAM_DEVICE_WIDTH": str(DRAM_DEVICE_WIDTH),
                     "DFI_RATE": str(DFI_RATE), "DRAM_BL": str(DRAM_BL),
-                    "DFI_CDC_EN": str(cell["cdc"])},
+                    "DFI_CDC_EN": str(cell["cdc"]),
+                    "FIXED_TIMINGS": os.environ.get("GABBRO_FIXED_TIMINGS", "0")},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",
                    "GABBRO_KNOBS": json.dumps(cell["knobs"]),

@@ -36,6 +36,7 @@ module gabbro_top_geared_tb
     parameter int DRAM_DEVICE_WIDTH = GABBRO_DRAM_DEVICE_WIDTH,
     parameter int DRAM_BL        = GABBRO_DRAM_BL,
     parameter bit DFI_CDC_EN     = 1'b1,
+    parameter bit FIXED_TIMINGS  = 1'b0,   // 1 = the T_* constants (memory-controllers MC-051)
     parameter bit DUAL_ISSUE     = 1'b1,   // gabbro_top_geared's default (the FPGA SKU)
     parameter bit GABBRO_PERF_CNT = 1'b0,  // the performance counters (PERF_* CSRs)
     parameter int CSR_ADDR_W     = 12,
@@ -200,7 +201,7 @@ module gabbro_top_geared_tb
         .DRAM_BEAT_WIDTH    (DRAM_BEAT_WIDTH),
         .DRAM_DEVICE_WIDTH  (DRAM_DEVICE_WIDTH),
         .DRAM_BL            (DRAM_BL),
-        .DFI_CDC_EN         (DFI_CDC_EN),
+        .DFI_CDC_EN         (DFI_CDC_EN), .FIXED_TIMINGS(FIXED_TIMINGS),
         .DUAL_ISSUE         (DUAL_ISSUE),
         .GABBRO_PERF_CNT    (GABBRO_PERF_CNT),
         .CSR_ADDR_W         (CSR_ADDR_W)

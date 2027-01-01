@@ -123,14 +123,17 @@ new package, because several blocks size from them.
 | `T_CCD` | `1` | 107 |
 | `T_RRD_L` | `2` | 108 |
 | `T_CCD_L` | `2` | 108 |
-| `T_REFI` | `1560` | 109 |
 | `T_RFC` | `52` | 109 |
+| `T_RFC_2X` | `32` | 109 |
+| `T_RFC_4X` | `22` | 109 |
+| `T_RP_AP_RD` | `3` | 110 |
+| `T_RP_AP_WR` | `3` | 110 |
 
 Parameters from `DW` on are derived widths and are not overridden. The
 width-gearing parameter is `HOST_AXI_DATA_WIDTH`; the top builds a converter
 pair when it differs from the 256-bit core width (Chapter 4). A width other
 than 64, 128, 256 or 512 trips the guard `g_bad_width` (`:234-237`).
-`FIXED_TIMINGS` 1 replaces the `TIMINGS_*` registers by the `T_*` constants.
+`FIXED_TIMINGS` 1 replaces the `TIMINGS_*` registers by the `T_*` constants, which the registers then read back. tREFI is a register in every build: the interval halves above 85 C, so it is not a constant of the part. diorite has no board, so the constants are the simulation design point.
 
 ## Parameters of `diorite_core`
 
@@ -193,8 +196,11 @@ than 64, 128, 256 or 512 trips the guard `g_bad_width` (`:234-237`).
 | `T_CCD` | `1` | 158 |
 | `T_RRD_L` | `2` | 159 |
 | `T_CCD_L` | `2` | 159 |
-| `T_REFI` | `1560` | 160 |
 | `T_RFC` | `52` | 160 |
+| `T_RFC_2X` | `32` | 160 |
+| `T_RFC_4X` | `22` | 160 |
+| `T_RP_AP_RD` | `3` | 161 |
+| `T_RP_AP_WR` | `3` | 161 |
 
 The core's `NUM_ENTRIES` default is `CFG_NUM_ENTRIES`; the store is the
 per-bank FIFO store (`STORE_BACKEND` 1), 8 deep per bank (`BANK_FIFO_DEPTH`),
@@ -300,7 +306,9 @@ defaults; every row matches.
 | `TIMINGS_RC_RCD_RP_RAS.tRP` | 0x010 | 3 (0x3) | `T_RP` | 3 |
 | `TIMINGS_RC_RCD_RP_RAS.tRAS` | 0x010 | 7 (0x7) | `T_RAS` | 7 |
 | `TIMINGS_RFC_REFI.tRFC` | 0x014 | 52 (0x34) | `T_RFC` | 52 |
-| `TIMINGS_RFC_REFI.tREFI` | 0x014 | 1560 (0x618) | `T_REFI` | 1560 |
+| `TIMINGS_RFC_FGR.tRFC_2x` | 0x254 | 32 (0x20) | `T_RFC_2X` | 32 |
+| `TIMINGS_RFC_FGR.tRFC_4x` | 0x254 | 22 (0x16) | `T_RFC_4X` | 22 |
+| `TIMINGS_RFC_REFI.tREFI` | 0x014 | 1560 (0x618) | none (always the register) | |
 | `TIMINGS_RRD_FAW_WTR_CCD.tRRD` | 0x018 | 1 (0x1) | `T_RRD` | 1 |
 | `TIMINGS_RRD_FAW_WTR_CCD.tFAW` | 0x018 | 5 (0x5) | `T_FAW` | 5 |
 | `TIMINGS_RRD_FAW_WTR_CCD.tWTR` | 0x018 | 5 (0x5) | `T_WTR` | 5 |
@@ -308,8 +316,8 @@ defaults; every row matches.
 | `TIMINGS_CL_CWL_WR.tWR` | 0x01C | 7 (0x7) | `T_WR` | 7 |
 | `TIMINGS_RTP_RTW.tRTP` | 0x054 | 2 (0x2) | `T_RTP` | 2 |
 | `TIMINGS_RTP_RTW.tRTW` | 0x054 | 2 (0x2) | `T_RTW` | 2 |
-| `TIMINGS_RP_AP.tRP_AP_RD` | 0x078 | 3 (0x3) | `T_RP` | 3 |
-| `TIMINGS_RP_AP.tRP_AP_WR` | 0x078 | 3 (0x3) | `T_RP` | 3 |
+| `TIMINGS_RP_AP.tRP_AP_RD` | 0x078 | 3 (0x3) | `T_RP_AP_RD` | 3 |
+| `TIMINGS_RP_AP.tRP_AP_WR` | 0x078 | 3 (0x3) | `T_RP_AP_WR` | 3 |
 | `TIMINGS_BG_LS.tCCD_L` | 0x24C | 2 (0x2) | `T_CCD_L` | 2 |
 | `TIMINGS_BG_LS.tCCD_S` | 0x24C | 1 (0x1) | `T_CCD` | 1 |
 | `TIMINGS_BG_LS.tRRD_L` | 0x24C | 2 (0x2) | `T_RRD_L` | 2 |

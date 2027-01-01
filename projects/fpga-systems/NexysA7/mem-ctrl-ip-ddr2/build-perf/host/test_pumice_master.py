@@ -78,6 +78,7 @@ class MockBridge:
         # The generators moved to their own block at CHARGEN_APB_BASE, so the
         # mock has to decode that window too or every staging write lands
         # nowhere and the model reports a clean run it never performed.
+        self.ctrl_mem = {}
         self._cg = UartRegisterMap(self, CHARGEN_APB_BASE,
                                    regmap_file=CHARGEN_REGMAP)
         self._name.update({self._cg.addr(rn): rn for rn in self._cg.registers})
@@ -87,7 +88,9 @@ class MockBridge:
 
     def write(self, addr, val):
         name = self._reg(addr)
-        if name is not None:
+        if name is None:
+            self.ctrl_mem[addr] = val              # the controller's own window
+        else:
             self.regs[name] = val
         if name is not None and name.endswith("_BLEN_TXN"):
             # Stash txn_count so the rd-phase GO can answer OBS_HIST_TOTAL
@@ -173,6 +176,9 @@ class MockBridge:
             # Default models a busy histogram; the rd-phase GO rewrites it to
             # the programmed txn_count so measure()'s 1:1 audit can pass.
             return self.regs.get("OBS_HIST_TOTAL", 100)
+        if name is None:
+            # set_jedec_timings() reads the TIMINGS_* registers back
+            return self.ctrl_mem.get(addr, 0)
         return self.regs.get(name, 0)
 
 

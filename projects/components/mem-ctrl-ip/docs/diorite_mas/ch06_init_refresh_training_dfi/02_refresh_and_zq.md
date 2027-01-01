@@ -55,7 +55,7 @@ back.
 
 | Port | Connection in diorite |
 |---|---|
-| `t_refi_i` | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI` (reset 0x0618 = 1560 cycles), or `T_REFI` under `FIXED_TIMINGS` |
+| `t_refi_i` | `w_t_refi`: `TIMINGS_RFC_REFI.tREFI` (reset 0x0618 = 1560 cycles), in every build |
 | `t_rfc_1x_i`, `t_rfc_2x_i`, `t_rfc_4x_i` | `TIMINGS_RFC_REFI.tRFC` (reset 0x34 = 52), `TIMINGS_RFC_FGR.tRFC_2x` (0x20), `tRFC_4x` (0x16) |
 | `fgr_factor_i` | `REF_FGR_CFG.fgr_factor` (reset 0 = 1x) |
 | `trefi_pb_i`, `refpb_mode_i`, `grant_was_pb_i` | 0: REFpb is not DDR4 |

@@ -339,7 +339,7 @@ parameter not listed takes the `granite_top_geared` default (Table 4.1).
 | `HAS_LPDDR2` | 0 | `char_top:536` |
 | `DFI_CDC_EN` | 0 | `harness:61`, `macro:52` |
 | `MON_ACLK_MHZ` | `FPGA_CLK_HZ / 1e6`: 75, 100 at `GRANITE_SYS_100`, or 66 at `GRANITE_SYS_66` | `harness:721`, `char_top:632-638` |
-| `STORE_BACKEND`, `DUAL_ISSUE`, `DIR_BATCH_MAX`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `FIXED_TIMINGS` | 1, 1, 255, 0 (0 = as deep as the pool, 8), 1, 0 | `harness:85-91` |
+| `STORE_BACKEND`, `DUAL_ISSUE`, `DIR_BATCH_MAX`, `BANK_FIFO_DEPTH`, `HEAD2_EN`, `FIXED_TIMINGS` | 1, 1, 255, 0 (0 = as deep as the pool, 8), 1, 0 (the board build passes 1) | `harness:85-91` |
 | `HAS_SNARF`, `INTAKE_FIFO_DEPTH`, `AXI_SKID_DEPTH`, `SHARED_ADDR_MAP` | 0, 0, 2, 0 | `harness:63-66` |
 | `HAS_PAGE_POLICY`, `BANK_CAP_MIXED`, `HAS_AGE`, `GRANITE_PERF_CNT`, `STORE_MERGE_EN`, `NARROW_EN`, `PP_TIMEOUT_CLOSE`, `HAS_MON`, `BANK_TW` | 1, 6, 1, 0, 0, 0, 1, 0, 5 | `harness:68-76`. `GRANITE_PERF_CNT` has no define in `char_top` and no knob in the tcl, so the board build has no performance counters (`harness:71`, `macro:62`, `macro:734`) |
 | `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | 4, 16, 4 | `harness:77-79` |
@@ -361,7 +361,7 @@ role (`char_top:537-630`). Unset means the RTL default, which is the SKU.
 
 | Environment variable / define | Harness parameter | `char_top` lines |
 |---|---|---|
-| `GRANITE_FIXED_TIMINGS` (presence only: passes 1) | `FIXED_TIMINGS` | `:537-539` |
+| `GRANITE_FIXED_TIMINGS` (unset = 1, with `GRANITE_FIXED_T` derived for the build clock; 0 = runtime registers) | `FIXED_TIMINGS`, `FIXED_T` | `create_project.tcl` |
 | `GRANITE_NUM_ENTRIES` | `NUM_ENTRIES` | `:540-542` |
 | `GRANITE_DIR_BATCH_MAX` | `DIR_BATCH_MAX` | `:543-545` |
 | `GRANITE_STORE_BACKEND` | `STORE_BACKEND` | `:546-548` |
@@ -467,7 +467,7 @@ logic and the CSR selects it. Field-level detail is in
 | Row lane | `DUAL_ISSUE` | `SCHED_POLICY.dual_issue`, `DFI_PHASE.row_phase` (core gate, `core:425-428`) |
 | Page policy | `HAS_PAGE_POLICY`, `PP_TIMEOUT_CLOSE` (defaults `CFG_HAS_PAGE_POLICY`, `CFG_PP_TIMEOUT_CLOSE`) | `PAGE_POLICY_CFG.policy_mode`, `PAGE_TIMEOUT_CFG.tr_init`, `REFRESH_TUNING.page_policy_or` (read while `policy_mode` is not 1, 2 or 3) |
 | Address map | none (`SHARED_ADDR_MAP` must be 0) | `ADDR_MAP.{bank_lsb, hash_en, hash_seed}` |
-| JEDEC timings | `FIXED_TIMINGS`, `T_*` (constants at 1) | `TIMINGS_*` (ignored at `FIXED_TIMINGS` 1) |
+| JEDEC timings | `FIXED_TIMINGS`, `T_*` (constants at 1) | `TIMINGS_*` (read-only constants at `FIXED_TIMINGS` 1, except tREFI) |
 | Refresh | `REF_HAS_*` all 0 (`core:778-781`) | `TIMINGS_RFC_REFI`, `PHY_TIMING.refresh_burst` |
 | Init | none | `INIT_TIMING0/1`, `MR0`..`MR3`, `LP_MR1_OP`..`LP_MR3_OP`, `CTRL.init_force_restart` |
 | DFI gear and burst | `DFI_RATE`, `DRAM_BL` | `DFI_PHASE.{rd_phase, wr_phase, row_phase, bl}`, `PHY_TIMING.{t_phy_wrlat, t_rddata_en, memtype}`; `DFI_PHASE.gear_ratio` is read-only at `$clog2(DFI_RATE)` |

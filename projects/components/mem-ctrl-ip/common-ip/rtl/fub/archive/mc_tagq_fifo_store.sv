@@ -416,6 +416,7 @@ module mc_tagq_fifo_store
         .cand_second_i      (cand_second_i),
         .bank_row_active_i  (w_i_ract),
         .bank_open_row_i    (w_i_orow),
+        .rd_alloc_lane_o    (),
         .wr_head_o          (w_iwh),
         .wr_head2_o         (w_iwh2),
         .rd_head_o          (w_irh),

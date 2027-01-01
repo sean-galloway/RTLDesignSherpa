@@ -131,6 +131,7 @@ def test_gabbro_core_fast_rearm(request, rule):
               "NUM_BANKS": str(gab.NUM_BANKS), "DRAM_BEAT_WIDTH": str(gab.DRAM_BEAT_WIDTH),
               "DRAM_DEVICE_WIDTH": str(gab.DRAM_DEVICE_WIDTH), "DFI_RATE": str(gab.DFI_RATE),
               "DRAM_BL": str(gab.DRAM_BL),
+              "FIXED_TIMINGS": os.environ.get("GABBRO_FIXED_TIMINGS", "0"),
               # the default cell passes nothing: it runs gabbro's own default
               **({"FAST_REARM_SPAN": "0"} if rule == "idle" else {})}
     run(python_search=[tests_dir], verilog_sources=verilog_sources, includes=includes,

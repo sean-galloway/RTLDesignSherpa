@@ -115,11 +115,12 @@ forwards each one with the same default (Chapter 4).
 | `DFI_CMD_FIFO_DEPTH`, `DFI_WD_FIFO_DEPTH`, `DFI_RD_FIFO_DEPTH` | 8, 16, 4 | requested depths; with `DFI_CDC_EN` 1 the effective depths are 32, 16 and `RD_RET_DEPTH` x `BURST_WORDS` = 32 (`:1334-1340`) |
 | `DIORITE_PERF_CNT` | 0 | build the performance counters |
 | `HAS_MON`, `MON_ACLK_MHZ`, `MON_UNIT_ID`, `MON_AGENT_RD/WR/CORE` | 0, 200, 0x20, 0x0010 / 0x0011 / 0x0012 | Ocelus plane and its ids |
-| `FIXED_TIMINGS` | 0 | 1: the `T_*` constants replace the TIMINGS CSRs in the scheduler |
+| `FIXED_TIMINGS` | 0 | 1: the `T_*` constants replace the TIMINGS CSRs in the scheduler, and those read back the constants; tREFI stays a register |
 | `T_RCD` `T_RP` `T_RAS` `T_RC` `T_WR` `T_RTP` | 3, 3, 7, 10, 7, 2 | mc_clk cycles |
 | `T_FAW` `T_RRD` `T_WTR` `T_RTW` `T_CCD` | 5, 1, 5, 2, 1 | mc_clk cycles |
 | `T_RRD_L` `T_CCD_L` | 2, 2 | the same-bank-group values |
-| `T_REFI`, `T_RFC` | 1560, 52 | mc_clk cycles |
+| `T_RFC`, `T_RFC_2X`, `T_RFC_4X` | 52, 32, 22 | mc_clk cycles; the 1x, 2x and 4x refresh recoveries |
+| `T_RP_AP_RD` `T_RP_AP_WR` | 3, 3 | tRP after an auto-precharge read / write |
 
 : Table 5.4: DFI, observer and timing parameters
 

@@ -240,6 +240,7 @@ module mc_store_arbiter_macro_tb_top
             .rd_iss_valid_o     (rd_iss_valid),
             .rd_iss_ticket_o    (),
             .rd_cam_ins_ready_o (rd_cam_ins_ready),
+            .rd_alloc_lane_o    (),
             .sched_age_thresh_i (8'd0),
             .wr_commit_valid_i  (wr_commit_valid),
             .wr_commit_ready_o  (wr_commit_ready),
