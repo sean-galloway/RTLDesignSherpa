@@ -2,7 +2,7 @@
 
 # tooling — bugs
 
-**Next ID: BUG-021** — never recycle a number, even when its item closed.
+**Next ID: BUG-026** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -14,13 +14,13 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 17 | done (kept for history) |
+| [closed/](closed/) | 18 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-020** — the golden DRAM model dates the last write beat BL cycles after a write, not BL/2, so its hard tWR / tWTR checks refuse legal BL8 traffic
+- **BUG-025** — the golden DRAM model checks tWTR within one bank only; JEDEC applies it to the whole rank, so a short cross-bank write-to-read turnaround passes
 - **BUG-018** — concurrent agents on the shared trunk truncate each other's
   `__pycache__` bytecode: `EOFError: marshal data too short` at import,
   masquerading as DV/move regressions (traceback paths can predate a move —
@@ -29,6 +29,8 @@ by construction rather than by discipline.
   Candidate structural fixes recorded in the item.
 
 ## Closed
+
+- **BUG-020** — the golden DRAM model dated the last write beat BL cycles after a write, not BL/2, so its hard tWR / tWTR checks refused legal BL8 traffic -- CLOSED 2027-01-01: counted from the end of the burst, CWL + BL/2; aplite's BL8 cells now arm the hard checks
 
 - **BUG-017** — `test_rs_loop_uart_windows` failed Verilator compile on
   UNOPTFLAT `w_epoch` during BUG-015's re-run; concurrent-edit contamination

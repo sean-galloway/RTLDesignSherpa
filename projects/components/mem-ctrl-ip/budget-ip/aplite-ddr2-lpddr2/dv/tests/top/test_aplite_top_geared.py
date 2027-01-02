@@ -17,10 +17,11 @@ DFISlavePHY + MemoryModel) around aplite and adds what only aplite has.
       that both queues and both directions were busy together.
 
 The timing constants are the DDR2-300 board point for the cell's burst length
-(pumice_dram_configs.dram_config), passed as T_*. The BL4 cells arm the golden DRAM's hard JEDEC checks,
-so a constant that is too short, or not used, fails there. The BL8 cells check data
-only: the model dates the last write beat BL cycles after the write, not BL/2, so at
-BL8 it refuses a legal precharge (tooling BUG-020).
+(pumice_dram_configs.dram_config), passed as T_*. Every cell arms the golden DRAM's
+hard JEDEC checks. At BL8 only tWR comes near its limit on the wire (WRITE to PRE 10 CK,
+legal 9): a tWR one cycle short fails the outstanding cell. tRCD and tRP never get
+below 4 CK (legal 3) whatever the constant, and no cell reads a bank it just wrote, so
+those constants are covered by the register read-back in the config test, not here.
 """
 
 import os
@@ -193,7 +194,7 @@ def _run(testcase, geom, tag, env_extra, test_level):
     env = {"DUT": dut_name, "LOG_PATH": os.path.join(log_dir, f"{tag}.log"),
            "COCOTB_LOG_LEVEL": "INFO",
            "COCOTB_RESULTS_FILE": os.path.join(log_dir, f"results_{tag}.xml"),
-           "DRAM_CONFIG": _CONFIG[bl], "DFI_STRICT_VIOLATIONS": str(int(bl == 4)),
+           "DRAM_CONFIG": _CONFIG[bl], "DFI_STRICT_VIOLATIONS": "1",
            **env_extra, **level_env(test_level), **params}
     print(f"[seed] {tag} SEED={env['SEED']}")
     waves = os.environ.get("WAVES", "0") == "1"

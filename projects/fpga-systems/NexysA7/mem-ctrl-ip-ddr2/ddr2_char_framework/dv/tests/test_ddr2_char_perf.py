@@ -505,10 +505,11 @@ class _McAnchoredDram(DramStateModel):
     """DramStateModel whose write-recovery anchor is the controller's own
     WR -> PRE interval (pumice ISSUE-023).
 
-    The stock model anchors tWR (and tWTR) at `WR + CWL + BL - 1`, with CWL
-    and BL the SLAVE's data-path values, which this checker keeps on purpose
-    (see _calibrated_checker). In MC cycles that put the last write beat ~7
-    cycles after the command and demanded PRE at WR + 9, while the
+    The stock model anchors tWR (and tWTR) at the end of the burst, CWL plus
+    BL/2 after the WR (BL - 1 before tooling BUG-020), with CWL and BL the
+    SLAVE's data-path values, which this checker keeps on purpose (see
+    _calibrated_checker). In MC cycles the old anchor put the last write beat
+    ~7 cycles after the command and demanded PRE at WR + 9, while the
     controller's `t_wr` field closes at WR + (WL + BL/2 + tWR)_CK in MC
     cycles (4 at 75 MHz): 256 phantom tWR, or tRP with close-on-drain, per
     col_major run. Once the host has programmed the timings, the proxy sets
