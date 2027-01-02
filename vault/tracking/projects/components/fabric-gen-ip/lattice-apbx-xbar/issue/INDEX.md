@@ -1,0 +1,17 @@
+<!-- Managed by the `tasks` convention: see /vault/tracking/INDEX.md. -->
+
+# lattice-apbx-xbar — issues
+
+**Next ID: ISSUE-001** — never recycle a number, even when its item closed.
+
+An observed problem that is not yet a diagnosed defect or a decided piece of work: an anomaly, a risk, an open question. It RESOLVES INTO a bug, a task, or a recorded no-action.
+
+| State | Count | What |
+|---|---|---|
+| [open/](open/) | 0 | accepted, not started |
+| [active/](active/) | 0 | in progress right now |
+| [closed/](closed/) | 0 | done (kept for history) |
+| [dropped/](dropped/) | 0 | ended without completing |
+| [deferred/](deferred/) | 0 | parked pending a named condition |
+
+## Open
