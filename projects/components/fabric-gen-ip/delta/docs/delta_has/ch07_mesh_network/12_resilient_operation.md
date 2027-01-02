@@ -71,7 +71,7 @@ origin and would cross the failed link.
   covers a second link failing during the wave. A cell abandons the older epoch.
 - **Commands do not use the local injection buffer.** Today's fabric-generated
   copies enter only when the local source is idle. Each output instead takes
-  commands from its own small queue, ahead of both data classes.
+  commands from its own small queue, ahead of latency and bulk data.
 
 ## Reroute and Context Switch
 

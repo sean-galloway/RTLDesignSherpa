@@ -2137,9 +2137,8 @@ class DeltaMeshQoSTB(DeltaMeshCellTB):
     would smear them.
 
     QoS class decode under test (controller-pinned): header qos 1 =
-    latency, qos 2 = bulk; qos 0 data on a non-local destination maps
-    to the latency class (class 0 is reserved to the control plane);
-    qos 3 is unassigned in the spec's 3-class table and decodes to the
+    latency, qos 2 = bulk; qos 0, and a VC0 head with sr_ptr = 1
+    (mode-switch acks), is class 0, strictly above both; qos 3 is unassigned in the spec's 3-class table and decodes to the
     bulk class. Aging and the bulk reservation are both pinned to the
     AGING_LIMIT horizon, so scenarios (b) and (c) bracket the same
     trigger from two observables: a challenger must WAIT roughly
@@ -2493,6 +2492,95 @@ class DeltaMeshQoSTB(DeltaMeshCellTB):
             f"delta mesh qos (b): aging -- bulk waited {waited} cycles "
             f"(floor 8, ceiling {self.AGING_LIMIT + self.CEIL_MARGIN}), "
             f"then won the grant; {N_LAT} latency frames exact, one bulk")
+
+    # ------------------------------------------------------------------
+    # Scenario: class 0 is strictly highest
+    # ------------------------------------------------------------------
+    async def run_cfg_priority(self, qos, sr_ptr, control=True):
+        """Latency-saturate 'xpos' from 'local' with one bulk packet
+        waiting on 'yneg', then stream N_CFG control packets (the given
+        qos / sr_ptr) from 'xneg'. The stream is longer than AGING_LIMIT,
+        so both waiting heads age while it runs. Every control packet
+        must eject back to back: no latency or bulk frame between the
+        first and the last. Everything else must still arrive. With
+        control=False the header must NOT be treated as class 0, so the
+        other traffic interleaves with it."""
+        tag = f"cfg-priority qos={qos} sr_ptr={sr_ptr}"
+        N_LAT, N_CFG = 40, 48
+
+        def frame(src, q, pid, data, sr=0):
+            return (self.build_header(dst=(3, 0, 0), src=src, qos=q,
+                                      packet_id=pid, sr_ptr=sr), data)
+
+        queues = {
+            'local': [frame(self.POS, 1, 0x400 + k, (0x44 << 56) | k)
+                      for k in range(N_LAT)],
+            'yneg': [frame((1, 2, 0), 2, 0x4F0, 0xB4 << 56)],
+            'xneg': [frame((0, 1, 0), qos, 0x500 + k, (0x55 << 56) | k,
+                           sr=sr_ptr) for k in range(N_CFG)],
+        }
+        cfg_heads = [h for h, _d in queues['xneg']]
+        expected = sorted(f for q in queues.values() for f in q)
+        idx = {p: 0 for p in queues}
+        live = {'local'}
+
+        def present(p):
+            head, data = queues[p][idx[p]]
+            self._s(p, 'tuser').value = head
+            self._s(p, 'tdata').value = data
+            self._s(p, 'tlast').value = 1
+            self._s(p, 'tvalid').value = 1
+
+        for p in queues:
+            self._s(p, 'tvalid').value = 0
+        present('local')
+        q_v = self._m(self.XPOS, 'tvalid')
+        q_r = self._m(self.XPOS, 'tready')
+        ejects = []
+        started = False
+        for _cyc in range(3000):
+            await RisingEdge(self.aclk)
+            if int(q_v.value) and int(q_r.value):
+                ejects.append((int(self._m(self.XPOS, 'tuser').value),
+                               int(self._m(self.XPOS, 'tdata').value)))
+            for p in list(live):
+                if int(self._s(p, 'tvalid').value) and \
+                        int(self._s(p, 'tready').value):
+                    idx[p] += 1
+                    if idx[p] < len(queues[p]):
+                        present(p)
+                    else:
+                        self._s(p, 'tvalid').value = 0
+                        live.discard(p)
+            if not started and len(ejects) >= 6:
+                started = True
+                for p in ('yneg', 'xneg'):
+                    present(p)
+                    live.add(p)
+            if len(ejects) == len(expected):
+                break
+
+        if sorted(ejects) != expected:
+            raise AssertionError(
+                f"{tag}: {len(ejects)} frames ejected, expected "
+                f"{len(expected)} intact")
+        where = [i for i, (h, _d) in enumerate(ejects) if h in cfg_heads]
+        inside = [self._qos(h) for h, _d in ejects[where[0]:where[-1] + 1]
+                  if h not in cfg_heads]
+        if not control and not inside:
+            raise AssertionError(
+                f"{tag}: a data header was given class-0 priority")
+        if control and inside:
+            raise AssertionError(
+                f"{tag}: {len(inside)} non-control frames (qos {inside}) "
+                f"ejected inside the control stream")
+        if int(self.dut.err_drop_cnt.value) != 0:
+            raise AssertionError(
+                f"{tag}: err_drop_cnt "
+                f"{int(self.dut.err_drop_cnt.value)}, expected 0")
+        self.log.info(
+            f"delta mesh qos: {tag} -- {len(inside)} other frames inside "
+            f"the stream, {len(expected)} frames intact")
 
     # ------------------------------------------------------------------
     # Scenario (c): bulk minimum reservation -- >= 1 grant per window

@@ -29,7 +29,7 @@
 
 Delta's mesh defines 3 QoS classes:
 
-- **Class 0 — config/control** — arbitrates as latency; it has no priority of its own.
+- **Class 0 — config/control** — strictly highest at every output port. A sustained class-0 load starves the other classes.
 - **Class 1 — latency** — interactive or latency-sensitive traffic.
 - **Class 2 — bulk** — throughput traffic that can tolerate delay.
 
@@ -37,9 +37,9 @@ This split mirrors the control/data-plane priority split common in NPU practice.
 
 ## Strict Priority With Aging
 
-Every output port serves latency over bulk. To prevent starvation, a head that has waited longer than the build parameter `AGING_LIMIT` is promoted above heads that have not.
+Every output port serves class 0 first, then latency over bulk. To prevent starvation, a head that has waited longer than the build parameter `AGING_LIMIT` is promoted above heads that have not.
 
-Aging alone is not enough for class 2 under heavy class-0/1 load. A bulk minimum reservation grants bulk once it has waited close to that limit.
+Aging alone is not enough for class 2 under heavy latency load. A bulk minimum reservation grants bulk once it has waited close to that limit.
 
 > **PROPOSED 2027-01-01:** replace aging and the reservation with strict priority
 > up to a wait threshold, then one weighted round. See the MAS chapter QoS

@@ -16,9 +16,15 @@
 #              reservation periods: >= 1 bulk grant per AGING_LIMIT
 #              eligible cycles (BULK_MIN_CREDITS=1), still deferred
 #              between grants
+#   cfg        class 0 is strictly highest: a class-0 stream takes every
+#              grant over saturating latency traffic and a waiting bulk
+#              packet, even after both have aged past AGING_LIMIT
+#   ack        a mode-switch ack (qos 1, sr_ptr = 1 on VC0) is class 0
+#   srdata     a source route's rewritten sr_ptr (high nibble F, low bit
+#              set) on VC0 is data, not class 0
 #   routes     Task 5 promised coverage: qos 2/3 data route identically
-#              to class 1 at power-on; class-0 data (dst != self) maps
-#              to the latency class -- no config response, no drop
+#              to class 1 at power-on; class-0 data (dst != self) is
+#              forwarded -- no config response, no drop
 
 import os
 import sys
@@ -44,6 +50,9 @@ SCENARIOS = (
     ("cocotb_test_delta_mesh_qos_strict_priority", "strict"),
     ("cocotb_test_delta_mesh_qos_aging_inversion", "aging"),
     ("cocotb_test_delta_mesh_qos_bulk_reservation", "resv"),
+    ("cocotb_test_delta_mesh_qos_cfg_priority", "cfg"),
+    ("cocotb_test_delta_mesh_qos_ack_priority", "ack"),
+    ("cocotb_test_delta_mesh_qos_source_route_data", "srdata"),
     ("cocotb_test_delta_mesh_qos_class_routes", "routes"),
 )
 
@@ -67,6 +76,27 @@ async def cocotb_test_delta_mesh_qos_bulk_reservation(dut):
     tb = DeltaMeshQoSTB(dut)
     await tb.setup_clocks_and_reset()
     await tb.run_bulk_reservation()
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_qos_cfg_priority(dut):
+    tb = DeltaMeshQoSTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_cfg_priority(qos=0, sr_ptr=0)
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_qos_ack_priority(dut):
+    tb = DeltaMeshQoSTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_cfg_priority(qos=1, sr_ptr=1)
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_qos_source_route_data(dut):
+    tb = DeltaMeshQoSTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_cfg_priority(qos=1, sr_ptr=0xF1, control=False)
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")

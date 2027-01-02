@@ -146,23 +146,22 @@ parameter bit     SPECULATION = 0 )(
 //     current mode.
 //   - QoS (Task 7): the head-flit header qos field
 //     decodes the data class at the arbiter: class 1 =
-//     latency, class 2 = bulk. A data packet decoded
-//     at class 0 maps to the latency class -- class 0
-//     is reserved to the control plane (a class-0
-//     packet addressed to this cell itself IS config
-//     and is consumed by the config plane, never
-//     granted), so class-0 data can only arrive with
-//     dst != self and rides as latency. The spec's 3-
-//     class table leaves qos 3 unassigned; it decodes
-//     to the bulk class. Per-class queuing is request
+//     latency, class 2 = bulk. Class 0 (qos 0, or a
+//     VC0 head with sr_ptr = 8'h01) is the control
+//     plane and is strictly highest in the arbiter,
+//     so a sustained class-0 load starves the rest. A
+//     class-0 packet addressed to this cell from its
+//     local port IS config and is never granted. The
+//     spec's 3-class table leaves qos 3 unassigned; it
+//     decodes to the bulk class. Per-class queuing is request
 //     accounting, not new FIFOs: the Task 4 per-port
 //     per-VC input FIFOs remain the only transport,
 //     each input's head-of-line entry carries a class
 //     (latched per packet for the body beats, whose
 //     tuser is 0), and the VC assignment stays header-
 //     driven and orthogonal to class. Per output the
-//     class filter is strict priority latency > bulk
-//     with two antistarvation mechanisms on the
+//     class filter is class 0 first, then latency >
+//     bulk with two antistarvation mechanisms on the
 //     AGING_LIMIT horizon (parameter, default 64):
 //     AGING -- a per-input counter runs while the
 //     input's head is eligible but not granted and
@@ -179,7 +178,8 @@ parameter bit     SPECULATION = 0 )(
 //     so the grant itself lands within AGING_LIMIT
 //     eligible cycles) the output forces bulk
 //     candidates, giving a continuously eligible
-//     bulk flow >= 1 grant per AGING_LIMIT cycles.
+//     bulk flow >= 1 grant per AGING_LIMIT cycles when
+//     no class-0 head is waiting.
 //     The reservation outranks
 //     aging inversion; within a candidate set the
 //     house arbiter_matrix (ACK mode) fair-picks.
@@ -1618,8 +1618,8 @@ end
 // (Task 7), packet atomic
 // ==========================================================================
 // Per output: a class filter narrows the request matrix to
-// one candidate set -- the bulk reservation (if due), else
-// the aged set (aging inversion), else latency, else bulk
+// one candidate set -- class 0, else the bulk reservation
+// (if due), else the aged set, else latency, else bulk
 // -- and the house arbiter_matrix (matrix fair arbiter,
 // WAIT_GNT_ACK = 1) fair-picks within it. The arbiter's
 // registered grant IS the output grant: it is held until
@@ -1646,10 +1646,11 @@ end
 // head decoded (in_class, latched when the packet lock
 // forms -- body beats carry tuser == 0 and would
 // otherwise misdecode); an unlocked input decodes its
-// presented head. Class 0 data rides as latency (class
-// 0 is the control plane; its only granted traffic is
-// the qos-1 acks); qos 3 is unassigned by the spec's
-// 3-class table and rides as bulk.
+// presented head. Class 0 is the control plane: qos 0,
+// or a VC0 head with sr_ptr exactly 8'h01 (the qos-1
+// acks; a rewritten source route has high nibble F). qos 3 is
+// unassigned by the spec's 3-class table and rides as
+// bulk.
 logic [1:0]         cur_class  [NUM_PORTS];
 logic [1:0]         in_class   [NUM_PORTS];
 logic               in_aged    [NUM_PORTS];
@@ -1659,6 +1660,7 @@ logic               req_active [NUM_PORTS];
 
 // Per-output candidate sets ([output][input]) and the
 // filtered request into each arbiter.
+logic [NUM_PORTS-1:0] cls_cfg_req  [NUM_PORTS];
 logic [NUM_PORTS-1:0] cls_lat_req  [NUM_PORTS];
 logic [NUM_PORTS-1:0] cls_bulk_req [NUM_PORTS];
 logic [NUM_PORTS-1:0] cls_aged_req [NUM_PORTS];
@@ -1711,10 +1713,14 @@ always_comb begin
     for (int p = 0; p < NUM_PORTS; p++) begin
         if (lock_active[p]) begin
             cur_class[p] = in_class[p];
+        end else if ((pres_tuser[p][HDR_QOS_LO +: HDR_QOS_W] == 2'd0) ||
+                     ((sel_vc[p] == VC_W'(0)) &&
+                      (pres_tuser[p][HDR_SR_PTR_LO +: 8] == 8'h01))) begin
+            cur_class[p] = 2'd0;
         end else if (pres_tuser[p][HDR_QOS_LO +: HDR_QOS_W] >= 2'd2) begin
             cur_class[p] = 2'd2;
         end else begin
-//             // qos 0 data and qos 1: latency class
+//             // qos 1: latency class
             cur_class[p] = 2'd1;
         end
     end
@@ -1736,15 +1742,17 @@ always_comb begin
     end
 end
 
-// Per-output class filter: strict priority latency >
-// bulk, with the bulk reservation outranking aging
-// inversion and aging outranking plain latency. An
-// aged head beats every non-aged head regardless of
-// class; within the winning candidate set the
-// arbiter's matrix fair-picks.
+// Per-output class filter. Class 0 is strictly highest:
+// it outranks the bulk reservation and aged heads, so a
+// sustained class-0 load starves the other classes.
+// Below it: bulk reservation, then aged heads, then
+// latency, then bulk. Within the winning candidate set
+// the arbiter's matrix fair-picks.
 always_comb begin
     for (int q = 0; q < NUM_PORTS; q++) begin
         for (int p = 0; p < NUM_PORTS; p++) begin
+            cls_cfg_req[q][p]  = request_matrix[q][p] &&
+                                 (cur_class[p] == 2'd0);
             cls_lat_req[q][p]  = request_matrix[q][p] &&
                                  (cur_class[p] == 2'd1) && !in_aged[p];
             cls_bulk_req[q][p] = request_matrix[q][p] &&
@@ -1752,7 +1760,9 @@ always_comb begin
             cls_aged_req[q][p] = request_matrix[q][p] && in_aged[p];
         end
         bulk_due[q] = starve_cnt[q] >= AGE_W'(STARVE_DUE);
-        if (bulk_due[q] && (cls_bulk_req[q] != '0)) begin
+        if (cls_cfg_req[q] != '0) begin
+            arb_req[q] = cls_cfg_req[q];
+        end else if (bulk_due[q] && (cls_bulk_req[q] != '0)) begin
             arb_req[q] = cls_bulk_req[q];
         end else if (cls_aged_req[q] != '0) begin
             arb_req[q] = cls_aged_req[q];

@@ -25,19 +25,29 @@
 
 > **IMPLEMENTED:** This chapter describes the `delta_mesh_cell` QoS mechanisms as built. The design is per the 2026-10-13 design spec (`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`).
 
-Delta decodes three QoS classes from the head flit. The output arbiter has two
-levels, latency over bulk [Q4][Q5].
+Delta decodes three QoS classes from the head flit. The output arbiter serves
+class 0 first, then latency over bulk [Q4][Q5].
 
 | Class | Name | Arbitration | Typical use |
 |---|---|---|---|
-| 0 | Config / control | As latency | In-band table loads, mode switches, rapids control |
+| 0 | Config / control | Strictly highest | In-band table loads, mode switches, rapids control |
 | 1 | Latency | Above bulk | Compute traffic with deadline requirements |
 | 2, 3 | Bulk | Lowest | Background data movement |
 
 : QoS class mapping
 
-A config packet is consumed at the cell's local port. Class 0 has no priority of
-its own at an output.
+A head is class 0 when its qos field is 0, or when it is on VC0 with `sr_ptr`
+equal to 1, which marks the mode-switch acks. A class-0 head beats aged
+heads and the bulk reservation, so a sustained class-0 load starves the other
+classes; keeping that load small is the sender's job. It still waits for the
+packet that holds the output. A config packet addressed to the cell from its
+local port is consumed there and is never arbitrated.
+
+Two limits apply. A class-0 packet queued behind a lower-class head in the same
+FIFO cannot pass it, so an unbroken class-0 stream from elsewhere can hold back
+the acks and config writes queued there until it stops. A multicast waiting for
+its children does not pass through the arbiter, and new grants on its child
+outputs, class 0 included, wait for it.
 
 ## Strict Priority and Aging
 
@@ -57,7 +67,8 @@ any bulk grant clears the count [D1][Q5].
 > reservation described above (Micro Architect direction: strict priority until a
 > time threshold, then weighted arbitration).
 
-Each output serves latency over bulk strictly, until an eligible bulk head has
+Class 0 stays above this scheme. Each output serves latency over bulk strictly,
+until an eligible bulk head has
 waited `cfg_starve_thresh` cycles. It then runs one weighted round: a bulk packet
 first, then the two classes alternate until each has used its weight. Weights
 count packets, because a grant is held to TLAST. Inputs within a class are still

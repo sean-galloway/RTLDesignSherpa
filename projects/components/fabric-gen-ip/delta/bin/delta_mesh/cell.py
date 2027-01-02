@@ -89,14 +89,14 @@ regardless).
 
 Task 7 scope: QoS at the output arbiters. The head flit's header qos
 field decodes the data class (controller-pinned: 1 = latency, 2 =
-bulk; a data packet decoded at class 0 maps to the latency class --
-class 0 is reserved to the control plane -- and the spec-table-
-unassigned qos 3 decodes to the bulk class). The Task 4 per-port
+bulk; qos 0, and a VC0 head with sr_ptr = 8'h01 (the mode-switch
+acks), is class 0, strictly above everything else at the output; the
+spec-table-unassigned qos 3 decodes to the bulk class). The Task 4 per-port
 per-VC input FIFOs remain the ONLY transport and per-VC credit
 machinery is untouched; per-class QUEUING is realized as request
 accounting at the arbiter: each input's head-of-line entry carries a
 class, so an input requests its route as latency or bulk. Per output
-the class filter is strict priority latency(1) > bulk(2) with two
+the class filter is class 0 first, then latency(1) > bulk(2) with two
 antistarvation mechanisms, both on the AGING_LIMIT horizon
 (parameter, default 64): (a) AGING -- a per-input counter runs while
 the input's head is eligible but not granted; once it exceeds
@@ -107,7 +107,8 @@ is eligible but not granted; at the trigger point (BULK_MIN_CREDITS+2
 cycles inside the AGING_LIMIT window, absorbing the pick phase plus
 the grant registration so the grant lands within AGING_LIMIT eligible
 cycles) the output forces bulk candidates, so a continuously eligible
-bulk flow sees >= 1 grant per AGING_LIMIT cycles. The winner pick
+bulk flow sees >= 1 grant per AGING_LIMIT cycles when no class-0
+head is waiting. The winner pick
 itself is the house
 arbiter_matrix (matrix fair arbiter, ACK mode): the registered grant
 is held to the packet's TLAST handshake exactly like the pre-Task-7
@@ -350,23 +351,22 @@ class DeltaMeshCell(Module):
         self.comment("    current mode.")
         self.comment("  - QoS (Task 7): the head-flit header qos field")
         self.comment("    decodes the data class at the arbiter: class 1 =")
-        self.comment("    latency, class 2 = bulk. A data packet decoded")
-        self.comment("    at class 0 maps to the latency class -- class 0")
-        self.comment("    is reserved to the control plane (a class-0")
-        self.comment("    packet addressed to this cell itself IS config")
-        self.comment("    and is consumed by the config plane, never")
-        self.comment("    granted), so class-0 data can only arrive with")
-        self.comment("    dst != self and rides as latency. The spec's 3-")
-        self.comment("    class table leaves qos 3 unassigned; it decodes")
-        self.comment("    to the bulk class. Per-class queuing is request")
+        self.comment("    latency, class 2 = bulk. Class 0 (qos 0, or a")
+        self.comment("    VC0 head with sr_ptr = 8'h01) is the control")
+        self.comment("    plane and is strictly highest in the arbiter,")
+        self.comment("    so a sustained class-0 load starves the rest. A")
+        self.comment("    class-0 packet addressed to this cell from its")
+        self.comment("    local port IS config and is never granted. The")
+        self.comment("    spec's 3-class table leaves qos 3 unassigned; it")
+        self.comment("    decodes to the bulk class. Per-class queuing is request")
         self.comment("    accounting, not new FIFOs: the Task 4 per-port")
         self.comment("    per-VC input FIFOs remain the only transport,")
         self.comment("    each input's head-of-line entry carries a class")
         self.comment("    (latched per packet for the body beats, whose")
         self.comment("    tuser is 0), and the VC assignment stays header-")
         self.comment("    driven and orthogonal to class. Per output the")
-        self.comment("    class filter is strict priority latency > bulk")
-        self.comment("    with two antistarvation mechanisms on the")
+        self.comment("    class filter is class 0 first, then latency >")
+        self.comment("    bulk with two antistarvation mechanisms on the")
         self.comment("    AGING_LIMIT horizon (parameter, default 64):")
         self.comment("    AGING -- a per-input counter runs while the")
         self.comment("    input's head is eligible but not granted and")
@@ -383,7 +383,8 @@ class DeltaMeshCell(Module):
         self.comment("    so the grant itself lands within AGING_LIMIT")
         self.comment("    eligible cycles) the output forces bulk")
         self.comment("    candidates, giving a continuously eligible")
-        self.comment("    bulk flow >= 1 grant per AGING_LIMIT cycles.")
+        self.comment("    bulk flow >= 1 grant per AGING_LIMIT cycles when")
+        self.comment("    no class-0 head is waiting.")
         self.comment("    The reservation outranks")
         self.comment("    aging inversion; within a candidate set the")
         self.comment("    house arbiter_matrix (ACK mode) fair-picks.")
@@ -1774,8 +1775,8 @@ class DeltaMeshCell(Module):
         self.comment("(Task 7), packet atomic")
         self.comment("==========================================================================")
         self.comment("Per output: a class filter narrows the request matrix to")
-        self.comment("one candidate set -- the bulk reservation (if due), else")
-        self.comment("the aged set (aging inversion), else latency, else bulk")
+        self.comment("one candidate set -- class 0, else the bulk reservation")
+        self.comment("(if due), else the aged set, else latency, else bulk")
         self.comment("-- and the house arbiter_matrix (matrix fair arbiter,")
         self.comment("WAIT_GNT_ACK = 1) fair-picks within it. The arbiter's")
         self.comment("registered grant IS the output grant: it is held until")
@@ -1802,10 +1803,11 @@ class DeltaMeshCell(Module):
         self.comment("head decoded (in_class, latched when the packet lock")
         self.comment("forms -- body beats carry tuser == 0 and would")
         self.comment("otherwise misdecode); an unlocked input decodes its")
-        self.comment("presented head. Class 0 data rides as latency (class")
-        self.comment("0 is the control plane; its only granted traffic is")
-        self.comment("the qos-1 acks); qos 3 is unassigned by the spec's")
-        self.comment("3-class table and rides as bulk.")
+        self.comment("presented head. Class 0 is the control plane: qos 0,")
+        self.comment("or a VC0 head with sr_ptr exactly 8'h01 (the qos-1")
+        self.comment("acks; a rewritten source route has high nibble F). qos 3 is")
+        self.comment("unassigned by the spec's 3-class table and rides as")
+        self.comment("bulk.")
         self.instruction("logic [1:0]         cur_class  [NUM_PORTS];")
         self.instruction("logic [1:0]         in_class   [NUM_PORTS];")
         self.instruction("logic               in_aged    [NUM_PORTS];")
@@ -1815,6 +1817,7 @@ class DeltaMeshCell(Module):
         self.instruction("")
         self.comment("Per-output candidate sets ([output][input]) and the")
         self.comment("filtered request into each arbiter.")
+        self.instruction("logic [NUM_PORTS-1:0] cls_cfg_req  [NUM_PORTS];")
         self.instruction("logic [NUM_PORTS-1:0] cls_lat_req  [NUM_PORTS];")
         self.instruction("logic [NUM_PORTS-1:0] cls_bulk_req [NUM_PORTS];")
         self.instruction("logic [NUM_PORTS-1:0] cls_aged_req [NUM_PORTS];")
@@ -1867,10 +1870,14 @@ class DeltaMeshCell(Module):
         self.instruction("    for (int p = 0; p < NUM_PORTS; p++) begin")
         self.instruction("        if (lock_active[p]) begin")
         self.instruction("            cur_class[p] = in_class[p];")
+        self.instruction("        end else if ((pres_tuser[p][HDR_QOS_LO +: HDR_QOS_W] == 2'd0) ||")
+        self.instruction("                     ((sel_vc[p] == VC_W'(0)) &&")
+        self.instruction("                      (pres_tuser[p][HDR_SR_PTR_LO +: 8] == 8'h01))) begin")
+        self.instruction("            cur_class[p] = 2'd0;")
         self.instruction("        end else if (pres_tuser[p][HDR_QOS_LO +: HDR_QOS_W] >= 2'd2) begin")
         self.instruction("            cur_class[p] = 2'd2;")
         self.instruction("        end else begin")
-        self.comment("            // qos 0 data and qos 1: latency class")
+        self.comment("            // qos 1: latency class")
         self.instruction("            cur_class[p] = 2'd1;")
         self.instruction("        end")
         self.instruction("    end")
@@ -1892,15 +1899,17 @@ class DeltaMeshCell(Module):
         self.instruction("    end")
         self.instruction("end")
         self.instruction("")
-        self.comment("Per-output class filter: strict priority latency >")
-        self.comment("bulk, with the bulk reservation outranking aging")
-        self.comment("inversion and aging outranking plain latency. An")
-        self.comment("aged head beats every non-aged head regardless of")
-        self.comment("class; within the winning candidate set the")
-        self.comment("arbiter's matrix fair-picks.")
+        self.comment("Per-output class filter. Class 0 is strictly highest:")
+        self.comment("it outranks the bulk reservation and aged heads, so a")
+        self.comment("sustained class-0 load starves the other classes.")
+        self.comment("Below it: bulk reservation, then aged heads, then")
+        self.comment("latency, then bulk. Within the winning candidate set")
+        self.comment("the arbiter's matrix fair-picks.")
         self.instruction("always_comb begin")
         self.instruction("    for (int q = 0; q < NUM_PORTS; q++) begin")
         self.instruction("        for (int p = 0; p < NUM_PORTS; p++) begin")
+        self.instruction("            cls_cfg_req[q][p]  = request_matrix[q][p] &&")
+        self.instruction("                                 (cur_class[p] == 2'd0);")
         self.instruction("            cls_lat_req[q][p]  = request_matrix[q][p] &&")
         self.instruction("                                 (cur_class[p] == 2'd1) && !in_aged[p];")
         self.instruction("            cls_bulk_req[q][p] = request_matrix[q][p] &&")
@@ -1908,7 +1917,9 @@ class DeltaMeshCell(Module):
         self.instruction("            cls_aged_req[q][p] = request_matrix[q][p] && in_aged[p];")
         self.instruction("        end")
         self.instruction("        bulk_due[q] = starve_cnt[q] >= AGE_W'(STARVE_DUE);")
-        self.instruction("        if (bulk_due[q] && (cls_bulk_req[q] != '0)) begin")
+        self.instruction("        if (cls_cfg_req[q] != '0) begin")
+        self.instruction("            arb_req[q] = cls_cfg_req[q];")
+        self.instruction("        end else if (bulk_due[q] && (cls_bulk_req[q] != '0)) begin")
         self.instruction("            arb_req[q] = cls_bulk_req[q];")
         self.instruction("        end else if (cls_aged_req[q] != '0) begin")
         self.instruction("            arb_req[q] = cls_aged_req[q];")

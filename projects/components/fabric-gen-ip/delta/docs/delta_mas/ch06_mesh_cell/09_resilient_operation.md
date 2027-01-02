@@ -39,7 +39,7 @@
 | Abort tail | Per input and VC: packet open | Closes a packet half received over a dead link, without using the link |
 | Shadow table | One more route-table bank, active-bank bit, degraded flag | Loaded by command while traffic runs |
 | Flood and echo | Parent port, pending mask, running sums, epoch | Command distribution and replies |
-| Command queue | Per output, small | Feeds commands to the output ahead of both data classes |
+| Command queue | Per output, small | Feeds commands to the output ahead of latency and bulk data |
 | Link and drain counters | Heads sent and received per link; heads created, retired and discarded | Network-empty test |
 | Event source | Pending bits | MonBus events |
 
