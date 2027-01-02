@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/amber-mesi-l1 — tasks
 
-**Next ID: TASK-011** — never recycle a number, even when its item closed.
+**Next ID: TASK-014** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a
 cleanup. It starts from intent, not from a failure.
@@ -13,13 +13,12 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 10 | done (kept for history) |
+| [closed/](closed/) | 13 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-(none)
 
 ## Active
 
@@ -39,3 +38,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
   write-only group swap): drain tie-offs deleted, error window strapped to a
   dead null window, tally ingest unchanged. DV green modulo the pre-existing
   BUG-003 seed flake (2026-10-25)
+
+- **TASK-011** ([page](closed/TASK-011.md)) — convert the two `amber_pair_fabric` hand-written asynchronous reset blocks to the global reset macros. Filed 2026-12-30.
+- **TASK-012** ([page](closed/TASK-012.md)) — close the amber DV audit gaps: reset-sync levels, bus-error TBBase/reset methods, and positive ACE compliance counts. Filed 2026-12-30. Closed 2026-12-30.
+- **TASK-013** ([page](closed/TASK-013.md)) — refresh amber PF_GUARD, READ_FILL_E, and bounded-liveness formal variants on current flats. Filed 2026-12-30. Closed 2027-01-01.

@@ -227,6 +227,26 @@
 //   Plan: dv/testplans/jet_control_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-mesi-l1/dv/tests/test_jet_control.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - dirty-victim alloc refused by the WB buffer
+//   - alloc driven but refused by the MSHR file
+//   - fill_done with no outstanding un-done fill
+//   - fill-completion queue overflow
+//   - fill_accept with no launch presented
+//   - fill beat for an entry with no live claim
+//   - retire of an entry with no live way claim
+//   - CU commit with no in-flight upgrade
+//   - two live entries claim the same (set, way)
+//   - snoop presented while not safe
+//   - snoop service overlaps the commit pipeline
+//   - PF_GUARD violated (CD before the fill beat landed)
+//   - pre-AR pending fill answered as a live fill
+//   - pend record targets a dead entry
+//   - retire during a snoop service
+//   - tag port collision (snoop effect vs commit)
+//
 //==============================================================================
 
 module jet_control
@@ -2216,119 +2236,5 @@ module jet_control
         // WB snarf: snapshot the whole line at the grant (the entry may
         // retire mid-stream in its BRESP cycle)
     end
-
-    // ------------------------------------------------------------------
-    // Simulation-only contract checks
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // A dirty-victim alloc must find the WB buffer able to open a slot
-    // (the classify guarantees it; this pins the integration).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((w_accept_alloc & w_victim_dirty) |-> wb_cap_gnt_i))
-        else $error("jet_control: dirty-victim alloc refused by the WB buffer");
-
-    // The classify only drives an alloc it has proven grantable.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (mshr_alloc_o |-> mshr_alloc_gnt_i))
-        else $error("jet_control: alloc driven but refused by the MSHR file");
-
-    // fill_done always matches an outstanding un-done fill (in-order
-    // completion, single AXI4 read ID).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (fill_done_i |-> (r_fq_undone != '0)))
-        else $error("jet_control: fill_done with no outstanding un-done fill");
-
-    // The completion queue never overflows: an MSHR entry is free (so the
-    // head was popped, freeing its queue slot) before an alloc can launch
-    // a fill, and the single upgrade's slot frees with the tracker.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((w_fq_push & ~w_fq_pop) |-> (r_fq_cnt < (FQ_W+1)'(FQ_DEPTH))))
-        else $error("jet_control: fill-completion queue overflow");
-
-    // fill_accept without a launch presented is a contract violation.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (fill_accept_i |-> fill_start_o))
-        else $error("jet_control: fill_accept with no launch presented");
-
-    // Fill beats land only on an entry with a live way claim (they write
-    // the claimed victim way).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (fill_beat_valid_i |-> r_claim_vld[fill_beat_idx_i]))
-        else $error("jet_control: fill beat for an entry with no live claim");
-
-    // The commit retires only an entry whose way claim is live.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (mshr_retire_o |-> r_claim_vld[mshr_retire_idx_o]))
-        else $error("jet_control: retire of an entry with no live way claim");
-
-    // A CU commit requires the upgrade tracker to be live.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((r_cmt_state == C_CU_MERGE) |-> r_upgr_valid))
-        else $error("jet_control: CU commit with no in-flight upgrade");
-
-    // No two live claims share a (set, way) -- the claim-aware victim
-    // check makes a double claim impossible for every policy (incl.
-    // RANDOM repeats and LRU hit reordering).
-    logic w_claim_dup;
-    always_comb begin
-        w_claim_dup = 1'b0;
-        for (int e1 = 0; e1 < MSHR_COUNT; e1++) begin
-            for (int e2 = e1 + 1; e2 < MSHR_COUNT; e2++) begin
-                if (r_claim_vld[e1] && r_claim_vld[e2]
-                    && (r_claim_set[e1] == r_claim_set[e2])
-                    && (r_claim_way[e1] == r_claim_way[e2])) begin
-                    w_claim_dup = 1'b1;
-                end
-            end
-        end
-    end
-
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (!w_claim_dup))
-        else $error("jet_control: two live entries claim the same (set, way)");
-
-    // The transport presents a snoop only in a safe cycle (l1_snoop_resp
-    // accepts the AC only while ctrl_snoop_safe).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (sn_req_i |-> sn_safe_o))
-        else $error("jet_control: snoop presented while not safe");
-
-    // A snoop service never overlaps the commit pipeline (the interlock
-    // that lands a pend record before the commit's snapshot and keeps the
-    // effect cycle's tag write contention-free).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((r_sn_state != SN_IDLE) |-> (r_cmt_state == C_IDLE)))
-        else $error("jet_control: snoop service overlaps the commit pipeline");
-
-    // PF_GUARD: a data-carrying pending-fill answer had every fill beat
-    // landed at the grant (no CD beat is ever presented for a beat the
-    // fill has not landed).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (((r_sn_state == SN_DATA) && (r_sn_src == SRC_MSHR)) |-> r_sn_allb))
-        else $error("jet_control: PF_GUARD violated (CD before the fill beat landed)");
-
-    // Pre-AR rule (Task 9): a snoop matching an entry whose fill AR has
-    // not been accepted is answered at the Invalid row -- the MSHR source
-    // is suppressed and no effect is recorded.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((w_sn_gnt & w_mshr_pre_ar & ~w_src_wb) |-> (w_sn_src == SRC_NONE)))
-        else $error("jet_control: pre-AR pending fill answered as a live fill");
-
-    // A deferred effect is recorded only on a live (claimed) entry -- the
-    // matched entry cannot retire mid-service (commits are blocked).
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (mshr_sn_eff_o |-> r_claim_vld[mshr_sn_eff_idx_o]))
-        else $error("jet_control: pend record targets a dead entry");
-
-    // No entry retires during a snoop service.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (mshr_retire_o |-> (r_sn_state == SN_IDLE)))
-        else $error("jet_control: retire during a snoop service");
-
-    // The snoop effect's tag write never collides with a commit tag write.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (!(w_sn_tagwr & w_cmt_tagwr)))
-        else $error("jet_control: tag port collision (snoop effect vs commit)");
-    // pragma translate_on
 
 endmodule : jet_control

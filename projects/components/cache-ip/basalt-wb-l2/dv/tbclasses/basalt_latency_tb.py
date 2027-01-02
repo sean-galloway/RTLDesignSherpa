@@ -41,6 +41,7 @@ allocating writes that each evict a dirty line, against a clean control
 stream of the same shape, and logs the occupancy of the array write port,
 the victim copy engine and the W channel over the steady window.
 """
+import os
 import cocotb
 from cocotb.triggers import RisingEdge
 
@@ -159,7 +160,6 @@ DIRTY_STREAM = {
 RV_SETS = 8
 RV_N = 64
 RV_WARM = 16
-RV_PROBES = 4
 # Exact per memory delay (the probes) and per (readers, memory delay) (the
 # streams); the rig's geometry: 3 write slots, victim depth 8.
 _RV_PROBE = {'ar_pk': 2, 'ar_v': 4, 'far_mar': 1, 'mr0_r0': 4}
@@ -187,10 +187,17 @@ RV_STREAM = {
 
 class BasaltLatencyTB(BasaltTopTB):
 
-    LINES = 4
+    # depth: more probe lines / victim probes, each held to the same exact
+    # cycle count (a path that only sometimes matches shows as lo != hi)
+    LINES_BY_LEVEL = {'gate': 4, 'func': 8, 'full': 16}
 
     def __init__(self, dut):
         super().__init__(dut)
+        self.level = os.environ.get('TEST_LEVEL', 'gate')
+        self.lines_n = self.LINES_BY_LEVEL[self.level]
+        self.rv_probes = self.LINES_BY_LEVEL[self.level]
+        self.log.info("basalt latency depth %s: %d probe lines per kind",
+                      self.level, self.lines_n)
         self.ev = {}           # name -> list of cycle numbers, in order
         self.samples = {}      # kind -> list of dicts
 
@@ -306,10 +313,10 @@ class BasaltLatencyTB(BasaltTopTB):
     async def run(self) -> bool:
         sets = self.cache_kb * 1024 // (LINE * self.ways)
         # lines in distinct sets, so no allocation evicts another probe line
-        lines = [(7 + 5 * k) % sets * LINE for k in range(self.LINES)]
-        far = [(3 + 5 * k) % sets * LINE + sets * LINE for k in range(self.LINES)]
-        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.LINES)]
-        for k in range(self.LINES):
+        lines = [(7 + 5 * k) % sets * LINE for k in range(self.lines_n)]
+        far = [(3 + 5 * k) % sets * LINE + sets * LINE for k in range(self.lines_n)]
+        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.lines_n)]
+        for k in range(self.lines_n):
             x = lines[k]
             await self._one('wr_line_alloc', ('line', x, 7, 3, INCR, CACHE_WB), True, strb=0xFF)
             await self._one('wr_line_hit', ('line', x, 7, 3, INCR, CACHE_WB), True, strb=0xFF)
@@ -326,7 +333,7 @@ class BasaltLatencyTB(BasaltTopTB):
         then a hit to the same line, LINES times, at TEST_MEM_DELAY. Only the
         read path, so the samples hold for any memory response delay."""
         sets = self.cache_kb * 1024 // (LINE * self.ways)
-        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.LINES)]
+        cold = [(11 + 5 * k) % sets * LINE + 2 * sets * LINE for k in range(self.lines_n)]
         # the tag array's reset walk (one set a cycle) holds every pick; the
         # first read would time it, not the read path
         while not int(self.dut.u_ctrl.r_init_done.value):
@@ -424,7 +431,7 @@ class BasaltLatencyTB(BasaltTopTB):
         while not int(self.dut.u_ctrl.r_init_done.value):
             await RisingEdge(self.dut.aclk)
         for kind, base, dirty in (('clean', 31, False), ('dirty', 131, True)):
-            ps = [(base + 3 * k) % sets for k in range(RV_PROBES)]
+            ps = [(base + 3 * k) % sets for k in range(self.rv_probes)]
             ss = [(base + 50 + 5 * k) % sets for k in range(RV_SETS)]
             # fill every way of the probe and stream sets (untimed)
             for t in range(self.ways):

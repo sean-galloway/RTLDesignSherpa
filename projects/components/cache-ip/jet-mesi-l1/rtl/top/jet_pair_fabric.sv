@@ -27,6 +27,8 @@
 
 `timescale 1ns / 1ps
 
+`include "reset_defs.svh"
+
 //==============================================================================
 // Module: jet_pair_fabric
 //==============================================================================
@@ -110,6 +112,8 @@
 //
 // Notes:
 //   - Single clock / active-low reset (clk / rst_n).
+//   - Port handshakes (no one-sided AR/W/B transfer, VALID/payload held
+//     until READY) are proved in formal/jet/jet_pair_fabric.
 //   - The peer_state inputs are the peer caches' ctrl_state observability
 //     outputs (jet_top ctrl_state -- on jet a pseudo-state encoded from
 //     the jet events in the amber-family encoding) -- bring-up-fabric
@@ -659,15 +663,15 @@ module jet_pair_fabric
     // Registered peer-state view: the safe-peer decision below never
     // touches the peer's combinational classify cone.
     logic [3:0] peer0_state_q, peer1_state_q;
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
             peer0_state_q <= 4'(ST_INIT);
             peer1_state_q <= 4'(ST_INIT);
         end else begin
             peer0_state_q <= peer0_state;
             peer1_state_q <= peer1_state;
         end
-    end
+    )
 
     logic [3:0] peer_state_now;
     logic       peer_pend_now;
@@ -771,20 +775,28 @@ module jet_pair_fabric
     assign crresp_w = {s1_crresp, s0_crresp};
     assign cddata_w = {s1_cddata, s0_cddata};
 
-    wire snoop_ac_accept = acready[1'(1 - grant_q)] && (state_q == F_AC)
-                           && peer_safe;
+    // ACE source rule: the safe-peer wait and the kill rule are live, so an
+    // AC the peer has not taken yet is latched and held, VALID and ACSNOOP,
+    // until ACREADY (amber ISSUE-001 / jet ISSUE-006). The responder's own
+    // safety gate still decides when a held snoop is serviced.
+    logic       ac_held_q;
+    logic [3:0] ac_snoop_q;
+    wire        ac_present = (state_q == F_AC) && (ac_held_q || peer_safe);
+    wire [3:0]  ac_snoop   = ac_held_q ? ac_snoop_q : issue_acsnoop;
+
+    wire snoop_ac_accept = acready[1'(1 - grant_q)] && ac_present;
     wire snoop_cd_beat   = cdvalid[1'(1 - grant_q)] && (state_q == F_RESP);
     wire snoop_cd_last   = cdlast[1'(1 - grant_q)];
     wire snoop_cr_accept = crvalid[1'(1 - grant_q)] && (state_q == F_RESP);
 
     assign s0_acaddr  = grant_addr_q;
     assign s1_acaddr  = grant_addr_q;
-    assign s0_acsnoop = issue_acsnoop;
-    assign s1_acsnoop = issue_acsnoop;
+    assign s0_acsnoop = ac_snoop;
+    assign s1_acsnoop = ac_snoop;
     assign s0_acprot  = 3'b000;
     assign s1_acprot  = 3'b000;
-    assign s0_acvalid = (state_q == F_AC) && (grant_q == 1'b1) && peer_safe;
-    assign s1_acvalid = (state_q == F_AC) && (grant_q == 1'b0) && peer_safe;
+    assign s0_acvalid = ac_present && (grant_q == 1'b1);
+    assign s1_acvalid = ac_present && (grant_q == 1'b0);
     assign s0_crready = (state_q == F_RESP);
     assign s1_crready = (state_q == F_RESP);
     assign s0_cdready = (state_q == F_RESP);
@@ -795,11 +807,11 @@ module jet_pair_fabric
     // ------------------------------------------------------------------
     assign c_arready[0] = ((state_q == F_REPLAY_AR) && (grant_q == 1'b0))
                        || ((state_q == F_PASS_AR) && (grant_q == 1'b0)
-                           && !abs_match(c0_araddr))
+                           && !abs_match(c0_araddr) && mem_arready)
                        || ((state_q == F_NODATA_AR) && (grant_q == 1'b0));
     assign c_arready[1] = ((state_q == F_REPLAY_AR) && (grant_q == 1'b1))
                        || ((state_q == F_PASS_AR) && (grant_q == 1'b1)
-                           && !abs_match(c1_araddr))
+                           && !abs_match(c1_araddr) && mem_arready)
                        || ((state_q == F_NODATA_AR) && (grant_q == 1'b1));
     assign c0_arready = c_arready[0];
     assign c1_arready = c_arready[1];
@@ -903,15 +915,15 @@ module jet_pair_fabric
     assign aw_younger[1] = aw_same_line
                            && (aw_yield_q[1] || (aw_pres_q[0] && !aw_pres_q[1]));
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
             aw_pres_q  <= '0;
             aw_yield_q <= '0;
         end else begin
             aw_pres_q  <= c_awvalid & ~{c1_awready, c0_awready};
             aw_yield_q <= aw_younger;
         end
-    end
+    )
 
     // Absorption kick: the snoop's CR is accepted with DT + PassDirty, and
     // abs_pend for grant_addr_q is set on this edge.  The write port's
@@ -957,7 +969,8 @@ module jet_pair_fabric
     logic [3:0] w_gnt;
     logic [1:0] w_gnt_id;
     logic [3:0] w_gnt_ack;
-    wire        w_burst_done = (wstate_q == W_B) && mem_bvalid;
+    wire        w_burst_done = (wstate_q == W_B) && mem_bvalid
+                               && mem_bready;
     assign      w_gnt_ack    = w_burst_done ? w_gnt : 4'b0000;
 
     arbiter_round_robin #(
@@ -1009,7 +1022,8 @@ module jet_pair_fabric
     assign mem_wstrb = w_strb;
     assign mem_wlast = w_last;
     assign mem_wuser = '0;
-    assign mem_wvalid = (wstate_q == W_W);
+    assign mem_wvalid = (wstate_q == W_W)
+                        && (w_wr_is_abs || c_wvalid[1'(w_wr_owner)]);
 
     assign c0_awready = (wstate_q == W_AW) && !w_wr_is_abs
                         && (w_wr_owner == 2'd0) && mem_awready;
@@ -1036,14 +1050,16 @@ module jet_pair_fabric
     // ------------------------------------------------------------------
     // Coherence FSM (owns: pend/buf/abs bookkeeping, snoop and AR/R flow)
     // ------------------------------------------------------------------
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
             state_q            <= F_IDLE;
             grant_q            <= 1'b0;
             grant_addr_q       <= '0;
             grant_type_q       <= '0;
             no_data_txn_q      <= 1'b0;
             kill_q             <= 1'b0;
+            ac_held_q          <= 1'b0;
+            ac_snoop_q         <= '0;
             acsnoop_q          <= '0;
             rr_q               <= 1'b0;
             pend_cnt_q[0]      <= '0;
@@ -1181,6 +1197,8 @@ module jet_pair_fabric
                 end
 
                 F_AC: begin
+                    ac_held_q  <= ac_present && !snoop_ac_accept;
+                    ac_snoop_q <= ac_snoop;
                     if (snoop_ac_accept) begin
                         state_q      <= F_RESP;
                         beat_count_q <= '0;
@@ -1288,13 +1306,13 @@ module jet_pair_fabric
                 abs_req_q[1'(w_wr_owner)] <= 1'b0;
             end
         end
-    end
+    )
 
     // ------------------------------------------------------------------
     // Write FSM (owns only its own sequencing registers)
     // ------------------------------------------------------------------
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    `ALWAYS_FF_RST(clk, rst_n,
+        if (`RST_ASSERTED(rst_n)) begin
             wstate_q   <= W_IDLE;
             w_beat_q   <= '0;
         end else begin
@@ -1311,7 +1329,7 @@ module jet_pair_fabric
                     end
                 end
                 W_W: begin
-                    if (mem_wready) begin
+                    if (mem_wvalid && mem_wready) begin
                         if (w_last) begin
                             wstate_q <= W_B;
                         end else begin
@@ -1327,7 +1345,7 @@ module jet_pair_fabric
                 default: wstate_q <= W_IDLE;
             endcase
         end
-    end
+    )
 
     // ------------------------------------------------------------------
     // Debug taps
@@ -1339,7 +1357,7 @@ module jet_pair_fabric
     assign dbg_buf_vld    = buf_vld_q;
     assign dbg_abs_pend   = abs_pend_vld_q;
     assign dbg_kill       = issue_kill;
-    assign dbg_acsnoop    = issue_acsnoop;
+    assign dbg_acsnoop    = ac_snoop;
     assign dbg_grant_addr = grant_addr_q;
 
 endmodule : jet_pair_fabric

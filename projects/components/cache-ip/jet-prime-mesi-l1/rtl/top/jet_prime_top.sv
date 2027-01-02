@@ -89,6 +89,17 @@
 //   Plan: dv/testplans/jet_prime_core_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-prime-mesi-l1/dv/tests/test_jet_prime_core.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - fill beat into the way a victim capture is reading
+//   - fill accept with no launch presented
+//   - fill launch accepted over FILL_INFLIGHT
+//   - fill beat outside the entry's claimed (set, way)
+//   - fill launch dropped from the coh sideband
+//   - collided drain start not replayed
+//   - pending WRITE_BACK replay not driven
+//
 //==============================================================================
 
 module jet_prime_top
@@ -700,64 +711,5 @@ module jet_prime_top
         .mon_packet    (mon_packet),
         .mon_timestamp (mon_timestamp)
     );
-
-    // ------------------------------------------------------------------
-    // Simulation-only integration checks (the launch, capture and sideband
-    // nets live in the coherence core plane; tapped read-only, the
-    // sanctioned l1_core pattern)
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // A fill's beats never race the victim capture (MAS ch02/01
-    // fill-engine contract, at the hazard since TASK-001 step 5): no beat
-    // lands in the (set, way) a capture is reading.  The launch itself
-    // goes out in the alloc cycle, capture or not.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.eng_fill_beat_valid
-         |-> !(u_coh.ctrl_cap_busy
-               & (u_coh.eng_fill_beat_set == u_coh.ctrl_cap_set)
-               & (u_coh.eng_fill_beat_way == u_coh.ctrl_cap_way))))
-        else $error("jet_prime_top: fill beat into the way a victim capture is reading");
-
-    // The engine accepts only a presented launch, and never past its
-    // in-flight cap (jet_prime_fill, TASK-001 step 2).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> u_coh.w_fill_start))
-        else $error("jet_prime_top: fill accept with no launch presented");
-
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept
-         |-> (u_coh.u_fill.r_inflight < (u_coh.u_fill.SLOT_W+1)'(FILL_INFLIGHT))))
-        else $error("jet_prime_top: fill launch accepted over FILL_INFLIGHT");
-
-    // A data fill's beats land in the launching entry's claimed way (the
-    // launch carried jet_prime_control's claim; the engine returns it).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.eng_fill_beat_valid
-         |-> ((u_coh.eng_fill_beat_set
-               == u_coh.u_control.r_claim_set[u_coh.eng_fill_beat_idx])
-              && (u_coh.eng_fill_beat_way
-                  == u_coh.u_control.r_claim_way[u_coh.eng_fill_beat_idx]))))
-        else $error("jet_prime_top: fill beat outside the entry's claimed (set, way)");
-
-    // The D-8 sideband never drops a fill launch (a drain-start collision
-    // replays the WRITE_BACK the next cycle -- see the sideband note).
-    // The sideband is registered at the jet_prime_coh_core boundary (ISSUE-001),
-    // so the pulse is visible the cycle AFTER the accept.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |=> (coh_req_valid
-                            && (coh_req_type != 3'(AMBER_ACE_WRITE_BACK)))))
-        else $error("jet_prime_top: fill launch dropped from the coh sideband");
-    // a drain-start/fill-launch collision registers the replay
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        ((u_coh.ctrl_drain_start & u_coh.w_fill_accept)
-         |=> u_coh.r_wb_coh_pend))
-        else $error("jet_prime_top: collided drain start not replayed");
-    // a pending replay always drives the sideband when no fill wins
-    wire w_wb_replay_fires = u_coh.r_wb_coh_pend & ~u_coh.w_fill_accept;
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (w_wb_replay_fires |=> (coh_req_valid
-                                && (coh_req_type == 3'(AMBER_ACE_WRITE_BACK)))))
-        else $error("jet_prime_top: pending WRITE_BACK replay not driven");
-    // pragma translate_on
 
 endmodule : jet_prime_top

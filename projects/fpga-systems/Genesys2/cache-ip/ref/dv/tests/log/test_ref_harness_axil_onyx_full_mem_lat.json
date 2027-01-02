@@ -1,0 +1,84 @@
+{
+ "sel": 4,
+ "count": 6000,
+ "passes": [
+  {
+   "lat": 0,
+   "crc": 1341009225,
+   "cycles": 78612,
+   "mem_rd": 3190,
+   "mem_wr": 0,
+   "onyx_mem_read": 3190,
+   "l2": {
+    "rd_hit": 0,
+    "rd_miss": 0,
+    "wr_alloc": 0,
+    "wr_hit": 0,
+    "wr_merge": 0,
+    "pass_rd": 0,
+    "pass_wr": 0,
+    "evict_dev": 0,
+    "mem_rd": 0,
+    "mem_wr": 0,
+    "mshr_full": 0,
+    "vict_full": 0,
+    "repl_fallback": 0,
+    "vict_err": 0,
+    "mshr_occ_sum": 0,
+    "mshr_occ_max": 0
+   }
+  },
+  {
+   "lat": 0,
+   "crc": 1341009225,
+   "cycles": 74660,
+   "mem_rd": 2982,
+   "mem_wr": 0,
+   "onyx_mem_read": 2982,
+   "l2": {
+    "rd_hit": 0,
+    "rd_miss": 0,
+    "wr_alloc": 0,
+    "wr_hit": 0,
+    "wr_merge": 0,
+    "pass_rd": 0,
+    "pass_wr": 0,
+    "evict_dev": 0,
+    "mem_rd": 0,
+    "mem_wr": 0,
+    "mshr_full": 0,
+    "vict_full": 0,
+    "repl_fallback": 0,
+    "vict_err": 0,
+    "mshr_occ_sum": 0,
+    "mshr_occ_max": 0
+   }
+  },
+  {
+   "lat": 80,
+   "crc": 1341009225,
+   "cycles": 310238,
+   "mem_rd": 2982,
+   "mem_wr": 0,
+   "onyx_mem_read": 2982,
+   "l2": {
+    "rd_hit": 0,
+    "rd_miss": 0,
+    "wr_alloc": 0,
+    "wr_hit": 0,
+    "wr_merge": 0,
+    "pass_rd": 0,
+    "pass_wr": 0,
+    "evict_dev": 0,
+    "mem_rd": 0,
+    "mem_wr": 0,
+    "mshr_full": 0,
+    "vict_full": 0,
+    "repl_fallback": 0,
+    "vict_err": 0,
+    "mshr_occ_sum": 0,
+    "mshr_occ_max": 0
+   }
+  }
+ ]
+}

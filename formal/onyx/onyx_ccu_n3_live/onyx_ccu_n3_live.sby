@@ -10,14 +10,14 @@ prove_l3d
 prove_l2_absrr
 prove_l2_rplline
 prove_l2_mard
-ovt_abs_t1
-ovt_mar_t1
-ovt_rpl_t1
-ovt_abs_t2
-ovt_mar_t2
-ovt_rpl_t2
-cover_ovt_t1
-cover_ovt_t2
+ovt_abs_t1 smallt t1
+ovt_mar_t1 smallt t1
+ovt_rpl_t1 smallt t1
+ovt_abs_t2 smallt t2
+ovt_mar_t2 smallt t2
+ovt_rpl_t2 smallt t2
+cover_ovt_t1 smallt t1
+cover_ovt_t2 smallt t2
 
 [options]
 # --- hybrid-pick re-proof results (begin) ---
@@ -145,7 +145,9 @@ cover_ovt_t1: smtbmc boolector
 cover_ovt_t2: smtbmc boolector
 
 [script]
-read_verilog -formal -sv -mem2reg onyx_ccu_flat.v
+~smallt: read_verilog -formal -sv -mem2reg onyx_ccu_flat.v
+t1: read_verilog -formal -sv -mem2reg onyx_ccu_flat_t1.v
+t2: read_verilog -formal -sv -mem2reg onyx_ccu_flat_t2.v
 cover: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_COVER -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
 cover_1wr: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_COVER -DA_ONE_WR -DP_L3 -DP_L1B -DP_L4 -DP_L2 formal_onyx_ccu_live.sv
 prove_l3: read -formal -sv -DNP=3 -DNP3UP -DLIVE_E=0 -DLIVE_T=64 -DP_L3 formal_onyx_ccu_live.sv
@@ -173,4 +175,6 @@ delete t:$print
 
 [files]
 formal_onyx_ccu_live.sv ../onyx_ccu_live/formal_onyx_ccu_live.sv
-onyx_ccu_flat.v
+~smallt: onyx_ccu_flat.v
+t1: onyx_ccu_flat_t1.v
+t2: onyx_ccu_flat_t2.v

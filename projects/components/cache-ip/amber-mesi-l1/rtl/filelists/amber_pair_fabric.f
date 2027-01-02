@@ -11,5 +11,8 @@
 # The write-port arbiter (amber BUG-005)
 -f $REPO_ROOT/rtl/common/filelists/arbiter_round_robin.f
 
+# Reset macros
++incdir+$REPO_ROOT/rtl/amba/includes
+
 # The fabric
 $AMBER_ROOT/rtl/top/amber_pair_fabric.sv

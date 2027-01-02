@@ -1,0 +1,24 @@
+[tasks]
+prove
+cover
+
+[options]
+# prove: bounded (BMC) to the stated depth, not an unbounded proof
+prove: mode bmc
+prove: depth 30
+cover: mode cover
+cover: depth 40
+
+[engines]
+smtbmc boolector
+
+[script]
+read_verilog -formal -sv jet_pair_fabric_flat.v
+read -formal -sv formal_jet_pair_fabric.sv
+prep -top formal_jet_pair_fabric
+memory_map
+delete t:$print
+
+[files]
+formal_jet_pair_fabric.sv
+jet_pair_fabric_flat.v

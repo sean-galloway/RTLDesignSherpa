@@ -8,9 +8,10 @@ passes through, each timed at basalt's pins (basalt_latency_tb.py). Every
 kind is checked against its expected cycle count, so a change to a path
 shows here first.
 
-GATE, FUNC and FULL run the same cell: the default geometry (128 KB / 8
-ways), MSHR 8, VICTIM 2, LRU. The numbers are exact, so more runs add
-nothing.
+Geometry is the default (128 KB / 8 ways), MSHR 8, VICTIM 2, LRU. GATE runs
+a subset of the cells; FUNC adds every cell at func depth; FULL adds them all
+again at full depth. Depth is the number of probe lines per kind (4 / 8 / 16),
+every one held to the same exact cycle count.
 
 The read sweep (basalt TASK-006; test_basalt_latency_read_sweep) times a
 read miss and a hit at memory delays 1 to 24. It checks that basalt's own part
@@ -32,7 +33,6 @@ so this is basalt's own victim-path cost on a read, apart from the row cost
 a controller adds.
 """
 import os
-import random
 import sys
 
 import pytest
@@ -40,6 +40,7 @@ import cocotb
 from cocotb_test.simulator import run
 
 from TBClasses.shared.filelist_utils import get_sources_from_filelist
+from TBClasses.shared.test_levels import level_env, reg_level_grid
 from TBClasses.shared.utilities import create_view_cmd, get_paths, get_repo_root, sim_build_path
 
 repo_root = get_repo_root()
@@ -158,14 +159,21 @@ async def cocotb_test_basalt_rd_victims(dut):
     assert not bad, f"rd_victims q{q} md{d}: " + "; ".join(bad)
 
 
+def _cells(cells, gate_cells):
+    """(test_level, *cell) for the REG_LEVEL grid; gate runs ``gate_cells``."""
+    return [(lv,) + c for lv in reg_level_grid() for c in (gate_cells if lv == 'gate' else cells)]
+
+
+SWEEP_CELLS = [(d, 0) for d in (1, 4, 8, 16, 24)] + [(d, 2) for d in (1, 4, 16, 24)]
+
+
 @pytest.mark.parametrize("test_level, mem_delay, spec",
-                         [('gate', d, 0) for d in (1, 4, 8, 16, 24)]
-                         + [('gate', d, 2) for d in (1, 4, 16, 24)])
+                         _cells(SWEEP_CELLS, [(1, 0), (16, 0), (16, 2)]))
 def test_basalt_latency_read_sweep(request, test_level, mem_delay, spec):
     _run_latency(test_level, 2, 2, mem_delay, "cocotb_test_basalt_read_sweep", spec)
 
 
-@pytest.mark.parametrize("test_level, wr_slots", [('gate', 2), ('gate', 3), ('gate', 4)])
+@pytest.mark.parametrize("test_level, wr_slots", _cells([(2,), (3,), (4,)], [(2,)]))
 def test_basalt_latency(request, test_level, wr_slots):
     _run_latency(test_level, wr_slots, 2, None, "cocotb_test_basalt_latency")
 
@@ -177,7 +185,7 @@ DIRTY_CELLS = [(ws, v, d) for d in (1, 16) for ws in (2, 3, 4) for v in (2, 4, 8
 
 
 @pytest.mark.parametrize("test_level, wr_slots, victim_depth, mem_delay",
-                         [('gate',) + c for c in DIRTY_CELLS])
+                         _cells(DIRTY_CELLS, [(2, 2, 1), (3, 8, 16)]))
 def test_basalt_latency_dirty(request, test_level, wr_slots, victim_depth, mem_delay):
     _run_latency(test_level, wr_slots, victim_depth, mem_delay, "cocotb_test_basalt_dirty_stream")
 
@@ -185,7 +193,7 @@ def test_basalt_latency_dirty(request, test_level, wr_slots, victim_depth, mem_d
 # basalt TASK-007: the rig's geometry (3 write slots, victim depth 8), one
 # reader and four, memory delay 1 and 16
 @pytest.mark.parametrize("test_level, rd_q, mem_delay",
-                         [('gate', q, d) for q in (1, 4) for d in (1, 16)])
+                         _cells([(q, d) for q in (1, 4) for d in (1, 16)], [(1, 1), (4, 16)]))
 def test_basalt_latency_rd_victims(request, test_level, rd_q, mem_delay):
     _run_latency(test_level, 3, 8, mem_delay, "cocotb_test_basalt_rd_victims", rd_q=rd_q)
 
@@ -225,8 +233,7 @@ def _run_latency(test_level, wr_slots, victim_depth, mem_delay, testcase, spec=0
         'LOG_PATH': log_path,
         'COCOTB_LOG_LEVEL': 'INFO',
         'COCOTB_RESULTS_FILE': results_path,
-        'SEED': os.environ.get('SEED', str(random.randint(0, 100000))),
-        'TEST_LEVEL': test_level,
+        **level_env(test_level),
         'TEST_PROFILE': 'fast',
         'TEST_CACHE_KB': '128',
         'TEST_WAYS': '8',

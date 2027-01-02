@@ -4,6 +4,10 @@ cover
 cover_ku
 
 [options]
+# --- Run record 2027-01-01 (jet TASK-006), flat md5 a25b0635, bounded BMC only ---
+#   prove          TIMEOUT, no failure through step 55   (depth 64, 6 h box)
+#   prove (live)   TIMEOUT, no failure through step 148  (depth 176, 6 h box)
+#   cover, cover_ku (make cover-ku), live cover, prove_rstall: PASS
 # --- BUG-010 rerun (2026-12-12, final) ---
 # Killed-upgrade replay + zero-beat rule (jet BUG-010 / ISSUE-004; BUG-009 answer model) on the
 # regenerated flat. Default build (prove / cover):

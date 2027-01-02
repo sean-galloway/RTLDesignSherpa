@@ -50,9 +50,8 @@ from CocoTBFramework.components.gaxi.gaxi_master import GAXIMaster
 from CocoTBFramework.components.gaxi.gaxi_slave import GAXISlave
 from CocoTBFramework.components.shared.field_config import FieldConfig
 from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
-from CocoTBFramework.components.ace.ace_compliance_checker import (
-    ACEComplianceChecker,
-)
+from projects.components.cache_ip.common_ip.dv.tbclasses.ace_compliance import (
+    CountedACEChecker, score_ace_compliance)
 from CocoTBFramework.components.ace.ace_field_configs import (
     AXI4ACEFieldConfigHelper,
 )
@@ -164,7 +163,7 @@ class AmberAceTopTB(L1CoreTB):
         self._w_cur_burst = None  # W beats of the burst in flight
 
         # framework ACE compliance checker (snoop responder pins)
-        self.ace_checker = ACEComplianceChecker(log=self.log)
+        self.ace_checker = CountedACEChecker(log=self.log)
         self._ace_seq = 0
         self._cd_seq = 0
         self._cd_started = False
@@ -599,9 +598,7 @@ class AmberAceTopTB(L1CoreTB):
                     total_beats, len(wb_aws) * self.FILL_BEATS)
 
     def _check_ace_compliance(self):
-        rep = self.ace_checker.get_compliance_report()
-        self._score("ACE compliance: no violations",
-                    rep['total_violations'], 0)
+        rep = score_ace_compliance(self._score, self.ace_checker)
         if rep['total_violations']:
             self.log.error(f"ACE violations: {rep['violations']}")
 

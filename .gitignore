@@ -180,6 +180,9 @@ known_good/
 junk
 IcarusIssue*
 reports/*
+# Cache-IP audit evidence is curated and full logs are gzip-compressed.
+!reports/cache-ip-audit/
+!reports/cache-ip-audit/**
 bin/OLD_SCRIPTS/
 val/common_level0_HOLD/*
 regression/*
@@ -413,3 +416,8 @@ tight_setup_hold_pins.txt
 # mem-ctrl-ip scratch debug diagrams — local only, not committed.
 /projects/components/mem-ctrl-ip/debug/
 /projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/debug/
+
+# ECC-IP audit evidence is curated and full logs are preserved. Keep this
+# after generated-artifact ignore rules so archived logs/data/scratch stay visible.
+!reports/ecc-ip-audit/
+!reports/ecc-ip-audit/**

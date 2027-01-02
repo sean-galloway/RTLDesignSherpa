@@ -60,7 +60,7 @@ async def cocotb_test_amber_buserr(dut):
     seed = int(os.environ.get("RDS_SEED_BASE", "1"))
     tb = AmberBusErrTB(dut, GEOM["SETS"], GEOM["WAYS"], GEOM["LINE_BYTES"],
                        GEOM["BUS_WIDTH"], seed)
-    await tb.setup()
+    await tb.setup_clocks_and_reset()
     tb.set_profile("fast" if level == "gate" else "normal")
     log = dut._log
     a = tb.addr

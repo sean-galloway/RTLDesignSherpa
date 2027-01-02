@@ -1,0 +1,1 @@
+{"sel": 6, "count": 4000, "outstanding": 8, "txn": 5309, "supplied": 2162, "mem_read": 4744, "read_wasted": 2063, "absorb": 2162, "wb": 1886, "cu_dt": 49, "old_wb": 161, "run_cycles": [62155, 62719]}

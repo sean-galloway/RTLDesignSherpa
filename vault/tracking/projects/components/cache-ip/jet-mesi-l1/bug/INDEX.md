@@ -2,7 +2,7 @@
 
 # projects/components/cache-ip/jet-mesi-l1 — bugs
 
-**Next ID: BUG-015** — never recycle a number, even when its item closed.
+**Next ID: BUG-016** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what
 correct looks like. If you cannot state the expected behaviour, it is an
@@ -14,7 +14,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 14 | done (kept for history) |
+| [closed/](closed/) | 15 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -28,6 +28,7 @@ Each item is **its own file**, `<ID>.md`, inside the directory for its state.
 
 ## Closed
 
+- **BUG-015** ([page](closed/BUG-015.md)) — `formal_status.py` reports NORESULT for `prove_gq`/`cover_gq` because the Makefile names only `prove-gq`/`cover-gq`; direct intended targets PASS. Filed 2026-12-30. CLOSED 2026-12-30.
 - **BUG-010** ([page](closed/BUG-010.md)) — a killed upgrade acknowledged its store and dropped it; on the pair rig both racing stores were lost (P1). Filed 2026-12-11 from ISSUE-004; fixed 2026-12-12 (the killed upgrade replays as a ReadUnique), sim, board and formal done. Closed 2026-12-14 on the Micro Architect's word.
 - **BUG-009** ([page](closed/BUG-009.md)) — the claimed-way first-match decode of jet-prime BUG-006 was in jet too (latent). Filed 2026-12-02; fixed in RTL 2026-12-12, sim green, board bin24 110/110 identical to bin23, formal done. Closed 2026-12-14 on the Micro Architect's word.
 - **BUG-013** ([page](closed/BUG-013.md)) — while a killed upgrade's replay was pending, the held request's stall reason read the replay's set and the replay was invisible to the monitor (P3, observability; jet-prime too). Filed 2026-12-12; fixed in RTL, FULL green, boards identical; formal: the L1 window is structurally unreachable, change kept as a defensive guard. Closed 2026-12-14 on the Micro Architect's word.

@@ -69,7 +69,8 @@ from cocotb.triggers import FallingEdge, Timer
 
 from CocoTBFramework.components.ace.ace_interfaces import AXI4ACESnoopMaster
 from CocoTBFramework.components.ace.ace_transaction import SnoopType
-from CocoTBFramework.components.ace.ace_compliance_checker import ACEComplianceChecker
+from projects.components.cache_ip.common_ip.dv.tbclasses.ace_compliance import (
+    CountedACEChecker, score_ace_compliance, unfed_checker_is_rejected)
 from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
 from TBClasses.amba.amba_random_configs import GAXI_RANDOMIZER_CONFIGS
 
@@ -145,7 +146,7 @@ class L1SnoopRespTB(L1ControlTB):
         self.master = AXI4ACESnoopMaster(
             dut=dut, clock=dut.clk, prefix='m_axi_', log=self.log,
             data_width=self.DATA_WIDTH, addr_width=self.ADDR_WIDTH)
-        self.ace_checker = ACEComplianceChecker(log=self.log)
+        self.ace_checker = CountedACEChecker(log=self.log)
         self._ace_seq = 0
         self._cd_seq = 0
         # grant-tap bookkeeping: the monitor stamps every snoop grant; the
@@ -1200,8 +1201,9 @@ class L1SnoopRespTB(L1ControlTB):
             self.scenarios['real_control_loop'] = True
         self.scenarios['data_integrity'] = True
         self.scenarios['crresp_bit_order'] = True
-        rep = self.ace_checker.get_compliance_report()
-        self._score("ACE compliance violations", rep['total_violations'], 0)
+        score_ace_compliance(self._score, self.ace_checker)
+        self._score("ACE compliance: an unfed checker is rejected",
+                    unfed_checker_is_rejected(), True)
         return self.mismatches == 0
 
     def get_test_report(self):

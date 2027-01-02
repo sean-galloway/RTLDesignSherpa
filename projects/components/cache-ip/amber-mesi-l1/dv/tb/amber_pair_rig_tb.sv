@@ -114,6 +114,12 @@ module amber_pair_rig_tb
 
     output logic                        mon1_valid,
     input  logic                        mon1_ready,
+    // test knob: stall the shared memory's W channel so a write burst stays
+    // in flight until the test releases it (amber ISSUE-002)
+    input  logic                        mem_w_hold,
+    // test knob: delay AC delivery from the fabric to cache 0 (interconnect
+    // latency); the fabric holds ACVALID until the handshake
+    input  logic                        ac0_hold,
     output logic [127:0]                mon1_packet,
     output logic [63:0]                 mon1_timestamp
 );
@@ -183,6 +189,8 @@ module amber_pair_rig_tb
     logic [2:0]               s0_acprot, s1_acprot;
     logic                     s0_acvalid, s1_acvalid;
     logic                     s0_acready, s1_acready;
+    logic                     c0_acready_raw;
+    assign s0_acready = c0_acready_raw && !ac0_hold;
     logic [AMBER_CRRESP_WIDTH-1:0] s0_crresp, s1_crresp;
     logic                     s0_crvalid, s1_crvalid;
     logic                     s0_crready, s1_crready;
@@ -270,8 +278,8 @@ module amber_pair_rig_tb
         .m_axi_acaddr    (s0_acaddr),
         .m_axi_acsnoop   (s0_acsnoop),
         .m_axi_acprot    (s0_acprot),
-        .m_axi_acvalid   (s0_acvalid),
-        .m_axi_acready   (s0_acready),
+        .m_axi_acvalid   (s0_acvalid && !ac0_hold),
+        .m_axi_acready   (c0_acready_raw),
         .m_axi_crresp    (s0_crresp),
         .m_axi_crvalid   (s0_crvalid),
         .m_axi_crready   (s0_crready),
@@ -427,6 +435,8 @@ module amber_pair_rig_tb
     logic                     mem_wlast;
     logic [UW-1:0]            mem_wuser;
     logic                     mem_wvalid, mem_wready;
+    logic                     mem_sram_wready;
+    assign mem_wready = mem_sram_wready && !mem_w_hold;
     logic [IW-1:0]            mem_bid;
     logic [1:0]               mem_bresp;
     logic [UW-1:0]            mem_buser;
@@ -646,8 +656,8 @@ module amber_pair_rig_tb
         .s_axi_wstrb      (mem_wstrb),
         .s_axi_wlast      (mem_wlast),
         .s_axi_wuser      (mem_wuser),
-        .s_axi_wvalid     (mem_wvalid),
-        .s_axi_wready     (mem_wready),
+        .s_axi_wvalid     (mem_wvalid && !mem_w_hold),
+        .s_axi_wready     (mem_sram_wready),
         .s_axi_bid        (mem_bid),
         .s_axi_bresp      (mem_bresp),
         .s_axi_buser      (mem_buser),

@@ -1,0 +1,269 @@
+{
+  "test_count": 0,
+  "tests": [],
+  "groups": {},
+  "overall_protocol_pct": 0.0,
+  "overall_line_pct": 82.17321997874602,
+  "line_files": {
+    "jet_monlite_th.sv": {
+      "covered": 19,
+      "total": 21,
+      "pct": 90.5
+    },
+    "axi_gen_addr.sv": {
+      "covered": 31,
+      "total": 44,
+      "pct": 70.5
+    },
+    "axi_monitor_lite.sv": {
+      "covered": 123,
+      "total": 233,
+      "pct": 52.8
+    },
+    "jet_monlite.sv": {
+      "covered": 83,
+      "total": 88,
+      "pct": 94.3
+    },
+    "monbus_arbiter.sv": {
+      "covered": 14,
+      "total": 35,
+      "pct": 40.0
+    },
+    "l1_pkg.sv": {
+      "covered": 43,
+      "total": 50,
+      "pct": 86.0
+    },
+    "jet_rsp_seq_th.sv": {
+      "covered": 11,
+      "total": 11,
+      "pct": 100.0
+    },
+    "jet_pair_rig_tb.sv": {
+      "covered": 89,
+      "total": 99,
+      "pct": 89.9
+    },
+    "ocelus_common_pkg.sv": {
+      "covered": 3,
+      "total": 61,
+      "pct": 4.9
+    },
+    "jet_core_th.sv": {
+      "covered": 40,
+      "total": 57,
+      "pct": 70.2
+    },
+    "jet_coh_core.sv": {
+      "covered": 250,
+      "total": 271,
+      "pct": 92.3
+    },
+    "l1_axi4_plane.sv": {
+      "covered": 61,
+      "total": 93,
+      "pct": 65.6
+    },
+    "jet_mshr.sv": {
+      "covered": 95,
+      "total": 95,
+      "pct": 100.0
+    },
+    "l1_fill.sv": {
+      "covered": 57,
+      "total": 58,
+      "pct": 98.3
+    },
+    "jet_mon_merge.sv": {
+      "covered": 22,
+      "total": 22,
+      "pct": 100.0
+    },
+    "jet_pair_fabric.sv": {
+      "covered": 434,
+      "total": 487,
+      "pct": 89.1
+    },
+    "gaxi_fifo_sync.sv": {
+      "covered": 5,
+      "total": 5,
+      "pct": 100.0
+    },
+    "l1_cpu_frontend.sv": {
+      "covered": 23,
+      "total": 24,
+      "pct": 95.8
+    },
+    "jet_rsp_seq.sv": {
+      "covered": 23,
+      "total": 23,
+      "pct": 100.0
+    },
+    "l1_data_array.sv": {
+      "covered": 32,
+      "total": 32,
+      "pct": 100.0
+    },
+    "axi4_master_wr.sv": {
+      "covered": 40,
+      "total": 48,
+      "pct": 83.3
+    },
+    "axi4_slave_wr.sv": {
+      "covered": 38,
+      "total": 46,
+      "pct": 82.6
+    },
+    "reset_sync.sv": {
+      "covered": 8,
+      "total": 8,
+      "pct": 100.0
+    },
+    "jet_top.sv": {
+      "covered": 98,
+      "total": 118,
+      "pct": 83.1
+    },
+    "l1_repl.sv": {
+      "covered": 48,
+      "total": 48,
+      "pct": 100.0
+    },
+    "l1_tag_array.sv": {
+      "covered": 18,
+      "total": 18,
+      "pct": 100.0
+    },
+    "counter_freq_invariant.sv": {
+      "covered": 8,
+      "total": 25,
+      "pct": 32.0
+    },
+    "axi4_master_rd.sv": {
+      "covered": 29,
+      "total": 39,
+      "pct": 74.4
+    },
+    "counter_bin.sv": {
+      "covered": 5,
+      "total": 5,
+      "pct": 100.0
+    },
+    "arbiter_round_robin.sv": {
+      "covered": 4,
+      "total": 5,
+      "pct": 80.0
+    },
+    "jet_cpu_plane.sv": {
+      "covered": 33,
+      "total": 33,
+      "pct": 100.0
+    },
+    "sdpram_slave_axi4_axi4.sv": {
+      "covered": 45,
+      "total": 73,
+      "pct": 61.6
+    },
+    "l1_drain.sv": {
+      "covered": 48,
+      "total": 50,
+      "pct": 96.0
+    },
+    "jet_wb_buffer.sv": {
+      "covered": 55,
+      "total": 56,
+      "pct": 98.2
+    },
+    "axi4_master_rd_monlite.sv": {
+      "covered": 33,
+      "total": 61,
+      "pct": 54.1
+    },
+    "l1_monlite.sv": {
+      "covered": 119,
+      "total": 124,
+      "pct": 96.0
+    },
+    "gaxi_skid_buffer.sv": {
+      "covered": 16,
+      "total": 16,
+      "pct": 100.0
+    },
+    "sdpram_core.sv": {
+      "covered": 69,
+      "total": 93,
+      "pct": 74.2
+    },
+    "axi4_slave_rd.sv": {
+      "covered": 32,
+      "total": 40,
+      "pct": 80.0
+    },
+    "fifo_control.sv": {
+      "covered": 7,
+      "total": 7,
+      "pct": 100.0
+    },
+    "l1_mon_group_queue.sv": {
+      "covered": 56,
+      "total": 57,
+      "pct": 98.2
+    },
+    "jet_control.sv": {
+      "covered": 450,
+      "total": 451,
+      "pct": 99.8
+    },
+    "arbiter_priority_encoder.sv": {
+      "covered": 11,
+      "total": 13,
+      "pct": 84.6
+    },
+    "counter_load_clear.sv": {
+      "covered": 4,
+      "total": 4,
+      "pct": 100.0
+    },
+    "ocelus_amba4_pkg.sv": {
+      "covered": 0,
+      "total": 128,
+      "pct": 0.0
+    },
+    "axi4ace_snoop_slave.sv": {
+      "covered": 23,
+      "total": 25,
+      "pct": 92.0
+    },
+    "l1_snoop_resp.sv": {
+      "covered": 37,
+      "total": 43,
+      "pct": 86.0
+    },
+    "axi4_master_wr_monlite.sv": {
+      "covered": 50,
+      "total": 68,
+      "pct": 73.5
+    },
+    "jet_mshr_th.sv": {
+      "covered": 44,
+      "total": 44,
+      "pct": 100.0
+    },
+    "jet_wb_buffer_th.sv": {
+      "covered": 22,
+      "total": 22,
+      "pct": 100.0
+    },
+    "jet_pkg_th.sv": {
+      "covered": 8,
+      "total": 10,
+      "pct": 80.0
+    },
+    "jet_control_th.sv": {
+      "covered": 177,
+      "total": 177,
+      "pct": 100.0
+    }
+  }
+}

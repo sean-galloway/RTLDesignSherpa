@@ -54,6 +54,7 @@ from CocoTBFramework.components.gaxi.gaxi_slave import GAXISlave
 from CocoTBFramework.components.shared.field_config import FieldConfig
 from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
 from CocoTBFramework.components.shared.memory_model import MemoryModel
+from TBClasses.shared.tbbase import TBBase
 
 OPTIONAL = ("lock", "cache", "prot", "qos", "region", "user")
 MEM_BYTES = 1 << 20
@@ -80,7 +81,7 @@ class _WriteMemory:
         return getattr(self._mem, name)
 
 
-class AmberBusErrTB:
+class AmberBusErrTB(TBBase):
     PROFILES = {
         "fast":   {"ready": ([(0, 0)], [1.0]), "resp": ([(0, 0)], [1.0])},
         "normal": {"ready": ([(0, 2), (3, 5)], [0.7, 0.3]),
@@ -88,8 +89,7 @@ class AmberBusErrTB:
     }
 
     def __init__(self, dut, sets: int, ways: int, line: int, bus: int, seed: int) -> None:
-        self.dut = dut
-        self.log = dut._log
+        super().__init__(dut)
         self.sets, self.ways, self.line, self.bus = sets, ways, line, bus
         self.strb = bus // 8
         self.rng = random.Random(seed)
@@ -136,7 +136,13 @@ class AmberBusErrTB:
             return 2
         return None
 
-    async def setup(self) -> None:
+    async def assert_reset(self) -> None:
+        self.dut.aresetn.value = 0
+
+    async def deassert_reset(self) -> None:
+        self.dut.aresetn.value = 1
+
+    async def setup_clocks_and_reset(self) -> None:
         d = self.dut
         cocotb.start_soon(Clock(d.aclk, 10, unit="ns").start())
         for name, val in (("cpu_req_wr_valid", 0), ("cpu_req_wr_data", 0),
@@ -147,7 +153,7 @@ class AmberBusErrTB:
                           ("m_axi_cdready", 1), ("i_mon_time", 0),
                           ("mon_ready", 1), ("wb_err_clear", 0)):
             getattr(d, name).value = val
-        d.aresetn.value = 0
+        await self.assert_reset()
         req_w = 1 + 32 + 1 + self.strb + self.bus
         req_fields = FieldConfig.from_dict(
             field_dict={"data": {"bits": req_w, "default": 0}}, lsb_first=True)
@@ -179,7 +185,7 @@ class AmberBusErrTB:
         self.chans = [rd["AR"], rd["R"], wr["AW"], wr["W"], wr["B"]]
         for _ in range(5):
             await RisingEdge(d.aclk)
-        d.aresetn.value = 1
+        await self.deassert_reset()
         for _ in range(4):
             await RisingEdge(d.aclk)
         while int(d.init_busy.value):

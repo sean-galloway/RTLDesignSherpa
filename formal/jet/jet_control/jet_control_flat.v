@@ -136,13 +136,13 @@ module jet_mshr (
 	output wire [MW - 1:0] retire_idx_o;
 	initial begin
 		if ((MSHR_COUNT < 2) || (MSHR_COUNT > 16))
-			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:224:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: MSHR_COUNT must be in 2..16 (J1)");
+			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:230:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: MSHR_COUNT must be in 2..16 (J1)");
 		if ((SETS & (SETS - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:226:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: SETS must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:232:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: SETS must be a power of two");
 		if (((WAYS & (WAYS - 1)) != 0) || (WAYS < 2))
-			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:228:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: WAYS must be a power of two >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:234:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: WAYS must be a power of two >= 2");
 		if (LINE_W <= SET_W)
-			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:230:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: LINE_W must exceed the set-index width");
+			$display("Error [%0t] .flat_build/prep/jet_mshr.sv:236:13 - jet_mshr.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_mshr: LINE_W must exceed the set-index width");
 	end
 	reg [MSHR_COUNT - 1:0] r_valid;
 	reg [LINE_W - 1:0] r_line [0:MSHR_COUNT - 1];
@@ -433,16 +433,16 @@ module jet_wb_buffer (
 	input wire [1:0] sn_eff_i;
 	output reg [OCC_W - 1:0] wb_occupancy_o;
 	initial if ((LINE_W + OFFSET_W) != ADDR_WIDTH)
-		$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:184:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_W + $clog2(LINE_BYTES) must equal ADDR_WIDTH");
+		$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:189:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_W + $clog2(LINE_BYTES) must equal ADDR_WIDTH");
 	initial begin
 		if ((VICTIM_DEPTH < 1) || (VICTIM_DEPTH > 4))
-			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:194:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: VICTIM_DEPTH must be in 1..4 (J5)");
+			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:199:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: VICTIM_DEPTH must be in 1..4 (J5)");
 		if ((LINE_BYTES & (LINE_BYTES - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:196:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_BYTES must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:201:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_BYTES must be a power of two");
 		if ((BUS_WIDTH % 8) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:198:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: BUS_WIDTH must be a multiple of 8");
+			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:203:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: BUS_WIDTH must be a multiple of 8");
 		if (FILL_BEATS < 2)
-			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:200:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_BYTES / BUS_WIDTH*8 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_wb_buffer.sv:205:13 - jet_wb_buffer.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_wb_buffer: LINE_BYTES / BUS_WIDTH*8 must be >= 2");
 	end
 	reg [VICTIM_DEPTH - 1:0] r_valid;
 	reg [VICTIM_DEPTH - 1:0] r_allocated;
@@ -626,9 +626,9 @@ module jet_rsp_seq (
 	input wire rsp_ready_i;
 	initial begin
 		if ((RSP_DEPTH < 2) || (RSP_DEPTH > 32))
-			$display("Error [%0t] .flat_build/prep/jet_rsp_seq.sv:129:13 - jet_rsp_seq.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_rsp_seq: RSP_DEPTH must be in 2..32 (J4)");
+			$display("Error [%0t] .flat_build/prep/jet_rsp_seq.sv:134:13 - jet_rsp_seq.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_rsp_seq: RSP_DEPTH must be in 2..32 (J4)");
 		if ((BUS_WIDTH < 8) || (BUS_WIDTH > 512))
-			$display("Error [%0t] .flat_build/prep/jet_rsp_seq.sv:131:13 - jet_rsp_seq.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_rsp_seq: BUS_WIDTH out of supported range");
+			$display("Error [%0t] .flat_build/prep/jet_rsp_seq.sv:136:13 - jet_rsp_seq.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_rsp_seq: BUS_WIDTH out of supported range");
 	end
 	reg [RSP_DEPTH - 1:0] r_valid;
 	(* ram_style = "distributed" *) reg [BUS_WIDTH - 1:0] r_data [0:RSP_DEPTH - 1];
@@ -976,19 +976,19 @@ module jet_control (
 	output wire ctrl_error_o;
 	initial begin
 		if ((16 & (16 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:456:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 16 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:476:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 16 must be a power of two");
 		if ((64 & (64 - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:458:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:478:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 must be a power of two");
 		if ((FILL_BEATS & (FILL_BEATS - 1)) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:460:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 / 64*8 must be a power of two");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:480:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 / 64*8 must be a power of two");
 		if ((64 % 8) != 0)
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:462:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 must be a multiple of 8");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:482:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 64 must be a multiple of 8");
 		if (2 < 2)
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:464:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be >= 2");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:484:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be >= 2");
 		if ((2 < 2) || (2 > 16))
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:466:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be in 2..16 (J1)");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:486:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be in 2..16 (J1)");
 		if ((2 < 1) || (2 > 4))
-			$display("Error [%0t] .flat_build/prep/jet_control.sv:468:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be in 1..4 (J5)");
+			$display("Error [%0t] .flat_build/prep/jet_control.sv:488:13 - jet_control.<unnamed_block>.<unnamed_block>\n msg: ", $time, "jet_control: 2 must be in 1..4 (J5)");
 	end
 	localparam [2:0] STALL_NONE = 3'd0;
 	localparam [2:0] STALL_MSHR_FULL = 3'd1;

@@ -114,6 +114,11 @@
 //   Plan: dv/testplans/jet_prime_wb_buffer_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-prime-mesi-l1/dv/tests/test_jet_prime_wb_buffer.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - partial capture slot paused too long / never completed
+//
 //==============================================================================
 
 module jet_prime_wb_buffer
@@ -397,34 +402,5 @@ module jet_prime_wb_buffer
             r_data[{r_open_slot, r_beats_rcvd[r_open_slot]}] <= cap_beat_data_i;
         end
     end
-
-    // ------------------------------------------------------------------
-    // Simulation-only contract checks
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // A capture that pauses (cap_i deasserts before the line is complete)
-    // must eventually resume and complete; otherwise the slot leaks.
-    // We bound the pause in simulation so a stuck-open slot fails loudly.
-    localparam int MAX_PAUSE_CYC = 1023;
-    // Make the counter one bit wider than the maximum pause so it can
-    // represent MAX_PAUSE_CYC + 1; the assertion below then has a real
-    // reachable state in which it can fire.
-    localparam int PAUSE_CNT_W   = $clog2(MAX_PAUSE_CYC + 2);
-    logic [PAUSE_CNT_W-1:0] r_pause_cnt;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            r_pause_cnt <= '0;
-        end else if (r_open && !cap_i) begin
-            r_pause_cnt <= r_pause_cnt + 1'b1;
-        end else begin
-            r_pause_cnt <= '0;
-        end
-    end
-
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (r_pause_cnt <= PAUSE_CNT_W'(MAX_PAUSE_CYC)))
-        else $error("jet_prime_wb_buffer: partial capture slot paused too long / never completed");
-    // pragma translate_on
 
 endmodule : jet_prime_wb_buffer

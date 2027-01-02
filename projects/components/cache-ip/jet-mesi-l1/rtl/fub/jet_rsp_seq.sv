@@ -91,6 +91,11 @@
 //   Plan: dv/testplans/jet_rsp_seq_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-mesi-l1/dv/tests/test_jet_rsp_seq.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - cpl_tag_i out of range
+//
 //==============================================================================
 
 module jet_rsp_seq
@@ -227,15 +232,6 @@ module jet_rsp_seq
         end
     )
 
-    // pragma translate_off
-    // (the cast needs SEQ_W+1 bits: RSP_DEPTH itself does not fit in
-    // SEQ_W when RSP_DEPTH is a power of two -- MSHR_COUNT=2 gives
-    // RSP_DEPTH=4, SEQ_W=2, and 2'(4) == 0 would fire on every deposit)
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (cpl_i |-> ({1'b0, cpl_tag_i} < (SEQ_W+1)'(RSP_DEPTH))))
-        else $error("jet_rsp_seq: cpl_tag_i out of range (%0d >= %0d)",
-                    cpl_tag_i, RSP_DEPTH);
-    // pragma translate_on
 
     // payload store (see the declaration): deposit writes the tag's word
     always_ff @(posedge clk) begin

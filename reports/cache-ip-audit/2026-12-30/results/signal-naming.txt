@@ -1,0 +1,3 @@
+Scanning 93 SystemVerilog files in projects/components/cache-ip...
+
+No signal naming conflicts detected!

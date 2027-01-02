@@ -12,5 +12,8 @@
 # The write-port arbiter (jet BUG-006)
 -f $REPO_ROOT/rtl/common/filelists/arbiter_round_robin.f
 
+# Reset macros
++incdir+$REPO_ROOT/rtl/amba/includes
+
 # The fabric
 $JET_ROOT/rtl/top/jet_pair_fabric.sv

@@ -1092,13 +1092,13 @@ class JetCoreTB(L1ControlTB):
 
         cd = None
         if line in self.wb and line not in self.wb_passed:
-            # WB snarf: answered at M from the capture snapshot.  Every
-            # snoop changes a Modified line, so the entry passes the line
-            # on and ends -- unless its drain has started, when it drains
-            # (the AW cannot be withdrawn) and answers no further snoop
-            # (jet-prime BUG-002).  The TB stands in for the manager: a
-            # PassDirty line is absorbed into memory here, as a fabric
-            # does, so a later refetch reads it
+            # WB snarf: answered at M from the capture snapshot.  A snoop
+            # that changes a Modified line passes the entry on and ends it
+            # -- unless its drain has started, when it drains (the AW cannot
+            # be withdrawn) and answers no further snoop (jet-prime BUG-002).  A DVM
+            # leaves M as M (common-ip BUG-003): the entry stays and drains.
+            # The TB stands in for the manager: a PassDirty line is absorbed
+            # into memory here, as a fabric does, so a later refetch reads it
             res = oracle_step('M', name)
             self.wb_grants += 1
             if (res.crresp >> CRRESP_DT) & 1:
@@ -1106,12 +1106,13 @@ class JetCoreTB(L1ControlTB):
                 if (res.crresp >> CRRESP_PD) & 1:
                     self.memory_model.write(self._base_of(line),
                                             bytearray(cd))
-            if self.draining == line:
-                self.wb_passed.add(line)
-            else:
-                del self.wb[line]
-                self.wb_order.remove(line)
-                self.wb_ended += 1
+            if res.next_state != 'M':
+                if self.draining == line:
+                    self.wb_passed.add(line)
+                else:
+                    del self.wb[line]
+                    self.wb_order.remove(line)
+                    self.wb_ended += 1
         elif line in self.entries:
             e = self.entries[line]
             if not e['ar'] or not e['beats']:
@@ -1439,6 +1440,28 @@ class JetCoreTB(L1ControlTB):
         self._score("b4: readback hits (no refetch)",
                     self.accept_log[-1], 'hit')
         self._scenario('PendArmedDowngradeRO')
+
+    async def _s_wb_dvm_noop(self):
+        """A DVM on a write-back-buffer line changes nothing (common-ip
+        BUG-003): the entry still answers the next snoop and, if not passed
+        on, still drains.  Directed so every level covers it (the 10k soak
+        was the only cover, and the TB model dropped the entry)."""
+        s = 1 % self.SETS
+        self.set_profile('drainslow')
+        hit = False
+        for i in range(4 * self.WAYS):
+            await self._txn(self._compose_addr(0x300 + i, s), 1,
+                            label=f'dvm:wr[{i}]')
+            if self.wb:
+                tgt = list(self.wb.keys())[-1]
+                await self._snoop(tgt, 'SNOOP_DVM', label='dvm:noop')
+                await self._snoop(tgt, 'SNOOP_READ_SHARED', label='dvm:after')
+                hit = True
+                break
+        self._score("dvm: a write-back entry was snooped", hit, True)
+        self.set_profile('fast')
+        await self._await_all_responses('dvm')
+        self._scenario('WbDvmNoop')
 
     async def _s_victim_claim_stall(self):
         """The Task-6-review deferred pin: w_victim_claimed (the
@@ -2144,6 +2167,7 @@ class JetCoreTB(L1ControlTB):
         await self._s_snoop_sequence()
         await self._s_snoop_pending_fill()
         await self._s_pend_armed_downgrade_ro()
+        await self._s_wb_dvm_noop()
         await self._s_victim_claim_stall()
         await self._s_killed_upgrade()
         await self._s_response_tag_order()

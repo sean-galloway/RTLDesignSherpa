@@ -17,6 +17,7 @@ DUT -- this yosys build has no working `bind` at all; see the task report).
 | `amber_pending_fill_bypass/` | pf state accuracy, beat-mask monotonicity, load/clear/beat priority | z3 (house) | 25 |
 | `amber_victim/` | never loaded while busy, handoff payload exact/stable, drain-done ordering | z3 | 20 |
 | `amber_snoop_resp/` | AC/CR/CD ordering (CR only after CDLAST), one closed response per AC, CR payload integrity through the skid FIFO | boolector | 80 |
+| `amber_pair_fabric/` | port-level handshakes only: AR, W and B transfer on the cache and memory side together, every fabric-driven VALID and payload (AR/AW/W/B/AC) holds until READY, no AW while a B is owed; the responder is held to CR-after-the-whole-CD-line; a cover per stall (amber ISSUE-001). No coherence property. Twin: `../jet/jet_pair_fabric/` | boolector | 30 |
 
 Run: `make prove [prove-live] cover` in each directory (control safety
 takes minutes with the `memory_map` encoding; run one sby instance per

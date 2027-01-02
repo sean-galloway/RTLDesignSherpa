@@ -152,6 +152,9 @@ module formal_basalt_top (
     // memory but owns no line or way; x_m_own is the owner view. In a flat
     // without SPEC_EN both are 0 and x_m_own is x_m_busy.
     logic [1:0] x_m_sp, x_m_drop, x_m_skip, x_m_ownr;
+    // read by the ap_sp_* checks in every build, not only under PROVE_IND
+    logic [1:0] x_m_inv, x_m_vd;
+    logic [2:0] x_m_beat [2];
     logic       x_lk_sp, x_lk_sm;
     wire  [1:0] x_m_own = x_m_busy & ~x_m_sp & ~x_m_drop;
     (* anyconst *) logic [1:0] f_spec_mode;
@@ -195,7 +198,6 @@ module formal_basalt_top (
     logic        x_wp_prio;          // the write port's priority for the head write slot
     logic [3:0]  x_init_set;         // the reset sweep's next set
     logic        x_ar_vld, x_ar_pass, x_ar_m; // ctrl's memory AR register
-    logic [1:0]  x_m_inv;
     logic [FWW-1:0] x_wa, x_ww, x_wd, x_wb;  // write-slot pointers
     logic [FWS-1:0] x_w_lastin;
     logic [1:0]  x_ws_id [FWS];
@@ -240,7 +242,6 @@ module formal_basalt_top (
     logic        x_c_veq, x_c_vset;
     logic [43:0] x_c_tags;                   // way 0 [43:22], way 1 [21:0]
     logic [25:0] x_c_lo, x_c_hi;
-    logic [1:0]  x_m_vd;
     logic [FWS-1:0] x_ws_vh, x_ws_go;
     logic        x_m_vi [2], x_ws_vi [FWS], x_ws_way [FWS];
     logic [3:0]  x_ws_set [FWS];
@@ -254,7 +255,6 @@ module formal_basalt_top (
     logic [1:0]  x_he_e, x_he_cap_e;
     logic [2:0]  x_he_k, x_he_cap_k;
     logic [3:0]  x_rt_hcnt [3];
-    logic [2:0]  x_m_beat [2];
     logic [1:0]  x_m_ent [2], x_m_err;
     logic [31:0] x_rt_addr [3];
     logic [2:0]  x_rt_size [3], x_rt_wd [3];
@@ -331,6 +331,8 @@ module formal_basalt_top (
         .\u_ctrl.r_m_busy (x_m_busy), .\u_ctrl.r_m_vh (x_m_vh), .\u_ctrl.r_m_ar (x_m_ar),
         .\u_ctrl.r_m_sp (x_m_sp), .\u_ctrl.r_m_drop (x_m_drop),
         .\u_ctrl.r_m_skip (x_m_skip), .\u_ctrl.r_m_own (x_m_ownr),
+        .\u_ctrl.r_m_inv (x_m_inv), .\u_ctrl.r_m_vd (x_m_vd),
+        .\u_ctrl.r_m_beat[0] (x_m_beat[0]), .\u_ctrl.r_m_beat[1] (x_m_beat[1]),
         .\u_ctrl.r_lk_sp (x_lk_sp), .\u_ctrl.r_lk_sm (x_lk_sm),
         .\u_ctrl.r_m_line[0] (x_m_line[0]), .\u_ctrl.r_m_line[1] (x_m_line[1]),
         .\u_ctrl.r_m_set[0] (x_m_set[0]), .\u_ctrl.r_m_set[1] (x_m_set[1]),
@@ -386,7 +388,6 @@ module formal_basalt_top (
         , .\u_ctrl.r_ar_vld (x_ar_vld)
         , .\u_ctrl.r_ar_pass (x_ar_pass)
         , .\u_ctrl.r_ar_m (x_ar_m)
-        , .\u_ctrl.r_m_inv (x_m_inv)
         , .\u_ctrl.r_wa (x_wa)
         , .\u_ctrl.r_ww (x_ww)
         , .\u_ctrl.r_wd (x_wd)
@@ -479,7 +480,6 @@ module formal_basalt_top (
         , .\u_ctrl.r_c_cls (x_c_cls)
         , .\u_ctrl.r_c_lo (x_c_lo)
         , .\u_ctrl.r_c_hi (x_c_hi)
-        , .\u_ctrl.r_m_vd (x_m_vd)
         , .\u_ctrl.r_ws_vh (x_ws_vh)
         , .\u_ctrl.r_ws_go (x_ws_go)
         , .\u_ctrl.r_rs_cur (x_rs_cur)
@@ -517,8 +517,6 @@ module formal_basalt_top (
         , .\u_rtab.r_hcnt[0] (x_rt_hcnt[0])
         , .\u_rtab.r_hcnt[1] (x_rt_hcnt[1])
         , .\u_rtab.r_hcnt[2] (x_rt_hcnt[2])
-        , .\u_ctrl.r_m_beat[0] (x_m_beat[0])
-        , .\u_ctrl.r_m_beat[1] (x_m_beat[1])
         , .\u_ctrl.r_m_ent[0] (x_m_ent[0])
         , .\u_ctrl.r_m_ent[1] (x_m_ent[1])
         , .\u_ctrl.r_m_err (x_m_err)

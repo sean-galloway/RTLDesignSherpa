@@ -89,6 +89,17 @@
 //   Plan: dv/testplans/jet_core_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-mesi-l1/dv/tests/test_jet_core.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - fill launch accepted during a victim capture
+//   - fill launch accepted on a dirty-victim alloc cycle
+//   - fill launch accepted while the engine is busy
+//   - held fill launch with no pending alloc record
+//   - fill launch dropped from the coh sideband
+//   - collided drain start not replayed
+//   - pending WRITE_BACK replay not driven
+//
 //==============================================================================
 
 module jet_top
@@ -697,57 +708,5 @@ module jet_top
         .mon_packet    (mon_packet),
         .mon_timestamp (mon_timestamp)
     );
-
-    // ------------------------------------------------------------------
-    // Simulation-only integration checks (the launch-adapter and sideband
-    // nets live in the coherence core plane; tapped read-only, the
-    // sanctioned l1_core pattern)
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // The launch adapter never lets a fill's beats race the victim
-    // capture (MAS ch02/01 fill-engine contract): no accept while a
-    // capture streams, and never on the cycle a dirty-victim capture
-    // opens (cap_busy_o rises one cycle later).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !u_coh.ctrl_cap_busy))
-        else $error("jet_top: fill launch accepted during a victim capture");
-
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !(u_coh.ctrl_mshr_alloc
-                                   & u_coh.ctrl_mshr_alloc_wb_valid)))
-        else $error("jet_top: fill launch accepted on a dirty-victim alloc cycle");
-
-    // The engine is idle exactly when the adapter is not busy.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !u_coh.r_eng_busy))
-        else $error("jet_top: fill launch accepted while the engine is busy");
-
-    // A held launch is always the pending record's (no same-cycle alloc).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        ((u_coh.w_fill_accept & (u_coh.ctrl_fill_cls != JET_CLS_CU)
-          & ~(u_coh.ctrl_mshr_alloc & u_coh.mshr_alloc_gnt))
-         |-> u_coh.r_pend_valid))
-        else $error("jet_top: held fill launch with no pending alloc record");
-
-    // The D-8 sideband never drops a fill launch (a drain-start collision
-    // replays the WRITE_BACK the next cycle -- see the sideband note).
-    // The sideband is registered at the jet_coh_core boundary (ISSUE-001),
-    // so the pulse is visible the cycle AFTER the accept.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |=> (coh_req_valid
-                            && (coh_req_type != 3'(AMBER_ACE_WRITE_BACK)))))
-        else $error("jet_top: fill launch dropped from the coh sideband");
-    // a drain-start/fill-launch collision registers the replay
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        ((u_coh.ctrl_drain_start & u_coh.w_fill_accept)
-         |=> u_coh.r_wb_coh_pend))
-        else $error("jet_top: collided drain start not replayed");
-    // a pending replay always drives the sideband when no fill wins
-    wire w_wb_replay_fires = u_coh.r_wb_coh_pend & ~u_coh.w_fill_accept;
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (w_wb_replay_fires |=> (coh_req_valid
-                                && (coh_req_type == 3'(AMBER_ACE_WRITE_BACK)))))
-        else $error("jet_top: pending WRITE_BACK replay not driven");
-    // pragma translate_on
 
 endmodule : jet_top

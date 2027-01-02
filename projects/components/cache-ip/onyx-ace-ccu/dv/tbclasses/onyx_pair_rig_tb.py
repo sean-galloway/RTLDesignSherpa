@@ -76,6 +76,7 @@ from CocoTBFramework.components.ace.ace_field_configs import (
     DOMAIN_NON_SHAREABLE,
     DOMAIN_OUTER_SHAREABLE,
 )
+from projects.components.cache_ip.common_ip.dv.tbclasses.ace_compliance import score_ace_compliance
 from projects.components.cache_ip.common_ip.dv.golden.l1_fsm_oracle import step as oracle_step
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -905,8 +906,7 @@ class OnyxPairRigTB(JetPairRigTB):
         self._score("io: no WriteNoSnoop left awaiting its AW", len(self.io_pass), 0)
         self._score("io: no IO write left mid-burst", self.io_aw_cur, None)
         for c in range(2):
-            rep = self.ace_checkers[c].get_compliance_report()
-            self._score(f"ACE compliance violations (cache{c})", rep['total_violations'], 0)
+            score_ace_compliance(self._score, self.ace_checkers[c], f'cache{c}')
         if self.USE_MONITOR == 0:
             for c in range(2):
                 self._score(f"nomon{c}: observer silent", self._mon_pkts[c], 0)

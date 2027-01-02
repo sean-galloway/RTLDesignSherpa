@@ -113,6 +113,12 @@
 //   Location: projects/components/cache-ip/jet-mesi-l1/dv/tests/test_jet_mshr.py
 //   Run: pytest projects/components/cache-ip/jet-mesi-l1/dv/tests/test_jet_mshr.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - granted alloc duplicates a live entry's line
+//   - alloc_set_i inconsistent with alloc_line_i
+//
 //==============================================================================
 
 module jet_mshr
@@ -461,38 +467,5 @@ module jet_mshr
             end
         end
     )
-
-    // =========================================================================
-    // Per-set claim counters: alloc grants increment, retires decrement
-    // (guarded on the entry being live), and a same-cycle pair to one set
-    // nets -- the counter holds.
-    // =========================================================================
-
-    // (set-claim counters removed: see w_set_claims above)
-
-    // =========================================================================
-    // Simulation-only contract checks (Task 5 integration hardening)
-    // =========================================================================
-    // pragma translate_off
-    // A granted alloc whose line already matches a valid entry is a
-    // contract violation (the lookup stage must merge onto it instead).
-    logic [MSHR_COUNT-1:0] w_alloc_hits;
-
-    always_comb begin
-        for (int e = 0; e < MSHR_COUNT; e++) begin
-            w_alloc_hits[e] = r_valid[e] & (r_line[e] == alloc_line_i);
-        end
-    end
-
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (alloc_gnt_o |-> !(|w_alloc_hits)))
-        else $error("jet_mshr: granted alloc duplicates a live entry's line");
-
-    // jet_control owns the address decode; the claim bank trusts
-    // alloc_set_i, so it must match the line's set field.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (alloc_gnt_o |-> (alloc_set_i == alloc_line_i[SET_W-1:0])))
-        else $error("jet_mshr: alloc_set_i inconsistent with alloc_line_i");
-    // pragma translate_on
 
 endmodule : jet_mshr

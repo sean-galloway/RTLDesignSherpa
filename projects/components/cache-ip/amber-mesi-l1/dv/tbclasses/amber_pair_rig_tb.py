@@ -67,7 +67,8 @@ from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
 from CocoTBFramework.components.shared.field_config import FieldConfig
 from CocoTBFramework.components.gaxi.gaxi_master import GAXIMaster
 from CocoTBFramework.components.gaxi.gaxi_slave import GAXISlave
-from CocoTBFramework.components.ace.ace_compliance_checker import ACEComplianceChecker
+from projects.components.cache_ip.common_ip.dv.tbclasses.ace_compliance import (
+    CountedACEChecker, score_ace_compliance)
 from CocoTBFramework.components.ace.ace_transaction import (
     CRRESP,
     SnoopType,
@@ -299,8 +300,8 @@ class AmberPairRigTB(TBBase):
         self._cd_started = [False, False]
         self._cur_snoop_type = [None, None]
         self._cd_beats = [0, 0]
-        self.ace_checkers = [ACEComplianceChecker(log=self.log),
-                             ACEComplianceChecker(log=self.log)]
+        self.ace_checkers = [CountedACEChecker(log=self.log),
+                             CountedACEChecker(log=self.log)]
         self.mon_mode = 'free'
         self._mon_pkts = [[], []]
         self._drop_count = [0, 0]
@@ -442,6 +443,8 @@ class AmberPairRigTB(TBBase):
 
         d.mon0_ready.value = 1
         d.mon1_ready.value = 1
+        d.mem_w_hold.value = 0
+        d.ac0_hold.value = 0
 
         await self.assert_reset()
         cocotb.start_soon(self._monitor())
@@ -1602,39 +1605,60 @@ class AmberPairRigTB(TBBase):
             txn = await clean
             n_snoops += len(txn.get('snoop_states', []))
             states.extend(txn.get('snoop_states', []))
-        # targeted: the peer hits the very line the walk is gathering, so
-        # its snoop is granted while that line's WriteClean is in flight
-        # (the installed line must take the downgrade; the commit must
-        # leave it)
+        # targeted: a snoop for the very line the walk is writing back is
+        # granted while that WriteClean is in flight (the installed line must
+        # take the downgrade; the commit must leave it). The fabric presents
+        # an AC only when the cache is snoop-safe, so the grant lands inside
+        # the drain only if the AC is already in flight: the harness delays
+        # its delivery (ac0_hold) until the walk is draining that line, and
+        # holds the memory W channel (mem_w_hold) so the drain cannot finish
+        # first. Left to chance this was seed luck (amber ISSUE-002).
         n_target = 0
+        cm0 = self.caches[0]
         for rnd in range(3):
-            addrs = []
             sset = (base_set + 9 + rnd) % self.SETS
             for i in range(min(self.WAYS, 3)):
                 a = self._compose_addr(self._ctag(sset), sset)
                 await self._txn(0, a, 1, label=f'gt{rnd}_w{i}')
-                addrs.append(a)
-            clean = cocotb.start_soon(self._txn_clean(0, f'gt{rnd}_clean'))
-            ctrl = self._amber(0).u_coh.u_control
-            seen = 0
-            while not clean.done():
+            dirty = sorted((s_, w_, cm0.tags[(s_, w_)])
+                           for (s_, w_), v in cm0.slot_state.items() if v == 'M')
+            set_idx, _, line = dirty[rnd % len(dirty)]
+            a = self._base_of(line)
+            self.dut.ac0_hold.value = 1
+            peer = cocotb.start_soon(
+                self._txn(1, a, rnd % 2, label=f'gt{rnd}_p'))
+            for _ in range(200):
                 await self._negedge_settled()
-                if int(self._amber(0).ctrl_state.value) != ST_CLEAN_GATHER:
+                if int(self.dut.u_fabric.s0_acvalid.value):
+                    break
+            self._score(f"gt{rnd}: AC pending at cache 0",
+                        int(self.dut.u_fabric.s0_acvalid.value), 1)
+            clean = cocotb.start_soon(self._txn_clean(0, f'gt{rnd}_clean'))
+            before = self.stats.get('clean_line_snoops', 0)
+            for _ in range(2000):
+                await self._negedge_settled()
+                cur = (cm0.cur_txn or {}).get('cur')
+                if cur is None or cur[2] != line:
                     continue
-                seen += 1
-                if seen > 1 + rnd:
-                    continue
-                set_idx = (int(ctrl.req_addr_q.value) >> self.OFFSET_BITS) \
-                    & self.SET_MASK
-                tag = int(ctrl.victim_tag_q.value)
-                a = self._compose_addr(tag, set_idx)
-                we = 1 if (seen + rnd) % 2 else 0
-                await self._txn(1, a, we, label=f'gt{rnd}_p{seen}')
-                n_target += 1
+                self.dut.mem_w_hold.value = 1
+                if int(self._amber(0).ctrl_state.value) == ST_MISS_DRAIN:
+                    break
+            # release just after a rising edge: the channel monitors sample at
+            # the falling edge and must see this AC handshake
+            await RisingEdge(self.dut.clk)
+            self.dut.ac0_hold.value = 0
+            for _ in range(200):
+                if self.stats.get('clean_line_snoops', 0) > before:
+                    break
+                await self._negedge_settled()
+            self.dut.mem_w_hold.value = 0
+            await peer
             await clean
-        self._score("g: a snoop granted on the line whose WriteClean is "
-                    "in flight", self.stats.get('clean_line_snoops', 0) > 0,
-                    True)
+            self._score(f"gt{rnd}: snoop granted on the line whose "
+                        f"WriteClean is in flight",
+                        self.stats.get('clean_line_snoops', 0) > before, True)
+            n_target += 1
+        self._score("g: targeted peer requests issued", n_target, 3)
         self.log.info(f"g: {n_target} targeted peer requests, "
                       f"{self.stats.get('clean_line_snoops', 0)} snoops on "
                       f"the line mid-WriteClean")
@@ -1745,9 +1769,7 @@ class AmberPairRigTB(TBBase):
         self._score("fabric: at least one coherence grant",
                     sum(self.stats['grants']) > 0, True)
         for c in range(2):
-            rep = self.ace_checkers[c].get_compliance_report()
-            self._score(f"ACE compliance violations (cache{c})",
-                        rep['total_violations'], 0)
+            score_ace_compliance(self._score, self.ace_checkers[c], f'cache{c}')
         if self.USE_MONITOR == 0:
             for c in range(2):
                 cm = self.caches[c]

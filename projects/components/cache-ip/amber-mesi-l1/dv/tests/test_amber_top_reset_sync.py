@@ -14,6 +14,10 @@ Geometry is pinned small (4 sets) so the walk is a handful of cycles and
 the +N sync latency is resolvable. Memory/snoop/sideband inputs stay
 idle: acceptance precedes any downstream response.
 
+Depth (TEST_LEVEL): the deassert instant within the clock period. gate does
+one; func and full repeat the whole reset at more instants, each from the
+state the previous pass left (mid-transaction).
+
 Author: RTL Design Sherpa
 Created: 2026-10-14
 """
@@ -30,6 +34,7 @@ from cocotb_test.simulator import run
 from TBClasses.shared.utilities import (get_paths, create_view_cmd,
                                         get_repo_root, sim_build_path)
 from TBClasses.shared.filelist_utils import get_sources_from_filelist
+from TBClasses.shared.test_levels import level_env, reg_level_grid
 
 repo_root = get_repo_root()
 sys.path.insert(0, repo_root)
@@ -46,6 +51,8 @@ GEOM = dict(SETS=4, WAYS=2, LINE_BYTES=32, BUS_WIDTH=32, REPL_POLICY=0,
 # output stage (2026-11-07, the CLR fan-out item of the FPGA review) one
 # more. Bound = measured + N + 1.
 MIN_INIT_COMPLETE_CYCLES = 8
+# deassert delay in ns after a falling edge (10 ns clock, edges avoided)
+DEASSERT_NS = {'gate': (2,), 'func': (1, 2, 3, 4), 'full': (1, 2, 3, 4, 6, 7, 8, 9)}
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
@@ -81,12 +88,27 @@ async def cocotb_test_amber_top_reset_sync(dut):
     dut.i_mon_time.value = 0
     dut.mon_ready.value = 1
 
+    level = os.environ.get('TEST_LEVEL', 'gate')
+    counts = []
+    for offset_ns in DEASSERT_NS[level]:
+        counts.append(await _reset_pass(dut, offset_ns))
+    assert len(set(counts)) == 1, (
+        f"init walk length depends on the deassert instant: {counts}")
+    dut._log.info("reset_sync %s: %d deassert instants, %d cycles each",
+                  level, len(counts), counts[0])
+
+
+async def _reset_pass(dut, offset_ns):
+    """One assert / asynchronous deassert / walk / smoke / async-assert pass;
+    returns the edge count from deassert to init_busy low."""
+    await FallingEdge(dut.aclk)
+    dut.aresetn.value = 0
     # Hold reset through several edges, then deassert asynchronously:
     # two nanoseconds after a falling edge, off every clock boundary.
     for _ in range(5):
         await RisingEdge(dut.aclk)
     await FallingEdge(dut.aclk)
-    await Timer(2, "ns")
+    await Timer(offset_ns, "ns")
     dut.aresetn.value = 1
 
     # Count edges from deassert until the init walk completes.
@@ -132,16 +154,18 @@ async def cocotb_test_amber_top_reset_sync(dut):
     await ReadOnly()
     assert dut.init_busy.value == 1, (
         "mid-cycle reset assertion did not re-enter init asynchronously")
+    return cycles
 
 
-def test_amber_top_reset_sync(request):
+@pytest.mark.parametrize("test_level", reg_level_grid())
+def test_amber_top_reset_sync(request, test_level):
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
         filelist_path=f'{FILELIST_DIR}/amber_top.f')
 
-    test_name = TEST_PREFIX
+    test_name = f'{TEST_PREFIX}_{test_level}'
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f'{test_name}.log')
     sim_build = sim_build_path(tests_dir, test_name)
@@ -152,6 +176,7 @@ def test_amber_top_reset_sync(request):
         'LOG_PATH': log_path,
         'COCOTB_RESULTS_FILE': results_path,
         'COCOTB_LOG_LEVEL': 'INFO',
+        **level_env(test_level),
     }
 
     compile_args = (["--trace-fst", "--trace-structs", "--trace-depth", "99"]

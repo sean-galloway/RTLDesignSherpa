@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/basalt-wb-l2 — tasks
 
-**Next ID: TASK-009** — never recycle a number, even when its item closed.
+**Next ID: TASK-010** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 8 | done (kept for history) |
+| [closed/](closed/) | 9 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -29,6 +29,7 @@ by construction rather than by discipline.
 
 ## Closed
 
+- **TASK-009** ([page](closed/TASK-009.md)) — replace the basalt latency wrappers' hard-coded gate level with a real REG_LEVEL grid and TEST_LEVEL-dependent work. Filed 2026-12-30. CLOSED 2026-12-30.
 - **TASK-002** ([page](closed/TASK-002.md)) — cache-ip board work on the Genesys2 with gabbro DDR3: basalt at an EXT_AXI insertion point in gabbro's rig, a gabbro 1x4 bridge, 64-bit engines geared by gabbro; larger caches 256 KB / 8 ways and 512 KB / 16 ways built and board-passed. Filed 2026-12-04; started 2026-12-05; closed 2026-12-18 by the Micro Architect.
 - **TASK-001** ([page](closed/TASK-001.md)) — basalt v1, the memory-side write-back L2 per the D rulings. PRD criteria 1-6 hold; T1 data integrity is off formal by decision. Closed 2026-12-18, when ISSUE-001 (criterion 3's time bounds) closed.
 - **TASK-008** ([page](closed/TASK-008.md)) — the book-conformance chapter and the drifted HAS chapters brought to the MAS and RTL, the owner rule restored, and the block diagram redrawn as built (two fresh-reviewer rounds). Closed 2026-12-12 on the Micro Architect's word.

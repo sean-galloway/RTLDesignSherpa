@@ -1,0 +1,169 @@
+{
+  "test_count": 0,
+  "tests": [],
+  "groups": {},
+  "overall_protocol_pct": 0.0,
+  "overall_line_pct": 86.19676945668135,
+  "line_files": {
+    "l1_core.sv": {
+      "covered": 69,
+      "total": 85,
+      "pct": 81.2
+    },
+    "l1_pkg.sv": {
+      "covered": 50,
+      "total": 50,
+      "pct": 100.0
+    },
+    "ocelus_common_pkg.sv": {
+      "covered": 3,
+      "total": 61,
+      "pct": 4.9
+    },
+    "l1_monlite_th.sv": {
+      "covered": 70,
+      "total": 70,
+      "pct": 100.0
+    },
+    "l1_fill.sv": {
+      "covered": 62,
+      "total": 63,
+      "pct": 98.4
+    },
+    "l1_cpu_frontend_th.sv": {
+      "covered": 85,
+      "total": 85,
+      "pct": 100.0
+    },
+    "l1_cpu_plane.sv": {
+      "covered": 17,
+      "total": 19,
+      "pct": 89.5
+    },
+    "gaxi_fifo_sync.sv": {
+      "covered": 8,
+      "total": 8,
+      "pct": 100.0
+    },
+    "l1_fill_drain_th.sv": {
+      "covered": 99,
+      "total": 109,
+      "pct": 90.8
+    },
+    "l1_cpu_frontend.sv": {
+      "covered": 26,
+      "total": 27,
+      "pct": 96.3
+    },
+    "l1_core_fab_tb.sv": {
+      "covered": 64,
+      "total": 79,
+      "pct": 81.0
+    },
+    "l1_pending_fill_bypass.sv": {
+      "covered": 16,
+      "total": 16,
+      "pct": 100.0
+    },
+    "l1_data_array.sv": {
+      "covered": 25,
+      "total": 25,
+      "pct": 100.0
+    },
+    "axi4_master_wr.sv": {
+      "covered": 54,
+      "total": 63,
+      "pct": 85.7
+    },
+    "l1_repl.sv": {
+      "covered": 47,
+      "total": 47,
+      "pct": 100.0
+    },
+    "l1_tag_array.sv": {
+      "covered": 15,
+      "total": 15,
+      "pct": 100.0
+    },
+    "l1_snoop_kmap_test.sv": {
+      "covered": 5,
+      "total": 5,
+      "pct": 100.0
+    },
+    "axi4_master_rd.sv": {
+      "covered": 43,
+      "total": 51,
+      "pct": 84.3
+    },
+    "counter_bin.sv": {
+      "covered": 9,
+      "total": 9,
+      "pct": 100.0
+    },
+    "l1_coh_core.sv": {
+      "covered": 145,
+      "total": 162,
+      "pct": 89.5
+    },
+    "l1_control.sv": {
+      "covered": 307,
+      "total": 314,
+      "pct": 97.8
+    },
+    "l1_drain.sv": {
+      "covered": 49,
+      "total": 52,
+      "pct": 94.2
+    },
+    "l1_monlite.sv": {
+      "covered": 112,
+      "total": 114,
+      "pct": 98.2
+    },
+    "gaxi_skid_buffer.sv": {
+      "covered": 17,
+      "total": 17,
+      "pct": 100.0
+    },
+    "fifo_control.sv": {
+      "covered": 10,
+      "total": 10,
+      "pct": 100.0
+    },
+    "l1_mon_group_queue.sv": {
+      "covered": 68,
+      "total": 69,
+      "pct": 98.6
+    },
+    "l1_victim.sv": {
+      "covered": 14,
+      "total": 14,
+      "pct": 100.0
+    },
+    "ocelus_amba4_pkg.sv": {
+      "covered": 0,
+      "total": 128,
+      "pct": 0.0
+    },
+    "axi4ace_snoop_slave.sv": {
+      "covered": 29,
+      "total": 30,
+      "pct": 96.7
+    },
+    "l1_snoop_resp.sv": {
+      "covered": 49,
+      "total": 50,
+      "pct": 98.0
+    },
+    "l1_snoop_resp_th.sv": {
+      "covered": 110,
+      "total": 112,
+      "pct": 98.2
+    },
+    "l1_control_th.sv": {
+      "covered": 84,
+      "total": 84,
+      "pct": 100.0
+    }
+  }
+}

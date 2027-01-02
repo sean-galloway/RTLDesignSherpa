@@ -89,6 +89,15 @@
 //     elaboration is pinned by the filelist lint)
 //   Plan: dv/testplans/jet_pair_rig_testplan.yaml
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - fill launch accepted during a victim capture
+//   - fill launch accepted on a dirty-victim alloc cycle
+//   - fill launch accepted while the engine is busy
+//   - held fill launch with no pending alloc record
+//   - fill launch dropped from the issue stream
+//
 //==============================================================================
 
 module jet_ace_top
@@ -693,46 +702,5 @@ module jet_ace_top
         .mon_packet    (mon_packet),
         .mon_timestamp (mon_timestamp)
     );
-
-    // ------------------------------------------------------------------
-    // Simulation-only integration checks (the launch-adapter nets live in
-    // the coherence core plane; tapped read-only, the sanctioned l1_core
-    // pattern)
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // The launch adapter never lets a fill's beats race the victim
-    // capture (MAS ch02/01 fill-engine contract): no accept while a
-    // capture streams, and never on the cycle a dirty-victim capture
-    // opens (cap_busy_o rises one cycle later).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !u_coh.ctrl_cap_busy))
-        else $error("jet_ace_top: fill launch accepted during a victim capture");
-
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !(u_coh.ctrl_mshr_alloc
-                                   & u_coh.ctrl_mshr_alloc_wb_valid)))
-        else $error("jet_ace_top: fill launch accepted on a dirty-victim alloc cycle");
-
-    // The engine is idle exactly when the adapter is not busy.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |-> !u_coh.r_eng_busy))
-        else $error("jet_ace_top: fill launch accepted while the engine is busy");
-
-    // A held launch is always the pending record's (no same-cycle alloc).
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        ((u_coh.w_fill_accept & (u_coh.ctrl_fill_cls != JET_CLS_CU)
-          & ~(u_coh.ctrl_mshr_alloc & u_coh.mshr_alloc_gnt))
-         |-> u_coh.r_pend_valid))
-        else $error("jet_ace_top: held fill launch with no pending alloc record");
-
-    // The on-chip launch stream feeding the fabric plane's l1_ace_issue
-    // never drops a fill launch: every accept presents a read-channel
-    // class (RNSD/RU/CU).  The stream is registered at the jet_coh_core
-    // boundary (ISSUE-001), so the pulse lands the cycle AFTER the accept.
-    assert property (@(posedge aclk) disable iff (!w_aresetn)
-        (u_coh.w_fill_accept |=> (coh_req_valid
-                            && (coh_req_type != 3'(AMBER_ACE_WRITE_BACK)))))
-        else $error("jet_ace_top: fill launch dropped from the issue stream");
-    // pragma translate_on
 
 endmodule : jet_ace_top

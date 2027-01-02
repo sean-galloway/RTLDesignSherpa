@@ -1,0 +1,77 @@
+[OK  ] common                         50 modules,   50 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] math                          185 modules,  185 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] amba                          288 modules,  288 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] reed-solomon                   21 modules,   21 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] bch                            10 modules,   10 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] amber                           3 modules,    3 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] jet                            11 modules,   11 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] jet-prime                      12 modules,   12 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] onyx                            4 modules,    4 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] basalt                          7 modules,    7 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] cache-common                   20 modules,   20 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] misc                           24 modules,   24 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] cdc                            15 modules,   15 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] bridge                        541 modules,  541 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] converters                     44 modules,   44 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] delta                           9 modules,    9 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] stream                         25 modules,   25 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] rapids                         81 modules,   81 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] legacy-ip/retro_legacy_blocks   55 modules,   55 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] apbx_xbar                       9 modules,    9 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] mc_common                      84 modules,   84 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] pumice                          3 modules,    3 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] scoria                          3 modules,    3 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] andesite                       12 modules,   12 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] granite                         2 modules,    2 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] gabbro                          2 modules,    2 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] diorite                         2 modules,    2 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/common-rv32i          10 modules,   10 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/kestrel-rv32i          4 modules,    4 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/merlin-rv32i           6 modules,    6 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/peregrine-rv32im       7 modules,    7 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/gyrfalcon-rv32ima      7 modules,    7 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] riscv-ip/gatling-rv32i          5 modules,    5 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] nexys_ddr2_char_bridges      refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_reed_solomon_bridges   refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_stream_bridges      refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_stream              refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_amber_bridges       refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_amber               refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_jet_bridges         refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_jet                 refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_ref                   13 modules,   13 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] nexysa7_basalt                  1 modules,    1 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] genesys2_fabric_benchmark_bridges refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_fabric_benchmark    refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_bridge_stress_generated refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_bridge_stress       refs only (no rtl_roots),   0 broken refs
+[OK  ] mem_char_framework           refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_ddr2_char              refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_scoria              refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_gabbro              refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_litedram            refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_gabbro_bridges      refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_basalt                 1 modules,    1 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] de25_andesite                refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_rapids_beats_char   refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_rapids_tile_char    refs only (no rtl_roots),   0 broken refs
+[OK  ] genesys2_rapids_byte_char    refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_reed_solomon_loop      refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_bch_bridges            refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_bch_loop               refs only (no rtl_roots),   0 broken refs
+[OK  ] nexys_cdc_display            refs only (no rtl_roots),   0 broken refs
+[OK  ] asic_trials_timing_char      refs only (no rtl_roots),   0 broken refs
+[OK  ] val                          refs only (no rtl_roots),   0 broken refs
+[OK  ] vendor                       refs only (no rtl_roots),   0 broken refs
+[OK  ] hive                           15 modules,   15 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] cell                            5 modules,    5 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] alu-infer                      13 modules,   13 covered,   0 uncovered,   0 exempt,   0 broken refs
+[OK  ] genesys2_alu_infer           refs only (no rtl_roots),   0 broken refs
+[OK  ] nexysa7_alu_infer            refs only (no rtl_roots),   0 broken refs
+[OK  ] nexysa7_kestrel              refs only (no rtl_roots),   0 broken refs
+[OK  ] nexysa7_gatling              refs only (no rtl_roots),   0 broken refs
+[OK  ] formal_mc_common_equiv       refs only (no rtl_roots),   0 broken refs
+[testplans] PASS (ratchet): 0 known broken ref(s) outstanding, no new ones
+
+[exempt] ratchet OK: 0 exempt across 0 area(s), none grew
+PASS

@@ -117,6 +117,16 @@
 //   Plan: dv/testplans/jet_prime_fill_testplan.yaml
 //   Run: pytest projects/components/cache-ip/jet-prime-mesi-l1/dv/tests/test_jet_prime_fill.py -v
 //
+//------------------------------------------------------------------------------
+// CHECK BY INSPECTION (no SVA in RTL: handbook design/no-assertions-in-rtl):
+//------------------------------------------------------------------------------
+//   - R beat for a slot not in flight
+//   - multi-beat response on the no-data upgrade slot
+//   - RLAST before the line's last beat
+//   - in-flight count over FILL_INFLIGHT
+//   - launch for a slot already in flight
+//   - fill beat into the way a victim capture is reading
+//
 //==============================================================================
 
 module jet_prime_fill
@@ -416,43 +426,5 @@ module jet_prime_fill
             endcase
         end
     )
-
-    // ------------------------------------------------------------------
-    // Simulation-only contract checks
-    // ------------------------------------------------------------------
-    // pragma translate_off
-    // Every R beat belongs to a slot in flight.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((fub_axi_rvalid & fub_axi_rready)
-         |-> ((fub_axi_rid < IW'(SLOTS)) & r_slot_vld[w_rid_slot])))
-        else $error("jet_prime_fill: R beat for a slot not in flight (rid=%0d)", fub_axi_rid);
-
-    // A no-data CLEAN_UNIQUE answers with exactly one beat.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((fub_axi_rvalid & fub_axi_rready & (w_rid_slot == CU_SLOT))
-         |-> fub_axi_rlast))
-        else $error("jet_prime_fill: multi-beat response on the no-data upgrade slot");
-
-    // A data fill's last beat is its FILL_BEATS-th.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        ((fill_done_o & ~w_pop_cu)
-         |-> (r_slot_cnt[w_pop_slot] == BEAT_W'(FILL_BEATS - 1))))
-        else $error("jet_prime_fill: RLAST before the line's last beat");
-
-    // The in-flight count never exceeds the cap.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (r_inflight <= (SLOT_W+1)'(FILL_INFLIGHT)))
-        else $error("jet_prime_fill: in-flight count over FILL_INFLIGHT");
-
-    // A launch never targets a slot already in flight.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (fill_start_i |-> ~r_slot_vld[w_launch_slot]))
-        else $error("jet_prime_fill: launch for a slot already in flight");
-    // The capture contract: no beat lands in the way being captured.
-    assert property (@(posedge clk) disable iff (!rst_n)
-        (fill_beat_valid_o |-> ~(cap_hold_i & (fill_beat_set_o == cap_set_i)
-                                            & (fill_beat_way_o == cap_way_i))))
-        else $error("jet_prime_fill: fill beat into the way a victim capture is reading");
-    // pragma translate_on
 
 endmodule : jet_prime_fill

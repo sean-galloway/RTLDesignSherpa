@@ -87,7 +87,8 @@ from CocoTBFramework.components.shared.flex_randomizer import FlexRandomizer
 from CocoTBFramework.components.shared.field_config import FieldConfig
 from CocoTBFramework.components.gaxi.gaxi_master import GAXIMaster
 from CocoTBFramework.components.gaxi.gaxi_slave import GAXISlave
-from CocoTBFramework.components.ace.ace_compliance_checker import ACEComplianceChecker
+from projects.components.cache_ip.common_ip.dv.tbclasses.ace_compliance import (
+    CountedACEChecker, score_ace_compliance)
 from CocoTBFramework.components.ace.ace_transaction import (
     CRRESP,
     SnoopType,
@@ -314,8 +315,8 @@ class JetPairRigTB(TBBase):
         self._cd_seq = [0, 0]
         self._cd_started = [False, False]
         self._cd_beats = [0, 0]
-        self.ace_checkers = [ACEComplianceChecker(log=self.log),
-                             ACEComplianceChecker(log=self.log)]
+        self.ace_checkers = [CountedACEChecker(log=self.log),
+                             CountedACEChecker(log=self.log)]
         self._mon_pkts = [0, 0]
 
         # directed-scenario tag allocator (tags map inside the pre-filled span)
@@ -2306,9 +2307,7 @@ class JetPairRigTB(TBBase):
                     self.stats['r_dropped'] + self.stats['ar_suppressed'],
                     self.stats['dt_forwards'])
         for c in range(2):
-            rep = self.ace_checkers[c].get_compliance_report()
-            self._score(f"ACE compliance violations (cache{c})",
-                        rep['total_violations'], 0)
+            score_ace_compliance(self._score, self.ace_checkers[c], f'cache{c}')
         if self.USE_MONITOR == 0:
             for c in range(2):
                 self._score(f"nomon{c}: observer silent",

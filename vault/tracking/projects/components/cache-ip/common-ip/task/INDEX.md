@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/cache-ip/common-ip — tasks
 
-**Next ID: TASK-004** — never recycle a number, even when its item closed.
+**Next ID: TASK-005** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -14,7 +14,7 @@ by construction rather than by discipline.
 |---|---|---|
 | [open/](open/) | 0 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 3 | done (kept for history) |
+| [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -28,6 +28,7 @@ by construction rather than by discipline.
 
 ## Closed
 
+- **TASK-004** ([page](closed/TASK-004.md)) — require a positive ACE compliance-check count in `l1_snoop_resp_tb`, with a disabled/unbound negative control. Filed from the 2026-12-30 cache-ip audit. CLOSED 2026-12-30.
 - **TASK-003** ([page](closed/TASK-003.md)) — reference L1 caches on the pair rig: HPDcache (non-blocking peer of jet) and the CVA6 write-back dcache (blocking peer of amber), behind the pipelined injector, same memory model, same part and clock; comparison report. Filed, started and closed 2026-11-11: HPDcache rig bin 2 and CVA6 WB rig bin 2 swept single-core at depths 1-16, out-of-context rows for all four, report in projects/components/cache-ip/docs/.
 
 - **TASK-002** ([page](closed/TASK-002.md)) — pipelined cycle injector: credit-gated issue (CTRL[23:16]), accept-timestamp latency ring, OUTST_MAX / OUTST_SUM / STALL_CYCLES counters, host `--outstanding`, pipelined-run harness tests, both rigs rebuilt. Filed, started and closed 2026-11-11 (Micro Architect: the injector MUST be pipelined): amber bin 11 / jet bin 17 swept at depths 1-16, jet one hit per cycle from depth 4, misses to MLP 7; found jet BUG-004.

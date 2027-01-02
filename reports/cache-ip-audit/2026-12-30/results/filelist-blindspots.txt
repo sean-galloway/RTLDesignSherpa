@@ -1,0 +1,1 @@
+PASS: no unregistered filelists, hand-listed tests, or dead harness paths
