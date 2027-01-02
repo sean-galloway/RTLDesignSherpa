@@ -148,9 +148,11 @@ The map is 4 KB, addressed by `s_cpuif_addr[11:0]`. The full generated descripti
 
 : Table 4.1.5: CSR liveness classes
 
-## The timing convention: exact per bank, N+1 global
+## The timing convention: exactly N cycles
 
-Every JEDEC timing field in the core-timing registers is a count of MC cycles. The per-bank windows (tRC, tRP, tRCD, tRAS, tRTP, tWR, in `mc_bank_timer`) are JEDEC-exact: the counter loads `N-1` and the gate opens exactly `N` cycles after the command (b409f364e, 2026-10-17; before that they were `N+1` too), pinned by the `c_t*_exact` covers in `formal/mc_common/mc_bank_timer`. The global windows (tRRD, tCCD, tWTR, tRTW, in `mc_global_timers`) still enforce `N+1`: the counter loads `N` and the gate opens the cycle after it would reach zero, pinned by `a_*_bound_n1` in `formal/mc_common/mc_global_timers`. Program the JEDEC value from the part datasheet; do not subtract one to compensate.
+Every JEDEC timing field in the core-timing registers is a count of MC cycles between two commands, and a window programmed to `N` opens exactly `N` cycles after the first one. That holds for the per-bank windows (tRC, tRP, tRCD, tRAS, tRTP, tWR, in `mc_bank_timer`, since MC-003) and for the global windows (tRRD, tCCD, tWTR, tRTW, in `mc_global_timers`, since memory-controllers BUG-004). Both are pinned by proof in `formal/mc_common`.
+
+Program the JEDEC minimum between the two commands; do not add or subtract a cycle. tWTR and tWR count from the WRITE command, so they carry the write latency and the burst: CWL + BL/2 + the JEDEC value, in CK, rounded up to MC cycles.
 
 The generated register reference with full field descriptions is `regs/generated/docs/scoria_csr.md`.
 

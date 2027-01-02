@@ -1683,7 +1683,7 @@ module andesite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_RRD_FAW_WTR_CCD.tWTR.value <= 8'h1;
+            field_storage.TIMINGS_RRD_FAW_WTR_CCD.tWTR.value <= 8'h5;
         end else begin
             if(field_combo.TIMINGS_RRD_FAW_WTR_CCD.tWTR.load_next) begin
                 field_storage.TIMINGS_RRD_FAW_WTR_CCD.tWTR.value <= field_combo.TIMINGS_RRD_FAW_WTR_CCD.tWTR.next;
@@ -1729,7 +1729,7 @@ module andesite_csr (
     end
     always_ff @(posedge clk) begin
         if(rst) begin
-            field_storage.TIMINGS_CL_CWL_WR.tWR.value <= 8'h3;
+            field_storage.TIMINGS_CL_CWL_WR.tWR.value <= 8'h7;
         end else begin
             if(field_combo.TIMINGS_CL_CWL_WR.tWR.load_next) begin
                 field_storage.TIMINGS_CL_CWL_WR.tWR.value <= field_combo.TIMINGS_CL_CWL_WR.tWR.next;

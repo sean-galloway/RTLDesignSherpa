@@ -58,7 +58,7 @@ from tbclasses.andesite_core_tb import (  # noqa: E402
 # andesite_core builds (g_bad_geo; memory-controllers BUG-026)
 ROW_WIDTH, COL_WIDTH, NUM_BANKS, NUM_BG = 14, 10, 16, 4
 DRAM_BEAT_WIDTH = DRAM_DEVICE_WIDTH = 64
-DFI_RATE, DRAM_BL = 2, 8
+DFI_RATE, DRAM_BL = 4, 8      # 1:4 at 200 MHz, the HAS design point
 BEAT_BYTES = (DRAM_BEAT_WIDTH * DFI_RATE) // 8
 MODULE_ID_ANDESITE = 0xD5
 # the reset-value init: tINIT1 50000 + tINIT3 100000 (2 x t_init_wait,

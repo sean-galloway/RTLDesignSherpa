@@ -86,9 +86,11 @@ Both conventions are pinned by proof, not stated: `formal/mc_common/mc_bank_time
 and `formal/mc_common/mc_global_timers` forbid a command before `N` and carry
 `c_*_exact` covers that are unreachable if a window is lengthened back to `N+1`.
 
-If you are programming a part from its datasheet, write the JEDEC value (the
-host's `ddr2_timings_mc_cycles` adds the DFI phase margin). Do not add or
-subtract a cycle for either block. The one empirical field, the host's
+If you are programming a part from its datasheet, write the JEDEC minimum
+between the two commands (the host's `ddr2_timings_mc_cycles` adds the DFI phase
+margin). tWTR and tWR count from the WRITE command, so they carry the write
+latency and the burst: CWL + BL/2 + the JEDEC value, in CK, rounded up to MC
+cycles. Do not add or subtract a cycle for either block. The one empirical field, the host's
 `rtw_guard` inside tRTW, went from 6 to 7 with BUG-004 so the PHY turnaround the
 board was measured clean at (21 cycles on DQ) did not move.
 

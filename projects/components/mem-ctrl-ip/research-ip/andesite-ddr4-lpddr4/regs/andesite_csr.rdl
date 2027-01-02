@@ -123,8 +123,12 @@ addrmap andesite_csr {
                 JEDEC timing field in this map is a count of MC cycles of
                 COMMAND SPACING: a window programmed to N is enforced as exactly
                 N cycles between the two commands (MC-003, BUG-004). Program the
-                datasheet value; do not add or subtract a cycle. Resets: the
-                DDR4-1600J design point at 5.0 ns.";
+                JEDEC minimum between the two commands; do not add or subtract
+                a cycle. tWTR and tWR count from the WRITE command, so they
+                carry the write latency and the burst: CWL + BL/2 + the JEDEC
+                value, in CK, rounded up to MC cycles (BUG-038).
+                Resets: the DDR4-1600J design point at 5.0 ns, 1:4; tWTR is the
+                same-bank-group value (tWTR_L: 19 CK), tWR 25 CK.";
 
         field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd10;
         field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd3;
@@ -153,7 +157,7 @@ addrmap andesite_csr {
 
         field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd1;
         field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd6;
-        field { sw = rw; hw = r; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd1;
+        field { sw = rw; hw = r; desc = "WRITE to READ (CWL + BL/2 + tWTR) -- command to command, MC cycles, enforced as exactly N"; } tWTR[23:16]  = 8'd5;
         field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N (floored at the burst's DFI words)"; } tCCD[31:24]  = 8'd1;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
@@ -164,7 +168,7 @@ addrmap andesite_csr {
                 here (the DDR4 mode register exports no CL / CWL decode).";
 
         field { sw = r;  hw = na; desc = "Reserved (CL decode in the DDR3 maps)"; } RSVD_15_0[15:0] = 16'h0;
-        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16] = 8'd3;
+        field { sw = rw; hw = r; desc = "WRITE to PRECHARGE (CWL + BL/2 + tWR) -- command to command, MC cycles, enforced as exactly N"; } tWR[23:16] = 8'd7;
         field { sw = r;  hw = na; desc = "Reserved"; } RSVD_31_24[31:24] = 8'h0;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;

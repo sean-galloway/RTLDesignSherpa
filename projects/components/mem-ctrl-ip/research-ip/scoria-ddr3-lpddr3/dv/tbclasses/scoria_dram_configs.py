@@ -17,8 +17,9 @@ nanoseconds, and the MC clock period. Both are quoted from the HAS design point
 THREE QUANTITIES, and keeping them apart is the point
 ----------------------------------------------------
 `ns`        the JEDEC/datasheet figure.
-`spacing`   that figure in MC cycles, `ceil(ns / mc_ns)` -- the number of
-            cycles that must separate the two commands.
+`spacing`   the number of MC cycles that must separate the two commands:
+            `ceil(ns / mc_ns)`, except tWTR, tWR and tRTW, which also carry the
+            latency and the burst (`_command_ck`).
 `prog`      what goes in the CSR, which is `spacing` itself.
 
 A window programmed to N is enforced as EXACTLY N MC cycles of command spacing:
@@ -56,6 +57,7 @@ GENESYS2_DDR3_800 = {
     'ck_ns':   2.5,       # 400 MHz DRAM clock
     'dfi_rate': 4,
     'dram_bl': 8,         # BL8
+    'CL': 6, 'CWL': 5,    # the DDR3-800 bin at a 400 MHz clock (JESD79-3F)
     'num_banks': 8,
     'row_width': 15,
     'col_width': 10,
@@ -82,12 +84,38 @@ def _spacing(ns, mc_ns):
     return max(1, int(ceil(ns / mc_ns)))
 
 
-def dram_config(point=None):
+def _command_ck(cfg, cl, cwl):
+    """The windows that start at a column command, in CK, command to command.
+
+    The timers count from the WRITE (or READ) command, not from the end of its
+    burst, so the JEDEC figure alone is short by the latency and the burst
+    (memory-controllers BUG-038, which this file had):
+
+        tWTR  WR -> RD   CWL + BL/2 + tWTR
+        tWR   WR -> PRE  CWL + BL/2 + tWR
+        tRTW  RD -> WR   CL + BL/2 + 2 - CWL
+
+    Commands all go out on DFI phase 0 in these benches, so no phase margin is
+    added. tRTW is the DRAM's own turnaround; a top with a PHY read window
+    raises it in hardware.
+    """
+    half_bl = cfg['dram_bl'] // 2
+    ck = {k: int(ceil(cfg['ns'][k] / cfg['ck_ns'] - 1e-9)) for k in ('tWTR', 'tWR')}
+    return {
+        'tWTR': cwl + half_bl + ck['tWTR'],
+        'tWR':  cwl + half_bl + ck['tWR'],
+        'tRTW': cl + half_bl + 2 - cwl,
+    }
+
+
+def dram_config(point=None, *, cl=None, cwl=None):
     """Return (spacing, prog, meta) for a named operating point.
 
-    `spacing[k]` is the required separation in MC cycles; `prog[k]` is what to
-    write to the CSR (= spacing: a window programmed to N enforces N); `meta` carries the
-    clock, geometry and the point's name so a result can say what it measured.
+    `spacing[k]` is the required separation in MC cycles, command to command;
+    `prog[k]` is what to write to the CSR (= spacing: a window programmed to N
+    enforces N); `meta` carries the clock, geometry and the point's name so a
+    result can say what it measured. `cl` / `cwl` default to the point's own; a
+    bench that programs other latencies passes them here too.
     """
     cfg = GENESYS2_DDR3_800 if point in (None, 'genesys2_ddr3_800') else None
     if cfg is None:
@@ -98,7 +126,15 @@ def dram_config(point=None):
             f"test.")
 
     mc = cfg['mc_ns']
+    assert abs(mc / cfg['ck_ns'] - cfg['dfi_rate']) < 1e-9, (
+        f"{cfg['name']}: MC {mc} ns / CK {cfg['ck_ns']} ns is not DFI_RATE "
+        f"{cfg['dfi_rate']}")
+    cl = cfg['CL'] if cl is None else cl
+    cwl = cfg['CWL'] if cwl is None else cwl
     spacing = {k: _spacing(v, mc) for k, v in cfg['ns'].items()}
+    command_ck = _command_ck(cfg, cl, cwl)
+    spacing.update({k: max(1, int(ceil(v / cfg['dfi_rate'])))
+                    for k, v in command_ck.items()})
     prog = {k: v for k, v in spacing.items()}      # exactly N (BUG-004)
 
     # tREFI: a deadline. Floor it -- the
@@ -111,6 +147,8 @@ def dram_config(point=None):
                                 'col_width')}
     meta['ns'] = dict(cfg['ns'])
     meta['tREFI_ns'] = cfg['tREFI_ns']
+    meta['CL'], meta['CWL'] = cl, cwl
+    meta['command_ck'] = command_ck
     return spacing, prog, meta
 
 
@@ -131,6 +169,11 @@ def describe(point=None):
     for k in meta['ns']:
         out.append(f"{k:8s} {meta['ns'][k]:8.1f} {spacing[k]:8d} "
                    f"{prog[k]:11d}")
+    out.append(f"{'tRTW':8s} {'-':>8s} {spacing['tRTW']:8d} "
+               f"{prog['tRTW']:11d}")
+    out.append("command to command, CK: " + ", ".join(
+        f"{k} {v}" for k, v in meta['command_ck'].items())
+        + f" (CL {meta['CL']}, CWL {meta['CWL']})")
     out.append(f"{'tREFI':8s} {meta['tREFI_ns']:8.1f} {spacing['tREFI']:8d} "
                f"{prog['tREFI']:11d}   (deadline: floored)")
     return "\n".join(out)
@@ -150,7 +193,7 @@ def describe(point=None):
 # what this does, from the HAS design point.
 
 
-def jedec_ns(point=None, *, cl=6, cwl=5):
+def jedec_ns(point=None, *, cl=None, cwl=None):
     """kwargs for `timings_from_params()`: the HAS ns table, in NANOSECONDS.
 
     Passing nanoseconds rather than a cycle count I computed myself is
@@ -162,7 +205,7 @@ def jedec_ns(point=None, *, cl=6, cwl=5):
 
     That leaves exactly one table (`['ns']` above) with two consumers:
 
-        the CONTROLLER's CSRs       <- prog[]    (MC cycles, spacing - 1)
+        the CONTROLLER's CSRs       <- prog[]    (MC cycles, = spacing)
         the DFI SLAVE's JEDEC model <- jedec_ns() (ns, converted by the
                                                    framework to CK cycles)
 
@@ -170,12 +213,11 @@ def jedec_ns(point=None, *, cl=6, cwl=5):
     controller was not programmed for, and the disagreement would read as an
     RTL bug.
 
-    CL and CWL default to the DDR3-800 bin: CL 6, and CWL 5 for a 400 MHz
-    clock per JESD79-3F's CWL table. They are arguments rather than constants
+    CL and CWL default to the point's own. They are arguments rather than constants
     because MR0/MR2 are runtime values -- a test that programs a different CL
     must pass the same number here, or the slave models a different part.
     """
-    _, _, meta = dram_config(point)
+    _, _, meta = dram_config(point, cl=cl, cwl=cwl)
     n = meta['ns']
     return dict(
         tCK_ns=meta['ck_ns'],
@@ -190,8 +232,8 @@ def jedec_ns(point=None, *, cl=6, cwl=5):
         tFAW_ns=n['tFAW'],
         tREFI_ns=meta['tREFI_ns'],
         tRFC_ns=n['tRFC'],
-        CL=cl,
-        CWL=cwl,
+        CL=meta['CL'],
+        CWL=meta['CWL'],
         BL=meta['dram_bl'],
     )
 

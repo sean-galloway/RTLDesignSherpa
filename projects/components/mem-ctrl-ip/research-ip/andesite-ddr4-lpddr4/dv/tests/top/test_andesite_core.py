@@ -51,8 +51,8 @@ from tbclasses.andesite_dram_configs import dram_config  # noqa: E402
 ROW_WIDTH, COL_WIDTH, NUM_BANKS, NUM_BG = 14, 10, 16, 4
 DRAM_BEAT_WIDTH = int(os.environ.get("ANDESITE_DRAM_BEAT_WIDTH", "64"))
 DRAM_DEVICE_WIDTH = int(os.environ.get("ANDESITE_DRAM_DEVICE_WIDTH", "64"))
-DFI_RATE, DRAM_BL = 2, 8
 _SPACING, _PROG, _META = dram_config()
+DFI_RATE, DRAM_BL = _META['dfi_rate'], _META['dram_bl']   # 1:4, the HAS design point
 
 BEAT_BYTES = (DRAM_BEAT_WIDTH * DFI_RATE) // 8
 # tinit3_is_twice_t_init_wait: t_init_wait 200 -> tINIT3 400 (> 255, the
@@ -385,7 +385,7 @@ def test_andesite_core(request, test_type):
                     # core passes down). The spacing, not the CSR value.
                     "CMD_HISTORY_EN": "1",
                     "HIST_T_RFC_CORE": str(_SPACING['tRFC']),
-                    "HIST_T_RTW_CORE": str(_SPACING['tWTR']),
+                    "HIST_T_RTW_CORE": str(_SPACING['tRTW']),
                     "HIST_T_WTR_CORE": str(_SPACING['tWTR'])},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",

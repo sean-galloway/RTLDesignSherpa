@@ -44,10 +44,11 @@ from CocoTBFramework.components.dfi.dfi_slave_phy import DFISlavePHY
 from CocoTBFramework.components.dfi.dram_state import (
     AddressMapping, DramStateModel, ViolationPolicy,
 )
-from CocoTBFramework.components.dfi.jedec_timings import builtin_timings
 from CocoTBFramework.components.shared.memory_model import MemoryModel
 
 from TBClasses.apb.register_map import RegisterMap
+
+from tbclasses.pumice_dram_configs import describe, dram_config
 
 
 class DDR2LPDDR2TopTB:
@@ -57,18 +58,24 @@ class DDR2LPDDR2TopTB:
         os.path.dirname(__file__), "pumice_regmap.py"
     )
 
-    def __init__(self, dut, *, mc_period_ns: int = 7, pclk_period_ns: int = 10,
+    def __init__(self, dut, *, mc_period_ns: Optional[float] = None, pclk_period_ns: int = 10,
                  axi_data_width: int = 64, axi_id_width: int = 4,
                  axi_addr_width: int = 32,
                  dram_beat_width: int | None = None,
                  num_ranks: int = 1, num_banks: int = 8,
                  row_width: int = 14, col_width: int = 10,
                  dram_bl: int = 8,
-                 dram_device_bytes: int | None = None) -> None:
+                 dram_device_bytes: int | None = None,
+                 dram_point: Optional[str] = None) -> None:
         self.dut = dut
         self.log = logging.getLogger("pumice_top_tb")
         self.log.setLevel(logging.INFO)
-        self.mc_period_ns = mc_period_ns
+        # The DRAM operating point (pumice_dram_configs): clock, controller
+        # timings and the DRAM model's timings all come from it. Default: the
+        # board's part and clock at this bench's burst length.
+        self.dram_model, self.dram_ctrl, self.dram_meta = dram_config(
+            dram_point or {4: "board_ddr2_300", 8: "board_ddr2_300_bl8"}[dram_bl])
+        self.mc_period_ns = mc_period_ns or self.dram_meta["aclk_ns"]
         self.pclk_period_ns = pclk_period_ns
         self.axi_data_width = axi_data_width
         self.axi_id_width = axi_id_width
@@ -144,7 +151,7 @@ class DDR2LPDDR2TopTB:
         self.dfi_base = DFIBase(
             dfi_version=DFIVersion.V2_1,
             memory_type=MemoryType.DDR2,
-            timings=builtin_timings("ddr2-650-mt47h64m16hr"),
+            timings=self.dram_model,
             mapping=self.mapping,
             beats_per_burst=self.dram_bl,
         )
@@ -241,8 +248,8 @@ class DDR2LPDDR2TopTB:
         `strict_violations=False` (default) demotes the BFM's HARD
         violations to SOFT so the test only fails on data mismatches.
         Flip it on to enforce full JEDEC timing checking — the
-        controller's tRCD / tFAW / etc. must then match the
-        ddr2-650 preset exactly.
+        controller and the model take their timings from the same DRAM
+        point (`dram_point`).
 
         `strict_timing=True` makes the BFM model the REAL PHY data cadence:
         reads return exactly `read_latency` cycles after the controller
@@ -724,7 +731,7 @@ class DDR2LPDDR2TopTB:
                                page_policy: int = 2, t_phy_wrlat: int = 1,
                                t_rddata_en: int = 2, mem_type: str = "DDR2",
                                bank_lsb: int = 10,
-                               t_refi: int = 0x0400) -> None:
+                               t_refi: Optional[int] = None) -> None:
         """Program the timing / PHY / policy CSRs by name, over APB.
 
         This class previously programmed NOTHING -- every environment built on
@@ -747,22 +754,29 @@ class DDR2LPDDR2TopTB:
         environment using this class now starts from the same known-good
         config instead of from whatever the RDL reset happens to be.
         """
+        assert dfi_rate == self.dram_meta["ck_per_mc"], (
+            f"dfi_rate {dfi_rate} against DRAM point {self.dram_meta['name']!r}, "
+            f"which is 1:{self.dram_meta['ck_per_mc']}")
+        assert dram_bl == self.dram_meta["BL"], (
+            f"dram_bl {dram_bl} against DRAM point {self.dram_meta['name']!r}, "
+            f"BL{self.dram_meta['BL']}")
+        # Every timing comes from the named operating point, never typed: this
+        # method used to program a tWTR without the write latency and burst
+        # (memory-controllers BUG-038).
+        c = self.dram_ctrl
+        self.log.info("[cfg] %s", describe(self.dram_meta["name"]))
         w = self.apb_program_register
-        await w("TIMINGS_RC_RCD_RP_RAS", "tRC", 6)
-        await w("TIMINGS_RC_RCD_RP_RAS", "tRCD", 3)
-        await w("TIMINGS_RC_RCD_RP_RAS", "tRP", 3)
-        await w("TIMINGS_RC_RCD_RP_RAS", "tRAS", 4)
-        await w("TIMINGS_RFC_REFI", "tRFC", 8)
-        await w("TIMINGS_RFC_REFI", "tREFI", t_refi)
-        await w("TIMINGS_RRD_FAW_WTR_CCD", "tRRD", 2)
-        await w("TIMINGS_RRD_FAW_WTR_CCD", "tFAW", 6)
-        await w("TIMINGS_RRD_FAW_WTR_CCD", "tWTR", 2)
-        await w("TIMINGS_RRD_FAW_WTR_CCD", "tCCD", 2)
-        await w("TIMINGS_CL_CWL_WR", "CL", 3)
-        await w("TIMINGS_CL_CWL_WR", "CWL", 2)
-        await w("TIMINGS_CL_CWL_WR", "tWR", 3)
-        await w("TIMINGS_RTP_RTW", "tRTP", 2)
-        await w("TIMINGS_RTP_RTW", "tRTW", 2)
+        for name in ("tRC", "tRCD", "tRP", "tRAS"):
+            await w("TIMINGS_RC_RCD_RP_RAS", name, c[name])
+        await w("TIMINGS_RFC_REFI", "tRFC", c["tRFC"])
+        await w("TIMINGS_RFC_REFI", "tREFI", c["tREFI"] if t_refi is None else t_refi)
+        for name in ("tRRD", "tFAW", "tWTR", "tCCD"):
+            await w("TIMINGS_RRD_FAW_WTR_CCD", name, c[name])
+        await w("TIMINGS_CL_CWL_WR", "CL", self.dram_meta["CL"])
+        await w("TIMINGS_CL_CWL_WR", "CWL", self.dram_meta["CWL"])
+        await w("TIMINGS_CL_CWL_WR", "tWR", c["tWR"])
+        await w("TIMINGS_RTP_RTW", "tRTP", c["tRTP"])
+        await w("TIMINGS_RTP_RTW", "tRTW", c["tRTW"])
         await w("DFI_PHASE", "rd_phase", 0)
         await w("DFI_PHASE", "wr_phase", 0)
         await w("DFI_PHASE", "gear_ratio", dfi_rate.bit_length() - 1)

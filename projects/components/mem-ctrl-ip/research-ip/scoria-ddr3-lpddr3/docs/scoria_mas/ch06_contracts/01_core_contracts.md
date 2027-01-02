@@ -127,11 +127,11 @@ Anchors are the common-ip files scoria builds on; line numbers are as of 2026-12
 **Invariants.**
 
 1. The gate cannot open early: the JEDEC windows are proven in `formal/mc_common/mc_bank_timer`.
-2. The per-bank bound is JEDEC-exact: the counter loads `N-1` and the gate opens exactly `N` cycles after the command (since b409f364e, 2026-10-17; the 0.3 edition still said `N+1`), pinned by the `c_t*_exact` covers. The global windows below still enforce `N+1`.
+2. The per-bank bound is JEDEC-exact: the counter loads `N-1` and the gate opens exactly `N` cycles after the command (since b409f364e, 2026-10-17; the 0.3 edition still said `N+1`), pinned by the `c_t*_exact` covers. The global windows below are exact as well.
 3. Structural implications used by the arbiter: `safe_act => !row_valid`; `safe_rd || safe_wr => row_valid`; `safe_pre => row_valid`; `ap_pending => row_valid`.
 4. `safe_rd == safe_wr` in this RTL; a consumer that treats them differently is wrong.
 
-**Decision table.** Rows where a command fires while the matching `safe_*` is low, or where the spacing is less than `N+1`, are `ILLEGAL`.
+**Decision table.** Rows where a command fires while the matching `safe_*` is low, or where the spacing is less than `N`, are `ILLEGAL`.
 
 ## Contract: global-timers next-state alignment
 
@@ -141,7 +141,7 @@ Anchors are the common-ip files scoria builds on; line numbers are as of 2026-12
 
 1. The block derives its next state once and feeds both the counter flops and the readiness flops from it; there is no second derivation to fall out of step (the FIXED-FORM property that closed pumice ISSUE-018).
 2. The environment contract is exactly the published flags plus one cycle of the consumer's own compensation; no extra hidden term is required.
-3. `formal/mc_common/mc_global_timers` proves `a_trrd`, `a_tfaw`, `a_tccd`, `a_twtr`, `a_trtw`, and the `N+1` bound variants.
+3. `formal/mc_common/mc_global_timers` proves `a_trrd`, `a_tfaw`, `a_tccd`, `a_twtr`, `a_trtw`: no window opens before `N`. The `c_*_exact` covers show each one can open at `N` (memory-controllers BUG-004).
 4. The debug view matches the scheduler view cycle-for-cycle (`a_obs_faw`, `a_obs_trrd`, `a_obs_twtr`, `a_obs_trtw`, `a_obs_tccd`).
 
 **Decision table.** Rows where the consumer obeys the flags and a JEDEC window is still violated are `ILLEGAL`.

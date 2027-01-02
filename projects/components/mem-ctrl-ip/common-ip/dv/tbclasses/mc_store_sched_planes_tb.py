@@ -87,8 +87,8 @@ LEFT_W = 9
 # The controllers' points: geometry and timing in MC cycles, as each top suite
 # runs them.
 #   DDR2  pumice_dram_configs board_ddr2_300 (75 MHz, CL3, BL4)
-#   DDR3  scoria_dram_configs genesys2_ddr3_800 (100 MHz, BL8); tRTW = tWTR as
-#         ScoriaCoreTB programs it
+#   DDR3  scoria_dram_configs genesys2_ddr3_800 (100 MHz, BL8); tWR, tWTR and
+#         tRTW are command to command (BUG-038)
 #   DDR4  andesite_dram_configs andesite_ddr4_1600 (200 MHz, BL8), 16 flat
 #         banks {BG, BA} in 4 bank groups as the andesite top suite; tCCD_L / tRRD_L one above the plain
 #         value so the bank-group stand-in is visible (the top suite programs
@@ -99,16 +99,16 @@ LEFT_W = 9
 # --------------------------------------------------------------------------
 _DDR2 = dict(tRCD=2, tRP=2, tRAS=4, tRC=5, tWR=4, tRTP=2, tRRD=2, tFAW=4,
              tRFC=11, tREFI=585, tCCD=1, tWTR=4, tRTW=21)
-_DDR3 = dict(tRCD=2, tRP=2, tRAS=4, tRC=6, tWR=2, tRTP=1, tRRD=2, tFAW=5,
-             tRFC=14, tREFI=781, tCCD=1, tWTR=1, tRTW=1)
-_DDR4 = dict(tRCD=3, tRP=3, tRAS=7, tRC=10, tWR=3, tRTP=2, tRRD=1, tFAW=6,
-             tRFC=52, tREFI=1560, tCCD=1, tWTR=1, tRTW=1, tCCD_L=2, tRRD_L=2)
+_DDR3 = dict(tRCD=2, tRP=2, tRAS=4, tRC=6, tWR=4, tRTP=1, tRRD=2, tFAW=5,
+             tRFC=14, tREFI=781, tCCD=1, tWTR=4, tRTW=2)
+_DDR4 = dict(tRCD=3, tRP=3, tRAS=7, tRC=10, tWR=7, tRTP=2, tRRD=1, tFAW=6,
+             tRFC=52, tREFI=1560, tCCD=1, tWTR=5, tRTW=2, tCCD_L=2, tRRD_L=2)
 # diorite (DDR4 perf-efficient): diorite_core's T_* (tWR / tWTR command to
 # command, as gabbro; tFAW 25 ns -> 5; tRTW the JEDEC term), except tREFI:
 # 780 = 3.9 us, the JEDEC interval above 85 C, not the core's 1560. At
 # BURST_WORDS 1 the gate shapes finish inside one 7.8 us interval, so no REF
 # lands and the tRFC / ref_with_open_bank checkers would evaluate nothing.
-_DDR4_DIORITE = {**_DDR4, "tWR": 7, "tWTR": 5, "tFAW": 5, "tRTW": 2, "tREFI": 780}
+_DDR4_DIORITE = {**_DDR4, "tFAW": 5, "tREFI": 780}
 _RESEARCH = dict(page_mode=3, tr_init=0, age_thresh=0, wr_batch_max=16,
                  wr_high_wm=2, wr_low_wm=1, dual_issue=1)
 _PERF = dict(page_mode=4, tr_init=2, age_thresh=4, wr_batch_max=255,
@@ -120,7 +120,7 @@ _GEO_DDR3 = dict(NUM_BANKS=8, NUM_BG=1, ROW_WIDTH=15, COL_WIDTH=10,
 # andesite_core: 16 flat {BG, BA} banks (4 bank groups x 4 banks), the only
 # geometry it builds (memory-controllers BUG-026; it was 8 banks with 4 groups)
 _GEO_DDR4 = dict(NUM_BANKS=16, NUM_BG=4, ROW_WIDTH=14, COL_WIDTH=10,
-                 BURST_WORDS=4, COL_STRIDE=8, CMD_DELAY=13)
+                 BURST_WORDS=2, COL_STRIDE=8, CMD_DELAY=9)
 # diorite_core: 16 flat {BG, BA} banks, BL8 in one 1:4 DFI word (BURST_WORDS
 # 1, COL_STRIDE = 32 B / 4 B), CMD_DELAY_EFF = 5 + 2 x 1
 _GEO_DIORITE = dict(NUM_BANKS=16, NUM_BG=4, ROW_WIDTH=15, COL_WIDTH=10,

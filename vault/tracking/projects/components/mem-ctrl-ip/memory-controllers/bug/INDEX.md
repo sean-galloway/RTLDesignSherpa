@@ -14,16 +14,14 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 8 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 7 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 30 | done (kept for history) |
+| [closed/](closed/) | 31 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-038** -- the scoria, andesite and pumice top benches, and andesite's CSR reset values, program tWR / tWTR as the bare JEDEC number; the timers count from the WRITE command, so CWL + BL/2 is missing. Board hosts are right.
-  [open/BUG-038.md](open/BUG-038.md).
 - **BUG-034** -- LPDDR3 init waits tDLLK where it should wait tZQinit after ZQ calibration. Reported by the 2026-12-29 external audit, not fixed.
   [open/BUG-034.md](open/BUG-034.md).
 - **BUG-035** -- granite: LPDDR2 training demand is tied to zero with the bank FIFO store. Reported by the 2026-12-29 external audit, not fixed.
@@ -50,6 +48,9 @@ None.
 
 ## Closed
 
+- **BUG-038** -- the scoria, andesite, pumice top and shared scheduler benches, and andesite's CSR resets,
+  programmed tWR / tWTR without the write latency and burst. CLOSED 2027-01-02: derived command to
+  command; andesite resets tWTR 5, tWR 7. [closed/BUG-038.md](closed/BUG-038.md).
 - **BUG-032** -- andesite fed the DDR4 init sequencer's tINIT3 (500 us) from the 8-bit `t_rp_wait`
   field. CLOSED 2026-12-30: 2 x `INIT_TIMING0.t_init_wait` on a 17-bit sequencer, as diorite;
   `INIT_TIMING1.t_rp_wait` is a hole. [closed/BUG-032.md](closed/BUG-032.md).

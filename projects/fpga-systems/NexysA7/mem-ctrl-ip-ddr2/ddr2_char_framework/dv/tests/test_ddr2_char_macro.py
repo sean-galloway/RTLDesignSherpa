@@ -38,14 +38,14 @@ import pytest
 from cocotb.triggers import ClockCycles, RisingEdge, Timer
 from cocotb_test.simulator import run
 
-from TBClasses.shared.utilities import get_paths, sim_build_path
+from TBClasses.shared.utilities import get_paths, get_repo_root, sim_build_path
 from TBClasses.shared.filelist_utils import get_sources_from_filelist
 
 # Reuse the controller's TB infrastructure for APB + DFI bring-up. The
 # class only touches phy_dfi_* / s_apb_* / memtype_i / t_phy_wrlat_i etc.,
 # all of which exist on ddr2_char_macro_tb_top with the same names.
 _CTRL_DV_DIR = os.path.abspath(os.path.join(
-    "/mnt/data/github/RTLDesignSherpa",
+    get_repo_root(),
     "projects/components/mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2/dv"))
 if _CTRL_DV_DIR not in sys.path:
     sys.path.insert(0, _CTRL_DV_DIR)
@@ -59,7 +59,7 @@ from tbclasses.pumice_top_tb import DDR2LPDDR2TopTB  # noqa: E402
 # tbclasses), where char_engine_block moved; the old ../tbclasses path here
 # imported nothing and the module failed to collect (found 2026-10-22).
 sys.path.insert(0, os.path.join(
-    "/mnt/data/github/RTLDesignSherpa",
+    get_repo_root(),
     "projects/fpga-systems/rtl/mem_char_framework/dv/tbclasses"))
 from chargen_driver import ChargenDriver  # noqa: E402
 from TBClasses.shared.verilator_cfg import FIELD_COMBO_VLT  # noqa: E402  (not -Wno-MULTIDRIVEN)
@@ -1456,14 +1456,14 @@ async def cocotb_test_ddr2_char_csr_probe(dut):
     tb.log.info("CSR readback: INIT_TIMING1 = 0x%08X", rd)
 
     # 3. Read STATUS a handful of times while init runs (init reaches S_DONE
-    #    at ~6.5us, so a few hundred cycles is ample). Log every sample -- a
+    #    in under 1000 controller cycles; 1200 are sampled). Log every sample -- a
     #    stuck-at-0 column IS the finding.
     seen = []
     for i in range(12):
         val = await tb.apb_read_register(0x004)
         seen.append(val)
         tb.log.info("STATUS[%2d] = 0x%08X (init_done=%d)", i, val, val & 1)
-        await ClockCycles(dut.pclk, 50)
+        await ClockCycles(dut.mc_clk, 100)
 
     rtl_done = int(dut.u_dut.u_ctrl.init_done_o.value)
     tb.log.info("RTL init_done_o = %d", rtl_done)

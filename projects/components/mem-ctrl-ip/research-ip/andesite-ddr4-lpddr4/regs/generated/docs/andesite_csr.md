@@ -182,8 +182,12 @@ init_step_dbg and version_match are holes.</p>
 JEDEC timing field in this map is a count of MC cycles of
 COMMAND SPACING: a window programmed to N is enforced as exactly
 N cycles between the two commands (MC-003, BUG-004). Program the
-datasheet value; do not add or subtract a cycle. Resets: the
-DDR4-1600J design point at 5.0 ns.</p>
+JEDEC minimum between the two commands; do not add or subtract
+a cycle. tWTR and tWR count from the WRITE command, so they
+carry the write latency and the burst: CWL + BL/2 + the JEDEC
+value, in CK, rounded up to MC cycles (BUG-038).
+Resets: the DDR4-1600J design point at 5.0 ns, 1:4; tWTR is the
+same-bank-group value (tWTR_L: 19 CK), tWR 25 CK.</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -246,7 +250,7 @@ the plain and the _L value for every pair (andesite_scheduler_plane).</p>
 |-----|----------|------|-----|----|
 | 7:0 |   tRRD   |  rw  | 0x1 |  — |
 | 15:8|   tFAW   |  rw  | 0x6 |  — |
-|23:16|   tWTR   |  rw  | 0x1 |  — |
+|23:16|   tWTR   |  rw  | 0x5 |  — |
 |31:24|   tCCD   |  rw  | 0x1 |  — |
 
 #### tRRD field
@@ -259,7 +263,7 @@ the plain and the _L value for every pair (andesite_scheduler_plane).</p>
 
 #### tWTR field
 
-<p>tWTR -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to READ (CWL + BL/2 + tWTR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### tCCD field
 
@@ -277,7 +281,7 @@ here (the DDR4 mode register exports no CL / CWL decode).</p>
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
 | 15:0| RSVD_15_0|   r  | 0x0 |  — |
-|23:16|    tWR   |  rw  | 0x3 |  — |
+|23:16|    tWR   |  rw  | 0x7 |  — |
 |31:24|RSVD_31_24|   r  | 0x0 |  — |
 
 #### RSVD_15_0 field
@@ -286,7 +290,7 @@ here (the DDR4 mode register exports no CL / CWL decode).</p>
 
 #### tWR field
 
-<p>Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to PRECHARGE (CWL + BL/2 + tWR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### RSVD_31_24 field
 

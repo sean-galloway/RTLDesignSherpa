@@ -69,7 +69,7 @@ class AndesiteTopTB(TBBase):
         super().__init__(dut)
         self.regs = load_regmap()
         self.config = config
-        self.spacing, self.prog, self.meta = dram_config(config)
+        self.spacing, self.prog, self.meta = dram_config(config, cl=cl, cwl=cwl)
         self.period_ns = period_ns if period_ns is not None else self.meta["mc_ns"]
         self.row_width, self.col_width = row_width, col_width
         self.num_banks, self.num_bg, self.num_ranks = num_banks, num_bg, num_ranks
@@ -176,7 +176,7 @@ class AndesiteTopTB(TBBase):
         await self.write_fields("TIMINGS_RRD_FAW_WTR_CCD", tRRD=p["tRRD"], tFAW=p["tFAW"],
                                 tWTR=p["tWTR"], tCCD=p["tCCD"])
         await self.write_fields("TIMINGS_CL_CWL_WR", tWR=p["tWR"])
-        await self.write_fields("TIMINGS_RTP_RTW", tRTP=p["tRTP"])
+        await self.write_fields("TIMINGS_RTP_RTW", tRTP=p["tRTP"], tRTW=p["tRTW"])
         await self.write_fields("TIMINGS_RP_AP", tRP_AP_RD=p["tRP"], tRP_AP_WR=p["tRP"])
         await self.write_fields("ADDR_MAP", bank_lsb=self.col_width)
 
@@ -228,6 +228,7 @@ class AndesiteTopTB(TBBase):
         if not strict_violations:
             self.dfi_slave.dram = DramStateModel(timings=base.timings,
                                                  num_banks=self.mapping.num_banks,
+                                                 banks_per_group=self.mapping.num_banks // 4,
                                                  policy=ViolationPolicy(hard=frozenset()))
         self.dfi_slave.set_init_complete(1)
 

@@ -292,9 +292,12 @@ windows (tRRD, tCCD, tWTR, tRTW) were enforced as N+1 until
 memory-controllers BUG-004 (2026-11-18), which pumice TASK-034
 had documented and kept. Pinned by proof: formal/mc_common/
 {mc_bank_timer,mc_global_timers} forbid opening before N and
-carry c_*_exact covers that reach N. Program the JEDEC value
-from the part datasheet (the host's phase margin included);
-do not add or subtract a cycle for the block.</p>
+carry c_*_exact covers that reach N. Program the JEDEC
+minimum between the two commands (the host's phase margin
+included); do not add or subtract a cycle for the block.
+tWTR and tWR count from the WRITE command, so they carry the
+write latency and the burst: CWL + BL/2 + the JEDEC value, in
+CK, rounded up to MC cycles (BUG-038).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -365,7 +368,7 @@ do not add or subtract a cycle for the block.</p>
 
 #### tWTR field
 
-<p>tWTR -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to READ (CWL + BL/2 + tWTR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### tCCD field
 
@@ -396,7 +399,7 @@ do not add or subtract a cycle for the block.</p>
 
 #### tWR field
 
-<p>Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to PRECHARGE (CWL + BL/2 + tWR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### tRFCpb field
 

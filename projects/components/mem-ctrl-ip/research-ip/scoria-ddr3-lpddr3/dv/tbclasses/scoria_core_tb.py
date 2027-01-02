@@ -143,7 +143,7 @@ class ScoriaCoreTB:
         self.dut = dut
         self.log = logging.getLogger("scoria_core_tb")
         self.log.setLevel(logging.INFO)
-        self.spacing, self.prog, self.meta = dram_config(config)
+        self.spacing, self.prog, self.meta = dram_config(config, cl=cl, cwl=cwl)
 
         self.num_ranks = num_ranks
         self.num_banks = num_banks
@@ -347,7 +347,7 @@ class ScoriaCoreTB:
         d.t_faw_i.value = p['tFAW']
         d.t_rrd_i.value = p['tRRD']
         d.t_wtr_i.value = p['tWTR']
-        d.t_rtw_i.value = p['tWTR']
+        d.t_rtw_i.value = p['tRTW']
         d.t_ccd_i.value = p['tCCD']
         d.t_refi_i.value = p['tREFI']
         d.refi_reload_i.value = 0

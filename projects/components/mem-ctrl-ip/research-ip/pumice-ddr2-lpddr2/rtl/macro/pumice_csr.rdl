@@ -171,9 +171,12 @@ addrmap pumice_csr {
                 memory-controllers BUG-004 (2026-11-18), which pumice TASK-034
                 had documented and kept. Pinned by proof: formal/mc_common/
                 {mc_bank_timer,mc_global_timers} forbid opening before N and
-                carry c_*_exact covers that reach N. Program the JEDEC value
-                from the part datasheet (the host's phase margin included);
-                do not add or subtract a cycle for the block.";
+                carry c_*_exact covers that reach N. Program the JEDEC
+                minimum between the two commands (the host's phase margin
+                included); do not add or subtract a cycle for the block.
+                tWTR and tWR count from the WRITE command, so they carry the
+                write latency and the burst: CWL + BL/2 + the JEDEC value, in
+                CK, rounded up to MC cycles (BUG-038).";
 
         field { sw = rw; hw = r; desc = "tRC -- MC cycles of command spacing, enforced as exactly N";  } tRC[7:0]    = 8'd60;
         field { sw = rw; hw = r; desc = "tRCD -- MC cycles of command spacing, enforced as exactly N"; } tRCD[15:8]  = 8'd15;
@@ -200,7 +203,7 @@ addrmap pumice_csr {
 
         field { sw = rw; hw = r; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd6;
         field { sw = rw; hw = r; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd35;
-        field { sw = rw; hw = r; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
+        field { sw = rw; hw = r; desc = "WRITE to READ (CWL + BL/2 + tWTR) -- command to command, MC cycles, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
         field { sw = rw; hw = r; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd4;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
@@ -211,7 +214,7 @@ addrmap pumice_csr {
 
         field { sw = rw; hw = r; desc = "CAS latency";        } CL[7:0]        = 8'd6;
         field { sw = rw; hw = r; desc = "CAS write latency";  } CWL[15:8]      = 8'd4;
-        field { sw = rw; hw = r; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd15;
+        field { sw = rw; hw = r; desc = "WRITE to PRECHARGE (CWL + BL/2 + tWR) -- command to command, MC cycles, enforced as exactly N"; } tWR[23:16]     = 8'd15;
         field { sw = rw; hw = r; desc = "LPDDR2 per-bank tRFC"; } tRFCpb[31:24] = 8'd70;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;

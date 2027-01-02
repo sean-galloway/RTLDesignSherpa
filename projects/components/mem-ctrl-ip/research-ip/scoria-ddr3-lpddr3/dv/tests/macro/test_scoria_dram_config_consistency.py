@@ -6,7 +6,7 @@
 `scoria_dram_configs` serves two consumers from one set of datasheet
 nanoseconds, and they count in different units:
 
-    the CONTROLLER's CSRs       <- prog[]     MC cycles, spacing - 1
+    the CONTROLLER's CSRs       <- prog[]     MC cycles, = spacing
     the DFI SLAVE's JEDEC model <- jedec_ns() nanoseconds, which the DV
                                               framework converts to CK cycles
 
@@ -23,6 +23,7 @@ the same figure agrees with it rather than checking my arithmetic against
 itself.
 """
 
+import importlib.util
 import math
 import os
 import sys
@@ -45,8 +46,6 @@ _PAIRS = [
     ('tRP',  'tRP_cycles'),
     ('tRAS', 'tRAS_min_cycles'),
     ('tRC',  'tRC_cycles'),
-    ('tWR',  'tWR_cycles'),
-    ('tWTR', 'tWTR_cycles'),
     ('tRTP', 'tRTP_cycles'),
     ('tRRD', 'tRRD_cycles'),
     ('tFAW', 'tFAW_cycles'),
@@ -73,6 +72,19 @@ def test_scoria_dram_config_framework_accepts_the_table():
     assert t.CL > 0 and t.CWL > 0
 
 
+def _csr_resets():
+    """{timing field: reset} from the generated register map, by name."""
+    path = os.path.join(_DV, "..", "regs", "generated", "scoria_csr_regmap.py")
+    spec = importlib.util.spec_from_file_location("scoria_csr_regmap", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return {name: int(str(field["default"]), 0)
+            for reg, node in mod.top_block.items()
+            if reg.startswith("TIMINGS_")
+            for name, field in node.items()
+            if isinstance(field, dict) and "default" in field}
+
+
 @pytest.mark.parametrize("key, attr", _PAIRS)
 def test_scoria_dram_config_views_agree(key, attr):
     """CK cycles / DFI_RATE must equal the MC-cycle spacing, window by window."""
@@ -90,6 +102,32 @@ def test_scoria_dram_config_views_agree(key, attr):
         f"module's spacing table says {spacing[key]}. One of the two views is "
         f"wrong, and the DFI slave would then police a part the controller is "
         f"not programmed for.\n\n{describe()}")
+
+
+# These start at a column command: latency and burst come on top of the JEDEC
+# figure (memory-controllers BUG-038).
+def test_write_windows_are_command_to_command():
+    """tWTR and tWR programmed from the WRITE command; tRTW from the READ."""
+    spacing, _, meta = dram_config()
+    t = _timings()
+    half_bl = t.BL // 2
+    need = {'tWTR': t.CWL + half_bl + t.tWTR_cycles,
+            'tWR':  t.CWL + half_bl + t.tWR_cycles,
+            'tRTW': t.CL + half_bl + 2 - t.CWL}
+    for key, ck in need.items():
+        assert spacing[key] == math.ceil(ck / meta['dfi_rate']), (
+            f"{key}: {ck} CK command to command, programmed {spacing[key]} MC "
+            f"cycles at 1:{meta['dfi_rate']}\n\n{describe()}")
+
+
+def test_csr_resets_cover_the_operating_point():
+    """Out of reset, no window may be shorter than the design point needs."""
+    spacing, _, _ = dram_config()
+    reset = _csr_resets()
+    short = {k: (reset[k], v) for k, v in spacing.items()
+             if k != 'tREFI' and reset[k] < v}
+    assert not short, f"reset below the JEDEC minimum (reset, needed): {short}"
+    assert reset['tREFI'] <= spacing['tREFI'], "tREFI is a maximum"
 
 
 def test_prog_is_spacing():

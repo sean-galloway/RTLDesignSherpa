@@ -268,8 +268,11 @@ windows have been exact since MC-003 (2026-10-17); the global
 windows (tRRD, tCCD, tWTR, tRTW) were enforced as N+1 until
 memory-controllers BUG-004 (2026-11-18). Pinned by proof in
 formal/mc_common/{mc_bank_timer,mc_global_timers}. Program the
-JEDEC value from the part datasheet (the host's phase margin
-included); do not add or subtract a cycle for the block.</p>
+JEDEC minimum between the two commands (the host's phase margin
+included); do not add or subtract a cycle for the block.
+tWTR and tWR count from the WRITE command, so they carry the
+write latency and the burst: CWL + BL/2 + the JEDEC value, in
+CK, rounded up to MC cycles (BUG-038).</p>
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
@@ -340,7 +343,7 @@ included); do not add or subtract a cycle for the block.</p>
 
 #### tWTR field
 
-<p>tWTR -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to READ (CWL + BL/2 + tWTR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### tCCD field
 
@@ -376,7 +379,7 @@ the field the controller consumes.</p>
 
 #### tWR field
 
-<p>Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to PRECHARGE (CWL + BL/2 + tWR) -- command to command, MC cycles, enforced as exactly N</p>
 
 #### bl_dec field
 

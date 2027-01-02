@@ -210,7 +210,7 @@ class AndesiteCoreTB:
         self.odt_static = odt_static
         self.log = logging.getLogger("andesite_core_tb")
         self.log.setLevel(logging.INFO)
-        self.spacing, self.prog, self.meta = dram_config(config)
+        self.spacing, self.prog, self.meta = dram_config(config, cl=cl, cwl=cwl)
 
         self.num_ranks = num_ranks
         self.num_banks = num_banks
@@ -285,6 +285,7 @@ class AndesiteCoreTB:
             self.dfi_slave.dram = DramStateModel(
                 timings=self.dfi_base.timings,
                 num_banks=self.mapping.num_banks,
+                banks_per_group=self.mapping.num_banks // 4,   # flat {BG, BA}
                 policy=ViolationPolicy(hard=frozenset()),
             )
         self.log.info("andesite core TB config:\n" + describe(self.meta['name']))
@@ -324,7 +325,7 @@ class AndesiteCoreTB:
         d.t_faw_i.value = p['tFAW']
         d.t_rrd_i.value = p['tRRD']
         d.t_wtr_i.value = p['tWTR']
-        d.t_rtw_i.value = p['tWTR']
+        d.t_rtw_i.value = p['tRTW']
         d.t_ccd_i.value = p['tCCD']
         d.t_ccd_l_i.value = p['tCCD']
         d.t_ccd_s_i.value = p['tCCD']
@@ -398,7 +399,7 @@ class AndesiteCoreTB:
         d.t_phy_wrlat_i.value = 0
         d.t_rddata_en_i.value = 0
         d.odt_static_i.value = self.odt_static
-        d.gear_i.value = 1
+        d.gear_i.value = self.dfi_rate.bit_length() - 1   # log2(DFI_RATE)
         d.bl_i.value = self.dram_bl
 
     async def complete_init(self, max_cycles=600):
