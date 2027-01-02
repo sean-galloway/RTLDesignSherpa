@@ -32,6 +32,7 @@ class GraniteSKUController final : public BankPickController {
     BankPickController::init();
     // codegen reads the parameters off these lines, so each is parsed into a plain local
     int bank_cap_mixed;
+    int bank_depth;
     bool cap_per_beat;
     int admit_lag;
     int behind_lag;
@@ -40,6 +41,8 @@ class GraniteSKUController final : public BankPickController {
     int wr_fill_lag;
     int peek_depth;
     int num_queues;
+    bool q_any;
+    bool q_prep;
     bool sid_gate;
     int sid_soon;
     bool sid_soon_all;
@@ -53,6 +56,7 @@ class GraniteSKUController final : public BankPickController {
     int rec_wr_slots;
     bool rec_wait_burst;
     RAMULATOR_PARSE_PARAM(bank_cap_mixed, int, "bank_cap_mixed").default_val(6);
+    RAMULATOR_PARSE_PARAM(bank_depth, int, "bank_depth").default_val(0);
     RAMULATOR_PARSE_PARAM(cap_per_beat, bool, "cap_per_beat").default_val(true);
     RAMULATOR_PARSE_PARAM(admit_lag, int, "admit_lag").default_val(1);
     RAMULATOR_PARSE_PARAM(behind_lag, int, "behind_lag").default_val(0);
@@ -61,6 +65,8 @@ class GraniteSKUController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(wr_fill_lag, int, "wr_fill_lag").default_val(2);
     RAMULATOR_PARSE_PARAM(peek_depth, int, "peek_depth").default_val(1);
     RAMULATOR_PARSE_PARAM(num_queues, int, "num_queues").default_val(0);
+    RAMULATOR_PARSE_PARAM(q_any, bool, "q_any").default_val(false);
+    RAMULATOR_PARSE_PARAM(q_prep, bool, "q_prep").default_val(false);
     RAMULATOR_PARSE_PARAM(sid_gate, bool, "sid_gate").default_val(false);
     RAMULATOR_PARSE_PARAM(sid_soon, int, "sid_soon").default_val(0);
     RAMULATOR_PARSE_PARAM(sid_soon_all, bool, "sid_soon_all").default_val(false);
@@ -75,6 +81,7 @@ class GraniteSKUController final : public BankPickController {
     RAMULATOR_PARSE_PARAM(rec_wait_burst, bool, "rec_wait_burst").default_val(false);
     BankFifoStoreConfig cfg;
     cfg.bank_cap_mixed = bank_cap_mixed;
+    cfg.bank_depth = bank_depth;
     cfg.cap_per_beat = cap_per_beat;
     cfg.admit_lag = admit_lag;
     cfg.behind_lag = behind_lag;
@@ -83,6 +90,8 @@ class GraniteSKUController final : public BankPickController {
     cfg.wr_fill_lag = wr_fill_lag;
     cfg.peek_depth = peek_depth;
     cfg.num_queues = num_queues;
+    cfg.q_any = q_any;
+    cfg.q_prep = q_prep;
     cfg.sid_gate = sid_gate;
     cfg.sid_soon = sid_soon;
     cfg.sid_soon_all = sid_soon_all;

@@ -61,7 +61,7 @@ def cells(m) -> List[tuple]:
     # (step 3) are rhyolite's and aplite's A/B partners, a different pool, and the random knob sets already vary
     # read_buffer_size / write_buffer_size
     sku = [n for n, c in m.CONFIGS.items()
-           if c.controller == "GraniteSKU" and not n.endswith("_pool128") and not re.search(r"_p\d+$", n)]
+           if c.controller == "GraniteSKU" and c.dram == "DDR2" and not n.endswith("_pool128") and not re.search(r"_p\d+$", n)]
     scen = [s.name for s in m.SUITES["everything"]]
     out = [(c, s, "", SHORT_TXN, 1) for c in sku for s in scen]
     out += [(c, s, "", 0, 0) for c in sku if c.startswith("granite_") for s in scen]
@@ -98,10 +98,10 @@ def run_cell(vendor: str, cell: str) -> int:
     return 0
 
 
-def capture(vendor: str, out: str, jobs: int) -> int:
+def capture(vendor: str, out: str, jobs: int, every: int = 1) -> int:
     vendor = os.path.abspath(vendor)
     env = dict(os.environ, LD_LIBRARY_PATH=vendor)      # a copied tree's RUNPATH still names the original
-    todo = cells(load_model(vendor))
+    todo = cells(load_model(vendor))[::every]   # every Nth cell: a deterministic subsample, the same on both sides of a compare
 
     def one(cell):
         key = json.dumps(cell)
@@ -139,6 +139,7 @@ def main() -> int:
     c = sub.add_parser("capture")
     c.add_argument("--vendor", required=True)
     c.add_argument("--out", required=True)
+    c.add_argument("--every", type=int, default=1, help="capture every Nth cell (default all)")
     c.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) * 5 // 8))
     d = sub.add_parser("compare")
     d.add_argument("ref")
@@ -148,7 +149,7 @@ def main() -> int:
     w.add_argument("cell")
     a = ap.parse_args()
     if a.cmd == "capture":
-        return capture(a.vendor, a.out, a.jobs)
+        return capture(a.vendor, a.out, a.jobs, a.every)
     return compare(a.ref, a.new) if a.cmd == "compare" else run_cell(a.vendor, a.cell)
 
 

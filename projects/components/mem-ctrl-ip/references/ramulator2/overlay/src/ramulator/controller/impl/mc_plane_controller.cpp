@@ -22,6 +22,7 @@ void McPlaneController::init() {
   RAMULATOR_PARSE_PARAM(m_rfc_block, bool, "rfc_block").default_val(true);
   RAMULATOR_PARSE_PARAM(m_ref_drain_pb, bool, "ref_drain_pb").default_val(false);
   RAMULATOR_PARSE_PARAM(m_lane, int, "lane").default_val(3);
+  RAMULATOR_PARSE_PARAM(m_lane_phys, bool, "lane_phys").default_val(false);
   RAMULATOR_PARSE_PARAM(m_close_on_drain, bool, "close_on_drain").default_val(true);
   RAMULATOR_PARSE_PARAM(m_page_close, bool, "page_close").default_val(false);
   RAMULATOR_PARSE_PARAM(m_ap_sibling_hold, bool, "ap_sibling_hold").default_val(false);
@@ -39,6 +40,7 @@ void McPlaneController::init() {
   RAMULATOR_PARSE_PARAM(m_debug, bool, "debug").default_val(false);
   RAMULATOR_PARSE_PARAM(m_debug_from, int, "debug_from").default_val(0);
   RAMULATOR_PARSE_PARAM(m_debug_to, int, "debug_to").default_val(0);
+  RAMULATOR_PARSE_PARAM(m_cmd_log_path, std::string, "cmd_log").default_val("");
   if (m_slot_ticks < 1) throw std::runtime_error(std::string(model_name()) + ": slot_ticks must be >= 1");
   if (m_pick_la < 0) throw std::runtime_error(std::string(model_name()) + ": pick_la must be >= 0");
   if (m_rank_ok_lag < 0) throw std::runtime_error(std::string(model_name()) + ": rank_ok_lag must be >= 0");
@@ -59,6 +61,12 @@ void McPlaneController::init() {
   m_cmd_rda = spec.get_command_id("RDA");
   m_cmd_wra = spec.get_command_id("WRA");
   m_row_level = spec.get_level_id("Row");
+  if (!m_cmd_log_path.empty()) {
+    m_cmd_log.open(m_cmd_log_path);
+    if (!m_cmd_log) throw std::runtime_error(std::string(model_name()) + ": cannot open cmd_log " + m_cmd_log_path);
+    m_cmd_names.assign(spec.commands.size(), "");
+    for (const auto& kv : spec.commands) m_cmd_names[kv.second] = kv.first;
+  }
   m_num_banks = static_cast<int>(m_device.m_bank_nodes.size());
   // the host's MC-cycle hop timers from the preset's CK values (ceil, as the host derives them)
   auto mc = [&](int ck) { return (ck + m_slot_ticks - 1) / m_slot_ticks; };
@@ -66,8 +74,14 @@ void McPlaneController::init() {
   m_t_rcd = mc(spec.get_timing_value("nRCD"));
   m_t_rp = mc(spec.get_timing_value("nRP"));
   m_t_wr = mc(spec.get_timing_value("nCWL") + nBL + spec.get_timing_value("nWR"));
-  m_t_rtp = mc(nBL + spec.get_timing_value("nRTP") - 2);
-  m_t_ccd = mc(spec.get_timing_value("nCCD"));
+  // DDR2 counts the read-to-precharge from the end of the burst (nBL + nRTP - 2); DDR4 counts it from the column
+  // command, which is the device's own Bank constraint (ddr4.py: RD -> PREpb = nRTP), so the term is the plain nRTP there
+  const bool ddr2_rtp = spec.has_timing("nCCD") && !spec.has_timing("nCCDL");   // DDR2 / DDR2_BL8 (single nCCD, no bank groups)
+  const int rtp_ck = ddr2_rtp ? nBL + spec.get_timing_value("nRTP") - 2 : spec.get_timing_value("nRTP");
+  m_t_rtp = mc(rtp_ck);
+  // the column-to-column hop the pick's lookahead reads is a same-bank, same-group pair: tCCD_L where the device has bank
+  // groups, the single tCCD where it has not
+  m_t_ccd = mc(spec.has_timing("nCCDL") ? spec.get_timing_value("nCCDL") : spec.get_timing_value("nCCD"));
   // the bank timer's self-close counters (ap_seq), as the host derives them on the SKU's fixed phases: columns on
   // phase 0, row commands on row_phase (1 with the lane on, 0 without), so a column -> row-phase hop of n CK is
   // ceil((n - row) / slot) MC cycles and a row -> row hop ceil(n / slot). m_t_wr / m_t_rtp above keep the plain
@@ -75,12 +89,18 @@ void McPlaneController::init() {
   const int row_ck = (m_lane != 0 && m_slot_ticks >= 2) ? 1 : 0;
   auto hop = [&](int n_ck, int d_ck) { return std::max(1, (std::max(0, n_ck - d_ck) + m_slot_ticks - 1) / m_slot_ticks); };
   m_seq_t_ras = hop(spec.get_timing_value("nRAS"), 0);
-  m_seq_t_rtp = hop(nBL + spec.get_timing_value("nRTP") - 2, row_ck);
+  m_seq_t_rtp = hop(rtp_ck, row_ck);
   m_seq_t_wr = hop(spec.get_timing_value("nCWL") + nBL + spec.get_timing_value("nWR"), row_ck);
   m_t_rfc_mc = hop(spec.get_timing_value("nRFC"), 0);
   if (m_t_rp_ap_rd < 0) m_t_rp_ap_rd = m_t_rp;
   if (m_t_rp_ap_wr < 0) m_t_rp_ap_wr = m_t_rp;
-  m_nRRD = spec.get_timing_value("nRRD");
+  if (spec.has_timing("nRRDL")) {
+    m_nRRD_S = spec.get_timing_value("nRRDS");
+    m_nRRD_L = spec.get_timing_value("nRRDL");
+  } else {
+    m_nRRD_S = m_nRRD_L = spec.get_timing_value("nRRD");
+  }
+  m_bg_level = spec.has_level("BankGroup") ? spec.get_level_id("BankGroup") : -1;
   m_nFAW = spec.get_timing_value("nFAW");
   const int np = 2 * m_num_banks;
   m_heads.assign(np, Head{});
@@ -123,6 +143,13 @@ void McPlaneController::setup(IFrontEnd* frontend, IMemorySystem* memory_system)
   m_stats.add("sku_ret_refused", s_ret_refused);
   m_stats.add("sku_ret_col_held", s_ret_col_held);
   m_stats.add("sku_ret_max_wait", s_ret_max_wait);
+  if (m_bg_level >= 0) {
+    m_stats.add("sku_act_same_group", s_act_sg);
+    m_stats.add("sku_act_diff_group", s_act_dg);
+    m_stats.add("sku_col_same_group", s_col_sg);
+    m_stats.add("sku_col_diff_group", s_col_dg);
+    m_stats.add("sku_lane_act_same_group", s_lane_act_sg);
+  }
   m_store->register_stats(m_stats);
 }
 
@@ -213,6 +240,7 @@ void McPlaneController::tick() {
     if (img_open) {
       if (j >= 0 && m_bank_open_row[j] >= 0 && check_timing(m_cmd_prepb, m_bank_open_av[j])) {
         m_device.issue_command(m_cmd_prepb, m_bank_open_av[j], m_clk);
+        note_cmd(m_cmd_prepb, m_bank_open_av[j], false);
         note_close(j);
         m_bank_open_row[j] = -1;
         m_slot_cmds.push_back(CmdEv{CL_PRE, j, -1, false, false});
@@ -347,6 +375,27 @@ void McPlaneController::page_policy_slot(const std::vector<int>& row_at_start, c
 // The DRAM is stamped with the slot tick: the RTL's per-cycle counters start there, and every hop
 // from this command (tRRD / tFAW to the next ACT, tRCD to its column, tRP after a PRE) is then the
 // RTL's count of MC cycles, as the main slot's commands already are.
+// the same-group / other-group split of consecutive ACTs and of consecutive columns (bank-group devices only)
+void McPlaneController::note_cmd(int cmd, const AddrVec_t& av, bool lane) {
+  if (m_cmd_log.is_open()) {
+    // physical clk (the CK the command is on the pins), the clk the device was told (the slot tick, for a lane command), the command, the address
+    m_cmd_log << m_clk << ' ' << (lane && !m_lane_phys ? m_clk - (m_clk % m_slot_ticks) : m_clk) << ' ' << m_cmd_names[cmd];
+    for (int v : av) m_cmd_log << ' ' << v;
+    m_cmd_log << std::endl;
+  }
+  if (m_bg_level < 0) return;
+  const int g = av[m_bg_level];
+  if (cmd == m_cmd_act) {
+    if (m_last_act_grp >= 0) {
+      if (g == m_last_act_grp) { s_act_sg++; if (lane) s_lane_act_sg++; } else s_act_dg++;
+    }
+    m_last_act_grp = g;
+  } else if (cmd == m_cmd_rd || cmd == m_cmd_wr || cmd == m_cmd_rda || cmd == m_cmd_wra) {
+    if (m_last_col_grp >= 0) { if (g == m_last_col_grp) s_col_sg++; else s_col_dg++; }
+    m_last_col_grp = g;
+  }
+}
+
 void McPlaneController::fire_lane() {
   if (!m_lane_pending) return;
   m_lane_pending = false;
@@ -355,7 +404,11 @@ void McPlaneController::fire_lane() {
     s_lane_dropped++;
     return;
   }
-  m_device.issue_command(m_lane_cmd, m_lane_addr, slot_clk);
+  // the device is told the slot tick (the RTL's counters see the cycle, not the phase: the DDR2 presets carry the phase), or with
+  // lane_phys the CK the command is on the pins -- the form a JEDEC-CK preset needs, where a lane command one phase late must
+  // count from that phase (MC-066: at the slot tick tRAS / tRCD / tRRD at an exact slot multiple are one CK short on the pins)
+  m_device.issue_command(m_lane_cmd, m_lane_addr, m_lane_phys ? m_clk : slot_clk);
+  note_cmd(m_lane_cmd, m_lane_addr, true);
   if (dbg()) std::cout << "[sku] clk " << m_clk << " lane cmd " << m_lane_cmd << " bank " << m_device.get_flat_bank_id(m_lane_addr) << std::endl;
   if (m_lane_cmd == m_cmd_act) s_lane_act++; else s_lane_pre++;
 }
@@ -364,6 +417,7 @@ void McPlaneController::fire_lane() {
 void McPlaneController::issue(ReqBuffer::iterator it, ReqBuffer& buffer) {
   if (!it->is_stat_updated) update_request_stats(it);
   m_device.issue_command(it->command, it->addr_vec, m_clk);
+  note_cmd(it->command, it->addr_vec, false);
   if (it->command == it->final_command) {
     if (it->type_id == Request::Type::Read) {
       const size_t lat = static_cast<size_t>(m_clk + m_device.m_spec->read_latency - it->arrive);

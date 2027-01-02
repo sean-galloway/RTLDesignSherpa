@@ -1,0 +1,119 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Sun Dec  6 11:18:02 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/build-scoria/fpga/reports/timing_worst.txt
+| Design       : scoria_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[5]/D
+                                                              0.143         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[14]/D
+                                                              0.210         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[15]/D
+                                                              0.242         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[4]/D
+                                                              0.248         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[12]/D
+                                                              0.280         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[13]/D
+                                                              0.281         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[8]/D
+                                                              0.284         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[0]/D
+                                                              0.294         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[9]/D
+                                                              0.301         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[7]/D
+                                                              0.302         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[10]/D
+                                                              0.315         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[1]/D
+                                                              0.330         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_col_q_reg[10]/D
+                                                              0.335         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[3]/D
+                                                              0.358         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_col_q_reg[11]/D
+                                                              0.366         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[2]/D
+                                                              0.376         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[11]/D
+                                                              0.379         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_col_q_reg[15]/D
+                                                              0.393         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_col_q_reg[0]/D
+                                                              0.406         
+u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_age_exceed_reg[14]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_col_q_reg[9]/D
+                                                              0.427         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_aclk/g_rep_out.g_async.r_out_reg/CLR
+                                                              0.854         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_aclk/g_async_assert.g_attrd.r_sync_reg_reg[0]/PRE
+                                                              0.888         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_aclk/g_async_assert.g_attrd.r_sync_reg_reg[1]/PRE
+                                                              0.888         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_aclk/g_async_assert.g_attrd.r_sync_reg_reg[2]/PRE
+                                                              0.888         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[3].u_rd_engine/r_t_wait_reg[16]/CLR
+                                                              0.925         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[3].u_rd_engine/r_t_wait_reg[29]/CLR
+                                                              0.925         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_dfi_clk/g_rep_out.g_async.r_out_reg/CLR
+                                                              0.949         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_dfi_clk/g_async_assert.g_attrd.r_sync_reg_reg[0]/PRE
+                                                              0.983         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_dfi_clk/g_async_assert.g_attrd.r_sync_reg_reg[1]/PRE
+                                                              0.983         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_ctrl/u_core/u_reset_sync_dfi_clk/g_async_assert.g_attrd.r_sync_reg_reg[2]/PRE
+                                                              0.983         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[4][21]/CLR
+                                                              0.988         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[5][21]/CLR
+                                                              0.988         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[6][21]/CLR
+                                                              0.988         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[7][21]/CLR
+                                                              0.988         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[3].u_rd_engine/r_t_wait_reg[0]/CLR
+                                                              1.014         
+r_rst_sync_reg[7]/C            u_harness/u_macro/u_engines/u_gen_unit/g_rd_engine[3].u_rd_engine/r_t_wait_reg[22]/CLR
+                                                              1.014         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[0][59]/CLR
+                                                              1.016         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_address_reg[1][59]/CLR
+                                                              1.016         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cas_n_reg[4][2]/PRE
+                                                              1.033         
+r_rst_sync_reg[7]/C            u_harness/u_dfi_cmd_delay/r_cas_n_reg[5][2]/PRE
+                                                              1.033         
+
+
+

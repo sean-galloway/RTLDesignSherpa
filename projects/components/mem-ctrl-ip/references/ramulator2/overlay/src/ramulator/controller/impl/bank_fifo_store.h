@@ -34,6 +34,7 @@ namespace Ramulator {
 //     holds the RTL's modes (the post-refresh column the RTL leaves open).
 struct BankFifoStoreConfig {
   int bank_cap_mixed = 6;
+  int bank_depth = 0;         // BANK_FIFO_DEPTH: entries one bank queue holds, in either direction (0 = pool-bound only, granite's model; MC-066: diorite / gabbro 8). Counted into cap_refused
   bool cap_per_beat = true;   // the cap on every beat (the store's push check w_rd_cap_ok / w_wr_cap_ok), not once per AXI burst
   int admit_lag = 1;          // MC cycles from a beat's ACCEPTANCE to its landing in its bank queue (the hold -> FIFO push). The gates the host
                               //   waits on are separate (MC-021 step 7, 2026-11-19): a pool slot a pop freed is offered pool_gate_lag slots after
@@ -57,6 +58,14 @@ struct BankFifoStoreConfig {
   //   until a queue empties; a queue a pop emptied frees its tag cap_gate_lag slots later (the registered count). The
   //   pool is shared, so one bank may hold every entry. 0 = one queue per bank (granite).
   int num_queues = 0;
+  // q_any (MC-051, 2026-12-31): the num_queues queues carry no tag; each entry stores its bank. A beat joins the queue
+  //   that already holds its bank (same-bank order; so no bank is ever in two queues), else the shortest queue (the
+  //   lowest on a tie), and is never refused for a queue. Only a queue's FRONT entry is a head, on its bank's pair;
+  //   the entry behind it counts as behind only when it is for the same bank (else the pair has no next head).
+  bool q_any = false;
+  // q_prep: with q_any, the entry right behind a front, when for another bank, may also issue its ACT / PRE (never its
+  //   column): the bank is opened under the burst ahead of it
+  bool q_prep = false;
   // the read same-id gate at the column (needs the AXI identity in the trace): a read head whose AXI id has an older
   //   read in another queue is shown gated (ACT / PRE free, no column), so same-id reads issue in AR order and the
   //   return path may release in issue order (ret_mode 3, aplite's plain read FIFO)
@@ -126,6 +135,7 @@ class BankFifoStore final : public McStore {
   void build_heads(std::vector<McHead>& heads, std::vector<McHead>& oldest) override;
   void note_pop(int dir, int bank, const Request& req) override {
     if (m_cfg.rec_entries) { rec_note_pop(dir, req); return; }
+    if (m_cfg.q_any && (req.type_id == Request::Type::Read || req.type_id == Request::Type::Write)) m_qof[dir].erase(req.id);
     m_pops[dir].push_back({m_env.clk, bank});
     if (dir == 0) m_axi.erase(req.id);
     age_retire(dir, req);
@@ -134,6 +144,7 @@ class BankFifoStore final : public McStore {
     stats.add("sku_cap_refused", s_cap_refused);
     stats.add("sku_q_refused", s_q_refused);
     stats.add("sku_sid_gated", s_sid_gated);
+    stats.add("sku_prep_heads", s_prep_heads);
     stats.add("sku_aged_heads", s_aged_heads);
     stats.add("sku_rec_opened", s_rec_opened);
     stats.add("sku_rec_pool_refused", s_rec_pool_refused);
@@ -146,6 +157,12 @@ class BankFifoStore final : public McStore {
   size_t s_q_refused = 0;    // offers refused because every queue of the direction is bound to another bank
   size_t s_sid_gated = 0;    // slots x read heads shown gated by the same-id gate
   std::unordered_map<int64_t, int> m_axi;   // a live read's AXI id by its sequence id (offer() overwrites req.id)
+  // ---- untagged queues (q_any) ----
+  std::unordered_map<int64_t, int> m_qof[2];   // a live entry's queue by its sequence id
+  size_t s_prep_heads = 0;                     // slots x behind entries shown for their row command (q_prep)
+  int any_queue(int d, int bank);
+  std::vector<decltype(McHead{}.it)> m_behind; // the direction's behind entries for another bank (build_any_heads)
+  void build_any_heads(int d, ReqBuffer& buf, std::vector<McHead>& oldest);
   Addr_t m_last_admitted[2] = {-1, -1};
   // Accepted beats on their way into their bank queue (the hold -> FIFO push, admit_lag MC cycles;
   // the gates the host waited on are the pop log's, see pops_hidden): they hold their pool slot and count for the bank cap from the

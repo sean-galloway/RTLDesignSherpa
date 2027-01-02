@@ -20,7 +20,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$HERE" rev-parse --show-toplevel)"
-VENDOR="$REPO_ROOT/vendor/ramulator2"
+# RAMULATOR2_VENDOR: build in another tree (a scratch clone) and leave the shared vendor/ramulator2 untouched
+VENDOR="${RAMULATOR2_VENDOR:-$REPO_ROOT/vendor/ramulator2}"
 UPSTREAM="https://github.com/CMU-SAFARI/ramulator2"
 PIN="7bead6cb7c4b03e095c6d4769ae3181a8e0bf6da"      # main, 2026-11-04 ("Visualizer improvements")
 JOBS="${JOBS:-$(nproc)}"
@@ -38,6 +39,10 @@ cp -r "$HERE/overlay/python" "$HERE/overlay/src" "$HERE/overlay/tests" "$VENDOR/
 git -C "$VENDOR" apply "$HERE/vendor-registration.patch"
 
 echo "== build"
+# cmake lists the generated impl/*.cpp (DDR2.cpp ...) at configure time, so on a fresh clone the codegen has to run
+# once before it (afterwards the build's own codegen target keeps them current)
+( cd "$VENDOR" && source "$REPO_ROOT/env_python" > /dev/null 2>&1 || true; \
+  PYTHONPATH="$VENDOR/python" python3 -m ramulator codegen --src-dir "$VENDOR/src/ramulator" > /dev/null )
 mkdir -p "$VENDOR/build"
 ( cd "$VENDOR/build" \
   && cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER="${CXX:-g++}" > cmake.log \

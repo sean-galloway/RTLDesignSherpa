@@ -1092,3 +1092,222 @@ def test_pumice_row_fire_stale_lets_the_lane_fire_every_slot():
     wr, rd = _pumice_rd_wr(cfg, "col_major_bl8", 2000)
     wr0, _ = _pumice_rd_wr(replace(cfg, row_fire_stale=False), "col_major_bl8", 2000)
     assert wr > 540 and rd > 540 and wr > 1.15 * wr0, (wr, rd, wr0)
+
+
+# ---- MC-066 (2026-12-31): the DDR4 family, diorite -------------------------------------------------------------
+# Priced, not board-calibrated: these pin the model's wiring (geometry, bank-group map, config against the RTL's
+# defaults, the JEDEC constraints on the commands it issues), not a DDR4 number the board confirmed.
+DIORITE = os.path.join(REPO_ROOT, "projects", "components", "mem-ctrl-ip", "perf-efficient-ip", "diorite-ddr4-lpddr4", "rtl")
+ddr4_check = _load("ddr4_cmd_check", os.path.join(HERE, "..", "bin", "ddr4_cmd_check.py"))
+
+
+def _rtl_int(path, name):
+    """`parameter int NAME = N` / `localparam int NAME = N` of an RTL file."""
+    m = re.search(rf"\b{name}\s*=\s*(\d+)", open(os.path.join(DIORITE, path)).read())
+    assert m, (path, name)
+    return int(m.group(1))
+
+
+def _ddr4_cell(cfg, name, txn, **kw):
+    import tempfile
+    from dataclasses import replace
+    sc = replace(next(s for s in cm.SUITES["everything"] if s.name == name), txn_count=txn)
+    with tempfile.TemporaryDirectory() as t:
+        return cm.run_scenario(replace(cfg, **kw), sc, t)
+
+
+def _ram_decode(addr):
+    """Ramulator's RoBaRaCoCh on the 32-byte-burst DDR4_X32 channel: tx 5 bits, column 7, bank group 2, bank 2, row 15."""
+    word = addr >> 5
+    return dict(col=word & 0x7F, group=(word >> 7) & 3, bank=(word >> 9) & 3, row=word >> 11)
+
+
+def test_ddr2_is_the_default_family_and_the_module_constants_are_its_own():
+    assert cm._geom() is cm.GEOM and cm._tx_bytes() == cm.TX_BYTES == 8 and cm._ck_per_mc() == 2
+    assert cm.FAMILIES["DDR2"].geom is cm.GEOM and cm.ModelConfig("x").dram == "DDR2"
+    assert cm.CONFIGS["granite_sku100"].dram == "DDR2" and cm.CONFIGS["granite_sku100"].bank_depth == 0
+
+
+def test_ddr4_geometry_is_diorites_32_byte_burst_on_16_banks():
+    f = cm.FAMILIES["DDR4"]
+    g = f.geom
+    assert (g.page_bytes, g.bank_stride, g.row_stride_same_bank, g.beat_bytes) == (4096, 4096, 65536, 32)
+    assert f.tx_bytes == g.beat_bytes == 32 and (1 << g.bank_width) == 16 and f.ck_per_mc == 4 and f.mc_clk_mhz == 200.0
+    # against the RTL package: 16 banks (4 BG x 4 BA), 15 row bits, 1K columns, a 32-bit device bus, BL8, DFI 1:4
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_NUM_BANKS") == 1 << g.bank_width
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_ROW_WIDTH") == g.row_width
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_COL_WIDTH") == g.col_width
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_DRAM_DEVICE_WIDTH") // 8 == 1 << g.byte_offset
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_DRAM_BL") * (_rtl_int("includes/diorite_pkg.sv", "DIORITE_DRAM_DEVICE_WIDTH") // 8) == f.tx_bytes
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_DFI_RATE") == f.ck_per_mc
+    assert _rtl_int("includes/diorite_pkg.sv", "DIORITE_DFI_MHZ") == f.mc_clk_mhz * f.ck_per_mc
+
+
+def test_family_context_moves_the_walks_to_32_byte_beats_and_restores_ddr2():
+    sc = cm.Scenario("incremental_bl8", "incremental", burst_len=8, txn_count=4)
+    before = cm.injector_walks(sc)[0]
+    with cm._family_of(cm.CONFIGS["diorite_1600k_defaults_lane3"]):
+        inside = cm.injector_walks(sc)[0]
+        assert sc.burst_bytes == 256 and cm._ck_per_mc() == 4
+    assert before == [[0, 64, 128, 192]] and inside == [[0, 256, 512, 768]]
+    assert sc.burst_bytes == 64 and cm._geom() is cm.GEOM
+
+
+def test_consecutive_banks_alternate_bank_groups_in_the_default_order():
+    # the stream names a bank by its flat index; walking banks one page apart must alternate the four groups
+    with cm._family_of(cm.CONFIGS["diorite_1600k_defaults_lane3"]):
+        dec = [_ram_decode(b * cm._geom().bank_stride) for b in range(8)]
+    assert [d["group"] for d in dec] == [0, 1, 2, 3, 0, 1, 2, 3]
+    assert [d["bank"] for d in dec] == [0, 0, 0, 0, 1, 1, 1, 1] and all(d["row"] == 0 and d["col"] == 0 for d in dec)
+
+
+def test_bg_high_is_the_rtl_mapper_order_the_bank_within_the_group_first():
+    # mc_addr_mapper (HAS_BG 1): [ bank | bg ] -- flat banks 0..3 are one group, so a stride of four pages changes the group
+    with cm._family_of(cm.CONFIGS["diorite_1600k_defaults_lane3"]):
+        dec = [_ram_decode(cm.bank_group_high(b * cm._geom().bank_stride)) for b in range(8)]
+        assert cm.bank_group_high(0x12345678 & ~0x1F) == cm.bank_group_high(cm.bank_group_high(cm.bank_group_high(0x12345678 & ~0x1F)))
+    assert [d["group"] for d in dec] == [0, 0, 0, 0, 1, 1, 1, 1] and [d["bank"] for d in dec] == [0, 1, 2, 3, 0, 1, 2, 3]
+    # DDR2 has no groups: the swap is the identity
+    assert cm.bank_group_high(0x5A5A5A) == 0x5A5A5A
+
+
+def test_bank_interleave_on_ddr4_gives_one_burst_per_bank_alternating_groups():
+    with cm._family_of(cm.CONFIGS["diorite_1600k_bi_lane3"]):
+        dec = [_ram_decode(cm.remap_bank_interleave(i * 32)) for i in range(16)]
+    assert [(d["group"], d["bank"]) for d in dec[:8]] == [(0, 0), (1, 0), (2, 0), (3, 0), (0, 1), (1, 1), (2, 1), (3, 1)]
+    assert all(d["col"] == 0 and d["row"] == 0 for d in dec)     # one burst per bank, the next burst of a bank is the next column
+    assert {(d["group"], d["bank"]) for d in dec} == {(g, b) for g in range(4) for b in range(4)}
+
+
+def test_diorite_configs_carry_the_rtl_defaults():
+    cfg = "includes/diorite_sched_cfg.svh"
+    for lane in range(4):
+        c = cm.CONFIGS[f"diorite_1600k_defaults_lane{lane}"]
+        assert c.dram == "DDR4" and c.read_buffer == c.write_buffer == _rtl_int(cfg, "CFG_NUM_ENTRIES") == 16
+        assert c.bank_depth == _rtl_int("top/diorite_core.sv", "BANK_FIFO_DEPTH") == 8
+        assert c.slot_ticks == _rtl_int("includes/diorite_pkg.sv", "DIORITE_DFI_RATE") == 4
+        assert c.mc_clk_mhz == _rtl_int("includes/diorite_pkg.sv", "DIORITE_ACLK_MHZ") == 200.0
+        assert c.ret_depth == _rtl_int("top/diorite_core.sv", "RD_RET_DEPTH") == 32 and c.ret_mode == 1 and c.ret_drain == 1
+        assert c.tune_as == "" and c.ap_sibling_hold and c.has_age and c.page_mode == 4
+    # CFG_DUAL_ISSUE 0 is the build: the row lane off is the baseline the lanes are priced against
+    assert re.search(r"CFG_DUAL_ISSUE\s*=\s*1'b0", open(os.path.join(DIORITE, cfg)).read())
+    assert [cm.CONFIGS[f"diorite_1600k_defaults_lane{n}"].lane for n in range(4)] == [0, 1, 2, 3]
+    assert cm.CONFIGS["diorite_1600k_defaults_lane3idle"].lane_idle == 1
+
+
+def test_ddr4_a_sequential_stream_stays_under_tccd_l_and_the_pin_rate():
+    """One bank, one open row: every column follows the last in the same bank group, so tCCD_L (5 CK, two 4-CK MC slots)
+    is the pace -- half the 6400 MB/s pin rate of a 32-bit BL8 channel at 200 MHz, minus refresh."""
+    r = _ddr4_cell(cm.CONFIGS["diorite_1600k_defaults_lane0"], "row_major_bl8", 4000)
+    for k in ("wr_bw_mb_s", "rd_bw_mb_s"):
+        assert 2600 < float(r[k]) <= 3200, (k, r[k])
+    assert int(r["col_diff_group"]) == 0 and int(r["col_same_group"]) > 7000
+    assert r["rd_avg_latency_cyc"] != "" and float(r["rd_avg_latency_cyc"]) > 0
+
+
+def test_ddr4_read_return_is_one_burst_per_mc_cycle_not_the_ddr2_two():
+    """ret_drain: the plane's default holds R for nBL / 2 MC cycles, the DDR2 board's one 64-bit beat per cycle, which is two
+    for a DDR4 burst; diorite's burst is one beat of the 256-bit port. The row lane's ACT-per-column read stream (bank
+    interleave, close page) shows it: the default caps reads at one burst per two cycles."""
+    from dataclasses import replace
+    cfg = replace(cm.CONFIGS["diorite_1600k_bi_lane3"], name="d_default_drain", ret_drain=0)
+    slow = float(_ddr4_cell(cfg, "incremental_bl8", 4000)["rd_bw_mb_s"])
+    fast = float(_ddr4_cell(cm.CONFIGS["diorite_1600k_bi_lane3"], "incremental_bl8", 4000)["rd_bw_mb_s"])
+    assert slow < 3300 < fast <= 6400, (slow, fast)
+
+
+def test_ddr4_bank_interleave_alternates_groups_and_the_lane_carries_the_acts():
+    """The sequential walk striped over the 16 banks one burst each alternates groups (column pairs of another group
+    outnumber same-group ones); with close page every column is an ACT, and the lane takes them off the main slot."""
+    off = _ddr4_cell(cm.CONFIGS["diorite_1600k_bi_lane0"], "incremental_bl8", 4000)
+    on = _ddr4_cell(cm.CONFIGS["diorite_1600k_bi_lane3"], "incremental_bl8", 4000)
+    assert int(off["col_diff_group"]) > 3 * int(off["col_same_group"]) and int(off["lane_act"]) == 0
+    assert int(on["lane_act"]) > 10000 and float(on["wr_bw_mb_s"]) > float(off["wr_bw_mb_s"])
+
+
+def test_bank_depth_refuses_the_ninth_entry_of_one_bank_queue():
+    base = cm.CONFIGS["diorite_1600k_defaults_lane0"]
+    deep = _ddr4_cell(base, "row_major_bl8", 4000, bank_depth=0)
+    shallow = _ddr4_cell(base, "row_major_bl8", 4000, bank_depth=2)
+    assert int(deep["cap_refused"]) == 0 and int(shallow["cap_refused"]) > 0, (deep["cap_refused"], shallow["cap_refused"])
+
+
+@pytest.mark.parametrize("cell", ["rw70_bl8", "col_ilv_s4_bl8"])
+@pytest.mark.parametrize("bin_", ["1600K", "1600J", "2400R"])
+def test_ddr4_lane_off_commands_meet_the_jedec_constraints(bin_, cell, tmp_path):
+    """MC-066: with the lane off every command the plane issues obeys tRRD_S/L, tFAW, tCCD_S/L, tRCD, tRAS, tRP, tRTP,
+    tWR and the write/read turnarounds, checked by a second implementation of them (ddr4_cmd_check.py) on the log of
+    a read-write mix (write drain turnarounds, row misses, refresh) and on a stride of four banks, which is one bank group
+    (every burst a row miss: tRRD_L, tFAW and tRC bind)."""
+    log = tmp_path / "cmds.log"
+    cfg = cm.CONFIGS[f"diorite_{bin_.lower()}_defaults_lane0"]
+    _ddr4_cell(cfg, cell, 3000, cmd_log=str(log))
+    cmds = ddr4_check.parse(str(log))
+    assert len(cmds) > 1000 and {c[2] for c in cmds} >= {"ACT", "RD"}, len(cmds)
+    t = ddr4_check.timings_of(cfg.timing_preset)
+    assert ddr4_check.check(cmds, t, "phys") == [], ddr4_check.summarize(ddr4_check.check(cmds, t, "phys"))
+
+
+@pytest.mark.parametrize("bin_", ["1600K", "2400R"])
+def test_ddr4_lane_on_commands_meet_the_jedec_constraints_on_the_pins(bin_, tmp_path):
+    """MC-066: the row lane's command goes out one CK after the slot tick it was chosen on. The default DDR4 configs tell the
+    device that physical CK (lane_phys), so every constraint holds on the pins, lane commands included."""
+    log = tmp_path / "cmds.log"
+    cfg = cm.CONFIGS[f"diorite_{bin_.lower()}_defaults_lane3"]
+    r = _ddr4_cell(cfg, "locality_h50_bl8", 4000, cmd_log=str(log))
+    assert int(r["lane_act"]) > 100
+    cmds = ddr4_check.parse(str(log))
+    t = ddr4_check.timings_of(cfg.timing_preset)
+    assert ddr4_check.check(cmds, t, "phys") == [], ddr4_check.summarize(ddr4_check.check(cmds, t, "phys"))
+
+
+def test_ddr4_lane_told_the_slot_tick_is_one_ck_short_on_the_pins_at_ddr4_2400(tmp_path):
+    """The DDR2 convention (the lane's command counted from the slot tick, `lane3s`) is the optimistic bound: at the slot
+    tick the device keeps every constraint, but a lane ACT is on the pins one CK later, so a tRCD that is an exact slot
+    multiple (DDR4-2400R: 16 CK = four slots) is one CK short between a lane ACT and its column."""
+    log = tmp_path / "cmds.log"
+    cfg = cm.CONFIGS["diorite_2400r_defaults_lane3s"]
+    r = _ddr4_cell(cfg, "locality_h50_bl8", 4000, cmd_log=str(log))
+    assert int(r["lane_act"]) > 100 and not cfg.lane_phys
+    cmds = ddr4_check.parse(str(log))
+    t = ddr4_check.timings_of(cfg.timing_preset)
+    assert ddr4_check.check(cmds, t, "dev") == []
+    assert ddr4_check.summarize(ddr4_check.check(cmds, t, "phys")).get("tRCD", 0) > 100
+
+
+def test_ddr4_lane_phys_costs_the_lane_a_slot_not_its_whole_gain():
+    """lane_phys counts the lane's ACT from its true CK: never faster than the slot-tick convention, and on a lane-bound
+    cell (an ACT per column) it still keeps most of the gain over lane 0."""
+    off = float(_ddr4_cell(cm.CONFIGS["diorite_1600k_defaults_lane0"], "col_major_interleaved_bl8", 4000)["wr_bw_mb_s"])
+    phys = float(_ddr4_cell(cm.CONFIGS["diorite_1600k_defaults_lane3"], "col_major_interleaved_bl8", 4000)["wr_bw_mb_s"])
+    slot = float(_ddr4_cell(cm.CONFIGS["diorite_1600k_defaults_lane3s"], "col_major_interleaved_bl8", 4000)["wr_bw_mb_s"])
+    assert off < phys <= slot * 1.001, (off, phys, slot)
+
+
+def test_the_jedec_checker_is_not_vacuous(tmp_path):
+    """A checker that passes everything proves nothing: the lane-off logs of the test above (a read-write mix; a stride of
+    four banks, one group), against timings tightened by a few CK, must show the constraints it was written to catch."""
+    cfg = cm.CONFIGS["diorite_1600k_defaults_lane0"]
+    t = ddr4_check.timings_of(cfg.timing_preset)
+    seen = set()
+    for cell in ("rw70_bl8", "col_ilv_s4_bl8"):
+        log = tmp_path / f"{cell}.log"
+        _ddr4_cell(cfg, cell, 3000, cmd_log=str(log))
+        cmds = ddr4_check.parse(str(log))
+        for key in ("nRRDL", "nCCDL", "nRCD", "nFAW", "nRAS", "nRP", "nWR"):
+            tight = dict(t, **{key: t[key] + (60 if key == "nFAW" else 6)})   # tFAW never binds: the pick never has 4 ACTs inside 20 CK
+            seen |= set(ddr4_check.summarize(ddr4_check.check(cmds, tight, "phys")))
+    assert {"tRRD_L", "tCCD_L", "tRCD", "tFAW", "tRAS", "tRP", "WL+BL+tWR"} <= seen, seen
+
+
+@pytest.mark.parametrize("cell", ["incremental_bl4", "col_major_interleaved_bl4", "mixed_bl8", "random_bl8"])
+def test_eight_any_bank_queues_are_granites_store(cell, tmp_path):
+    """MC-051 (2026-12-31): with a queue for every bank, "join the bank's queue, else the shortest" gives each bank its
+    own queue, so q_any must equal the one-queue-per-bank store cycle for cycle; with one queue it must not."""
+    base = cm.CONFIGS["aplq8_ring_sku75_bi_sibhold_p8"]
+    sc = cm.replace(next(s for s in cm.SUITES["everything"] if s.name == cell), txn_count=1500)
+    keys = ("wr_cycles", "rd_cycles", "dir_flips", "rd_lat_max")
+    got = [[cm.run_scenario(cfg, sc, str(tmp_path))[k] for k in keys]
+           for cfg in (base, cm.replace(base, q_any=True), cm.replace(base, q_any=True, num_queues=1))]
+    assert got[1] == got[0]
+    assert got[2] != got[0]

@@ -1,0 +1,139 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 19:16:50 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -sort_by group -max_paths 20 -path_type summary -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/reports/timing_worst.txt
+| Design       : gabbro_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Startpoint                     Endpoint                       Slack(ns)     
+----------------------------------------------------------------------------
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][8][11]/CLR
+                                                              0.527         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][8][4]/CLR
+                                                              0.527         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][8][5]/CLR
+                                                              0.527         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][4][5]/CLR
+                                                              0.529         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][11][4]/CLR
+                                                              0.627         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][11][5]/CLR
+                                                              0.627         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][13][16]/CLR
+                                                              0.685         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][13][4]/CLR
+                                                              0.685         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][13][5]/CLR
+                                                              0.685         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][13][8]/CLR
+                                                              0.685         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][15][4]/CLR
+                                                              0.706         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][15][5]/CLR
+                                                              0.706         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][4][8]/CLR
+                                                              0.779         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][9][11]/CLR
+                                                              0.784         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][9][4]/CLR
+                                                              0.784         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][9][5]/CLR
+                                                              0.784         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][2][12]/CLR
+                                                              0.795         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][2][15]/CLR
+                                                              0.795         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[0][2][9]/CLR
+                                                              0.795         
+u_harness/u_macro/u_engines/u_hist_rd/u_reset_sync/g_async_assert.g_attrd.r_sync_reg_reg[2]/C
+                               u_harness/u_macro/u_engines/u_hist_rd/r_hist_reg[1][0][3]/CLR
+                                                              0.807         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMA/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMA_D1/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMB/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMB_D1/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMC/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMC_D1/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMD/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_36_41/RAMD_D1/WE
+                                                              0.845         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMA/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMA_D1/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMB/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMB_D1/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMC/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMC_D1/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMD/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_30_35/RAMD_D1/WE
+                                                              0.884         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_72_77/RAMA/WE
+                                                              0.885         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_72_77/RAMA_D1/WE
+                                                              0.885         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_72_77/RAMB/WE
+                                                              0.885         
+u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/u_issue_q/read_pointer_inst/counter_bin_curr_reg[0]/C
+                               u_harness/u_macro/u_ctrl/u_core/u_axi_plane/u_rd_ring/r_sk_data_reg_0_1_72_77/RAMB_D1/WE
+                                                              0.885         
+
+
+

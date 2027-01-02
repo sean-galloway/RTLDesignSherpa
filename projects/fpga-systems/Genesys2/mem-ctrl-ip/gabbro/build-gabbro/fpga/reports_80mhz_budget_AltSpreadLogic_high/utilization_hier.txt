@@ -1,0 +1,227 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Thu Dec  3 19:24:41 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_utilization -hierarchical -hierarchical_depth 6 -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/gabbro/build-gabbro/fpga/reports/utilization_hier.txt
+| Design       : gabbro_char_top
+| Device       : xc7k325tffg900-2
+| Speed File   : -2
+| Design State : Routed
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++------------------------------------------+---------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+|                 Instance                 |                    Module                   | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs  | RAMB36 | RAMB18 | DSP Blocks |
++------------------------------------------+---------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+| gabbro_char_top                          |                                       (top) |      47055 |      45665 |    1390 |    0 | 48111 |      8 |      0 |         32 |
+|   (gabbro_char_top)                      |                                       (top) |          3 |          3 |       0 |    0 |     8 |      0 |      0 |          0 |
+|   u_harness                              |                         gabbro_char_harness |      45927 |      44537 |    1390 |    0 | 46829 |      8 |      0 |         32 |
+|     (u_harness)                          |                         gabbro_char_harness |          3 |          3 |       0 |    0 |   329 |      0 |      0 |          0 |
+|     u_bridge                             |                     bridge_scoria_char_axil |       1722 |       1576 |     146 |    0 |  2158 |      0 |      0 |          0 |
+|       u_chargen_apb_adapter              | bridge_scoria_char_axil_chargen_apb_adapter |        613 |        543 |      70 |    0 |   837 |      0 |      0 |          0 |
+|         u_chargen_apb_apb_converter      |                       axi4_to_apb4_shim_222 |        601 |        531 |      70 |    0 |   817 |      0 |      0 |          0 |
+|           apb4_master_inst               |                        apb4_master_stub_223 |        174 |        172 |       2 |    0 |   347 |      0 |      0 |          0 |
+|             u_apb4_master                |                             apb4_master_252 |        155 |        155 |       0 |    0 |   335 |      0 |      0 |          0 |
+|           axi4_to_apb4_convert_inst      |                    axi4_to_apb4_convert_224 |         85 |         81 |       4 |    0 |    58 |      0 |      0 |          0 |
+|           axi_slave_stub_inst            |                         axi4_slave_stub_225 |        257 |        257 |       0 |    0 |   358 |      0 |      0 |          0 |
+|             inst_rd_stub                 |                      axi4_slave_rd_stub_240 |         96 |         96 |       0 |    0 |   178 |      0 |      0 |          0 |
+|             inst_wr_stub                 |                      axi4_slave_wr_stub_241 |        161 |        161 |       0 |    0 |   180 |      0 |      0 |          0 |
+|       u_harness_csr_adapter              | bridge_scoria_char_axil_harness_csr_adapter |         60 |         60 |       0 |    0 |    59 |      0 |      0 |          0 |
+|       u_host_adapter                     |        bridge_scoria_char_axil_host_adapter |        227 |        223 |       4 |    0 |   336 |      0 |      0 |          0 |
+|         u_timing_wrapper_wr              |                               axi4_slave_wr |        130 |        130 |       0 |    0 |   150 |      0 |      0 |          0 |
+|           i_aw_channel                   |        gaxi_skid_buffer__parameterized3_217 |         81 |         81 |       0 |    0 |    70 |      0 |      0 |          0 |
+|           i_w_channel                    |        gaxi_skid_buffer__parameterized4_219 |         28 |         28 |       0 |    0 |    70 |      0 |      0 |          0 |
+|         u_timing_wrapper_rd              |                               axi4_slave_rd |         83 |         83 |       0 |    0 |   144 |      0 |      0 |          0 |
+|           i_ar_channel                   |        gaxi_skid_buffer__parameterized3_220 |         67 |         67 |       0 |    0 |    70 |      0 |      0 |          0 |
+|           i_r_channel                    |        gaxi_skid_buffer__parameterized6_221 |         16 |         16 |       0 |    0 |    74 |      0 |      0 |          0 |
+|       u_scoria_apb_adapter               |  bridge_scoria_char_axil_scoria_apb_adapter |        610 |        540 |      70 |    0 |   837 |      0 |      0 |          0 |
+|         u_scoria_apb_apb_converter       |                           axi4_to_apb4_shim |        598 |        528 |      70 |    0 |   817 |      0 |      0 |          0 |
+|           apb4_master_inst               |                            apb4_master_stub |        174 |        172 |       2 |    0 |   347 |      0 |      0 |          0 |
+|             u_apb4_master                |                                 apb4_master |        155 |        155 |       0 |    0 |   335 |      0 |      0 |          0 |
+|           axi4_to_apb4_convert_inst      |                        axi4_to_apb4_convert |         81 |         77 |       4 |    0 |    58 |      0 |      0 |          0 |
+|           axi_slave_stub_inst            |                             axi4_slave_stub |        258 |        258 |       0 |    0 |   358 |      0 |      0 |          0 |
+|             inst_rd_stub                 |                          axi4_slave_rd_stub |         96 |         96 |       0 |    0 |   178 |      0 |      0 |          0 |
+|             inst_wr_stub                 |                          axi4_slave_wr_stub |        162 |        162 |       0 |    0 |   180 |      0 |      0 |          0 |
+|       u_xbar                             |                bridge_scoria_char_axil_xbar |        142 |        140 |       2 |    0 |    20 |      0 |      0 |          0 |
+|     u_dfi_cmd_delay                      |                               dfi_cmd_delay |        152 |        152 |       0 |    0 |   608 |      0 |      0 |          0 |
+|     u_dfi_rddata_delay                   |                            dfi_rddata_delay |        513 |        513 |       0 |    0 |  2048 |      0 |      0 |          0 |
+|     u_harness_csr                        |                                 harness_csr |       1112 |       1112 |       0 |    0 |   493 |      0 |      0 |          0 |
+|       (u_harness_csr)                    |                                 harness_csr |        552 |        552 |       0 |    0 |   295 |      0 |      0 |          0 |
+|       u_skid_ar                          |                        gaxi_skid_buffer_193 |        422 |        422 |       0 |    0 |    28 |      0 |      0 |          0 |
+|       u_skid_r                           |           gaxi_skid_buffer__parameterized12 |         43 |         43 |       0 |    0 |    70 |      0 |      0 |          0 |
+|       u_skid_w                           |           gaxi_skid_buffer__parameterized11 |         42 |         42 |       0 |    0 |    70 |      0 |      0 |          0 |
+|     u_led                                |                           led_status_driver |         28 |         28 |       0 |    0 |    57 |      0 |      0 |          0 |
+|     u_macro                              |                           gabbro_char_macro |      41988 |      40744 |    1244 |    0 | 40504 |      8 |      0 |         32 |
+|       u_csr_shim                         |                             apb4_to_peakrdl |       1207 |       1149 |      58 |    0 |   353 |      0 |      0 |          0 |
+|         u_apb_cdc                        |                          apb4_slave_cdc_173 |        179 |        121 |      58 |    0 |   259 |      0 |      0 |          0 |
+|           u_apb4_slave                   |                              apb4_slave_178 |        104 |        104 |       0 |    0 |   211 |      0 |      0 |          0 |
+|             resp_skid_buffer_inst        |       gaxi_skid_buffer__parameterized14_192 |         44 |         44 |       0 |    0 |    70 |      0 |      0 |          0 |
+|             cmd_skid_buffer_inst         |       gaxi_skid_buffer__parameterized13_191 |         58 |         58 |       0 |    0 |   102 |      0 |      0 |          0 |
+|         u_cpuif                          |                       peakrdl_to_cmdrsp_174 |       1028 |       1028 |       0 |    0 |    88 |      0 |      0 |          0 |
+|           (u_cpuif)                      |                       peakrdl_to_cmdrsp_174 |       1028 |       1028 |       0 |    0 |    85 |      0 |      0 |          0 |
+|       u_ctrl                             |                           gabbro_top_geared |      15965 |      15021 |     944 |    0 | 17829 |      8 |      0 |          0 |
+|         g_conv.u_rd_conv                 |                    axi4_dwidth_converter_rd |       7008 |       7008 |       0 |    0 |  9650 |      0 |      0 |          0 |
+|           (g_conv.u_rd_conv)             |                    axi4_dwidth_converter_rd |        122 |        122 |       0 |    0 |  8213 |      0 |      0 |          0 |
+|           ar_skid                        |           gaxi_skid_buffer__parameterized20 |       2698 |       2698 |       0 |    0 |   303 |      0 |      0 |          0 |
+|           gen_rilv.r_in_skid             |       gaxi_skid_buffer__parameterized19_170 |       3239 |       3239 |       0 |    0 |   601 |      0 |      0 |          0 |
+|           r_skid                         |       gaxi_skid_buffer__parameterized18_171 |        953 |        953 |       0 |    0 |   530 |      0 |      0 |          0 |
+|         g_conv.u_wr_conv                 |                    axi4_dwidth_converter_wr |        603 |        603 |       0 |    0 |   850 |      0 |      0 |          0 |
+|           (g_conv.u_wr_conv)             |                    axi4_dwidth_converter_wr |         90 |         90 |       0 |    0 |   275 |      0 |      0 |          0 |
+|           aw_skid                        |       gaxi_skid_buffer__parameterized15_166 |         90 |         90 |       0 |    0 |   104 |      0 |      0 |          0 |
+|           gen_w_upsize.u_w_upsize        |                             axi_data_upsize |        161 |        161 |       0 |    0 |   152 |      0 |      0 |          0 |
+|           w_skid                         |       gaxi_skid_buffer__parameterized16_169 |        249 |        249 |       0 |    0 |   306 |      0 |      0 |          0 |
+|         u_core                           |                                 gabbro_core |       7946 |       7002 |     944 |    0 |  6475 |      8 |      0 |          0 |
+|           (u_core)                       |                                 gabbro_core |         10 |         10 |       0 |    0 |   879 |      0 |      0 |          0 |
+|           g_fifo_store.u_fifo_store      |                          mc_bank_fifo_store |       3098 |       2802 |     296 |    0 |  2302 |      4 |      0 |          0 |
+|             (g_fifo_store.u_fifo_store)  |                          mc_bank_fifo_store |        795 |        567 |     228 |    0 |  1794 |      4 |      0 |          0 |
+|             g_q_fifo.g_q[0].u_rq         |                               mc_bank_queue |        124 |        120 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[0].u_wq         |                           mc_bank_queue_148 |        134 |        130 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[1].u_rq         |                           mc_bank_queue_149 |        119 |        115 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[1].u_wq         |                           mc_bank_queue_150 |        125 |        121 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[2].u_rq         |                           mc_bank_queue_151 |        120 |        116 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[2].u_wq         |                           mc_bank_queue_152 |        116 |        112 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[3].u_rq         |                           mc_bank_queue_153 |        134 |        130 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[3].u_wq         |                           mc_bank_queue_154 |        253 |        249 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[4].u_rq         |                           mc_bank_queue_155 |        120 |        116 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[4].u_wq         |                           mc_bank_queue_156 |        133 |        129 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[5].u_rq         |                           mc_bank_queue_157 |        120 |        116 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[5].u_wq         |                           mc_bank_queue_158 |        147 |        143 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[6].u_rq         |                           mc_bank_queue_159 |        113 |        109 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[6].u_wq         |                           mc_bank_queue_160 |        115 |        111 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[7].u_rq         |                           mc_bank_queue_161 |        188 |        184 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             g_q_fifo.g_q[7].u_wq         |                           mc_bank_queue_162 |        181 |        177 |       4 |    0 |    31 |      0 |      0 |          0 |
+|             u_wr_drain_q                 |              gaxi_fifo_sync__parameterized1 |         72 |         68 |       4 |    0 |    12 |      0 |      0 |          0 |
+|           u_axi_plane                    |                               mc_axi4_plane |       1436 |       1204 |     232 |    0 |  1421 |      4 |      0 |          0 |
+|             u_rd_intake                  |                                mc_rd_intake |        411 |        389 |      22 |    0 |   682 |      0 |      0 |          0 |
+|             u_rd_ring                    |                           mc_rd_return_ring |        631 |        453 |     178 |    0 |   238 |      4 |      0 |          0 |
+|             u_rd_split                   |        mc_axi_burst_chopper__parameterized0 |         58 |         58 |       0 |    0 |    43 |      0 |      0 |          0 |
+|             u_wr_intake                  |                                mc_wr_intake |        279 |        247 |      32 |    0 |   412 |      0 |      0 |          0 |
+|             u_wr_split                   |                              mc_wr_splitter |         58 |         58 |       0 |    0 |    46 |      0 |      0 |          0 |
+|           u_dfi_plane                    |                            mc_dfi_3p1_plane |        893 |        503 |     390 |    0 |   201 |      0 |      0 |          0 |
+|             u_cdc                        |                                  mc_dfi_cdc |        797 |        407 |     390 |    0 |    41 |      0 |      0 |          0 |
+|             u_cmd                        |                         mc_dfi_3p1_cmd_path |          1 |          1 |       0 |    0 |    75 |      0 |      0 |          0 |
+|             u_wr                         |                        mc_dfi_wr_serializer |         62 |         62 |       0 |    0 |    35 |      0 |      0 |          0 |
+|           u_init                         |                     mc_xddr3_init_sequencer |        102 |        102 |       0 |    0 |    30 |      0 |      0 |          0 |
+|           u_refresh                      |                       mc_xddr3_refresh_ctrl |        114 |        114 |       0 |    0 |   169 |      0 |      0 |          0 |
+|           u_sched_plane                  |                          mc_scheduler_plane |       2097 |       2071 |      26 |    0 |  1215 |      0 |      0 |          0 |
+|             (u_sched_plane)              |                          mc_scheduler_plane |         55 |         55 |       0 |    0 |    91 |      0 |      0 |          0 |
+|             g_bank_pick.u_bank_pick      |                             mc_cmd_arb_bank |        804 |        804 |       0 |    0 |   193 |      0 |      0 |          0 |
+|             g_page_policy.u_page_policy  |                              mc_page_policy |        318 |        318 |       0 |    0 |   301 |      0 |      0 |          0 |
+|             u_bank_timers                |                              mc_bank_timers |        701 |        701 |       0 |    0 |   556 |      0 |      0 |          0 |
+|             u_cmd_fifo                   |              gaxi_fifo_sync__parameterized7 |         62 |         36 |      26 |    0 |    12 |      0 |      0 |          0 |
+|             u_global_timers              |                            mc_global_timers |        159 |        159 |       0 |    0 |    62 |      0 |      0 |          0 |
+|           u_train_plane                  |                     mc_xddr3_training_plane |        198 |        198 |       0 |    0 |   229 |      0 |      0 |          0 |
+|             u_wrlvl                      |                          mc_xddr3_wrlvl_ifc |         89 |         89 |       0 |    0 |   110 |      0 |      0 |          0 |
+|             u_zq                         |                            mc_xddr3_zq_ctrl |        109 |        109 |       0 |    0 |   119 |      0 |      0 |          0 |
+|         u_csr                            |                                  gabbro_csr |        434 |        434 |       0 |    0 |   846 |      0 |      0 |          0 |
+|       u_engines                          |                           char_engine_block |      24818 |      24576 |     242 |    0 | 22322 |      0 |      0 |         32 |
+|         (u_engines)                      |                           char_engine_block |         10 |         10 |       0 |    0 |    50 |      0 |      0 |          0 |
+|         u_chargen_regs                   |                                chargen_regs |       3292 |       3292 |       0 |    0 |  5881 |      0 |      0 |          0 |
+|         u_chargen_shim                   |                           apb4_to_peakrdl_1 |       4272 |       4214 |      58 |    0 |   416 |      0 |      0 |          0 |
+|           u_apb_cdc                      |                              apb4_slave_cdc |        177 |        119 |      58 |    0 |   259 |      0 |      0 |          0 |
+|             u_apb4_slave                 |                                  apb4_slave |        104 |        104 |       0 |    0 |   211 |      0 |      0 |          0 |
+|           u_cpuif                        |                           peakrdl_to_cmdrsp |       4097 |       4097 |       0 |    0 |   151 |      0 |      0 |          0 |
+|             (u_cpuif)                    |                           peakrdl_to_cmdrsp |       4097 |       4097 |       0 |    0 |   148 |      0 |      0 |          0 |
+|         u_gen_unit                       |                               char_gen_unit |      14051 |      14043 |       8 |    0 | 12248 |      0 |      0 |         32 |
+|           g_rd_engine[0].u_rd_engine     |                    axi4_master_rd_crc_check |       2046 |       2046 |       0 |    0 |  1742 |      0 |      0 |          4 |
+|             (g_rd_engine[0].u_rd_engine) |                    axi4_master_rd_crc_check |        813 |        813 |       0 |    0 |   658 |      0 |      0 |          0 |
+|             u_addr_gen_ar                |                          dma_address_gen_82 |         60 |         60 |       0 |    0 |   160 |      0 |      0 |          2 |
+|             u_addr_gen_r                 |                          dma_address_gen_83 |        250 |        250 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_84 |         65 |         65 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_ar                |   shifter_lfsr_fibonacci__parameterized0_86 |        104 |        104 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_r                 |   shifter_lfsr_fibonacci__parameterized0_87 |        107 |        107 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_rd                  |           axi4_master_rd__parameterized0_89 |        616 |        616 |       0 |    0 |   626 |      0 |      0 |          0 |
+|           g_rd_engine[1].u_rd_engine     |                  axi4_master_rd_crc_check_8 |       2042 |       2042 |       0 |    0 |  1742 |      0 |      0 |          4 |
+|             (g_rd_engine[1].u_rd_engine) |                  axi4_master_rd_crc_check_8 |        802 |        802 |       0 |    0 |   658 |      0 |      0 |          0 |
+|             u_addr_gen_ar                |                          dma_address_gen_72 |         60 |         60 |       0 |    0 |   160 |      0 |      0 |          2 |
+|             u_addr_gen_r                 |                          dma_address_gen_73 |        250 |        250 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_74 |         69 |         69 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_ar                |   shifter_lfsr_fibonacci__parameterized0_76 |        104 |        104 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_r                 |   shifter_lfsr_fibonacci__parameterized0_77 |        107 |        107 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_rd                  |           axi4_master_rd__parameterized0_79 |        617 |        617 |       0 |    0 |   626 |      0 |      0 |          0 |
+|           g_rd_engine[2].u_rd_engine     |                  axi4_master_rd_crc_check_9 |       2041 |       2041 |       0 |    0 |  1742 |      0 |      0 |          4 |
+|             (g_rd_engine[2].u_rd_engine) |                  axi4_master_rd_crc_check_9 |        811 |        811 |       0 |    0 |   658 |      0 |      0 |          0 |
+|             u_addr_gen_ar                |                          dma_address_gen_62 |         60 |         60 |       0 |    0 |   160 |      0 |      0 |          2 |
+|             u_addr_gen_r                 |                          dma_address_gen_63 |        250 |        250 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_64 |         63 |         63 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_ar                |   shifter_lfsr_fibonacci__parameterized0_66 |        104 |        104 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_r                 |   shifter_lfsr_fibonacci__parameterized0_67 |        107 |        107 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_rd                  |           axi4_master_rd__parameterized0_69 |        616 |        616 |       0 |    0 |   626 |      0 |      0 |          0 |
+|           g_rd_engine[3].u_rd_engine     |                 axi4_master_rd_crc_check_10 |       2040 |       2040 |       0 |    0 |  1742 |      0 |      0 |          4 |
+|             (g_rd_engine[3].u_rd_engine) |                 axi4_master_rd_crc_check_10 |        811 |        811 |       0 |    0 |   658 |      0 |      0 |          0 |
+|             u_addr_gen_ar                |                          dma_address_gen_53 |         60 |         60 |       0 |    0 |   160 |      0 |      0 |          2 |
+|             u_addr_gen_r                 |                          dma_address_gen_54 |        249 |        249 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_55 |         63 |         63 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_ar                |   shifter_lfsr_fibonacci__parameterized0_57 |        104 |        104 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_r                 |   shifter_lfsr_fibonacci__parameterized0_58 |        107 |        107 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_rd                  |              axi4_master_rd__parameterized0 |        616 |        616 |       0 |    0 |   626 |      0 |      0 |          0 |
+|           g_wr_engine[0].u_wr_engine     |                     axi4_master_wr_injector |       1405 |       1405 |       0 |    0 |  1311 |      0 |      0 |          4 |
+|             (g_wr_engine[0].u_wr_engine) |                     axi4_master_wr_injector |        535 |        535 |       0 |    0 |   439 |      0 |      0 |          0 |
+|             u_addr_gen_aw                |                          dma_address_gen_42 |         56 |         56 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_addr_gen_w                 |                          dma_address_gen_43 |        153 |        153 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_44 |         59 |         59 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_aw                |   shifter_lfsr_fibonacci__parameterized0_46 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_w                 |   shifter_lfsr_fibonacci__parameterized0_47 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_wr                  |           axi4_master_wr__parameterized0_49 |        364 |        364 |       0 |    0 |   412 |      0 |      0 |          0 |
+|           g_wr_engine[1].u_wr_engine     |                  axi4_master_wr_injector_11 |       1407 |       1407 |       0 |    0 |  1311 |      0 |      0 |          4 |
+|             (g_wr_engine[1].u_wr_engine) |                  axi4_master_wr_injector_11 |        535 |        535 |       0 |    0 |   439 |      0 |      0 |          0 |
+|             u_addr_gen_aw                |                          dma_address_gen_31 |         56 |         56 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_addr_gen_w                 |                          dma_address_gen_32 |        153 |        153 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_33 |         59 |         59 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_aw                |   shifter_lfsr_fibonacci__parameterized0_35 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_w                 |   shifter_lfsr_fibonacci__parameterized0_36 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_wr                  |           axi4_master_wr__parameterized0_38 |        365 |        365 |       0 |    0 |   412 |      0 |      0 |          0 |
+|           g_wr_engine[2].u_wr_engine     |                  axi4_master_wr_injector_12 |       1410 |       1410 |       0 |    0 |  1311 |      0 |      0 |          4 |
+|             (g_wr_engine[2].u_wr_engine) |                  axi4_master_wr_injector_12 |        539 |        539 |       0 |    0 |   439 |      0 |      0 |          0 |
+|             u_addr_gen_aw                |                          dma_address_gen_20 |         56 |         56 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_addr_gen_w                 |                          dma_address_gen_21 |        153 |        153 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                              dataint_crc_22 |         60 |         60 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_aw                |   shifter_lfsr_fibonacci__parameterized0_24 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_w                 |   shifter_lfsr_fibonacci__parameterized0_25 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_wr                  |           axi4_master_wr__parameterized0_27 |        363 |        363 |       0 |    0 |   412 |      0 |      0 |          0 |
+|           g_wr_engine[3].u_wr_engine     |                  axi4_master_wr_injector_13 |       1405 |       1405 |       0 |    0 |  1311 |      0 |      0 |          4 |
+|             (g_wr_engine[3].u_wr_engine) |                  axi4_master_wr_injector_13 |        537 |        537 |       0 |    0 |   439 |      0 |      0 |          0 |
+|             u_addr_gen_aw                |                             dma_address_gen |         56 |         56 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_addr_gen_w                 |                          dma_address_gen_15 |        153 |        153 |       0 |    0 |   162 |      0 |      0 |          2 |
+|             u_crc                        |                                 dataint_crc |         59 |         59 |       0 |    0 |    64 |      0 |      0 |          0 |
+|             u_idx_lfsr_aw                |      shifter_lfsr_fibonacci__parameterized0 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_idx_lfsr_w                 |   shifter_lfsr_fibonacci__parameterized0_16 |        101 |        101 |       0 |    0 |    16 |      0 |      0 |          0 |
+|             u_master_wr                  |              axi4_master_wr__parameterized0 |        363 |        363 |       0 |    0 |   412 |      0 |      0 |          0 |
+|           u_ar_mux                       |                            char_gen_axi_mux |         64 |         64 |       0 |    0 |     7 |      0 |      0 |          0 |
+|           u_aw_mux                       |                         char_gen_axi_mux_14 |        157 |        157 |       0 |    0 |     7 |      0 |      0 |          0 |
+|         u_hist_rd                        |       axi_perf_latency_hist__parameterized0 |       1318 |       1230 |      88 |    0 |  1543 |      0 |      0 |          0 |
+|           (u_hist_rd)                    |       axi_perf_latency_hist__parameterized0 |       1318 |       1230 |      88 |    0 |  1540 |      0 |      0 |          0 |
+|         u_hist_wr                        |                       axi_perf_latency_hist |        767 |        679 |      88 |    0 |   864 |      0 |      0 |          0 |
+|           (u_hist_wr)                    |                       axi_perf_latency_hist |        767 |        679 |      88 |    0 |   861 |      0 |      0 |          0 |
+|         u_meter_rd                       |                               axi_bus_meter |        160 |        160 |       0 |    0 |   131 |      0 |      0 |          0 |
+|           (u_meter_rd)                   |                               axi_bus_meter |        160 |        160 |       0 |    0 |   128 |      0 |      0 |          0 |
+|         u_meter_wr                       |                             axi_bus_meter_2 |        160 |        160 |       0 |    0 |   131 |      0 |      0 |          0 |
+|           (u_meter_wr)                   |                             axi_bus_meter_2 |        160 |        160 |       0 |    0 |   128 |      0 |      0 |          0 |
+|         u_skid_ar                        |           gaxi_skid_buffer__parameterized15 |         62 |         62 |       0 |    0 |   108 |      0 |      0 |          0 |
+|         u_skid_aw                        |         gaxi_skid_buffer__parameterized15_3 |         60 |         60 |       0 |    0 |   104 |      0 |      0 |          0 |
+|         u_skid_r                         |           gaxi_skid_buffer__parameterized18 |        416 |        416 |       0 |    0 |   530 |      0 |      0 |          0 |
+|         u_skid_w                         |           gaxi_skid_buffer__parameterized16 |        238 |        238 |       0 |    0 |   306 |      0 |      0 |          0 |
+|     u_uart                               |                            uart_axil_bridge |        420 |        420 |       0 |    0 |   632 |      0 |      0 |          0 |
+|       (u_uart)                           |                            uart_axil_bridge |         55 |         55 |       0 |    0 |   153 |      0 |      0 |          0 |
+|       u_axil_rd_timing                   |                             axil4_master_rd |        133 |        133 |       0 |    0 |   212 |      0 |      0 |          0 |
+|         ar_channel                       |                          gaxi_skid_buffer_0 |         26 |         26 |       0 |    0 |    70 |      0 |      0 |          0 |
+|         r_channel                        |            gaxi_skid_buffer__parameterized2 |        107 |        107 |       0 |    0 |   142 |      0 |      0 |          0 |
+|       u_axil_wr_timing                   |                             axil4_master_wr |        105 |        105 |       0 |    0 |   214 |      0 |      0 |          0 |
+|         aw_channel                       |                            gaxi_skid_buffer |         27 |         27 |       0 |    0 |    70 |      0 |      0 |          0 |
+|         w_channel                        |            gaxi_skid_buffer__parameterized0 |         63 |         63 |       0 |    0 |   134 |      0 |      0 |          0 |
+|       u_uart_rx                          |                                     uart_rx |         77 |         77 |       0 |    0 |    27 |      0 |      0 |          0 |
+|       u_uart_tx                          |                                     uart_tx |         50 |         50 |       0 |    0 |    23 |      0 |      0 |          0 |
+|   u_k7ddrphy                             |                                    k7ddrphy |       1125 |       1125 |       0 |    0 |  1274 |      0 |      0 |          0 |
++------------------------------------------+---------------------------------------------+------------+------------+---------+------+-------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

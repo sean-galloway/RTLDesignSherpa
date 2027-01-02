@@ -233,7 +233,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
       live_cmd = h.cmd;
       timers_live = check_timing(h.cmd, h.it->addr_vec);
       if (timers_live && !ap_seq_ok(h.cmd, h.it->addr_vec, m_clk)) { timers_live = false; s_ap_seq_holds++; }
-      timer_ok = timers_live && (h.cmd != m_cmd_act || rank_ok_registered());
+      timer_ok = timers_live && (h.cmd != m_cmd_act || rank_ok_registered(h.it->addr_vec));
       la_ok = bank_la_ok(h.cmd, h.it->addr_vec);
     }
   }
@@ -383,7 +383,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     if (l_class_ok) {
       // at the slot tick, not the odd tick it fires on: the RTL's counters see the cycle, not the phase
       l_timer_ok = m_device.check_timing(h.cmd, h.it->addr_vec, m_clk) && ap_seq_ok(h.cmd, h.it->addr_vec, m_clk) &&
-                   (h.cmd != m_cmd_act || rank_ok_registered());
+                   (h.cmd != m_cmd_act || rank_ok_registered(h.it->addr_vec));
       l_la_ok = bank_la_ok(h.cmd, h.it->addr_vec);
     }
   }
@@ -402,7 +402,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     if (!h.it->is_stat_updated) { ReqBuffer::iterator it = h.it; update_request_stats(it); }
     m_slot_cmds.push_back(CmdEv{L.cls, bank_of(L.pair), row_of(*h.it), false, false});
     if (L.cls == CL_ACT) {
-      note_act(m_clk);
+      note_act(m_clk, h.it->addr_vec);
       m_bank_ap[bank_of(L.pair)] = false;
       m_bank_act_clk[bank_of(L.pair)] = m_clk;
       m_bank_open_row[bank_of(L.pair)] = row_of(*h.it);
@@ -522,7 +522,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
       s_main_row++;
       s_rows[fired_dir]++;
       if (W.cls == CL_ACT) {
-        note_act(m_clk); m_bank_ap[fired_bank] = false; m_bank_act_clk[fired_bank] = m_clk;
+        note_act(m_clk, h.it->addr_vec); m_bank_ap[fired_bank] = false; m_bank_act_clk[fired_bank] = m_clk;
         m_bank_open_row[fired_bank] = row_of(*h.it);
         m_bank_open_av[fired_bank] = h.it->addr_vec;
       }
@@ -535,6 +535,7 @@ void BankPickController::schedule_slot(bool fire_allowed, bool ref_pending) {
     // mc_page_policy's background close: the pick's lowest-priority command, into a slot no demand command
     // takes (and never the winner's bank), on a row whose idle timer expired with no head hitting it
     m_device.issue_command(m_cmd_prepb, m_bank_open_av[m_to_bank], m_clk);
+    note_cmd(m_cmd_prepb, m_bank_open_av[m_to_bank], false);
     note_close(m_to_bank);
     m_bank_open_row[m_to_bank] = -1;
     m_slot_cmds.push_back(CmdEv{CL_PRE, m_to_bank, -1, false, true});

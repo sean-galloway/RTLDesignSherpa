@@ -5,5 +5,7 @@
   "rd_window": [
     0,
     16
-  ]
+  ],
+  "rddata_delay": 0,
+  "offset": -6
 }

@@ -2,6 +2,7 @@
 #define RAMULATOR_CONTROLLER_IMPL_MC_PLANE_CONTROLLER_H
 
 #include <deque>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -109,6 +110,7 @@ class McPlaneController : public ControllerBase {
   Clk_t m_rfc_free = 0;         // the first tick the tRFC counter reads zero
   int m_cmd_refab = -1;
   int m_lane = 3;
+  bool m_lane_phys = false;   // lane_phys: the device is told a lane command's physical CK, not the slot tick it was chosen on
   bool m_close_on_drain = true;
   bool m_page_close = false;
   bool m_ap_sibling_hold = false; // mc_cmd_arb_bank AP_SIBLING_HOLD (MC-034; granite 2026-12-19): a close-page auto-precharge
@@ -139,6 +141,9 @@ class McPlaneController : public ControllerBase {
   bool m_debug = false;      // print the slot state and the pick between debug_from and debug_to (CK)
   int m_debug_from = 0;
   int m_debug_to = 0;
+  std::string m_cmd_log_path;                 // cmd_log: every ACT / column / PRE the main path and the lane issue, one line each (MC-066's JEDEC checker reads it)
+  std::ofstream m_cmd_log;
+  std::vector<std::string> m_cmd_names;
 
   // ---- command ids and MC-cycle hop timers ----
   int m_cmd_act = -1, m_cmd_prepb = -1, m_cmd_prea = -1, m_cmd_rd = -1, m_cmd_wr = -1, m_cmd_rda = -1, m_cmd_wra = -1;
@@ -146,7 +151,8 @@ class McPlaneController : public ControllerBase {
   int m_num_banks = 0;
   int m_t_rcd = 0, m_t_rp = 0, m_t_wr = 0, m_t_rtp = 0, m_t_ccd = 0;   // MC cycles (the host's derivation)
   int m_seq_t_ras = 0, m_seq_t_rtp = 0, m_seq_t_wr = 0;                // the bank timer's self-close counters (MC, on the SKU's phases; ap_seq)
-  int m_nRRD = 0, m_nFAW = 0;                                          // CK (the registered rank view)
+  int m_nRRD_S = 0, m_nRRD_L = 0, m_nFAW = 0;   // CK (the registered rank view); S / L = other / same bank group (DDR2: both nRRD)
+  int m_bg_level = -1;                          // the BankGroup level of the device, -1 where it has none (DDR2)                                          // CK (the registered rank view)
   // ---- op classes carried through the pipe ----
   enum Cls { CL_NONE = 0, CL_ACT = 1, CL_COL = 2, CL_PRE = 3 };
   struct CmdEv { int cls = CL_NONE; int bank = -1; int row = -1; bool ap = false; bool to = false; };
@@ -156,7 +162,7 @@ class McPlaneController : public ControllerBase {
   std::vector<int> m_bank_ap_row;        // [bank] the row that auto-precharge closed
   std::vector<Clk_t> m_ap_ready_slot;    // [bank] the first slot an ACT may follow the bank's self-close (ap_seq: fire slot + t_rp_ap)
   std::vector<Clk_t> m_ap_fire_clk;      // [bank] the tick of the bank's self-close fire (ap_close_lag gates the ACT request from it)
-  std::deque<Clk_t> m_act_clks;          // the last ACT issue slots (tRRD / tFAW as the registered ok sees them)
+  std::deque<std::pair<Clk_t, int>> m_act_clks;   // (slot, bank group; -1 = no groups)          // the last ACT issue slots (tRRD / tFAW as the registered ok sees them)
   std::vector<Clk_t> m_bank_act_clk;     // [bank] the slot of the bank's last ACT (the record's hit flag, hit_lag)
   std::vector<Clk_t> m_pair_closed_clk;  // [pair] the slot a PRE closed the row this pair's head was hitting (close_lag)
   // ---- the page policy's state (mc_page_policy) ----
@@ -186,6 +192,10 @@ class McPlaneController : public ControllerBase {
   size_t s_slots = 0;
   size_t s_main_maint = 0;
   size_t s_lane_act = 0;
+  // bank-group devices only (DDR4): ACTs / columns whose predecessor of the same kind went to the same group (tRRD_L / tCCD_L
+  // bind) or another one (tRRD_S / tCCD_S), and the lane's ACTs of the same group; not registered where there are no groups
+  size_t s_act_sg = 0, s_act_dg = 0, s_col_sg = 0, s_col_dg = 0, s_lane_act_sg = 0;
+  int m_last_act_grp = -1, m_last_col_grp = -1;
   size_t s_lane_pre = 0;
   size_t s_lane_dropped = 0;
   size_t s_max_read_latency = 0;
@@ -236,15 +246,23 @@ class McPlaneController : public ControllerBase {
   // the lookahead the hold reads (bank_*_ready_la): the bank opens within the pipe depth
   bool bank_la_ok(int cmd, const AddrVec_t& av) { return bank_ready_at(cmd, av, m_clk + static_cast<Clk_t>(m_pick_la) * m_slot_ticks); }
   // the registered rank ok for an ACT (mc_global_timers): tRRD / tFAW as they stood rank_ok_lag slots before this slot
-  bool rank_ok_registered() const {
+  bool rank_ok_registered(const AddrVec_t& av) const {
     if (m_rank_ok_lag == 0 || m_act_clks.empty()) return true;
     const Clk_t at = m_clk - static_cast<Clk_t>(m_rank_ok_lag) * m_slot_ticks;
-    if (m_act_clks.back() + m_nRRD > at) return false;
-    if (m_act_clks.size() >= 4 && m_act_clks[m_act_clks.size() - 4] + m_nFAW > at) return false;
+    const int grp = group_of(av);
+    // tRRD against every ACT still held: S to another bank group, L to the same one (one value on DDR2, where only
+    // the last ACT can bind, so this is the single-ACT test it was)
+    for (const auto& a : m_act_clks) {
+      const int rrd = (grp >= 0 && a.second == grp) ? m_nRRD_L : m_nRRD_S;
+      if (a.first + rrd > at) return false;
+    }
+    if (m_act_clks.size() >= 4 && m_act_clks[m_act_clks.size() - 4].first + m_nFAW > at) return false;
     return true;
   }
-  void note_act(Clk_t slot) {
-    m_act_clks.push_back(slot);
+  void note_cmd(int cmd, const AddrVec_t& av, bool lane);
+  int group_of(const AddrVec_t& av) const { return m_bg_level >= 0 ? av[m_bg_level] : -1; }
+  void note_act(Clk_t slot, const AddrVec_t& av) {
+    m_act_clks.emplace_back(slot, group_of(av));
     while (m_act_clks.size() > 4) m_act_clks.pop_front();
   }
   void note_close(int bank);

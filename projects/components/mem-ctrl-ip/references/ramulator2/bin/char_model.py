@@ -117,6 +117,7 @@ import argparse
 import csv
 import os
 import random
+import contextlib
 import re
 import sys
 import tempfile
@@ -134,7 +135,8 @@ def _repo_root() -> str:
 
 
 REPO_ROOT = _repo_root()
-VENDOR_PY = os.path.join(REPO_ROOT, "vendor", "ramulator2", "python")
+# RAMULATOR2_VENDOR: a built tree other than the shared vendor/ramulator2 (fetch.sh honours the same variable)
+VENDOR_PY = os.path.join(os.environ.get("RAMULATOR2_VENDOR") or os.path.join(REPO_ROOT, "vendor", "ramulator2"), "python")
 if VENDOR_PY not in sys.path:
     sys.path.insert(0, VENDOR_PY)
 # the board host, for its per-cell direction-register table (cell_tuning: one table, the host's)
@@ -176,6 +178,44 @@ class Geometry:
 GEOM = Geometry()
 TX_BYTES = 8                 # one DDR2 BL4 burst on x16 = one AXI beat
 MC_CLK_MHZ = 100.0           # the sku100 board point: MC 100 MHz, CK 200 MHz
+
+
+@dataclass(frozen=True)
+class DramFamily:
+    """What changes with the DRAM generation (MC-066, 2026-12-31): the address geometry the stream builder strides over,
+    the bytes of one DRAM burst (= one AXI beat of the port the model replays), the CK per MC cycle (the DFI ratio) and
+    the board clock, the board's bank_interleave bank_lsb, and the bank-group bits at the bottom of the bank field."""
+    name: str
+    geom: Geometry
+    tx_bytes: int
+    ck_per_mc: int
+    mc_clk_mhz: float
+    bi_bank_lsb: int
+    bank_group_bits: int
+
+
+# DDR2 (the Nexys A7 board): the module constants above, unchanged.
+DDR2_FAMILY = DramFamily("DDR2", GEOM, TX_BYTES, 2, MC_CLK_MHZ, 2, 0)
+# DDR4 as diorite's PHY sees it: 32 data bits (four x8 devices), BL8 = 32 B = one beat of the 256-bit AXI port, 4 x 4
+# banks, a 4 KB page (1K columns x 4 B), 15 row bits (4 Gb x8), the MC at 200 MHz over a DFI 1:4 CK of 800 MHz.
+# The bank field is 4 bits, bank group in the LOW two (Ramulator's RoBaRaCoCh order: column, bank group, bank, row), so
+# the walks' consecutive banks alternate groups. bank_lsb 3 = one BL8 burst (8 columns) per bank in bank_interleave.
+DDR4_FAMILY = DramFamily("DDR4", Geometry(col_width=10, bank_width=4, row_width=15, byte_offset=2, beat_bytes=32),
+                         32, 4, 200.0, 3, 2)
+FAMILIES = {f.name: f for f in (DDR2_FAMILY, DDR4_FAMILY)}
+_ACTIVE_FAMILY = [DDR2_FAMILY]   # the family of the config being run (set by run_scenario / run_trace_files, like _MC_MHZ)
+
+
+def _geom() -> Geometry:
+    return _ACTIVE_FAMILY[0].geom
+
+
+def _tx_bytes() -> int:
+    return _ACTIVE_FAMILY[0].tx_bytes
+
+
+def _ck_per_mc() -> int:
+    return _ACTIVE_FAMILY[0].ck_per_mc
 ROW_THRASH_ROW = 0x11        # perf_mixed_family.ROW_THRASH_ROW
 RANDOM_ROWS = 2              # perf_mixed_family.RANDOM_ROWS
 REGION_ROWS = 8              # perf_mixed_family.REGION_ROWS
@@ -207,7 +247,7 @@ class Scenario:
 
     @property
     def burst_bytes(self) -> int:
-        return self.burst_len * GEOM.beat_bytes
+        return self.burst_len * _geom().beat_bytes
 
 
 EVERY = [
@@ -248,6 +288,14 @@ SUSTAINED = [
     Scenario("mixed_rd16_bl8", "mixed", burst_len=8, txn_count=8000, threads=WINDOW_GENS, split=True, param=16),
     Scenario("mixed_wr4_bl8", "mixed", burst_len=8, txn_count=8000, threads=WINDOW_GENS, split=True, param=-4),
 ]
+# MC-051 (the Micro Architect, 2026-12-31: aplite "is not built for 8 threads to run at once"): the traffic aplite is
+# for, one and two injectors. Two threads walk their own bank (locality, rw_mix) or share banks (random, row_thrash).
+FEW_THREADS = [
+    replace(sc, name=f"{sc.name}_t{t}", threads=t)
+    for sc in PATTERNS + WINDOWS
+    if sc.family in ("rw_mix", "random", "row_thrash") or sc.name in ("locality_h50_bl8", "locality_h90_bl8")
+    for t in (1, 2)
+] + [sc for sc in PATTERNS if sc.name == "mixed_bl8_t2"]
 # MC-054 step 1: refill + write-back pairs, 64-byte lines (BL8 at the 8-byte beat), the victim in its fill's
 # bank and another row under the row-major map, as basalt's on gabbro (basalt TASK-007). txn_count = misses.
 EVICT = [
@@ -263,7 +311,7 @@ PLACED_BASE = ("mixed_bl8", "mixed_bl8_t2", "row_thrash_bl8", "random_bl8", "rw7
 PLACED = [replace(sc, name=f"{sc.name}_p{seed}", place_seed=seed)
           for sc in WINDOWS + PATTERNS if sc.name in PLACED_BASE
           for seed in range(1, 21)]
-SUITES = {"every": EVERY, "evict": EVICT, "placed": PLACED, "windows": WINDOWS, "sustained": SUSTAINED, "all": EVERY + WINDOWS, "patterns": PATTERNS,
+SUITES = {"few_threads": FEW_THREADS, "every": EVERY, "evict": EVICT, "placed": PLACED, "windows": WINDOWS, "sustained": SUSTAINED, "all": EVERY + WINDOWS, "patterns": PATTERNS,
           "everything": EVERY + WINDOWS + PATTERNS}
 
 
@@ -291,12 +339,12 @@ def _lfsr16(seed: int) -> Iterator[int]:
 def _placed(walks: List[List[int]], seed: int, salt: int) -> List[List[int]]:
     """Each injector's walk moved by its own page-aligned offset from an LFSR (MC-054 step 2): the
     walk inside a page is kept, the bank and row it starts in are arbitrary."""
-    pages = GEOM.device_bytes // GEOM.page_bytes
+    pages = _geom().device_bytes // _geom().page_bytes
     rng = random.Random(f"place-{seed}-{salt}")   # str seed: stable across Python runs
     out = []
     for walk in walks:
-        delta = rng.randrange(pages) * GEOM.page_bytes
-        out.append([(a + delta) % GEOM.device_bytes for a in walk])
+        delta = rng.randrange(pages) * _geom().page_bytes
+        out.append([(a + delta) % _geom().device_bytes for a in walk])
     return out
 
 
@@ -325,13 +373,13 @@ def evict_stream(sc: Scenario, *, ids: bool = False) -> Iterator[tuple]:
     thresh = int(sc.param * 65536)
     for i in range(sc.txn_count):
         line = i if sc.pattern == "seq" else rng.randrange(lines)
-        a = (line * bb) % GEOM.device_bytes
+        a = (line * bb) % _geom().device_bytes
         for beat in range(sc.burst_len):
-            yield _beat("LD", a + beat * GEOM.beat_bytes, 0, beat == 0, sc.burst_len, ids)
+            yield _beat("LD", a + beat * _geom().beat_bytes, 0, beat == 0, sc.burst_len, ids)
         if next(lf_dirty) < thresh:
-            v = (a + sc.victim_off) % GEOM.device_bytes
+            v = (a + sc.victim_off) % _geom().device_bytes
             for beat in range(sc.burst_len):
-                yield _beat("ST", v + beat * GEOM.beat_bytes, 0, beat == 0, sc.burst_len, ids)
+                yield _beat("ST", v + beat * _geom().beat_bytes, 0, beat == 0, sc.burst_len, ids)
         if sc.gap:
             yield "GAP", sc.gap
 
@@ -341,21 +389,21 @@ def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
     if sc.family == "incremental":
         w = [list(_walk(0, bb, 0, n))]
     elif sc.family == "row_major":
-        w = [list(_walk(0, bb, GEOM.page_bytes - 1, n))]
+        w = [list(_walk(0, bb, _geom().page_bytes - 1, n))]
     elif sc.family == "col_major":
-        w = [list(_walk(0, GEOM.row_stride_same_bank, GEOM.device_bytes - 1, n))]
+        w = [list(_walk(0, _geom().row_stride_same_bank, _geom().device_bytes - 1, n))]
     elif sc.family == "col_major_interleaved":
-        w = [list(_walk(0, GEOM.bank_stride, GEOM.device_bytes - 1, n))]
+        w = [list(_walk(0, _geom().bank_stride, _geom().device_bytes - 1, n))]
     elif sc.family == "row_thrash":
         # idx bit 0 picks the row (stride one row, two rows), the rest walks bursts in the page
         w = []
         for g in range(sc.threads):
-            bank = g % (1 << GEOM.bank_width)
-            base = bank * GEOM.bank_stride + ROW_THRASH_ROW * GEOM.row_stride_same_bank
-            w.append([base + (i & 1) * GEOM.row_stride_same_bank + (((i >> 1) * bb) & (GEOM.page_bytes - 1))
+            bank = g % (1 << _geom().bank_width)
+            base = bank * _geom().bank_stride + ROW_THRASH_ROW * _geom().row_stride_same_bank
+            w.append([base + (i & 1) * _geom().row_stride_same_bank + (((i >> 1) * bb) & (_geom().page_bytes - 1))
                       for i in range(n)])
     elif sc.family == "random":
-        region = RANDOM_ROWS * GEOM.row_stride_same_bank
+        region = RANDOM_ROWS * _geom().row_stride_same_bank
         w = []
         for g in range(sc.threads):
             lf = _lfsr16(0xABCD1234 ^ (g * 0x9E37))
@@ -370,8 +418,8 @@ def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
             out = []
             for bank, rowgrp in layout:
                 row = rowgrp + r * REGION_ROWS
-                start = bank * GEOM.bank_stride + row * GEOM.row_stride_same_bank
-                out.append(list(_walk(start, bb, GEOM.page_bytes - 1, n * k)))
+                start = bank * _geom().bank_stride + row * _geom().row_stride_same_bank
+                out.append(list(_walk(start, bb, _geom().page_bytes - 1, n * k)))
             return out
         kr = int(sc.param) if sc.param > 0 else 1
         kw = int(-sc.param) if sc.param < 0 else 1
@@ -381,16 +429,16 @@ def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
         # decided below (interleave_mixed_bursts) from the same LFSR, so the walk is shared
         w = []
         for g in range(sc.threads):
-            bank = g % (1 << GEOM.bank_width)
-            start = bank * GEOM.bank_stride + ROW_THRASH_ROW * GEOM.row_stride_same_bank
-            w.append(list(_walk(start, bb, GEOM.page_bytes - 1, n)))
+            bank = g % (1 << _geom().bank_width)
+            start = bank * _geom().bank_stride + ROW_THRASH_ROW * _geom().row_stride_same_bank
+            w.append(list(_walk(start, bb, _geom().page_bytes - 1, n)))
     elif sc.family == "locality":
         # per injector one bank, REGION_ROWS rows; a burst stays in the current row with probability
         # param (sequential inside the page, wrapping) or jumps to another of the rows
         w = []
-        per_row = GEOM.page_bytes // bb
+        per_row = _geom().page_bytes // bb
         for g in range(sc.threads):
-            bank = g % (1 << GEOM.bank_width)
+            bank = g % (1 << _geom().bank_width)
             lf = _lfsr16(0x5EED ^ (g * 0x9E37))
             row, col = 0, 0
             walk = []
@@ -399,13 +447,13 @@ def _injector_walks(sc: Scenario) -> Tuple[List[List[int]], List[List[int]]]:
                 if (r & 0xFFFF) >= int(sc.param * 65536):
                     row = (row + 1 + ((r >> 4) % (REGION_ROWS - 1))) % REGION_ROWS
                     col = (r >> 8) % per_row
-                walk.append(bank * GEOM.bank_stride + (ROW_THRASH_ROW + row) * GEOM.row_stride_same_bank + col * bb)
+                walk.append(bank * _geom().bank_stride + (ROW_THRASH_ROW + row) * _geom().row_stride_same_bank + col * bb)
                 col = (col + 1) % per_row
             w.append(walk)
     elif sc.family == "bank_step":
         # col_major_interleaved stepping `param` banks: with 8 banks only 8 / param of them are in play
         step = int(sc.param)
-        w = [list(_walk(0, step * GEOM.bank_stride, GEOM.device_bytes - 1, n))]
+        w = [list(_walk(0, step * _geom().bank_stride, _geom().device_bytes - 1, n))]
     elif sc.family == "evict":
         w = []   # one combined stream, built by evict_stream
     else:
@@ -435,7 +483,7 @@ def interleave_bursts(walks: Sequence[Sequence[int]], burst_len: int, op: str, *
                 base = walk[idx[g]]
                 idx[g] += 1
                 for beat in range(burst_len):
-                    yield _beat(op, base + beat * GEOM.beat_bytes, g, beat == 0, burst_len, ids)
+                    yield _beat(op, base + beat * _geom().beat_bytes, g, beat == 0, burst_len, ids)
 
 
 def interleave_mixed_bursts(walks: Sequence[Sequence[int]], burst_len: int, write_frac: float,
@@ -455,7 +503,7 @@ def interleave_mixed_bursts(walks: Sequence[Sequence[int]], burst_len: int, writ
                 idx[g] += 1
                 op = "ST" if next(lf) < thresh else "LD"
                 for beat in range(burst_len):
-                    yield _beat(op, base + beat * GEOM.beat_bytes, g, beat == 0, burst_len, ids)
+                    yield _beat(op, base + beat * _geom().beat_bytes, g, beat == 0, burst_len, ids)
 
 
 # ---------------------------------------------------------------------------
@@ -470,15 +518,16 @@ def interleave_mixed_bursts(walks: Sequence[Sequence[int]], burst_len: int, writ
 BI_BANK_LSB = 2
 
 
-def remap_bank_interleave(addr: int, bank_lsb: int = BI_BANK_LSB) -> int:
-    word = addr >> GEOM.byte_offset
+def remap_bank_interleave(addr: int, bank_lsb: Optional[int] = None) -> int:
+    bank_lsb = _ACTIVE_FAMILY[0].bi_bank_lsb if bank_lsb is None else bank_lsb
+    word = addr >> _geom().byte_offset
     col_lo = word & ((1 << bank_lsb) - 1)
-    bank = (word >> bank_lsb) & ((1 << GEOM.bank_width) - 1)
-    col_hi = (word >> (bank_lsb + GEOM.bank_width)) & ((1 << (GEOM.col_width - bank_lsb)) - 1)
-    row = word >> (GEOM.col_width + GEOM.bank_width)
+    bank = (word >> bank_lsb) & ((1 << _geom().bank_width) - 1)
+    col_hi = (word >> (bank_lsb + _geom().bank_width)) & ((1 << (_geom().col_width - bank_lsb)) - 1)
+    row = word >> (_geom().col_width + _geom().bank_width)
     col = (col_hi << bank_lsb) | col_lo
-    out = (((row << GEOM.bank_width) | bank) << GEOM.col_width) | col
-    return (out << GEOM.byte_offset) | (addr & ((1 << GEOM.byte_offset) - 1))
+    out = (((row << _geom().bank_width) | bank) << _geom().col_width) | col
+    return (out << _geom().byte_offset) | (addr & ((1 << _geom().byte_offset) - 1))
 
 
 ADDR_MAPS = {"row_major": lambda a: a, "bank_interleave": remap_bank_interleave}
@@ -488,8 +537,8 @@ def hash_bank(addr: int, seed: int) -> int:
     """ADDR_MAP.hash_en on a ROW_MAJOR address (mc_addr_mapper.sv g_hash, MC-054):
     bank[i] ^= row[i] ^ row[MID] ^ seed[i], MID = i + BW clamped to RW - 1. The
     bank is the one the preset decoded, so this runs after the ADDR_MAPS remap."""
-    bw, cw, rw = GEOM.bank_width, GEOM.col_width, GEOM.row_width
-    word = addr >> GEOM.byte_offset
+    bw, cw, rw = _geom().bank_width, _geom().col_width, _geom().row_width
+    word = addr >> _geom().byte_offset
     col = word & ((1 << cw) - 1)
     bank = (word >> cw) & ((1 << bw) - 1)
     row = word >> (cw + bw)
@@ -497,11 +546,33 @@ def hash_bank(addr: int, seed: int) -> int:
         mid = i + bw if i + bw < rw else rw - 1
         bank ^= (((row >> i) ^ (row >> mid) ^ (seed >> i)) & 1) << i
     out = (((row << bw) | bank) << cw) | col
-    return (out << GEOM.byte_offset) | (addr & ((1 << GEOM.byte_offset) - 1))
+    return (out << _geom().byte_offset) | (addr & ((1 << _geom().byte_offset) - 1))
+
+
+def bank_group_high(addr: int) -> int:
+    """The bank field of a ROW_MAJOR address from the RTL's order to Ramulator's (MC-066). The streams name a bank by its
+    flat index; mc_addr_mapper (HAS_BG 1) lays the field out [ bank(BW) | bg(BGW) ]: the bank within the group in the LOW
+    bits, so flat banks 0..3 are one group. Ramulator's RoBaRaCoCh puts the bank GROUP lowest. This swaps the two halves so
+    the same flat index reaches the same device bank under the RTL's order (identity where the family has no groups)."""
+    fam = _ACTIVE_FAMILY[0]
+    gb = fam.bank_group_bits
+    if gb == 0:
+        return addr
+    g = fam.geom
+    word = addr >> g.byte_offset
+    field = (word >> g.col_width) & ((1 << g.bank_width) - 1)
+    low = field & ((1 << (g.bank_width - gb)) - 1)          # the bank within the group
+    high = field >> (g.bank_width - gb)                    # the bank group
+    swapped = (low << gb) | high
+    word = (word & ~(((1 << g.bank_width) - 1) << g.col_width)) | (swapped << g.col_width)
+    return (word << g.byte_offset) | (addr & ((1 << g.byte_offset) - 1))
+
+
+BANK_GROUP_ORDERS = ("bg_low", "bg_high")   # Ramulator's native order (the Micro Architect's choice) / the RTL's mc_addr_mapper order
 
 
 def write_trace(path: str, streams: Iterable[Iterator[Tuple[str, int]]], *, addr_map: str = "row_major",
-                split: bool = False, hash_seed: Optional[int] = None) -> int:
+                split: bool = False, hash_seed: Optional[int] = None, bg_order: str = "bg_low") -> int:
     """One request per tick; several streams (write + read for `mixed`) are
     interleaved beat by beat. Returns the request count. `split` stamps the
     streams with the SAME ticks (one beat per tick per stream: the frontend's
@@ -515,6 +586,10 @@ def write_trace(path: str, streams: Iterable[Iterator[Tuple[str, int]]], *, addr
     n = 0
     base_remap = ADDR_MAPS[addr_map]
     remap = base_remap if hash_seed is None else (lambda a: hash_bank(base_remap(a), hash_seed))
+    if bg_order == "bg_high":
+        remap = (lambda a, _r=remap: bank_group_high(_r(a)))
+    elif bg_order != "bg_low":
+        raise ValueError(f"bg_order {bg_order!r}: one of {BANK_GROUP_ORDERS}")
     serial = 0
     with open(path, "w") as f:
         its = [iter(s) for s in streams]
@@ -630,6 +705,8 @@ class ModelConfig:
     dir_hold_idle: int = 8             # GraniteSKU: DIR_HOLD_IDLE (0 = off)
     dir_owns_rows: bool = True         # GraniteSKU: DIR_OWNS_ROWS
     lane: int = 3                      # GraniteSKU: row lane 0 off / 1 PRE only / 2 ACT only / 3 either (DUAL_ISSUE)
+    lane_phys: bool = False            # GraniteSKU: the device is told a lane command's physical CK (one past the slot tick), not the slot tick
+                                       #   (False, the DDR2 convention: those presets carry the phase); sent to the controller only when True
     lane_idle: int = 0                 # GraniteSKU: the lane fires into an idle main slot too -- 1 live (the alone-firing lane
                                        #   MC-014 cut for the 100 MHz cone), 2 one slot after a registered idle, the main's row
                                        #   winner yielding that slot (MC-020's candidate form)
@@ -644,6 +721,12 @@ class ModelConfig:
     row_fire_stale: bool = False       # BANK_PICK ROW_FIRE_STALE (pumice_core forces it on): a main-lane row command masks its pair a slot more
     open_drain_arm: bool = False       # mc_page_policy OPEN_DRAIN_ARM (pumice PP_OPEN_DRAIN_ARM 1): the arm history runs in page mode 0
     mc_clk_mhz: float = 100.0          # the MC clock the cycle counts are scaled by (MB/s); the 75 MHz configs set 75
+    dram: str = "DDR2"                 # the DRAM generation (FAMILIES): the device class, geometry, burst bytes and CK per MC cycle follow it
+    bank_depth: int = 0                # GraniteSKU: BANK_FIFO_DEPTH, entries one bank queue holds (0 = pool-bound only, the DDR2 configs'
+                                       #   model; sent to the controller only when non-zero)
+    cmd_log: str = ""                  # a file path: every ACT / column / PRE the plane issues is logged there (ddr4_cmd_check.py reads it); one pass per file
+    bg_order: str = "bg_low"           # DDR4: bank-group bits LOW in the bank field (Ramulator's order, the stream's consecutive banks
+                                       #   alternate groups) or "bg_high" (mc_addr_mapper's: the bank within the group in the low bits)
     page_close: bool = False           # GraniteSKU: every column auto-precharges (the board's close_page preset)
     page_mode: int = 4                 # GraniteSKU: PAGE_POLICY_CFG.policy_mode -- 4 the hybrid (the board's `defaults`, the RDL reset:
                                        #   the drain auto-precharge on a known conflict always, on a drained queue only where the bank's
@@ -669,6 +752,8 @@ class ModelConfig:
     la_max: int = 0                    # Aplite: the most lookahead candidates per direction (0 = all; 1 = one bank-prepare register)
     la_skip_open: int = 0              # Aplite: a beat whose row is already open takes no register turn (MC-051)
     num_queues: int = 0                # GraniteSKU: tag-bound bank queues per direction (MC-051 2026-12-24; 0 = one per bank)
+    q_any: bool = False                # GraniteSKU: the num_queues queues take any bank (MC-051 2026-12-31; bank_fifo_store.h q_any)
+    q_prep: bool = False               # GraniteSKU: with q_any, the entry behind a front may open its own bank (ACT / PRE only)
     q_sid_gate: bool = False           # GraniteSKU: the read same-id gate at the column across queues (needs axi_ids)
     q_sid_soon: int = 0                # GraniteSKU: with q_sid_gate, a gated column head requests only with at most this many older same-id reads queued (0 = always)
     q_sid_soon_all: bool = False       # GraniteSKU: the q_sid_soon hide covers the head's ACT / PRE too
@@ -685,6 +770,8 @@ class ModelConfig:
                                        #   2 per-id ring (retired RTL), 3 issue FIFO + same-id issue order (mc_axi4_plane RD_RETURN_RING 0, mc_store_cam)
     ret_depth: int = 32                # RD_RET_DEPTH: read bursts in flight on the return path
     ret_lat: int = 11                  # MC cycles from a read column to its data in the return buffer
+    ret_drain: int = 0                 # MC cycles one read burst holds R (0 = nBL / 2, the DDR2 board's one 64-bit beat per cycle; DDR4 sets 1:
+                                       #   its burst is one beat of the 256-bit port); sent to the controller only when non-zero
     tune_as: str = ""                  # run the per-cell direction register of this board config (rhyolite and the _pool128
                                        #   twins: their granite base's, so the A/B is the store alone)
     note: str = ""
@@ -1029,7 +1116,22 @@ for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
                             if _tag.startswith("argate") else
                             "the AR-order return ring" if _rm == 1 else "R in issue order with the same-id column gate")
                          + ("" if _cap else ", BANK_CAP_MIXED off"))
-APL_CONFIGS = [n for n in CONFIGS if n.startswith("apl_") or n.startswith("aplq")]
+# MC-051 (2026-12-31): the same queues with no bank tag -- a beat joins the queue that holds its bank, else the shortest,
+# and is never refused for a queue; each entry stores its bank and only a queue's front is a head.
+#   apla<NQ>_ring / _gate   as aplq's (the return ring / the plain read FIFO with the same-id gate)
+#   apla<NQ>_ring_prep / _gate_prep   the entry behind a front may open its own bank (ACT / PRE only)
+for _b in [CONFIGS[f"{c.name}_sibhold"] for c in _SKU75_PRESETS]:
+    _tail = _b.name[len("granite_"):]
+    for _nq in (1, 2, 3):
+        for _ret in ("ring", "gate"):
+            for _prep in (False, True):
+                _q = CONFIGS[f"aplq{_nq}_{_ret}_{_tail}_p8"]
+                _nm = f"apla{_nq}_{_ret}{'_prep' if _prep else ''}_{_tail}_p8"
+                CONFIGS[_nm] = replace(
+                    _q, name=_nm, q_any=True, q_prep=_prep,
+                    note=_q.note.replace("tag-bound queue(s)", "any-bank queue(s)")
+                         + (", the entry behind a front may open its own bank" if _prep else ""))
+APL_CONFIGS = [n for n in CONFIGS if n.startswith(("apl_", "aplq", "apla"))]
 
 # MC-058 (the Micro Architect, 2026-12-25): oldest-first ACROSS the bank queues. Granite builds HAS_AGE 0, so the pick
 # round-robins over the pairs of a class and the oldest head waits behind the rotor. The pool age (one rank space over
@@ -1114,6 +1216,56 @@ for _b in _SKU75_PRESETS:
              f"drain-armed close, row-fire stale)" + (", page mode 3 tr_init 0 (the RDL reset)" if _page else ""))
 PUMICE_CONFIGS = [n for n in CONFIGS if n.startswith("pumice_")]
 
+# ---- MC-066 (2026-12-31): diorite, the DDR4 model --------------------------------------------------------------------
+# Priced, not board-calibrated: no DDR4 board exists, and the model's pick / timer / page-policy terms were fitted to the DDR2
+# board. diorite is granite's core on the shared DFI 4.0 plane, so the base is granite as built from 2026-12-25 (the 75 MHz
+# board config with sibling hold, HAS_AGE 1 at age_thresh 4 not in the lane, the PRE courtesy never lifted: `_age4nl_snever`)
+# with what the DDR4 build changes, from diorite_pkg.sv / diorite_sched_cfg.svh / diorite_core.sv:
+#   pool 16 beats per direction (CFG_NUM_ENTRIES) and 8-deep bank queues (BANK_FIFO_DEPTH 8): read_buffer / write_buffer 16, bank_depth 8
+#   MC 200 MHz over DDR4-1600 (DIORITE_ACLK_MHZ 200, DIORITE_DFI_MHZ 800): DFI 1:4, slot_ticks 4, 4 CK per MC cycle
+#   the read return ring at RD_RET_DEPTH 32 (the ring stays, the Micro Architect 2026-12-27): ret_mode 1, ret_depth 32
+#   R drains one burst per MC cycle (ret_drain 1): the plane's default is nBL / 2, the DDR2 board's 64-bit beat, which would
+#     hold a DDR4 burst's R for two cycles though it is one 256-bit beat
+#   the self-close tRP the shared tRP (the DDR2 TIMINGS_RP_AP counters are the host's phase-exact DDR2 derivation)
+#   no per-cell direction register (tune_as empty: that table is the DDR2 board's)
+#   CFG_DUAL_ISSUE 0 = lane 0, the build; lanes 1..3 are the MC-066 step 2 question
+# One transaction = one 32-byte DDR4 burst (BL8 on a 32-bit channel) = one beat of the 256-bit AXI port (DDR4_FAMILY).
+DIORITE_BINS = {"1600K": 200.0, "1600J": 200.0, "1600L": 200.0, "2400R": 300.0}   # speed bin -> MC MHz (CK = 4 x MC)
+DIORITE_PRESETS = {                                    # the board host's page / map presets, on the DDR4 stream
+    "defaults": {},
+    "close": dict(page_close=True, page_mode=0),
+    "open": dict(page_mode=0),
+    "bi": dict(addr_map="bank_interleave", page_close=True, page_mode=0),
+}
+DIORITE_LANES = {"lane0": dict(lane=0), "lane1": dict(lane=1), "lane2": dict(lane=2), "lane3": dict(lane=3),
+                 "lane3idle": dict(lane=3, lane_idle=1)}
+# The row lane puts its command on the pins one CK after the slot tick the pick chose it on. The DDR2 presets carry that phase
+# in their counters (the host's phase-exact derivation); the DDR4 presets are plain JEDEC CK, so the default here tells the device
+# the physical CK (lane_phys: every constraint then holds on the pins). `<lane>s` is the DDR2 convention, the slot tick: the
+# optimistic bound, which the command checker shows one CK short on the pins at tRAS / tRCD / tRRD that fall on a slot multiple.
+DIORITE = replace(CONFIGS["granite_sku75_sibhold_age4nl_snever"], name="diorite_1600k_defaults_lane3", dram="DDR4",
+                  org_preset="DDR4_4Gb_x8_w32", timing_preset="DDR4_1600K", slot_ticks=4, mc_clk_mhz=200.0,
+                  read_buffer=16, write_buffer=16, bank_depth=8, ret_mode=1, ret_depth=32, ret_lat=12, ret_drain=1,
+                  t_rp_ap_rd=-1, t_rp_ap_wr=-1, tune_as="", lane=3, lane_idle=0, lane_phys=True,
+                  note="diorite (DDR4-1600K, x8 x4 = 32 bit, 16 banks, MC 200 MHz DFI 1:4): granite as built, pool 16, 8-deep bank "
+                       "queues, the row lane on (priced, not board-calibrated)")
+for _bin, _mhz in DIORITE_BINS.items():
+    for _pre, _pkw in DIORITE_PRESETS.items():
+        for _ln, _lkw in DIORITE_LANES.items():
+            for _bg in BANK_GROUP_ORDERS:
+                for _conv in ("", "s"):
+                    if _conv and _ln == "lane0":
+                        continue
+                    _nm = f"diorite_{_bin.lower()}_{_pre}_{_ln}{_conv}" + ("_bgh" if _bg == "bg_high" else "")
+                    CONFIGS[_nm] = replace(
+                        DIORITE, name=_nm, timing_preset=f"DDR4_{_bin}", mc_clk_mhz=_mhz, bg_order=_bg, **_pkw, **_lkw,
+                        lane_phys=not _conv,
+                        note=f"diorite DDR4-{_bin} (MC {_mhz:g} MHz), {_pre} preset, row {_ln}"
+                             + (", the lane's command told the slot tick (the DDR2 convention)" if _conv else "") + ", "
+                             + ("the bank within the group in the low bank bits (mc_addr_mapper's order)" if _bg == "bg_high"
+                                else "the bank group in the low bank bits (Ramulator's order)") + "; priced, not board-calibrated")
+DIORITE_CONFIGS = [n for n in CONFIGS if n.startswith("diorite_")]
+
 SKU_VARIANTS = [c for c in CONFIGS if c.startswith("sku_")]
 
 
@@ -1171,11 +1323,20 @@ def _sku_debug_params() -> dict:
 def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bool = False):
     import ramulator  # noqa: WPS433  (vendor module)
 
-    dram_cls = ramulator.dram.DDR2_BL8 if bl8 else ramulator.dram.DDR2
-    if cfg.mc_granular:
-        dram_cls = _mc_granular_class(dram_cls)
-    if cfg.ref_burst > 1:
-        dram_cls = _ref_burst_class(dram_cls, cfg.ref_burst)
+    fam = FAMILIES[cfg.dram]
+    if fam.name == "DDR2":
+        dram_cls = ramulator.dram.DDR2_BL8 if bl8 else ramulator.dram.DDR2
+        if cfg.mc_granular:
+            dram_cls = _mc_granular_class(dram_cls)
+        if cfg.ref_burst > 1:
+            dram_cls = _ref_burst_class(dram_cls, cfg.ref_burst)
+    elif fam.name == "DDR4":
+        # the overlay's 32-bit-channel DDR4 (ddr4_x32.py); the DDR2-only variants have no DDR4 form here
+        if bl8 or cfg.mc_granular or cfg.ref_burst > 1:
+            raise ValueError(f"{cfg.name}: bl8 / mc_granular / ref_burst are DDR2 variants")
+        dram_cls = ramulator.dram.DDR4_X32
+    else:
+        raise ValueError(f"{cfg.name}: unknown dram family {cfg.dram!r}")
     # GRANITE_TIMING_PRESET=<name>: run a config on another timing preset (MC-020 priced the phase-exact
     # counters this way before they became the SKU's; DDR2_GRANITE_SKU100 is the margin set, a board run
     # made with JEDEC_PHASE_EXACT=0)
@@ -1220,10 +1381,19 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
             dir_mode=cfg.dir_mode, wr_starve=cfg.wr_starve, wr_burst=cfg.wr_burst,
             **_sku_debug_params(),
         )
+        if cfg.cmd_log:
+            sku_kw["cmd_log"] = cfg.cmd_log
+        if cfg.lane_phys:
+            sku_kw["lane_phys"] = True
+        if cfg.ret_drain:
+            sku_kw["ret_drain"] = cfg.ret_drain
         if cfg.controller == "GraniteSKU":
             # the bank-FIFO store's own knobs
+            if cfg.bank_depth:
+                sku_kw["bank_depth"] = cfg.bank_depth
             sku_kw.update(bank_cap_mixed=cfg.bank_cap_mixed, cap_per_beat=cfg.cap_per_beat, cap_gate_lag=cfg.cap_gate_lag,
                           peek_depth=cfg.peek_depth, behind_lag=cfg.behind_lag, num_queues=cfg.num_queues,
+                          q_any=cfg.q_any, q_prep=cfg.q_prep,
                           sid_gate=cfg.q_sid_gate, sid_soon=cfg.q_sid_soon, sid_soon_all=cfg.q_sid_soon_all, sid_soon_col=cfg.q_sid_soon_col, ar_gate=cfg.q_ar_gate, ar_hide=cfg.q_ar_hide,
                           has_age=cfg.has_age, age_thresh=cfg.age_thresh, starve_thresh=cfg.starve_thresh, age_top=cfg.age_top, age_scope=cfg.age_scope)
             sku_kw.update(_sku_param_overrides())
@@ -1256,7 +1426,7 @@ def build_sim(cfg: ModelConfig, trace_path: str, *, bl8: bool = False, split: bo
     frontend = ramulator.frontend.TimedLoadStoreTrace(clock_ratio=1, path=trace_path, split_directions=split,
                                                       start_tick=int(os.environ.get("GRANITE_GO_OFFSET", "0"), 0))
     mem = ramulator.memory_system.GenericDRAM(
-        clock_ratio=2, controllers=[ctrl],
+        clock_ratio=fam.ck_per_mc, controllers=[ctrl],
         channel_mapper=ramulator.channel_mapper.CacheLineInterleave())
     return ramulator.Simulation(frontend, mem)
 
@@ -1278,7 +1448,13 @@ CSV_FIELDS = [
     # read completion over the window up to it. wr_bw_mb_s is the write window, which includes any
     # writes-only tail after the reads end.
     "wr_bw_rd_live_mb_s", "elapsed_s", "notes",
+    # MC-066: bank-group devices only (empty on DDR2): consecutive ACTs / columns to the same group (tRRD_L / tCCD_L bind)
+    # against another group (S), and the row lane's ACTs that followed an ACT of the same group
+    "act_same_group", "act_diff_group", "col_same_group", "col_diff_group", "lane_act_same_group",
 ]
+GROUP_COLS = {"act_same_group": "sku_act_same_group", "act_diff_group": "sku_act_diff_group",
+              "col_same_group": "sku_col_same_group", "col_diff_group": "sku_col_diff_group",
+              "lane_act_same_group": "sku_lane_act_same_group"}
 
 
 def _sku_cols(c: dict, tag: str = "") -> dict:
@@ -1287,7 +1463,8 @@ def _sku_cols(c: dict, tag: str = "") -> dict:
         return dict(rd_lat_max="", wr_wait_max="", dir_flips="", zero_col_turns="", lane_act="", lane_pre="",
                     to_pre="", cap_refused="", slot_col_pct="", slot_row_pct="")
     slots = max(int(c["sku_slots"]), 1)
-    return dict(rd_lat_max=round(c["sku_max_read_latency"] / 2, 1), wr_wait_max=round(c["sku_max_write_wait"] / 2, 1),
+    groups = {k: c[v] for k, v in GROUP_COLS.items()} if "sku_act_same_group" in c else {}
+    return dict(**groups, rd_lat_max=round(c["sku_max_read_latency"] / _ck_per_mc(), 1), wr_wait_max=round(c["sku_max_write_wait"] / _ck_per_mc(), 1),
                 dir_flips=c["sku_dir_flips"], zero_col_turns=c["sku_zero_col_turns"],
                 lane_act=c["sku_lane_act"], lane_pre=c["sku_lane_pre"], to_pre=c.get("sku_to_pre", 0),
                 cap_refused=c.get("sku_cap_refused", c.get("rec_pool_refused", 0)),   # rhyolite: pool refusals
@@ -1335,7 +1512,7 @@ def run_pass(cfg: ModelConfig, trace_path: str, *, split: bool = False) -> Tuple
 def _both_dirs_row(fe: dict, c: dict) -> dict:
     """The CSV columns of ONE pass that carried both directions (the mixed family, a captured trace)."""
     return dict(wr_cycles=_window(fe, "write"), rd_cycles=_window(fe, "read"),
-                rd_avg_latency_cyc=round(c["avg_read_latency"] / 2, 2),
+                rd_avg_latency_cyc=round(c["avg_read_latency"] / _ck_per_mc(), 2),
                 wr_row_hits=c["write_row_hits"], wr_row_misses=c["write_row_misses"],
                 wr_row_conflicts=c["write_row_conflicts"],
                 rd_row_hits=c["read_row_hits"], rd_row_misses=c["read_row_misses"],
@@ -1348,7 +1525,7 @@ def _two_pass_row(wr: Tuple[dict, dict], rd: Tuple[dict, dict]) -> dict:
     """The CSV columns of a write pass and a read pass run separately (the stride families)."""
     (wfe, wc), (rfe, rc) = wr, rd
     return dict(wr_cycles=_window(wfe, "write"), rd_cycles=_window(rfe, "read"),
-                rd_avg_latency_cyc=round(rc["avg_read_latency"] / 2, 2),
+                rd_avg_latency_cyc=round(rc["avg_read_latency"] / _ck_per_mc(), 2),
                 wr_row_hits=wc["write_row_hits"], wr_row_misses=wc["write_row_misses"],
                 wr_row_conflicts=wc["write_row_conflicts"],
                 rd_row_hits=rc["read_row_hits"], rd_row_misses=rc["read_row_misses"],
@@ -1363,7 +1540,8 @@ def _two_pass_sku(wc: dict, rc: dict) -> dict:
     w, r = _sku_cols(wc), _sku_cols(rc)
     if r["rd_lat_max"] == "":
         return r
-    return dict(rd_lat_max=r["rd_lat_max"], wr_wait_max=w["wr_wait_max"],
+    groups = {k: w[k] + r[k] for k in GROUP_COLS if k in r}
+    return dict(**groups, rd_lat_max=r["rd_lat_max"], wr_wait_max=w["wr_wait_max"],
                 dir_flips=w["dir_flips"] + r["dir_flips"], zero_col_turns=w["zero_col_turns"] + r["zero_col_turns"],
                 lane_act=w["lane_act"] + r["lane_act"], lane_pre=w["lane_pre"] + r["lane_pre"],
                 to_pre=w["to_pre"] + r["to_pre"], cap_refused=w["cap_refused"] + r["cap_refused"],
@@ -1371,7 +1549,7 @@ def _two_pass_sku(wc: dict, rc: dict) -> dict:
 
 
 def trace_bytes(path: str) -> Tuple[int, int]:
-    """(store bytes, load bytes) a TimedLoadStoreTrace file moves: one TX_BYTES transaction per line."""
+    """(store bytes, load bytes) a TimedLoadStoreTrace file moves: one transaction (the family's tx_bytes) per line."""
     st = ld = 0
     with open(path) as f:
         for ln in f:
@@ -1382,7 +1560,7 @@ def trace_bytes(path: str) -> Tuple[int, int]:
                 st += 1
             elif parts[1] == "LD":
                 ld += 1
-    return st * TX_BYTES, ld * TX_BYTES
+    return st * _tx_bytes(), ld * _tx_bytes()
 
 
 def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd: Optional[str] = None,
@@ -1390,14 +1568,20 @@ def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd
     """One CSV row from CAPTURED traces (MC-013 item 5): either a write trace and a read trace run as two
     passes, or one trace carrying both directions. The bandwidth definition is unchanged: bytes the trace
     moves per direction over that direction's first-send to last-complete window."""
+    with _family_of(cfg):
+        return _run_trace_files(cfg, name, wr=wr, rd=rd, both=both, split=split)
+
+
+def _run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str], rd: Optional[str], both: Optional[str],
+                     split: bool) -> dict:
     t0 = time.time()
     _MC_MHZ[0] = cfg.mc_clk_mhz
     row = dict(config=cfg.name, scenario=name, family="trace", burst_len=0, threads=0, clk_mhz=cfg.mc_clk_mhz)
     if both:
         wb, rb = trace_bytes(both)
         fe, c = run_pass(cfg, both, split=split)
-        row.update(_both_dirs_row(fe, c), txn_count=(wb + rb) // TX_BYTES, bytes_moved=max(wb, rb))
-        notes = [f"captured trace {os.path.basename(both)}: {wb // TX_BYTES} ST + {rb // TX_BYTES} LD beats, union "
+        row.update(_both_dirs_row(fe, c), txn_count=(wb + rb) // _tx_bytes(), bytes_moved=max(wb, rb))
+        notes = [f"captured trace {os.path.basename(both)}: {wb // _tx_bytes()} ST + {rb // _tx_bytes()} LD beats, union "
                  f"{_bw(wb + rb, fe['cycles'])} MB/s over {fe['cycles']} cycles"]
     else:
         if not (wr and rd):
@@ -1405,9 +1589,9 @@ def run_trace_files(cfg: ModelConfig, name: str, *, wr: Optional[str] = None, rd
         wb, _ = trace_bytes(wr)
         _, rb = trace_bytes(rd)
         row.update(_two_pass_row(run_pass(cfg, wr), run_pass(cfg, rd)),
-                   txn_count=(wb + rb) // TX_BYTES, bytes_moved=max(wb, rb))
-        notes = [f"captured traces {os.path.basename(wr)} ({wb // TX_BYTES} ST beats) and "
-                 f"{os.path.basename(rd)} ({rb // TX_BYTES} LD beats)"]
+                   txn_count=(wb + rb) // _tx_bytes(), bytes_moved=max(wb, rb))
+        notes = [f"captured traces {os.path.basename(wr)} ({wb // _tx_bytes()} ST beats) and "
+                 f"{os.path.basename(rd)} ({rb // _tx_bytes()} LD beats)"]
     row["wr_bw_mb_s"] = _bw(wb, row["wr_cycles"])
     row["rd_bw_mb_s"] = _bw(rb, row["rd_cycles"])
     if row["wr_coalesced"] or row["rd_forwarded"]:
@@ -1435,7 +1619,23 @@ def cell_tuned(cfg: ModelConfig, sc: Scenario) -> Tuple[ModelConfig, Optional["c
     return replace(cfg, dir_mode=1, wr_burst=tune.wr_burst, wr_starve=tune.wr_starve), tune
 
 
+@contextlib.contextmanager
+def _family_of(cfg: ModelConfig):
+    """The cfg's DRAM family active for the run (geometry, burst bytes, CK per MC cycle), the previous one restored after."""
+    prev = _ACTIVE_FAMILY[0]
+    _ACTIVE_FAMILY[0] = FAMILIES[cfg.dram]
+    try:
+        yield
+    finally:
+        _ACTIVE_FAMILY[0] = prev
+
+
 def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
+    with _family_of(cfg):
+        return _run_scenario(cfg, sc, tmpdir)
+
+
+def _run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     t0 = time.time()
     cfg, tune = cell_tuned(cfg, sc)
     _MC_MHZ[0] = cfg.mc_clk_mhz
@@ -1453,7 +1653,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         notes.append(f"threads at seeded bases (place_seed {sc.place_seed})")
     if sc.family == "evict":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [evict_stream(sc, ids=ids)], addr_map=am, hash_seed=hs)
+        write_trace(path, [evict_stream(sc, ids=ids)], addr_map=am, hash_seed=hs, bg_order=cfg.bg_order)
         wb, rb = trace_bytes(path)
         fe, c = run_pass(cfg, path)
         row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
@@ -1465,7 +1665,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         path = os.path.join(tmpdir, f"{sc.name}.trace")
         write_trace(path, [interleave_bursts(w_walks, sc.burst_len, "ST", ids=ids),
                            interleave_bursts(r_walks, sc.burst_len, "LD", ids=ids)], addr_map=am, split=sc.split,
-                    hash_seed=hs)
+                    hash_seed=hs, bg_order=cfg.bg_order)
         fe, c = run_pass(cfg, path, split=sc.split)
         row.update(_both_dirs_row(fe, c))
         rd_bytes = sum(len(r) for r in r_walks) * sc.burst_bytes   # = per_dir_bytes unless the sustained suite's param
@@ -1478,7 +1678,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
         row["wr_bw_rd_live_mb_s"] = _wr_bw_rd_live(fe, per_dir_bytes)
     elif sc.family == "rw_mix":
         path = os.path.join(tmpdir, f"{sc.name}.trace")
-        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param, ids=ids)], addr_map=am, hash_seed=hs)
+        write_trace(path, [interleave_mixed_bursts(w_walks, sc.burst_len, sc.param, ids=ids)], addr_map=am, hash_seed=hs, bg_order=cfg.bg_order)
         wb, rb = trace_bytes(path)
         fe, c = run_pass(cfg, path)
         row.update(_both_dirs_row(fe, c), bytes_moved=wb + rb)
@@ -1489,8 +1689,8 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
     else:
         wpath = os.path.join(tmpdir, f"{sc.name}_wr.trace")
         rpath = os.path.join(tmpdir, f"{sc.name}_rd.trace")
-        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST", ids=ids)], addr_map=am, hash_seed=hs)
-        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD", ids=ids)], addr_map=am, hash_seed=hs)
+        write_trace(wpath, [interleave_bursts(w_walks, sc.burst_len, "ST", ids=ids)], addr_map=am, hash_seed=hs, bg_order=cfg.bg_order)
+        write_trace(rpath, [interleave_bursts(r_walks, sc.burst_len, "LD", ids=ids)], addr_map=am, hash_seed=hs, bg_order=cfg.bg_order)
         row.update(_two_pass_row(run_pass(cfg, wpath), run_pass(cfg, rpath)))
         row["wr_bw_mb_s"] = _bw(per_dir_bytes, row["wr_cycles"])
         row["rd_bw_mb_s"] = _bw(per_dir_bytes, row["rd_cycles"])
@@ -1498,7 +1698,7 @@ def run_scenario(cfg: ModelConfig, sc: Scenario, tmpdir: str) -> dict:
             notes.append(f"{sc.threads} injectors, one bank each, row-hit probability {sc.param:.1f} over "
                          f"{REGION_ROWS} rows")
         elif sc.family == "bank_step":
-            notes.append(f"every burst a miss, stepping {int(sc.param)} banks ({8 // int(sc.param)} banks in play)")
+            notes.append(f"every burst a miss, stepping {int(sc.param)} banks ({(1 << _geom().bank_width) // int(sc.param)} banks in play)")
     if row["wr_coalesced"] or row["rd_forwarded"]:
         notes.append(f"controller coalesced {row['wr_coalesced']} writes / forwarded "
                      f"{row['rd_forwarded']} reads (the board does neither)")

@@ -36,7 +36,7 @@ diff --git a/src/ramulator/dram/CMakeLists.txt b/src/ramulator/dram/CMakeLists.t
 index ce8046f..f1f0148 100644
 --- a/src/ramulator/dram/CMakeLists.txt
 +++ b/src/ramulator/dram/CMakeLists.txt
-@@ -27,6 +27,8 @@ target_sources(
+@@ -27,6 +27,9 @@ target_sources(
    commands/PMAJ3.h  commands/PNOT.h
    commands/populate.h
  
@@ -44,6 +44,7 @@ index ce8046f..f1f0148 100644
 +  impl/DDR2_BL8.cpp
    impl/DDR3.cpp
    impl/DDR4.cpp
++  impl/DDR4_X32.cpp
    impl/DDR4_PUM.cpp
 diff --git a/src/ramulator/frontend/CMakeLists.txt b/src/ramulator/frontend/CMakeLists.txt
 index e2b4a1d..6966bbc 100644

@@ -1,0 +1,699 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (lin64) Build 6140274 Wed May 21 22:58:25 MDT 2025
+| Date         : Sun Dec  6 11:54:21 2026
+| Host         : amdtrp running 64-bit Ubuntu 24.04.5 LTS
+| Command      : report_timing -max_paths 5 -nworst 1 -input_pins -file /mnt/data/github/RTLDesignSherpa/projects/fpga-systems/Genesys2/mem-ctrl-ip/scoria/build-scoria/fpga/reports/timing_worst_detail.txt
+| Design       : scoria_char_top
+| Device       : 7k325t-ffg900
+| Speed File   : -2  PRODUCTION 1.12 2017-02-17
+| Design State : Routed
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Timing Report
+
+Slack (MET) :             0.026ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[6]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.625ns  (logic 1.431ns (14.868%)  route 8.194ns (85.132%))
+  Logic Levels:           24  (LUT2=1 LUT3=1 LUT4=3 LUT5=2 LUT6=15 MUXF7=1 MUXF8=1)
+  Clock Path Skew:        -0.116ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.792ns = ( 8.208 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.357ns
+    Clock Pessimism Removal (CPR):    -0.682ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.219    -2.357    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_sys
+    SLICE_X74Y155        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X74Y155        FDCE (Prop_fdce_C_Q)         0.259    -2.098 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/Q
+                         net (fo=5, routed)           0.450    -1.648    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]__0
+    SLICE_X75Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/I2
+    SLICE_X75Y160        LUT4 (Prop_lut4_I2_O)        0.043    -1.605 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/O
+                         net (fo=5, routed)           0.467    -1.138    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_wr_sch_agex[8]
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/I5
+    SLICE_X74Y160        LUT6 (Prop_lut6_I5_O)        0.043    -1.095 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/O
+                         net (fo=1, routed)           0.000    -1.095    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/I0
+    SLICE_X74Y160        MUXF7 (Prop_muxf7_I0_O)      0.101    -0.994 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/O
+                         net (fo=1, routed)           0.000    -0.994    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/I1
+    SLICE_X74Y160        MUXF8 (Prop_muxf8_I1_O)      0.043    -0.951 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/O
+                         net (fo=1, routed)           0.916    -0.035    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_do_rd_i_3_1
+    SLICE_X82Y142                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/I5
+    SLICE_X82Y142        LUT6 (Prop_lut6_I5_O)        0.125     0.090 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/O
+                         net (fo=2, routed)           0.194     0.284    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_col_q[0]_i_46_0
+    SLICE_X82Y143                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/I1
+    SLICE_X82Y143        LUT6 (Prop_lut6_I1_O)        0.043     0.327 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/O
+                         net (fo=94, routed)          0.614     0.940    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/g_rd_prio.r_dir_w_reg
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/I1
+    SLICE_X83Y149        LUT4 (Prop_lut4_I1_O)        0.043     0.983 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/O
+                         net (fo=2, routed)           0.355     1.339    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42_n_0
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/I2
+    SLICE_X83Y149        LUT4 (Prop_lut4_I2_O)        0.043     1.382 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/O
+                         net (fo=5, routed)           0.576     1.958    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6_n_0
+    SLICE_X84Y150                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/I4
+    SLICE_X84Y150        LUT6 (Prop_lut6_I4_O)        0.043     2.001 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/O
+                         net (fo=41, routed)          0.284     2.285    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_pick_act
+    SLICE_X85Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/I1
+    SLICE_X85Y151        LUT6 (Prop_lut6_I1_O)        0.043     2.328 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/O
+                         net (fo=1, routed)           0.239     2.567    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13_n_0
+    SLICE_X86Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.610 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/O
+                         net (fo=1, routed)           0.301     2.911    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11_n_0
+    SLICE_X86Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.954 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/O
+                         net (fo=5, routed)           0.202     3.156    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_0
+    SLICE_X88Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/I1
+    SLICE_X88Y151        LUT2 (Prop_lut2_I1_O)        0.043     3.199 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/O
+                         net (fo=3, routed)           0.249     3.448    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_1
+    SLICE_X90Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/I0
+    SLICE_X90Y152        LUT6 (Prop_lut6_I0_O)        0.043     3.491 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/O
+                         net (fo=2, routed)           0.239     3.730    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_load_en
+    SLICE_X89Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/I0
+    SLICE_X89Y152        LUT3 (Prop_lut3_I0_O)        0.043     3.773 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/O
+                         net (fo=5, routed)           0.310     4.083    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w2_load
+    SLICE_X91Y155                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/I4
+    SLICE_X91Y155        LUT5 (Prop_lut5_I4_O)        0.043     4.126 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/O
+                         net (fo=4, routed)           0.388     4.514    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28_n_0
+    SLICE_X90Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     4.557 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/O
+                         net (fo=2, routed)           0.189     4.746    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_0
+    SLICE_X91Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/I0
+    SLICE_X91Y160        LUT6 (Prop_lut6_I0_O)        0.043     4.789 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/O
+                         net (fo=1, routed)           0.215     5.004    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52_n_0
+    SLICE_X90Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     5.047 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/O
+                         net (fo=1, routed)           0.179     5.226    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_n_0
+    SLICE_X91Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/I1
+    SLICE_X91Y161        LUT6 (Prop_lut6_I1_O)        0.043     5.269 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/O
+                         net (fo=32, routed)          0.471     5.740    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w_bk_act_ok[3]
+    SLICE_X85Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_8/I0
+    SLICE_X85Y161        LUT6 (Prop_lut6_I0_O)        0.043     5.783 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_8/O
+                         net (fo=7, routed)           0.330     6.113    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_bank_reg[13][1]_0
+    SLICE_X82Y162                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_2/I3
+    SLICE_X82Y162        LUT5 (Prop_lut5_I3_O)        0.043     6.156 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_2/O
+                         net (fo=10, routed)          0.595     6.751    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q_reg[13]
+    SLICE_X82Y165                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[6]_i_3/I1
+    SLICE_X82Y165        LUT6 (Prop_lut6_I1_O)        0.043     6.794 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[6]_i_3/O
+                         net (fo=1, routed)           0.431     7.224    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[6]_i_3_n_0
+    SLICE_X81Y167                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[6]_i_1/I1
+    SLICE_X81Y167        LUT6 (Prop_lut6_I1_O)        0.043     7.267 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[6]_i_1/O
+                         net (fo=1, routed)           0.000     7.267    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[15]_4[6]
+    SLICE_X81Y167        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[6]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.090     8.208    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w_sys
+    SLICE_X81Y167        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[6]/C
+                         clock pessimism             -0.682     7.527    
+                         clock uncertainty           -0.267     7.260    
+    SLICE_X81Y167        FDCE (Setup_fdce_C_D)        0.034     7.294    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[6]
+  -------------------------------------------------------------------
+                         required time                          7.294    
+                         arrival time                          -7.267    
+  -------------------------------------------------------------------
+                         slack                                  0.026    
+
+Slack (MET) :             0.129ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[1]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.523ns  (logic 1.431ns (15.027%)  route 8.092ns (84.973%))
+  Logic Levels:           24  (LUT2=1 LUT3=1 LUT4=3 LUT5=1 LUT6=16 MUXF7=1 MUXF8=1)
+  Clock Path Skew:        -0.114ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.790ns = ( 8.210 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.357ns
+    Clock Pessimism Removal (CPR):    -0.682ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.219    -2.357    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_sys
+    SLICE_X74Y155        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X74Y155        FDCE (Prop_fdce_C_Q)         0.259    -2.098 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/Q
+                         net (fo=5, routed)           0.450    -1.648    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]__0
+    SLICE_X75Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/I2
+    SLICE_X75Y160        LUT4 (Prop_lut4_I2_O)        0.043    -1.605 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/O
+                         net (fo=5, routed)           0.467    -1.138    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_wr_sch_agex[8]
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/I5
+    SLICE_X74Y160        LUT6 (Prop_lut6_I5_O)        0.043    -1.095 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/O
+                         net (fo=1, routed)           0.000    -1.095    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/I0
+    SLICE_X74Y160        MUXF7 (Prop_muxf7_I0_O)      0.101    -0.994 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/O
+                         net (fo=1, routed)           0.000    -0.994    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/I1
+    SLICE_X74Y160        MUXF8 (Prop_muxf8_I1_O)      0.043    -0.951 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/O
+                         net (fo=1, routed)           0.916    -0.035    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_do_rd_i_3_1
+    SLICE_X82Y142                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/I5
+    SLICE_X82Y142        LUT6 (Prop_lut6_I5_O)        0.125     0.090 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/O
+                         net (fo=2, routed)           0.194     0.284    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_col_q[0]_i_46_0
+    SLICE_X82Y143                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/I1
+    SLICE_X82Y143        LUT6 (Prop_lut6_I1_O)        0.043     0.327 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/O
+                         net (fo=94, routed)          0.614     0.940    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/g_rd_prio.r_dir_w_reg
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/I1
+    SLICE_X83Y149        LUT4 (Prop_lut4_I1_O)        0.043     0.983 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/O
+                         net (fo=2, routed)           0.355     1.339    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42_n_0
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/I2
+    SLICE_X83Y149        LUT4 (Prop_lut4_I2_O)        0.043     1.382 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/O
+                         net (fo=5, routed)           0.576     1.958    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6_n_0
+    SLICE_X84Y150                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/I4
+    SLICE_X84Y150        LUT6 (Prop_lut6_I4_O)        0.043     2.001 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/O
+                         net (fo=41, routed)          0.284     2.285    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_pick_act
+    SLICE_X85Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/I1
+    SLICE_X85Y151        LUT6 (Prop_lut6_I1_O)        0.043     2.328 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/O
+                         net (fo=1, routed)           0.239     2.567    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13_n_0
+    SLICE_X86Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.610 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/O
+                         net (fo=1, routed)           0.301     2.911    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11_n_0
+    SLICE_X86Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.954 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/O
+                         net (fo=5, routed)           0.202     3.156    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_0
+    SLICE_X88Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/I1
+    SLICE_X88Y151        LUT2 (Prop_lut2_I1_O)        0.043     3.199 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/O
+                         net (fo=3, routed)           0.249     3.448    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_1
+    SLICE_X90Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/I0
+    SLICE_X90Y152        LUT6 (Prop_lut6_I0_O)        0.043     3.491 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/O
+                         net (fo=2, routed)           0.239     3.730    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_load_en
+    SLICE_X89Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/I0
+    SLICE_X89Y152        LUT3 (Prop_lut3_I0_O)        0.043     3.773 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/O
+                         net (fo=5, routed)           0.310     4.083    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w2_load
+    SLICE_X91Y155                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/I4
+    SLICE_X91Y155        LUT5 (Prop_lut5_I4_O)        0.043     4.126 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/O
+                         net (fo=4, routed)           0.388     4.514    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28_n_0
+    SLICE_X90Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     4.557 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/O
+                         net (fo=2, routed)           0.189     4.746    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_0
+    SLICE_X91Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/I0
+    SLICE_X91Y160        LUT6 (Prop_lut6_I0_O)        0.043     4.789 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/O
+                         net (fo=1, routed)           0.215     5.004    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52_n_0
+    SLICE_X90Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     5.047 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/O
+                         net (fo=1, routed)           0.179     5.226    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_n_0
+    SLICE_X91Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/I1
+    SLICE_X91Y161        LUT6 (Prop_lut6_I1_O)        0.043     5.269 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/O
+                         net (fo=32, routed)          0.591     5.860    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w_bk_act_ok[3]
+    SLICE_X84Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[15]_i_8/I0
+    SLICE_X84Y160        LUT6 (Prop_lut6_I0_O)        0.043     5.903 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[15]_i_8/O
+                         net (fo=5, routed)           0.347     6.251    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_4_2
+    SLICE_X85Y162                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_13/I2
+    SLICE_X85Y162        LUT6 (Prop_lut6_I2_O)        0.043     6.294 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_13/O
+                         net (fo=1, routed)           0.443     6.737    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_13_n_0
+    SLICE_X82Y165                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_4/I4
+    SLICE_X82Y165        LUT6 (Prop_lut6_I4_O)        0.043     6.780 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_4/O
+                         net (fo=1, routed)           0.343     7.123    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_4_n_0
+    SLICE_X83Y165                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_1/I2
+    SLICE_X83Y165        LUT6 (Prop_lut6_I2_O)        0.043     7.166 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[1]_i_1/O
+                         net (fo=1, routed)           0.000     7.166    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[15]_4[1]
+    SLICE_X83Y165        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[1]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.092     8.210    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w_sys
+    SLICE_X83Y165        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[1]/C
+                         clock pessimism             -0.682     7.529    
+                         clock uncertainty           -0.267     7.262    
+    SLICE_X83Y165        FDCE (Setup_fdce_C_D)        0.033     7.295    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[1]
+  -------------------------------------------------------------------
+                         required time                          7.295    
+                         arrival time                          -7.166    
+  -------------------------------------------------------------------
+                         slack                                  0.129    
+
+Slack (MET) :             0.130ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_pre_q_reg[14]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.530ns  (logic 1.388ns (14.564%)  route 8.142ns (85.436%))
+  Logic Levels:           23  (LUT2=1 LUT3=1 LUT4=5 LUT5=4 LUT6=10 MUXF7=1 MUXF8=1)
+  Clock Path Skew:        -0.107ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.783ns = ( 8.217 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.357ns
+    Clock Pessimism Removal (CPR):    -0.682ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.219    -2.357    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_sys
+    SLICE_X74Y155        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X74Y155        FDCE (Prop_fdce_C_Q)         0.259    -2.098 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/Q
+                         net (fo=5, routed)           0.450    -1.648    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]__0
+    SLICE_X75Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/I2
+    SLICE_X75Y160        LUT4 (Prop_lut4_I2_O)        0.043    -1.605 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/O
+                         net (fo=5, routed)           0.467    -1.138    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_wr_sch_agex[8]
+    SLICE_X74Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/I5
+    SLICE_X74Y160        LUT6 (Prop_lut6_I5_O)        0.043    -1.095 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/O
+                         net (fo=1, routed)           0.000    -1.095    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17_n_0
+    SLICE_X74Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/I0
+    SLICE_X74Y160        MUXF7 (Prop_muxf7_I0_O)      0.101    -0.994 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/O
+                         net (fo=1, routed)           0.000    -0.994    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14_n_0
+    SLICE_X74Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/I1
+    SLICE_X74Y160        MUXF8 (Prop_muxf8_I1_O)      0.043    -0.951 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/O
+                         net (fo=1, routed)           0.916    -0.035    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_do_rd_i_3_1
+    SLICE_X82Y142                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/I5
+    SLICE_X82Y142        LUT6 (Prop_lut6_I5_O)        0.125     0.090 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/O
+                         net (fo=2, routed)           0.194     0.284    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_col_q[0]_i_46_0
+    SLICE_X82Y143                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/I1
+    SLICE_X82Y143        LUT6 (Prop_lut6_I1_O)        0.043     0.327 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/O
+                         net (fo=94, routed)          0.614     0.940    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/g_rd_prio.r_dir_w_reg
+    SLICE_X83Y149                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/I1
+    SLICE_X83Y149        LUT4 (Prop_lut4_I1_O)        0.043     0.983 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/O
+                         net (fo=2, routed)           0.355     1.339    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42_n_0
+    SLICE_X83Y149                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/I2
+    SLICE_X83Y149        LUT4 (Prop_lut4_I2_O)        0.043     1.382 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/O
+                         net (fo=5, routed)           0.576     1.958    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6_n_0
+    SLICE_X84Y150                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/I4
+    SLICE_X84Y150        LUT6 (Prop_lut6_I4_O)        0.043     2.001 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/O
+                         net (fo=41, routed)          0.284     2.285    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_pick_act
+    SLICE_X85Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/I1
+    SLICE_X85Y151        LUT6 (Prop_lut6_I1_O)        0.043     2.328 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/O
+                         net (fo=1, routed)           0.239     2.567    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13_n_0
+    SLICE_X86Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.610 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/O
+                         net (fo=1, routed)           0.301     2.911    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11_n_0
+    SLICE_X86Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.954 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/O
+                         net (fo=5, routed)           0.202     3.156    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_0
+    SLICE_X88Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/I1
+    SLICE_X88Y151        LUT2 (Prop_lut2_I1_O)        0.043     3.199 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/O
+                         net (fo=3, routed)           0.249     3.448    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_1
+    SLICE_X90Y152                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/I0
+    SLICE_X90Y152        LUT6 (Prop_lut6_I0_O)        0.043     3.491 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/O
+                         net (fo=2, routed)           0.239     3.730    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_load_en
+    SLICE_X89Y152                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/I0
+    SLICE_X89Y152        LUT3 (Prop_lut3_I0_O)        0.043     3.773 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/O
+                         net (fo=5, routed)           0.282     4.055    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w2_load
+    SLICE_X89Y153                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_44/I1
+    SLICE_X89Y153        LUT5 (Prop_lut5_I1_O)        0.043     4.098 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_44/O
+                         net (fo=4, routed)           0.437     4.535    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_5_0
+    SLICE_X92Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_18/I2
+    SLICE_X92Y160        LUT5 (Prop_lut5_I2_O)        0.043     4.578 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_18/O
+                         net (fo=2, routed)           0.459     5.037    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_18_n_0
+    SLICE_X96Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_5/I4
+    SLICE_X96Y160        LUT6 (Prop_lut6_I4_O)        0.043     5.080 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_5/O
+                         net (fo=32, routed)          0.438     5.519    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[3]_i_2_0
+    SLICE_X95Y163                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[7]_i_9/I1
+    SLICE_X95Y163        LUT4 (Prop_lut4_I1_O)        0.043     5.562 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[7]_i_9/O
+                         net (fo=1, routed)           0.231     5.793    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_pre_q_reg[7]_0
+    SLICE_X95Y163                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_pre_q[7]_i_2/I3
+    SLICE_X95Y163        LUT6 (Prop_lut6_I3_O)        0.043     5.836 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_pre_q[7]_i_2/O
+                         net (fo=16, routed)          0.499     6.335    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q_reg[7]
+    SLICE_X95Y166                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_20/I3
+    SLICE_X95Y166        LUT4 (Prop_lut4_I3_O)        0.043     6.378 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_20/O
+                         net (fo=1, routed)           0.315     6.693    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_20_n_0
+    SLICE_X95Y166                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_5/I4
+    SLICE_X95Y166        LUT5 (Prop_lut5_I4_O)        0.043     6.736 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_5/O
+                         net (fo=1, routed)           0.393     7.130    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_5_n_0
+    SLICE_X95Y164                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_1/I3
+    SLICE_X95Y164        LUT5 (Prop_lut5_I3_O)        0.043     7.173 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[14]_i_1/O
+                         net (fo=1, routed)           0.000     7.173    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_pre_q_reg[15]_0[14]
+    SLICE_X95Y164        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_pre_q_reg[14]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.099     8.217    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w_sys
+    SLICE_X95Y164        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_pre_q_reg[14]/C
+                         clock pessimism             -0.682     7.536    
+                         clock uncertainty           -0.267     7.269    
+    SLICE_X95Y164        FDCE (Setup_fdce_C_D)        0.034     7.303    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_pre_q_reg[14]
+  -------------------------------------------------------------------
+                         required time                          7.303    
+                         arrival time                          -7.173    
+  -------------------------------------------------------------------
+                         slack                                  0.130    
+
+Slack (MET) :             0.139ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[5]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.512ns  (logic 1.431ns (15.043%)  route 8.081ns (84.957%))
+  Logic Levels:           24  (LUT2=1 LUT3=1 LUT4=3 LUT5=2 LUT6=15 MUXF7=1 MUXF8=1)
+  Clock Path Skew:        -0.115ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.791ns = ( 8.209 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.357ns
+    Clock Pessimism Removal (CPR):    -0.682ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.219    -2.357    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_sys
+    SLICE_X74Y155        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X74Y155        FDCE (Prop_fdce_C_Q)         0.259    -2.098 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/Q
+                         net (fo=5, routed)           0.450    -1.648    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]__0
+    SLICE_X75Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/I2
+    SLICE_X75Y160        LUT4 (Prop_lut4_I2_O)        0.043    -1.605 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/O
+                         net (fo=5, routed)           0.467    -1.138    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_wr_sch_agex[8]
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/I5
+    SLICE_X74Y160        LUT6 (Prop_lut6_I5_O)        0.043    -1.095 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/O
+                         net (fo=1, routed)           0.000    -1.095    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/I0
+    SLICE_X74Y160        MUXF7 (Prop_muxf7_I0_O)      0.101    -0.994 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/O
+                         net (fo=1, routed)           0.000    -0.994    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/I1
+    SLICE_X74Y160        MUXF8 (Prop_muxf8_I1_O)      0.043    -0.951 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/O
+                         net (fo=1, routed)           0.916    -0.035    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_do_rd_i_3_1
+    SLICE_X82Y142                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/I5
+    SLICE_X82Y142        LUT6 (Prop_lut6_I5_O)        0.125     0.090 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/O
+                         net (fo=2, routed)           0.194     0.284    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_col_q[0]_i_46_0
+    SLICE_X82Y143                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/I1
+    SLICE_X82Y143        LUT6 (Prop_lut6_I1_O)        0.043     0.327 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/O
+                         net (fo=94, routed)          0.614     0.940    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/g_rd_prio.r_dir_w_reg
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/I1
+    SLICE_X83Y149        LUT4 (Prop_lut4_I1_O)        0.043     0.983 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/O
+                         net (fo=2, routed)           0.355     1.339    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42_n_0
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/I2
+    SLICE_X83Y149        LUT4 (Prop_lut4_I2_O)        0.043     1.382 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/O
+                         net (fo=5, routed)           0.576     1.958    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6_n_0
+    SLICE_X84Y150                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/I4
+    SLICE_X84Y150        LUT6 (Prop_lut6_I4_O)        0.043     2.001 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/O
+                         net (fo=41, routed)          0.284     2.285    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_pick_act
+    SLICE_X85Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/I1
+    SLICE_X85Y151        LUT6 (Prop_lut6_I1_O)        0.043     2.328 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/O
+                         net (fo=1, routed)           0.239     2.567    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13_n_0
+    SLICE_X86Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.610 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/O
+                         net (fo=1, routed)           0.301     2.911    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11_n_0
+    SLICE_X86Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.954 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/O
+                         net (fo=5, routed)           0.202     3.156    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_0
+    SLICE_X88Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/I1
+    SLICE_X88Y151        LUT2 (Prop_lut2_I1_O)        0.043     3.199 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/O
+                         net (fo=3, routed)           0.249     3.448    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_1
+    SLICE_X90Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/I0
+    SLICE_X90Y152        LUT6 (Prop_lut6_I0_O)        0.043     3.491 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/O
+                         net (fo=2, routed)           0.239     3.730    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_load_en
+    SLICE_X89Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/I0
+    SLICE_X89Y152        LUT3 (Prop_lut3_I0_O)        0.043     3.773 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/O
+                         net (fo=5, routed)           0.310     4.083    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w2_load
+    SLICE_X91Y155                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/I4
+    SLICE_X91Y155        LUT5 (Prop_lut5_I4_O)        0.043     4.126 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/O
+                         net (fo=4, routed)           0.388     4.514    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28_n_0
+    SLICE_X90Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     4.557 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/O
+                         net (fo=2, routed)           0.189     4.746    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_0
+    SLICE_X91Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/I0
+    SLICE_X91Y160        LUT6 (Prop_lut6_I0_O)        0.043     4.789 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/O
+                         net (fo=1, routed)           0.215     5.004    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52_n_0
+    SLICE_X90Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     5.047 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/O
+                         net (fo=1, routed)           0.179     5.226    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_n_0
+    SLICE_X91Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/I1
+    SLICE_X91Y161        LUT6 (Prop_lut6_I1_O)        0.043     5.269 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/O
+                         net (fo=32, routed)          0.471     5.740    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w_bk_act_ok[3]
+    SLICE_X85Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_8/I0
+    SLICE_X85Y161        LUT6 (Prop_lut6_I0_O)        0.043     5.783 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_8/O
+                         net (fo=7, routed)           0.330     6.113    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_bank_reg[13][1]_0
+    SLICE_X82Y162                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_2/I3
+    SLICE_X82Y162        LUT5 (Prop_lut5_I3_O)        0.043     6.156 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[13]_i_2/O
+                         net (fo=10, routed)          0.560     6.716    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q_reg[13]
+    SLICE_X80Y166                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[5]_i_4/I3
+    SLICE_X80Y166        LUT6 (Prop_lut6_I3_O)        0.043     6.759 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[5]_i_4/O
+                         net (fo=1, routed)           0.353     7.112    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[5]_i_4_n_0
+    SLICE_X81Y166                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[5]_i_1/I2
+    SLICE_X81Y166        LUT6 (Prop_lut6_I2_O)        0.043     7.155 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[5]_i_1/O
+                         net (fo=1, routed)           0.000     7.155    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[15]_4[5]
+    SLICE_X81Y166        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[5]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.091     8.209    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w_sys
+    SLICE_X81Y166        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[5]/C
+                         clock pessimism             -0.682     7.528    
+                         clock uncertainty           -0.267     7.261    
+    SLICE_X81Y166        FDCE (Setup_fdce_C_D)        0.034     7.295    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[5]
+  -------------------------------------------------------------------
+                         required time                          7.295    
+                         arrival time                          -7.155    
+  -------------------------------------------------------------------
+                         slack                                  0.139    
+
+Slack (MET) :             0.148ns  (required time - arrival time)
+  Source:                 u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Destination:            u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[2]/D
+                            (rising edge-triggered cell FDCE clocked by w_sys_i  {rise@0.000ns fall@5.000ns period=10.000ns})
+  Path Group:             w_sys_i
+  Path Type:              Setup (Max at Slow Process Corner)
+  Requirement:            10.000ns  (w_sys_i rise@10.000ns - w_sys_i rise@0.000ns)
+  Data Path Delay:        9.508ns  (logic 1.431ns (15.050%)  route 8.077ns (84.950%))
+  Logic Levels:           24  (LUT2=1 LUT3=1 LUT4=3 LUT5=2 LUT6=15 MUXF7=1 MUXF8=1)
+  Clock Path Skew:        -0.111ns (DCD - SCD + CPR)
+    Destination Clock Delay (DCD):    -1.787ns = ( 8.213 - 10.000 ) 
+    Source Clock Delay      (SCD):    -2.357ns
+    Clock Pessimism Removal (CPR):    -0.682ns
+  Clock Uncertainty:      0.267ns  ((TSJ^2 + DJ^2)^1/2) / 2 + PE + UU
+    Total System Jitter     (TSJ):    0.071ns
+    Discrete Jitter          (DJ):    0.114ns
+    Phase Error              (PE):    0.000ns
+    User Uncertainty         (UU):    0.200ns
+
+    Location             Delay type                Incr(ns)  Path(ns)    Netlist Resource(s)
+  -------------------------------------------------------------------    -------------------
+                         (clock w_sys_i rise edge)    0.000     0.000 r  
+    AD12                                              0.000     0.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000     0.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.906     0.906 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           1.081     1.987    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -7.786    -5.799 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.130    -3.669    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.093    -3.576 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.219    -2.357    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_sys
+    SLICE_X74Y155        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/C
+  -------------------------------------------------------------------    -------------------
+    SLICE_X74Y155        FDCE (Prop_fdce_C_Q)         0.259    -2.098 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]/Q
+                         net (fo=5, routed)           0.450    -1.648    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_fdone_reg[8]__0
+    SLICE_X75Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/I2
+    SLICE_X75Y160        LUT4 (Prop_lut4_I2_O)        0.043    -1.605 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_pre_q[8]_i_22/O
+                         net (fo=5, routed)           0.467    -1.138    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/w_wr_sch_agex[8]
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/I5
+    SLICE_X74Y160        LUT6 (Prop_lut6_I5_O)        0.043    -1.095 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17/O
+                         net (fo=1, routed)           0.000    -1.095    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_17_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/I0
+    SLICE_X74Y160        MUXF7 (Prop_muxf7_I0_O)      0.101    -0.994 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14/O
+                         net (fo=1, routed)           0.000    -0.994    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_14_n_0
+    SLICE_X74Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/I1
+    SLICE_X74Y160        MUXF8 (Prop_muxf8_I1_O)      0.043    -0.951 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/i___1_i_8__7/O
+                         net (fo=1, routed)           0.916    -0.035    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/r_do_rd_i_3_1
+    SLICE_X82Y142                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/I5
+    SLICE_X82Y142        LUT6 (Prop_lut6_I5_O)        0.125     0.090 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_rd_cam/i___1_i_4__7/O
+                         net (fo=2, routed)           0.194     0.284    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_col_q[0]_i_46_0
+    SLICE_X82Y143                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/I1
+    SLICE_X82Y143        LUT6 (Prop_lut6_I1_O)        0.043     0.327 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i___1_i_3__7/O
+                         net (fo=94, routed)          0.614     0.940    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/g_rd_prio.r_dir_w_reg
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/I1
+    SLICE_X83Y149        LUT4 (Prop_lut4_I1_O)        0.043     0.983 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42/O
+                         net (fo=2, routed)           0.355     1.339    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/i__i_42_n_0
+    SLICE_X83Y149                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/I2
+    SLICE_X83Y149        LUT4 (Prop_lut4_I2_O)        0.043     1.382 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6/O
+                         net (fo=5, routed)           0.576     1.958    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_6_n_0
+    SLICE_X84Y150                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/I4
+    SLICE_X84Y150        LUT6 (Prop_lut6_I4_O)        0.043     2.001 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_act_i_2/O
+                         net (fo=41, routed)          0.284     2.285    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_pick_act
+    SLICE_X85Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/I1
+    SLICE_X85Y151        LUT6 (Prop_lut6_I1_O)        0.043     2.328 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13/O
+                         net (fo=1, routed)           0.239     2.567    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_13_n_0
+    SLICE_X86Y151                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.610 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11/O
+                         net (fo=1, routed)           0.301     2.911    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_11_n_0
+    SLICE_X86Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/I0
+    SLICE_X86Y151        LUT6 (Prop_lut6_I0_O)        0.043     2.954 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_do_act_i_6/O
+                         net (fo=5, routed)           0.202     3.156    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_0
+    SLICE_X88Y151                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/I1
+    SLICE_X88Y151        LUT2 (Prop_lut2_I1_O)        0.043     3.199 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_3/O
+                         net (fo=3, routed)           0.249     3.448    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/field_storage_reg[SCHED_POLICY][access_pref][value][1]_1
+    SLICE_X90Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/I0
+    SLICE_X90Y152        LUT6 (Prop_lut6_I0_O)        0.043     3.491 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_vld_i_2/O
+                         net (fo=2, routed)           0.239     3.730    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w2_load_en
+    SLICE_X89Y152                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/I0
+    SLICE_X89Y152        LUT3 (Prop_lut3_I0_O)        0.043     3.773 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_pre_q[15]_i_70/O
+                         net (fo=5, routed)           0.310     4.083    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w2_load
+    SLICE_X91Y155                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/I4
+    SLICE_X91Y155        LUT5 (Prop_lut5_I4_O)        0.043     4.126 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28/O
+                         net (fo=4, routed)           0.388     4.514    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[14]_i_28_n_0
+    SLICE_X90Y160                                                     r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     4.557 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_rd_pre_q[15]_i_33/O
+                         net (fo=2, routed)           0.189     4.746    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_0
+    SLICE_X91Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/I0
+    SLICE_X91Y160        LUT6 (Prop_lut6_I0_O)        0.043     4.789 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52/O
+                         net (fo=1, routed)           0.215     5.004    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_52_n_0
+    SLICE_X90Y160                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/I5
+    SLICE_X90Y160        LUT6 (Prop_lut6_I5_O)        0.043     5.047 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28/O
+                         net (fo=1, routed)           0.179     5.226    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_28_n_0
+    SLICE_X91Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/I1
+    SLICE_X91Y161        LUT6 (Prop_lut6_I1_O)        0.043     5.269 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_rd_act_q[15]_i_9/O
+                         net (fo=32, routed)          0.619     5.888    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/w_bk_act_ok[3]
+    SLICE_X86Y165                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[0]_i_8/I0
+    SLICE_X86Y165        LUT6 (Prop_lut6_I0_O)        0.043     5.931 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[0]_i_8/O
+                         net (fo=4, routed)           0.119     6.050    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_bank_reg[0][1]_0
+    SLICE_X86Y165                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[0]_i_2/I3
+    SLICE_X86Y165        LUT5 (Prop_lut5_I3_O)        0.043     6.093 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/g_lane2.u_row_lane/r_wr_act_q[0]_i_2/O
+                         net (fo=13, routed)          0.533     6.626    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q_reg[0]
+    SLICE_X85Y161                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[2]_i_3/I5
+    SLICE_X85Y161        LUT6 (Prop_lut6_I5_O)        0.043     6.669 f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[2]_i_3/O
+                         net (fo=1, routed)           0.439     7.108    u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[2]_i_3_n_0
+    SLICE_X84Y164                                                     f  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[2]_i_1/I1
+    SLICE_X84Y164        LUT6 (Prop_lut6_I1_O)        0.043     7.151 r  u_harness/u_macro/u_ctrl/u_core/u_core/u_store_plane/u_wr_cam/r_wr_act_q[2]_i_1/O
+                         net (fo=1, routed)           0.000     7.151    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[15]_4[2]
+    SLICE_X84Y164        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[2]/D
+  -------------------------------------------------------------------    -------------------
+
+                         (clock w_sys_i rise edge)   10.000    10.000 r  
+    AD12                                              0.000    10.000 r  clk200_p (IN)
+                         net (fo=0)                   0.000    10.000    clk200_p
+    AD12                                                              r  u_ibufds_clk200/I
+    AD12                 IBUFDS (Prop_ibufds_I_O)     0.803    10.803 r  u_ibufds_clk200/O
+                         net (fo=1, routed)           0.986    11.789    w_clk200
+    MMCME2_ADV_X1Y1                                                   r  u_mmcm/CLKIN1
+    MMCME2_ADV_X1Y1      MMCME2_ADV (Prop_mmcme2_adv_CLKIN1_CLKOUT1)
+                                                     -6.759     5.030 r  u_mmcm/CLKOUT1
+                         net (fo=1, routed)           2.005     7.035    w_sys_i
+    BUFGCTRL_X0Y0                                                     r  u_bufg_sys/I
+    BUFGCTRL_X0Y0        BUFG (Prop_bufg_I_O)         0.083     7.118 r  u_bufg_sys/O
+                         net (fo=54394, routed)       1.095     8.213    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/w_sys
+    SLICE_X84Y164        FDCE                                         r  u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[2]/C
+                         clock pessimism             -0.682     7.532    
+                         clock uncertainty           -0.267     7.265    
+    SLICE_X84Y164        FDCE (Setup_fdce_C_D)        0.034     7.299    u_harness/u_macro/u_ctrl/u_core/u_core/u_sched_plane/g_arbiter.u_arbiter/r_wr_act_q_reg[2]
+  -------------------------------------------------------------------
+                         required time                          7.299    
+                         arrival time                          -7.151    
+  -------------------------------------------------------------------
+                         slack                                  0.148    
+
+
+
+
