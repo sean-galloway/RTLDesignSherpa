@@ -429,23 +429,30 @@ What actually discriminates:
   port-only rewrite failed the one that matters and passed the documented
   control. Nothing short of the mutation settled it.
 
-## An sby task with no Makefile target is invisible (2026-09-16)
+## How formal_status.py finds and starts a task (2026-09-16, rewritten 2026-12-30)
 
-`bin/formal_status.py` drives each task through its Makefile, so a task listed
-in the `.sby` but missing from the Makefile is never run and reports NORESULT
--- not FAIL, not PASS, just absent from the measured table.
+The runner inventories EVERY `.sby` in a unit and every task in it. For each
+`(.sby, task)` in a flatten unit:
 
-Caught the same day it was introduced: extending
-`formal/cdc/cdc_4_phase_handshake` from 2 sby tasks to 6 without adding the
-four matching make targets turned a previously-measured PASS into NORESULT,
-and would have hidden the cdc BUG-001 (was CDC-002) data-loss finding entirely -- the failing
-proof simply would not have been run. The measurement caught it because the
-arithmetic did not add up: 28 mode-runs but only 24 results.
+1. a make target named like the task (`_` may be `-`) whose recipe runs that
+   `.sby` with that task is used -- so setup, post-checks and `test $? -eq 2`
+   mutant assertions keep working;
+2. otherwise it builds what the `.sby`'s `[files]` section names and runs
+   `sby -f` directly.
 
-When you add an sby task, add its make target in the same edit (see
-`formal/amba/wb4_slave` and `wb4_retry` for the shape), and put a
-deliberately-red task LAST in `all` -- make stops at the first failure, so
-anything after it never runs.
+So a missing target no longer hides a proof. `INFRA` means the proof was
+never started (no rule for an input, or the flatten failed); `NORESULT` means
+it ran and printed no verdict. Do not read either one as a property result.
+
+**Why:** task-name-only dispatch hid proofs three ways. A `.sby` task with no
+target reported NORESULT (cdc BUG-001, 2026-09-16: a 2-to-6 task extension
+turned a measured PASS into NORESULT and would have hidden a data-loss
+failure); inline tags (`p_proto: warm ind`) made every basalt task
+`make p_proto:`; and a `*_live.sby` beside the main file was never
+discovered at all (tooling BUG-019).
+
+Still add the make target with the task, and put a deliberately-red task LAST
+in `all` -- make stops at the first failure.
 
 ## Unpacked arrays and the flat build: name nothing whole
 
@@ -1298,3 +1305,20 @@ The cache side's counterpart is to drop the fill fairness altogether
 (`-DF_RSTALL`, amber / jet / jet-prime `prove_rstall`), so a snoop bound
 holds however the fabric moves R. A watchdog that counts fill beats as
 "progress" (jet's `ap_corner`) is not a snoop claim and is dropped there.
+
+## A probe declared only for induction floats in the BMC (2027-01-02)
+
+basalt_top declared `x_m_inv`, `x_m_vd` and `x_m_beat` inside `ifdef
+PROVE_IND` but asserted on them in every core build. Without the define each
+name became an implicit 1-bit net that the solver drives freely: false FAILs at
+steps 21 and 37, hours into a run. Declare and connect a probe under the same
+guard as every assertion that reads it, and before a long run grep the log for
+`implicitly declared`. The `.sby` `expose` list must follow the same guard.
+
+## A task tagged for a small parameter needs its own flat (2026-12-31)
+
+onyx `ovt_*` tasks check bounds that scale with SLOT_PICK_T and are meant to
+read a flat built at T = 1 or 2. Run against the default T = 64 flat they fail
+at step 23. The flat choice now lives in the `.sby` (`smallt` / `t1` / `t2`
+tags) and the Makefile builds those flats; a recipe kept only in a comment is
+not seen by a runner.

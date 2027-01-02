@@ -148,6 +148,40 @@ bin/asap7_area_sweep.py report --work <dir> [--write]
   `asap7_area.py`, so latches count as flops. Clock gates add to
   sequential area but are not counted as flops.
 
+### projects/components: `--scope components`
+
+```
+bin/asap7_area_sweep.py run --scope components --exclude mem-ctrl-ip --work <dir> --jobs 32
+bin/asap7_area_sweep.py report --work <dir> --write
+```
+
+- Every `.f` under a component's `filelists/` dir (`dv/` lists left out)
+  whose sources define a module named after the list. `report` writes one
+  table per sub-component, `projects/components/<comp>/<sub>/docs/asap7_area.md`,
+  with the filelist on each row. That's because the same module name can
+  appear in several lists (`fub/scheduler.f` in both rapids and stream). A
+  list that `-f` includes another block's list counts that block too, so a top
+  row is the whole design, not a sum of the rows above it.
+- **The frontend reads the list the way Verilator and Vivado do**, which the
+  rtl/ run did not need. Without these changes, about 90 of 394 component
+  lists failed on the tool, not the RTL (the 2026-12-28 run):
+  - `read_slang --single-unit`: slang's default is one compilation unit per
+    file, so a macro or `$unit` typedef that an earlier file's include defined
+    (`` `ALWAYS_FF_RST``, `FIFO_BRAM` from `fifo_defs.svh`) is undeclared in
+    the next file.
+  - `--best-effort-hierarchy` is dropped, because the run is flat anyway. It
+    rejected the jet caches' cross-module references ("hierarchical reference
+    across preserved module boundary").
+  - Verilator `.vlt` files listed in a `.f` are dropped.
+  - `attrmap -remove init` straight after `hierarchy`. Function-local
+    variables leave conflicting x/0 `init` values that stop `opt_merge`
+    ("Conflicting init values"). An ASIC flop has no power-up value, so
+    removing them changes nothing that is priced.
+- What is left in the "Did not synthesize" tables is the RTL or the list
+  itself: a `$error` in procedural code, an async-reset block whose condition
+  tests another signal, a `ram_style` on an array that is not a memory, a
+  list missing an include dir, or the 30-minute limit.
+
 Numbers are at default parameters; a consumer that sets a parameter needs its
 own run (`asap7_area.py -G NAME=VAL`). ASAP7 is predictive
 ([[rtl-to-asap7-oss-flow]]): compare these with each other, not with silicon.

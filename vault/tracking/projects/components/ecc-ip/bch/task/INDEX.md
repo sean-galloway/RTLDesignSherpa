@@ -2,7 +2,7 @@
 
 # projects/components/ecc-ip/bch — tasks
 
-**Next ID: TASK-008** — never recycle a number, even when its item closed.
+**Next ID: TASK-016** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 8 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -21,6 +21,15 @@ by construction rather than by discipline.
 ## Active
 
 ## Open
+
+- **TASK-015** ([page](open/TASK-015.md)) — add BCH AXI4 end-to-end error-injection coverage. Filed 2026-12-31.
+- **TASK-014** ([page](open/TASK-014.md)) — correct BCH interface and verification documentation. Filed 2026-12-31.
+- **TASK-013** ([page](open/TASK-013.md)) — add an ECC-specific Verilator resource policy. Filed 2026-12-31.
+- **TASK-012** ([page](open/TASK-012.md)) — add filelist-derived BCH formal safety harnesses, covers, and mutation evidence. Filed 2026-12-31.
+- **TASK-011** ([page](open/TASK-011.md)) — add mid-block reset and recovery tests for cores, wrappers, and jobs. Filed 2026-12-31.
+- **TASK-010** ([page](open/TASK-010.md)) — make the golden-model self-check classify beyond-radius differences and fail on unexplained disagreement. Filed 2026-12-31.
+- **TASK-009** ([page](open/TASK-009.md)) — correct decoder block-buffer memory hints and reset behavior. Filed 2026-12-31.
+- **TASK-008** ([page](open/TASK-008.md)) — convert seven raw asynchronous reset blocks to global macros. Filed 2026-12-31.
 
 ## Closed
 

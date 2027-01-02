@@ -152,6 +152,9 @@ class AxiMonitorTransMgrWrBankTB(TBBase):
         self.dut.cfg_latency_threshold.value = 0xFFFFFFFF
         self.dut.cfg_debug_level.value = 0
         self.dut.cfg_debug_mask.value = 0
+        self.dut.cfg_id_filter_enable.value = 0
+        self.dut.cfg_id_match_base.value = 0
+        self.dut.cfg_id_match_count.value = 0
 
         self.dut.cfg_addr_check_enable.value = 0
         self.dut.cfg_addr_range_enable.value = 0
@@ -209,6 +212,14 @@ class AxiMonitorTransMgrWrBankTB(TBBase):
     async def idle(self, n):
         for _ in range(n):
             await RisingEdge(self.dut.aclk)
+
+    async def send_b(self, txn_id):
+        self.dut.resp_id.value = txn_id
+        self.dut.resp_code.value = RESP_OKAY
+        self.dut.resp_valid.value = 1
+        await RisingEdge(self.dut.aclk)
+        self.dut.resp_valid.value = 0
+        await RisingEdge(self.dut.aclk)
 
 
 @cocotb.test(timeout_time=200, timeout_unit="us")
@@ -292,6 +303,90 @@ async def axi_monitor_trans_mgr_wr_bank_test(dut):
                 f"(NUM_BANKS={banks})")
 
 
+def owned_entries(tb, txn_id):
+    return [e for e in tb.read_table() if e['valid'] and e['id'] == txn_id]
+
+
+@cocotb.test(timeout_time=500, timeout_unit="us")
+async def axi_monitor_order_disposition_test(dut):
+    """Filtered/refused AWs consume W/B without changing tracked entries."""
+    tb = AxiMonitorTransMgrWrBankTB(dut)
+    await tb.setup_clocks_and_reset()
+
+    async def clear_epoch():
+        dut.clear.value = 1
+        await tb.idle(1)
+        dut.clear.value = 0
+        await tb.idle(2)
+
+    # AW2 and AW3 are owned by the ID filter; AW4 is excluded. ID3 must remain
+    # untouched while the excluded two-beat burst drains.
+    await tb.send_aw(2, 0x2200, 0)
+    await tb.send_aw(4, 0x4400, 1)
+    await tb.send_aw(3, 0x3300, 0)
+    await tb.send_w(last=True)
+    await tb.send_w(last=False)
+    await tb.send_w(last=True)
+    entries = owned_entries(tb, 3)
+    assert len(entries) == 1
+    assert entries[0]['addr'] == 0x3300
+    assert not entries[0]['data_started']
+    assert entries[0]['data_beat_count'] == 0
+    await tb.send_w(last=True)
+    for txn_id in (2, 4, 3):
+        await tb.send_b(txn_id)
+    assert all(e['resp_received'] for e in owned_entries(tb, 2) + owned_entries(tb, 3))
+    await clear_epoch()
+
+    # Fill the twelve command slots with owned IDs, then refuse a two-beat ID3
+    # command. Drain the old responses but hold back the refused ID3 response.
+    for i in range(12):
+        await tb.send_aw(2 + (i & 1), 0x8000 + i * 0x40, 0)
+    await tb.send_aw(3, 0xD300, 1)
+    for _ in range(12):
+        await tb.send_w(last=True)
+    await tb.send_w(last=False)
+    await tb.send_w(last=True)
+    for i in range(12):
+        await tb.send_b(2 + (i & 1))
+    await tb.idle(300)
+
+    # No clear before the newer ID3 write. The older refused B must not mark it
+    # responded; the following tracked B must do so.
+    await tb.send_aw(3, 0x3303, 0)
+    await tb.send_w(last=True)
+    await tb.send_b(3)
+    entries = owned_entries(tb, 3)
+    assert len(entries) == 1
+    assert not entries[0]['resp_received'], (
+        "refused ID3 response was attributed to the later tracked write")
+    await tb.send_b(3)
+    entries = owned_entries(tb, 3)
+    assert len(entries) == 1 and entries[0]['resp_received']
+    await clear_epoch()
+
+    # Seventeen excluded AWs overflow the sixteen-entry raw-AW queue. Further
+    # attribution stays disabled until clear, then recovers normally.
+    for i in range(17):
+        await tb.send_aw(4, 0x10000 + i * 0x40, 0)
+    await tb.idle(2)
+    assert int(dut.trans_mgr.r_widq_overflow.value)
+    for _ in range(17):
+        await tb.send_w(last=True)
+    await tb.send_aw(2, 0x2200, 0)
+    await tb.send_w(last=True)
+    await tb.send_b(2)
+    assert int(dut.trans_mgr.r_widq_overflow.value)
+    assert not owned_entries(tb, 2)
+    await clear_epoch()
+    assert not int(dut.trans_mgr.r_widq_overflow.value)
+    await tb.send_aw(2, 0x2300, 0)
+    await tb.send_w(last=True)
+    await tb.send_b(2)
+    entries = owned_entries(tb, 2)
+    assert len(entries) == 1 and entries[0]['resp_received']
+
+
 def generate_wr_bank_params():
     """(max_transactions, num_banks, use_wq).
 
@@ -311,10 +406,9 @@ def generate_wr_bank_params():
     # covered by test_banked_write_without_widq_is_refused below instead.
 
 
-@pytest.mark.parametrize("max_transactions, num_banks, use_wq",
-                         generate_wr_bank_params())
-def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
-    """Banked WID-less write-data attribution test runner."""
+def _run_wr_bank_case(max_transactions, num_banks, use_wq, testcase,
+                      id_filter=False):
+    """Run one write-attribution scenario with an isolated build directory."""
     worker_id = os.environ.get('PYTEST_XDIST_WORKER', 'gw0')
 
     module, repo_root, tests_dir, log_dir, rtl_dict = get_paths({
@@ -326,7 +420,8 @@ def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
     iw, aw = 8, 32
     dut_name = "axi_monitor_base"
     test_name = (f"test_{worker_id}_axi_monitor_trans_mgr_wr_bank_"
-                 f"mt{max_transactions}_nb{num_banks}_wq{use_wq}")
+                 f"mt{max_transactions}_nb{num_banks}_wq{use_wq}_"
+                 f"{testcase}_idf{int(id_filter)}")
     log_path = os.path.join(log_dir, f'{test_name}.log')
     sim_build = sim_build_path(tests_dir, test_name)
     enable_waves = bool(int(os.environ.get('WAVES', '0')))
@@ -353,6 +448,12 @@ def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
         'ENABLE_PERF_PACKETS': '0',
         'ENABLE_DEBUG_MODULE': '0',
     }
+    if id_filter:
+        rtl_parameters.update({
+            'ID_FILTER_ENABLE': '1',
+            'ID_MATCH_BASE': '2',
+            'ID_MATCH_COUNT': '2',
+        })
 
     extra_env = {
         'DUT': dut_name,
@@ -389,6 +490,7 @@ def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
             plus_args=(['--trace'] if enable_waves else []),
             keep_files=True,
             compile_args=compile_args,
+            testcase=testcase,
         )
         print(f"PASSED: {test_name}")
     except Exception as e:
@@ -396,6 +498,18 @@ def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
         print(f"Error: {str(e)}")
         print(f"Log: {log_path}")
         raise
+
+
+@pytest.mark.parametrize("max_transactions, num_banks, use_wq",
+                         generate_wr_bank_params())
+def test_axi_monitor_trans_mgr_wr_bank(max_transactions, num_banks, use_wq):
+    _run_wr_bank_case(max_transactions, num_banks, use_wq,
+                      "axi_monitor_trans_mgr_wr_bank_test")
+
+
+def test_axi_monitor_order_disposition():
+    _run_wr_bank_case(16, 1, 1, "axi_monitor_order_disposition_test",
+                      id_filter=True)
 
 
 def test_banked_write_without_widq_is_refused():

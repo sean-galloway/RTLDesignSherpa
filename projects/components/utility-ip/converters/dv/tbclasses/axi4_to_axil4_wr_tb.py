@@ -57,6 +57,9 @@ class AXI4ToAXIL4WriteTB(TBBase):
     - ID preservation through burst
     """
 
+    B_WAIT_CYCLES = 2000    # a B not seen by then is lost, not late
+    B_SETTLE_CYCLES = 40    # after the first B, time for a duplicate to show
+
     def __init__(self, dut):
         super().__init__(dut)
 
@@ -595,6 +598,22 @@ class AXI4ToAXIL4WriteTB(TBBase):
         return ok
 
 
+    async def _count_b(self, axid):
+        """Wait for id `axid`'s B, then return how many arrived.
+
+        Both BFMs randomize their READY delays, so no short fixed wait bounds
+        when a B lands: at SEED=84698 a 25-cycle AWREADY stall followed by a
+        22-cycle BREADY stall outlasted a 40-cycle wait, and a correct B was
+        reported lost (converters BUG-018). The bound is only reached when
+        the B never comes. The settle window lets a duplicate B show up.
+        """
+        for _ in range(self.B_WAIT_CYCLES):
+            if self.axi4_master._response_by_id.get(axid):
+                break
+            await self.wait_clocks(self.clk_name, 1)
+        await self.wait_clocks(self.clk_name, self.B_SETTLE_CYCLES)
+        return len(self.axi4_master._response_by_id.get(axid) or ())
+
     async def test_pipelined_aw_identity(self, label=""):
         """Two single-beat writes accepted back-to-back keep their own IDs.
 
@@ -630,12 +649,9 @@ class AXI4ToAXIL4WriteTB(TBBase):
                     data=0xC0DE0000 + axid, last=1, strb=strb)
                 await self.axi4_master.w_channel.send(w)
 
-            await self.wait_clocks(self.clk_name, 120)
-
             ok = True
             for axid in ids:
-                q = self.axi4_master._response_by_id.get(axid)
-                got = len(q) if q else 0
+                got = await self._count_b(axid)
                 if got != 1:
                     self.log.error(
                         f"@ {get_sim_time('ns')}ns: {tag}id={axid}: expected 1 "
@@ -710,9 +726,7 @@ class AXI4ToAXIL4WriteTB(TBBase):
             w1 = self.axi4_master.w_channel.create_packet(
                 data=0xC0DE0003, last=1, strb=strb)
             t_w1 = cocotb.start_soon(self.axi4_master.w_channel.send(w1))
-            await self.wait_clocks(self.clk_name, 60)
-
-            got = len(self.axi4_master._response_by_id.get(3) or ())
+            got = await self._count_b(3)
             if got != 1:
                 self.log.error(
                     f"@ {get_sim_time('ns')}ns: {tag}single-beat write id=3 "
@@ -729,8 +743,7 @@ class AXI4ToAXIL4WriteTB(TBBase):
                         data=0xC0DE0500 + i, last=1 if i == 3 else 0,
                         strb=strb)
                     await self.axi4_master.w_channel.send(w)
-                await self.wait_clocks(self.clk_name, 40)
-                got5 = len(self.axi4_master._response_by_id.get(5) or ())
+                got5 = await self._count_b(5)
                 if got5 != 1:
                     self.log.error(
                         f"@ {get_sim_time('ns')}ns: {tag}burst id=5 got "

@@ -2,7 +2,7 @@
 
 # projects/components/ecc-ip/reed-solomon — tasks
 
-**Next ID: TASK-006** — never recycle a number, even when its item closed.
+**Next ID: TASK-011** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 5 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 4 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -21,6 +21,12 @@ by construction rather than by discipline.
 ## Active
 
 ## Open
+
+- **TASK-010** ([page](open/TASK-010.md)) — bring RS HAS adapter documentation up to the landed RTL. Filed 2026-12-31.
+- **TASK-009** ([page](open/TASK-009.md)) — integrate both ECC codecs into standard lint, regression, and coverage flows. Filed 2026-12-31.
+- **TASK-008** ([page](open/TASK-008.md)) — add filelist-derived RS formal safety harnesses, covers, and mutation evidence. Filed 2026-12-31.
+- **TASK-007** ([page](open/TASK-007.md)) — add the erasure TB's missing reset methods and mid-block recovery scenarios. Filed 2026-12-31.
+- **TASK-006** ([page](open/TASK-006.md)) — convert fifteen raw asynchronous reset blocks to global macros. Filed 2026-12-31.
 
 ## Closed
 

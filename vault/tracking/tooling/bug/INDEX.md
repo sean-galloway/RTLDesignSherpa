@@ -12,14 +12,17 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 1 | accepted, not started |
+| [open/](open/) | 4 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 19 | done (kept for history) |
+| [closed/](closed/) | 21 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+- **BUG-024** — testplan summary prints `verified`, `partial`, and `not_tested` scenarios but leaves every summary counter at zero because those statuses are absent from its recognized sets
+- **BUG-022** — fabric test dispatch contains stale paths and silent no-ops, including nine stale lattice targets in `test_targets.mk`
+- **BUG-023** — bridge lint uses nonexistent checker tops and incomplete regblock waivers; 77 stock failures, all affected variants pass after correction
 - **BUG-018** — concurrent agents on the shared trunk truncate each other's
   `__pycache__` bytecode: `EOFError: marshal data too short` at import,
   masquerading as DV/move regressions (traceback paths can predate a move —
@@ -32,6 +35,8 @@ by construction rather than by discipline.
 - **BUG-025** — the golden DRAM model checked tWTR within one bank only -- CLOSED 2027-01-01: checked across the whole rank, bank groups included; every controller suite passes
 
 - **BUG-020** — the golden DRAM model dated the last write beat BL cycles after a write, not BL/2, so its hard tWR / tWTR checks refused legal BL8 traffic -- CLOSED 2027-01-01: counted from the end of the burst, CWL + BL/2; aplite's BL8 cells now arm the hard checks
+
+- **BUG-021** — baseline testplan run falsely reported all 77 lattice scenarios at 0%; CLOSED 2027-01-01: final-cutoff verifier normalizes each `rtl_file` with `os.path.basename` and reports 54 fully verified, 15 partial, and 7 not-covered scenarios on fresh 22-input FUNC coverage
 
 - **BUG-017** — `test_rs_loop_uart_windows` failed Verilator compile on
   UNOPTFLAT `w_epoch` during BUG-015's re-run; concurrent-edit contamination
@@ -62,4 +67,4 @@ by construction rather than by discipline.
 - **BUG-002** — `--blindspots` read the index and disk in one subtraction, so a tracked+registered filelist absent from the worktree was reported unregistered (fixed; the rename-commit block it was filed for was CORRECT)
 
 ## Deferred
-
+- **BUG-019** ([page](closed/BUG-019.md)) — `formal_status.py` keeps the colon from inline `.sby` task declarations and invokes verbatim task names against incompatible Make targets; basalt reproduces 38 zero-second NORESULTs, with additional cache-ip hyphenated-target cases. Filed 2026-12-30. Closed 2027-01-02.

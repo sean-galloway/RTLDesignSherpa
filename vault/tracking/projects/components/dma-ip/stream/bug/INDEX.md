@@ -2,7 +2,7 @@
 
 # projects/components/dma-ip/stream — bugs
 
-**Next ID: BUG-024** — never recycle a number, even when its item closed.
+**Next ID: BUG-026** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction: something behaves wrongly and we can say what correct looks like. If you cannot state the expected behaviour, it is an ISSUE, not a bug.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 2 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 22 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,9 +20,8 @@ by construction rather than by discipline.
 
 ## Open
 
-(none — BUG-020 moved to the amba lane as **amba BUG-039** on 2026-10-08: the
-monlite err_en queue loss is a defect in rtl/amba/ocelus/axi_monitor_lite.sv,
-not in stream. Next ID stays BUG-021 so the number is never recycled.)
+- **BUG-024** — perf_profiler drops simultaneous channel events and its test passes on the loss
+- **BUG-025** — STREAM protocol coverage tests stamp unobserved transactions and scenarios as covered
 
 ## Active
 

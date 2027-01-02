@@ -43,6 +43,29 @@ at every sample of a failing run and 1 during bursts of a healthy one. Two
 earlier, plausible fixes (an arbiter tRFC seam, an 8-deep CDC FIFO) were
 real hazards and did not touch the failure rate; the counter did.
 
+## The same failure as a per-item counter decremented in a per-source loop (onyx, 2026-11-23)
+
+`onyx_ccu` counts, per transaction slot, the peers yet to accept their snoop
+and the peers yet to answer. The decrement was written inside the per-peer
+loop:
+
+```systemverilog
+for (int p = 0; p < N_PORTS; p++)
+    if (w_ac_hs[p]) r_ac_left[w_ac_slot[p]] <= r_ac_left[w_ac_slot[p]] - 1;
+```
+
+At two ports a cache's transaction has one peer, so the loop never wrote one
+register twice and the pair rig passed every cell. The ACE-Lite IO port made
+every cache a peer of the same slot: the first IO read against two sharers
+had both caches accept their ACs in one cycle, the two nonblocking
+assignments to one register landed as one, the counter stayed at 1 and the
+gather never completed. Same shape as BUG-033 with the OR hidden in a
+loop: two increments (decrements) in a cycle, one survives. The fix is the
+rule above in its loop form -- compute the cycle's count per slot
+(`w_ac_dec[s]`, the number of peers whose handshake names slot `s`), then
+step each slot's counter once by that count; the "gather complete" event
+goes to the last of the cycle's answers for the slot, so it fires once.
+
 ## The rules
 
 - **Add, do not OR.** `cnt <= cnt + src_a + src_b - pop`, with the sum wide

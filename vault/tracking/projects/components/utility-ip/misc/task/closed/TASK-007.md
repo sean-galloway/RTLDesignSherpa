@@ -1,7 +1,7 @@
 # TASK-007: Add and FPGA-optimize passive full-monitor observers
 
 **Priority:** P2
-**Status:** CLOSED 2026-11-23 -- full verification, formal, and eight-row FPGA matrix complete.
+**Status:** CLOSED 2026-11-23 -- measurement complete; full variants subsequently reverted by TASK-008.
 **Owner:** Kimi Code
 **Filed:** 2026-11-22
 **Spec:** `docs/superpowers/specs/2026-11-22-full-monitor-fpga-observers-design.md` (commit `c334d64a0`)
@@ -70,6 +70,9 @@
 - Deferred review minors: strengthen cap/reverse formal completeness and
   independent perf/debug capability assertions; make the FPGA sweep script
   reject nonzero unrouted nets itself (the accepted CSV was checked directly).
+- Follow-up TASK-008 removed the full observers and optimization collateral
+  after the Micro Architect confirmed the intended LUT/FF-to-RAM trade was not achieved.
+  Shared AW/B ordering and refusal-accounting correctness changes remain.
 
 ## Why
 

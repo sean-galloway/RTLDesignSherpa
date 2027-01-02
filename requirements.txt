@@ -18,17 +18,20 @@ find_libpython==0.5.1
 flexcache==0.3
 flexparser==0.4
 fonttools==4.68.0
+galois==0.5.1
 git-me-the-url==2.2.0
 gitdb==4.0.12
 GitPython==3.2.1
 iniconfig==2.3.1
 Jinja2==3.1.6
 kiwisolver==1.5.1
+llvmlite==0.50.0
 Markdown==3.9
 markdown-it-py==4.3.0
 MarkupSafe==3.0.4
 matplotlib==3.11.2
 mdurl==0.1.2
+numba==0.68.1
 numpy==2.5.4; python_version >= "3.11"
 numpy==2.2.6; python_version <  "3.11"
 openpyxl==3.1.5

@@ -18,12 +18,12 @@ Block: the real-time clock. RTL under
 | Lane | For | Next ID |
 |---|---|---|
 | [task/](task/INDEX.md) | planned work we decided to do | `TASK-001` |
-| [bug/](bug/INDEX.md) | a defect with a reproduction | `BUG-001` |
+| [bug/](bug/INDEX.md) | a defect with a reproduction | `BUG-002` |
 | [issue/](issue/INDEX.md) | an anomaly, risk or open question | `ISSUE-001` |
 
 Open counts include the reserved `-000` template, which is never a real item.
-**This sub-area currently holds no real items** -- it was scaffolded so the
-lane exists before the first item does.
+**This sub-area currently holds one real open item:** BUG-001, the false-green
+RTC time-counting scenario found by the 2027-01-01 audit.
 
 ## Why a sub-area (Sean, 2026-09-25)
 

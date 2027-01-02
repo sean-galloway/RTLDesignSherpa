@@ -14,7 +14,7 @@
 # sub-blocks, missing monitor_trans_cam, missing clock-gate chain). Each
 # filelist below declares its own complete closure.
 -f $REPO_ROOT/rtl/amba/filelists/monbus_arbiter.f
--f $REPO_ROOT/rtl/amba/filelists/monbus_axil4_group_1wr.f
+-f $REPO_ROOT/rtl/amba/filelists/monbus_axil4_axil4_group.f
 -f $REPO_ROOT/rtl/common/filelists/fifo_sync.f
 
 $REPO_ROOT/projects/components/dma-ip/rapids/rtl/includes/rapids_pkg.sv
@@ -24,4 +24,6 @@ $REPO_ROOT/projects/components/dma-ip/rapids/rtl/includes/rapids_pkg.sv
 -f $REPO_ROOT/rtl/amba/filelists/monbus_group.f
 
 # RAPIDS 2-input wrapper: monbus_arbiter(2) + the shared AXIL/AXIL group
+# (the full read+write monbus_axil4_axil4_group, error FIFO included -- not
+# the write-only 1wr group the tops use; rapids BUG-019)
 $REPO_ROOT/projects/components/dma-ip/rapids/rtl/macro/monbus_axil_group_2in.sv

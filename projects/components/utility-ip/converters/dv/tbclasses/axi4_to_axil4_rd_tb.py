@@ -56,6 +56,9 @@ class AXI4ToAXIL4ReadTB(TBBase):
     - ID preservation through burst
     """
 
+    R_WAIT_CYCLES = 2000    # an R beat not seen by then is lost, not late
+    R_SETTLE_CYCLES = 40    # after the first beat, time for a duplicate to show
+
     def __init__(self, dut):
         super().__init__(dut)
 
@@ -508,6 +511,21 @@ class AXI4ToAXIL4ReadTB(TBBase):
         return ok
 
 
+    async def _count_r(self, axid):
+        """Wait for id `axid`'s R beat, then return how many arrived.
+
+        The BFMs randomize their READY delays, so a short fixed wait can end
+        before a correct beat lands (converters BUG-018, the write twin). The
+        bound is only reached when the beat never comes; the settle window
+        lets a duplicate show up.
+        """
+        for _ in range(self.R_WAIT_CYCLES):
+            if self.axi4_master._response_by_id.get(axid):
+                break
+            await self.wait_clocks(self.clk_name, 1)
+        await self.wait_clocks(self.clk_name, self.R_SETTLE_CYCLES)
+        return len(self.axi4_master._response_by_id.get(axid) or ())
+
     async def test_pipelined_ar_identity(self, label=""):
         """Two single-beat reads accepted back-to-back keep their own IDs.
 
@@ -543,12 +561,10 @@ class AXI4ToAXIL4ReadTB(TBBase):
                     lock=0, cache=0, prot=0, qos=0, region=0)
                 await self.axi4_master.ar_channel.send(pkt)
 
-            await self.wait_clocks(self.clk_name, 120)
-
             ok = True
             for axid, addr in zip(ids, addrs):
+                got = await self._count_r(axid)
                 q = self.axi4_master._response_by_id.get(axid)
-                got = len(q) if q else 0
                 if got != 1:
                     self.log.error(
                         f"@ {get_sim_time('ns')}ns: {tag}id={axid} "

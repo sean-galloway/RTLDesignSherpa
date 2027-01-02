@@ -14,7 +14,7 @@ Pick the lane before filing:
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
 | [task/](task/INDEX.md) | 2 | 0 | 32 | 0 | 0 |
-| [bug/](bug/INDEX.md) | 2 | 0 | 17 | 0 | 0 |
+| [bug/](bug/INDEX.md) | 1 | 0 | 18 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 2 | 0 | 3 | 0 | 0 |
 
 Items live one per file under the lane directories below; this page is the

@@ -2,7 +2,7 @@
 
 # projects/components/dma-ip/stream — tasks
 
-**Next ID: TASK-025** — never recycle a number, even when its item closed.
+**Next ID: TASK-028** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 3 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 23 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -20,6 +20,9 @@ by construction rather than by discipline.
 
 ## Open
 
+- **TASK-025** — restore complete STREAM regression and lint dispatch
+- **TASK-026** — reconcile STREAM HAS/MAS/PRD with current RTL and generated books
+- **TASK-027** — bring legacy STREAM DV and formal collateral under the current contract
 
 ## Active
 

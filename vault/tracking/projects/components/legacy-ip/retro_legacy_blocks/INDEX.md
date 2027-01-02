@@ -11,8 +11,8 @@ Pick the lane before filing:
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 1 | 0 | 14 | 0 | 0 |
-| [bug/](bug/INDEX.md) | 1 | 0 | 3 | 0 | 0 |
+| [task/](task/INDEX.md) | 3 | 0 | 20 | 0 | 0 |
+| [bug/](bug/INDEX.md) | 1 | 0 | 5 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 1 | 0 | 0 | 0 | 0 |
 
 Items live one per file under the lane directories below; this page is the
@@ -34,8 +34,8 @@ cross-block work. The `RLB-0NN` pages below are the frozen legacy lane.
 
 | Lane | open | active | closed | dropped | deferred |
 |---|---|---|---|---|---|
-| [task/](task/INDEX.md) | 1 | 0 | 14 | 0 | 0 |
-| [bug/](bug/INDEX.md) | 1 | 0 | 3 | 0 | 0 |
+| [task/](task/INDEX.md) | 3 | 0 | 20 | 0 | 0 |
+| [bug/](bug/INDEX.md) | 1 | 0 | 5 | 0 | 0 |
 | [issue/](issue/INDEX.md) | 1 | 0 | 0 | 0 | 0 |
 
 ## Shortlist
@@ -64,7 +64,8 @@ cross-block work. The `RLB-0NN` pages below are the frozen legacy lane.
   343.50s. NOTE: the open count above read 9 while listing ten tasks, so it was
   already wrong by one; it is now 9 listing nine, corrected deliberately rather
   than made right by the removal.
-- **Nothing is active and nothing is open.** SEVEN closed 2026-09-14: five
+- **2027-01-01 audit:** TASK-021/TASK-022 open for documentation and formal/coverage gaps, RLB/rtc BUG-001 open for an active false-green RTC scenario, and RLB/hpet TASK-007 open for two-domain TB reset methods.
+- **Historical closure note (2026-09-14):** nothing was active or open at that time. SEVEN items closed: five
   were already carrying a DONE status of their own (006, 007, 009, 011, 013),
   RLB-014 closed on the Micro Architect's call that the 800-line figure is a
   guideline rather than a rule -- going over is fine, and it is not a repo
