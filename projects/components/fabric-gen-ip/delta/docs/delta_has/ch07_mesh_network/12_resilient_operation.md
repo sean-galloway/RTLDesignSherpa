@@ -39,56 +39,95 @@
 
 ## Detection
 
-A path is one output port and the link behind it. It times out when a flit is
-waiting for the port and nothing transfers for `cfg_path_timeout` cycles. Two
-consecutive timeouts block the port, and any transfer clears the count. The
-cell reports the event on MonBus.
+A path is one output port and the link behind it. Its timer runs while the cell
+has a flit to send and the link refuses it (no ready, no credit). A granted
+input with nothing to send does not count, so a packet cut upstream does not
+make healthy ports downstream expire. Two consecutive expiries of
+`cfg_path_timeout` block the port, any transfer clears the count, and the cell
+reports the event on MonBus. The local port reports but is never blocked.
 
 With no new wires a cell cannot ask a silent neighbor whether it is congested or
 broken, so `cfg_path_timeout` must exceed the longest legitimate stall. Blocking
-a healthy link costs bandwidth but not correctness, because software can unblock
-it.
+a healthy link costs the packet in flight, which its initiator retries, and the
+bandwidth of the link until a reconfiguration restores it. A blocked port is
+never released on its own, because the receiver must first close the packet it
+was taking.
 
 ## Commands
 
-Commands are class-0 config packets on VC0, flooded the way the mode-switch
-message already is. Each is addressed one hop, to the neighbor. A cell takes the
-first sender as its parent, forwards to every other unblocked neighbor, waits for
-one message from each, and then replies to its parent, adding in the replies it
-received.
+Commands are class-0 config packets on VC0, flooded one hop at a time over every
+routed link, including P_DIA and P_DIA2. A cell takes the first sender as its
+parent, forwards to every other live neighbor, waits for one message from each,
+and then replies to its parent, adding in the replies it received. This replaces
+the current acknowledgement, which is routed by dimension order back to the
+origin and would cross the failed link.
 
-This replaces the current acknowledgement, which is routed by dimension order
-back to the origin and would cross the failed link.
+- **Dead links travel in the command.** The fence lists every dead link. A cell
+  at either end stops using it in both directions and does not wait for a reply
+  across it. Without this a link that has failed one way leaves the healthy end
+  waiting for ever.
+- **A command that does not finish is issued again.** After a software time
+  limit HIVE sends it with a higher epoch and a longer dead-link list, which
+  covers a second link failing during the wave. A cell abandons the older epoch.
+- **Commands do not use the local injection buffer.** Today's fabric-generated
+  copies enter only when the local source is idle. Each output instead takes
+  commands from its own small queue, ahead of both data classes.
 
 ## Reroute and Context Switch
 
 | Step | Action |
 |---|---|
-| 1 | Fence each failed link: both cells stop using it. A cell with a packet half received from it closes that packet with a tail beat marked aborted |
-| 2 | Load the shadow route-table bank while traffic runs |
+| 1 | Fence: send the dead-link list. A cell with a packet half received over a dead link closes it itself, with a tail beat marked aborted |
+| 2 | Load the shadow route-table bank while traffic runs: one command for each target cell, carrying that cell's destination-to-port list |
 | 3 | Stop accepting data packets at each local port, between transfers |
 | 4 | Count packets until the network is empty |
-| 5 | Make the named bank active in every cell |
+| 5 | Make the named bank active in every cell, and set or clear the degraded flag |
 | 6 | Resume |
 
 : Reconfiguration sequence
 
-The network is empty when the packets retired in one counting wave, plus the
-packets lost on fenced links, equal the packets created in the next. Each end of
-a link counts packet heads, so the packets lost on a fenced link are those sent
-less those received.
+A command is needed to load the bank because a cell accepts a table write only
+from its own local port.
+
+A sender waiting for a lost packet's credits may never reach a transfer
+boundary. Step 3 therefore has a software time limit, after which the port stops
+where it is and the open transfer is abandoned and reissued.
+
+### Network-Empty Test
+
+| Count | Taken at |
+|---|---|
+| Created | A head injected at a local port; plus N-1 where a multicast head is copied to N outputs |
+| Retired | A head delivered at a local port |
+| Discarded | A head dropped by any cell: blocked output, no route, or any other drop |
+| Lost | Heads sent less heads received, over each dead link |
+
+: Drain counts, data packets only
+
+The network is empty when the retired, discarded and lost total from one
+counting wave equals the number created in the next.
 
 ## Rerouting
 
 Software computes **up\*/down\*** routes on the surviving links: a route goes
 toward the root of a spanning tree zero or more times and then away from it, and
 never turns back. Each cell takes a down-only path when one exists and otherwise
-goes up. This works with the existing table key of destination and class. No
-port or entry format changes.
+goes up. This works with the existing table key of destination and class.
 
-A script check covered every failure of up to three links on the 4x4 mesh, with
-and without the P_DIA tetrad diagonals: every connected case reached all
-destinations with no channel dependency cycle. P_DIA2 was not modelled.
+A table swap only moves traffic that reads the table, which today means unicast
+data in mode 0. While the **degraded** flag is set:
+
+- all unicast, including control-class packets that now use dimension order,
+  routes from the active table;
+- the fixed-image modes 1-10, the DFT override and source routing are off;
+- multicast is off, and HIVE sends unicast copies. The multicast tree is fixed,
+  would stop at the dead link, and combined with up\*/down\* routes can close a
+  dependency cycle on VC0.
+
+A script check of unicast routes covered every failure of up to three links on
+the 4x4 mesh, with and without the P_DIA tetrad diagonals: every connected case
+reached all destinations with no channel dependency cycle. P_DIA2 was not
+modelled.
 
 ## Effect on the Open Hazards
 
@@ -97,11 +136,15 @@ destinations with no channel dependency cycle. P_DIA2 was not modelled.
 | R1 mixed tables | Tables change only while the network is empty |
 | R2 escape connectivity | Up\*/down\* on the surviving graph, for both VCs |
 | R3 config crosses the failure | Commands flood hop by hop and replies follow parents |
-| R4 drops lose credits | The drain establishes that the tile is quiescent, then the TILE_SPEC 11.10 resync restores the credits |
+| R4 drops lose credits | Drops are counted. The TILE_SPEC 11.10 resync restores the credits once the tile is quiescent |
 | Design fork | Pinned forward. The mesh cell routes both directions from the table, so there is no adaptive return |
 | Ordering | No packet is in flight across a table change, so a failover does not reorder |
 
 : Proposed rulings
+
+The network-empty test covers data packets only. TILE_SPEC 11.9 carries `credit`
+packets on their own interface, so the tile must show separately that it is idle
+before it sends a `set`.
 
 This replaces the primary-and-alternate table entry of DELTA-013: software
 writes a new table instead of the cell choosing an alternate.
@@ -130,7 +173,10 @@ TILE_SPEC 11.4.
 ## Open Points
 
 - The value of `cfg_path_timeout`, and whether a long timeout is enough.
-- Commands share VC0 with data, so one can wait behind data until that drains.
+- Commands share the VC0 buffers with data, so one can wait behind data in a
+  neighbor until that moves.
+- Loading takes one flood for each target cell.
+- How the tile shows that its `credit` interface is idle.
 - The aborted-packet marker for the CXS interface.
 - A dead cell is not detected.
 - The shadow bank doubles the route-table storage.

@@ -25,23 +25,31 @@
 
 > **IMPLEMENTED:** This chapter describes the `delta_mesh_cell` QoS mechanisms as built. The design is per the 2026-10-13 design spec (`docs/superpowers/specs/2026-10-13-delta-mesh-design.md`).
 
-Delta defines three QoS classes with strict priority at every output port. The split follows the control/data-plane separation common in NPU practice: class 0 for config, class 1 for latency traffic, class 2 for bulk [Q4][Q5].
+Delta decodes three QoS classes from the head flit. The output arbiter has two
+levels, latency over bulk [Q4][Q5].
 
-| Class | Name | Priority | Typical use |
+| Class | Name | Arbitration | Typical use |
 |---|---|---|---|
-| 0 | Config / control | Highest | In-band table loads, mode switches, rapids control |
-| 1 | Latency | Middle | Compute traffic with deadline requirements |
-| 2 | Bulk | Lowest | Background data movement |
+| 0 | Config / control | As latency | In-band table loads, mode switches, rapids control |
+| 1 | Latency | Above bulk | Compute traffic with deadline requirements |
+| 2, 3 | Bulk | Lowest | Background data movement |
 
 : QoS class mapping
 
-## Strict Priority and Programmable Aging
+A config packet is consumed at the cell's local port. Class 0 has no priority of
+its own at an output.
 
-The arbiter uses strict priority by default: a class-0 request always wins over class 1 and 2. To prevent indefinite starvation of lower classes, each class has a programmable aging counter. After the counter expires, the effective priority inverts so the lower class gets service [D13]. The counter is per-output-port and reloads automatically.
+## Strict Priority and Aging
+
+Each input has a wait counter that runs while its head is eligible and not
+granted. Once it exceeds the build parameter `AGING_LIMIT` (64) the head beats
+every head that is not aged [D13].
 
 ## Bulk Minimum Reservation
 
-Aging alone is not enough. Under sustained latency traffic, bulk could still be starved because every fresh class-1 request would preempt the aged class-2 grant. The cell therefore maintains a bulk minimum reservation counter: after a programmable number of consecutive higher-priority grants, the next grant is forced to class 2 regardless of pending higher-priority requests [D1][Q5]. This guarantees a floor of bulk bandwidth without relying on traffic patterns.
+Each output counts the cycles in which bulk is eligible and holds no grant. Near
+the `AGING_LIMIT` horizon the next grant goes to bulk, ahead of aged heads, and
+any bulk grant clears the count [D1][Q5].
 
 ## Threshold Then Weighted Round (Proposed)
 
@@ -64,24 +72,28 @@ picked by `arbiter_matrix`.
 : Proposed arbitration settings
 
 The settings are written by config packet, in place of the `AGING_LIMIT`
-parameter. A bulk head therefore waits at most the threshold plus the time of the
-packet already holding the output, or of one round's latency packets.
+parameter, and each weight is at least 1. The wait is counted per input, so a
+bulk head already past the threshold starts the next round at once.
+
+With k bulk inputs waiting on one output (at most 8), the last is granted within
+about threshold + ceil(k / bulk weight) x (latency weight + bulk weight) packet
+times, plus the packet already holding the output. The figure excludes
+downstream stalls, multicast replication and config responses, which do not pass
+through this arbiter. With a threshold of 0 there is no bound.
 
 ## Class Non-Interference
 
-Priority bits are insufficient when traffic classes share buffers. Tree-saturation in one class can block unrelated traffic through a shared input buffer even if that traffic has a priority bit [P14: §15.5]. Delta avoids this by giving each class its own VC *and* its own injection buffer at the local port. Config traffic rides a dedicated slice of VC0 so control can never be bulk-blocked.
+Priority alone does not isolate classes that share buffers: tree saturation in
+one class can block unrelated traffic in a shared input buffer [P14: §15.5].
+Delta's classes do share them. Each port has one FIFO per VC, and the VC comes
+from the head flit independently of the class. Classes affect arbitration only.
+Each class can have its own route, since the table key includes the class.
 
-| Isolation mechanism | Where applied |
-|---|---|
-| Separate VCs per class | Every input port |
-| Separate injection buffers per class | Local port only |
-| Independent table region per class | Per-destination route diversity |
+## Failure Mode: Aging Limit
 
-: Class isolation resources
-
-## Failure Mode: Aging Inversion Misconfiguration
-
-If the aging counter is set too large, class 2 starves. If it is set too small, class 1 loses its latency advantage. The verification suite sweeps the counter and checks that bulk gets at least its reserved fraction under a tree-saturation attack.
+If `AGING_LIMIT` is set too large, bulk waits a long time. If it is set too
+small, latency traffic loses its advantage. The verification suite checks that
+bulk keeps being served under a tree-saturation attack.
 
 ## References
 

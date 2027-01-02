@@ -45,12 +45,12 @@ The generator and the table-load checker enforce three rules that keep the mesh 
 
 ## In-Band Configuration
 
-Config packets target a reserved destination and are intercepted by the cell's ejection block instead of being delivered to the local port. The config format is `{op (read/write), entry index, entry data}`. Reads return response packets to the source so software can load-verify.
+A config packet is one addressed to the cell itself and injected at that cell's own local port; the cell consumes it instead of delivering it. The config format is `{op (read/write), entry index, entry data}`. Reads return response packets on the local port so software can load-verify.
 
-Per-cell unicast loading is the primary way to install custom routes: N cells × M entries are written at boot, and individual entries can be rewritten at runtime. Config traffic uses QoS class 0 and the reset-default route; a boundary cell or rapids injects the config stream.
+Per-cell loading is the primary way to install custom routes: N cells × M entries are written at boot, and individual entries can be rewritten at runtime. A cell takes a table write only from its local port, so a packet arriving from a neighbor cannot load it.
 
 ## Broadcast Mode-Switch
 
-A broadcast mode-switch message switches the entire fabric to one of the standard modes. Every cell stores generator-emitted images for the standard modes in ROM or preloaded RAM. The new mode applies only after a fabric-wide ack barrier: each cell returns a config read-response ack, and the injector treats the mode as active only when all acks are in. No packet straddles two modes.
+A broadcast mode-switch message switches the entire fabric to one of the standard modes. Every cell stores generator-emitted images for the standard modes in ROM or preloaded RAM. Each cell changes mode as soon as it consumes the message and returns a config read-response ack; the injector treats the mode as active when all acks are in. Packets in flight during the switch can be routed partly by each mode.
 
 Mode 0 is custom — the per-cell unicast tables. Modes 1-10 are the standard fabric modes (modes 9 and 10 added 2026-10-15 for the P_DIA/P_DIA2 diagonal-axis K4 images). Switching among standard modes does not touch the custom tables.

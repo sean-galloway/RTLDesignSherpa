@@ -29,7 +29,7 @@
 
 Delta's mesh defines 3 QoS classes:
 
-- **Class 0 — config/control** — highest priority; must never be blocked by data traffic.
+- **Class 0 — config/control** — arbitrates as latency; it has no priority of its own.
 - **Class 1 — latency** — interactive or latency-sensitive traffic.
 - **Class 2 — bulk** — throughput traffic that can tolerate delay.
 
@@ -37,9 +37,9 @@ This split mirrors the control/data-plane priority split common in NPU practice.
 
 ## Strict Priority With Aging
 
-Every output port uses strict priority among the classes. To prevent starvation of lower-priority traffic, the arbiter includes programmable aging: a lower-priority request that has waited too long is temporarily promoted above a newer higher-priority request.
+Every output port serves latency over bulk. To prevent starvation, a head that has waited longer than the build parameter `AGING_LIMIT` is promoted above heads that have not.
 
-Aging alone is not enough for class 2 under heavy class-0/1 load. A bulk minimum reservation guarantees that some fraction of each cycle is spent serving bulk traffic.
+Aging alone is not enough for class 2 under heavy class-0/1 load. A bulk minimum reservation grants bulk once it has waited close to that limit.
 
 > **PROPOSED 2027-01-01:** replace aging and the reservation with strict priority
 > up to a wait threshold, then one weighted round. See the MAS chapter QoS
@@ -47,7 +47,7 @@ Aging alone is not enough for class 2 under heavy class-0/1 load. A bulk minimum
 
 ## Non-Interference
 
-Each class has separate VCs and separate injection buffers. Shared buffers let tree-saturation traffic in one class block unrelated traffic even with priority bits, so delta keeps the resources separate. Config class traffic gets its own VC0 slice so control can never be bulk-blocked.
+Classes share the per-port, per-VC input FIFOs; the VC is chosen by the head flit, independently of the class. Class separation is in arbitration and routing only, so a saturated class can still delay another that shares a buffer.
 
 ## Per-Class Routes
 

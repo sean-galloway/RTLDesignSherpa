@@ -44,7 +44,7 @@ At reset the table is loaded with a dimension-ordered route toward the rapids bo
 
 ## In-Band Load and Readback
 
-Configuration packets target a reserved address. The ejection block intercepts them instead of delivering them to the local port. The command format is `{op, entry_index, entry_data}`; reads return response packets to the source for load-verify. Config traffic rides QoS class 0 on the reset-default route. A boundary cell or rapids DMA injects the stream.
+A configuration packet is one addressed to the cell itself and injected at its local port. The cell consumes it instead of delivering it. The command format is `{op, entry_index, entry_data}`; reads return response packets on the local port for load-verify. A packet arriving from a neighbor is never treated as a table write.
 
 > **Design note:** The generator can also emit preloaded ROM images for the standard fabric modes. In that build the cell still uses the same table RAMs; the image is just initialized differently.
 
