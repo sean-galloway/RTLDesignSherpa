@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-038** — never recycle a number, even when its item closed.
+**Next ID: BUG-039** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,7 +14,7 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 8 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 30 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
@@ -22,6 +22,8 @@ exactly one state by construction rather than by discipline.
 
 ## Open
 
+- **BUG-038** -- the scoria, andesite and pumice top benches, and andesite's CSR reset values, program tWR / tWTR as the bare JEDEC number; the timers count from the WRITE command, so CWL + BL/2 is missing. Board hosts are right.
+  [open/BUG-038.md](open/BUG-038.md).
 - **BUG-034** -- LPDDR3 init waits tDLLK where it should wait tZQinit after ZQ calibration. Reported by the 2026-12-29 external audit, not fixed.
   [open/BUG-034.md](open/BUG-034.md).
 - **BUG-035** -- granite: LPDDR2 training demand is tied to zero with the bank FIFO store. Reported by the 2026-12-29 external audit, not fixed.

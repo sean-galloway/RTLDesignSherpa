@@ -12,15 +12,14 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 2 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 18 | done (kept for history) |
+| [closed/](closed/) | 19 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-025** — the golden DRAM model checks tWTR within one bank only; JEDEC applies it to the whole rank, so a short cross-bank write-to-read turnaround passes
 - **BUG-018** — concurrent agents on the shared trunk truncate each other's
   `__pycache__` bytecode: `EOFError: marshal data too short` at import,
   masquerading as DV/move regressions (traceback paths can predate a move —
@@ -29,6 +28,8 @@ by construction rather than by discipline.
   Candidate structural fixes recorded in the item.
 
 ## Closed
+
+- **BUG-025** — the golden DRAM model checked tWTR within one bank only -- CLOSED 2027-01-01: checked across the whole rank, bank groups included; every controller suite passes
 
 - **BUG-020** — the golden DRAM model dated the last write beat BL cycles after a write, not BL/2, so its hard tWR / tWTR checks refused legal BL8 traffic -- CLOSED 2027-01-01: counted from the end of the burst, CWL + BL/2; aplite's BL8 cells now arm the hard checks
 
