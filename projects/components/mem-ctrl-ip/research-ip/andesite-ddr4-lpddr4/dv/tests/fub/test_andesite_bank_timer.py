@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2024-2026 sean galloway
 
-"""Unit test for `andesite_bank_timer` -- the per-bank JEDEC window leaf.
+"""Unit test for `mc_bank_timer` as andesite uses it -- the per-bank JEDEC window leaf.
 
 No pumice test targets this module directly (pumice tests bank_timerS, the
 array). It is worth testing alone because every window here is a JEDEC
@@ -9,11 +9,10 @@ requirement whose violation corrupts data rather than degrading throughput, and
 because the SPACING CONVENTION is easy to get wrong by one in the unsafe
 direction.
 
-The convention, from andesite_csr.rdl: every timing field is a count of cycles to
-BLOCK, so a window programmed to N is enforced as N+1 cycles of command
-spacing -- the counter is loaded with N on the event and the gate opens the
-cycle after it would reach zero. Program the JEDEC value from the datasheet; do
-NOT subtract one to compensate.
+The convention (memory-controllers BUG-004): a window programmed to N is
+enforced as exactly N cycles of command spacing. The timer takes preloaded
+counts, derived here as mc_bank_timers derives them, with and without the
+registered event strobe (EVT_REG).
 
 That convention is the thing this file pins down. A test asserting "at least N"
 passes a design that opens one cycle early, which is the direction that
@@ -46,12 +45,21 @@ class BtTB(TBBase):
     async def setup(self, *, rcd=4, rp=4, ras=10, rc=14, wr=6, rtp=3):
         await self.start_clock('clk', 10, 'ns')
         d = self.dut
-        d.t_rcd_i.value = rcd
-        d.t_rp_i.value = rp
-        d.t_ras_i.value = ras
-        d.t_rc_i.value = rc
-        d.t_wr_i.value = wr
-        d.t_rtp_i.value = rtp
+        # the loads mc_bank_timers derives (f_ld, LD = 2 with the registered
+        # strobe), so the timer is driven as its parent drives it
+        lag = int(os.environ.get("BT_EVT_REG", "0"))
+        la = int(os.environ.get("BT_LA", "0"))
+        t = {"rcd": rcd, "ras": ras, "rc": rc, "rp": rp, "rtp": rtp, "wr": wr}
+        for k, v in t.items():
+            getattr(d, f"ld_{k}_i").value = max(v - 1 - lag, 0)
+            getattr(d, f"{k}_la_i").value = int(v <= la + 1)
+        for path in ("rd", "wr"):
+            getattr(d, f"ld_rp1_{path}_i").value = max(rp - 1, 0)
+            getattr(d, f"t_rp_ap_{path}_i").value = rp
+        for k in ("rtp", "wr", "ras"):
+            getattr(d, f"{k}_w1_i").value = max(t[k] - 1, 0)
+        d.rtp_le1_i.value = int(rtp <= 1)
+        d.wr_le1_i.value = int(wr <= 1)
         for s in ('set_act_i', 'set_rd_i', 'set_wr_i', 'set_pre_i', 'set_ap_i'):
             getattr(d, s).value = 0
         d.row_i.value = 0
@@ -103,16 +111,12 @@ async def cocotb_test_andesite_bank_timer(dut):
             fails.append(m); tb.log.error(m)
 
     if tt == "trcd_exact":
-        # ACT -> RD spacing must be EXACTLY t_rcd + 1 (the N+1 convention).
+        # ACT -> RD spacing is exactly t_rcd (memory-controllers BUG-004).
         for n in (2, 4, 7):
             await tb.setup(rcd=n)
             await tb.pulse('set_act_i', row=0x21)
             g = await tb.gap_until('safe_rd_o')
-            chk(g == n + 1,
-                f"t_rcd={n}: ACT->RD gap {g}, expected {n + 1}. The convention "
-                f"is N+1 cycles of spacing for a window programmed to N "
-                f"(andesite_csr.rdl); asserting N here is off by one in the "
-                f"UNSAFE direction and would pass a design that opens early.")
+            chk(g == n, f"t_rcd={n}: ACT->RD gap {g}, expected {n}")
 
     elif tt == "trcd_never_early":
         # The direction that matters. Opening one cycle early violates the part
@@ -120,14 +124,14 @@ async def cocotb_test_andesite_bank_timer(dut):
         for n in (3, 6):
             await tb.setup(rcd=n)
             await tb.pulse('set_act_i', row=1)
-            for i in range(n + 1):
+            for i in range(n):
                 chk(int(dut.safe_rd_o.value) == 0,
                     f"t_rcd={n}: safe_rd_o high {i} cycles after ACT -- the "
                     f"window is still open, this issues a column command "
                     f"inside tRCD")
                 await RisingEdge(dut.clk)
             chk(int(dut.safe_rd_o.value) == 1,
-                f"t_rcd={n}: safe_rd_o still low after {n + 1} cycles")
+                f"t_rcd={n}: safe_rd_o still low after {n} cycles")
 
     elif tt == "row_tracking":
         await tb.setup()
@@ -160,7 +164,7 @@ async def cocotb_test_andesite_bank_timer(dut):
             await tb.setup(ras=n, rcd=2)
             await tb.pulse('set_act_i', row=3)
             g = await tb.gap_until('safe_pre_o')
-            chk(g == n + 1, f"t_ras={n}: ACT->PRE gap {g}, expected {n + 1}")
+            chk(g == n, f"t_ras={n}: ACT->PRE gap {g}, expected {n}")
 
     elif tt == "trp_blocks_activate":
         # PRE -> ACT must wait tRP.
@@ -170,7 +174,7 @@ async def cocotb_test_andesite_bank_timer(dut):
             await tb.gap_until('safe_pre_o')
             await tb.pulse('set_pre_i')
             g = await tb.gap_until('safe_act_o')
-            chk(g == n + 1, f"t_rp={n}: PRE->ACT gap {g}, expected {n + 1}")
+            chk(g == n, f"t_rp={n}: PRE->ACT gap {g}, expected {n}")
 
     elif tt == "auto_precharge_blocks_columns":
         # An AP-qualified column leaves the bank closing; further columns must
@@ -250,11 +254,13 @@ _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
 
 
+@pytest.mark.parametrize("evt_reg", [0, 1])   # mc_bank_timers EVT_REG
 @pytest.mark.parametrize("test_type", _PARAMS)
-def test_andesite_bank_timer(request, test_type):
+def test_andesite_bank_timer(request, test_type, evt_reg):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     dut_name = "mc_bank_timer"
-    test_name = f"test_andesite_bank_timer_{test_type}"
+    test_name = f"test_andesite_bank_timer_{test_type}_evt{evt_reg}"
+    la = 4 if test_type == "lookahead_is_earlier_not_equal" else 0
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
         filelist_path=("projects/components/mem-ctrl-ip/common-ip/"
@@ -265,9 +271,9 @@ def test_andesite_bank_timer(request, test_type):
         includes=includes, toplevel=dut_name, module=module,
         testcase="cocotb_test_andesite_bank_timer",
         sim_build=sim_build, simulator="verilator",
-        parameters={"LA": "4"} if test_type == "lookahead_is_earlier_not_equal"
-                   else {},
+        parameters={"LA": str(la), "SET_LAG": str(evt_reg), "ZF_REG": str(evt_reg)},
         extra_env={"DUT": dut_name, "TEST_TYPE": test_type,
+                   "BT_EVT_REG": str(evt_reg), "BT_LA": str(la),
                    "TEST_LEVEL": _TEST_LEVEL, "COCOTB_LOG_LEVEL": "INFO",
                    "SEED": os.environ.get('SEED', str(random.randint(0, 99999))),
                    "COCOTB_RESULTS_FILE":

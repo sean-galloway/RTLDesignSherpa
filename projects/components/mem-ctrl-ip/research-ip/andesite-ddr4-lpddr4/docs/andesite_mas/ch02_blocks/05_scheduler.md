@@ -24,7 +24,7 @@
 # Scheduler and Command Arbiter (`andesite_scheduler_plane` + `andesite_cmd_arbiter`)
 
 **Module:** `andesite_scheduler_plane.sv`, `andesite_cmd_arbiter.sv`
-**Location:** `rtl/macro/` (scheduler), `rtl/fub/` (arbiter)
+**Location:** `rtl/macro/` (scheduler), `rtl/fub/archive/` (arbiter: not built, archived 2027-01-02)
 **Category:** scheduling / arbitration
 **Parent:** `andesite_core`
 **Status:** carried from scoria and landed — arbiter carries the L/S delta; the tables below name the landed port lists. The macro's init/mode-register instances are rewired to the P1 blocks (macro-integration pass, 2026-10-05): the P1 `init_sequencer` is self-timed and DDR4-only, and the P1 `mode_register` policy outputs are the macro's observability contract.

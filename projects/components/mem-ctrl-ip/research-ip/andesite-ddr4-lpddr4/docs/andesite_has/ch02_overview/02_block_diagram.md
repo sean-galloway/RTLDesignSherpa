@@ -87,7 +87,8 @@ the common `mc_addr_mapper` (with `HAS_BG=1`), and the DFI pins come from
 `mc_scheduler_plane` core, which default to 1, so the core builds the common
 `mc_xddr2_*` and `mc_page_policy` children and ignores the init, refresh and
 page-policy inputs the andesite children drive. `scoria_scheduler_plane` sets
-all four to 0.
+all four to 0. `andesite_cmd_arbiter` has since moved to `rtl/fub/archive/`
+(2027-01-02); the figure still lists it.
 
 ## What the figure deliberately omits
 

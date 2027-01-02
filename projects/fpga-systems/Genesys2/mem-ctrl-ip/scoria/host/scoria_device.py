@@ -156,10 +156,10 @@ class Scoria(Device):
         stuck at ZQ_REQ.
         """
         return {
-            "total": self.regs.read("ZQ_STATUS.zqcs_total"),
-            "busy": self.regs.read("ZQ_STATUS.zq_busy"),
-            "overdue": self.regs.read("ZQ_STATUS.zq_overdue"),
-            "interval_cnt": self.regs.read("ZQ_OBS_INTERVAL.zq_interval_cnt"),
+            "total": self.regs.field("ZQ_STATUS", "zqcs_total"),
+            "busy": self.regs.field("ZQ_STATUS", "zq_busy"),
+            "overdue": self.regs.field("ZQ_STATUS", "zq_overdue"),
+            "interval_cnt": self.regs.field("ZQ_OBS_INTERVAL", "zq_interval_cnt"),
         }
 
     def set_write_leveling(self, *, strobe: Optional[int] = None,
@@ -225,15 +225,15 @@ class Scoria(Device):
         so they cross-check the host's own idea of what it programmed.
         """
         return {
-            "attempts": self.regs.read("WRLVL_STATUS0.wrlvl_attempts"),
-            "flips": self.regs.read("WRLVL_STATUS0.wrlvl_flips"),
-            "result": self.regs.read("WRLVL_STATUS1.wrlvl_result"),
-            "result_valid": self.regs.read("WRLVL_STATUS1.wrlvl_result_valid"),
-            "timeout": self.regs.read("WRLVL_STATUS1.wrlvl_timeout"),
-            "ever_done": self.regs.read("WRLVL_STATUS1.wrlvl_ever_done"),
-            "state": self.regs.read("WRLVL_STATUS1.wrlvl_state"),
-            "mr_wr": self.regs.read("WRLVL_STATUS1.mr_wr"),
-            "wrlvl_en": self.regs.read("WRLVL_STATUS1.wrlvl_en"),
+            "attempts": self.regs.field("WRLVL_STATUS0", "wrlvl_attempts"),
+            "flips": self.regs.field("WRLVL_STATUS0", "wrlvl_flips"),
+            "result": self.regs.field("WRLVL_STATUS1", "wrlvl_result"),
+            "result_valid": self.regs.field("WRLVL_STATUS1", "wrlvl_result_valid"),
+            "timeout": self.regs.field("WRLVL_STATUS1", "wrlvl_timeout"),
+            "ever_done": self.regs.field("WRLVL_STATUS1", "wrlvl_ever_done"),
+            "state": self.regs.field("WRLVL_STATUS1", "wrlvl_state"),
+            "mr_wr": self.regs.field("WRLVL_STATUS1", "mr_wr"),
+            "wrlvl_en": self.regs.field("WRLVL_STATUS1", "wrlvl_en"),
         }
 
     # ===== inherited-shape knobs ============================================
@@ -253,7 +253,7 @@ class Scoria(Device):
         self.regs.write("CTRL.init_force_restart", 1)
 
     def init_done(self) -> bool:
-        return bool(self.regs.read("STATUS.init_done"))
+        return bool(self.regs.field("STATUS", "init_done"))
 
     def set_refresh_interval(self, t_refi: int) -> None:
         self._wr("TIMINGS_RFC_REFI", tREFI=t_refi)

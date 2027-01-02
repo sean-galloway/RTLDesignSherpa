@@ -6,7 +6,7 @@ framework:
   * `from TBClasses.shared.utilities import get_paths` -- needs $REPO_ROOT/bin
     on sys.path (TBClasses lives under bin/ in the main repo and under
     tests/sim/ in the DV repo);
-  * `from tbclasses.tbclasses.andesite_*_tb import AndesiteCmdArbiterTB` -- needs
+  * `from tbclasses.andesite_core_tb import ...` -- needs
     this component's dv/ directory on sys.path.
 
 Mirrors pumice's, deliberately: the two areas' tests are read side by side and
@@ -51,4 +51,4 @@ def pytest_configure(config):
 
 def pytest_ignore_collect(collection_path, config):
     path_str = str(collection_path)
-    return 'logs' in path_str or 'local_sim_build' in path_str
+    return any(d in path_str for d in ('logs', 'local_sim_build', 'fub/archive'))

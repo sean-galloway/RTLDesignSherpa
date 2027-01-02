@@ -62,6 +62,10 @@ Suites: shared scheduler bench 344 passed, 1 skipped, 6 xfailed; top / macro
 gabbro 45 / 4, scoria 16 (11 skipped) / 16, andesite 17 / 20, diorite 14 / 5.
 
 Bitstreams with the fix, 100 MHz: gabbro `232d8af56b131e7d` WNS +0.627, scoria
-`46df0890eb4cde8d` WNS +0.656. Board runs, periodic ZQ on included, in progress.
+`46df0890eb4cde8d` WNS +0.656. Board runs on the Genesys2, 289 cells
+each, 0 mismatches: against the previous build the mean change is within 0.1 %.
+With periodic ZQ on at one per 100 us (far above a real rate) the mean cost is 0.2 %
+(gabbro -0.24 / -0.20 %, scoria -0.23 / -0.23 %, write / read) and the ZQCS
+count is within 0.3 % of the elapsed time over the interval.
 
 Not done: the `mc_cmd_arb_bank` proofs (formal runs last).

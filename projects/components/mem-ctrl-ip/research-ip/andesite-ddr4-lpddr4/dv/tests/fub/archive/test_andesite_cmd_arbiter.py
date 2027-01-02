@@ -41,7 +41,7 @@ _DV_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
-from tbclasses.andesite_cmd_arbiter_tb import (  # noqa: E402
+from tbclasses.archive.andesite_cmd_arbiter_tb import (  # noqa: E402
     AndesiteCmdArbiterTB, OP_ACT, OP_RD, OP_PRE, OP_REF, OP_MRS, OP_ZQCS,
     OP_NAMES,
 )
@@ -608,7 +608,7 @@ def test_andesite_cmd_arbiter(request, test_type):
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
         filelist_path=("projects/components/mem-ctrl-ip/research-ip/andesite-ddr4-lpddr4/"
-                       "rtl/filelists/fub/andesite_cmd_arbiter.f"))
+                       "rtl/filelists/fub/archive/andesite_cmd_arbiter.f"))
     sim_build = sim_build_path(tests_dir, test_name)
     os.makedirs(sim_build, exist_ok=True); os.makedirs(log_dir, exist_ok=True)
     run(python_search=[tests_dir], verilog_sources=verilog_sources,

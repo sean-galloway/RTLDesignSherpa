@@ -88,7 +88,7 @@ DDR4 technology blocks are tested in the common-ip suites.
 |---|---|---|
 | andesite top | `dv/tests/top` | 16 passed (13 before BUG-031 and BUG-032 were fixed) |
 | andesite macro | `dv/tests/macro` | 8 passed |
-| andesite fub | `dv/tests/fub` | 142 passed, 15 failed: standing failures (ISSUE-037) |
+| andesite fub | `dv/tests/fub` | 142 passed, 15 failed (ISSUE-037, closed since; see below) |
 | common-ip fub (holds the `mc_xddr4_*` block tests) | `common-ip/dv/tests/fub` | 350 passed |
 | common-ip macro (the family's shared tests, which also cover andesite) | `common-ip/dv/tests/macro` | 336 passed, 1 skipped, 6 expected failures |
 
@@ -102,12 +102,12 @@ board; no DDR4 board target exists. Nothing in this book has been seen by a
 PHY or a device. `andesite_top_geared` is linted and has never been
 simulated (ISSUE-041, andesite note).
 
-The 15 fub failures are ISSUE-037 (open): `test_andesite_bank_timer` 9
-cells (the testbench drives port names the block no longer has),
-`test_andesite_burst_chopper` 2 and `test_andesite_wr_splitter` 1 (the blocks
-were archived and the tests still build them) and `test_andesite_cmd_arbiter`
-3 (not diagnosed). The count is the same before and after the 2026-12-29
-DDR4 changes: they are pre-existing and neither caused nor fixed by them.
+The 15 fub failures were ISSUE-037, closed 2027-01-02. `test_andesite_bank_timer`
+(9 cells) is ported to the block's present ports and its exact-N windows, with
+and without the registered event strobe (18 cells). The burst chopper, write
+splitter and command arbiter tests (6 failing cells) moved to
+`dv/tests/fub/archive/`: andesite builds none of those blocks. The suite is
+now 124 passed, 0 failed.
 The block-level tests there also build 8-bank geometries, which the core now
 refuses.
 

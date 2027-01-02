@@ -132,14 +132,13 @@ Bank index on the pins: the command path puts the 4-bit flat bank index on
 
 ## Blocks in `rtl/fub/` that nothing instantiates
 
-Six andesite source files under
+Five andesite source files under
 `research-ip/andesite-ddr4-lpddr4/rtl/fub/` define modules that no module
 in `mem-ctrl-ip` instantiates. They are named here once so that a reader
 does not look for them in the design.
 
 | File | Note |
 |---|---|
-| `andesite_cmd_arbiter.sv` | The common scheduler core does the pick |
 | `andesite_dfi_signal_pack.sv` | |
 | `andesite_powerdown_ctrl.sv` | andesite has no power-down control in the built design |
 | `andesite_odt_ctrl.sv` | The per-rank ODT policy form; the pin is driven by the static ODT window in `mc_dfi_4p0_plane.sv:389-415` instead (BUG-031) |
@@ -147,6 +146,9 @@ does not look for them in the design.
 | `andesite_smoke.sv` | |
 
 : Table 11.3: andesite blocks that are not instantiated
+
+`andesite_cmd_arbiter.sv` was the sixth; it moved to `rtl/fub/archive/` on
+2027-01-02 (ISSUE-037). The common pick core replaced it.
 
 The andesite blocks that are instantiated are the scheduler plane, the
 page-policy counters, the command-history checker (optional), the core, the

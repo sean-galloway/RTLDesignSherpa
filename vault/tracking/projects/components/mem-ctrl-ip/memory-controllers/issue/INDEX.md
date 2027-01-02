@@ -15,9 +15,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 17 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 16 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 27 | done (kept for history) |
+| [closed/](closed/) | 28 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -35,8 +35,6 @@ exactly one state by construction rather than by discipline.
   [open/ISSUE-043.md](open/ISSUE-043.md).
 - **ISSUE-044** -- documentation errors found by the audit: pumice command-word widths and stale status pages. Reported by the 2026-12-29 external audit, not fixed.
   [open/ISSUE-044.md](open/ISSUE-044.md).
-- **ISSUE-037** -- andesite's fub suite has 15 standing failures (bank_timer port rename 9,
-  archived burst_chopper 2 and wr_splitter 1, cmd_arbiter 3). [open/ISSUE-037.md](open/ISSUE-037.md).
 - **ISSUE-036** -- `mc_xddr4_training_plane` feeds a combinational case-mux into
   `cdc_synchronizer` (andesite, diorite). [open/ISSUE-036.md](open/ISSUE-036.md).
 - **ISSUE-035** -- the DDR4 DFI plane and tops: CKE on one flop, `dfi_reset_n` from an aclk flop,
@@ -71,6 +69,8 @@ None.
 
 ## Closed
 
+- **ISSUE-037** -- andesite's fub suite had 15 standing failures. CLOSED 2027-01-02: bank timer test ported, tests of
+  blocks andesite does not build archived. [closed/ISSUE-037.md](closed/ISSUE-037.md).
 - **ISSUE-038** -- ZQCS waited for the next refresh under open-page paging (up to one tREFI). CLOSED 2027-01-02 by ruling: a ZQ request
   closes the open rows, as a refresh does (shared pick core). [closed/ISSUE-038.md](closed/ISSUE-038.md).
 - **ISSUE-032** -- DDR3 ZQCS deferral dead. CLOSED 2027-01-02, fixed by BUG-022.

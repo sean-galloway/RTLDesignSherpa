@@ -1,7 +1,7 @@
 # ISSUE-037: andesite's fub suite has 15 standing failures
 
 **Priority:** P3
-**Status:** open 2026-12-29 (found in the DDR4 review, not fixed)
+**Status:** closed 2027-01-02 (ruled: port the live block's test, archive the rest)
 **Owner:** TBD
 **Filed:** 2026-12-29 (review of the uncommitted DDR4 work: shared `mc_xddr4_*` blocks, andesite and diorite tops, MC-066)
 **Affects:** andesite (`research-ip/andesite-ddr4-lpddr4/dv/tests/fub`)
@@ -30,6 +30,21 @@ the block. The `cmd_arbiter` three need a diagnosis before either. The
 block-level tests here also still build 8-bank geometries, which andesite_core
 no longer does (BUG-026); a ported test should use 16 flat banks.
 
+## Resolution (2027-01-02)
+
+- `test_andesite_bank_timer`, 9 cells: ported. Two causes: the ports became
+  preloaded counts, and a window of N is now exactly N cycles, not N + 1
+  (BUG-004). It drives the loads `mc_bank_timers` derives, with the registered
+  event strobe off and on: 18 cells. A window opened one cycle early fails all
+  8 exact-timing cells.
+- Burst chopper 2, write splitter 1: archived with their blocks' retirement, in
+  `dv/tests/fub/archive/`.
+- Command arbiter 3: the block wraps the old FR-FCFS scheduler and andesite does
+  not build it. The RTL, filelist, testbench and test moved to `archive/`. The
+  three failures were NOT diagnosed; do that first if the block returns.
+
+Suite after: 124 passed, 0 failed.
+
 ## Not done
 
-Nothing changed: the review's rule was that the failing set must not grow.
+The remaining block tests still build 8-bank geometries (BUG-026).
