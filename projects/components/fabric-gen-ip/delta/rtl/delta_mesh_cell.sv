@@ -477,6 +477,18 @@ endgenerate
 // A locked port presents its packet's VC; an idle port
 // presents VC0 ahead of VC1 (VC0 is the escape resource and
 // must never wait behind VC1).
+// AXI4-Stream holds an offered beat (tvalid high, tready
+// low) until it is taken. offered[q] remembers that output
+// q showed a data beat last cycle and it was not taken;
+// pin_valid/pin_vc keep its input on that beat's VC, so a
+// VC0 arrival cannot take over the input. This relies on a
+// receiver not holding tready low for long on a VC whose
+// credit it advertises: VC0 waits behind the offered beat.
+logic                  offered     [NUM_PORTS];
+logic                  offer_next  [NUM_PORTS];
+logic                  pin_valid   [NUM_PORTS];
+logic                  pin_next    [NUM_PORTS];
+logic [VC_W-1:0]       pin_vc      [NUM_PORTS];
 logic [VC_W-1:0]       sel_vc      [NUM_PORTS];
 logic                  pres_valid  [NUM_PORTS];
 logic                  pres_last   [NUM_PORTS];
@@ -487,6 +499,8 @@ always_comb begin
     for (int p = 0; p < NUM_PORTS; p++) begin
         if (lock_active[p]) begin
             sel_vc[p] = lock_vc[p];
+        end else if (pin_valid[p]) begin
+            sel_vc[p] = pin_vc[p];
         end else begin
             sel_vc[p] = '0;
             for (int v = NUM_VC-1; v >= 0; v--) begin
@@ -1070,8 +1084,9 @@ gaxi_skid_buffer #(
 // A response presents only while no data grant holds the
 // local output (packet_active[P_LOCAL] == 0); the read
 // pointer holds the beat stable under tready backpressure.
+logic mcast_on_local;
 assign cfg_resp_present = cfg_resp_rd_valid &&
-                          !packet_active[P_LOCAL];
+                          !packet_active[P_LOCAL] && !mcast_on_local;
 assign cfg_resp_rd_ready = cfg_resp_present &&
                            m_axis_tready[P_LOCAL];
 
@@ -1213,6 +1228,7 @@ logic [NUM_PORTS-1:0] mcast_hold_child_mask;
 logic                 mcast_latch;
 logic                 mcast_fire_next;
 logic                 mcast_fire;
+logic [NUM_PORTS-1:0] mcast_left;
 
 // Pick one valid multicast head per cycle (lowest port
 // wins) only when the hold register is empty.  A held
@@ -1236,8 +1252,12 @@ end
 // Fire when the hold register is valid and every target
 // output is idle, has VC0 credit, and is AXI-ready (the
 // local output must also be free of a pending config
-// response).
+// response). Once fired, each child's copy stays offered
+// until that child takes it; mcast_left is what remains.
 always_comb begin
+    for (int q = 0; q < NUM_PORTS; q++) begin
+        mcast_left[q] = mcast_hold_child_mask[q] && !m_axis_tready[q];
+    end
     mcast_fire_next = mcast_hold_valid &&
                       (mcast_hold_child_mask != '0);
     for (int q = 0; q < NUM_PORTS; q++) begin
@@ -1248,7 +1268,12 @@ always_comb begin
                               ((q != P_LOCAL) || !cfg_resp_present);
         end
     end
+    if (mcast_fire) begin
+        mcast_fire_next = (mcast_left != '0);
+    end
 end
+
+assign mcast_on_local = mcast_fire && mcast_hold_child_mask[P_LOCAL];
 
 `ALWAYS_FF_RST(aclk, aresetn,
     if (!aresetn) begin
@@ -1269,8 +1294,8 @@ end
                 mcast_child_mask[mcast_hold_in_port] |
                 (NUM_PORTS'(1) << P_LOCAL);
         end else if (mcast_fire) begin
-            mcast_hold_valid <= 1'b0;
-            mcast_hold_child_mask <= '0;
+            mcast_hold_valid <= (mcast_left != '0);
+            mcast_hold_child_mask <= mcast_left;
         end
     end
 )
@@ -1828,7 +1853,7 @@ always_comb begin
 //             // already owns a non-speculative grant and must not
 //             // be re-captured speculatively mid-packet.
             if ((SPECULATION != 0) && request_matrix[q][p] &&
-                !lock_active[p] &&
+                !lock_active[p] && !offered[q] &&
                 (sel_vc[p] == VC_W'(1)) &&
                 s_credit[q][out_vc[p]]) begin
                 spec_req_vec[q][p] = 1'b1;
@@ -1850,7 +1875,7 @@ always_comb begin
 //         // A locked input with no flit yet keeps its grant.
         stale[q] = 1'b0;
         for (int p = 0; p < NUM_PORTS; p++) begin
-            if (grant_matrix[q][p] &&
+            if (grant_matrix[q][p] && !offered[q] &&
                 (lock_active[p] ? (lock_port[p] != PORT_W'(q))
                                 : !request_matrix[q][p])) begin
                 stale[q] = 1'b1;
@@ -1925,11 +1950,26 @@ always_comb begin
                 m_axis_tdata[q]  =
                     w_fifo_rd_data[p][sel_vc[p]][DATA_WIDTH-1:0];
                 m_axis_tvalid[q] = pres_valid[p] &&
-                    s_credit[q][out_vc[p]];
+                    (s_credit[q][out_vc[p]] || offered[q]);
                 m_axis_tlast[q]  = pres_last[p];
                 m_axis_tuser[q]  = fwd_tuser[p];
             end
         end
+        end
+    end
+end
+
+always_comb begin
+    for (int q = 0; q < NUM_PORTS; q++) begin
+        offer_next[q] = (|grant_matrix[q]) && m_axis_tvalid[q] &&
+                        !m_axis_tready[q];
+    end
+    for (int p = 0; p < NUM_PORTS; p++) begin
+        pin_next[p] = 1'b0;
+        for (int q = 0; q < NUM_PORTS; q++) begin
+            if (grant_matrix[q][p] && offer_next[q]) begin
+                pin_next[p] = 1'b1;
+            end
         end
     end
 end
@@ -1944,7 +1984,8 @@ always_comb begin
         for (int p = 0; p < NUM_PORTS; p++) begin
             if (grant_matrix[q][p]) begin
                 w_fifo_rd_ready[p][sel_vc[p]] =
-                    m_axis_tready[q] && s_credit[q][out_vc[p]];
+                    m_axis_tready[q] &&
+                    (s_credit[q][out_vc[p]] || offered[q]);
             end
         end
     end
@@ -1976,9 +2017,11 @@ generate
         `ALWAYS_FF_RST(aclk, aresetn,
             if (!aresetn) begin
                 bubble[q] <= 1'b0;
+                offered[q] <= 1'b0;
             end else begin
                 bubble[q] <= out_xfer_last[q] ||
                            spec_revoke[q] || stale[q];
+                offered[q] <= offer_next[q];
             end
         )
     end
@@ -2077,12 +2120,16 @@ generate
                 lock_active[p] <= 1'b0;
                 lock_port[p]   <= '0;
                 lock_vc[p]     <= '0;
+                pin_valid[p]   <= 1'b0;
+                pin_vc[p]      <= '0;
                 in_pkt[p]      <= 1'b0;
                 in_vc[p]       <= '0;
             end else begin
                 lock_active[p] <= lock_active_next[p];
                 lock_port[p]   <= lock_port_next[p];
                 lock_vc[p]     <= lock_vc_next[p];
+                pin_valid[p]   <= pin_next[p];
+                pin_vc[p]      <= sel_vc[p];
                 if (s_axis_tvalid[p] && s_axis_tready[p]) begin
                     in_pkt[p] <= !s_axis_tlast[p];
                     if (!in_pkt[p]) begin
@@ -2256,7 +2303,7 @@ always_comb begin
         if (|grant_matrix[q]) begin
             for (int p = 0; p < NUM_PORTS; p++) begin
                 if (grant_matrix[q][p] &&
-                    !s_credit[q][out_vc[p]]) begin
+                    !s_credit[q][out_vc[p]] && !offered[q]) begin
                     credit_stall_any = 1'b1;
                 end
             end
@@ -2390,6 +2437,16 @@ generate
                 "Input %0d sent to output %0d it did not ask for",
                 p, q);
         end
+    end
+endgenerate
+
+generate
+    for (genvar q = 0; q < NUM_PORTS; q++) begin : gen_axis_assert
+        assert property (@(posedge aclk) disable iff (!aresetn)
+            (m_axis_tvalid[q] && !m_axis_tready[q])
+                |=> (m_axis_tvalid[q] && $stable(m_axis_tdata[q]) &&
+                     $stable(m_axis_tlast[q]) && $stable(m_axis_tuser[q]))
+        ) else $error("Offered beat not held on output %0d", q);
     end
 endgenerate
 

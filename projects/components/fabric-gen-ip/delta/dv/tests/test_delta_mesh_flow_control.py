@@ -18,6 +18,10 @@
 #   vcswitch  a VC1 head stalled on credit must not lend its grant to a
 #             VC0 packet that arrives behind it on the same input
 #   vcswitchctl  the same traffic with the VC0 packet on another input
+#   offer-*   a beat offered with TREADY low stays unchanged when its credit
+#             is withdrawn, or a VC0 packet arrives behind it on the same
+#             input for the same or another output
+#   offer-mcast  a multicast copy whose TREADY drops is not lost
 
 import os
 import sys
@@ -32,6 +36,7 @@ from TBClasses.shared.utilities import get_paths, get_wave_config, sim_build_pat
 _TBCLASSES = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'tbclasses'))
 if _TBCLASSES not in sys.path:
     sys.path.insert(0, _TBCLASSES)
+from delta_mesh_route_tb import DeltaMeshRouteTB
 from delta_mesh_tb import DeltaMeshFlowControlTB
 
 FILELIST = 'projects/components/fabric-gen-ip/delta/rtl/filelists/delta_mesh.f'
@@ -45,6 +50,10 @@ SCENARIOS = (
     ("cocotb_test_delta_mesh_fc_steady_state", "steady-state"),
     ("cocotb_test_delta_mesh_fc_vc_switch", "vcswitch"),
     ("cocotb_test_delta_mesh_fc_vc_switch_control", "vcswitchctl"),
+    ("cocotb_test_delta_mesh_fc_offer_credit", "offer-credit"),
+    ("cocotb_test_delta_mesh_fc_offer_same", "offer-same-output"),
+    ("cocotb_test_delta_mesh_fc_offer_other", "offer-other-output"),
+    ("cocotb_test_delta_mesh_fc_offer_mcast", "offer-mcast"),
 )
 
 
@@ -81,6 +90,34 @@ async def cocotb_test_delta_mesh_fc_vc_switch_control(dut):
     tb = DeltaMeshFlowControlTB(dut)
     await tb.setup_clocks_and_reset()
     await tb.run_stalled_head_vc_switch(same_input=False)
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_offer_credit(dut):
+    tb = DeltaMeshRouteTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_offered_beat('credit')
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_offer_same(dut):
+    tb = DeltaMeshRouteTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_offered_beat('same')
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_offer_other(dut):
+    tb = DeltaMeshRouteTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_offered_beat('other')
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_offer_mcast(dut):
+    tb = DeltaMeshRouteTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_mcast_offer()
 
 
 def _run(testcase, test_level):

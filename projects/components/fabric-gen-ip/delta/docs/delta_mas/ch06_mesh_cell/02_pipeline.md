@@ -58,6 +58,10 @@ The generator can enable speculative allocation: a head flit requests both a VC 
 
 A granted input holds its output until the packet's `TLAST` handshake completes, identical in spirit to the flat crossbar's packet-atomic arbitration. The switch allocator releases the crossbar input only after `TLAST && TVALID && TREADY`. Body beats advance on every ready cycle; if `TREADY` falls mid-burst, the beat waits in the output stage and the grant remains held.
 
+A link has one `TVALID`/`TREADY` pair for both VCs, so a beat that has been offered and not accepted stays, unchanged, until it is. Credit gates only the first cycle of an offer, and the input stays on that beat's VC, so a VC0 arrival waits behind it. A multicast copy is likewise held for each child output until that child accepts it. This relies on a receiver not holding `TREADY` low for long on a VC whose credit it advertises; a receiver that did would also hold up the escape VC on that link.
+
+A grant ends early only if it goes stale before anything is offered: an input presents VC0 ahead of VC1, so a VC0 head arriving behind an unsent VC1 head changes the output that input asks for, and the old grant is released.
+
 ## Failure Mode: TLAST Arrives Without a Matching Grant
 
 That should never happen. If it does, the cell is in an inconsistent state: the flit has no output port and will be dropped. The verification suite includes a formal assertion that `TLAST` may only be asserted while a switch grant is active for the same input, mirroring the flat-mode packet-atomicity check.

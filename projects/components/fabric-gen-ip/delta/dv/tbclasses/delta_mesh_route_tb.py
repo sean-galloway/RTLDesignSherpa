@@ -26,7 +26,9 @@ and an input with no neighbour at this position is not driven.
 
 Every payload beat names its packet, input and beat number, so each beat seen
 on an output is judged by itself: wrong port, lost, duplicated, interleaved,
-out of order, wrong header or wrong TLAST.
+out of order, wrong header or wrong TLAST. Every output is also held to the
+AXI4-Stream rule that an offered beat (TVALID high, TREADY low) stays, and
+stays the same, until it is accepted.
 """
 
 import random
@@ -155,6 +157,7 @@ class DeltaMeshRouteTB(DeltaMeshCellTB):
             if backpressure in ('credit', 'both'):
                 knobs += [(getattr(self.dut, f"{name}_s_credit"), v)
                           for v in range(self.NUM_VC)]
+        offered = {}      # output -> beat shown but not accepted
         level = [1] * len(knobs)
         left = [runs.next()['run'] for _ in knobs]
         credit = {}
@@ -175,14 +178,28 @@ class DeltaMeshRouteTB(DeltaMeshCellTB):
             await ReadOnly()
             state['idle'] += 1
             for name, _ in self.PORTS:
-                m = f"{name}_m_axis_"
-                if int(getattr(self.dut, m + 'tvalid').value) and \
-                        int(getattr(self.dut, m + 'tready').value):
-                    seen.append((name,
-                                 int(getattr(self.dut, m + 'tdata').value),
-                                 int(getattr(self.dut, m + 'tuser').value),
-                                 int(getattr(self.dut, m + 'tlast').value)))
+                valid, ready, beat = self._output(name)
+                was = offered.pop(name, None)
+                if was is not None and (not valid or beat != was):
+                    what = 'changed' if valid else 'withdrawn'
+                    state.setdefault('axis', []).append(
+                        f"axis: '{name}' offered beat 0x{was[0]:x} {what}")
+                if valid and not ready:
+                    offered[name] = beat
+                if valid and ready:
+                    seen.append((name, *beat))
                     state['idle'] = 0
+
+    def _output(self, name):
+        """(tvalid, tready, (tdata, tuser, tlast)) as they stand now."""
+        m = f"{name}_m_axis_"
+        valid = int(getattr(self.dut, m + 'tvalid').value)
+        ready = int(getattr(self.dut, m + 'tready').value)
+        if not valid:
+            return 0, ready, None
+        return valid, ready, tuple(
+            int(getattr(self.dut, m + f).value)
+            for f in ('tdata', 'tuser', 'tlast'))
 
     # ------------------------------------------------------------------
     # Judgement
@@ -272,7 +289,8 @@ class DeltaMeshRouteTB(DeltaMeshCellTB):
         await self.wait_clocks('aclk', 20)
         state['stop'] = True
         await mon
-        self._report('sweep', packets, self.judge(packets, seen))
+        self._report('sweep', packets,
+                     state.get('axis', []) + self.judge(packets, seen))
 
     async def run_random(self, vc_mix, backpressure):
         """All inputs at once with random destinations, lengths and gaps."""
@@ -310,4 +328,85 @@ class DeltaMeshRouteTB(DeltaMeshCellTB):
             if not sender.done():
                 sender.cancel()
         self._report(f"random vc={vc_mix} bp={backpressure}", packets,
-                     self.judge(packets, seen))
+                     state.get('axis', []) + self.judge(packets, seen))
+
+    # ------------------------------------------------------------------
+    # Directed: an offered beat must survive
+    # ------------------------------------------------------------------
+    def _set(self, name, signal, value):
+        getattr(self.dut, f"{name}_{signal}").value = value
+
+    async def _wait_offer(self, name, tag):
+        """Return in the low phase of the first cycle 'name' shows TVALID,
+        before the edge that could accept the beat."""
+        for _ in range(100):
+            await FallingEdge(self.aclk)
+            if self._output(name)[0]:
+                return
+        raise AssertionError(f"{tag}: nothing offered on '{name}'")
+
+    async def run_offered_beat(self, event):
+        """Stall a VC1 head on 'xpos' with TREADY low, then disturb it.
+
+        event: 'credit'  its VC1 credit is withdrawn
+               'same'    a VC0 packet for 'xpos' arrives on the same input
+               'other'   a VC0 packet for 'ypos' arrives on the same input
+        """
+        seen, state = [], {'stop': False, 'idle': 0}
+        mon = cocotb.start_soon(self._outputs('none', seen, state))
+        await FallingEdge(self.aclk)
+        self._set('xpos', 'm_axis_tready', 0)
+        packets = [self.make_packet(1, 'xneg', (3, 1, 0), 1, 1, 2)]
+        senders = [cocotb.start_soon(self._send(packets[0]))]
+        await self._wait_offer('xpos', event)
+        await FallingEdge(self.aclk)
+        if event == 'credit':
+            self._set('xpos', 's_credit', 0b01)
+        else:
+            dst = (3, 1, 0) if event == 'same' else (1, 3, 0)
+            packets.append(self.make_packet(2, 'xneg', dst, 0, 1, 2))
+            senders.append(cocotb.start_soon(self._send(packets[1])))
+        await self.wait_clocks('aclk', 12)
+        await FallingEdge(self.aclk)
+        self._set('xpos', 'm_axis_tready', 1)
+        await self.wait_clocks('aclk', 6)
+        await FallingEdge(self.aclk)
+        self._set('xpos', 's_credit', 0b11)
+        await self.wait_clocks('aclk', 30)
+        state['stop'] = True
+        await mon
+        for sender in senders:
+            await sender
+        self._report(f"offered beat, {event}", packets,
+                     state.get('axis', []) + self.judge(packets, seen))
+
+    async def run_mcast_offer(self):
+        """One multicast copy loses TREADY as the fan-out is presented.
+
+        Every child output must still get the packet exactly once."""
+        seen, state = [], {'stop': False, 'idle': 0}
+        mon = cocotb.start_soon(self._outputs('none', seen, state))
+        src = (1, 0, 0)
+        header = self.build_mcast_header(src=src, packet_id=0x71)
+        data = 0xCAFE7101
+        sender = cocotb.start_soon(self._send_packet('yneg', header, [data]))
+        await self._wait_offer('local', 'mcast')
+        # The copy is presented this cycle and accepted at the next edge, so
+        # take TREADY away before that edge.
+        self._set('local', 'm_axis_tready', 0)
+        await self.wait_clocks('aclk', 8)
+        await FallingEdge(self.aclk)
+        self._set('local', 'm_axis_tready', 1)
+        await self.wait_clocks('aclk', 20)
+        state['stop'] = True
+        await mon
+        await sender
+        ports = Counter(name for name, d, _u, _l in seen if d == data)
+        errors = list(state.get('axis', []))
+        if ports['local'] != 1 or ports['ypos'] != 1 or \
+                any(n != 1 for n in ports.values()):
+            errors.append(f"copies: {dict(ports)}, expected one each "
+                          f"including 'local' and 'ypos'")
+        if errors:
+            raise AssertionError('mcast offer: ' + ' | '.join(errors[:4]))
+        self.log.info(f"mcast offer: one copy each on {sorted(ports)}")
