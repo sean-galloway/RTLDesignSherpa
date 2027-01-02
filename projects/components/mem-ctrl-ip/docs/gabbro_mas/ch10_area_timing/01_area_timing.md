@@ -598,7 +598,7 @@ Open items in the memory-controllers tracker that name gabbro:
 
 | Item | State | What |
 |---|---|---|
-| BUG-008 | open since 2026-12-05 | `mc_xddr3_training_plane` ties the ZQ controller's demand input to 0, so ZQCS placement 1 (defer under demand) behaves as placement 0 (`common-ip/rtl/macro/mc_xddr3_training_plane.sv:106`; Chapter 11) |
+| BUG-008 | closed 2027-01-02 | `mc_xddr3_training_plane` tied the ZQ controller's demand input to 0, so ZQCS placement 1 behaved as placement 0. The core's demand now drives it |
 | BUG-010 | open | Unaligned-start transfers. The fix reaches gabbro through the shared blocks and the gabbro test landed 2026-12-21; the item stays open for other work |
 | ISSUE-015 | open | The restart formal property above; a ruling on the intended behaviour is pending |
 | ISSUE-019 | open | Board cells swing between programmings of one bitstream; on gabbro -6.4 % to +5.6 % at the `sku100b20` check, inside the +-13.7 % seen between two programmings of the 2026-12-17 bitstream (`memory-controllers/issue/open/ISSUE-019.md:70-72`) |

@@ -39,8 +39,8 @@ digraph gabbro_init_mode_reg {
     rst  -> csr [style=invis];
 
     // ---- left column: quiesce ----------------------------------------------
-    infl  [label="In-flight counters (gabbro_core)\nr_rd_infl: reads issued, not yet returned\nr_wr_infl: writes committed, data not yet handed over\n7 bits each", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
-    qdone [label="Quiesce condition (gabbro_core)\nw_quiesce_done = no bank open\nAND r_rd_infl = 0 AND r_wr_infl = 0", shape=box, group=L];
+    infl  [label="In-flight counters (gabbro_core)\nr_rd_infl: reads issued, not yet returned\nr_wr_infl: writes committed, data not yet handed over\nr_cmd_infl: commands accepted, not yet at the DFI plane", shape=box, peripheries=2, fillcolor="#D6E4F0", group=L];
+    qdone [label="Quiesce condition (gabbro_core)\nw_quiesce_done = no bank open\nAND r_rd_infl = 0 AND r_wr_infl = 0\nAND r_cmd_infl = 0", shape=box, group=L];
 
     // ---- centre column: the sequencer --------------------------------------
     edge_ [label="Restart edge detect\nr_restart_d\npulse on the rising edge", shape=box, peripheries=2, fillcolor="#D6E4F0", group=C];
@@ -67,7 +67,7 @@ digraph gabbro_init_mode_reg {
 
     // ---- flows -------------------------------------------------------------
     core  -> infl  [xlabel="+1 on issue / commit\n-1 on the last word"];
-    infl  -> qdone [xlabel="both counts"];
+    infl  -> qdone [xlabel="all three counts"];
     core  -> qdone [style=dashed, color="#777777", constraint=false, xlabel="bank-open\nimage"];
     rst   -> edge_ [xlabel="restart level"];
     edge_ -> fsm   [xlabel="restart pulse"];

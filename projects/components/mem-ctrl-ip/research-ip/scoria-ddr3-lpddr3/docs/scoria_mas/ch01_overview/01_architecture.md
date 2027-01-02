@@ -146,7 +146,6 @@ plane adds its own narrow sideband crossing in `mc_training_shell`.
 |-----------------------|--------------------------------------------|--------------|
 | TASK-010 itself | in the working tree, uncommitted, awaiting the Micro Architect's review; top suite 9/9 func, Genesys2 sim gate 6/6 func (four mutants killed) | `vault/tracking/.../scoria-ddr3-lpddr3/task/open/TASK-010.md` |
 | Runtime init restart | not quiesced: `RESTART_QUIESCE` is available only with BANK_PICK and scoria does not enable it; restart only from an idle controller | `scoria_core.sv:61-65`, `:813`, `:832`; Chapter 2.16 |
-| ZQ placement 1 | inert: `mc_xddr3_training_plane` ties ZQ demand low (memory-controllers BUG-008, open) | Chapter 2.5 |
 | Perf proxy against gabbro | not run; the FR-FCFS knob values and the `tr_init` reset are pumice's, not a DDR3 measurement | Chapter 2.1, Chapter 2.11 |
 | scoria formal | none of its own: `formal/scoria/` tracks only its `Makefile`; the common blocks are proven in `formal/mc_common/` | Chapter 2.8, Chapter 6 |
 | Stale bank-timer test | retired: `test_scoria_bank_timer.py` (pre-MC-007 `mc_bank_timer` ports) deleted | Chapter 2.13 |

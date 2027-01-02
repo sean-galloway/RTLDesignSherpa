@@ -734,8 +734,8 @@ registers hold (`gabbro_csr.rdl:401-403`).
 | Field | Bits | Access | Reset | Meaning | Core port |
 |---|---|---|---|---|---|
 | ZQ_CFG.zq_enable | 0 | rw | 0 | 1 = issue periodic ZQCS. Runs only after init is done (`mc_xddr3_training_plane.sv:98`) | `zq_en_i` (`gabbro_top_geared.sv:798`, `gabbro_core.sv:1252`) |
-| ZQ_CFG.placement | 2:1 | rw | 0 | 0 = request on interval expiry; 1 = defer while demand is queued. In the ZQ controller only the value 1 defers: 2 and 3 behave as 0 (`mc_xddr3_zq_ctrl.sv:152`, `mc_xddr3_zq_ctrl.sv:194`). In gabbro the value 1 also behaves as 0, because the training plane ties the ZQ controller's demand input to 0 (`mc_xddr3_training_plane.sv:106`; memory-controllers BUG-008, open). The field is inert in the current RTL | `zq_placement_i` (`gabbro_top_geared.sv:801`, `gabbro_core.sv:1255`) |
-| ZQ_CFG.overdue_max | 15:3 | rw | 0 | Cap on the deferral, cycles; 0 = uncapped (`mc_xddr3_zq_ctrl.sv:197-198`). Inert in the current RTL: nothing is deferred while the demand input is tied to 0 (see `placement`) | `zq_overdue_max_i` (`gabbro_top_geared.sv:802`, `gabbro_core.sv:1256`) |
+| ZQ_CFG.placement | 2:1 | rw | 0 | 0 = request on interval expiry; 1 = defer while demand is queued. In the ZQ controller only the value 1 defers: 2 and 3 behave as 0 (`mc_xddr3_zq_ctrl.sv:152`, `mc_xddr3_zq_ctrl.sv:194`). Bitstreams built before 2027-01-02 treat 1 as 0 (memory-controllers BUG-008) | `zq_placement_i` (`gabbro_top_geared.sv:801`, `gabbro_core.sv:1255`) |
+| ZQ_CFG.overdue_max | 15:3 | rw | 0 | Cap on the deferral, cycles; 0 = uncapped (`mc_xddr3_zq_ctrl.sv:197-198`). Used only with `placement` 1 | `zq_overdue_max_i` (`gabbro_top_geared.sv:802`, `gabbro_core.sv:1256`) |
 | ZQ_CFG.t_zqcs | 31:16 | rw | 16 | tZQCS, the bus-quiet hold after a ZQCS grant: 64 DRAM clocks = 16 cycles; the full 16 bits are used (`gabbro_csr.rdl:407`) | `t_zqcs_i` (`gabbro_top_geared.sv:800`) to the training plane (`gabbro_core.sv:1254`) and the scheduler's ZQ port (`gabbro_core.sv:1238`) |
 | ZQ_INTERVAL.zq_interval | 31:0 | rw | 0 | Cycles between calibrations; 0 = disabled (`mc_xddr3_zq_ctrl.sv:105`) | `zq_interval_i` (`gabbro_top_geared.sv:799`, `gabbro_core.sv:1253`) |
 | ZQ_STATUS.zqcs_total | 15:0 | ro | live | ZQCS issued since reset | `zq_total_o` (`gabbro_top_geared.sv:519`, `gabbro_top_geared.sv:804`, `gabbro_core.sv:1260`) |
@@ -1024,8 +1024,8 @@ row lane, are gated off by the reset phases.
 
 Each item below is a place where the RDL text, a comment or a constraint
 disagrees with the RTL of the documented tree, or where the behaviour is
-not obvious from the map. Item 12 is memory-controllers BUG-008 (open); the
-others have no tracker item.
+not obvious from the map. Item 12 is memory-controllers BUG-008 (closed);
+the others have no tracker item.
 
 | # | Item | Where | What the RTL does |
 |---|---|---|---|
@@ -1040,7 +1040,7 @@ others have no tracker item.
 | 9 | `SCHED_POLICY.age_thresh`'s description quotes bandwidth and latency ratios | `mc_sched_csr.rdl:121-124` | The numbers were measured on granite (DDR2); the shared description gives them for "the perf-efficient class" and does not say which controller. gabbro has one board pass at the reset value 4 and no comparison of thresholds |
 | 10 | `WRLVL_CFG.wrlvl_cs_sel` is 4 bits against one chip select | `gabbro_csr.rdl:445` | The plane truncates the value to 1 bit and guards the index (`mc_xddr3_training_plane.sv:125`, `mc_xddr3_wrlvl_ifc.sv:228-237`): even values select chip select 0, odd values select none, silently |
 | 11 | `ZQ_CFG.placement` is 2 bits with two defined values | `gabbro_csr.rdl:405` | Values 2 and 3 behave as 0 (`mc_xddr3_zq_ctrl.sv:152`, `mc_xddr3_zq_ctrl.sv:194`); the RDL does not say so |
-| 12 | `ZQ_CFG.placement` = 1 does not defer, and `ZQ_CFG.overdue_max` does nothing | `mc_xddr3_training_plane.sv:106` | The training plane ties the ZQ controller's `demand_i` to 0, so the deferral condition is never true and a ZQCS is requested on interval expiry whatever the placement (memory-controllers BUG-008, open). Consequence: a ZQCS can take the bus while reads and writes are queued |
+| 12 | `ZQ_CFG.placement` = 1 did not defer | `mc_xddr3_training_plane.sv` | Fixed 2027-01-02 (memory-controllers BUG-008): the training plane now passes the core's demand to the ZQ controller |
 | 13 | `TIMINGS_CL_CWL_WR.CL`, `CWL`, `bl_dec` and `WRLVL_STATUS1.mr_wr` before init | `gabbro_csr.rdl:167-170`, `gabbro_csr.rdl:491` | From reset until the init sequence writes the mode registers they read the shadow's reset values: 0, 0, 4 and 0 (`mc_xddr3_mode_register.sv:256-262`). `bl_dec` = 4 is not the reset `MR0`'s burst length. A reserved CL encoding decodes as 4, by design (`mc_xddr3_mode_register.sv:186-191`) |
 | 14 | `REFRESH_TUNING` holds only the page-policy override | `gabbro_csr.rdl:324-335` | The name is inherited with granite's address; nothing in the register concerns refresh. The refresh controls are `REF_CTRL`, `TIMINGS_RFC_REFI` and `PHY_TIMING.refresh_burst` |
 | 15 | `PERF_QDEPTH_WR_MAX` and `PERF_QDEPTH_RD_MAX` declare no reserved field for bits 31:8 | `gabbro_csr.rdl:894-904` | Every other partial register of the map declares its reserved bits. The generated block reads the undeclared bits as 0; cosmetic |

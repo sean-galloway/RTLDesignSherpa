@@ -584,19 +584,24 @@ controller live. The init sequencer and the scheduler plane are both built
 with `RESTART_QUIESCE` = `CFG_RESTART_QUIESCE`, which is 1 (`:860`, `:1014`): `init_done` drops, the
 scheduler stops taking demand and closes every open bank through its normal
 PRE path, and the sequencer holds RESET# high until the core reports
-`quiesce_done_i` (`:813-829`). The core forms that condition from two
-in-flight counters (`:832-850`):
+`quiesce_done_i` (`:813-829`). The core forms that condition from the
+bank image and three in-flight counters:
 
 - `r_rd_infl` counts reads issued and not yet fully returned: +1 on
-  `w_rd_issue_v`, -1 when the last DFI word of a read is handed to the AXI
+  `w_rd_issue_v && w_rd_issue_rdy`, -1 when the last DFI word of a read is handed to the AXI
   plane (`w_ret_v && w_ret_rdy && w_ret_last`) (`:840-841`);
 - `r_wr_infl` counts writes committed whose data has not yet been handed to
   the DFI plane: +1 on `w_wr_commit_v && w_wr_commit_rdy`, -1 on
   `w_cm_v && w_cm_rdy && w_cm_last` (`:842-843`);
+- `r_cmd_infl` counts commands the pick core accepted and has not yet handed
+  to the DFI plane: +1 on `w_ev_accept`, -1 on `w_cmd_v && w_cmd_rdy`. A PRE
+  clears the bank image at the pick but leaves the release line up to
+  `CMD_DELAY` cycles later; without this term RESET# could fall on that PRE
+  when `t_init_wait` was short (memory-controllers BUG-022);
 - `w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == 0) &&
-  (r_wr_infl == 0)` (`:849-850`).
+  (r_wr_infl == 0) && (r_cmd_infl == 0)`.
 
-Both counters are `INFLW` = 7 bits, one bit wider than the largest count
+The read and write counters are `INFLW` = 7 bits, one bit wider than the largest count
 needs, so a full count cannot wrap to 0 and report a false quiesce
 (`:830-832`). The read count runs to the return, not to the issue, because
 a read still on the wire when RESET# falls never returns and the read
@@ -754,28 +759,6 @@ source calls it quasi-static (`:1425`). On the board the delay line is 3 x
 
 ## Open questions and stale comments
 
-- **Asymmetric qualifiers on the two quiesce counters.** `r_rd_infl`
-  increments on `w_rd_issue_v` alone, while `r_wr_infl` increments on
-  `w_wr_commit_v && w_wr_commit_rdy` (`:840-843`), and the performance
-  counters count a read issue as `w_rd_issue_v && w_rd_issue_rdy`
-  (`:1487`). On the FIFO store `rd_issue_ready_o` is the axi4-plane's
-  `rd_iss_ready`
-  (`common-ip/rtl/fub/mc_bank_fifo_store.sv:1186-1187`, reached through
-  `mc_store_bank_fifo`, `common-ip/rtl/macro/mc_store_bank_fifo.sv:306`,
-  `:318`). The BANK_PICK
-  core tests `rd_issue_ready_i` when it forms the read request
-  (`common-ip/rtl/fub/mc_cmd_arb_bank.sv:1254`), one stage before the
-  fire. It tests it again at the fire only when `REC_LOCK` is 1
-  (`:1886-1896`); `REC_LOCK` defaults to 0 (`:344`) and gabbro does not
-  set it. `rd_issue_valid_o` is the fire of a read column with no ready
-  term (`:2156`). The comment at `:1886-1895` says that off the record
-  store the ready is the issue FIFO's room and is never closed; on gabbro
-  it is the axi4-plane's `rd_iss_ready`, and whether that can fall between
-  the request and the fire was not established. If it can, `r_rd_infl`
-  counts a read the store did not take, never returns to 0, and
-  `w_quiesce_done` stays low: a runtime re-init would not start. The
-  FR-FCFS core tests `rd_issue_ready_i` in the cycle it picks the read
-  column (`common-ip/rtl/fub/mc_cmd_arb_frfcfs.sv:2410`).
 - **`GABBRO_ENTRY_STORE_DEPTH` is not used.** The package declares it (8)
   and no RTL, testbench or board file references it
   (`perf-efficient-ip/gabbro-ddr3-lpddr3/rtl/includes/gabbro_pkg.sv:62`).

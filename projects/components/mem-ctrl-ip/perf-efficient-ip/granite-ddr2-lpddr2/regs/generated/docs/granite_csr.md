@@ -321,7 +321,7 @@ derived timings before traffic (the board host does).</p>
 
 #### tWTR field
 
-<p>tWTR -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to READ, counted from the WRITE command: CWL + BL/2 + tWTR, in MC cycles, enforced as exactly N</p>
 
 #### tCCD field
 
@@ -352,7 +352,7 @@ derived timings before traffic (the board host does).</p>
 
 #### tWR field
 
-<p>Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N</p>
+<p>WRITE to PRECHARGE, counted from the WRITE command: CWL + BL/2 + tWR, in MC cycles, enforced as exactly N</p>
 
 #### tRFCpb field
 

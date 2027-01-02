@@ -841,8 +841,7 @@ also exports the column the fire stage holds this cycle, as coordinates:
 These come from registers, so the store's search never waits on the fire
 (AB:464-477, AB:2259-2262). `gabbro_core` wires all of these to the FIFO
 store (GC:760-770, GC:1159-1162, GC:1179-1185). It also counts the two
-pulses for the restart quiesce: `r_rd_infl` and `r_wr_infl`
-(GC:833-845).
+pulses for the restart quiesce: `r_rd_infl` and `r_wr_infl`.
 
 ### Next-op hint and short-hop speculation
 
@@ -939,8 +938,9 @@ plane's part is in the pick core (AB:117-130):
   (AB:1770-1777). The PRE goes through the normal path, so the bank timers
   clear their row image with the device.
 - `gabbro_core` holds RESET# until the plane's row image shows no open
-  bank, every issued read has returned and every committed write has
-  handed over its data (`w_quiesce_done`, GC:832-850, GC:879).
+  bank, every issued read has returned, every committed write has handed
+  over its data and every accepted command has reached the DFI plane
+  (`w_quiesce_done`).
 
 DDR3 init sends no PREA, and RESET# closes every bank behind the timers'
 back; without the close the row image would stay open across the restart.

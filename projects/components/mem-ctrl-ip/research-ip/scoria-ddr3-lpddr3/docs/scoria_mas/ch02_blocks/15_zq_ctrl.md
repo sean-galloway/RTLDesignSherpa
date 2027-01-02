@@ -27,7 +27,7 @@
 **Location:** `common-ip/rtl/fub/`
 **Category:** maintenance / ZQ calibration
 **Parent:** `mc_xddr3_training_plane` (`u_zq`, `mc_xddr3_training_plane.sv:98`)
-**Status:** built; placement 1 is inert through the training plane (Chapter 2.5)
+**Status:** built
 
 ---
 
@@ -124,7 +124,7 @@ One grant per calibration. The interval reload happens at the end of `ZQ_HOLD`, 
 - **ZQCS never preempts:** The block raises `zq_req_o` and waits. This matches LiteDRAM's behavior and is consistent with the family doctrine that maintenance is request-and-wait traffic.
 - **DDR3-only today:** `mc_xddr3_training_plane` computes `w_zq_run = zq_enable_i && init_done_i && (memtype_i == MEMTYPE_DDR3)` (`mc_xddr3_training_plane.sv:96`). For LPDDR3, ZQ calibration is handled differently and this block is not exercised.
 - **Traffic blocking is the arbiter's job:** Do not rely on `ZQ_HOLD` to space commands. The arbiter's `w_zq_busy` term and final safety gate prevent any new command from issuing inside the `tZQCS` window; that is where scoria BUG-002 was caught and fixed.
-- **Placement 1 is inert in every current build:** `mc_xddr3_training_plane` ties `demand_i` to 0 (`mc_xddr3_training_plane.sv:104`), so `ZQ_DEFER` is never entered and `placement_i == 1` behaves as 0. The defer logic itself (`mc_xddr3_zq_ctrl.sv:152`, `:176`, `:194`) is correct; the plane needs a demand port. Filed as memory-controllers BUG-008, open (Chapter 2.5).
+- **Demand:** `demand_i` is the core's queued-work term through `mc_xddr3_training_plane`. It was tied to 0 there until 2027-01-02, which made placement 1 behave as 0 (memory-controllers BUG-008).
 - **Port, not slot:** this block drives the scheduler's ZQ port (`zq_req_i` / `zq_grant_o` / `t_zqcs_i`, `mc_scheduler_plane.sv:269-271`), not the generic maintenance slot.
 - **Placement policy trap:** `placement_i == 2` is reserved. If programmed, the block falls out of the defined policy and behavior is unspecified. Firmware should keep it at 0 or 1.
 - **Overdue semantics trap:** `obs_overdue_o` is set intentionally in `ZQ_DEFER` and incidentally in `ZQ_REQ` while demand is present. A high value is not by itself an error; it is a starvation indicator that should be bounded by `overdue_max_i`.

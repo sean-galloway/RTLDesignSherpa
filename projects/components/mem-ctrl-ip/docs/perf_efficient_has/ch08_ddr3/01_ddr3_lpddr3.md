@@ -102,10 +102,8 @@ The long calibration at power-up (ZQCL) is an init command. The periodic
 short calibration (ZQCS) is a client in the training plane
 (`mc_xddr3_training_plane`, BC:1247) that asks the scheduler once per
 interval and waits; the scheduler plane is built with the ZQ client on
-(BC:987). ZQCS is off at reset. One defect is open: the training plane ties
-the ZQ controller's demand input to 0, so the "defer under demand" placement
-behaves as the plain placement (memory-controllers BUG-008,
-`TRK/memory-controllers/bug/open/BUG-008.md`).
+(BC:987). ZQCS is off at reset. With `ZQ_CFG.placement` 1 a due ZQCS waits while
+work is queued, up to `overdue_max` cycles.
 
 ## Write leveling
 

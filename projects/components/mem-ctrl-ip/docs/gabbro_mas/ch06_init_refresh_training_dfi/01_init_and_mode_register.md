@@ -265,8 +265,11 @@ Notes on the table:
   complete, for the RESET#-low window, and for the CKE-low window after
   RESET# rises (IS:310, IS:327, IS:343; RDL:360-368). One CSR field sets all
   three.
-- **tDLLK and tZQinit are waited as one window** of the larger value
-  (IS:360-362).
+- **tDLLK and tZQinit are waited as one window** of the larger value, plus
+  `CMD_LATENCY` cycles. The ZQCL spends the release delay (`CMD_DELAY`, 7)
+  in the scheduler before it reaches the wire and the first ACT does not, so
+  without the extra cycles the DRAM saw 126 of the 128 (memory-controllers
+  BUG-039, closed 2027-01-02).
 
 ### RESET# and CKE
 
@@ -475,7 +478,7 @@ traffic runs; the only path is a restart of init.
 
 ## Runtime restart and the quiesce condition
 
-The restart is drawn in the lower grid of Figure 10.2 and in the restart arrows of Figure 10.3; the quiesce condition is the left column of Figure 10.1. The quiesce logic is two counters and one AND in `gabbro_core`, so it has no figure of its own here; the core chapter's glue figure (Figure 5.2) draws it again in its context.
+The restart is drawn in the lower grid of Figure 10.2 and in the restart arrows of Figure 10.3; the quiesce condition is the left column of Figure 10.1. The quiesce logic is three counters and one AND in `gabbro_core`, so it has no figure of its own here; the core chapter's glue figure (Figure 5.2) draws it again in its context.
 
 ### What a restart does in gabbro
 
@@ -521,13 +524,14 @@ drop on the edge (IS:297-305). It is reachable only with `RESTART_QUIESCE`
 ### The quiesce condition in `gabbro_core`
 
 `quiesce_done_i` is the core's `w_quiesce_done` (GC:879). It is true when
-three things hold together (GC:849-850):
+four things hold together:
 
 | Term | Meaning | Source |
 |---|---|---|
 | `!(\|w_bank_row_active[0])` | No bank is open in the scheduler's bank image. A bank closed by auto precharge counts as open until its self-close. | GC:849, GC:820-821 |
 | `r_rd_infl == 0` | Every read issued has returned its last DFI word to the axi4-plane. | GC:840-841, GC:849 |
 | `r_wr_infl == 0` | Every write committed has handed its last data word to the DFI plane. | GC:842-843, GC:850 |
+| `r_cmd_infl == 0` | Every command the pick core accepted has been handed to the DFI plane. | `gabbro_core.sv`, `r_cmd_infl` |
 
 : Table 10.10: Terms of the quiesce condition
 

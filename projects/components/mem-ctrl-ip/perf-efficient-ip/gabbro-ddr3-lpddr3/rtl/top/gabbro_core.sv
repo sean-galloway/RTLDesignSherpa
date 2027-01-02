@@ -826,30 +826,43 @@ module gabbro_core
     //     write committed has handed its data to the DFI plane (r_wr_infl).
     // A read that is out on the wire when RESET# falls never returns
     // (dfi_rddata_valid stops) and the aligner waits for it forever, hence the
-    // count to the RETURN, not to the issue. What is left in the command /
-    // write-data FIFOs drains in the sequencer's S_DFI_INIT wait, which a
-    // quiescing restart spends with RESET# still high.
+    // count to the RETURN, not to the issue.
+    //   * every command the pick core accepted has been handed to the DFI
+    //     plane (r_cmd_infl, memory-controllers BUG-022): a PRE clears the
+    //     bank image at the pick but reaches the DFI plane up to CMD_DELAY
+    //     cycles later, so "no bank open" alone let RESET# fall on the last
+    //     PRE when t_init_wait was shorter than that.
+    // What is left in the DFI plane's own FIFOs drains in the sequencer's
+    // S_DFI_INIT wait (t_init_wait), which a quiescing restart spends with
+    // RESET# still high.
     // wide enough for every read ticket / every store entry plus one, so a
     // full count can never wrap to 0 and fake a quiesce
     localparam int INFLW = $clog2(((RD_RET_DEPTH > NUM_ENTRIES) ? RD_RET_DEPTH : NUM_ENTRIES) + 1) + 1;
+    // commands between the pick and the DFI plane: the scheduler plane's
+    // command FIFO (CMD_FIFO_DEPTH 16, its default) plus the release stage
+    localparam int CMDQW = 6;
     logic [INFLW-1:0] r_rd_infl, r_wr_infl;
+    logic [CMDQW-1:0] r_cmd_infl;
     logic             w_quiesce_done;
     `ALWAYS_FF_RST(aclk, aresetn,
         if (`RST_ASSERTED(aresetn)) begin
-            r_rd_infl <= '0;
-            r_wr_infl <= '0;
+            r_rd_infl  <= '0;
+            r_wr_infl  <= '0;
+            r_cmd_infl <= '0;
         end else begin
-            r_rd_infl <= r_rd_infl + INFLW'(w_rd_issue_v)
+            r_rd_infl <= r_rd_infl + INFLW'(w_rd_issue_v && w_rd_issue_rdy)
                                    - INFLW'(w_ret_v && w_ret_rdy && w_ret_last);
             r_wr_infl <= r_wr_infl + INFLW'(w_wr_commit_v && w_wr_commit_rdy)
                                    - INFLW'(w_cm_v && w_cm_rdy && w_cm_last);
+            r_cmd_infl <= r_cmd_infl + CMDQW'(w_ev_accept)
+                                     - CMDQW'(w_cmd_v && w_cmd_rdy);
         end
     )
     // No rd_ret_busy term: it is the aligner's dfi_clk count, unsynchronised
     // here, and r_rd_infl (decremented only after a read's data has crossed
     // back to aclk) already covers it.
     assign w_quiesce_done = !(|w_bank_row_active[0]) && (r_rd_infl == '0)
-                         && (r_wr_infl == '0);
+                         && (r_wr_infl == '0) && (r_cmd_infl == '0);
 
     // ======================================================================
     // Plane 2a: DDR3 init (JESD79-3 power-up) + MR shadow, wired as
@@ -859,6 +872,7 @@ module gabbro_core
     mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
         .ROW_WIDTH(ROW_WIDTH),
+        .CMD_LATENCY(CMD_DELAY_EFF),          // BUG-039: tZQinit counts from the wire
         .RESTART_QUIESCE(CFG_RESTART_QUIESCE) // a runtime restart quiesces first (above)
     ) u_init (
         .mc_clk             (aclk),
@@ -1251,6 +1265,7 @@ module gabbro_core
         .mc_rst_n           (aresetn),
         .init_done_i        (init_done_o),
         .memtype_i          (MEMTYPE),
+        .demand_i           (w_demand),
         .zq_enable_i        (zq_en_i),
         .zq_interval_i      (zq_interval_i),
         .t_zqcs_i           (t_zqcs_i),

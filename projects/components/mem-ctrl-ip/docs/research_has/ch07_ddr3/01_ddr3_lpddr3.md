@@ -145,7 +145,7 @@ longer built (memory-controllers MC-060):
 | Topic | DDR3 | How scoria answers |
 |---|---|---|
 | Init sequence | RESET#, CKE, the exit wait, MR2, MR3, MR1, MR0, then a long ZQ calibration | `mc_xddr3_init_sequencer` with `mc_xddr3_mode_register` (`SC:20-21`, `:991`, `:1030`) |
-| ZQ calibration | A long calibration at init and short ones periodically | `mc_xddr3_zq_ctrl` in the training plane; periodic ZQCS runs on DDR3 only. One placement mode cannot fire because the plane ties the ZQ demand to 0 (memory-controllers BUG-008, open) |
+| ZQ calibration | A long calibration at init and short ones periodically | `mc_xddr3_zq_ctrl` in the training plane; periodic ZQCS runs on DDR3 only. It can defer under demand (`ZQ_CFG.placement` 1) |
 | Write leveling | Required by fly-by routing | `mc_xddr3_wrlvl_ifc` in the training plane; the DFI 3.1 plane carries the per-chip-select leveling handshake |
 | ODT | Needed for writes | Static only: an ODT enable from a CSR, gated by init done, ORed onto the pin. Dynamic ODT is not built (`SC:1556-1577`) |
 | Timings | The DDR3 set adds the reset exit, ZQ and DLL lock waits | All CSRs in controller clock cycles |
@@ -477,12 +477,10 @@ the BANK_PICK core fit the clock, on DDR3 as on DDR2.
   and 3,756.6 on `sku100conv`, which reset `bank_rd_prio` to 0. The
   reset follows pumice by the class rule; the field is a register and a
   host with such traffic can clear it.
-- **Restart quiesce (memory-controllers BUG-022, open).** scoria's
-  `restart_quiesce` cell on the BANK_PICK core lost a write and saw a
-  command on DFI while RESET# was low: RESET# could fall while a quiesce
-  PRE was still in the command release line. Fixed in scoria by counting
-  commands between the pick and the DFI plane (`SC:955-981`). gabbro has
-  the same counters without the fix and is suspected, not confirmed.
+- **Restart quiesce (memory-controllers BUG-022, closed 2027-01-02).**
+  RESET# could fall while a quiesce PRE was still in the command release
+  line. scoria and gabbro both count commands between the pick and the DFI
+  plane now.
 - **Knob reset values: settled 2026-12-28.** pumice builds
   `bank_ap_drain_armed`, `bank_ap_sibling_hold`, `bank_row_fire_stale`
   and `bank_rd_prio` at 1, and scoria's registers now reset all four to

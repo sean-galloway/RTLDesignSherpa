@@ -166,8 +166,10 @@ Every output is a flop (ZQ:215-229): `zq_req_o` is `r_state == ZQ_REQ` one
 cycle later, `obs_busy_o` is `r_state == ZQ_HOLD` one cycle later, and the
 count, interval and overdue outputs are the registers one cycle later.
 
-`demand_i` is tied to 0 where the plane instantiates the controller (TP:106).
-The consequences are listed under "Open questions and stale comments".
+`demand_i` is the plane's own `demand_i` port. `gabbro_core` drives it with
+`w_demand`, any valid head record in the store, the term the refresh
+controller takes (memory-controllers BUG-008, closed 2027-01-02; the plane
+tied it to 0 before).
 
 ### `u_wrlvl`, the write-leveling interface
 
@@ -235,8 +237,9 @@ synchronizers are instantiated but carry nothing.
 The sequence for one periodic calibration:
 
 1. `u_zq` counts `ZQ_INTERVAL.zq_interval` controller cycles in `ZQ_IDLE`
-   (ZQ:160-162). At 0 it moves to `ZQ_REQ` (ZQ:156-159; the deferral branch
-   at ZQ:152-155 needs `demand_i`, which is 0).
+   (ZQ:160-162). At 0 it moves to `ZQ_REQ` (ZQ:156-159; with
+   `ZQ_CFG.placement` 1 and work queued it waits in `ZQ_DEFER` first, until
+   demand drops or `overdue_max` cycles pass, ZQ:152-155).
 2. `zq_req_o` rises one cycle later (ZQ:223) and leaves the plane on
    `zq_req_o` (TP:155), into the scheduler plane's `zq_req_i` (GC:1236). The
    scheduler plane is built with `HAS_ZQ` 1 (GC:987).
@@ -472,17 +475,9 @@ LUT and 110 flops
 
 Open questions and suspected defects:
 
-1. **ZQCS deferral and the overdue flag are inert.** The plane ties the ZQ
-   controller's `demand_i` to 0 (TP:106). The controller enters `ZQ_DEFER`
-   only on `placement_i == 1 && demand_i` (ZQ:152), and sets the overdue flag
-   in `ZQ_REQ` only on `demand_i` (ZQ:176-178). So in gabbro
-   `ZQ_CFG.placement` and `ZQ_CFG.overdue_max` have no effect,
-   `ZQ_STATUS.zq_overdue` always reads 0, and the Ocelus event
-   `ev_zq_overdue_i` (GC:1570) never fires. The core has a demand signal,
-   `w_demand` (GC:929-934), that it gives to the refresh controller only.
-   Suspected defect: this is the tie-off already recorded as
-   memory-controllers BUG-008 (open,
-   `vault/tracking/projects/components/mem-ctrl-ip/memory-controllers/bug/open/BUG-008.md`).
+1. **ZQCS deferral: closed.** The plane tied the ZQ controller's `demand_i`
+   to 0, so `ZQ_CFG.placement` and `ZQ_CFG.overdue_max` had no effect and the
+   overdue flag never rose. Fixed 2027-01-02 (memory-controllers BUG-008).
 2. **The leveling acknowledge is not read.** `dfi_phylvl_ack_cs_n_i` is
    synchronized in the DFI plane (DP:478-483, DP:490) and connected to
    `u_wrlvl` (TP:132), where no logic reads it (WL:86 is its only
@@ -549,8 +544,6 @@ Open questions and suspected defects:
 
 Stale or contradicting comments (the RTL wins):
 
-- TP:106 says "mc_xddr3_zq_ctrl does not use demand". The controller reads
-  `demand_i` at ZQ:152, ZQ:176 and ZQ:194.
 - ZQ:29-32 says tZQCS is enforced "by holding off the NEXT interval, not by
   blocking traffic". In gabbro the pick core also blocks every command for
   tZQCS after the grant (AB:795-799).

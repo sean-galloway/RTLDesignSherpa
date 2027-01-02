@@ -39,8 +39,8 @@ digraph gabbro_core_glue {
     taps -> perf [xlabel="events, 1 cycle each  "];
     taps -> mon [style=dashed, color="#777777", xlabel="same taps +  \ns_axi_* / DFI ports  "];
     store [label="Per-bank FIFO storage-plane\nmc_store_bank_fifo - g_fifo_store.u_fifo_store", shape=cylinder, fillcolor="#E8DFF5", group=Q];
-    infl [label="In-flight counters\nr_rd_infl: + read issue, - last return beat taken\nr_wr_infl: + write commit, - last write beat to DFI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=Q];
-    qd   [label="Quiesce test (comb)\nw_quiesce_done = no bank row open &\nr_rd_infl == 0 & r_wr_infl == 0", shape=box, group=Q];
+    infl [label="In-flight counters\nr_rd_infl: + read issue, - last return beat taken\nr_wr_infl: + write commit, - last write beat to DFI\nr_cmd_infl: + command accepted, - handed to DFI", shape=box, peripheries=2, fillcolor="#D6E4F0", group=Q];
+    qd   [label="Quiesce test (comb)\nw_quiesce_done = no bank row open &\nr_rd_infl == 0 & r_wr_infl == 0\n& r_cmd_infl == 0", shape=box, group=Q];
     init [label="DDR3 init sequencer\nmc_xddr3_init_sequencer - u_init\nRESTART_QUIESCE 1", shape=box, style="filled,diagonals", peripheries=2, fillcolor="#FCE4D6", group=Q];
     odt  [label="Static ODT stage\ng_odt_reg: 1 register on dfi_clk\nw_odt_on = odt_static_i & init_done", shape=box, peripheries=2, fillcolor="#D6E4F0", group=D];
     wdly [label="Write-data offset stage\nr_wrdata_dly, r_wrmask_dly [3]\ntap t_phy_wrdata_i: 0 = no register, 1..3 cycles", shape=box, peripheries=2, fillcolor="#D6E4F0", group=A];
@@ -54,7 +54,7 @@ digraph gabbro_core_glue {
     geom -> qd -> perf -> mon [style=invis];
     wdly -> odt [style=invis];
     store -> infl [xlabel="w_rd_issue_v, w_wr_commit_v & rdy (count up);  \nw_ret_* last, w_cm_* last (count down)  "];
-    infl -> qd [xlabel="r_rd_infl, r_wr_infl  \n+ w_bank_row_active  "];
+    infl -> qd [xlabel="r_rd_infl, r_wr_infl, r_cmd_infl  \n+ w_bank_row_active  "];
     qd -> init [xlabel="w_quiesce_done  \n(gates the re-init after  \ninit_restart_i)  "];
     dfi -> wdly [xlabel="plane dfi_wrdata, dfi_wrdata_mask  \n(all other DFI pins pass straight)  "];
     wdly -> bar [penwidth=1.8, xlabel="dfi_wrdata_o, dfi_wrdata_mask_o;  \ndfi_wrdata_cs_n_o = dfi_rddata_cs_n_o = 0  "];

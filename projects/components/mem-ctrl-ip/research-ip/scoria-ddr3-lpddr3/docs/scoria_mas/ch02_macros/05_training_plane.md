@@ -47,6 +47,7 @@ training clients DDR3 needs and nothing else:
 |--------------------|------------------------------------------------------------|
 | enable and build guard | `init_done_i`, `memtype_i`; ZQ runs only when `zq_enable_i && init_done_i && memtype == MEMTYPE_DDR3` (`:96`) |
 | ZQ CSRs | `zq_enable_i`, `zq_interval_i[31:0]`, `t_zqcs_i[15:0]`, `zq_placement_i[1:0]`, `zq_overdue_max_i[12:0]` |
+| demand | `demand_i`: reads or writes are queued |
 | ZQ channel | `zq_req_o`, `zq_grant_i` |
 | ZQ telemetry | `zq_busy_o`, `zq_total_o[15:0]`, `zq_interval_cnt_o[31:0]`, `zq_overdue_o` |
 | write-leveling CSRs | `wrlvl_en_i` (from MR1[7] decode), `wrlvl_strobe_i`, `wrlvl_cs_sel_i[3:0]`, `t_wldqsen_i`, `t_wlmrd_i`, `t_wlmrd_max_i`, `t_wlo_i`, `t_wloe_i` (16 each) |
@@ -55,25 +56,13 @@ training clients DDR3 needs and nothing else:
 
 : Table 2.5.1: mc_xddr3_training_plane port groups
 
-## Open defect: ZQ placement 1 is inert (memory-controllers BUG-008)
+## Demand for ZQ placement 1
 
-`mc_xddr3_zq_ctrl` implements the TASK-001 Mode C placement policy: with
-`placement_i == 1` it defers a due ZQCS while `demand_i` is high, up to
-`overdue_max_i` cycles (`mc_xddr3_zq_ctrl.sv:152`, `:176`, `:194`). The
-training plane ties that input off: `.demand_i (1'b0)` with the comment
-"mc_xddr3_zq_ctrl does not use demand" (`mc_xddr3_training_plane.sv:104`).
-The comment is wrong and the tie makes `ZQ_CFG.placement = 1` behave exactly
-like placement 0 in every build that goes through this plane: gabbro, and
-scoria after TASK-010 (`scoria_core.sv:1150-1189` has no demand connection
-because the plane has no such port). The 0.3 edition and the HAS described
-Mode C as working.
-
-The defect was found writing this edition and is filed as memory-controllers
-BUG-008 (open). The fix is a `demand_i` port on the plane, driven in
-`gabbro_core` and `scoria_core` from the same demand term the refresh
-controller takes (`scoria_core.sv:880`; `gabbro_core.sv:1063-1068`). It changes
-nothing for placement 0, which is the reset value (`ZQ_CFG.placement = 0`).
-Until it lands, software should treat placement 1 as unavailable.
+With `placement_i == 1`, `mc_xddr3_zq_ctrl` defers a due ZQCS while `demand_i`
+is high, up to `overdue_max_i` cycles. The plane's `demand_i` port carries the
+core's queued-work term, the one the refresh controller takes. The plane tied
+it to 0 until 2027-01-02, so placement 1 behaved as placement 0
+(memory-controllers BUG-008). Placement 0, the reset value, does not depend on it.
 
 ## Why ZQCS uses its own port and not the maintenance slot
 

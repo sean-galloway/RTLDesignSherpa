@@ -103,9 +103,6 @@ proposal.
   refresh closing banks, ZQCS in traffic, elastic and
   temperature-compensated refresh) are not yet ported. No test covers
   the two short DDR4 spacings (ISSUE-030). No board exists for DDR4.
-- **The restart quiesce on gabbro.** scoria's fix for BUG-022 is not in
-  gabbro, which has the same counters; whether gabbro fails was not
-  established.
 - **LPDDR2, LPDDR3, LPDDR4 on any board.** None has run. LPDDR2 is
   simulated only, and LPDDR work starts once there is a board for it
   (ruling of 2026-12-27; Chapters 8 to 10).
@@ -119,12 +116,10 @@ proposal.
 |---|---|
 | memory-controllers ISSUE-016 | A record-pick formal task does not reach depth 20 in its time box |
 | memory-controllers ISSUE-015 | A restart property of the pick core fails at its base case, for the restart-quiesce option: pumice does not build it; scoria builds it (`scoria_core.sv:156`) with its runtime enable reset off |
-| memory-controllers BUG-022 | Restart quiesce could drop RESET# while a quiesce PRE was still in the command release line. Found by scoria's `restart_quiesce` cell on the BANK_PICK core; fixed in scoria (`scoria_core.sv:955-981`). gabbro is suspected and not confirmed |
 | memory-controllers MC-060, steps 2 and 3 | One common-ip test and four `formal/mc_common/` directories still compile the archived per-burst CAM store; two scoria fub tests still test the chopper and the splitter |
 | memory-controllers ISSUE-021 | `mc_bank_head_records` exceeds a formal front-end unroll limit |
 | memory-controllers ISSUE-028 | The pick core's speculation chain can starve the fresh pick |
 | memory-controllers ISSUE-019 | Board results swing between runs of one bitstream |
-| memory-controllers BUG-008 | The DDR3 training plane ties the ZQ demand to 0 |
 | scoria BUG-004 | Random soak cells fail on every seed |
 | scoria TASK-006 | Two scoria formal proofs are weak |
 

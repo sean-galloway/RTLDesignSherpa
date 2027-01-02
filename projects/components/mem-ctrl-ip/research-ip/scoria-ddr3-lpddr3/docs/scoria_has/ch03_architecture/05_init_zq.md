@@ -138,14 +138,9 @@ with demand, which is the same shape as refresh.
 - carries the **placement policy** `ZQ_CFG.placement` (TASK-001 Mode C):
   0 = request at interval expiry; 1 = defer under sustained demand, up to
   `ZQ_CFG.overdue_max` cycles (0 = uncapped), then request regardless; 2
-  reserved (`mc_xddr3_zq_ctrl.sv:28-33`). **Placement 1 has no effect today:**
-  `mc_xddr3_training_plane` ties the FUB's `demand_i` to 0 under a comment
-  that says the FUB does not use it (`mc_xddr3_training_plane.sv:104`), so
-  the defer branch never engages and placement 1 behaves as placement 0, in
-  scoria and in gabbro. Earlier editions described it as working. The fix is
-  a demand input on the training plane fed from the scheduler's demand term
-  (scoria already computes one for refresh, `scoria_core.sv:880`); it is filed
-  as memory-controllers BUG-008 (Chapter 6.5), not made here.
+  reserved (`mc_xddr3_zq_ctrl.sv:28-33`). Demand is the
+  scheduler's term, the one refresh takes (memory-controllers BUG-008, closed
+  2027-01-02; the training plane tied it to 0 before).
 
 The never-preempt rule is settled from three controllers that agree (LiteDRAM
 DDR2 refresh, LiteDRAM DDR3 ZQCS, pumice refresh); Chapter 6.4 keeps the

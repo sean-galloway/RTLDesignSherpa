@@ -33,7 +33,6 @@ Tracker items are written with their area (scoria, memory-controllers).
 | Scoria on the common planes: landed in the working tree (Chapter 2.3); commit after review | scoria TASK-010 | awaiting the Micro Architect's review, uncommitted |
 | Perf proxy cells against gabbro at the same clock and `--txn-scale` | scoria TASK-010 | not done |
 | A quiescing init restart on the FR-FCFS core: `mc_scheduler_plane` accepts `RESTART_QUIESCE` only with BANK_PICK (`mc_scheduler_plane.sv:374-377`), so scoria restarts unquiesced in every build (`scoria_core.sv:61-65`, `:813`, `:832`) | scoria TASK-010 (recorded open) | not available; restart only while idle |
-| ZQ placement 1 inert: `mc_xddr3_training_plane` ties the ZQ controller's `demand_i` to 0 (`mc_xddr3_training_plane.sv:104`); affects gabbro too | memory-controllers BUG-008 | open |
 | `formal/scoria/` holds no proofs: the `cmd_arbiter` and `addr_mapper` proofs went with their RTL, and every block scoria now uses is proved (where proved at all) under `formal/mc_common/` | scoria TASK-010 | standing; nothing scoria-local left to prove |
 | The stale `test_scoria_bank_timer.py` (written against `mc_bank_timer`'s pre-MC-007 ports) | scoria TASK-010 | retired (deleted) |
 | The remaining scoria fub and macro tests (named for blocks now in common-ip) not re-run in TASK-010's report | scoria TASK-010 | to confirm |

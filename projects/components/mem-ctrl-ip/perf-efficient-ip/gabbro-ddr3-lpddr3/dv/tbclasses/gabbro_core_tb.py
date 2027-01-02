@@ -246,7 +246,7 @@ class GabbroCoreTB:
         }
 
         self.wait = {   # init waits, mc cycles
-            "t_init": 40, "t_xpr": 22, "t_mrd": 4,
+            "t_init": int(self.knobs.get("t_init", 40)), "t_xpr": 22, "t_mrd": 4,
             "t_dll": T_DLLK_MC, "t_zqinit": T_ZQINIT_MC,
         }
         self.t_zqcs = int(self.knobs.get("t_zqcs", 16))   # 64 CK
@@ -394,8 +394,8 @@ class GabbroCoreTB:
         d.zq_en_i.value = int(k.get("zq_en", 0))
         d.zq_interval_i.value = int(k.get("zq_interval", 0))
         d.t_zqcs_i.value = self.t_zqcs
-        d.zq_placement_i.value = 0
-        d.zq_overdue_max_i.value = 0
+        d.zq_placement_i.value = int(k.get("zq_placement", 0))
+        d.zq_overdue_max_i.value = int(k.get("zq_overdue_max", 0))
         d.wrlvl_strobe_i.value = 0
         d.wrlvl_cs_sel_i.value = 0
         d.t_wldqsen_i.value = 4

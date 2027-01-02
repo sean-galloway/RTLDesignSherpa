@@ -202,4 +202,4 @@ task does not reach its depth in the time box (ISSUE-016); one restart
 property fails at its base case, for the restart-quiesce option, which
 pumice does not build and scoria builds behind a runtime enable
 (ISSUE-015; scoria's quiesce also had a simulation failure on the
-BANK_PICK core, fixed in scoria and open for gabbro as BUG-022); the head records exceed a tool limit (ISSUE-021).
+BANK_PICK core, fixed in scoria and gabbro as BUG-022); the head records exceed a tool limit (ISSUE-021).

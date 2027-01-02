@@ -225,7 +225,7 @@ addrmap granite_csr {
 
         field { sw = rw; hw = rw; we; precedence = hw; desc = "tRRD -- MC cycles of command spacing, enforced as exactly N"; } tRRD[7:0]    = 8'd6;
         field { sw = rw; hw = rw; we; precedence = hw; desc = "tFAW -- MC cycles; at most 4 ACTs per rank in the window"; } tFAW[15:8]   = 8'd35;
-        field { sw = rw; hw = rw; we; precedence = hw; desc = "tWTR -- MC cycles of command spacing, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "WRITE to READ, counted from the WRITE command: CWL + BL/2 + tWTR, in MC cycles, enforced as exactly N"; } tWTR[23:16]  = 8'd4;
         field { sw = rw; hw = rw; we; precedence = hw; desc = "tCCD -- MC cycles of command spacing, enforced as exactly N"; } tCCD[31:24]  = 8'd4;
 
     } TIMINGS_RRD_FAW_WTR_CCD @ 0x018;
@@ -236,7 +236,7 @@ addrmap granite_csr {
 
         field { sw = rw; hw = r; desc = "CAS latency";        } CL[7:0]        = 8'd6;
         field { sw = rw; hw = r; desc = "CAS write latency";  } CWL[15:8]      = 8'd4;
-        field { sw = rw; hw = rw; we; precedence = hw; desc = "Write recovery (tWR, from end of burst) -- MC cycles of command spacing, enforced as exactly N"; } tWR[23:16]     = 8'd15;
+        field { sw = rw; hw = rw; we; precedence = hw; desc = "WRITE to PRECHARGE, counted from the WRITE command: CWL + BL/2 + tWR, in MC cycles, enforced as exactly N"; } tWR[23:16]     = 8'd15;
         field { sw = rw; hw = r; desc = "LPDDR2 per-bank tRFC"; } tRFCpb[31:24] = 8'd70;
 
     } TIMINGS_CL_CWL_WR @ 0x01C;

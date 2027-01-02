@@ -2,7 +2,7 @@
 
 # memory-controllers — bugs
 
-**Next ID: BUG-039** — never recycle a number, even when its item closed.
+**Next ID: BUG-041** — never recycle a number, even when its item closed.
 
 A DEFECT with a reproduction in the shared `common-ip` RTL, affecting more than
 one controller. If you cannot state the expected behaviour, it is an ISSUE, not
@@ -14,14 +14,16 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 7 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 6 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 31 | done (kept for history) |
+| [closed/](closed/) | 34 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
+- **BUG-040** -- DDR4 init: the ZQCL wait probably ends before tZQinit on the wire (andesite, diorite). The DDR3 twin is
+  BUG-039; not simulated. [open/BUG-040.md](open/BUG-040.md).
 - **BUG-034** -- LPDDR3 init waits tDLLK where it should wait tZQinit after ZQ calibration. Reported by the 2026-12-29 external audit, not fixed.
   [open/BUG-034.md](open/BUG-034.md).
 - **BUG-035** -- granite: LPDDR2 training demand is tied to zero with the bank FIFO store. Reported by the 2026-12-29 external audit, not fixed.
@@ -35,12 +37,6 @@ exactly one state by construction rather than by discipline.
   a `bank_lsb` chunk. Fixed on the record store (pumice) and, since 12-18 (959490acf), in
   the old path (granite, gabbro); formal and the gabbro NQ1 test done 12-21. Left:
   scoria only (held). [open/BUG-010.md](open/BUG-010.md).
-- **BUG-022** -- restart quiesce can drop RESET# while a quiesce PRE is still in the
-  command release line. Fixed in scoria (2026-12-27); gabbro suspected, not confirmed.
-  [open/BUG-022.md](open/BUG-022.md).
-- **BUG-008** -- `mc_xddr3_training_plane` ties ZQ `demand_i` to 0, so ZQCS placement 1
-  (defer under demand) never fires on gabbro / scoria; DDR3 twin of pumice ISSUE-021.
-  [open/BUG-008.md](open/BUG-008.md).
 
 ## Active
 
@@ -48,6 +44,12 @@ None.
 
 ## Closed
 
+- **BUG-039** -- DDR3 init let the first ACT reach the DRAM 2 cycles before tZQinit ended (gabbro, scoria).
+  CLOSED 2027-01-02: the ZQCL wait carries the release delay. [closed/BUG-039.md](closed/BUG-039.md).
+- **BUG-022** -- restart quiesce could drop RESET# on a PRE still in the release line. CLOSED 2027-01-02:
+  confirmed and fixed in gabbro, as scoria. [closed/BUG-022.md](closed/BUG-022.md).
+- **BUG-008** -- the DDR3 training plane tied ZQ demand to 0, so ZQCS placement 1 never deferred.
+  CLOSED 2027-01-02: demand port, driven in gabbro and scoria. [closed/BUG-008.md](closed/BUG-008.md).
 - **BUG-038** -- the scoria, andesite, pumice top and shared scheduler benches, and andesite's CSR resets,
   programmed tWR / tWTR without the write latency and burst. CLOSED 2027-01-02: derived command to
   command; andesite resets tWTR 5, tWR 7. [closed/BUG-038.md](closed/BUG-038.md).

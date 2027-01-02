@@ -134,10 +134,9 @@ in the map but nothing reads or drives them:
 `ID` is a constant, not a build strap: `n_phases` reads 4 and `memtype` 0 in
 every build, including the sim default `DFI_RATE = 2` (`scoria_csr.rdl:1157`).
 
-Three traps carried from pumice and gabbro: `PAGE_TIMEOUT_CFG.tr_init = 0`
+Two traps carried from pumice and gabbro: `PAGE_TIMEOUT_CFG.tr_init = 0`
 disables the idle timeout entirely (it is not a "use the default" value);
-`ZQ_CFG.placement = 1` is inert until memory-controllers BUG-008 is fixed
-(Chapter 2.5); and `REF_CTRL.mode = 2` (REFpb) takes effect only on LPDDR3
+and `REF_CTRL.mode = 2` (REFpb) takes effect only on LPDDR3
 (`scoria_core.sv:528`), which `REF_CTRL.perbank_supported` reports.
 
 ## Fields the DDR3 modes will need

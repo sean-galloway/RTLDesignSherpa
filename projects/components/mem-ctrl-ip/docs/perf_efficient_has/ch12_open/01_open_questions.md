@@ -51,7 +51,7 @@ board for it (Chapters 9 and 10).
 | # | Member | Question | Why it is open |
 |---|---|---|---|
 | 4 | granite | Does the Nexys A7 PHY supply DDR2 termination itself? | granite drives the DFI ODT pin constant 0 (Chapter 9; granite MAS, DFI chapter) |
-| 5 | gabbro | When are write leveling and periodic ZQCS run on the board? | The rig does not connect the leveling pins; ZQCS is off at reset; BUG-008 (ZQ demand tied to 0) is open |
+| 5 | gabbro | When are write leveling and periodic ZQCS run on the board? | The rig does not connect the leveling pins; ZQCS is off at reset |
 | 6 | diorite | When does the DFI 4.0 plane reach the level of the 3.1 plane? | memory-controllers MC-066, step 1 of six done. The plane has no row lane and takes one command per DFI cycle (so `CFG_DUAL_ISSUE` is 0), discards the PHY's init-complete, has no lost-beat event or read-busy output, and leaves its read and write phase inputs unused (DC:65-70) |
 | 7 | diorite | Are the crossings from the controller clock to the DFI clock safe? | memory-controllers ISSUE-035: signals cross without a synchronizer or a constraint, the clock enable among them on one flop. No CDC tool was run |
 | 8 | diorite | Is the training plane's crossing glitch-free? | memory-controllers ISSUE-036: `mc_xddr4_training_plane` feeds a combinational multiplexer into `cdc_synchronizer` |

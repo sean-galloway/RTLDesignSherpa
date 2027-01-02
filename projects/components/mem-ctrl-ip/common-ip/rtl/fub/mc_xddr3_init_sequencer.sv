@@ -102,6 +102,12 @@ module mc_xddr3_init_sequencer
     // Runtime-restart quiesce (see the header). 0 = the restart cuts RESET#
     // on the edge, bit-identical to the sequencer before the parameter.
     parameter bit RESTART_QUIESCE = 1'b0,
+    // Cycles an init command can spend between this block and the DFI plane
+    // (the scheduler's release delay). The ZQCL waits that long, but the first
+    // ACT after init_done does not, so without it the DRAM sees tZQinit short
+    // by the difference (memory-controllers BUG-039: 126 of 128 on gabbro).
+    // Added to the DDR3 ZQCL wait only; the MRS gaps are command to command.
+    parameter int CMD_LATENCY = 0,
     parameter int BKW       = $clog2(NUM_BANKS)
 )(
     input  logic        mc_clk,
@@ -227,6 +233,13 @@ module mc_xddr3_init_sequencer
     assign W_RFC  = {8'd0, t_rfc_wait_i};       // tRFC (unused on DDR3: no init refresh)
     assign W_XPR    = t_xpr_wait_i;             // tXPR before the first MRS
     assign W_ZQINIT = t_zqinit_wait_i;          // tZQinit, waited with tDLLK
+
+    // max(tDLLK, tZQinit) + CMD_LATENCY, held at the counter's ceiling
+    logic [16:0] w_zqcl_sum;
+    logic [15:0] w_zqcl_wait;
+    assign w_zqcl_sum  = {1'b0, (W_DLL > W_ZQINIT) ? W_DLL : W_ZQINIT}
+                       + 17'(CMD_LATENCY);
+    assign w_zqcl_wait = w_zqcl_sum[16] ? 16'hFFFF : w_zqcl_sum[15:0];
 
     //=========================================================================
     // FSM
@@ -359,7 +372,7 @@ r_next  <= S_RESET;
                 S_D3_ZQCL:  begin
                                 // Step 11: wait for BOTH tDLLK and tZQinit.
                                 // Taking the larger is what "both" means.
-                                r_wait  <= (W_DLL > W_ZQINIT) ? W_DLL : W_ZQINIT;
+                                r_wait  <= w_zqcl_wait;
                                 r_next  <= S_D3_LOCK;
                                 r_state <= S_WAIT;
                             end

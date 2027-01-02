@@ -991,6 +991,7 @@ module scoria_core
     mc_xddr3_init_sequencer #(
         .NUM_BANKS(NUM_BANKS),
         .ROW_WIDTH(ROW_WIDTH),
+        .CMD_LATENCY(CMD_DELAY_EFF),        // BUG-039: tZQinit counts from the wire
         .RESTART_QUIESCE(RESTART_QUIESCE)   // runtime: CTRL.restart_quiesce_en
     ) u_init (
         .mc_clk             (aclk),
@@ -1409,6 +1410,7 @@ module scoria_core
         .mc_rst_n           (aresetn),
         .init_done_i        (init_done_o),
         .memtype_i          (memtype_i),
+        .demand_i           (w_demand),
         .zq_enable_i        (zq_enable_i),
         .zq_interval_i      (zq_interval_i),
         .t_zqcs_i           (t_zqcs_i),

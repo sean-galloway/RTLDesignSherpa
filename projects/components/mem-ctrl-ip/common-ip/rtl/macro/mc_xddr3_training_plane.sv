@@ -36,6 +36,11 @@ module mc_xddr3_training_plane
     input  logic             init_done_i,
     input  memtype_e         memtype_i,
 
+    // Queued read / write work, from the core. ZQ placement 1 holds an expired
+    // calibration while this is high (memory-controllers BUG-008: it was tied
+    // to 0 here, which made placement 1 behave as 0).
+    input  logic             demand_i,
+
     // ----- ZQ calibration CSR controls --------------------------------------
     input  logic             zq_enable_i,
     input  logic [31:0]      zq_interval_i,
@@ -103,7 +108,7 @@ module mc_xddr3_training_plane
         .enable_i           (w_zq_run),
         .t_zqcs_interval_i  (zq_interval_i),
         .t_zqcs_i           (t_zqcs_i),
-        .demand_i           (1'b0),          // mc_xddr3_zq_ctrl does not use demand
+        .demand_i           (demand_i),
         .placement_i        (zq_placement_i),
         .overdue_max_i      (zq_overdue_max_i),
         .zq_req_o           (w_zq_req),

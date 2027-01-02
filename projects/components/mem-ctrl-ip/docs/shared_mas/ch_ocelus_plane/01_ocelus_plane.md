@@ -590,7 +590,7 @@ any event (Table OC.9).
 | Code | Event | granite tap | Can fire in granite | gabbro tap | Can fire in gabbro |
 |---|---|---|---|---|---|
 | 0x00 | `CAL_ERR` | `cal_err_o` from the training plane's LPDDR2 DQ calibration (GRC:1297, GRC:1066, TP2:329) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type: the calibration block is built under `HAS_LPDDR2` (GRC:83, GRC:1035) and runs only for `MEMTYPE_LPDDR2` (`common-ip/rtl/fub/mc_lpddr2_dq_cal.sv:102`). Never on a DDR2 device, which is what the board carries | tied `1'b0`: no LPDDR2 DQ calibration on DDR3 (GBC:1569) | Never |
-| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (GRC:1298, GRC:1070, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type (GRC:1034, `common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:92`); tied 0 otherwise (TP2:150). The controller's demand input is wired (GRC:1041) | `zq_overdue_o` rising, from the DDR3 training plane (GBC:1570, GBC:1262) | Wired, but never: the ZQ controller sets its overdue flag only under `demand_i` (ZQ3:152, ZQ3:176-177, ZQ3:194), which the training plane ties to 0 (TP3:106) |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o` from the training plane's LPDDR2 ZQ controller (GRC:1298, GRC:1070, TP2:142) | Only with `HAS_LPDDR2` 1 and an LPDDR2 memory type (GRC:1034, `common-ip/rtl/fub/mc_lpddr2_zq_ctrl.sv:92`); tied 0 otherwise (TP2:150). The controller's demand input is wired (GRC:1041) | `zq_overdue_o` rising, from the DDR3 training plane (GBC:1570, GBC:1262) | Under queued demand, with ZQCS enabled (ZQ3:152, ZQ3:176-177, ZQ3:194) |
 | 0x02 | `REF_BACKLOG` | `w_ev_ref_pending`, the scheduler plane's `dbg_ref_pending_o`, the backlog of its internal refresh controller (GRC:1299, GRC:1017, SP:825-854) | Yes: the backlog counter stops at `MAX_PENDING` 8, the monitor's trip level (see the notes below) | `w_ref_pending`, `u_refresh.pending_refreshes_o` of `mc_xddr3_refresh_ctrl`, outside the scheduler plane (GBC:1571, GBC:962) | Yes |
 | 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o`: an AW answered with SLVERR, a FIXED or WRAP burst (GRC:1300, GRC:595, AXP:180) | Yes | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (GBC:1572, GBC:689, AXP:180) | Yes |
 | 0x04 | `RD_BEAT_LOST` | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GRC:1301, GRC:1146) | Yes | `w_ev_rd_beat_lost`, DFI plane `rd_beat_lost_o` (GBC:1573, GBC:1349) | Yes |
@@ -1052,9 +1052,6 @@ Stale or misleading comments:
 - OP:36 (shared file) says that with `HAS_MON` 0 "every output" is tied to
   0. `m_axil_bready` is tied to 1 (OP:533). The same line's "m_axil idle" is
   right.
-- gabbro: TP3:106 says "`mc_xddr3_zq_ctrl` does not use demand". It does:
-  the deferral and the overdue flag are both gated on `demand_i` (ZQ3:152,
-  ZQ3:176-177, ZQ3:194). See open question 8.
 - gabbro: GBM:650-652 says "HAS_MON = 0 on this build", yet `HAS_MON` is a
   parameter of the macro (GBM:89); the statement holds only because no build
   file overrides it. The same comment says the tie-off "keeps it drained if
@@ -1129,15 +1126,9 @@ Open questions:
      fills, and every later packet is dropped at the monitors.
    Should the gabbro and pumice macros take granite's acknowledge sink
    (GRM:674-705), and pumice's macro a `HAS_MON` parameter?
-8. gabbro, suspected RTL defect. `ZQ_OVERDUE` (0x01) is wired but dead: the
-   DDR3 training plane ties the ZQ controller's `demand_i` to 0 (TP3:106),
-   and the controller raises its overdue flag only under demand
-   (ZQ3:176-177) or in the deferral state, which it enters only under demand
-   (ZQ3:152, ZQ3:194-204). So the overdue telemetry and the deferral mode
-   are both unreachable in gabbro. The DDR2 training plane had the same
-   tie-off and it was removed (the note at TP2:41-46); granite now drives
-   demand from the store (GRC:1041). Should gabbro's training plane take the
-   same demand term?
+8. gabbro: closed 2027-01-02. `ZQ_OVERDUE` (0x01) was dead because the DDR3
+   training plane tied the ZQ controller's `demand_i` to 0; the core's demand
+   drives it now (memory-controllers BUG-008).
 9. All three controllers. `MON_CTRL.FREQ_SEL` has no effect on the tick
    rate, because the plane builds the tick table with one frequency
    (OP:262-263, OP:322-323). Should the field be removed, or should the
