@@ -1859,7 +1859,11 @@ always_comb begin
                 spec_req_vec[q][p] = 1'b1;
             end
         end
+//         // One capture at a time: capturing again in the
+//         // commit cycle would leave spec_valid set and hold
+//         // the grant after its packet had left.
         spec_capture[q] = arb_valid[q] && !bubble[q] &&
+                          !spec_valid[q] &&
                           (|(arb_grant[q] & spec_req_vec[q]));
         spec_commit[q]  = spec_valid[q] && s_credit[q][spec_vc[q]];
         spec_revoke[q]  = spec_valid[q] && !s_credit[q][spec_vc[q]];
@@ -2459,10 +2463,13 @@ generate
 //         it must be stable next cycle. bubble[q] next
 //         cycle implies out_xfer_last[q] this cycle,
 //         which the antecedent excludes. A stale grant is
-//         masked and released without sending.
+//         masked and released without sending, and a grant
+//         that becomes speculative is masked for its capture
+//         cycle before it has offered anything.
         assert property (@(posedge aclk) disable iff (!aresetn)
             (packet_active[q] && !out_xfer_last[q])
-                |=> (stale[q] || (grant_matrix[q] == $past(grant_matrix[q])))
+                |=> (stale[q] || spec_capture[q] ||
+                     (grant_matrix[q] == $past(grant_matrix[q])))
         ) else $error(
             "Grant released before TLAST on output %0d", q);
     end

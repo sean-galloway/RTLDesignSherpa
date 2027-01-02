@@ -10,6 +10,9 @@
 #   random  all inputs at once, as a matrix of VC mix (vc0, vc1, mixed)
 #           against backpressure (none, tready, credit, both), so a failure
 #           names the condition it needs
+#   spec    the sweep at the centre and the random matrix with SPECULATION=1
+#
+# Every build compiles the cell's FORMAL assertions.
 #
 # Not covered here: multicast, source routing, torus datelines, mode images and
 # the diagonal links, table rewrites, 3-D grids, multi-cell paths.
@@ -51,7 +54,8 @@ async def cocotb_test_delta_mesh_route_random(dut):
     await tb.run_random(os.environ['ROUTE_VC_MIX'], os.environ['ROUTE_BP'])
 
 
-def _run(testcase, test_level, cell_id, pos=(1, 1), env=None):
+def _run(testcase, test_level, cell_id, pos=(1, 1), env=None,
+         speculation=0):
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root, filelist_path=FILELIST)
@@ -74,10 +78,11 @@ def _run(testcase, test_level, cell_id, pos=(1, 1), env=None):
         toplevel=DUT_TOP,
         module=module,
         testcase=testcase,
-        parameters={'POS_X': pos[0], 'POS_Y': pos[1]},
+        parameters={'POS_X': pos[0], 'POS_Y': pos[1],
+                    'SPECULATION': speculation},
         sim_build=sim_build,
         waves=False,
-        extra_args=['--assert', '-Wno-WIDTHEXPAND', '-Wno-DECLFILENAME'] + waves['extra_args'],
+        extra_args=['--assert', '-DFORMAL', '-Wno-WIDTHEXPAND', '-Wno-DECLFILENAME'] + waves['extra_args'],
         plus_args=waves['sim_args'],
         extra_env={
             'COCOTB_LOG_LEVEL': 'INFO',
@@ -106,3 +111,17 @@ def test_delta_mesh_route_random(request, vc_mix, backpressure, test_level):
     _run("cocotb_test_delta_mesh_route_random", test_level,
          f"{vc_mix}_{backpressure}",
          env={'ROUTE_VC_MIX': vc_mix, 'ROUTE_BP': backpressure})
+
+
+@pytest.mark.parametrize("backpressure", BACKPRESSURE)
+@pytest.mark.parametrize("vc_mix", tuple(VC_MIXES))
+@pytest.mark.parametrize("test_level", reg_level_grid())
+def test_delta_mesh_route_spec(request, vc_mix, backpressure, test_level):
+    _run("cocotb_test_delta_mesh_route_random", test_level,
+         f"spec_{vc_mix}_{backpressure}", speculation=1,
+         env={'ROUTE_VC_MIX': vc_mix, 'ROUTE_BP': backpressure})
+
+
+@pytest.mark.parametrize("test_level", reg_level_grid())
+def test_delta_mesh_route_spec_sweep(request, test_level):
+    _run("cocotb_test_delta_mesh_route_sweep", test_level, "spec", speculation=1)

@@ -54,7 +54,8 @@ module delta_mesh_cell_th #(
     parameter int GRID_Z     = 1,
     parameter int NUM_VC     = 2,
     parameter int AGING_LIMIT = 64,
-    parameter int BULK_MIN_CREDITS = 1
+    parameter int BULK_MIN_CREDITS = 1,
+    parameter bit SPECULATION = 0
 ) (
     input  logic aclk,
     input  logic aresetn,
@@ -326,6 +327,7 @@ module delta_mesh_cell_th #(
         .DATA_WIDTH(DATA_WIDTH),
         .USER_WIDTH(USER_WIDTH),
         .COORD_W(COORD_W),
+        .SPECULATION(SPECULATION),
         .POS_X(POS_X),
         .POS_Y(POS_Y),
         .POS_Z(POS_Z),
