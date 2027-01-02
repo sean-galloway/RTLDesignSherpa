@@ -5,7 +5,8 @@
 # this area's compile closure.
 #
 # Self-contained: the module instantiates nothing. Its only dependency is
-# `reset_defs.svh`, which area.mk already supplies via -I rtl/amba/includes.
+# `reset_defs.svh`, included below from its owning filelist.
 # Root path token is $REPO_ROOT.
 
+-f $REPO_ROOT/rtl/amba/filelists/reset_defs.f
 $REPO_ROOT/projects/components/fabric-gen-ip/delta/rtl/delta_axis_flat_4x16.sv

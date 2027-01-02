@@ -7,8 +7,8 @@
 // Module: delta_axis_flat_4x16
 // Purpose: AXI-Stream 4×16 Flat Crossbar Switch
 //
-// Documentation: projects/components/delta_axis_flat_4x16.sv/PRD.md
-// Subsystem: delta_axis_flat_4x16.sv
+// Documentation: projects/components/fabric-gen-ip/delta/PRD.md
+// Subsystem: delta
 //
 // Author: sean galloway
 // Created: 2025-10-18
@@ -213,7 +213,7 @@ generate
     // Master packet counters
     for (genvar m = 0; m < NUM_MASTERS; m++) begin : gen_master_counters
         `ALWAYS_FF_RST(aclk, aresetn,
-            if (!aresetn)
+            if (`RST_ASSERTED(aresetn))
                 pkt_count_master[m] <= '0;
             else if (s_axis_tvalid[m] && s_axis_tready[m] && s_axis_tlast[m])
                 pkt_count_master[m] <= pkt_count_master[m] + 1;
@@ -224,7 +224,7 @@ generate
     // Slave packet counters
     for (genvar s = 0; s < NUM_SLAVES; s++) begin : gen_slave_counters
         `ALWAYS_FF_RST(aclk, aresetn,
-            if (!aresetn)
+            if (`RST_ASSERTED(aresetn))
                 pkt_count_slave[s] <= '0;
             else if (m_axis_tvalid[s] && m_axis_tready[s] && m_axis_tlast[s])
                 pkt_count_slave[s] <= pkt_count_slave[s] + 1;

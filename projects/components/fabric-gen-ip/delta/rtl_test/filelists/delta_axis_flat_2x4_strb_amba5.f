@@ -12,5 +12,6 @@
 # common area's own filelist is included, never hand-listed.
 # Root path token is $REPO_ROOT.
 
+-f $REPO_ROOT/rtl/amba/filelists/reset_defs.f
 -f $REPO_ROOT/rtl/common/filelists/dataint_parity.f
 $REPO_ROOT/projects/components/fabric-gen-ip/delta/rtl_test/delta_axis_flat_2x4_strb_amba5.sv

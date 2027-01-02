@@ -263,8 +263,8 @@ class DeltaFlatCrossbar(Module):
         self.comment("Arbitration logic for each slave")
         self.instruction("generate")
         self.instruction("    for (genvar s = 0; s < NUM_SLAVES; s++) begin : gen_arbiter")
-        self.instruction("        always_ff @(posedge aclk or negedge aresetn) begin")
-        self.instruction("            if (!aresetn) begin")
+        self.instruction("        `ALWAYS_FF_RST(aclk, aresetn,")
+        self.instruction("        if (`RST_ASSERTED(aresetn)) begin")
         self.instruction("                grant_matrix[s] <= '0;")
         self.instruction("                last_grant[s] <= '0;")
         self.instruction("                packet_active[s] <= 1'b0;")
@@ -291,7 +291,8 @@ class DeltaFlatCrossbar(Module):
         self.instruction("                    grant_matrix[s] <= '0;")
         self.instruction("                end")
         self.instruction("            end")
-        self.instruction("        end")
+        self.instruction("        )")
+        self.instruction("")
         self.instruction("    end")
         self.instruction("endgenerate")
         self.instruction("")
@@ -437,12 +438,13 @@ class DeltaFlatCrossbar(Module):
         self.instruction("        );")
 
     def _emit_sticky(self, flag: str, idx: str, cond: str):
-        self.instruction("        always_ff @(posedge aclk or negedge aresetn) begin")
-        self.instruction("            if (!aresetn)")
+        self.instruction("        `ALWAYS_FF_RST(aclk, aresetn,")
+        self.instruction("            if (`RST_ASSERTED(aresetn))")
         self.instruction(f"                {flag}[{idx}] <= 1'b0;")
         self.instruction(f"            else if ({cond})")
         self.instruction(f"                {flag}[{idx}] <= 1'b1;")
-        self.instruction("        end")
+        self.instruction("        )")
+        self.instruction("")
 
     def generate_check_logic(self):
         """AMBA 5 interface check signals (only when amba5 enabled).
@@ -550,22 +552,24 @@ class DeltaFlatCrossbar(Module):
         self.instruction("generate")
         self.instruction("    // Master packet counters")
         self.instruction("    for (genvar m = 0; m < NUM_MASTERS; m++) begin : gen_master_counters")
-        self.instruction("        always_ff @(posedge aclk or negedge aresetn) begin")
-        self.instruction("            if (!aresetn)")
+        self.instruction("        `ALWAYS_FF_RST(aclk, aresetn,")
+        self.instruction("            if (`RST_ASSERTED(aresetn))")
         self.instruction("                pkt_count_master[m] <= '0;")
         self.instruction("            else if (s_axis_tvalid[m] && s_axis_tready[m] && s_axis_tlast[m])")
         self.instruction("                pkt_count_master[m] <= pkt_count_master[m] + 1;")
-        self.instruction("        end")
+        self.instruction("        )")
+        self.instruction("")
         self.instruction("    end")
         self.instruction("")
         self.instruction("    // Slave packet counters")
         self.instruction("    for (genvar s = 0; s < NUM_SLAVES; s++) begin : gen_slave_counters")
-        self.instruction("        always_ff @(posedge aclk or negedge aresetn) begin")
-        self.instruction("            if (!aresetn)")
+        self.instruction("        `ALWAYS_FF_RST(aclk, aresetn,")
+        self.instruction("            if (`RST_ASSERTED(aresetn))")
         self.instruction("                pkt_count_slave[s] <= '0;")
         self.instruction("            else if (m_axis_tvalid[s] && m_axis_tready[s] && m_axis_tlast[s])")
         self.instruction("                pkt_count_slave[s] <= pkt_count_slave[s] + 1;")
-        self.instruction("        end")
+        self.instruction("        )")
+        self.instruction("")
         self.instruction("    end")
         self.instruction("endgenerate")
         self.instruction("")
@@ -614,9 +618,41 @@ class DeltaFlatCrossbar(Module):
         # Module framework handles module header/footer
         self.start()  # Auto-generates module header with ports/params
         self.end()    # Auto-generates endmodule
+        self._add_house_header()
 
         # Write to file
         self.write(file_path, f'{self.module_name}.sv')
+
+
+    def _add_house_header(self):
+        """SPDX banner, reset macro include, and no trailing spaces."""
+        name = self.module_name
+        shape = f"{self.cfg.num_masters}\u00d7{self.cfg.num_slaves}"
+        banner = "\n".join((
+            "// SPDX-License-Identifier: MIT",
+            "// SPDX-FileCopyrightText: 2024-2025 sean galloway",
+            "//",
+            "// RTL Design Sherpa - Industry-Standard RTL Design and Verification",
+            "// https://github.com/sean-galloway/RTLDesignSherpa",
+            "//",
+            f"// Module: {name}",
+            f"// Purpose: AXI-Stream {shape} Flat Crossbar Switch",
+            "//",
+            "// Documentation: projects/components/fabric-gen-ip/delta/PRD.md",
+            "// Subsystem: delta",
+            "//",
+            "// Author: sean galloway",
+            "// Created: 2025-10-18",
+            "", ""))
+        head = self.start_instructions[-1].replace(
+            "`timescale 1ns / 1ps\n\n",
+            '`timescale 1ns / 1ps\n\n`include "reset_defs.svh"\n\n', 1)
+        self.start_instructions[-1] = head
+        self.start_instructions.insert(0, banner.rstrip("\n") + "\n")
+        for lines in (self.start_instructions, self.instructions,
+                      self.end_instructions):
+            lines[:] = ["\n".join(t.rstrip() for t in str(x).split("\n"))
+                        for x in lines]
 
 
 class DeltaSplitter1to2(Module):
