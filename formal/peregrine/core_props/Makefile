@@ -28,9 +28,9 @@ include $(REPO_ROOT)/make/formal_flat.mk
 $(FLAT): FORCE
 FORCE:
 
-.PHONY: all prove cover clean FORCE
+.PHONY: all prove cover prove_bus cover_bus clean FORCE
 
-all: prove cover
+all: prove cover prove_bus cover_bus
 
 prove: $(FLAT)
 	sby -f peregrine_core_props.sby prove
@@ -38,5 +38,13 @@ prove: $(FLAT)
 cover: $(FLAT)
 	sby -f peregrine_core_props.sby cover
 
+# CACHE_EN=1 with the bus-error inputs free (TASK-009).
+prove_bus: $(FLAT)
+	sby -f peregrine_core_props.sby prove_bus
+
+cover_bus: $(FLAT)
+	sby -f peregrine_core_props.sby cover_bus
+
 clean: flat-clean
-	rm -rf peregrine_core_props_prove peregrine_core_props_cover
+	rm -rf peregrine_core_props_prove peregrine_core_props_cover \
+	       peregrine_core_props_prove_bus peregrine_core_props_cover_bus

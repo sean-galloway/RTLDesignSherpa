@@ -13,6 +13,8 @@
 //          so traps, interrupts, mret, M-unit holds and memory waits all
 //          reach the predictor's write port.  Reset is held for the first
 //          two cycles; the core's own 3-flop synchronizer follows.
+//          The *_bus tasks build CACHE_EN=1 with the four bus-error inputs
+//          free as well (a superset of what the wrapper drives).
 //          The predictor is shrunk to BTB 4 / BHT 8 for the solver (the
 //          write rule does not depend on the size; a small table aliases
 //          more, which is what the kill and stale-entry cases need).
@@ -32,8 +34,16 @@ module formal_peregrine_core (
     input  logic [31:0] dmem_rdata,
     input  logic        irq_software,
     input  logic        irq_timer,
-    input  logic        irq_external
+    input  logic        irq_external,
+    // Bus errors (TASK-005).  The core ignores them unless CACHE_EN=1, the
+    // sby's *_bus tasks.
+    input  logic        imem_fault,
+    input  logic        dmem_fault,
+    input  logic        irq_buserr,
+    input  logic [31:0] buserr_info
 );
+
+    parameter bit CACHE_EN = 1'b0;
 
     logic [1:0] r_rst_cnt = 2'd0;
     logic       rst_n;
@@ -49,7 +59,7 @@ module formal_peregrine_core (
         .BP_EN       (1'b1),
         .BTB_ENTRIES (4),
         .BHT_ENTRIES (8),
-        .CACHE_EN    (1'b0)
+        .CACHE_EN    (CACHE_EN)
     ) u_core (
         .clk                 (clk),
         .rst_n               (rst_n),
@@ -65,11 +75,10 @@ module formal_peregrine_core (
         .dmem_wdata          (),
         .dmem_req_pre        (),
         .fencei_req          (),
-        // bus errors (TASK-005): the cached build's only; tied off here
-        .imem_fault          (1'b0),
-        .dmem_fault          (1'b0),
-        .irq_buserr          (1'b0),
-        .buserr_info         (32'd0),
+        .imem_fault          (imem_fault),
+        .dmem_fault          (dmem_fault),
+        .irq_buserr          (irq_buserr),
+        .buserr_info         (buserr_info),
         .buserr_clear        (),
         .irq_software        (irq_software),
         .irq_timer           (irq_timer),

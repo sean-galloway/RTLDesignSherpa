@@ -72,7 +72,9 @@
 
     // Pop the head on a retire, then push behind what is left.
     always_ff @(posedge clk) begin
-        if (!w_aresetn) begin
+        if (!w_aresetn || wb_trap) begin
+            // wb_trap: the faulting instruction retires and the one in MEM,
+            // which had updated the predictor, is killed (core header).
             f_n <= 2'd0;
         end else begin
             unique case ({ex_leaves, rvfi_valid})
@@ -102,6 +104,8 @@
     always_comb begin
         if (w_aresetn) begin
             ap_bp_inflight_bound: assert (f_n <= 2'd2);
+            if (wb_trap)
+                ap_bp_fault_no_update: assert (!ex_leaves);
             if (ex_leaves && !rvfi_valid)
                 ap_bp_no_overflow: assert (f_n != 2'd2);
             if (rvfi_valid) begin
@@ -161,7 +165,7 @@
     logic        f_st_write;
     logic [31:0] f_st_bytes;
 
-    assign f_st_write = dmem_req & (dmem_wstrb != 4'd0);
+    assign f_st_write = dmem_req & (dmem_wstrb != 4'd0) & ~wb_fault;
     assign f_st_bytes = {{8{f_st_strb[3]}}, {8{f_st_strb[2]}}, {8{f_st_strb[1]}}, {8{f_st_strb[0]}}};
 
     always_ff @(posedge clk) begin
@@ -206,7 +210,8 @@
             if (mem_trap && !rvfi_valid)
                 ap_c_one_trap_per_retire:  assert (!f_trap_pend);
             if (rvfi_valid) begin
-                if (f_st_pend) begin
+                // A bus-faulted store made its write and retires as a trap.
+                if (f_st_pend && !wb_fault) begin
                     ap_c_store_retires:  assert (!rvfi_trap && f_r_store);
                     ap_c_store_addr:     assert (rvfi_mem_addr == f_st_addr);
                     ap_c_store_strb:     assert (rvfi_mem_wmask == f_st_strb);
@@ -223,7 +228,12 @@
                 if (f_trap_pend)
                     ap_c_trap_retires:   assert (rvfi_trap && (rvfi_pc_rdata == f_trap_pc));
                 if (rvfi_trap)
-                    ap_c_trap_entered:   assert (f_trap_pend);
+                    ap_c_trap_entered:   assert (f_trap_pend || wb_fault);
+                if (wb_fault) begin
+                    ap_c_fault_traps:    assert (rvfi_trap && (rvfi_rd_addr == 5'd0) &&
+                                                 ((rvfi_trap_cause == 32'd5) ||
+                                                  (rvfi_trap_cause == 32'd7)));
+                end
             end
             if (wb_rd_wen_eff && (wb_rd_addr != 5'd0))
                 ap_c_rf_write_retires: assert (rvfi_valid && !rvfi_trap &&
@@ -238,6 +248,13 @@
             cp_c_irq_kills_csr:    cover (mem_trap && mem_irq && id_ex_q.valid && id_ex_q.csr_op);
             cp_c_store_retire:     cover (rvfi_valid && f_st_pend && f_prev_wait);
             cp_c_csr_retire:       cover (rvfi_valid && f_csr_pend);
+            // Reachable only with CACHE_EN=1 (the *_bus tasks).
+            if (CACHE_EN) begin
+                cp_c_fault_load:       cover (rvfi_valid && wb_fault && (rvfi_trap_cause == 32'd5));
+                cp_c_fault_store:      cover (rvfi_valid && wb_fault && (rvfi_trap_cause == 32'd7));
+                cp_c_fault_kills_mem:  cover (wb_trap && ex_mem_q.valid && ex_mem_q.dmem_we);
+                cp_c_fetch_fault:      cover (rvfi_valid && rvfi_trap && (rvfi_trap_cause == 32'd1));
+            end
         end
     end
 
