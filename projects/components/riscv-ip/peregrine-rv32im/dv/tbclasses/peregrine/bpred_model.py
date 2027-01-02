@@ -141,6 +141,23 @@ class BpredModel:
 # Retire-trace check
 # ---------------------------------------------------------------------------
 
+def _ex_target(insn: int, pc: int, rs1: int) -> int:
+    """The taken target of a branch, jal or jalr."""
+    def sext(value: int, bits: int) -> int:
+        return value - (1 << bits) if value >> (bits - 1) else value
+
+    opc = insn & 0x7F
+    if opc == OPC_BRANCH:
+        imm = sext(((insn >> 31) << 12) | (((insn >> 7) & 1) << 11)
+                   | (((insn >> 25) & 0x3F) << 5) | (((insn >> 8) & 0xF) << 1), 13)
+        return (pc + imm) & MASK32
+    if opc == OPC_JAL:
+        imm = sext(((insn >> 31) << 20) | (((insn >> 12) & 0xFF) << 12)
+                   | (((insn >> 20) & 1) << 11) | (((insn >> 21) & 0x3FF) << 1), 21)
+        return (pc + imm) & MASK32
+    return (rs1 + sext(insn >> 20, 12)) & MASK32 & ~1
+
+
 def resolve(beat: dict) -> dict:
     """Decode a retired beat into its predictor update and outcome."""
     insn = beat["insn"]
@@ -155,7 +172,12 @@ def resolve(beat: dict) -> dict:
                  5: _signed(a) >= _signed(b), 6: a < b, 7: a >= b}[f3]
     else:
         taken = uncond
-    target = beat["pc_wdata"] if taken else (pc + 4) & MASK32
+    if beat["trap"] and beat["trap_cause"] >> 31:
+        # Interrupted: pc_wdata is the handler, so the outcome EX resolved
+        # (and updated the predictor with) comes from the instruction.
+        target = _ex_target(insn, pc, beat["rs1_rdata"]) if taken else (pc + 4) & MASK32
+    else:
+        target = beat["pc_wdata"] if taken else (pc + 4) & MASK32
     return {"pc": pc, "cond": cond, "uncond": uncond, "taken": taken,
             "target": target, "next": target}
 
@@ -167,6 +189,7 @@ class TraceVerdict:
     taken: int = 0
     mispredicts: int = 0
     ambiguous: int = 0           # beats where two allowed states predicted differently
+    interrupted_control: int = 0  # interrupted branches and jumps replayed
     errors: list = field(default_factory=list)
 
 
@@ -175,8 +198,9 @@ def check_trace(trace: list, bp_en: bool, btb_entries: int = 32,
                 unknown_counters: bool = True) -> TraceVerdict:
     """Hold every retired beat's prediction to the model (see the module doc).
 
-    Traces with interrupts are out of scope: an interrupted branch resolved
-    in EX, but its retire beat reports the trap target, not its outcome.
+    An interrupt takes an instruction at MEM, after it left EX and updated
+    the predictor, so its beat is replayed with the outcome decoded from the
+    instruction; it updates the model again when it re-executes.
     """
     v = TraceVerdict()
     model = BpredModel(btb_entries, bht_entries, unknown_counters)
@@ -186,8 +210,6 @@ def check_trace(trace: list, bp_en: bool, btb_entries: int = 32,
     redirected = False           # did the previous beat redirect the fetch?
     for k, beat in enumerate(trace):
         v.beats += 1
-        assert not (beat["trap"] and beat["trap_cause"] >> 31), \
-            "check_trace does not model interrupted instructions"
         got = (bool(beat["bp_pred_taken"]), beat["bp_pred_target"])
         n = len(history)
         allowed = []
@@ -215,7 +237,10 @@ def check_trace(trace: list, bp_en: bool, btb_entries: int = 32,
 
         r = resolve(beat)
         trap = bool(beat["trap"])
-        if trap:
+        irq = trap and bool(beat["trap_cause"] >> 31)
+        if irq:
+            v.interrupted_control += int(r["cond"] or r["uncond"])
+        elif trap:
             # An exception: the instruction left EX not taken (a control
             # instruction that traps is excluded from the streams).
             r.update({"taken": False, "next": (beat["pc"] + 4) & MASK32})

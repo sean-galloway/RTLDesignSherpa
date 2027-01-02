@@ -10,8 +10,11 @@
   instruction depth (15) reaches only the early-outs.
 - `mdu_ref` constrains the upper 24 bits of each operand (`FSMALL`).
 - `core_props` ties off the instruction and data bus faults.
-- `dv/tbclasses/peregrine/bpred_model.py` `check_trace` asserts no interrupted
-  instruction, so predictor updates from interrupted branches are unchecked.
 
 The dynamic M-op-plus-WB-bus-fault cross was added 2027-01-01
 (`buserr_sync.s` test 12) and passes.
+
+Done 2027-01-02: `bpred_model.check_trace` replays interrupted instructions and
+`test_peregrine_irq` runs it (8 to 17 interrupted branches and jumps per run;
+a model that skips their update fails all three seeds tried).  The three items
+above remain.

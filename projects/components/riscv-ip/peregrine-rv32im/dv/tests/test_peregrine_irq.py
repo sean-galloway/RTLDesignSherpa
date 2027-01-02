@@ -46,6 +46,7 @@ if _DV_DIR not in sys.path:
     sys.path.insert(0, _DV_DIR)
 
 from tbclasses.peregrine.battery import LINK_BASE, elf_image, read_elf32  # noqa: E402
+from tbclasses.peregrine.bpred_model import check_trace                 # noqa: E402
 from tbclasses.peregrine.peregrine_tb import PeregrineTB                 # noqa: E402
 
 PROGRAM = Path(__file__).resolve().parent / "programs" / "irq_basic.s"
@@ -139,6 +140,11 @@ async def cocotb_test_peregrine_irq(dut):
         tb.check_x0_rd_zero()
         tb.check_trap_beats()
         tb.check_mem_side_effects()
+        verdict = check_trace(tb.trace, True)
+        dut._log.info(f"{label}: predictor check: control={verdict.control} "
+                      f"interrupted control={verdict.interrupted_control} "
+                      f"mispredicts={verdict.mispredicts}")
+        assert not verdict.errors, f"{label}: predictor: " + "; ".join(verdict.errors)
         # Every interrupt beat is a real instruction that did not execute:
         # the handler's mret must return to that same pc.
         for k, b in enumerate(tb.trace):
