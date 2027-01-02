@@ -24,8 +24,8 @@
 # Delta Micro-Architecture Specification Index
 
 **Component:** Delta (AXI4-Stream Crossbar Generator)
-**Version:** 1.3
-**Date:** 2026-10-20
+**Version:** 1.4
+**Date:** 2027-01-01
 **Purpose:** Detailed micro-architecture specification for the generated Delta RTL
 
 ---
@@ -99,6 +99,7 @@ Delta is a Python generator that emits a single self-contained SystemVerilog mod
 - [Multicast Path](ch06_mesh_cell/06_multicast_path.md)
 - [Observability Counters and DFT](ch06_mesh_cell/07_counters_and_dft.md)
 - [Verification Targets](ch06_mesh_cell/08_verification_targets.md)
+- [Resilient Operation (Proposed)](ch06_mesh_cell/09_resilient_operation.md)
 
 ---
 

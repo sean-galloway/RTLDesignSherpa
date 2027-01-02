@@ -41,6 +41,10 @@ Every output port uses strict priority among the classes. To prevent starvation 
 
 Aging alone is not enough for class 2 under heavy class-0/1 load. A bulk minimum reservation guarantees that some fraction of each cycle is spent serving bulk traffic.
 
+> **PROPOSED 2027-01-01:** replace aging and the reservation with strict priority
+> up to a wait threshold, then one weighted round. See the MAS chapter QoS
+> Mechanisms.
+
 ## Non-Interference
 
 Each class has separate VCs and separate injection buffers. Shared buffers let tree-saturation traffic in one class block unrelated traffic even with priority bits, so delta keeps the resources separate. Config class traffic gets its own VC0 slice so control can never be bulk-blocked.

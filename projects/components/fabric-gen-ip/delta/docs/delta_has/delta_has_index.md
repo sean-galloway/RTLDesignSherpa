@@ -25,8 +25,8 @@
 
 ## Overview
 
-**Version:** 1.3
-**Date:** 2026-10-20
+**Version:** 1.4
+**Date:** 2027-01-01
 **Purpose:** High-level hardware architecture specification for the Delta AXI4-Stream crossbar generator, including the planned mesh network mode
 
 ---
@@ -98,6 +98,7 @@
 - [Performance and Verification](ch07_mesh_network/09_performance_and_verification.md)
 - [Deferred Items](ch07_mesh_network/10_deferred_items.md)
 - [Resilient Routing: Open Hazards](ch07_mesh_network/11_resilient_routing.md)
+- [Resilient Operation (Proposed)](ch07_mesh_network/12_resilient_operation.md)
 
 ---
 

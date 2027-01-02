@@ -15,6 +15,14 @@ delta, the tile and RAPIDS; the hazards are written where they bite:
 - TILE_SPEC 11.15 and the 10 open item
 - RAPIDS MAS ch03 `14_tile_header.md`, Ordering Across the Fabric (O1-O3)
 
+## Proposal 2027-01-01
+
+Proposed rulings for R1-R4, the design fork and ordering are written up in
+delta HAS ch07 `12_resilient_operation.md` and MAS ch06
+`09_resilient_operation.md` (v1.4). It replaces the primary-and-alternate table
+entry with a software-written shadow table swapped while the network is empty
+(Micro Architect direction 2027-01-01: software reroutes). Awaiting review.
+
 ## Decide first
 
 - **Design fork:** fully adaptive on both legs, or pinned forward

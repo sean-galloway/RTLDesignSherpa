@@ -70,8 +70,8 @@ Latest revision of every PDF under `projects/components/`.
 | [Bridge_HAS_v0.13.pdf](fabric-gen-ip/bridge/docs/Bridge_HAS_v0.13.pdf) | v0.13 | 3.7 MB | `projects/components/fabric-gen-ip/bridge/docs/` |
 | [Bridge_MAS_v0.13.pdf](fabric-gen-ip/bridge/docs/Bridge_MAS_v0.13.pdf) | v0.13 | 5.9 MB | `projects/components/fabric-gen-ip/bridge/docs/` |
 | [Delta_GAS_v1.2.pdf](fabric-gen-ip/delta/docs/Delta_GAS_v1.2.pdf) | v1.2 | 895 KB | `projects/components/fabric-gen-ip/delta/docs/` |
-| [Delta_HAS_v1.3.pdf](fabric-gen-ip/delta/docs/Delta_HAS_v1.3.pdf) | v1.3 | 1.4 MB | `projects/components/fabric-gen-ip/delta/docs/` |
-| [Delta_MAS_v1.3.pdf](fabric-gen-ip/delta/docs/Delta_MAS_v1.3.pdf) | v1.3 | 1.3 MB | `projects/components/fabric-gen-ip/delta/docs/` |
+| [Delta_HAS_v1.4.pdf](fabric-gen-ip/delta/docs/Delta_HAS_v1.4.pdf) | v1.4 | 1.4 MB | `projects/components/fabric-gen-ip/delta/docs/` |
+| [Delta_MAS_v1.4.pdf](fabric-gen-ip/delta/docs/Delta_MAS_v1.4.pdf) | v1.4 | 1.3 MB | `projects/components/fabric-gen-ip/delta/docs/` |
 | [APB_Crossbar_GAS_v1.1.pdf](fabric-gen-ip/lattice-apbx-xbar/docs/APB_Crossbar_GAS_v1.1.pdf) | v1.1 | 2.0 MB | `projects/components/fabric-gen-ip/lattice-apbx-xbar/docs/` |
 | [APB_Crossbar_HAS_v1.1.pdf](fabric-gen-ip/lattice-apbx-xbar/docs/APB_Crossbar_HAS_v1.1.pdf) | v1.1 | 2.6 MB | `projects/components/fabric-gen-ip/lattice-apbx-xbar/docs/` |
 | [APB_Crossbar_MAS_v1.1.pdf](fabric-gen-ip/lattice-apbx-xbar/docs/APB_Crossbar_MAS_v1.1.pdf) | v1.1 | 2.6 MB | `projects/components/fabric-gen-ip/lattice-apbx-xbar/docs/` |

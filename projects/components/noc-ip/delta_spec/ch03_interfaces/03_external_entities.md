@@ -61,8 +61,10 @@ Tile Layout:
 - **Failover** is a reroute: block the failed link, load tables that send the
   destination ID to the other attachment, and run the drain sequence.
 - **Who notices.** The router detects a link that stops taking packets. An
-  entity whose injection stalls for `cfg_path_timeout` reports it to HIVE-C, and
-  HIVE-C moves to its own standby when an echo misses its deadline.
+  entity whose injection stalls for `cfg_path_timeout` sends an
+  [entity report](../ch02_blocks/07_control_channel.md), and HIVE-C moves it with
+  SELECT_ATTACHMENT. HIVE-C moves to its own standby when an echo misses its
+  deadline.
 - **Partial packets.** A dead link cannot deliver a terminator, so on failover
   the entity discards any packet it had only partly received.
 
@@ -85,6 +87,7 @@ logic [3:0]   rapids_tx_tid;     // Priority from descriptor
 logic [4:0]   rapids_tx_tdest;   // Target tile (0-15)
 logic         rapids_tx_tvalid;
 logic         rapids_tx_tready;  // From the active router (12 or 15)
+logic         rapids_tx_xfer_open; // A transfer is in progress
 
 // DELTA -> RAPIDS (reception)
 logic [127:0] rapids_rx_tdata;
@@ -123,6 +126,7 @@ logic [3:0]   hive_tx_tid;     // Priority or broadcast ID
 logic [4:0]   hive_tx_tdest;   // Target tile or 16 (RAPIDS for DESC)
 logic         hive_tx_tvalid;
 logic         hive_tx_tready;  // From the active router (3 or 0)
+logic         hive_tx_xfer_open; // A transfer is in progress
 
 // DELTA -> HIVE-C (reception)
 logic [127:0] hive_rx_tdata;

@@ -62,32 +62,22 @@ Packet arrives at input buffer
 
 ## 3.3 Routing Logic by Packet Type
 
-### PKT_DATA (0b00)
+### PKT_DATA, PKT_DESC and PKT_STATUS
 
-Route to compute tile or RAPIDS based on TDEST:
+These are routed by TDEST alone, through the route table. The packet type only
+limits which destinations are legal:
 
-```verilog
-if (pkt_tdest == 5'd16) begin
-    // Destination: RAPIDS DMA (virtual tile 16)
-    route_to_virtual_tile(16);  // Via tile 12 south port
-end else if (pkt_tdest < 5'd16) begin
-    // Destination: Physical tile 0-15
-    route_via_xy_algorithm(current_tile, pkt_tdest[3:0]);
-end else begin
-    // Invalid destination
-    drop_packet();
-    set_error_flag(ERR_INVALID_DEST);
-end
-```
+| Type | Legal TDEST |
+|---|---|
+| PKT_DATA | 0-15, 16 (RAPIDS) |
+| PKT_DESC | 16 (RAPIDS) |
+| PKT_STATUS | 17 (HIVE-C) |
 
-### PKT_DESC (0b01)
+: Legal destinations
 
-Always route to RAPIDS (only valid destination):
-
-```verilog
-// PKT_DESC always goes to RAPIDS (virtual tile 16)
-route_to_virtual_tile(16);
-```
+The injection port checks this before accepting a packet. An illegal packet is
+consumed through TLAST, sets ERR_INVALID_DEST and is not counted as created, so
+nothing with an illegal destination reaches a route table.
 
 ### PKT_CONFIG (0b10) and Multicast
 
@@ -147,15 +137,6 @@ end
 Multicast of PKT_DATA, for example one weight set to many tiles, is not
 supported. A multi-flit copy would need either room for the whole packet in each
 FIFO or a deadlock rule for branches that hold several outputs at once.
-
-### PKT_STATUS (0b11)
-
-Always route to HIVE-C monitoring aggregator:
-
-```verilog
-// PKT_STATUS always goes to HIVE-C (virtual tile 17)
-route_to_virtual_tile(17);
-```
 
 ## 3.4 XY Routing Implementation
 

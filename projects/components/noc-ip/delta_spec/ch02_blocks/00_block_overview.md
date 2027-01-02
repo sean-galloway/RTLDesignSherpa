@@ -61,7 +61,7 @@ Per-Tile Architecture
 ### 1. Router Block
 - **Purpose**: Route packets between five ports (N/S/E/W/Local)
 - **Key Components**:
-  - Input buffers (8 flits per port)
+  - Input FIFOs per port: 4 flits for VC0, 8 for VC1
   - Packet classifier (TUSER/TDEST decode)
   - Virtual channel allocator (2 VCs per link)
   - 10×5 crossbar with per-output arbitration
@@ -108,7 +108,7 @@ Per-Tile Architecture
 Packet arrives at tile 1's West input port:
 
 1. Input Buffer receives packet
-   - Stores 8 flits deep
+   - Stores into the VC1 FIFO (8 flits)
    - Sends credit back to upstream
 
 2. Packet Classifier examines header
@@ -127,7 +127,7 @@ Packet arrives at tile 1's West input port:
    - No conflicts with other ports
 
 5. Output register stages the flit
-   - Dequeues from East buffer
+   - Loads from the West input FIFO
    - Sends to East neighbor
    - Returns credit to West input
 ```

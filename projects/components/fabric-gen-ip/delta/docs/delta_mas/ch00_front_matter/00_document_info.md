@@ -28,8 +28,8 @@
 | Property | Value |
 |----------|-------|
 | Document Title | Delta Micro-Architecture Specification |
-| Version | 1.3 |
-| Date | 2026-10-20 |
+| Version | 1.4 |
+| Date | 2027-01-01 |
 | Status | Released |
 | Classification | Open Source - MIT License |
 
@@ -43,6 +43,7 @@
 | 1.1 | 2026-10-12 | RTL Design Sherpa | AMBA 5 interface parity per IHI 0051B ch. 5 (issue #102): `TPARITY`/`PW_WIDTH`/`--parity-width` replaced by the odd-parity check signals `TDATACHK` ... `TWAKEUPCHK` (spec widths, checked at every port, sticky `*_parity_error`), matching `rtl/amba/axis5`. First `dv/` suite. |
 | 1.2 | 2026-10-20 | RTL Design Sherpa | Block diagrams redrawn to the repo element key (v3): class fills, double-bordered registered blocks, green return paths and a generated key under each figure. No technical content changed. |
 | 1.3 | 2026-10-20 | RTL Design Sherpa | Section (h2) headings now open a new page, the pipeline default. No technical content changed. |
+| 1.4 | 2027-01-01 | RTL Design Sherpa | Proposed, not implemented: path timeout and blocking, software rerouting with drain, retry by the initiator, and threshold-then-weighted class arbitration. |
 
 : Revision History
 

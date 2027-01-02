@@ -29,17 +29,24 @@ new routes around it.
 ## 6.1 Detection
 
 - **Path:** one router output port and the link behind it.
-- **Suspect:** a flit is waiting for the port and nothing has transferred for
-  `cfg_path_timeout` cycles.
-- **Timeout:** the router then probes the neighbor on the control channel. It is
-  a timeout if the neighbor does not answer, or answers that it has room. A
-  neighbor that answers that it is full is congested, not broken, and is not
-  counted. Without this test, one dead link would also block every healthy link
-  queued up behind it.
-- **Two strikes:** two consecutive timeouts block the port. A transfer clears
-  the count.
+- **Suspect, router link:** some VC has credits outstanding and no credit has
+  come back for `cfg_path_timeout` cycles. A VC with nothing waiting in the
+  neighbor is never suspect, so a packet stalled upstream does not implicate
+  this link.
+- **Timeout:** the router holds that VC and probes the neighbor, which answers
+  with the number of free slots in that input FIFO. It is a timeout if there is
+  no answer, or if the neighbor has more free slots than the sender has credits,
+  which means flits or credits were lost. Equal numbers mean the neighbor is
+  congested, not broken.
+- **Delivery link to RAPIDS or HIVE-C:** suspect when TVALID waits for TREADY for
+  `cfg_path_timeout` cycles. It is a timeout if the entity does not answer a
+  probe or answers that it has room.
+- **Two strikes:** two consecutive timeouts block the port. A returned credit
+  (or an accepted beat) clears the count.
 - **Blocked:** the port leaves arbitration on every VC until software unblocks
   it.
+- **Commands:** a router also probes a link that keeps it waiting while it
+  handles a command (see [Control Channel](07_control_channel.md)).
 
 ## 6.2 Rerouting
 
@@ -84,8 +91,7 @@ routing is used while any port is blocked.
   cuts the entity off.
 - A dead router, corrupted data, and a router stuck with full buffers are not
   detected by this scheme.
-- A link whose data wires fail while its neighbor still answers probes with
-  "full" is not detected.
+- A flit corrupted in place, with its credit still returned, is not detected.
 
 ---
 

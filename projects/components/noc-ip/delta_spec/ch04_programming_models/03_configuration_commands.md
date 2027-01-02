@@ -23,11 +23,15 @@
 
 # 3. Configuration Commands
 
-## 3.1 Common PKT_CONFIG Commands
+## 3.1 Command Codes
+
+Set-up commands travel as PKT_CONFIG packets. Routing, drain, fence and retry
+commands travel on the control channel (section 3.2).
 
 ```
 Command Code: 0x0001 - SET_ROUTING_MODE
   Payload[1:0] = context_id (0-3)
+  Payload[2]   = shadow bank
   
 Command Code: 0x0002 - UPDATE_ROUTE_TABLE
   Control channel only: one message writes one input port's 18 entries

@@ -33,11 +33,11 @@ Bits [2:0]:   router_state
   011 = QUIESCENT (context switch prep)
   100 = ERROR (protocol violation detected)
 
-Bits [7:3]:   north_buf_occupancy [0-8] (input buffer)
-Bits [12:8]:  south_buf_occupancy [0-8]
-Bits [17:13]: east_buf_occupancy [0-8]
-Bits [22:18]: west_buf_occupancy [0-8]
-Bits [27:23]: local_buf_occupancy [0-8]
+Bits [7:3]:   north_buf_occupancy [0-12] (input buffer)
+Bits [12:8]:  south_buf_occupancy [0-12]
+Bits [17:13]: east_buf_occupancy [0-12]
+Bits [22:18]: west_buf_occupancy [0-12]
+Bits [27:23]: local_buf_occupancy [0-12]
 
 Bits [31:28]: Reserved
 ```
@@ -81,7 +81,7 @@ Bits [3:0]:   north_vc0_credits [0-4]
 Bits [7:4]:   south_vc0_credits [0-4]
 Bits [11:8]:  east_vc0_credits [0-4]
 Bits [15:12]: west_vc0_credits [0-4]
-Bits [19:16]: local_vc0_credits [0-4]
+Bits [19:16]: local_vc0_credits: 1 if the output register is free
 Bits [31:20]: Reserved
 ```
 
@@ -92,7 +92,7 @@ Bits [3:0]:   north_vc1_credits [0-8]
 Bits [7:4]:   south_vc1_credits [0-8]
 Bits [11:8]:  east_vc1_credits [0-8]
 Bits [15:12]: west_vc1_credits [0-8]
-Bits [19:16]: local_vc1_credits [0-8]
+Bits [19:16]: local_vc1_credits: 1 if the output register is free
 Bits [31:20]: Reserved
 ```
 

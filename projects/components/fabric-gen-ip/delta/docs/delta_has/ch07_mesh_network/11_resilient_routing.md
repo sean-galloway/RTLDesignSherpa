@@ -34,6 +34,9 @@ flit's path then depends on table state even with no failure, so a request
 and its reply can take different paths. This section records what that
 breaks, under correct configuration.
 
+> **PROPOSED 2027-01-01:** rulings for R1-R4, the design fork and ordering are in
+> Resilient Operation (Proposed).
+
 ## Design Fork: Which Leg Adapts
 
 Delta routes per packet: the head flit picks the output and the body follows

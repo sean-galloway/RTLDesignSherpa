@@ -43,6 +43,30 @@ The arbiter uses strict priority by default: a class-0 request always wins over 
 
 Aging alone is not enough. Under sustained latency traffic, bulk could still be starved because every fresh class-1 request would preempt the aged class-2 grant. The cell therefore maintains a bulk minimum reservation counter: after a programmable number of consecutive higher-priority grants, the next grant is forced to class 2 regardless of pending higher-priority requests [D1][Q5]. This guarantees a floor of bulk bandwidth without relying on traffic patterns.
 
+## Threshold Then Weighted Round (Proposed)
+
+> **PROPOSED 2027-01-01, not implemented.** Replaces aging and the bulk minimum
+> reservation described above (Micro Architect direction: strict priority until a
+> time threshold, then weighted arbitration).
+
+Each output serves latency over bulk strictly, until an eligible bulk head has
+waited `cfg_starve_thresh` cycles. It then runs one weighted round: a bulk packet
+first, then the two classes alternate until each has used its weight. Weights
+count packets, because a grant is held to TLAST. Inputs within a class are still
+picked by `arbiter_matrix`.
+
+| Setting | Reset | Meaning |
+|---|---|---|
+| `cfg_starve_thresh` | 64 | Bulk wait, in cycles, that starts a round; 0 = strict priority only |
+| `cfg_lat_weight` | 4 | Latency packets per round |
+| `cfg_bulk_weight` | 1 | Bulk packets per round |
+
+: Proposed arbitration settings
+
+The settings are written by config packet, in place of the `AGING_LIMIT`
+parameter. A bulk head therefore waits at most the threshold plus the time of the
+packet already holding the output, or of one round's latency packets.
+
 ## Class Non-Interference
 
 Priority bits are insufficient when traffic classes share buffers. Tree-saturation in one class can block unrelated traffic through a shared input buffer even if that traffic has a priority bit [P14: §15.5]. Delta avoids this by giving each class its own VC *and* its own injection buffer at the local port. Config traffic rides a dedicated slice of VC0 so control can never be bulk-blocked.

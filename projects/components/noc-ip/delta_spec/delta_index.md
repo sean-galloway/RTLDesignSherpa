@@ -26,6 +26,10 @@
 > has no RTL. The live Delta component is at
 > `projects/components/fabric-gen-ip/delta/` (RTL + `delta_has`
 > hardware-architecture docs).
+>
+> **Closed 2027-01-01.** The arbitration, rerouting, drain and retry ideas added
+> here were carried into the Delta HAS and MAS v1.4 as proposals. Do not extend
+> this draft; where the two differ, the Delta books govern.
 
 # DELTA Network Specification Index
 **Distributed Execution Layer for Tensor Acceleration**

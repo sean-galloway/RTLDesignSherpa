@@ -29,7 +29,7 @@ Each router/tile has configuration registers:
 
 ```
 Base + 0x00: MODE_SELECT       (RO) - Active context [1:0]
-Base + 0x04: ROUTE_TABLE_BASE  (RO) - Current routing table address
+Base + 0x04: ACTIVE_BANK       (RO) - Route table bank in use [0]
 Base + 0x08-0x1C: Reserved
 Base + 0x20: FILTER_ENABLE     (RW) - Enable packet type filtering
 Base + 0x24: ALLOWED_TYPES     (RW) - Permitted TUSER values (bitmask)
@@ -43,6 +43,7 @@ Base + 0x40: VC1_CREDITS       (RO) - Available VC1 credits
 Base + 0x44: ARB_CONFIG        (RW) - VC weights and starvation threshold
 Base + 0x48: PATH_TIMEOUT      (RW) - cfg_path_timeout in cycles (0 = off)
 Base + 0x4C: PORT_BLOCKED      (RO) - Blocked ports [3:0] = W,E,S,N
+Base + 0x50: PROBE_TIMEOUT     (RW) - cfg_probe_timeout in cycles, 16 bits, reset 64
 ```
 
 ## 1.2 MODE_SELECT Register (Offset 0x00)

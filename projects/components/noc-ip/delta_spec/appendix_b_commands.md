@@ -27,7 +27,7 @@
 
 | Code | Command | Payload | Description |
 |------|---------|---------|-------------|
-| 0x0001 | SET_ROUTING_MODE | context_id[1:0] | Set the routing context taken up at the next commit |
+| 0x0001 | SET_ROUTING_MODE | context_id[1:0], bank | Set the routing context taken up at the next commit |
 | 0x0002 | UPDATE_ROUTE_TABLE | bank, in_port[2:0], 18 ports | Write one input port's row of the shadow table |
 | 0x0004 | SET_PRIORITY_WEIGHTS | vc0_wt[7:0], vc1_wt[7:0], thresh[15:0] | Set VC weights and starvation threshold |
 | 0x0008 | FLUSH_BUFFERS | none | Last resort: discard everything in flight |
@@ -44,12 +44,14 @@
 | 0x4000 | READ_RX_COUNT | channel[3:0] | Read a receiver's byte count |
 | 0x4001 | CANCEL_RX | channel[3:0] | Reset a receiver before a retry |
 | 0x4002 | RESEND | destination[4:0] | Ask a tile to send a transfer again |
+| 0x4003 | READ_TX_COUNT | channel[3:0] | Read a source's byte count |
+| 0x4004 | SELECT_ATTACHMENT | A or B | Choose the RAPIDS attachment |
 
 ## B.2 Broadcast vs Unicast
 
 **Broadcast (tile_mask = 0xFFFF):**
 - Reaches all 16 tiles
-- Used for global configuration (context switch, reset stats)
+- Used for global configuration (weights, reset stats)
 
 **Multicast (tile_mask = subset):**
 - Reaches specific tiles
@@ -57,7 +59,7 @@
 
 **Unicast (tile_mask = single bit):**
 - Reaches one tile
-- Example: Update custom route on tile 7 (mask = 0x0080)
+- Example: Set congestion threshold on tile 7 (mask = 0x0080)
 
 ## B.3 Command Examples
 

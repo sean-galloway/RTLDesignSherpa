@@ -39,14 +39,22 @@ logic         TVALID;  // Data valid
 logic         TREADY;  // Receiver ready (backpressure)
 ```
 
+**Router-to-router links** use credits instead of TREADY. Each link direction has
+two return wires, `credit_vc0` and `credit_vc1`, each a one-cycle pulse per slot
+freed. TREADY applies to injection and delivery ports.
+
+**Injection ports** also carry `xfer_open` from the source, high from the first
+beat of a transfer to its last
+([reconfiguration](../ch04_programming_models/02_context_switching.md)).
+
 ## 1.2 TID Field Usage
 
 **CRITICAL:** The TID field serves different purposes based on packet type:
 
 | Packet Type | TID Meaning | Set By | Preserved By Router |
 |-------------|-------------|--------|---------------------|
-| PKT_DATA (to RAPIDS) | Source Tile ID (0-15) | Tile NI (enforced) | Yes - never modified |
-| PKT_DATA (to Tiles) | Priority/Sequence | RAPIDS MM2S | Yes |
+| PKT_DATA (from a tile) | Source Tile ID (0-15) | Tile NI (enforced) | Yes - never modified |
+| PKT_DATA (from RAPIDS) | Priority/Sequence | RAPIDS MM2S | Yes |
 | PKT_DESC | Priority Level | HIVE-C | Yes |
 | PKT_CONFIG | Broadcast ID | HIVE-C/SERV | Yes |
 | PKT_STATUS | Reporting Tile ID | SERV (= MY_TILE_ID) | Yes |

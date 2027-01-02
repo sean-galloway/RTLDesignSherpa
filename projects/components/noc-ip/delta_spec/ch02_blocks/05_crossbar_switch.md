@@ -58,12 +58,17 @@ cycle, and no output waits on another output's choice.
 ## 5.3 Routing an Input FIFO
 
 The head flit at the front of a FIFO selects the output from its TDEST. The FIFO
-keeps that choice until its TLAST flit leaves. Route tables change only while the
+keeps that choice until its TLAST flit leaves. A PKT_CONFIG flit instead selects
+one or more outputs from its tile mask
+([multicast](03_packet_classifier.md)). Route tables change only while the
 network is empty, so no packet sees two tables.
 
 If the chosen output is blocked, the FIFO discards the packet one flit per cycle
-without arbitrating, and counts it as described in
-[section 2.4](../ch04_programming_models/02_context_switching.md).
+without arbitrating, through its TLAST flit even if the port is unblocked
+meanwhile, and counts it as described in
+[section 2.4](../ch04_programming_models/02_context_switching.md). Blocking an
+output also frees both of its VCs, because the owner's TLAST flit will never be
+sent there.
 
 ## 5.4 Output Arbitration
 
@@ -88,10 +93,12 @@ nothing. A stalled owner blocks its own VC on that output and never the other VC
 // Stage 1, per output port. Index i is an input port, v a VC.
 // want[v][i]: FIFO (i,v) is not empty and is routed to this output.
 // tail[v][i]: the flit at its front has TLAST.
+// blocked: this output is blocked; want is then 0.
 // vcN_has_packet = has_flit[N]; grant[N] = grant_vcN.
 logic [4:0] want [2], tail [2];
 logic       owned [2], has_flit [2], grant [2];
 logic [2:0] owner [2], last [2], pick [2];
+logic       blocked;
 
 always_comb begin
     for (int v = 0; v < 2; v++) begin
@@ -123,13 +130,15 @@ always_ff @(posedge clk or negedge rst_n) begin
                 owned[v] <= !tail[v][pick[v]];
                 owner[v] <= pick[v];
             end
+            if (blocked) owned[v] <= 1'b0;
         end
     end
 end
 ```
 
-A grant pops FIFO `(pick[v], v)` and loads its front flit into the output
-register.
+A grant loads the front flit of FIFO `(pick[v], v)` into the output register and
+pops it. A multicast flit is popped only when its last branch has been granted,
+and each copy carries its own `out_mask` in TDATA[15:0].
 
 ## 5.5 Flow Control at the Output
 

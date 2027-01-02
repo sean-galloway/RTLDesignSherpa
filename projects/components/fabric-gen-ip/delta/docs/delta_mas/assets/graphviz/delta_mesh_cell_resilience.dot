@@ -1,0 +1,33 @@
+// Proposed resilience additions to delta_mesh_cell (not implemented).
+digraph delta_mesh_cell_resilience {
+    rankdir=TB;
+    graph [splines=ortho, nodesep=1.5, ranksep=0.8, fontname="Helvetica"];
+    node  [fontname="Helvetica", fontsize=11, style=filled, fillcolor="white", penwidth=1.2, shape=box];
+    edge  [fontname="Helvetica", fontsize=10, color="#333333", arrowsize=0.8];
+
+    in   [label="Input links\n9 ports x 2 VCs", style="rounded,filled", fillcolor="#E2EFDA"];
+    fifo [label="Input VC buffers\nabort tail, discard", shape=cylinder, fillcolor="#E8DFF5"];
+    tbl  [label="Route table\nactive + shadow bank", shape=cylinder, fillcolor="#E8DFF5"];
+    cfg  [label="Flood / echo\ncommand plane", peripheries=2, fillcolor="#D6E4F0"];
+    arb  [label="Per-output class arbiter", shape=invtrapezium, fillcolor="#FFE699", margin="0.2,0.1"];
+    cnt  [label="Link and drain\ncounters", peripheries=2, fillcolor="#D6E4F0"];
+    tmr  [label="Path timers\nblocked mask", peripheries=2, fillcolor="#D6E4F0"];
+    ev   [label="MonBus event source", peripheries=2, fillcolor="#D6E4F0"];
+    out  [label="Output links and MonBus", style="rounded,filled", fillcolor="#E2EFDA", penwidth=2.2, width=9];
+
+    { rank=same; tbl; fifo; cfg; }
+    { rank=same; cnt; arb; tmr; }
+
+    in   -> fifo [xlabel="flits"];
+    in   -> cfg  [xlabel="commands"];
+    tbl  -> fifo [style=dashed, xlabel="output port"];
+    cfg  -> tbl  [style=dashed, xlabel="writes"];
+    fifo -> arb  [xlabel="requests"];
+    tmr  -> arb  [style=dashed, xlabel="blocked"];
+    arb  -> cnt  [style=dashed, xlabel="heads"];
+    arb  -> out  [xlabel="flits"];
+    arb  -> tmr  [style=dashed, xlabel="waiting, sent"];
+    tmr  -> ev   [xlabel="timeout, blocked"];
+    ev   -> out  [xlabel="events"];
+    cfg  -> out  [xlabel="commands, replies"];
+}

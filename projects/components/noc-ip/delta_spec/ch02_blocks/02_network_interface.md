@@ -127,8 +127,8 @@ The TID field serves different purposes based on packet type. The NI hardware en
 
 | Packet Type | TID Meaning | Set By | Enforced By NI |
 |-------------|-------------|--------|----------------|
-| PKT_DATA (to RAPIDS) | Source Tile ID (0-15) | NI (forced) | YES - override |
-| PKT_DATA (to Tiles) | Priority/Sequence | RAPIDS MM2S | NO - pass through |
+| PKT_DATA (from a tile) | Source Tile ID (0-15) | NI (forced) | YES - override |
+| PKT_DATA (from RAPIDS) | Priority/Sequence | RAPIDS MM2S | NO - pass through |
 | PKT_DESC | Priority Level | HIVE-C | NO - pass through |
 | PKT_CONFIG | Broadcast ID | HIVE-C/SERV | NO - pass through |
 | PKT_STATUS | Reporting Tile ID | NI (forced) | YES - override |
