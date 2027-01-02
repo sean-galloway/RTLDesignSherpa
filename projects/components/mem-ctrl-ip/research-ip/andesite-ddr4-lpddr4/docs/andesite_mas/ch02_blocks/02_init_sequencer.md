@@ -62,8 +62,8 @@ All timing values are runtime CSRs, not parameters. That's the family rule: a ti
 | `tinit1_csr` | in | `TINIT_WIDTH` | `tINIT1` wait, runtime CSR |
 | `tinit3_csr` | in | `TINIT_WIDTH` | `tINIT3` wait, runtime CSR |
 | `tinit4_csr` | in | `TINIT_WIDTH` | `tINIT4` wait, runtime CSR |
-| `tdllk_csr` | in | `TINIT_WIDTH` | `tDLLK` wait, runtime CSR |
-| `tzqinit_csr` | in | `TINIT_WIDTH` | `tZQinit` wait, runtime CSR |
+| `tdllk_csr` | in | `TINIT_WIDTH` | `tDLLK` wait: the runtime CSR plus `CMD_DELAY`, as `tzqinit_csr` |
+| `tzqinit_csr` | in | `TINIT_WIDTH` | `tZQinit` wait: the runtime CSR plus `CMD_DELAY`, so it counts from the `ZQCL` on the wire |
 | `tmrd_csr` | in | `TINIT_WIDTH` | `tMRD` wait, runtime CSR |
 | `tmod_csr` | in | `TINIT_WIDTH` | `tMOD` wait, runtime CSR |
 | `mr_image_out` | out | packed MR vector | current MR value for `mode_register` |

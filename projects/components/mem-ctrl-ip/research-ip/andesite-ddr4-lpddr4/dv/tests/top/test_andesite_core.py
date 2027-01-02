@@ -33,6 +33,7 @@ import pytest
 from cocotb.triggers import RisingEdge
 from cocotb_test.simulator import run
 
+from CocoTBFramework.components.dfi.dfi_packet import DRAMCommand
 from TBClasses.shared.filelist_utils import get_sources_from_filelist
 from TBClasses.shared.utilities import get_paths, sim_build_path
 
@@ -62,7 +63,10 @@ TINIT3_T_INIT_WAIT = 200
 # straight from the sequencer: the slack the RESET#-to-CKE spacing may carry
 # above tINIT3 (the sequencer's own +1 and the crossing)
 CKE_PATH_SLACK = 16
-_TB_KW = {"tinit3_is_twice_t_init_wait": {"t_init_wait": TINIT3_T_INIT_WAIT}}
+# tzqinit_holds_on_the_wire: JESD79-4 tZQinit, 1024 CK
+TZQINIT_MC = 1024 // DFI_RATE
+_TB_KW = {"tinit3_is_twice_t_init_wait": {"t_init_wait": TINIT3_T_INIT_WAIT},
+          "tzqinit_holds_on_the_wire": {"t_zqinit_wait": TZQINIT_MC}}
 _INIT_CYCLES = {"tinit3_is_twice_t_init_wait": 4000}
 # ODT reaches the pins through a 3-flop dfi_clk synchronizer (diorite_core's
 # g_odt_sync): the cycles a change of init_done / odt_static_i may take
@@ -93,6 +97,23 @@ async def cocotb_test_andesite_core(dut):
         if not c:
             fails.append(m); tb.log.error(m)
 
+    early, first_seen = None, {}
+
+    async def watch_first():
+        # both commands through one observer: its sampling delay cancels
+        cycle = 0
+        while "ACT" not in first_seen:
+            await RisingEdge(dut.dfi_clk)
+            cycle += 1
+            for name in ("ZQCL", "ACT"):
+                if (name not in first_seen
+                        and tb.dfi_slave.cmd_counts.get(DRAMCommand[name], 0)):
+                    first_seen[name] = cycle
+
+    if tt == "tzqinit_holds_on_the_wire":
+        # queued before init_done, so the first ACT goes out at once
+        cocotb.start_soon(watch_first())
+        early = cocotb.start_soon(tb.axi_wr.single_write(0x0001_0000, _pattern(5)))
     ok = await tb.complete_init(max_cycles=init_cycles)
     chk(ok, "init never completed, so nothing below it can be measured")
     if not ok:
@@ -281,6 +302,21 @@ async def cocotb_test_andesite_core(dut):
         acts = tb.stat('stat_act_o')
         chk(acts >= NUM_BANKS,
             f"stat_act is {acts} after traffic on all {NUM_BANKS} banks")
+    elif tt == "tzqinit_holds_on_the_wire":
+        # memory-controllers BUG-040: the ZQCL spends the release delay in the
+        # scheduler, the first ACT does not
+        for _ in range(200):
+            await RisingEdge(dut.dfi_clk)
+            if "ACT" in first_seen:
+                break
+        chk({"ZQCL", "ACT"} <= set(first_seen),
+            f"saw only {first_seen} on the wire: nothing was tested")
+        gap = first_seen.get("ACT", 0) - first_seen.get("ZQCL", 0)
+        tb.log.info(f"ZQINIT CHECK: first ACT {gap} cycles after the ZQCL on the "
+                    f"wire, tZQinit {TZQINIT_MC}")
+        chk(gap >= TZQINIT_MC,
+            f"first ACT {gap} cycles after the ZQCL on the wire, tZQinit is {TZQINIT_MC}")
+        await early
     elif tt == "tinit3_is_twice_t_init_wait":
         ev = await pins
         tinit3 = 2 * TINIT3_T_INIT_WAIT
@@ -352,7 +388,8 @@ _FUNC = _GATE + ["bank_group_and_bank_address_do_not_alias",
                  "multi_burst_records_land_and_read_back",
                  "concurrent_ids_across_banks",
                  "tinit3_is_twice_t_init_wait",
-                 "odt_static_follows_init_done"]
+                 "odt_static_follows_init_done",
+                 "tzqinit_holds_on_the_wire"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)

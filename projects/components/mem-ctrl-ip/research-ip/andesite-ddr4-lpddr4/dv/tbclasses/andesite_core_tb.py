@@ -201,11 +201,13 @@ class AndesiteCoreTB:
                  num_ranks: int = 1, axi_id_width: int = 8,
                  axi_addr_width: int = 32, dram_beat_width: int = 64,
                  dram_device_width: int = 64, cl: int = 11, cwl: int = 9,
-                 t_init_wait: int = 4, odt_static: int = 1):
+                 t_init_wait: int = 4, t_zqinit_wait: int = 4, odt_static: int = 1):
         self.dut = dut
         # INIT_TIMING0.t_init_wait: RESET# low (tINIT1), and twice it is
         # RESET# high to CKE (tINIT3, memory-controllers BUG-032)
         self.t_init_wait = t_init_wait
+        # INIT_TIMING: ZQCL to the first command (short unless a cell checks it)
+        self.t_zqinit_wait = t_zqinit_wait
         # PHY_TIMING.odt_static (reset 1): DFI ODT high once init is done
         self.odt_static = odt_static
         self.log = logging.getLogger("andesite_core_tb")
@@ -349,7 +351,7 @@ class AndesiteCoreTB:
         d.t_rfc_wait_i.value = 2
         d.t_cke_wait_i.value = 4
         d.t_mod_wait_i.value = 4
-        d.t_zqinit_wait_i.value = 4
+        d.t_zqinit_wait_i.value = self.t_zqinit_wait
         d.init_restart_i.value = 0
         # DDR4 MR images: the register map's reset set (a valid DDR4-1600
         # set with the data mask on), by name. They were all 0 until

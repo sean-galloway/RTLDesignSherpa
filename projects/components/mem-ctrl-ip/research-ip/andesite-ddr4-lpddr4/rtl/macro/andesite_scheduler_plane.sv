@@ -402,6 +402,10 @@ module andesite_scheduler_plane
     assign w_mr0_init = mr0_i | MR0_DLL_RESET;
     assign w_mr5_init = mr5_i & ~MR5_DBI_BITS;
 
+    // tDLLK / tZQinit count from the ZQCL on the wire. The sequencer starts them
+    // when the scheduler takes the command, which then spends the release delay
+    // (CMD_DELAY) on the way out; the first ACT does not (memory-controllers
+    // BUG-040).
     mc_xddr4_init_sequencer #(
         .TINIT_WIDTH(TINIT_W),
         .ADDR_WIDTH (18),
@@ -416,8 +420,8 @@ module andesite_scheduler_plane
         .tinit1_csr         (TINIT_W'(t_init_wait_i)),
         .tinit3_csr         (w_tinit3),
         .tinit4_csr         (TINIT_W'(t_cke_wait_i)),
-        .tdllk_csr          (TINIT_W'(t_dll_wait_i)),
-        .tzqinit_csr        (TINIT_W'(t_zqinit_wait_i)),
+        .tdllk_csr          (TINIT_W'(t_dll_wait_i) + TINIT_W'(CMD_DELAY)),
+        .tzqinit_csr        (TINIT_W'(t_zqinit_wait_i) + TINIT_W'(CMD_DELAY)),
         .tmrd_csr           (TINIT_W'(t_mrd_wait_i)),
         .tmod_csr           (TINIT_W'(t_mod_wait_i)),
         .csr_mr0_image      (w_mr0_init),      // + A8 DLL reset

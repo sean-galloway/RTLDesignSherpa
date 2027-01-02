@@ -116,7 +116,7 @@ register never carried latency shadows.
 | `t_cke_wait_i` | in | 16 | `tINIT4` — CKE to first MRS |
 | `t_mrd_wait_i` | in | 8 | `tMRD` — MRS-to-MRS gap (zero-extended) |
 | `t_mod_wait_i` | in | 16 | `tMOD` — last MRS to ZQCL |
-| `t_dll_wait_i` / `t_zqinit_wait_i` | in | 16 | `tDLLK` / `tZQinit` |
+| `t_dll_wait_i` / `t_zqinit_wait_i` | in | 16 | `tDLLK` / `tZQinit`; the plane adds `CMD_DELAY` to both |
 | `mr0_i` … `mr6_i` | in | 16 ×7 | DDR4 MR images; the P1 FSM writes MR3, MR6, MR5, MR4, MR2, MR1, MR0 |
 | `dram_reset_n_o` / `cke_o` | out | 1 | DRAM RESET# / CKE pins, driven by the P1 init FSM |
 | `init_done_o` / `init_err_o` | out | 1 | init complete / unsupported-memtype or watchdog error |

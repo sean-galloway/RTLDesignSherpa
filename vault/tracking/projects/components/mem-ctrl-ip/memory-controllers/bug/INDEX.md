@@ -14,16 +14,14 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 6 | accepted, not started (the BUG-000 template is not counted) |
+| [open/](open/) | 5 | accepted, not started (the BUG-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 34 | done (kept for history) |
+| [closed/](closed/) | 35 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
 ## Open
 
-- **BUG-040** -- DDR4 init: the ZQCL wait probably ends before tZQinit on the wire (andesite, diorite). The DDR3 twin is
-  BUG-039; not simulated. [open/BUG-040.md](open/BUG-040.md).
 - **BUG-034** -- LPDDR3 init waits tDLLK where it should wait tZQinit after ZQ calibration. Reported by the 2026-12-29 external audit, not fixed.
   [open/BUG-034.md](open/BUG-034.md).
 - **BUG-035** -- granite: LPDDR2 training demand is tied to zero with the bank FIFO store. Reported by the 2026-12-29 external audit, not fixed.
@@ -44,6 +42,8 @@ None.
 
 ## Closed
 
+- **BUG-040** -- DDR4 init let the first ACT reach the DRAM before tZQinit ended (andesite 250, diorite 252 of 256).
+  CLOSED 2027-01-02: the wait carries the release delay, as BUG-039. [closed/BUG-040.md](closed/BUG-040.md).
 - **BUG-039** -- DDR3 init let the first ACT reach the DRAM 2 cycles before tZQinit ended (gabbro, scoria).
   CLOSED 2027-01-02: the ZQCL wait carries the release delay. [closed/BUG-039.md](closed/BUG-039.md).
 - **BUG-022** -- restart quiesce could drop RESET# on a PRE still in the release line. CLOSED 2027-01-02:

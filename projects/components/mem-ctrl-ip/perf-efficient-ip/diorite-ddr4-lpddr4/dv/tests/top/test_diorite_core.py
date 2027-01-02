@@ -69,6 +69,8 @@ _PIPE_SLACK = 16
 
 # Per-cell knobs, handed to the runner explicitly (extra_env), not patched in.
 _CELLS = {
+    # requests queued before init_done: the first ACT goes out at once
+    "queued_init": {"n": 0, "cdc": 1, "knobs": {}},
     "init":          {"n": 0,  "cdc": 1, "knobs": {}},
     "data":          {"n": 96, "cdc": 1, "knobs": {}},
     "data_1clk":     {"n": 96, "cdc": 0, "knobs": {}},
@@ -108,6 +110,10 @@ async def cocotb_test_diorite_core(dut):
 
     tb.log.info(f"cell {tt} seed {seed} n {n}")
     await tb.start()
+    early = []
+    if tt == "queued_init":
+        early = [cocotb.start_soon(tb._write(j, a, j + 1)) for j, a in
+                 enumerate(tb.make_addresses(random.Random(seed), 8))]
     ok = await tb.complete_init()
     chk(ok, "init_done never rose; nothing below it can be measured")
     assert ok, f"init never completed (init_err_o {tb.sig('init_err_o')})"
@@ -146,6 +152,25 @@ async def cocotb_test_diorite_core(dut):
     chk(int(dut.phy_dfi_cke.value) & 1 and int(dut.phy_dfi_reset_n.value),
         "RESET#/CKE not high after init")
     idone = ev.get("init_done")
+
+    if tt == "queued_init":
+        # memory-controllers BUG-040: init_done follows the ZQCL by tZQinit at
+        # the sequencer, but the ZQCL reaches the wire a release delay later
+        t_zq = slave._last_zq[0]
+        for t in early:
+            await t
+        for _ in range(40):
+            await RisingEdge(dut.aclk)
+        acts = [w[0] for w in tb.wire if w[1] == 0]   # act_n low
+        chk(acts, "no ACT on the wire: nothing was tested")
+        gap, need = (acts[0] if acts else 0) - t_zq, tb.jedec["tZQCL"]
+        tb.log.info(f"ZQINIT CHECK: first ACT {gap} cycles after the ZQCL on the "
+                    f"wire, tZQinit {need}")
+        chk(gap >= need, f"first ACT {gap} cycles after the ZQCL, tZQinit is {need}")
+        chk(not slave.jedec_violations,
+            f"JEDEC violations: {slave.jedec_violations[:3]}")
+        assert not fails, f"{len(fails)} check(s) failed:\n  " + "\n  ".join(fails)
+        return
 
     if tt == "bank_groups":
         # Two addresses that differ only in the bank-group bits, two that
@@ -293,7 +318,8 @@ async def cocotb_test_diorite_core(dut):
 
 
 _GATE = ["init", "data"]
-_FUNC = _GATE + ["data_1clk", "refresh", "zq", "ddr4_encoding", "bank_groups"]
+_FUNC = _GATE + ["data_1clk", "refresh", "zq", "ddr4_encoding", "bank_groups",
+                 "queued_init"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
 _PARAMS = {"GATE": _GATE, "FUNC": _FUNC, "FULL": _FUNC}.get(_TEST_LEVEL, _FUNC)
