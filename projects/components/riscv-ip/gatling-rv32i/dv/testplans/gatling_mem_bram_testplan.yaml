@@ -1,0 +1,126 @@
+# Testplan for gatling_mem_bram
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gatling_mem_bram
+rtl_file: projects/components/riscv-ip/gatling-rv32i/rtl/fub/gatling_mem_bram.sv
+test_file: projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_mem_bram.py
+
+# Module description: Banked instruction/data BRAM with AXI4-Lite load port and per-context status.
+
+parameters:
+  - name: NUM_HARTS
+    default: "4"
+    description: "contexts: one bank, one run bit, one status block each"
+  - name: AXIL_ADDR_WIDTH
+    default: "18"
+    description: "see the module header"
+  - name: AXIL_DATA_WIDTH
+    default: "32"
+    description: "see the module header"
+  - name: MEM_WORDS
+    default: "4096"
+    description: "per context: 16 KB (rv32ui images end below 12.3 KB)"
+  - name: SKID_DEPTH_AW
+    default: "2"
+    description: "see the module header"
+  - name: SKID_DEPTH_W
+    default: "2"
+    description: "see the module header"
+  - name: SKID_DEPTH_B
+    default: "2"
+    description: "see the module header"
+  - name: SKID_DEPTH_AR
+    default: "2"
+    description: "see the module header"
+  - name: SKID_DEPTH_R
+    default: "4"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: GM-01
+    name: "Address map and banks"
+    description: "BUILD_ID, CTRL, four distinct banks, addr[16] alias, status zero after reset."
+    test_function: "cocotb_test_gatling_mem_map"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [255, 294, 295, 296, 297, 298, 299, 300, 301, 302, 304, 305, 306, 307, 308, 349, 350]
+
+  - id: GM-02
+    name: "Byte strobes"
+    description: "A one-byte AXIL write changes one lane."
+    test_function: "cocotb_test_gatling_mem_map"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [168, 169, 347]
+
+  - id: GM-03
+    name: "Write to a running bank is dropped"
+    description: "Acked, program word unchanged, bank still readable."
+    test_function: "cocotb_test_gatling_mem_reload"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [258]
+
+  - id: GM-04
+    name: "Load and start a context while another runs"
+    description: "Both finish golden-identical."
+    test_function: "cocotb_test_gatling_mem_reload"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [288, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 367, 368, 369, 370, 371, 372, 373]
+
+  - id: GM-05
+    name: "Status registers"
+    description: "halted, cause, gp and instret per context; CPI 4."
+    test_function: "cocotb_test_gatling_mem_reload"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [374, 375, 376, 377, 378, 380, 381, 382]
+
+  - id: GM-06
+    name: "rv32ui through AXIL only"
+    description: "Loaded and run through the port on all contexts."
+    test_function: "cocotb_test_gatling_mem_battery"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [162, 163, 166, 167, 168, 169, 170, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382]
+
+  - id: GM-07
+    name: "AXI4-Lite back-pressure"
+    description: "No scenario randomizes bready or rready stalls or split AW/W timing."
+    priority: medium
+    status: not_implemented
+    covers_lines: [248, 249, 250, 251, 252, 253, 254, 255, 257, 258, 259, 260, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 274, 275, 329, 330, 331, 332, 333, 334]
+
+  - id: GM-08
+    name: "Skid depth parameters"
+    description: "SKID_DEPTH_* are not swept."
+    priority: low
+    status: not_implemented
+    covers_lines: [208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238]
+
+  - id: GM-09
+    name: "Unmapped register offsets"
+    description: "Reads of undefined offsets are not checked."
+    priority: low
+    status: not_implemented
+    covers_lines: [305, 306, 307, 308]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 9
+  scenario_tracked: 6
+  implied_covered: 6
+  implied_percentage: 66.7
+
+notes: |
+  GatlingBramTB drives the AXIL port.

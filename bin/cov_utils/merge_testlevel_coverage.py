@@ -130,34 +130,53 @@ def merge_line_coverage(batch=20):
     return best, pct, len(dats)
 
 
-def main():
-    out_dir = sys.argv[1] if len(sys.argv) > 1 else 'coverage_reports'
-    comp = sys.argv[2] if len(sys.argv) > 2 else os.path.basename(os.getcwd())
-    os.makedirs(out_dir, exist_ok=True)
+def finalize(m, per_file, line_pct, n_dat):
+    """Add the line results to the protocol merge; the JSON form of the report.
 
-    m = merge_protocol()
-    per_file, line_pct, n_dat = merge_line_coverage()
-    ts = datetime.now().strftime('%Y%m%d_%H%M%S')
-    m['overall_line_pct'] = line_pct
-    m['line_files'] = {k: {'covered': v[0], 'total': v[1],
-                           'pct': round(v[0] / v[1] * 100, 1)} for k, v in per_file.items()}
-    json.dump(m, open(f'{out_dir}/latest_merged_coverage.json', 'w'), indent=2)
-    json.dump(m, open(f'{out_dir}/merged_coverage_{ts}.json', 'w'), indent=2)
+    ``test_count`` counts runs: an area with no protocol coverage writes no
+    summary, so its merged .dat files are the only count there is.
+    ``code_coverage`` and ``protocol_groups`` are the keys
+    unified_coverage_report.py reads.
+    """
+    data = dict(m)
+    data['test_count'] = max(m['test_count'], n_dat)
+    data['overall_line_pct'] = line_pct
+    data['line_files'] = {k: {'covered': v[0], 'total': v[1],
+                              'pct': round(v[0] / v[1] * 100, 1)} for k, v in per_file.items()}
+    data['code_coverage'] = {'line': {'covered': sum(v[0] for v in per_file.values()),
+                                      'total': sum(v[1] for v in per_file.values())}}
+    data['protocol_groups'] = m['groups']
+    return data
 
+
+def render_report(comp, m, n_dat):
+    """Markdown for one finalize()d result."""
+    line_pct = m['overall_line_pct']
+    has_points = any(gd['points'] for gd in m['groups'].values())
+    if has_points:
+        ps = 'PASS' if m['overall_protocol_pct'] >= 80 else 'FAIL'
+        prot = f'| Protocol (functional) | {m["overall_protocol_pct"]:.1f}% | 80% | {ps} |'
+    else:
+        prot = '| Protocol (functional) | -- | 80% | N/A |'
+    ls = 'PASS' if line_pct >= 80 else 'FAIL'
     R = [f'# {comp.upper()} Combined Coverage Report', '',
          f'**Generated:** {datetime.now():%Y-%m-%d %H:%M:%S}',
          f'**Tests:** {m["test_count"]}   **Coverage .dat merged:** {n_dat}', '',
-         '## Summary', '', '| Metric | Coverage | Target | Status |', '|---|---|---|---|']
-    ps = 'PASS' if m['overall_protocol_pct'] >= 80 else 'FAIL'
-    ls = 'PASS' if line_pct >= 80 else 'FAIL'
-    R += [f'| Protocol (functional) | {m["overall_protocol_pct"]:.1f}% | 80% | {ps} |',
-          f'| Line (Verilator) | {line_pct:.1f}% | 80% | {ls} |', '',
-          '## Tests by Level', '', '| Level | Tests |', '|---|---|']
-    for lvl, c in sorted(Counter(t['level'] for t in m['tests']).items()):
-        R.append(f'| {lvl} | {c} |')
-    R += ['', '## Line Coverage by RTL File', '', '| File | Covered | Total | % |', '|---|---|---|---|']
+         '## Summary', '', '| Metric | Coverage | Target | Status |', '|---|---|---|---|',
+         prot,
+         f'| Line (Verilator) | {line_pct:.1f}% | 80% | {ls} |', '']
+    if m['tests']:
+        R += ['## Protocol Summaries by Level', '', '| Level | Tests |', '|---|---|']
+        for lvl, c in sorted(Counter(t['level'] for t in m['tests']).items()):
+            R.append(f'| {lvl} | {c} |')
+        R.append('')
+    R += ['## Line Coverage by RTL File', '', '| File | Covered | Total | % |', '|---|---|---|---|']
     for f, d in sorted(m['line_files'].items(), key=lambda kv: kv[1]['pct']):
         R.append(f'| {f} | {d["covered"]} | {d["total"]} | {d["pct"]}% |')
+    if not has_points:
+        R += ['', '## Protocol Coverage', '',
+              'No protocol coverage points are defined for this area.']
+        return '\n'.join(R)
     R += ['', '## Protocol Coverage by Group', '', '| Group | Covered | Total | % |', '|---|---|---|---|']
     for gn, gd in sorted(m['groups'].items()):
         R.append(f'| {gn} | {gd["covered"]} | {gd["total"]} | {gd.get("coverage_pct", 0):.1f}% |')
@@ -165,8 +184,24 @@ def main():
             for pn, pd in gd['points'].items() if pd['hits'] < pd['goal']]
     R += ['', '## Uncovered Protocol Points', '']
     R += ([f'{len(gaps)} points not hit:', ''] + gaps[:150]) if gaps else ['All protocol points hit.']
-    open(f'{out_dir}/latest_coverage_report.md', 'w').write('\n'.join(R))
-    open(f'{out_dir}/coverage_report_{ts}.md', 'w').write('\n'.join(R))
+    return '\n'.join(R)
+
+
+def main():
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else 'coverage_reports'
+    comp = sys.argv[2] if len(sys.argv) > 2 else os.path.basename(os.getcwd())
+    os.makedirs(out_dir, exist_ok=True)
+
+    protocol = merge_protocol()
+    per_file, line_pct, n_dat = merge_line_coverage()
+    m = finalize(protocol, per_file, line_pct, n_dat)
+    ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+    json.dump(m, open(f'{out_dir}/latest_merged_coverage.json', 'w'), indent=2)
+    json.dump(m, open(f'{out_dir}/merged_coverage_{ts}.json', 'w'), indent=2)
+
+    report = render_report(comp, m, n_dat)
+    open(f'{out_dir}/latest_coverage_report.md', 'w').write(report)
+    open(f'{out_dir}/coverage_report_{ts}.md', 'w').write(report)
     print(f'Coverage report: {out_dir}/latest_coverage_report.md')
     print(f'  Tests: {m["test_count"]}  Protocol: {m["overall_protocol_pct"]:.1f}%  '
           f'Line: {line_pct:.1f}%  (.dat merged: {n_dat})')

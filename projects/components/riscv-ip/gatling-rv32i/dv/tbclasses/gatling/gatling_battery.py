@@ -34,6 +34,7 @@ checked against them separately.
 kestrel's RV32UIBattery (the fuzz battery overrides them).
 """
 
+import os
 from pathlib import Path
 
 from gatling.gatling_tb import NUM_HARTS, GatlingTB
@@ -64,7 +65,7 @@ class GatlingBattery:
     # see cross-context leakage (a context reading another's registers can
     # still compute 0 == 0 and retire gp == 1).  Spike, the costly half,
     # runs at these levels.
-    lockstep_levels = ("func",)
+    lockstep_levels = ("gate", "func", "full")
     # True: n rounds, every context runs every image.  False: each image runs
     # once, four different per round (ceil(n/4) rounds, the last wrapping) --
     # the fuzz battery's setting, where more distinct pairings per sim cycle
@@ -76,7 +77,9 @@ class GatlingBattery:
         self.dut = dut
         self.repo_root = str(repo_root)
         self.level = level
-        self.work_dir = Path(work_dir)
+        # One subdirectory per cell (LOG_PATH is unique per cell): level and
+        # build cells run in parallel and each writes spike_<image>.log.
+        self.work_dir = Path(work_dir) / Path(os.environ.get("LOG_PATH", "cell")).stem
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.tests = tests
         self.tb_class = tb_class or GatlingTB

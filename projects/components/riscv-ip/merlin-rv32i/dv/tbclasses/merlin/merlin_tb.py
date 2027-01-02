@@ -26,12 +26,13 @@ per cycle at WB.
 """
 
 import importlib.util
+import random
 import sys
 from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, RisingEdge
+from cocotb.triggers import FallingEdge, RisingEdge, Timer
 
 # Load the kestrel golden model directly from its source file to avoid the
 # tbclasses namespace collision between merlin-rv32i and kestrel-rv32i.
@@ -74,6 +75,31 @@ def rvfi_sources(beat):
     if op not in _READS_RS2:
         out["rs2_addr"], out["rs2_rdata"] = 0, 0
     return out
+
+
+# Random wait bursts: chance of starting one on a free cycle, and the burst
+# lengths drawn from.  Short bursts dominate; the long one holds every stage
+# well past the formal envelope of two cycles.
+WAIT_START_PROB = 0.25
+WAIT_BURSTS = (1, 1, 1, 2, 2, 3, 5, 12)
+
+
+class RandomMemWait:
+    """Seeded ``pulse_mem_wait`` callable; ``count`` is the stalled cycles."""
+
+    def __init__(self, seed):
+        self._rng = random.Random(seed)
+        self._left = 0
+        self.count = 0
+
+    def __call__(self, dut, cycle):
+        if self._left == 0 and self._rng.random() < WAIT_START_PROB:
+            self._left = self._rng.choice(WAIT_BURSTS)
+        if self._left == 0:
+            return False
+        self._left -= 1
+        self.count += 1
+        return True
 
 
 # gp is TESTNUM in the riscv-tests p-env.
@@ -170,6 +196,9 @@ class MerlinTB:
                 dut.mem_wait.value = 1
             else:
                 dut.mem_wait.value = 0
+            # rvfi_valid, dmem_req and halt are masked by mem_wait
+            # combinationally: let the new value settle before sampling.
+            await Timer(1, units="ns")
 
             if watch_tohost is not None and int(dut.dmem_req.value) and \
                     int(dut.dmem_wstrb.value) != 0:

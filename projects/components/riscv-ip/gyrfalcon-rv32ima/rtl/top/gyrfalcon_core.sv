@@ -398,7 +398,7 @@ module gyrfalcon_core #(
     assign w_last_t   = (w_fb_take == 2'd2) ? w_fp1_t : w_fp0_t;
     assign w_last_tgt = (w_fb_take == 2'd2) ? bp_target[1] : w_fp0_npc;
     assign w_pc_seq   = (w_fb_take != 2'd0 && w_last_t) ? w_last_tgt
-                                                         : r_pc + {w_fb_take, 2'b00};
+                                                         : r_pc + 32'({w_fb_take, 2'b00});
 
     // The next fetch PC; also the I$'s read address (imem_addr_next).
     logic [31:0] w_pc_d;
@@ -575,29 +575,25 @@ module gyrfalcon_core #(
     logic [1:0]          hx_ptaken, hx_ckpt;
     logic [1:0][31:0]    hx_pnpc;
 
-    logic          h_valid, h_done, h_mispredict, h_is_load, h_is_store, h_fence;
-    logic [31:0]   h_pc, h_insn, h_next_pc, h_mem_addr, h_mem_rdata, h_rs1, h_rs2;
+    logic          h_valid, h_done, h_mispredict, h_is_store, h_fence;
+    logic [31:0]   h_pc, h_insn, h_next_pc, h_mem_addr, h_rs1;
     logic [3:0]    h_exc;
     logic [4:0]    h_rd;
-    logic [PW-1:0] h_pd, h_pd_old, h_ps1;
+    logic [PW-1:0] h_pd, h_ps1;
     ser_e          h_ser;
     assign h_valid      = hx_valid[0];
     assign h_done       = hx_done[0];
     assign h_mispredict = hx_mispredict[0];
-    assign h_is_load    = hx_is_load[0];
     assign h_is_store   = hx_is_store[0];
     assign h_fence      = hx_fence[0];
     assign h_pc         = hx_pc[0];
     assign h_insn       = hx_insn[0];
     assign h_next_pc    = hx_next_pc[0];
     assign h_mem_addr   = hx_mem_addr[0];
-    assign h_mem_rdata  = hx_mem_rdata[0];
     assign h_rs1        = hx_rs1[0];
-    assign h_rs2        = hx_rs2[0];
     assign h_exc        = hx_exc[0];
     assign h_rd         = hx_rd[0];
     assign h_pd         = hx_pd[0];
-    assign h_pd_old     = hx_pd_old[0];
     assign h_ps1        = hx_ps1[0];
     assign h_ser        = hx_ser[0];
 
@@ -657,7 +653,7 @@ module gyrfalcon_core #(
 
     logic          alu0_full, alu1_full, ls_full;
     logic [AEW:0]  alu0_free, alu1_free;
-    logic          sq_full, sq_empty, sq_drained;
+    logic          sq_full, sq_drained;
     logic [SW:0]   sq_tail;
     logic          r_ser_busy;
     logic          ck_full;
@@ -977,7 +973,6 @@ module gyrfalcon_core #(
 
     // ---- ALU stations and execute registers -----------------------------
     logic [1:0]                 as_sel_v;
-    logic [1:0][AEW-1:0]        as_sel_idx;
     logic [1:0][PW-1:0]         as_sel_ps1, as_sel_ps2;
     logic [1:0][1:0]            as_sel_byp1, as_sel_byp2;
     logic [1:0][RW-1:0]         as_sel_rob;
@@ -1027,7 +1022,7 @@ module gyrfalcon_core #(
             .elig          (w_elig),
             .rob_head      (rob_head_idx),
             .sel_valid     (as_sel_v[u]),
-            .sel_idx       (as_sel_idx[u]),
+            .sel_idx       (),
             .sel_ps1       (as_sel_ps1[u]),
             .sel_ps2       (as_sel_ps2[u]),
             .sel_byp1      (as_sel_byp1[u]),
@@ -1353,7 +1348,7 @@ module gyrfalcon_core #(
     // it under the same adv) and answered the next cycle from the
     // registered read, which r_dacc marks.
     logic        lsu_dreq_v, lsu_dready, lsu_drsp_v, lsu_drsp_err;
-    logic        lsu_a_hold, lsu_uc_busy, lsu_port_idle;
+    logic        lsu_uc_busy, lsu_port_idle;
     logic        r_dacc;
     assign lsu_dready   = CACHE_EN ? dmem_ready : 1'b1;
     assign lsu_drsp_v   = CACHE_EN ? dmem_rvalid : r_dacc;
@@ -1391,7 +1386,7 @@ module gyrfalcon_core #(
         .sq_alloc         (w_sq_alloc),
         .sq_tail          (sq_tail),
         .sq_full          (sq_full),
-        .sq_empty         (sq_empty),
+        .sq_empty         (),
         .sq_drained       (sq_drained),
         .sq_commit        ({1'b0, c_commit && h_is_store} + {1'b0, c1_commit && hx_is_store[1]}),
         .ls_ent_valid     (ls_ent_valid),
@@ -1414,7 +1409,7 @@ module gyrfalcon_core #(
         .a_in_has_rd      (ls_sel_p.has_rd),
         .a_in_rob         (ls_sel_rob),
         .cdb1_claim       (lsu_cdb1_claim),
-        .a_hold           (lsu_a_hold),
+        .a_hold           (),
         .uc_busy          (lsu_uc_busy),
         .port_idle        (lsu_port_idle),
         .ca_valid         (ca_valid),

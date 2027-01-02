@@ -1,0 +1,175 @@
+# Testplan for peregrine_top
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: peregrine_top
+rtl_file: projects/components/riscv-ip/peregrine-rv32im/rtl/top/peregrine_top.sv
+test_files:
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_sys.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_buserr.py
+
+# Module description: Cached system: core, I$, D$, CLINT, uncached port and AXI4 arbiter.
+
+parameters:
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+  - name: MUL_DSP
+    default: "1'b0"
+    description: "see the module header"
+  - name: BP_EN
+    default: "1'b1"
+    description: "see the module header"
+  - name: BTB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: BHT_ENTRIES
+    default: "256"
+    description: "see the module header"
+  - name: ICACHE_BYTES
+    default: "4096"
+    description: "see the module header"
+  - name: ICACHE_LINE
+    default: "64"
+    description: "see the module header"
+  - name: AXI_DW
+    default: "64"
+    description: "see the module header"
+  - name: AXI_IW
+    default: "4"
+    description: "see the module header"
+  - name: MTIME_DIV
+    default: "1"
+    description: "see the module header"
+  - name: DC_SETS
+    default: "128"
+    description: "see the module header"
+  - name: DC_WAYS
+    default: "4"
+    description: "see the module header"
+  - name: DC_LINE
+    default: "64"
+    description: "see the module header"
+  - name: UC_BASE
+    default: "32'h1000_0000"
+    description: "see the module header"
+  - name: UC_MASK
+    default: "32'hF000_0000"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: PT-01
+    name: "rv32ui images on the cached build"
+    description: "Spike lockstep, random stalls added at func/full, scrambled AXI responses."
+    test_function: "cocotb_test_peregrine_sys_rv32ui"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [417, 418, 419, 447, 448, 449, 450, 456, 457, 458, 460, 461, 464, 465, 466, 468]
+
+  - id: PT-02
+    name: "rv32um images on the cached build"
+    description: "mul and div at gate."
+    test_function: "cocotb_test_peregrine_sys_rv32um"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [447, 448, 449, 450, 456, 457, 458, 460, 461, 464, 465, 466, 468]
+
+  - id: PT-03
+    name: "rv32mi images on the cached build"
+    description: "csr and scall at gate."
+    test_function: "cocotb_test_peregrine_sys_rv32mi"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [447, 448, 449, 450, 456, 457, 458, 460, 461, 464, 465, 466, 468]
+
+  - id: PT-04
+    name: "CLINT decode and interrupts"
+    description: "MSI and MTI taken through the CLINT window."
+    test_function: "cocotb_test_peregrine_sys_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [417, 418, 419, 474, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489]
+
+  - id: PT-05
+    name: "Uncached I/O window"
+    description: "18 accesses of every size and lane, no trap."
+    test_function: "cocotb_test_peregrine_sys_io"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [498, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543]
+
+  - id: PT-06
+    name: "fence.i cleans the D$ then invalidates the I$"
+    description: "smc_basic: code written through the write-back D$ is fetched after fence.i."
+    test_function: "cocotb_test_peregrine_sys_smc"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [404, 405, 406, 407, 408]
+
+  - id: PT-07
+    name: "D-side request held while waiting"
+    description: "Interrupts aimed at a waiting request; the dport contract is checked."
+    test_function: "cocotb_test_peregrine_sys_irq_lock"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [447, 448, 449, 450, 456, 457, 458, 460, 461, 464, 465, 466, 468]
+
+  - id: PT-08
+    name: "Interrupts under load on the cached build"
+    description: "At least 8 interrupts with re-execution."
+    test_function: "cocotb_test_peregrine_sys_irq"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [474, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489]
+
+  - id: PT-09
+    name: "Error responses become access faults"
+    description: "Faults from uncached, D$ and I$ sources."
+    test_function: "cocotb_test_peregrine_buserr_sync"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [461]
+
+  - id: PT-10
+    name: "Dirty write-back error report"
+    description: "The sticky error raises interrupt 16 and mbuserr."
+    test_function: "cocotb_test_peregrine_buserr_wb"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [280, 281, 282, 283, 284, 687, 688, 689, 690]
+
+  - id: PT-11
+    name: "Non-default cache geometry"
+    description: "I$ and D$ size, line and way parameters are not swept through the top."
+    priority: medium
+    status: not_implemented
+    covers_lines: [447, 448, 449, 450, 456, 457, 458, 460, 461, 464, 465, 466, 468]
+
+  - id: PT-12
+    name: "Other AXI_DW values through the top"
+    description: "The system TB runs one data width."
+    priority: medium
+    status: not_implemented
+    covers_lines: [498, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 12
+  scenario_tracked: 10
+  implied_covered: 10
+  implied_percentage: 83.3
+
+notes: |
+  amber (the D$) is covered by its own testplans; here it is a black box.

@@ -329,3 +329,78 @@ def test_gitignored_flat_area_is_skipped(tmp_path):
     assert r.returncode == 0, \
         f"expected exit 0, got {r.returncode}: {r.stdout}{r.stderr}"
     assert "skipped=1" in r.stdout
+
+
+# ---------------------------------------------------------------------------
+# tooling BUG-019: task discovery and the task -> entry-point contract.
+# ---------------------------------------------------------------------------
+sys.path.insert(0, str(ROOT / "bin"))
+import formal_status as fs  # noqa: E402
+
+
+def _unit(tmp_path: Path, makefile: str, sbys: dict) -> dict:
+    d = tmp_path / "formal" / "demo" / "u"
+    d.mkdir(parents=True)
+    (d / "Makefile").write_text(makefile)
+    for name, body in sbys.items():
+        (d / name).write_text(body)
+    fs.ROOT = tmp_path
+    try:
+        return fs.discover(["demo"])[0]
+    finally:
+        fs.ROOT = ROOT
+
+
+def test_task_names_drop_inline_tags_and_comments(tmp_path):
+    sby = tmp_path / "x.sby"
+    sby.write_text("[tasks]\n# note: not a task\np_proto: warm ind\nprove\n"
+                   "\ncover warm\n[options]\nmode bmc\n")
+    assert fs.sby_tasks(sby) == ["p_proto", "prove", "cover"]
+    sby.write_text("[options]\nmode bmc\n")
+    assert fs.sby_tasks(sby) == [""]
+
+
+MAKEFILE = (
+    "flat.v:\n\ttouch flat.v\n"
+    "prove: flat.v\n\tsby -f u.sby prove\n"
+    "cover-ku: flat.v\n\t-sby -f u.sby cover_ku\n"
+    "grouped: flat.v\n\tsby -f u.sby g1 g2\n")
+PRIMARY = "[tasks]\nprove\ncover_ku\ng1\ng2\n[files]\nflat.v\n"
+LIVE = "[tasks]\nprove\n[files]\nflat.v\n"
+
+
+def test_every_sby_is_discovered_and_mapped(tmp_path):
+    e = _unit(tmp_path, MAKEFILE, {"u.sby": PRIMARY, "u_live.sby": LIVE})
+    plans = {(s.name, t): fs.plan_task(e, s, t) for s, t in e["tasks"]}
+    d = str(e["dir"])
+    assert plans["u.sby", "prove"] == [["make", "-C", d, "prove"]]
+    assert plans["u.sby", "cover_ku"] == [["make", "-C", d, "cover-ku"]]
+    # a group target does not stand in for one task
+    assert plans["u.sby", "g1"] == [["make", "-C", d, "flat.v"],
+                                    ["sby", "-f", "u.sby", "g1"]]
+    # `make prove` belongs to u.sby, never to the live file's task
+    assert plans["u_live.sby", "prove"] == [["make", "-C", d, "flat.v"],
+                                            ["sby", "-f", "u_live.sby", "prove"]]
+
+
+def test_unbuildable_input_is_infra_not_noresult(tmp_path):
+    e = _unit(tmp_path, "all:\n\t@true\n",
+              {"u.sby": "[tasks]\nprove\n[files]\nmissing_flat.v\n"})
+    sby, task = e["tasks"][0]
+    assert fs.run_task(e, sby, task, 60)[0] == "INFRA"
+
+
+def test_recipe_that_ran_without_a_verdict_is_noresult(tmp_path):
+    e = _unit(tmp_path, "prove:\n\t@echo nothing\n",
+              {"u.sby": "[tasks]\nprove\n"})
+    sby, task = e["tasks"][0]
+    assert fs.run_task(e, sby, task, 60)[0] == "NORESULT"
+
+
+def test_mutant_task_expects_fail(tmp_path):
+    e = _unit(tmp_path,
+              "mut:\n\t! sby -f u.sby m1\n\ttimeout 9 sby -f u.sby m2; test $$? -eq 2\n",
+              {"u.sby": "[tasks]\nm1\nm2\nm\n"})
+    sby = e["sby"]
+    assert fs.expects_fail(e, sby, "m1") and fs.expects_fail(e, sby, "m2")
+    assert not fs.expects_fail(e, sby, "m")

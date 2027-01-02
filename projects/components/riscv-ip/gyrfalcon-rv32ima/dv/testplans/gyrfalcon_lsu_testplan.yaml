@@ -1,0 +1,134 @@
+# Testplan for gyrfalcon_lsu
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gyrfalcon_lsu
+rtl_file: projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/fub/gyrfalcon_lsu.sv
+test_files:
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_directed.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_sys.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_battery.py
+
+# Module description: Load/store unit with store buffer (tested through the core).
+
+parameters:
+  - name: SB_ENTRIES
+    default: "8"
+    description: "see the module header"
+  - name: RS_ENTRIES
+    default: "6"
+    description: "see the module header"
+  - name: PW
+    default: "6"
+    description: "see the module header"
+  - name: RW
+    default: "5"
+    description: "see the module header"
+  - name: CACHE_EN
+    default: "1'b0"
+    description: "see the module header"
+  - name: UC_BASE
+    default: "32'h1000_0000"
+    description: "see the module header"
+  - name: UC_MASK
+    default: "32'hF000_0000"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: LS-01
+    name: "Store-to-load forwarding"
+    description: "forward event required (word, half, byte; youngest store wins)."
+    test_function: "cocotb_test_gyrfalcon_mem"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [286]
+
+  - id: LS-02
+    name: "Partial overlap replay"
+    description: "replay event required; the load waits for the drain."
+    test_function: "cocotb_test_gyrfalcon_mem"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [288, 339, 340, 341, 342]
+
+  - id: LS-03
+    name: "Load behind an unknown store address"
+    description: "addr_wait event required."
+    test_function: "cocotb_test_gyrfalcon_mem"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [212]
+
+  - id: LS-04
+    name: "Store buffer full"
+    description: "sq_full event required."
+    test_function: "cocotb_test_gyrfalcon_mem"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [179]
+
+  - id: LS-05
+    name: "Fence and wrong-path store squash"
+    description: "A store behind a mispredicted branch never reaches memory."
+    test_function: "cocotb_test_gyrfalcon_mem"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [332, 378, 379]
+
+  - id: LS-06
+    name: "Uncached load only at the ROB head"
+    description: "Read count equals retired loads under aimed interrupts."
+    test_function: "cocotb_test_gyrfalcon_sys_irq_uc"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [280, 281, 283, 284, 285, 328]
+
+  - id: LS-07
+    name: "Load access fault"
+    description: "Faulting loads are precise."
+    test_function: "cocotb_test_gyrfalcon_sys_buserr_sync"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [367, 368, 369]
+
+  - id: LS-08
+    name: "Load sizes and sign extension"
+    description: "rv32ui lb/lh/lbu/lhu images (func and full), lockstep."
+    test_function: "cocotb_test_gyrfalcon_rv32ui"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [354, 355, 356]
+
+  - id: LS-09
+    name: "Standalone unit test"
+    description: "No test drives gyrfalcon_lsu directly; drain/issue arbitration corners are only random."
+    priority: high
+    status: not_implemented
+    covers_lines: [310, 311, 312, 315, 316, 317, 318, 319, 324, 325, 326]
+
+  - id: LS-10
+    name: "Misaligned plain load and store directed check"
+    description: "a_align covers only A ops; plain-access misalignment comes from the rv32mi ma_addr image (func and full)."
+    priority: low
+    status: not_implemented
+    covers_lines: [253, 334]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 10
+  scenario_tracked: 8
+  implied_covered: 8
+  implied_percentage: 80.0
+
+notes: |
+  SB_ENTRIES is not swept.

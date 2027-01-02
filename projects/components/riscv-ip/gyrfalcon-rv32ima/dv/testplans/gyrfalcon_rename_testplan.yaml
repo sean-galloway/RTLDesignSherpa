@@ -1,0 +1,90 @@
+# Testplan for gyrfalcon_rename
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gyrfalcon_rename
+rtl_file: projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/fub/gyrfalcon_rename.sv
+test_files:
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_directed.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_stream.py
+
+# Module description: Register rename: speculative and committed maps, free list, checkpoints (tested through the core).
+
+parameters:
+  - name: NUM_PREGS
+    default: "64"
+    description: "see the module header"
+  - name: ROB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: CKPT_EN
+    default: "1'b0"
+    description: "see the module header"
+  - name: NUM_CKPT
+    default: "4"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: RN-01
+    name: "WAW, WAR, x0 and dependency chains"
+    description: "Directed program through the core."
+    test_function: "cocotb_test_gyrfalcon_rename"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [176, 177, 178, 179, 182, 183, 184, 185, 235, 236]
+
+  - id: RN-02
+    name: "Free-list exhaustion"
+    description: "Required event: ROB full and free list empty together."
+    test_function: "cocotb_test_gyrfalcon_rename"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [179, 243, 244, 245, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259]
+
+  - id: RN-03
+    name: "Same-pair bypass"
+    description: "pair_bypass and pair_waw events required on two-wide stream cells."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [183, 184, 185]
+
+  - id: RN-04
+    name: "Checkpoint save and restore"
+    description: "Restore events required under CKPT_RESTORE; lockstep checks the restored map."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [140, 141, 144, 146, 147, 148, 149, 153, 154, 155, 157, 232]
+
+  - id: RN-05
+    name: "Flush recovery"
+    description: "FLUSH_RESTART cells: streams and batteries lockstep."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [227, 258]
+
+  - id: RN-06
+    name: "Standalone unit test"
+    description: "No test drives gyrfalcon_rename directly; map and free-list state are never compared."
+    priority: medium
+    status: not_implemented
+    covers_lines: [210, 211, 272, 273, 274]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 6
+  scenario_tracked: 5
+  implied_covered: 5
+  implied_percentage: 83.3
+
+notes: |
+  Formal rename_props checks the module contract; not counted.

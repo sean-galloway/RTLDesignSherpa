@@ -31,13 +31,19 @@ endif
 COMPONENTS = utility-ip/converters \
              dma-ip/rapids \
              dma-ip/stream \
-             fabric-gen-ip/apbx-xbar \
+             fabric-gen-ip/lattice-apbx-xbar \
              fabric-gen-ip/bridge \
              mem-ctrl-ip/research-ip/pumice-ddr2-lpddr2 \
              mem-ctrl-ip/research-ip/scoria-ddr3-lpddr3 \
              utility-ip/misc \
              ecc-ip/reed-solomon \
-             legacy-ip/retro_legacy_blocks
+             legacy-ip/retro_legacy_blocks \
+             riscv-ip/common-rv32i \
+             riscv-ip/kestrel-rv32i \
+             riscv-ip/merlin-rv32i \
+             riscv-ip/peregrine-rv32im \
+             riscv-ip/gyrfalcon-rv32ima \
+             riscv-ip/gatling-rv32i
 
 # Components that exist but don't yet expose run-all-* test targets (for reference):
 # - fabric-gen-ip/delta, compute-eng-ip/hive - no dv/tests Makefile (delta re-homed from noc-ip 2026-10-12)
@@ -116,7 +122,7 @@ help:
 	@echo "  make lint-stream          Lint STREAM RTL"
 	@echo "  make lint-rapids          Lint RAPIDS RTL"
 	@echo "  make lint-fabric-gen-ip/bridge     Lint Bridge RTL"
-	@echo "  make lint-fabric-gen-ip/apbx-xbar  Lint APB Crossbar RTL"
+	@echo "  make lint-fabric-gen-ip/lattice-apbx-xbar  Lint APB Crossbar RTL"
 	@echo "  make lint-converters      Lint Converters RTL"
 	@echo "  make lint-legacy-ip/retro_legacy_blocks  Lint Retro Legacy Blocks RTL"
 	@echo "  make lint-misc                 Lint misc RTL"

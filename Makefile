@@ -140,7 +140,11 @@ RTL_DIR = rtl
 PROJECTS_DIR = projects/components
 
 # Project list
-PROJECTS = stream rapids bridge delta apbx_xbar converters shims retro_legacy_blocks hive
+PROJECTS = dma-ip/stream dma-ip/rapids fabric-gen-ip/bridge fabric-gen-ip/delta \
+           fabric-gen-ip/lattice-apbx-xbar utility-ip/converters \
+           legacy-ip/retro_legacy_blocks compute-eng-ip/hive \
+           riscv-ip/common-rv32i riscv-ip/kestrel-rv32i riscv-ip/merlin-rv32i \
+           riscv-ip/peregrine-rv32im riscv-ip/gyrfalcon-rv32ima riscv-ip/gatling-rv32i
 
 # Include generated test targets from test_environments.toml
 # Regenerate: python3 bin/generate_test_targets.py
@@ -276,8 +280,8 @@ test-val:
 .PHONY: test-delta
 test-delta:
 	@echo "=== Delta Project Tests ==="
-	@if [ -f $(PROJECTS_DIR)/delta/dv/tests/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/delta/dv/tests run-all || true; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/delta/dv/tests/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/delta/dv/tests run-all || true; \
 	else \
 		echo "Delta test Makefile not found (may not have tests yet)"; \
 	fi
@@ -299,7 +303,7 @@ test-hive:
 	fi
 
 .PHONY: test-projects
-test-projects: test-stream test-rapids test-bridge test-delta test-apbx_xbar test-retro_legacy_blocks test-hive
+test-projects: test-stream test-rapids test-bridge test-delta test-apbx_xbar test-retro_legacy_blocks test-hive test-riscv-ip
 	@echo "================================================================================"
 	@echo "All project tests completed"
 	@echo "================================================================================"
@@ -494,15 +498,15 @@ coverage:
 	fi
 	@echo ""
 	@echo "Phase 3: Bridge coverage..."
-	@if [ -f $(PROJECTS_DIR)/bridge/dv/tests/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/bridge/dv/tests fresh-coverage || true; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/bridge/dv/tests/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/bridge/dv/tests fresh-coverage || true; \
 	else \
 		echo "  Bridge coverage Makefile not found - skipping"; \
 	fi
 	@echo ""
 	@echo "Phase 4: Converters coverage..."
-	@if [ -f $(PROJECTS_DIR)/converters/dv/tests/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/converters/dv/tests fresh-coverage || true; \
+	@if [ -f $(PROJECTS_DIR)/utility-ip/converters/dv/tests/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/utility-ip/converters/dv/tests fresh-coverage || true; \
 	else \
 		echo "  Converters coverage Makefile not found - skipping"; \
 	fi
@@ -532,15 +536,15 @@ coverage-report:
 	fi
 	@echo ""
 	@echo "Bridge coverage report:"
-	@if [ -f $(PROJECTS_DIR)/bridge/dv/tests/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/bridge/dv/tests coverage-report || true; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/bridge/dv/tests/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/bridge/dv/tests coverage-report || true; \
 	else \
 		echo "  Not available"; \
 	fi
 	@echo ""
 	@echo "Converters coverage report:"
-	@if [ -f $(PROJECTS_DIR)/converters/dv/tests/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/converters/dv/tests coverage-report || true; \
+	@if [ -f $(PROJECTS_DIR)/utility-ip/converters/dv/tests/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/utility-ip/converters/dv/tests coverage-report || true; \
 	else \
 		echo "  Not available"; \
 	fi
@@ -636,8 +640,8 @@ lint-rapids:
 .PHONY: lint-bridge
 lint-bridge:
 	@echo "=== Bridge RTL Lint ==="
-	@if [ -f $(PROJECTS_DIR)/bridge/rtl/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/bridge/rtl lint-all; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/bridge/rtl/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/bridge/rtl lint-all; \
 	else \
 		echo "Bridge RTL Makefile not found"; \
 	fi
@@ -645,8 +649,8 @@ lint-bridge:
 .PHONY: lint-delta
 lint-delta:
 	@echo "=== Delta RTL Lint ==="
-	@if [ -f $(PROJECTS_DIR)/delta/rtl/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/delta/rtl lint-all; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/delta/rtl/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/delta/rtl lint-all; \
 	else \
 		echo "Delta RTL Makefile not found"; \
 	fi
@@ -654,8 +658,8 @@ lint-delta:
 .PHONY: lint-apbx_xbar
 lint-apbx_xbar:
 	@echo "=== APB Crossbar RTL Lint ==="
-	@if [ -f $(PROJECTS_DIR)/apbx-xbar/rtl/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/apbx-xbar/rtl lint-all; \
+	@if [ -f $(PROJECTS_DIR)/fabric-gen-ip/lattice-apbx-xbar/rtl/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/fabric-gen-ip/lattice-apbx-xbar/rtl lint-all; \
 	else \
 		echo "APB Crossbar RTL Makefile not found"; \
 	fi
@@ -663,8 +667,8 @@ lint-apbx_xbar:
 .PHONY: lint-converters
 lint-converters:
 	@echo "=== Converters RTL Lint ==="
-	@if [ -f $(PROJECTS_DIR)/converters/rtl/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/converters/rtl lint-all; \
+	@if [ -f $(PROJECTS_DIR)/utility-ip/converters/rtl/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/utility-ip/converters/rtl lint-all; \
 	else \
 		echo "Converters RTL Makefile not found"; \
 	fi
@@ -672,18 +676,28 @@ lint-converters:
 .PHONY: lint-retro_legacy_blocks
 lint-retro_legacy_blocks:
 	@echo "=== Retro Legacy Blocks RTL Lint ==="
-	@if [ -f $(PROJECTS_DIR)/retro_legacy_blocks/rtl/Makefile ]; then \
-		$(MAKE) -C $(PROJECTS_DIR)/retro_legacy_blocks/rtl lint-all; \
+	@if [ -f $(PROJECTS_DIR)/legacy-ip/retro_legacy_blocks/rtl/Makefile ]; then \
+		$(MAKE) -C $(PROJECTS_DIR)/legacy-ip/retro_legacy_blocks/rtl lint-all; \
 	else \
 		echo "Retro Legacy Blocks RTL Makefile not found"; \
 	fi
 
 
 .PHONY: lint-projects
-lint-projects: lint-stream lint-rapids lint-bridge lint-delta lint-apbx_xbar lint-converters lint-retro_legacy_blocks
+lint-projects: lint-riscv-ip lint-stream lint-rapids lint-bridge lint-delta lint-apbx_xbar lint-converters lint-retro_legacy_blocks
 	@echo "================================================================================"
 	@echo "All project RTL lint completed"
 	@echo "================================================================================"
+
+# riscv-ip: one area per rung, each with dv/tests and rtl Makefiles.
+RISCV_IP_AREAS = $(filter riscv-ip/%,$(PROJECTS))
+
+.PHONY: test-riscv-ip lint-riscv-ip
+test-riscv-ip:
+	@for a in $(RISCV_IP_AREAS); do $(MAKE) -C $(PROJECTS_DIR)/$$a/dv/tests run-all-parallel || exit 1; done
+
+lint-riscv-ip:
+	@for a in $(RISCV_IP_AREAS); do $(MAKE) -C $(PROJECTS_DIR)/$$a/rtl lint-all || exit 1; done
 
 .PHONY: lint-all
 lint-all: lint-rtl lint-projects

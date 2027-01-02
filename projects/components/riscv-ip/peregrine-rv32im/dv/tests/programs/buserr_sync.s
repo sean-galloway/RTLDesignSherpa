@@ -31,6 +31,10 @@
 #        (uncached and amber), at three offsets so one lines up.
 #   9-11 instruction access faults: jalr into a DECERR line, a SLVERR
 #        line, and a target in the middle of a line.
+#   12   a faulting access with a divide behind it (uncached load, amber
+#        load, uncached store): the divide is iterating in EX when the
+#        error response reaches WB, is cancelled, and after the handler
+#        runs once with the right result.
 
         .equ    UC_DEC,  0x1E000010
         .equ    UC_SLV,  0x1D000020
@@ -227,6 +231,30 @@ t8_e:   sw      s1, 0(s7)               # amber store, offset 56
         CHECK   C_IFAULT, IF_MID, t1
         jalr    ra, 0(t1)
         CHECK   C_IFAULT, IF_MID, t1
+
+# Test 12: a write-back-stage bus fault cancels an iterating M op in EX.
+        li      gp, 12
+        li      s8, 0x7FFFFFF1
+        li      s9, 7
+        li      s10, 0
+        li      t1, UC_DEC + 0xC0
+t12_a:  lw      s1, 0(t1)
+        div     s10, s8, s9
+        CHECK   C_LFAULT, t12_a, t1
+        li      t5, 0x12492490
+        bne     s10, t5, fail
+        li      t1, DC_DEC + 0x100
+t12_b:  lw      s1, 0(t1)
+        remu    s10, s8, s9
+        CHECK   C_LFAULT, t12_b, t1
+        li      t5, 1
+        bne     s10, t5, fail
+        li      t1, UC_SLV + 0x10
+t12_c:  sw      s9, 0(t1)
+        divu    s10, s8, s9
+        CHECK   C_SFAULT, t12_c, t1
+        li      t5, 0x12492490
+        bne     s10, t5, fail
 
         j       pass
 

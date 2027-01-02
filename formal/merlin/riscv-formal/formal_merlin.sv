@@ -79,17 +79,18 @@ module rvfi_wrapper (
     (* keep *) wire [31:0] core_rvfi_rs2_rdata;
 
     // Memory wait (registered-read block-RAM wrapper): a free input, so every
-    // check holds under ANY wait-state pattern, bounded to at most two
-    // consecutive wait cycles -- the wrapper's worst case (fetch, then a
-    // load read) -- which keeps the liveness check meaningful.
+    // check holds under any wait-state pattern of at most MAX_WAIT_RUN
+    // consecutive cycles.  The bound keeps the liveness check meaningful; the
+    // block-RAM wrapper itself needs two (fetch, then a load read).
     (* keep *) `rvformal_rand_reg mem_wait_any;
-    reg  [1:0] wait_run;
-    wire       mem_wait = mem_wait_any && (wait_run < 2'd2);
+    localparam [3:0] MAX_WAIT_RUN = 4'd8;
+    reg  [3:0] wait_run;
+    wire       mem_wait = mem_wait_any && (wait_run < MAX_WAIT_RUN);
 
     always @(posedge clock) begin
-        if (reset)         wait_run <= 2'd0;
-        else if (mem_wait) wait_run <= wait_run + 2'd1;
-        else               wait_run <= 2'd0;
+        if (reset)         wait_run <= 4'd0;
+        else if (mem_wait) wait_run <= wait_run + 4'd1;
+        else               wait_run <= 4'd0;
     end
 
     merlin_core u_merlin_core (

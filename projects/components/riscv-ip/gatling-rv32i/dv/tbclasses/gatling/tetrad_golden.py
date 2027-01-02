@@ -48,17 +48,33 @@ def bf16_line(rng) -> int:
     return a | (b << 16)
 
 
+def operand_line(rng, fmt: int) -> int:
+    """One 32-bit operand line of ``fmt``: any int8 byte, or finite normal
+    floats of moderate range (every row is FTZ)."""
+    if fmt == g.FMT_BF16:
+        return bf16_line(rng)
+    if fmt == g.FMT_INT8:
+        return rng.getrandbits(32)
+    if fmt == g.FMT_FP32:
+        return (rng.getrandbits(1) << 31) | (rng.randint(118, 136) << 23) \
+            | rng.getrandbits(23)
+    return g.join([(rng.getrandbits(1) << 7) | (rng.randint(5, 9) << 3)
+                   | rng.getrandbits(3) for _ in range(4)], g.FMT_FP8)
+
+
 class CellModel:
     """Expected results for one cell configured with ``opcode``/``sub_op``."""
 
-    def __init__(self, opcode: int, sub_op: int = 0, threshold: int = 0):
+    def __init__(self, opcode: int, sub_op: int = 0, threshold: int = 0,
+                 fmt: int = g.FMT_BF16):
         self.opcode, self.sub_op, self.threshold = opcode, sub_op, threshold
-        self.model = g.FpModel(g.FMT_BF16)
+        self.fmt = fmt
+        self.model = g.Int8Model if fmt == g.FMT_INT8 else g.FpModel(fmt)
         self.bank = [0] * LANES                # fp32 accumulator, per lane
 
     @property
     def func_sel(self) -> int:
-        return g.func_sel(self.opcode, self.sub_op, g.FMT_BF16)
+        return g.func_sel(self.opcode, self.sub_op, self.fmt)
 
     @property
     def op_lines(self) -> int:
@@ -66,8 +82,10 @@ class CellModel:
 
     def step(self, a: int, b: int, acc: int) -> list:
         """One invocation: the expected lane spec of its result line."""
-        a_l, b_l = g.split(a, g.FMT_BF16), g.split(b, g.FMT_BF16)
+        a_l, b_l = g.split(a, self.fmt), g.split(b, self.fmt)
+        width = g.LANE_BITS[self.fmt]
         if self.opcode == g.OP_MAC:
+            assert self.fmt == g.FMT_BF16, "MAC is modelled for bf16 only"
             if acc == g.ACC_CLEAR:
                 self.bank = [0] * LANES
             elif acc == g.ACC_ACCUM:
@@ -75,13 +93,15 @@ class CellModel:
                              for i in range(LANES)]
             return [(g.view_fp32_to_bf16(v), 16, BF16, 1) for v in self.bank]
         if self.opcode == g.OP_CMP:
-            imm = g.imm_lane(g.FMT_BF16, self.threshold)
-            mask = sum(self.model.lt(a_l[i], b_l[i], imm, self.sub_op) << i
-                       for i in range(LANES))
+            imm = g.imm_lane(self.fmt, self.threshold)
+            mask = sum(self.model.lt(a_l[i], b_l[i] if b_l else 0, imm, self.sub_op) << i
+                       for i in range(len(a_l)))
             return [(mask, 32, None, 0)]
-        tol = 0 if self.model.exact(self.opcode) else 1
-        return [(self.model.lane(self.opcode, self.sub_op, a_l[i], b_l[i], 0), 16,
-                 BF16 if tol else None, tol) for i in range(LANES)]
+        exact = self.fmt == g.FMT_INT8 or self.model.exact(self.opcode)
+        fmt_obj = None if exact else g.FP_FORMAT[self.fmt]
+        return [(self.model.lane(self.opcode, self.sub_op, a_l[i],
+                                 b_l[i] if self.op_lines == 2 else 0, 0),
+                 width, fmt_obj, 0 if exact else 1) for i in range(len(a_l))]
 
 
 def line_ok(got: int, spec: list) -> bool:

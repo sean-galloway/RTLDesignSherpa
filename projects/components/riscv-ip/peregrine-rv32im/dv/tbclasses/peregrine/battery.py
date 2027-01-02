@@ -7,7 +7,7 @@
 # Module: battery
 # Purpose: riscv-tests battery runner for peregrine_core: every image of a
 #          suite (rv32ui, rv32mi, rv32um) runs to its tohost store,
-#          passes on tohost == 1, and at func level is locked against
+#          passes on tohost == 1, and is locked against
 #          spike's commit stream, traps included.
 #
 # Documentation: projects/components/riscv-ip/peregrine-rv32im/PRD.md
@@ -27,7 +27,7 @@ Verdict: the p-env ends every test in ``write_tohost`` with
 the final ecall like any other exception, so the store really happens and
 the TB reads it off the store port.
 
-Spike lockstep (func level): ``spike --isa=<isa> --priv=m -l``.  The pinned
+Spike lockstep (every level): ``spike --isa=<isa> --priv=m -l``.  The pinned
 spike 1.1.0 is built without the commit log, so the ``-l`` log carries
 ``core 0: 0x<pc> (0x<insn>)`` per executed instruction and
 ``exception <kind>, epc <pc>`` (+ ``tval``) per trap: the lockstep locks
@@ -366,22 +366,19 @@ class Battery:
         if value != want_value:
             res["detail"] = f"tohost=0x{value:x} (failing TESTNUM {value >> 1})"
             return res
-        if self.level != "gate":
-            log_path = self.work_dir / f"spike_{self.suite}_{name}.log"
-            rc = run_spike(self.isa, elf, log_path)
-            want_rc = 0 if expected is None else expected[0] & 0xFF   # exit code, 8 bits
-            if rc != want_rc:
-                res["detail"] = f"spike rc={rc}, expected {want_rc}"
-                return res
-            errors = lockstep(tb.trace, entry, parse_spike_log(log_path))
-            if errors:
-                res["detail"] = "lockstep: " + "; ".join(errors)
-                return res
-            res["detail"] = ("tohost=1, spike lockstep ok" if expected is None else
-                             f"expected fail at TESTNUM {expected[0]}, same as "
-                             f"spike, lockstep ok ({expected[1]})")
-        else:
-            res["detail"] = "tohost=1"
+        log_path = self.work_dir / f"spike_{self.suite}_{name}.log"
+        rc = run_spike(self.isa, elf, log_path)
+        want_rc = 0 if expected is None else expected[0] & 0xFF   # exit code, 8 bits
+        if rc != want_rc:
+            res["detail"] = f"spike rc={rc}, expected {want_rc}"
+            return res
+        errors = lockstep(tb.trace, entry, parse_spike_log(log_path))
+        if errors:
+            res["detail"] = "lockstep: " + "; ".join(errors)
+            return res
+        res["detail"] = ("tohost=1, spike lockstep ok" if expected is None else
+                         f"expected fail at TESTNUM {expected[0]}, same as "
+                         f"spike, lockstep ok ({expected[1]})")
         res["status"] = "PASS"
         return res
 

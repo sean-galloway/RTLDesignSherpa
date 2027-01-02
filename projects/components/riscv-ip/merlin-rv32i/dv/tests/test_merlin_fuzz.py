@@ -77,7 +77,7 @@ class FuzzBattery(RV32UIBattery):
 
     title = "merlin fuzz"
 
-    def __init__(self, dut, level, work_dir, stream_dir):
+    def __init__(self, dut, level, work_dir, stream_dir, wait_seed=None):
         self.stream_dir = Path(stream_dir)
         names = sorted(p.stem for p in self.stream_dir.glob("fuzz_*.hex"))
         if not names:
@@ -85,10 +85,7 @@ class FuzzBattery(RV32UIBattery):
         repo_root = os.environ.get(
             "REPO_ROOT", str(Path(__file__).resolve().parents[6]))
         super().__init__(dut, repo_root=repo_root, level=level,
-                         work_dir=work_dir, tests=names)
-        # CORE-17 contract: dual-golden lockstep on every stream, at every
-        # level (the rv32ui battery gates lockstep to func; fuzz never does).
-        self.lockstep_levels = ("gate", "func", "full")
+                         work_dir=work_dir, tests=names, wait_seed=wait_seed)
 
     def discover(self):
         return list(self.tests)
@@ -108,9 +105,13 @@ async def _fuzz(dut):
     level = os.environ.get("TEST_LEVEL", "func")
     log_dir = os.path.dirname(os.environ.get("LOG_PATH", "."))
     stream_dir = os.environ["MERLIN_FUZZ_DIR"]
-    work_dir = os.path.join(log_dir, "merlin_fuzz_battery")
+    work_dir = os.path.join(log_dir, "merlin_fuzz_battery",
+                            Path(os.environ["LOG_PATH"]).stem)
+    wait_seed = None
+    if int(os.environ.get("MERLIN_MEM_WAIT", "0")):
+        wait_seed = int(os.environ.get("SEED") or 0)
     battery = FuzzBattery(dut, level=level, work_dir=work_dir,
-                          stream_dir=stream_dir)
+                          stream_dir=stream_dir, wait_seed=wait_seed)
     await battery.run()
 
 
@@ -130,11 +131,10 @@ CASES = {
 }
 
 
-def _build_streams(test_level, log_dir):
+def _build_streams(test_level, log_dir, cell_name):
     """Generate + assemble this cell's streams; returns the stream dir."""
     cell_seed = os.environ.get("SEED") or str(random.randint(0, 100000))
-    stream_dir = Path(log_dir) / "merlin_fuzz" / \
-        f"cocotb_test_merlin_fuzz_stream_{test_level}"
+    stream_dir = Path(log_dir) / "merlin_fuzz" / cell_name
     if stream_dir.exists():
         shutil.rmtree(stream_dir)
     stream_dir.mkdir(parents=True)
@@ -149,20 +149,28 @@ def _build_streams(test_level, log_dir):
                          [(lvl, f"merlin_fuzz {lvl}")
                           for lvl in reg_level_grid()])
 @pytest.mark.parametrize("cocotb_testcase", list(CASES))
-def test_merlin_fuzz(request, cocotb_testcase, test_level, description):
+@pytest.mark.parametrize("imem_registered", [0, 1], ids=["comb", "regread"])
+@pytest.mark.parametrize("mem_wait", [0, 1], ids=["nowait", "memwait"])
+def test_merlin_fuzz(request, mem_wait, imem_registered, cocotb_testcase,
+                     test_level, description):
     """Pytest wrapper: generate+assemble the level's streams, then one
     Verilator build runs them all through the battery machinery."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     reset_addr = CASES[cocotb_testcase]
 
     test_name_plus_params = f"{cocotb_testcase}_{test_level}"
+    if imem_registered:
+        test_name_plus_params += "_regread"
+    if mem_wait:
+        test_name_plus_params += "_memwait"
     log_path = os.path.join(log_dir, f"{test_name_plus_params}.log")
     sim_build = sim_build_path(tests_dir, test_name_plus_params)
     os.makedirs(sim_build, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
     results_path = os.path.join(log_dir, f"results_{test_name_plus_params}.xml")
 
-    stream_dir, cell_seed = _build_streams(test_level, log_dir)
+    stream_dir, cell_seed = _build_streams(test_level, log_dir,
+                                           test_name_plus_params)
 
     verilog_sources, includes = get_sources_from_filelist(
         repo_root=repo_root,
@@ -175,6 +183,7 @@ def test_merlin_fuzz(request, cocotb_testcase, test_level, description):
         "COCOTB_LOG_LEVEL": "INFO",
         "COCOTB_RESULTS_FILE": results_path,
         "MERLIN_FUZZ_DIR": str(stream_dir),
+        "MERLIN_MEM_WAIT": str(mem_wait),
         **level_env(test_level, SEED=cell_seed),
     }
 
@@ -193,7 +202,8 @@ def test_merlin_fuzz(request, cocotb_testcase, test_level, description):
         testcase=cocotb_testcase,
         sim_build=sim_build,
         extra_env=extra_env,
-        parameters={"RESET_ADDR": str(reset_addr)},
+        parameters={"RESET_ADDR": str(reset_addr),
+                    "IMEM_REGISTERED": str(imem_registered)},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=compile_args,

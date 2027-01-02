@@ -116,7 +116,7 @@ module rv32_clint #(
         end else begin
             r_div <= w_tick ? '0 : r_div + 1'b1;
 
-            // mtime: a write wins over the tick for the half it writes
+            // mtime: a write to either half drops that tick (both halves)
             if (w_wr && w_off == OFF_TIME_LO) begin
                 r_mtime[31:0] <= merge(r_mtime[31:0], req_wdata, req_wstrb);
             end else if (w_wr && w_off == OFF_TIME_HI) begin

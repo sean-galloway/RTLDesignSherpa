@@ -607,7 +607,7 @@ def build_commit(wb):
          ("I3", "at most one of mret, fencei, csr_wen: one instruction's decode "
                 "(mret is SYSTEM funct3 0, a CSR op SYSTEM funct3 != 0, fence.i MISC-MEM); "
                 "the payload fields of a record come from the same instruction word",
-          C(CORE, 597, "assign ex_csr_wen  = id_ex_q.csr_op &") + ", " + C(DEC, 213, "SYS_MRET:   mret = ZICSR;") + ", " + C(DEC, 233, "csr_op   = ZICSR;"),
+          C(CORE, 597, "assign ex_csr_wen  = id_ex_q.csr_op &") + ", " + C(DEC, 222, "SYS_MRET:   mret = ZICSR;") + ", " + C(DEC, 242, "csr_op   = ZICSR;"),
           lambda wf, v, ex, ir, mr, fi, cw, mw: (mr + fi + cw) <= 1,
           "rows with two of them ILLEGAL")],
         ["mem_trap", "mem_mret", "mem_csr_wen", "fencei_pend", "redirect_nw", "redirect_pc"],

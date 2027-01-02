@@ -70,7 +70,7 @@ The `rv32_*` blocks in the last column were written for peregrine and moved to r
 
 1. **One commit point.** Anything an instruction does that cannot be undone (a store, a CSR write, a trap entry) happens in MEM, and only for an instruction that is not trapping. The register file is written one stage later. So when MEM traps, older work is complete and younger work has touched nothing.
 2. **One global hold.** `mem_wait` freezes every state element. Every event that changes state (a redirect, a flush, a predictor write, an M-unit start) is qualified by `~mem_wait`, so an event raised during a hold is replayed when the hold drops, not lost.
-3. **Every instruction that leaves EX retires.** A MEM redirect kills the instruction in EX before it leaves; nothing that leaves EX is killed later except by its own trap, which still retires as a trap beat. This is what makes the predictor state a function of the retire stream, and what lets the DV hold every prediction to a model.
+3. **Every instruction that leaves EX retires.** A MEM redirect kills the instruction in EX before it leaves; nothing that leaves EX is killed later except by its own trap, which still retires as a trap beat, with one exception: a load or store bus fault reported in WB kills the instruction in MEM, which does not retire ([traps](../ch04_behavior/04_traps.md)). This is what makes the predictor state a function of the retire stream, and what lets the DV hold every prediction to a model.
 
 ---
 

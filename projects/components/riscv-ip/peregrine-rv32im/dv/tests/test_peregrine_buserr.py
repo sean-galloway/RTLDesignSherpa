@@ -72,8 +72,10 @@ IRQ_BUSERR = 0x8000_0010
 
 # buserr_sync.s: the traps each source must produce (cause, window) -> n.
 # window: "uc" uncached, "dc" amber, "if" a fetch.
-SYNC_TRAPS = {(5, "uc"): 7, (7, "uc"): 1, (5, "dc"): 6, (7, "dc"): 2,
+SYNC_TRAPS = {(5, "uc"): 8, (7, "uc"): 2, (5, "dc"): 7, (7, "dc"): 2,
               (1, "if"): 4}
+# Test 12 of buserr_sync.s: faults that must find the M unit busy.
+SYNC_M_CANCELS = 3
 
 
 def _build(src: Path, work: Path) -> Path:
@@ -82,7 +84,7 @@ def _build(src: Path, work: Path) -> Path:
     work.mkdir(parents=True, exist_ok=True)
     obj = work / (src.stem + ".o")
     elf = work / (src.stem + ".elf")
-    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32i_zicsr_zifencei",
+    subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-as", "-march=rv32im_zicsr_zifencei",
                     "-mabi=ilp32", str(src), "-o", str(obj)], check=True)
     subprocess.run([f"{TOOLCHAIN}/riscv-none-elf-ld", "--no-relax", "-N",
                     f"-Ttext=0x{LINK_BASE:x}", str(obj), "-o", str(elf)], check=True)
@@ -104,13 +106,15 @@ class _FaultPaths:
     """Count the wrapper's error captures by path, sampled every cycle:
     WB's response captured as an error (r_have_err), and MEM's -- an access
     accepted under an I$ hold whose error response was parked
-    (r_mem_err)."""
+    (r_mem_err).  Also counts the WB faults that arrive while the M unit
+    is busy (the fault must cancel it)."""
 
     def __init__(self, dut) -> None:
         self.dut = dut
         self.wb = 0
         self.mem = 0
-        self._prev = (0, 0)
+        self.m_cancel = 0
+        self._prev = (0, 0, 0)
         cocotb.start_soon(self._run())
 
     async def _run(self) -> None:
@@ -118,9 +122,12 @@ class _FaultPaths:
         while True:
             await FallingEdge(self.dut.clk)
             await ReadOnly()
-            now = (int(top.r_have_err.value), int(top.r_mem_err.value))
+            core = top.u_core
+            now = (int(top.r_have_err.value), int(top.r_mem_err.value),
+                   int(core.wb_fault.value) & (1 - int(core.mdu_idle.value)))
             self.wb += int(now[0] and not self._prev[0])
             self.mem += int(now[1] and not self._prev[1])
+            self.m_cancel += int(now[2] and not self._prev[2])
             self._prev = now
 
 
@@ -168,7 +175,7 @@ async def _run_program(dut, name: str, lock: bool):
             dut._log.info(f"{name}: spike lockstep ok ({len(trace)} beats)")
         results.append((label, trace))
     dut._log.info(f"{name}: error captures for WB {paths.wb}, parked for MEM "
-                  f"{paths.mem}")
+                  f"{paths.mem}, WB faults with the M unit busy {paths.m_cancel}")
     return results, paths
 
 
@@ -189,6 +196,10 @@ async def cocotb_test_peregrine_buserr_sync(dut):
         assert all(b["insn"] == 0 for b in ifetch), \
             f"{label}: a fetch-fault beat reports an instruction word"
     assert paths.mem >= 1, "no error response was parked for MEM (test 8 missed the I$ hold)"
+    want = SYNC_M_CANCELS * len(results)
+    assert paths.m_cancel >= want, \
+        (f"{paths.m_cancel} WB faults found the M unit busy, want {want} "
+         "(test 12 missed the cross)")
 
 
 @cocotb.test(timeout_time=600, timeout_unit="ms")

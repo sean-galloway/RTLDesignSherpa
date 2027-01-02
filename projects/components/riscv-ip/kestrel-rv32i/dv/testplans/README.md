@@ -35,19 +35,18 @@ testplan convention so the same coverage rollup applies
 | `kestrel_regfile_testplan.yaml` | kestrel_regfile.sv | test_kestrel_regfile.py | 5 | 5 | 0 |
 | `rv32i_alu_testplan.yaml` (in `common-rv32i/dv/testplans/`) | common-rv32i rv32i_alu.sv | common-rv32i test_rv32i_decode.py | 5 | 5 | 0 |
 | `rv32i_imm_gen_testplan.yaml` (in `common-rv32i/dv/testplans/`) | common-rv32i rv32i_imm_gen.sv | common-rv32i test_rv32i_decode.py | 6 | 6 | 0 |
-| `rv32i_decode_testplan.yaml` (in `common-rv32i/dv/testplans/`) | common-rv32i rv32i_decode.sv | common-rv32i test_rv32i_decode.py | 12 | 12 | 0 |
+| `rv32i_decode_testplan.yaml` (in `common-rv32i/dv/testplans/`) | common-rv32i rv32i_decode.sv | common-rv32i test_rv32i_decode.py | 13 | 13 | 0 |
 | `kestrel_mem_loader_testplan.yaml` | kestrel_mem_loader.sv | test_kestrel_mem_loader.py | 9 | 9 | 0 |
-| `kestrel_core_testplan.yaml` | kestrel_core.sv | test_kestrel_{core,branch,ls,rv32ui,mem_loader,fuzz}.py | 19 | 18 | 1 |
-| **Total** | | | **56** | **55** | **1** |
+| `kestrel_core_testplan.yaml` | kestrel_core.sv | test_kestrel_{core,branch,ls,rv32ui,mem_loader,fuzz,arch}.py | 20 | 20 | 0 |
+| **Total** | | | **58** | **58** | **0** |
 
-Not-implemented scenarios and why:
-
-- **CORE-18** — functional coverage closure / cover model (**Phase C**).
+CORE-18 (coverage closure) is a make-target flow rather than a JUnit test,
+so the tracker cannot match it by node name; see "Functional coverage" below.
 
 ## What each plan covers
 
-- **RF (kestrel_regfile)**: reset-to-zero, write/readback on both ports,
-  read-during-write old-value, x0 discard, independent port addressing
+- **RF (kestrel_regfile)**: plain storage (no reset), write/readback on both ports,
+  read-during-write old-value, entry 0 as ordinary storage, independent port addressing
   (attributed to the core-level golden trace, RF-05).
 - **ALU (rv32i_alu)**: exhaustive 10-op x 16-value x 16-value golden-model
   sweep including shamt=`b[4:0]`, signed/unsigned compare flags. The flags
@@ -74,9 +73,9 @@ Not-implemented scenarios and why:
   (incl. IALIGN halt cause 3), loads/stores incl. the misaligned-access
   halts (causes 4/5), the system layer (FENCE NOPs, ECALL/EBREAK halt+hold, illegal
   halt, trap-beat shape), RVFI invariants, the 42-image rv32ui battery,
-  spike lockstep, and the CORE-17 constrained-random fuzz (seeded streams
-  vs the interpreter full-field diff plus spike lockstep at every level).
-  Phase C gap (coverage closure) is tracked as not_implemented.
+  spike lockstep, the CORE-17 constrained-random fuzz (seeded streams
+  vs the interpreter full-field diff plus spike lockstep at every level),
+  and the CORE-20 riscv-arch-test signatures.
 
 ## JUnit naming convention (observed)
 

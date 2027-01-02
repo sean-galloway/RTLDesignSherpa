@@ -1,0 +1,85 @@
+# Testplan for rv32_axi4_arb
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: rv32_axi4_arb
+rtl_file: projects/components/riscv-ip/common-rv32i/rtl/fub/rv32_axi4_arb.sv
+test_file: projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_axi4_arb.py
+
+# Module description: AXI4 arbiter for the cached builds.
+
+parameters:
+  - name: NM
+    default: "3"
+    description: "see the module header"
+  - name: AXI_DW
+    default: "64"
+    description: "see the module header"
+  - name: AXI_IW
+    default: "4"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: AR-01
+    name: "Read address arbitration and ID tagging"
+    description: "Three masters; every read returns to its master."
+    test_function: "cocotb_test_rv32_axi4_arb"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 186, 187]
+
+  - id: AR-02
+    name: "Write address and data pairing"
+    description: "W-first and AW-first ordering (w_first 0/1)."
+    test_function: "cocotb_test_rv32_axi4_arb"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 246, 250, 251, 267, 268, 269, 270]
+
+  - id: AR-03
+    name: "Write response routing"
+    description: "B returns to the issuing master."
+    test_function: "cocotb_test_rv32_axi4_arb"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [279, 281, 282, 283, 284, 285, 288]
+
+  - id: AR-04
+    name: "Slow slave"
+    description: "Back-pressure (func and full)."
+    test_function: "cocotb_test_rv32_axi4_arb"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [182, 183, 244]
+
+  - id: AR-05
+    name: "Out-of-order and interleaved read data"
+    description: "func and full."
+    test_function: "cocotb_test_rv32_axi4_arb"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [187, 198]
+
+  - id: AR-06
+    name: "Master counts other than three"
+    description: "Not swept."
+    priority: low
+    status: not_implemented
+    covers_lines: [145]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 6
+  scenario_tracked: 5
+  implied_covered: 5
+  implied_percentage: 83.3
+
+notes: |
+  rv32_uc_axi has no unit test of its own; see peregrine_top_testplan.yaml (I/O window).

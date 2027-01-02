@@ -267,6 +267,48 @@ _COMPONENT_SCAN_DEFS: List[Tuple[str, str, List[str]]] = [
         ],
     ),
     (
+        "common-rv32i",
+        "projects/components/riscv-ip/common-rv32i",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
+        "kestrel-rv32i",
+        "projects/components/riscv-ip/kestrel-rv32i",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
+        "merlin-rv32i",
+        "projects/components/riscv-ip/merlin-rv32i",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
+        "peregrine-rv32im",
+        "projects/components/riscv-ip/peregrine-rv32im",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
+        "gyrfalcon-rv32ima",
+        "projects/components/riscv-ip/gyrfalcon-rv32ima",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
+        "gatling-rv32i",
+        "projects/components/riscv-ip/gatling-rv32i",
+        [
+            "dv/tests/coverage_reports",
+        ],
+    ),
+    (
         "val/common",
         "val/common",
         [

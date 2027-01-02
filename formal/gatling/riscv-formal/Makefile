@@ -68,7 +68,7 @@ FORCE:
 .PHONY: checks clean FORCE
 
 checks: $(FLAT)
-	@for tool in sby yosys sv2v z3; do \
+	@for tool in sby yosys sv2v bitwuzla; do \
 	    command -v $$tool >/dev/null 2>&1 || { \
 	        echo "error: $$tool not on PATH (export PATH=/mnt/data/tools/oss-cad-suite/bin:<sv2v>:$$PATH)" >&2; \
 	        exit 1; }; \

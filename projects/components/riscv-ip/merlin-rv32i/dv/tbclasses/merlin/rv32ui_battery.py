@@ -7,7 +7,7 @@
 # Module: rv32ui_battery
 # Purpose: riscv-tests rv32ui-p-* battery runner for merlin_core: loads
 #          every vendor image, runs it to halt/tohost/timeout, scores the
-#          riscv-tests pass/fail convention (tohost == 1), and at func level
+#          riscv-tests pass/fail convention (tohost == 1), and
 #          diffs the RVFI trace against the golden interpreter (all fields)
 #          and spike's commit log (pc/insn stream + trap records).
 #
@@ -34,7 +34,7 @@ direct tohost write (run-to-halt/tohost/timeout contract), and spike's exit
 code (``tohost >> 1``, fesvr) independently confirms tohost == 1 on the
 lockstep side.
 
-Spike lockstep (func level): ``spike --isa=RV32I -l --log=<file> <elf>``
+Spike lockstep (every level): ``spike --isa=RV32I -l --log=<file> <elf>``
 (the ``-l`` flag enables commit logging; ``--log`` alone only redirects the
 disabled log).  The pinned spike 1.1.0 commit log carries
 ``core   0: 0x<pc> (0x<insn>) <disasm>`` per retired instruction plus
@@ -57,16 +57,18 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 from tbclasses.merlin.merlin_tb import MerlinTB
+from tbclasses.merlin.merlin_tb import RandomMemWait
 from tbclasses.merlin.merlin_tb import RV32IInterpreter
 
 # riscv-tests p-env link base (vendor/riscv-tests/env/p/link.ld).
 LINK_BASE = 0x8000_0000
 
-# Gate-level smoke subset; func level runs all.
-GATE_TESTS = ("simple", "add", "addi")
+# Gate-level smoke subset (ALU, load, store, branch, jump); func runs all.
+GATE_TESTS = ("simple", "add", "addi", "lw", "sw", "beq", "jalr")
 
 # The battery uses the pinned spike 1.1.0 binary.  Override with
 # MERLIN_SPIKE.
@@ -316,12 +318,10 @@ class RV32UIBattery:
     """
 
     title = "merlin rv32ui battery"
-    # Levels that run the golden interpreter diff + spike lockstep.  The
-    # fuzz subclass widens this to every level (its raison d'etre).
-    lockstep_levels = ("func",)
-
     def __init__(self, dut, repo_root, level, work_dir, tb_class=None,
-                 tests=None):
+                 tests=None, wait_seed=None):
+        # None: mem_wait stays low.  An int seeds random wait bursts.
+        self.wait_seed = wait_seed
         self.dut = dut
         self.repo_root = str(repo_root)
         self.level = level
@@ -414,13 +414,21 @@ class RV32UIBattery:
         await tb.assert_reset()
         await tb.backdoor_load(words)
         await tb.release_reset()
+        wait = None
+        if self.wait_seed is not None:
+            wait = RandomMemWait(self.wait_seed ^ zlib.crc32(name.encode()))
         try:
-            await tb.run_to_halt(max_cycles=_TEST_CYCLES,
-                                 watch_tohost=tohost)
+            # Waits stretch a run; scale the budget with them.
+            await tb.run_to_halt(
+                max_cycles=_TEST_CYCLES * (1 if wait is None else 4),
+                watch_tohost=tohost, pulse_mem_wait=wait)
         except AssertionError as exc:
             result["detail"] = f"timeout: {exc}"
             return result
 
+        if wait is not None and wait.count == 0:
+            result["detail"] = "mem_wait requested but never asserted"
+            return result
         result["halt_cause"] = tb.halt_cause
         result["beats"] = len(tb.trace)
         gp = tb.gp_at_halt()
@@ -433,19 +441,15 @@ class RV32UIBattery:
         if expected is not None:
             passed = tb.halt_cause == expected[0]
 
-        if self.level in self.lockstep_levels:
-            result["lockstep_ran"] = True
-            ok, detail = self._lockstep(tb, name, words, entry, tohost,
-                                        expected)
-            if not ok:
-                result["detail"] = detail
-                return result
-            result["lockstep_ok"] = True
+        result["lockstep_ran"] = True
+        ok, detail = self._lockstep(tb, name, words, entry, tohost, expected)
+        if not ok:
             result["detail"] = detail
+            return result
+        result["lockstep_ok"] = True
+        result["detail"] = detail
 
         result["passed"] = passed
-        if passed and not result["detail"]:
-            result["detail"] = "tohost convention (gp==1 at ecall halt)"
         return result
 
     def _lockstep(self, tb, name, words, entry, tohost, expected=None):

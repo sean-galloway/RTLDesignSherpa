@@ -84,10 +84,12 @@ MEM_WAIT_PERCENT = 10
 LAT_K = 8
 LAT_ITERS = {"gate": 30, "func": 120, "full": 400}
 LAT_DELAY = (3, 120)
-# The latency bound: the pin to the head trap, plus one divide when the
-# head is the instruction after an mret (not interruptible, the progress
-# rule).  Measured worst case 38 on both builds at gate (2026-11-29).
-LAT_BOUND = 40
+# The latency bound (PRD 4.7): the pin to the head trap, plus one divide when
+# the head is the instruction after an mret (not interruptible, the progress
+# rule), plus that instruction's refetch in the flush-recovery build.  From the
+# mret's retirement to the trap is 50 cycles; measured worst 49 over six
+# RDS_SEED_BASE values at FULL (2027-01-01), 38 at gate.
+LAT_BOUND = 50
 
 
 def build_elf(source: str, work_dir: Path, name: str) -> Path:

@@ -63,19 +63,19 @@ async def _battery(dut, suite):
 
 @cocotb.test(timeout_time=4000, timeout_unit="ms")
 async def cocotb_test_peregrine_rv32ui(dut):
-    """rv32ui-p-*: tohost == 1 on every image, spike lockstep at func."""
+    """rv32ui-p-*: tohost == 1 on every image, spike lockstep at every level."""
     await _battery(dut, "rv32ui")
 
 
 @cocotb.test(timeout_time=4000, timeout_unit="ms")
 async def cocotb_test_peregrine_rv32mi(dut):
-    """rv32mi-p-*: machine-mode traps and CSRs, spike lockstep at func."""
+    """rv32mi-p-*: machine-mode traps and CSRs, spike lockstep at every level."""
     await _battery(dut, "rv32mi")
 
 
 @cocotb.test(timeout_time=4000, timeout_unit="ms")
 async def cocotb_test_peregrine_rv32um(dut):
-    """rv32um-p-*: the eight M operations, spike lockstep at func."""
+    """rv32um-p-*: the eight M operations, spike lockstep at every level."""
     await _battery(dut, "rv32um")
 
 

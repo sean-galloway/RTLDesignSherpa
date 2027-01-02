@@ -1,0 +1,189 @@
+# Testplan for gyrfalcon_top
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gyrfalcon_top
+rtl_file: projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/top/gyrfalcon_top.sv
+test_files:
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_sys.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_stream.py
+
+# Module description: Cached system build around gyrfalcon_core.
+
+parameters:
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+  - name: DISPATCH_W
+    default: "2"
+    description: "see the module header"
+  - name: COMMIT_W
+    default: "2"
+    description: "see the module header"
+  - name: NUM_PREGS
+    default: "64"
+    description: "see the module header"
+  - name: ROB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: SB_ENTRIES
+    default: "8"
+    description: "see the module header"
+  - name: RECOVERY_MODE
+    default: "1"
+    description: "see the module header"
+  - name: NUM_CKPT
+    default: "4"
+    description: "see the module header"
+  - name: RESTORE_REG
+    default: "1'b0"
+    description: "see the module header"
+  - name: M_EXT
+    default: "1'b1"
+    description: "see the module header"
+  - name: A_EXT
+    default: "1'b0"
+    description: "see the module header"
+  - name: MUL_DSP
+    default: "1'b1"
+    description: "see the module header"
+  - name: BP_EN
+    default: "1'b1"
+    description: "see the module header"
+  - name: BTB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: BHT_ENTRIES
+    default: "256"
+    description: "see the module header"
+  - name: ICACHE_BYTES
+    default: "4096"
+    description: "see the module header"
+  - name: ICACHE_LINE
+    default: "64"
+    description: "see the module header"
+  - name: AXI_DW
+    default: "64"
+    description: "see the module header"
+  - name: AXI_IW
+    default: "4"
+    description: "see the module header"
+  - name: MTIME_DIV
+    default: "1"
+    description: "see the module header"
+  - name: DC_SETS
+    default: "128"
+    description: "see the module header"
+  - name: DC_WAYS
+    default: "4"
+    description: "see the module header"
+  - name: DC_LINE
+    default: "64"
+    description: "see the module header"
+  - name: UC_BASE
+    default: "32'h1000_0000"
+    description: "see the module header"
+  - name: UC_MASK
+    default: "32'hF000_0000"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: GT-01
+    name: "CLINT window interrupts"
+    description: "MSI and MTI."
+    test_function: "cocotb_test_gyrfalcon_sys_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [418]
+
+  - id: GT-02
+    name: "Uncached I/O window"
+    description: "18 accesses, every size and lane."
+    test_function: "cocotb_test_gyrfalcon_sys_io"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [467, 468]
+
+  - id: GT-03
+    name: "fence.i clean then invalidate"
+    description: "smc_basic: 5 fence.i, no trap."
+    test_function: "cocotb_test_gyrfalcon_sys_smc"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [406, 407, 408, 721, 722, 723, 724, 725, 726]
+
+  - id: GT-04
+    name: "Request held while waiting on a miss"
+    description: "Interrupts aimed at a waiting load or store."
+    test_function: "cocotb_test_gyrfalcon_sys_irq_lock"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [434, 435, 437, 711, 712, 713, 714, 715, 716, 717, 718]
+
+  - id: GT-05
+    name: "Store bus error as interrupt 16"
+    description: "Address, overflow, mask and clear through mbuserr."
+    test_function: "cocotb_test_gyrfalcon_sys_buserr_store"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [688, 689, 690, 741, 742, 743, 744, 745, 746, 747]
+
+  - id: GT-06
+    name: "Dirty write-back error"
+    description: "Interrupt 16 with mbuserr, 3 times."
+    test_function: "cocotb_test_gyrfalcon_sys_buserr_wb"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [689, 690]
+
+  - id: GT-07
+    name: "Error responses reach the core"
+    description: "Access faults from uncached, D$ and I$."
+    test_function: "cocotb_test_gyrfalcon_sys_buserr_sync"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [438]
+
+  - id: GT-08
+    name: "rv32ui under random memory stalls"
+    description: "Stall soak."
+    test_function: "cocotb_test_gyrfalcon_sys_stall"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [711, 712, 713, 714, 715, 716, 717, 718]
+
+  - id: GT-09
+    name: "Streams on the cached build"
+    description: "Random streams with spike lockstep on w2_sys, w2_flush_sys and w2_a_sys cells."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [556, 557]
+
+  - id: GT-10
+    name: "Non-default cache geometry and AXI width"
+    description: "Not swept through the top."
+    priority: medium
+    status: not_implemented
+    covers_lines: [217]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 10
+  scenario_tracked: 9
+  implied_covered: 9
+  implied_percentage: 90.0
+
+notes: |
+  amber (the D$) is covered by its own testplans.

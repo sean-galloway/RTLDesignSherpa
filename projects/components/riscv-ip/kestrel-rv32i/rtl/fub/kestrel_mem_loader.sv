@@ -125,8 +125,8 @@ module kestrel_mem_loader #(
     // ---------------------------------------------------------------
     // Memory arrays: distributed RAM keeps the read combinational
     // ---------------------------------------------------------------
-    (* ram_style = "distributed" *) logic [31:0] imem [0:MEM_WORDS-1];
-    (* ram_style = "distributed" *) logic [31:0] dmem [0:MEM_WORDS-1];
+    (* ram_style = "distributed" *) logic [31:0] imem [MEM_WORDS];
+    (* ram_style = "distributed" *) logic [31:0] dmem [MEM_WORDS];
 
     // Power-up content is undefined in hardware; the loader protocol does
     // not depend on it (an image is always loaded before run).  The sim

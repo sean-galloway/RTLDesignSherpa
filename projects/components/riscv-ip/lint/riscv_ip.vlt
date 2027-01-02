@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 sean galloway
+//
+// Lint waivers (Verilator) for the riscv-ip areas (each rtl/Makefile adds this
+// file through EXTRA_INCLUDES).  Every entry says why.  WIDTH, LATCH,
+// multiple-driver and pin-missing classes are not waived anywhere.
+
+`verilator_config
+
+// Each module is linted as its own top, so every shared package parameter the
+// top does not use is reported.  An artifact of the invocation.
+lint_off -rule UNUSEDPARAM
+
+// `.port()` left open on purpose at instantiations.  A forgotten port is
+// PINMISSING, which stays on.
+lint_off -rule PINCONNECTEMPTY
+
+// Code owned and linted by other areas, reached through the filelists.
+lint_off -rule UNUSEDSIGNAL  -file "*/rtl/amba/*"
+lint_off -rule UNDRIVEN      -file "*/rtl/amba/*"
+lint_off -rule SYNCASYNCNET  -file "*/rtl/amba/*"
+lint_off -rule UNUSEDSIGNAL  -file "*/rtl/common/*"
+lint_off -rule UNUSEDSIGNAL  -file "*/rtl/math/*"
+lint_off -rule UNUSEDSIGNAL  -file "*/components/cache-ip/*"
+lint_off -rule UNUSEDSIGNAL  -file "*/components/compute-eng-ip/*"
+
+// Address and instruction bits that are ignored by design: byte offsets of
+// word accesses, bits above a BRAM's or cache's index, instruction bits 1:0.
+lint_off -rule UNUSEDSIGNAL -file "*/rv32_clint.sv"       -match "*'req_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*/rv32_uc_axi.sv"      -match "*'req_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*/rv32_csr.sv"         -match "*'trap_epc'*"
+lint_off -rule UNUSEDSIGNAL -file "*/rv32_icache.sv"      -match "*'w_rd_pc'*"
+lint_off -rule UNUSEDSIGNAL -file "*/rv32i_imm_gen.sv"    -match "*'insn'*"
+lint_off -rule UNUSEDSIGNAL -file "*/*_mem_bram.sv"       -match "*'imem_addr*"
+lint_off -rule UNUSEDSIGNAL -file "*/*_mem_bram.sv"       -match "*'dmem_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_top.sv"    -match "*'w_wb_err_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_top.sv"    -match "*'r_se_addr'*"
+lint_off -rule UNUSEDSIGNAL -file "*/peregrine_top.sv"    -match "*'w_wb_err_addr'*"
+
+// AxPROT from the AXI slave skid; the BRAM has no protection attributes.
+lint_off -rule UNUSEDSIGNAL -file "*/*_mem_bram.sv"       -match "*'fub_a?prot'*"
+
+// Byte/halfword load shifters: the upper half of the shifted word is unused.
+lint_off -rule UNUSEDSIGNAL -file "*/*_core.sv"           -match "*rdata_shifted'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gatling_core.sv"     -match "*'ld_shifted'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_lsu.sv"    -match "*'w_b_shift'*"
+
+// Fields of pipeline-register and queue structs that a stage does not read.
+lint_off -rule UNUSEDSIGNAL -file "*/merlin_core.sv"      -match "*'id_ex_q'*"
+lint_off -rule UNUSEDSIGNAL -file "*/merlin_core.sv"      -match "*'mem_wb_q'*"
+lint_off -rule UNUSEDSIGNAL -file "*/peregrine_core.sv"   -match "*'id_ex_q'*"
+lint_off -rule UNUSEDSIGNAL -file "*/peregrine_core.sv"   -match "*'ex_mem_q'*"
+lint_off -rule UNUSEDSIGNAL -file "*/peregrine_core.sv"   -match "*'mem_wb_q'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_core.sv"   -match "*'p'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_core.sv"   -match "*'hx_ps1'*"
+
+// Index and product bits above the range used.
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_rename.sv" -match "*'w_head1'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_rename.sv" -match "*'w_tail1'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_rename.sv" -match "*'has_rd'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_rename.sv" -match "*'i'*"
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_core.sv"   -match "*'w_mul_prod'*"
+
+// Observation signal read by test_gyrfalcon_directed.py.
+lint_off -rule UNUSEDSIGNAL -file "*/gyrfalcon_lsu.sv"    -match "*'w_addr_wait'*"

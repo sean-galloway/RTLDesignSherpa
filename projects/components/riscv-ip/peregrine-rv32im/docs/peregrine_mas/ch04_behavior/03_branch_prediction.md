@@ -65,7 +65,7 @@ ex_leaves = id_ex_q.valid & ~mem_wait & (~ex_m_stall | ex_m_irq) &
 - **not while an M instruction holds**: it has not left. The exception is an M instruction taken by an interrupt from EX (`ex_m_irq`, TASK-007): it leaves for MEM tagged `irq_take` and retires as a trap beat, so it writes the predictor like any other instruction that leaves;
 - **not when a MEM redirect kills it**: it never leaves.
 
-Every instruction that leaves EX retires, as an ordinary beat or a trap beat (its own exception, or an interrupt taken at MEM). The predictor state is therefore a function of the retire stream including trap beats, and the TB replays the retired stream through a predictor model and checks every prediction (`rvfi_bp_*`). The update is applied at EX resolution, not at retirement, and an update from an instruction that later traps is harmless: predictor state is not architectural.
+Every instruction that leaves EX retires, as an ordinary beat or a trap beat (its own exception, or an interrupt taken at MEM), except the instruction in MEM killed by a bus fault reported in WB ([traps](04_traps.md)). Without bus errors the predictor state is therefore a function of the retire stream including trap beats, and the TB replays the retired stream through a predictor model and checks every prediction (`rvfi_bp_*`). The update is applied at EX resolution, not at retirement, and an update from an instruction that later traps is harmless: predictor state is not architectural.
 
 The update fields are the resolved PC, `branch` (conditional), `jump | jalr` (unconditional), `ex_taken`, `ex_target` and the guess; the table updates are in the `rv32_bpred` chapter.
 

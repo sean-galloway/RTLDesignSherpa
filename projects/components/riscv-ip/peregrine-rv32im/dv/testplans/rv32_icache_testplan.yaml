@@ -1,0 +1,112 @@
+# Testplan for rv32_icache
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: rv32_icache
+rtl_file: projects/components/riscv-ip/common-rv32i/rtl/fub/rv32_icache.sv
+test_file: projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_icache.py
+
+# Module description: Instruction cache (shared block, tested from peregrine dv).
+
+parameters:
+  - name: FETCH_W
+    default: "1"
+    description: "see the module header"
+  - name: SIZE_BYTES
+    default: "4096"
+    description: "see the module header"
+  - name: LINE_BYTES
+    default: "64"
+    description: "see the module header"
+  - name: AXI_DW
+    default: "64"
+    description: "see the module header"
+  - name: AXI_IW
+    default: "4"
+    description: "see the module header"
+  - name: PC_FREE
+    default: "1'b0"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: IC-01
+    name: "Cold miss refill and warm hit"
+    description: "Exact refill counts; data checked."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [204, 205, 206, 236, 237, 238, 239, 240, 241, 242, 243, 318, 319, 320, 322]
+
+  - id: IC-02
+    name: "Conflict miss"
+    description: "A conflicting line evicts and refills."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [204, 205, 206, 262, 265, 267, 268, 269, 270]
+
+  - id: IC-03
+    name: "Invalidate"
+    description: "inv_req clears the valid bits; also during a refill."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [218, 219, 221, 222, 223, 260, 261, 262]
+
+  - id: IC-04
+    name: "Hold"
+    description: "A held fetch keeps its response."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [283, 284, 285, 286, 287, 288, 289, 290]
+
+  - id: IC-05
+    name: "Refill error"
+    description: "An error beat gives fetch_fault and installs nothing."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [216, 222, 234, 245, 272, 273, 274]
+
+  - id: IC-06
+    name: "Last-beat phase"
+    description: "Request aimed at the last refill beat."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [262, 295, 296]
+
+  - id: IC-07
+    name: "Two-wide fetch"
+    description: "FETCH_W = 2 cell."
+    test_function: "cocotb_test_rv32_icache"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [329, 330]
+
+  - id: IC-08
+    name: "Other SIZE_BYTES, LINE_BYTES and AXI_DW"
+    description: "Geometry is not swept."
+    priority: medium
+    status: not_implemented
+    covers_lines: [204, 205]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 8
+  scenario_tracked: 7
+  implied_covered: 7
+  implied_percentage: 87.5
+
+notes: |
+  Random traffic is added at func/full.

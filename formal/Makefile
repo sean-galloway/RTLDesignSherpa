@@ -33,6 +33,8 @@ help:
 	@echo "  make formal-stream    STREAM DMA blocks (dma-ip/stream)"
 	@echo "  make formal-rapids    RAPIDS DMA blocks (dma-ip/rapids *_beats)"
 	@echo "  make formal-rlb       Retro legacy blocks (rtc config regs)"
+	@echo "  make formal-riscv     riscv-ip ISA and unit proofs"
+	@echo "  make formal-riscv-deep  riscv-ip tasks that have not converged (long)"
 	@echo "  make formal-dma       STREAM + RAPIDS"
 	@echo "  make formal-bridge    Bridge AXI4 protocol (requires SVA-AXI4-FVIP submodule)"
 	@echo "  make formal-quick     Quick check: counter_bin only (~seconds)"
@@ -53,7 +55,7 @@ check-tools:
 # 2026-09-11: `make formal` ran neither, so ninety task directories had no
 # entry point and nobody noticed twelve flat files drifting from their RTL.
 .PHONY: formal
-formal: formal-rtl formal-converters formal-stream formal-rapids formal-rlb formal-mc-common formal-scoria formal-apbx-xbar formal-bridge
+formal: formal-rtl formal-converters formal-stream formal-rapids formal-rlb formal-mc-common formal-scoria formal-apbx-xbar formal-bridge formal-riscv
 
 # Everything whose RTL lives in repo-root rtl/.
 .PHONY: formal-rtl
@@ -111,6 +113,42 @@ formal-scoria:
 formal-rlb:
 	$(MAKE) -C retro_legacy_blocks prove-all
 
+# riscv-ip (kestrel, merlin, peregrine, gyrfalcon, gatling). Added 2027-01-01:
+# the family had proofs and no entry point (2026-12-30 riscv-ip audit).
+# formal-riscv holds the tasks that finish; formal-riscv-deep holds the ten
+# that did not finish within 30 minutes each (some have recorded runtimes of
+# 50 min to 2 h; mulh and mulhsu have no recorded pass), so it is NOT part of
+# `make formal`.  One sby task per invocation (they share a status database).
+.PHONY: formal-riscv
+formal-riscv:
+	$(MAKE) -C kestrel/riscv-formal checks
+	$(MAKE) -C merlin/riscv-formal checks
+	$(MAKE) -C merlin/dmem_props all
+	$(MAKE) -C peregrine/riscv-formal all
+	$(MAKE) -C gatling/riscv-formal checks
+	$(MAKE) -C peregrine/core_props all
+	$(MAKE) -C peregrine/top_props all
+	$(MAKE) -C peregrine/mdu_ref mul div divu rem remu cover
+	$(MAKE) -C gyrfalcon/core_props prove_ckpt cover
+	$(MAKE) -C gyrfalcon/core_deep cover
+	$(MAKE) -C gyrfalcon/rename_props cover
+	$(MAKE) -C gyrfalcon/rob_props all
+	$(MAKE) -C gyrfalcon/rob_props bmc
+	$(MAKE) -C gatling/xcell_live cover
+
+.PHONY: formal-riscv-deep
+formal-riscv-deep:
+	$(MAKE) -C peregrine/mdu_ref mulh
+	$(MAKE) -C peregrine/mdu_ref mulhsu
+	$(MAKE) -C peregrine/mdu_ref mulhu
+	$(MAKE) -C gyrfalcon/core_props prove_flush
+	$(MAKE) -C gyrfalcon/core_deep prove_flush
+	$(MAKE) -C gyrfalcon/core_deep prove_ckpt
+	$(MAKE) -C gyrfalcon/rename_props prove_flush
+	$(MAKE) -C gyrfalcon/rename_props prove_ckpt
+	$(MAKE) -C gatling/xcell_live live
+	$(MAKE) -C gatling/xcell_live isolate
+
 .PHONY: formal-dma
 formal-dma: formal-stream formal-rapids
 
@@ -138,3 +176,7 @@ clean:
 	$(MAKE) -C amba clean
 	$(MAKE) -C bridge clean
 	$(MAKE) -C apbx_xbar clean
+	@for d in {kestrel,merlin,peregrine,gatling}/riscv-formal peregrine/{core_props,top_props,mdu_ref} merlin/dmem_props \
+	          gyrfalcon/{core_props,core_deep,rename_props,rob_props} gatling/xcell_live; do \
+	    $(MAKE) -C $$d clean || exit 1; \
+	done

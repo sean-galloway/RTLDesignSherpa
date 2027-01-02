@@ -1,0 +1,130 @@
+# Testplan for gatling_core
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gatling_core
+rtl_file: projects/components/riscv-ip/gatling-rv32i/rtl/top/gatling_core.sv
+test_files:
+  - projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_core.py
+  - projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_rv32ui.py
+  - projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_arch.py
+  - projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_fuzz.py
+
+# Module description: Barrel RV32I core, one instruction per context per rotation window.
+
+parameters:
+  - name: NUM_HARTS
+    default: "4"
+    description: "contexts; >= 4 (the pipeline depth)"
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+  - name: XCELL_EN
+    default: "1'b0"
+    description: "1 = build the Xcell custom-0 instructions"
+
+functional_scenarios:
+  - id: GC-01
+    name: "Four programs interleaved"
+    description: "Each context golden-identical; one retire per window in rotation order; also NUM_HARTS = 8."
+    test_function: "cocotb_test_gatling_interleave"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [221, 222, 223, 224, 230, 232, 233, 234, 235, 410, 411, 412, 413]
+
+  - id: GC-02
+    name: "Every halt cause locks only its context"
+    description: "ecall, ebreak, misaligned jump, misaligned load and store, illegal encoding."
+    test_function: "cocotb_test_gatling_context_lock"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [454, 455, 456, 457, 458, 459, 460, 461, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 518, 519]
+
+  - id: GC-03
+    name: "custom-0 is illegal with XCELL_EN = 0"
+    description: "The context locks after the earlier instruction retired."
+    test_function: "cocotb_test_gatling_xcell_locks"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [296, 457, 458, 459, 460, 461]
+
+  - id: GC-04
+    name: "Per-context run, stop and restart"
+    description: "Late start at RESET_ADDR, stops on all four phases retire nothing, rerun golden."
+    test_function: "cocotb_test_gatling_run_control"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [232, 233, 508, 509, 510, 511, 610]
+
+  - id: GC-05
+    name: "CSR stub reads zero"
+    description: "Every CSR form on every context."
+    test_function: "cocotb_test_gatling_csr_stub"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [483]
+
+  - id: GC-06
+    name: "rv32ui battery on all contexts"
+    description: "Golden diff and spike lockstep at every level; gate runs the gate image list."
+    test_function: "cocotb_test_gatling_rv32ui_battery"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [389, 390, 391, 392, 394, 395, 396, 397, 398, 399, 400, 401, 402, 406, 408, 410, 411, 412, 413, 428, 429, 430, 431, 432, 436, 437, 438, 439, 441, 442, 443, 444, 445, 587, 588, 589, 590, 591, 592, 596, 597, 599, 600, 601, 602]
+
+  - id: GC-07
+    name: "riscv-arch-test rv32i_m/I"
+    description: "Every test on every context (3 tests at gate)."
+    test_function: "cocotb_test_gatling_arch"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [372, 373, 375, 376, 377, 378, 379, 380, 381, 382]
+
+  - id: GC-08
+    name: "Random instruction streams"
+    description: "Fuzz streams, golden diff and spike."
+    test_function: "cocotb_test_gatling_fuzz"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [410, 411, 412, 413, 482, 483, 484, 485]
+
+  - id: GC-09
+    name: "Asynchronous reset mid-run"
+    description: "Reset is applied between programs only."
+    priority: medium
+    status: not_implemented
+    covers_lines: [242, 243, 244, 499, 500, 501, 502, 503, 504, 506]
+
+  - id: GC-10
+    name: "NUM_HARTS other than 4 and 8"
+    description: "Not swept; the 8 build runs three core tests only."
+    priority: low
+    status: not_implemented
+    covers_lines: [146, 147]
+
+  - id: GC-11
+    name: "Wait states"
+    description: "The core has no memory stall input; not applicable to a scenario, listed so it is not assumed."
+    priority: low
+    status: not_implemented
+    covers_lines: [441, 442, 443, 444, 445]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 11
+  scenario_tracked: 8
+  implied_covered: 8
+  implied_percentage: 72.7
+
+notes: |
+  Formal, not counted: formal/gatling/riscv-formal (context 0 observed, others free).

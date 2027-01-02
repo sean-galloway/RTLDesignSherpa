@@ -8,7 +8,7 @@
 # Purpose: The riscv-tests rv32ui-p-* battery on all four gatling contexts at
 #          once: four different images side by side each round, rotated until
 #          every context has run every image; spike + golden lockstep per
-#          context at func level.
+#          context at every level.
 #
 # Documentation: projects/components/riscv-ip/gatling-rv32i/docs/gatling_mas
 # Subsystem: riscv-ip/gatling-rv32i

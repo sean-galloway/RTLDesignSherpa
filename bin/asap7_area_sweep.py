@@ -47,10 +47,31 @@ def load_area_module():
 
 
 # ---------------------------------------------------------------- one module
-def price_one(tree: Path, top: str, filelist: str, out: Path) -> dict:
-    """Run both passes for one module; return its totals (flattened)."""
+def price_one(tree: Path, top: str, filelist: str, out: Path,
+              single_unit: bool = False) -> dict:
+    """Run both passes for one module; return its totals (flattened).
+
+    single_unit (the components sweep): slang reads every file as one
+    compilation unit, as Verilator and Vivado do, so a macro or typedef that
+    an earlier file's include defined is visible to the later files; no
+    hierarchy is kept (cross-module references then elaborate); Verilator
+    .vlt config files in a list are dropped; init attributes are removed
+    (an ASIC flop has no power-up value, and function-local variables leave
+    conflicting x/0 inits that stop opt_merge).
+    """
     am = load_area_module()
     am.KEEP_MODS = (top,)      # flattened: keep only the top itself
+    if single_unit:
+        run_yosys = am.yosys
+
+        def yosys(script: Path, log: Path) -> None:
+            if script.name == 'pass1.ys':
+                s = script.read_text().replace('--best-effort-hierarchy', '--single-unit')
+                s = re.sub(r'^(hierarchy -top \S+)$', r'\1\nattrmap -remove init', s,
+                           count=1, flags=re.M)
+                script.write_text(re.sub(r' \S+\.vlt(?=\s)', '', s))
+            run_yosys(script, log)
+        am.yosys = yosys
     a = SimpleNamespace(root=str(tree), top=top, filelist=filelist, G=[])
     mems = am.pass1(a, out)
     res = am.pass2(a, out, mems)
@@ -81,7 +102,7 @@ def cmd_one(a) -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     try:
-        r = price_one(Path(a.tree), a.top, a.filelist, out)
+        r = price_one(Path(a.tree), a.top, a.filelist, out, a.single_unit)
         r['status'] = 'ok'
     except SystemExit as e:          # asap7_area.yosys() exits on a yosys error
         r = dict(status='fail', error=str(e)[-4000:])
@@ -98,6 +119,27 @@ def cmd_one(a) -> None:
 
 
 # ---------------------------------------------------------------- the sweep
+def component_area(rel: Path) -> str:
+    """projects/components/<comp>/<sub>/... -> '<comp>/<sub>' (or '<comp>')."""
+    parts = rel.parts[2:]
+    if len(parts) > 2 and parts[1] not in ('rtl', 'filelists'):
+        return f'{parts[0]}/{parts[1]}'
+    return parts[0]
+
+
+def discover_components(tree: Path, only: list, exclude: list) -> list:
+    jobs = []
+    for f in sorted((tree / 'projects/components').rglob('*.f')):
+        rel = f.relative_to(tree)
+        if 'filelists' not in rel.parts[:-1] or 'dv' in rel.parts or len(rel.parts) < 4:
+            continue
+        if rel.parts[2] in exclude or (only and f.stem not in only):
+            continue
+        jobs.append(dict(area=component_area(rel), top=f.stem, filelist=str(rel),
+                         single_unit=True))
+    return jobs
+
+
 def discover(tree: Path, only: list) -> list:
     jobs = []
     for area in AREAS:
@@ -122,20 +164,21 @@ def has_module(tree: Path, top: str, filelist: str) -> bool:
                if Path(s).exists())
 
 
-def run_job(j: dict, tree: Path, work: Path) -> dict:
-    out = work / 'mods' / j['top']
+def run_job(j: dict, tree: Path, work: Path, timeout: int = TIMEOUT_S) -> dict:
+    out = work / 'mods' / re.sub(r'[^\w.-]', '_', j['filelist'])
     t0 = time.time()
     cmd = [sys.executable, __file__, 'one', '--tree', str(tree), '--top', j['top'],
-           '--filelist', j['filelist'], '--out', str(out)]
+           '--filelist', j['filelist'], '--out', str(out)] + (
+               ['--single-unit'] if j.get('single_unit') else [])
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
         rj = out / 'result.json'
         r = json.loads(rj.read_text()) if rj.exists() else dict(
             status='fail', error=(p.stderr or p.stdout)[-1500:])
     except subprocess.TimeoutExpired:
-        r = dict(status='fail', error=f'timeout after {TIMEOUT_S} s')
+        r = dict(status='fail', error=f'timeout after {timeout} s')
     r.update(j, seconds=round(time.time() - t0, 1))
-    print(f"[sweep] {r['status']:4} {j['area']:6} {j['top']} ({r['seconds']} s)",
+    print(f"[sweep] {r['status']:4} {j['area']} {j['top']} ({r['seconds']} s)",
           flush=True)
     return r
 
@@ -152,19 +195,20 @@ def cmd_run(a) -> None:
         arc.wait()
         (work / 'commit').write_text(head + '\n')
     commit = (work / 'commit').read_text().strip()
-    jobs = discover(tree, a.only)
+    jobs = (discover_components(tree, a.only, a.exclude) if a.scope == 'components'
+            else discover(tree, a.only))
     skipped = [j for j in jobs if not has_module(tree, j['top'], j['filelist'])]
     jobs = [j for j in jobs if j not in skipped]
     print(f'[sweep] {len(jobs)} modules at {commit[:9]}, {len(skipped)} lists name '
           f'no module of their own name (packages, include-only)', flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
-        res = list(ex.map(lambda j: run_job(j, tree, work), jobs))
+        res = list(ex.map(lambda j: run_job(j, tree, work, a.timeout), jobs))
     rf = work / 'results.json'
     old = json.loads(rf.read_text())['modules'] if rf.exists() else []
-    keep = {r['top'] for r in res}
-    allres = [r for r in old if r['top'] not in keep] + res
-    rf.write_text(json.dumps(dict(commit=commit, modules=sorted(
-        allres, key=lambda r: (r['area'], r['top'])),
+    keep = {r['filelist'] for r in res}
+    allres = [r for r in old if r['filelist'] not in keep] + res
+    rf.write_text(json.dumps(dict(commit=commit, scope=a.scope, modules=sorted(
+        allres, key=lambda r: (r['area'], r['top'], r['filelist'])),
         skipped=[j['top'] for j in skipped]), indent=1))
     bad = [r['top'] for r in res if r['status'] != 'ok']
     print(f'[sweep] done: {len(res) - len(bad)} ok, {len(bad)} failed', flush=True)
@@ -251,10 +295,52 @@ def area_table(area: str, rs: list, commit: str, pages: dict, ddir: Path) -> str
     return s
 
 
+def component_table(area: str, rs: list, commit: str) -> str:
+    base = f'projects/components/{area}/'
+    ok = [r for r in rs if r['status'] == 'ok']
+    head = (f"# {area}: ASAP7 area by module\n\n"
+            f"<!-- generated by bin/asap7_area_sweep.py report; do not edit by hand -->\n\n"
+            f"Every RTL filelist under `{base}` whose sources define a module of the "
+            f"list's name, at default parameters, flattened, mapped by yosys-slang to the "
+            f"ASAP7 RVT TT library at commit `{commit[:9]}`. ASAP7 is a predictive PDK: "
+            f"compare these numbers with one another, not with silicon. SRAM is a "
+            f"one-read/one-write memory of at least 1 kbit with a registered read, priced "
+            f"as a fakeram7 macro; any other memory is counted in the flops. A list that "
+            f"includes another block's list counts that block too. Method: "
+            f"`vault/handbook/asic/sram-size-estimation.md`.\n\n"
+            f"{len(ok)} of {len(rs)} modules synthesized.\n\n")
+    tab = ['| Module | Filelist | SRAM um^2 | Flops | Comb cells | Area excl. SRAM um^2 |',
+           '|---|---|--:|--:|--:|--:|']
+    for r in ok:
+        fl = r['filelist'].removeprefix(base)
+        tab.append(f"| {r['top']} | `{fl}` | {fmt(r['sram_um2'])}"
+                   + (f" ({', '.join(r['macros'])})" if r['macros'] else '')
+                   + f" | {r['flops']} | {r['comb_cells']} | {fmt(r['logic_um2'])} |")
+    s = head + '\n'.join(tab) + f'\n\n: {area} ASAP7 area at default parameters\n'
+    bad = [r for r in rs if r['status'] != 'ok']
+    if bad:
+        s += ('\n## Did not synthesize\n\n| Module | Filelist | First error |\n|---|---|---|\n'
+              + '\n'.join(f"| {r['top']} | `{r['filelist'].removeprefix(base)}` | "
+                          f"{first_error(r)} |" for r in bad)
+              + f'\n\n: {area} modules that did not synthesize at default parameters\n')
+    return s
+
+
 def cmd_report(a) -> None:
     data = json.loads((Path(a.work) / 'results.json').read_text())
     commit, mods = data['commit'], data['modules']
     changed = []
+    if data.get('scope') == 'components':
+        for area in sorted({r['area'] for r in mods}):
+            out = REPO / 'projects/components' / area / 'docs' / 'asap7_area.md'
+            if a.write:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(component_table(
+                    area, [r for r in mods if r['area'] == area], commit))
+            changed.append(out)
+        for p in changed:
+            print(('wrote ' if a.write else 'would write ') + str(p.relative_to(REPO)))
+        return
     for area in AREAS:
         ddir = REPO / 'docs/markdown' / f'rtl-{area}'
         pages = {p.stem: p for p in sorted(ddir.rglob('*.md'))
@@ -286,12 +372,17 @@ def main() -> None:
     r.add_argument('--work', required=True)
     r.add_argument('--jobs', type=int, default=16)
     r.add_argument('--only', nargs='*', default=[])
+    r.add_argument('--scope', choices=('rtl', 'components'), default='rtl')
+    r.add_argument('--timeout', type=int, default=TIMEOUT_S, help='seconds per module')
+    r.add_argument('--exclude', nargs='*', default=[],
+                   help='components to leave out (with --scope components)')
     p = sub.add_parser('report')
     p.add_argument('--work', required=True)
     p.add_argument('--write', action='store_true')
     o = sub.add_parser('one')
     for k in ('--tree', '--top', '--filelist', '--out'):
         o.add_argument(k, required=True)
+    o.add_argument('--single-unit', action='store_true')
     a = ap.parse_args()
     dict(run=cmd_run, report=cmd_report, one=cmd_one)[a.cmd](a)
 

@@ -43,6 +43,7 @@ export GATLING_ROOT=$REPO_ROOT/projects/components/riscv-ip/gatling-rv32i
 export KESTREL_ROOT=$REPO_ROOT/projects/components/riscv-ip/kestrel-rv32i
 export MERLIN_ROOT=$REPO_ROOT/projects/components/riscv-ip/merlin-rv32i
 export PEREGRINE_ROOT=$REPO_ROOT/projects/components/riscv-ip/peregrine-rv32im
+export GYRFALCON_ROOT=$REPO_ROOT/projects/components/riscv-ip/gyrfalcon-rv32ima
 export RAPIDS_ROOT=$REPO_ROOT/projects/components/dma-ip/rapids
 export RETRO_ROOT=$REPO_ROOT/projects/components/legacy-ip/retro_legacy_blocks
 export STREAM_ROOT=$REPO_ROOT/projects/components/dma-ip/stream

@@ -1,0 +1,85 @@
+# Testplan for merlin_ex_mem
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: merlin_ex_mem
+rtl_file: projects/components/riscv-ip/merlin-rv32i/rtl/fub/merlin_ex_mem.sv
+test_file: projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_pipe_regs.py
+
+# Module description: EX/MEM pipeline register (unit level).
+
+parameters: []
+
+functional_scenarios:
+  - id: EXMEM-01
+    name: "Reset gives a bubble"
+    description: "valid and the reset control bits are clear after reset."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [71, 72, 73, 74, 75, 76, 77, 78]
+
+  - id: EXMEM-02
+    name: "Capture"
+    description: "Control and payload are captured when not stalled."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [87, 88, 89, 90, 91, 92, 93, 94, 58]
+
+  - id: EXMEM-03
+    name: "Stall holds"
+    description: "Outputs hold while stall is high."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [87, 88, 89, 90, 91, 92, 93, 94, 58]
+
+  - id: EXMEM-04
+    name: "Flush wins over stall"
+    description: "Flush with stall still produces a bubble."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [79, 80, 81, 82, 83, 84, 85, 86]
+
+  - id: EXMEM-05
+    name: "Payload is not cleared by flush"
+    description: "Flush clears control only; the payload registers keep their value."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [58, 79, 80, 81, 82, 83, 84, 85, 86]
+
+  - id: EXMEM-06
+    name: "Capture after flush"
+    description: "The next unstalled cycle captures normally."
+    test_function: "cocotb_test_merlin_pipe_regs"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [87, 88, 89, 90, 91, 92, 93, 94]
+
+  - id: EXMEM-07
+    name: "Held flush and stall sequences under random stimulus"
+    description: "The unit test is directed only."
+    priority: low
+    status: not_implemented
+    covers_lines: [79, 80, 81, 82, 83, 84, 85, 86]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 7
+  scenario_tracked: 6
+  implied_covered: 6
+  implied_percentage: 85.7
+
+notes: |
+  The one test function covers all four pipeline registers.

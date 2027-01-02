@@ -1,0 +1,349 @@
+# Testplan for merlin_core
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: merlin_core
+rtl_file: projects/components/riscv-ip/merlin-rv32i/rtl/top/merlin_core.sv
+test_files:
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_core.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_core_regression.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_hazards.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_rv32ui.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_fuzz.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_arch.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_drill_fixture.py
+  - projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_halts.py
+
+# Module description: 5-stage pipelined RV32I core: fetch, forwarding, interlocks, branch resolve, MEM/WB, halt and RVFI.
+
+parameters:
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: ML-01
+    name: "Directed program matches the golden trace"
+    description: "focus.hex: full RVFI golden diff, halt, first PC, order, PC sequence and x0 checks."
+    test_function: "cocotb_test_merlin_core_focus"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [188, 189, 190, 192, 193, 194, 195, 196, 197, 198, 700, 701, 702, 703]
+
+  - id: ML-02
+    name: "OP, OP-IMM, LUI and AUIPC"
+    description: "rv32ui_ops.hex golden diff; LUI forces operand A to zero, AUIPC uses the PC."
+    test_function: "cocotb_test_merlin_core_ops"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [444, 445, 446, 447]
+
+  - id: ML-03
+    name: "Writes to x0 are discarded"
+    description: "core_ops asserts the x0 destination beats are discarded."
+    test_function: "cocotb_test_merlin_core_ops"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [670, 671, 672]
+
+  - id: ML-04
+    name: "Halt cause survives the following zero word"
+    description: "ecall followed by a zero word: cause stays 0x1 (BUG-001)."
+    test_function: "cocotb_test_merlin_core_halt_drain_illegal"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [680, 681, 683, 684, 685, 686, 687, 688, 689, 690]
+
+  - id: ML-05
+    name: "Halt cause survives a following ebreak"
+    description: "ecall followed by ebreak: the younger ebreak does not change cause 0x1."
+    test_function: "cocotb_test_merlin_core_halt_drain_ebreak"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [414, 417, 418, 695, 696]
+
+  - id: ML-06
+    name: "mem_wait pulse in the middle of a load"
+    description: "ls_basic.hex with a 2-cycle mem_wait during a load; golden trace unchanged."
+    test_function: "cocotb_test_merlin_core_mem_wait_pulse"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [164, 165, 603]
+
+  - id: ML-07
+    name: "Load after ALU result"
+    description: "Load address dependent on the preceding ALU instruction."
+    test_function: "cocotb_test_merlin_core_load_after_alu"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [427, 428, 429]
+
+  - id: ML-08
+    name: "Load-use distances"
+    description: "Consumers at several distances from a load; distance 0 costs the bubble (load+2 cycles) with a single retirement."
+    test_function: "cocotb_test_merlin_core_load_use_distances"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [390, 414, 417]
+
+  - id: ML-09
+    name: "mem_wait while a load is in WB"
+    description: "Register file values read back after waiting with the load in WB."
+    test_function: "cocotb_test_merlin_core_mem_wait_in_wb"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [700, 701, 702, 703]
+
+  - id: ML-10
+    name: "CSR stub forwards zero"
+    description: "A consumer of a CSR-stub result receives 0."
+    test_function: "cocotb_test_merlin_core_csr_forward"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [463]
+
+  - id: ML-11
+    name: "Forwarding matrix into ALU operands"
+    description: "EX/MEM and MEM/WB forwarding into both operands, golden checked."
+    test_function: "cocotb_test_merlin_hazard_forward_matrix"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 427, 428, 429, 430, 431, 432]
+
+  - id: ML-12
+    name: "Load-use matrix"
+    description: "Load followed by consumers on rs1, rs2 and both."
+    test_function: "cocotb_test_merlin_hazard_loaduse_matrix"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373]
+
+  - id: ML-13
+    name: "Branch after ALU"
+    description: "Branch operands forwarded from an ALU producer into the branch comparator."
+    test_function: "cocotb_test_merlin_hazard_branch_after_alu"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [473, 474, 475, 476, 477, 478, 487, 488, 489, 490, 492, 493, 494, 495, 496, 497, 498, 499, 500, 504]
+
+  - id: ML-14
+    name: "Store data forwarding"
+    description: "Store data taken from a forwarded producer."
+    test_function: "cocotb_test_merlin_hazard_store_data_forward"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [430, 431, 432, 555]
+
+  - id: ML-15
+    name: "Flush during a load-use stall"
+    description: "A taken redirect coinciding with the load-use interlock."
+    test_function: "cocotb_test_merlin_hazard_flush_during_loaduse"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [166, 167, 168, 169, 417]
+
+  - id: ML-16
+    name: "JALR forwarding and target mask"
+    description: "JALR base forwarded from producers; target bit 0 cleared."
+    test_function: "cocotb_test_merlin_hazard_jalr_forward"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [507]
+
+  - id: ML-17
+    name: "Back-to-back taken redirects"
+    description: "Consecutive taken branches flush correctly."
+    test_function: "cocotb_test_merlin_hazard_branch_flush_backtoback"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [414, 508, 509, 510, 511, 512]
+
+  - id: ML-18
+    name: "Unread source fields do not hazard"
+    description: "Instructions whose rs fields are immediate bits see no false dependency."
+    test_function: "cocotb_test_merlin_hazard_raw_field"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [102, 103, 104, 105, 106, 108, 109, 110, 111, 737, 738, 739, 740, 741, 742]
+
+  - id: ML-19
+    name: "Load feeding a branch"
+    description: "The load-to-branch interlock; the gap is pinned at 3 cycles."
+    test_function: "cocotb_test_merlin_hazard_load_branch"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [386, 387, 388, 389, 390]
+
+  - id: ML-20
+    name: "rv32ui image battery"
+    description: "tohost verdict, full-field golden diff and spike lockstep at every level, cells {comb,regread} x {nowait,memwait}. Gate runs simple, add, addi, lw, sw, beq, jalr; the remaining images run at func/full."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [158, 159, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 175, 176, 177, 178, 179, 296, 297, 298, 299]
+
+  - id: ML-21
+    name: "Load sizes and sign extension"
+    description: "lb/lbu/lh/lhu images of the battery (func and full) against golden and spike."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [654, 655, 657, 658, 659, 660, 661, 662, 663]
+
+  - id: ML-22
+    name: "Store sizes and byte lanes"
+    description: "sb/sh images of the battery (func and full) against golden and spike."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [594, 595, 596, 597, 598, 602, 603, 604, 605, 606, 607]
+
+  - id: ML-23
+    name: "Load misalignment halt"
+    description: "The rv32ui ma_data image halts with cause 4 (trap_load_address_misaligned); func and full only."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [534, 535, 536, 537, 538, 539, 563, 564, 565, 566]
+
+  - id: ML-24
+    name: "Registered register-file read"
+    description: "The regread build of the battery and fuzz runs ({comb,regread} x {nowait,memwait})."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [265, 266, 267, 268, 270, 271, 272, 273, 274, 275, 276, 277, 278]
+
+  - id: ML-25
+    name: "Random mem_wait"
+    description: "memwait cells use seeded bursts of 1..12 cycles and fail if mem_wait never asserted."
+    test_function: "cocotb_test_merlin_rv32ui_battery"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [400, 401, 402, 603, 680, 681]
+
+  - id: ML-26
+    name: "Seeded random instruction streams"
+    description: "Fuzz streams golden and spike checked in cells {comb,regread} x {nowait,memwait}; 5 committed seeds at gate, 25 at func, 200 at full. No SYSTEM, fence, misaligned or illegal instructions in the body."
+    test_function: "cocotb_test_merlin_fuzz_stream"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [188, 189, 190, 192, 193, 194, 195, 196, 197, 198, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 473, 474, 475, 476, 477, 478, 481, 482, 483, 484, 485, 487, 488, 489, 490, 492, 493, 494, 495, 496, 497, 498, 499, 500, 504, 507, 508, 509, 510, 511, 512]
+
+  - id: ML-27
+    name: "riscv-arch-test rv32i_m/I signatures"
+    description: "Reference signatures; 3 tests at gate, all 39 at func/full; combinational imem, no mem_wait."
+    test_function: "cocotb_test_merlin_arch"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [444, 445, 446, 447, 487, 488, 489, 490, 492, 493, 494, 495, 496, 497, 498, 499, 500, 504, 654, 655, 657, 658, 659, 660, 661, 662, 663]
+
+  - id: ML-28
+    name: "Cycle-level hazard timing fixture"
+    description: "Core-drills programs: per-beat cycle, forward selects, stall and flush probes equal the committed fixture."
+    test_function: "cocotb_test_merlin_drill_fixture"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [386, 387, 388, 389, 390, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 414, 417, 418]
+
+  - id: ML-29
+    name: "Illegal instruction halt (cause 0xF)"
+    description: "All-zero and all-ones words halt with 0xF; the store behind never reaches memory."
+    test_function: "cocotb_test_merlin_halt_causes"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [307, 563, 680, 681, 683, 684, 685, 686, 687, 688, 689, 690]
+
+  - id: ML-30
+    name: "ebreak as the halting instruction (cause 2)"
+    description: "ebreak halts with cause 2; the store behind never reaches memory."
+    test_function: "cocotb_test_merlin_halt_causes"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [563, 688, 689, 690]
+
+  - id: ML-31
+    name: "Store address misaligned halt (cause 5)"
+    description: "sw and sh misaligned halt with cause 5 and write nothing."
+    test_function: "cocotb_test_merlin_halt_causes"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [534, 535, 536, 537, 538, 539, 565, 602]
+
+  - id: ML-32
+    name: "Instruction address misaligned halt (cause 3)"
+    description: "Misaligned jal, jalr and taken branch targets halt with cause 3."
+    test_function: "cocotb_test_merlin_halt_causes"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [521, 522, 523, 524, 525, 526, 564]
+
+  - id: ML-33
+    name: "RESET_ADDR other than 0 and 0x80000000"
+    description: "No other reset vector is built."
+    priority: low
+    status: not_implemented
+    covers_lines: [159, 177]
+
+  - id: ML-34
+    name: "Asynchronous reset in the middle of a program"
+    description: "Reset at every cycle of ls_basic; the rerun matches the golden trace from beat 0, in all four cells."
+    test_function: "cocotb_test_merlin_reset_midrun"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 175, 176, 177, 178, 179]
+
+  - id: ML-35
+    name: "riscv-arch-test with mem_wait or registered read"
+    description: "The arch run has one cell."
+    priority: low
+    status: not_implemented
+    covers_lines: [265, 266, 267, 268, 400]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 35
+  scenario_tracked: 28
+  implied_covered: 28
+  implied_percentage: 80.0
+
+notes: |
+  Cells are per wrapper, not per scenario; JUnit testcase names are the cocotb
+  function names. Formal, not counted above: formal/merlin/riscv-formal (insn,
+  reg, pc_fwd, pc_bwd, liveness, unique; mem_wait free with runs up to 8) and
+  formal/merlin/dmem_props (data-memory consistency).

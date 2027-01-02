@@ -145,3 +145,41 @@ description = "Timing characterization"
 directory = "projects/asic-trials/timing_characterization/dv/tests"
 coverage = false
 sub_areas = ["fub", "top"]
+
+# --- riscv-ip ---
+# One environment per rung; each has its own dv/tests Makefile on make/tests.mk.
+[env.riscv-common]
+description = "riscv-ip common-rv32i"
+directory = "projects/components/riscv-ip/common-rv32i/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"
+
+[env.kestrel]
+description = "riscv-ip kestrel-rv32i"
+directory = "projects/components/riscv-ip/kestrel-rv32i/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"
+
+[env.merlin]
+description = "riscv-ip merlin-rv32i"
+directory = "projects/components/riscv-ip/merlin-rv32i/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"
+
+[env.peregrine]
+description = "riscv-ip peregrine-rv32im"
+directory = "projects/components/riscv-ip/peregrine-rv32im/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"
+
+[env.gyrfalcon]
+description = "riscv-ip gyrfalcon-rv32ima"
+directory = "projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"
+
+[env.gatling]
+description = "riscv-ip gatling-rv32i"
+directory = "projects/components/riscv-ip/gatling-rv32i/dv/tests"
+coverage = true
+coverage_report_target = "coverage-report"

@@ -280,9 +280,8 @@ module gyrfalcon_lsu #(
     assign w_uc    = CACHE_EN && ((w_addr & UC_MASK) == UC_BASE) && (w_addr[31:16] != 16'h0200);
     assign w_uc_ok = (r_a_rob == rob_head) && sq_drained;
 
-    logic w_a_load, w_ld_fault, w_ld_mem, w_ld_fwd, w_ld_replay, w_uc_wait;
+    logic w_a_load, w_ld_mem, w_ld_fwd, w_ld_replay, w_uc_wait;
     assign w_a_load    = r_a_valid & ~r_a_store;
-    assign w_ld_fault  = w_a_load & w_mis;
     assign w_uc_wait   = w_a_load & ~w_mis & w_uc & ~w_uc_ok;
     assign w_ld_fwd    = w_a_load & ~w_mis & ~w_uc_wait & w_hit &
                          ((r_sq_strb[w_hit_slot] & w_strb) == w_strb);

@@ -7,7 +7,7 @@
 # Module: rv32ui_battery
 # Purpose: riscv-tests rv32ui-p-* battery runner for kestrel_core: loads
 #          every vendor image, runs it to halt/tohost/timeout, scores the
-#          riscv-tests pass/fail convention (tohost == 1), and at func level
+#          riscv-tests pass/fail convention (tohost == 1), and
 #          diffs the RVFI trace against the golden interpreter (all fields)
 #          and spike's commit log (pc/insn stream + trap records).
 #
@@ -315,14 +315,16 @@ class RV32UIBattery:
     title = "rv32ui battery"
     # Levels that run the golden interpreter diff + spike lockstep.  The
     # fuzz subclass widens this to every level (its raison d'etre).
-    lockstep_levels = ("func",)
+    lockstep_levels = ("gate", "func", "full")
 
     def __init__(self, dut, repo_root, level, work_dir, tb_class=None,
                  tests=None):
         self.dut = dut
         self.repo_root = str(repo_root)
         self.level = level
-        self.work_dir = Path(work_dir)
+        # One subdirectory per cell (LOG_PATH is unique per cell): level and
+        # build cells run in parallel and each writes spike_<image>.log.
+        self.work_dir = Path(work_dir) / Path(os.environ.get("LOG_PATH", "cell")).stem
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.results = []
         # Task 11 board path: the same runner with a different TB class (the

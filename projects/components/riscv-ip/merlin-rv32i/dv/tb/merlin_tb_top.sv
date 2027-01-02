@@ -8,7 +8,8 @@
 // Purpose: merlin_core wrapped with a behavioral MEM_WORDS-word unified (von
 //          Neumann) word memory.  Programs load at time 0 via +imem=<hex>
 //          plusargs into $readmemh word arrays; instruction reads are
-//          combinational, data reads are registered to match the core's
+//          combinational on imem_addr, or registered on imem_addr_next
+//          (IMEM_REGISTERED=1, the block-RAM fetch connection); data reads are registered to match the core's
 //          block-RAM timing contract.
 //
 //          Data-memory writes honor dmem_wstrb per byte.  The merlin L/S
@@ -36,7 +37,10 @@ module merlin_tb_top #(
     // 64 Ki words (256 KiB) serves every directed test and the rv32ui
     // battery; the riscv-arch-test runner sets 512 Ki (2 MiB) because
     // jal-01 is a 1.7 MiB image.  Addresses alias modulo the size.
-    parameter int          MEM_WORDS  = 65536
+    parameter int          MEM_WORDS  = 65536,
+    // 0: imem_rdata = mem[imem_addr] in the same cycle.  1: the memory
+    // registers imem_addr_next at each edge, as a block RAM would.
+    parameter bit          IMEM_REGISTERED = 1'b0
 ) (
     input  logic        clk,
     input  logic        rst_n,
@@ -81,6 +85,8 @@ module merlin_tb_top #(
     string dmem_file;
 
     logic [31:0] imem_addr;
+    logic [31:0] imem_addr_next;
+    logic [31:0] imem_rdata_q;
     logic [31:0] imem_rdata;
     logic [31:0] dmem_rdata_q;
     logic [31:0] dmem_rdata;
@@ -97,7 +103,8 @@ module merlin_tb_top #(
         end
     end
 
-    assign imem_rdata = mem[imem_addr[MEM_ADDR_MSB:WORD_ADDR_LSB]];
+    assign imem_rdata = IMEM_REGISTERED ? imem_rdata_q
+                                        : mem[imem_addr[MEM_ADDR_MSB:WORD_ADDR_LSB]];
 
     // Registered-read data memory with store-to-load forwarding.  The core
     // expects block-RAM timing (address in cycle N, data in cycle N+1).  The
@@ -121,6 +128,9 @@ module merlin_tb_top #(
             if (tb_mem_we) begin
                 mem[tb_mem_addr[MEM_ADDR_MSB:WORD_ADDR_LSB]] = tb_mem_wdata;
             end
+            // Read every cycle, after the writes above (write-first), so
+            // the word matches what a combinational read would show.
+            imem_rdata_q <= mem[imem_addr_next[MEM_ADDR_MSB:WORD_ADDR_LSB]];
             if (dmem_req) begin
                 dmem_rdata_q <= mem[dmem_addr[MEM_ADDR_MSB:WORD_ADDR_LSB]];
             end
@@ -135,7 +145,7 @@ module merlin_tb_top #(
         .rst_n          (rst_n),
         .mem_wait       (mem_wait),
         .imem_addr      (imem_addr),
-        .imem_addr_next (),
+        .imem_addr_next (imem_addr_next),
         .imem_rdata     (imem_rdata),
         .dmem_req       (dmem_req),
         .dmem_addr      (dmem_addr),

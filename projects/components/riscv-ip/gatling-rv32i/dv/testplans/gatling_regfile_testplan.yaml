@@ -1,0 +1,70 @@
+# Testplan for gatling_regfile
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gatling_regfile
+rtl_file: projects/components/riscv-ip/gatling-rv32i/rtl/fub/gatling_regfile.sv
+test_file: projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_regfile.py
+
+# Module description: Per-context register file in block RAM (unit level).
+
+parameters:
+  - name: NUM_HARTS
+    default: "4"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: GR-01
+    name: "Every entry of every context on both ports"
+    description: "Registered read, contexts isolated."
+    test_function: "cocotb_test_gatling_regfile"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [68, 69, 70, 73, 74, 75]
+
+  - id: GR-02
+    name: "x0 reads zero"
+    description: "Entry 0 written, reads 0."
+    test_function: "cocotb_test_gatling_regfile"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [78, 79, 80, 83, 84]
+
+  - id: GR-03
+    name: "Read one context while writing another"
+    description: "The barrel pattern on the same edge."
+    test_function: "cocotb_test_gatling_regfile"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [68, 69, 70, 73, 74, 75]
+
+  - id: GR-04
+    name: "Random traffic against a model"
+    description: "func and full."
+    test_function: "cocotb_test_gatling_regfile"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [68, 69, 70, 73, 74, 75, 78, 79, 80, 83, 84]
+
+  - id: GR-05
+    name: "Same-address read during write"
+    description: "Unspecified by design and skipped by the test."
+    priority: low
+    status: not_implemented
+    covers_lines: [69, 70]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 5
+  scenario_tracked: 4
+  implied_covered: 4
+  implied_percentage: 80.0
+
+notes: |
+  Cell runs the module alone.

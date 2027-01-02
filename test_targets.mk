@@ -544,57 +544,57 @@ coverage-report-converters:
 .PHONY: test-apb-xbar
 test-apb-xbar:
 	@echo "=== apb-xbar FUNC (parallel) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-func-parallel
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-func-parallel
 
 .PHONY: test-apb-xbar-gate
 test-apb-xbar-gate:
 	@echo "=== apb-xbar GATE (parallel) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-gate-parallel
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-gate-parallel
 
 .PHONY: test-apb-xbar-func
 test-apb-xbar-func:
 	@echo "=== apb-xbar FUNC (parallel) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-func-parallel
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-func-parallel
 
 .PHONY: test-apb-xbar-full
 test-apb-xbar-full:
 	@echo "=== apb-xbar FULL (parallel) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-full-parallel
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-full-parallel
 
 .PHONY: test-apb-xbar-gate-waves
 test-apb-xbar-gate-waves:
 	@echo "=== apb-xbar GATE (parallel + waves) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-gate-parallel-waves
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-gate-parallel-waves
 
 .PHONY: test-apb-xbar-func-waves
 test-apb-xbar-func-waves:
 	@echo "=== apb-xbar FUNC (parallel + waves) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-func-parallel-waves
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-func-parallel-waves
 
 .PHONY: test-apb-xbar-full-waves
 test-apb-xbar-full-waves:
 	@echo "=== apb-xbar FULL (parallel + waves) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-full-parallel-waves
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-full-parallel-waves
 
 .PHONY: test-apb-xbar-gate-serial
 test-apb-xbar-gate-serial:
 	@echo "=== apb-xbar GATE (serial) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-gate-serial
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-gate-serial
 
 .PHONY: test-apb-xbar-func-serial
 test-apb-xbar-func-serial:
 	@echo "=== apb-xbar FUNC (serial) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-func-serial
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-func-serial
 
 .PHONY: test-apb-xbar-full-serial
 test-apb-xbar-full-serial:
 	@echo "=== apb-xbar FULL (serial) ==="
-	@$(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-full-serial
+	@$(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-full-serial
 
 .PHONY: coverage-apb-xbar
 coverage-apb-xbar:
 	@echo "=== apb-xbar FUNC (parallel + coverage) ==="
-	@COVERAGE=1 $(MAKE) -C projects/components/fabric-gen-ip/apbx-xbar/dv/tests run-all-func-parallel
+	@COVERAGE=1 $(MAKE) -C projects/components/fabric-gen-ip/lattice-apbx-xbar/dv/tests run-all-func-parallel
 
 # --- retro-legacy: Retro legacy blocks ---
 
@@ -700,42 +700,414 @@ test-timing-char-full-serial:
 	@echo "=== timing-char FULL (serial) ==="
 	@$(MAKE) -C projects/asic-trials/timing_characterization/dv/tests run-all-full-serial
 
+# --- riscv-common: riscv-ip common-rv32i ---
+
+.PHONY: test-riscv-common
+test-riscv-common:
+	@echo "=== riscv-common FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-riscv-common-gate
+test-riscv-common-gate:
+	@echo "=== riscv-common GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-gate-parallel
+
+.PHONY: test-riscv-common-func
+test-riscv-common-func:
+	@echo "=== riscv-common FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-riscv-common-full
+test-riscv-common-full:
+	@echo "=== riscv-common FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-full-parallel
+
+.PHONY: test-riscv-common-gate-waves
+test-riscv-common-gate-waves:
+	@echo "=== riscv-common GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-riscv-common-func-waves
+test-riscv-common-func-waves:
+	@echo "=== riscv-common FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-riscv-common-full-waves
+test-riscv-common-full-waves:
+	@echo "=== riscv-common FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-riscv-common-gate-serial
+test-riscv-common-gate-serial:
+	@echo "=== riscv-common GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-gate-serial
+
+.PHONY: test-riscv-common-func-serial
+test-riscv-common-func-serial:
+	@echo "=== riscv-common FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-func-serial
+
+.PHONY: test-riscv-common-full-serial
+test-riscv-common-full-serial:
+	@echo "=== riscv-common FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-full-serial
+
+.PHONY: coverage-riscv-common
+coverage-riscv-common:
+	@echo "=== riscv-common FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-riscv-common
+coverage-report-riscv-common:
+	@echo "=== riscv-common coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/common-rv32i/dv/tests coverage-report
+
+# --- kestrel: riscv-ip kestrel-rv32i ---
+
+.PHONY: test-kestrel
+test-kestrel:
+	@echo "=== kestrel FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-kestrel-gate
+test-kestrel-gate:
+	@echo "=== kestrel GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-gate-parallel
+
+.PHONY: test-kestrel-func
+test-kestrel-func:
+	@echo "=== kestrel FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-kestrel-full
+test-kestrel-full:
+	@echo "=== kestrel FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-full-parallel
+
+.PHONY: test-kestrel-gate-waves
+test-kestrel-gate-waves:
+	@echo "=== kestrel GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-kestrel-func-waves
+test-kestrel-func-waves:
+	@echo "=== kestrel FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-kestrel-full-waves
+test-kestrel-full-waves:
+	@echo "=== kestrel FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-kestrel-gate-serial
+test-kestrel-gate-serial:
+	@echo "=== kestrel GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-gate-serial
+
+.PHONY: test-kestrel-func-serial
+test-kestrel-func-serial:
+	@echo "=== kestrel FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-func-serial
+
+.PHONY: test-kestrel-full-serial
+test-kestrel-full-serial:
+	@echo "=== kestrel FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-full-serial
+
+.PHONY: coverage-kestrel
+coverage-kestrel:
+	@echo "=== kestrel FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-kestrel
+coverage-report-kestrel:
+	@echo "=== kestrel coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/kestrel-rv32i/dv/tests coverage-report
+
+# --- merlin: riscv-ip merlin-rv32i ---
+
+.PHONY: test-merlin
+test-merlin:
+	@echo "=== merlin FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-merlin-gate
+test-merlin-gate:
+	@echo "=== merlin GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-gate-parallel
+
+.PHONY: test-merlin-func
+test-merlin-func:
+	@echo "=== merlin FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-merlin-full
+test-merlin-full:
+	@echo "=== merlin FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-full-parallel
+
+.PHONY: test-merlin-gate-waves
+test-merlin-gate-waves:
+	@echo "=== merlin GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-merlin-func-waves
+test-merlin-func-waves:
+	@echo "=== merlin FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-merlin-full-waves
+test-merlin-full-waves:
+	@echo "=== merlin FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-merlin-gate-serial
+test-merlin-gate-serial:
+	@echo "=== merlin GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-gate-serial
+
+.PHONY: test-merlin-func-serial
+test-merlin-func-serial:
+	@echo "=== merlin FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-func-serial
+
+.PHONY: test-merlin-full-serial
+test-merlin-full-serial:
+	@echo "=== merlin FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-full-serial
+
+.PHONY: coverage-merlin
+coverage-merlin:
+	@echo "=== merlin FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-merlin
+coverage-report-merlin:
+	@echo "=== merlin coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/merlin-rv32i/dv/tests coverage-report
+
+# --- peregrine: riscv-ip peregrine-rv32im ---
+
+.PHONY: test-peregrine
+test-peregrine:
+	@echo "=== peregrine FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-func-parallel
+
+.PHONY: test-peregrine-gate
+test-peregrine-gate:
+	@echo "=== peregrine GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-gate-parallel
+
+.PHONY: test-peregrine-func
+test-peregrine-func:
+	@echo "=== peregrine FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-func-parallel
+
+.PHONY: test-peregrine-full
+test-peregrine-full:
+	@echo "=== peregrine FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-full-parallel
+
+.PHONY: test-peregrine-gate-waves
+test-peregrine-gate-waves:
+	@echo "=== peregrine GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-peregrine-func-waves
+test-peregrine-func-waves:
+	@echo "=== peregrine FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-peregrine-full-waves
+test-peregrine-full-waves:
+	@echo "=== peregrine FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-peregrine-gate-serial
+test-peregrine-gate-serial:
+	@echo "=== peregrine GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-gate-serial
+
+.PHONY: test-peregrine-func-serial
+test-peregrine-func-serial:
+	@echo "=== peregrine FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-func-serial
+
+.PHONY: test-peregrine-full-serial
+test-peregrine-full-serial:
+	@echo "=== peregrine FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-full-serial
+
+.PHONY: coverage-peregrine
+coverage-peregrine:
+	@echo "=== peregrine FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-peregrine
+coverage-report-peregrine:
+	@echo "=== peregrine coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/peregrine-rv32im/dv/tests coverage-report
+
+# --- gyrfalcon: riscv-ip gyrfalcon-rv32ima ---
+
+.PHONY: test-gyrfalcon
+test-gyrfalcon:
+	@echo "=== gyrfalcon FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-func-parallel
+
+.PHONY: test-gyrfalcon-gate
+test-gyrfalcon-gate:
+	@echo "=== gyrfalcon GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-gate-parallel
+
+.PHONY: test-gyrfalcon-func
+test-gyrfalcon-func:
+	@echo "=== gyrfalcon FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-func-parallel
+
+.PHONY: test-gyrfalcon-full
+test-gyrfalcon-full:
+	@echo "=== gyrfalcon FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-full-parallel
+
+.PHONY: test-gyrfalcon-gate-waves
+test-gyrfalcon-gate-waves:
+	@echo "=== gyrfalcon GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-gyrfalcon-func-waves
+test-gyrfalcon-func-waves:
+	@echo "=== gyrfalcon FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-gyrfalcon-full-waves
+test-gyrfalcon-full-waves:
+	@echo "=== gyrfalcon FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-gyrfalcon-gate-serial
+test-gyrfalcon-gate-serial:
+	@echo "=== gyrfalcon GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-gate-serial
+
+.PHONY: test-gyrfalcon-func-serial
+test-gyrfalcon-func-serial:
+	@echo "=== gyrfalcon FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-func-serial
+
+.PHONY: test-gyrfalcon-full-serial
+test-gyrfalcon-full-serial:
+	@echo "=== gyrfalcon FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-full-serial
+
+.PHONY: coverage-gyrfalcon
+coverage-gyrfalcon:
+	@echo "=== gyrfalcon FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-gyrfalcon
+coverage-report-gyrfalcon:
+	@echo "=== gyrfalcon coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests coverage-report
+
+# --- gatling: riscv-ip gatling-rv32i ---
+
+.PHONY: test-gatling
+test-gatling:
+	@echo "=== gatling FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-gatling-gate
+test-gatling-gate:
+	@echo "=== gatling GATE (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-gate-parallel
+
+.PHONY: test-gatling-func
+test-gatling-func:
+	@echo "=== gatling FUNC (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: test-gatling-full
+test-gatling-full:
+	@echo "=== gatling FULL (parallel) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-full-parallel
+
+.PHONY: test-gatling-gate-waves
+test-gatling-gate-waves:
+	@echo "=== gatling GATE (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-gate-parallel-waves
+
+.PHONY: test-gatling-func-waves
+test-gatling-func-waves:
+	@echo "=== gatling FUNC (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-func-parallel-waves
+
+.PHONY: test-gatling-full-waves
+test-gatling-full-waves:
+	@echo "=== gatling FULL (parallel + waves) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-full-parallel-waves
+
+.PHONY: test-gatling-gate-serial
+test-gatling-gate-serial:
+	@echo "=== gatling GATE (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-gate-serial
+
+.PHONY: test-gatling-func-serial
+test-gatling-func-serial:
+	@echo "=== gatling FUNC (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-func-serial
+
+.PHONY: test-gatling-full-serial
+test-gatling-full-serial:
+	@echo "=== gatling FULL (serial) ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-full-serial
+
+.PHONY: coverage-gatling
+coverage-gatling:
+	@echo "=== gatling FUNC (parallel + coverage) ==="
+	@COVERAGE=1 $(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests run-all-func-parallel
+
+.PHONY: coverage-report-gatling
+coverage-report-gatling:
+	@echo "=== gatling coverage report ==="
+	@$(MAKE) -C projects/components/riscv-ip/gatling-rv32i/dv/tests coverage-report
+
 # ==============================================================================
 # Aggregate targets — all environments
 # ==============================================================================
 
 .PHONY: test-all-gate
-test-all-gate: test-val-common-gate test-val-cdc-gate test-val-math-gate test-val-amba-gate test-val-amba-monitor-lite-gate test-stream-gate test-rapids-gate test-bridge-gate test-converters-gate test-apb-xbar-gate test-retro-legacy-gate test-timing-char-gate
+test-all-gate: test-val-common-gate test-val-cdc-gate test-val-math-gate test-val-amba-gate test-val-amba-monitor-lite-gate test-stream-gate test-rapids-gate test-bridge-gate test-converters-gate test-apb-xbar-gate test-retro-legacy-gate test-timing-char-gate test-riscv-common-gate test-kestrel-gate test-merlin-gate test-peregrine-gate test-gyrfalcon-gate test-gatling-gate
 
 .PHONY: test-all-func
-test-all-func: test-val-common-func test-val-cdc-func test-val-math-func test-val-amba-func test-val-amba-monitor-lite-func test-stream-func test-rapids-func test-bridge-func test-converters-func test-apb-xbar-func test-retro-legacy-func test-timing-char-func
+test-all-func: test-val-common-func test-val-cdc-func test-val-math-func test-val-amba-func test-val-amba-monitor-lite-func test-stream-func test-rapids-func test-bridge-func test-converters-func test-apb-xbar-func test-retro-legacy-func test-timing-char-func test-riscv-common-func test-kestrel-func test-merlin-func test-peregrine-func test-gyrfalcon-func test-gatling-func
 
 .PHONY: test-all-full
-test-all-full: test-val-common-full test-val-cdc-full test-val-math-full test-val-amba-full test-val-amba-monitor-lite-full test-stream-full test-rapids-full test-bridge-full test-converters-full test-apb-xbar-full test-retro-legacy-full test-timing-char-full
+test-all-full: test-val-common-full test-val-cdc-full test-val-math-full test-val-amba-full test-val-amba-monitor-lite-full test-stream-full test-rapids-full test-bridge-full test-converters-full test-apb-xbar-full test-retro-legacy-full test-timing-char-full test-riscv-common-full test-kestrel-full test-merlin-full test-peregrine-full test-gyrfalcon-full test-gatling-full
 
 .PHONY: test-all-gate-serial
-test-all-gate-serial: test-val-common-gate-serial test-val-cdc-gate-serial test-val-math-gate-serial test-val-amba-gate-serial test-val-amba-monitor-lite-gate-serial test-stream-gate-serial test-rapids-gate-serial test-bridge-gate-serial test-converters-gate-serial test-apb-xbar-gate-serial test-retro-legacy-gate-serial test-timing-char-gate-serial
+test-all-gate-serial: test-val-common-gate-serial test-val-cdc-gate-serial test-val-math-gate-serial test-val-amba-gate-serial test-val-amba-monitor-lite-gate-serial test-stream-gate-serial test-rapids-gate-serial test-bridge-gate-serial test-converters-gate-serial test-apb-xbar-gate-serial test-retro-legacy-gate-serial test-timing-char-gate-serial test-riscv-common-gate-serial test-kestrel-gate-serial test-merlin-gate-serial test-peregrine-gate-serial test-gyrfalcon-gate-serial test-gatling-gate-serial
 
 .PHONY: test-all-func-serial
-test-all-func-serial: test-val-common-func-serial test-val-cdc-func-serial test-val-math-func-serial test-val-amba-func-serial test-val-amba-monitor-lite-func-serial test-stream-func-serial test-rapids-func-serial test-bridge-func-serial test-converters-func-serial test-apb-xbar-func-serial test-retro-legacy-func-serial test-timing-char-func-serial
+test-all-func-serial: test-val-common-func-serial test-val-cdc-func-serial test-val-math-func-serial test-val-amba-func-serial test-val-amba-monitor-lite-func-serial test-stream-func-serial test-rapids-func-serial test-bridge-func-serial test-converters-func-serial test-apb-xbar-func-serial test-retro-legacy-func-serial test-timing-char-func-serial test-riscv-common-func-serial test-kestrel-func-serial test-merlin-func-serial test-peregrine-func-serial test-gyrfalcon-func-serial test-gatling-func-serial
 
 .PHONY: test-all-full-serial
-test-all-full-serial: test-val-common-full-serial test-val-cdc-full-serial test-val-math-full-serial test-val-amba-full-serial test-val-amba-monitor-lite-full-serial test-stream-full-serial test-rapids-full-serial test-bridge-full-serial test-converters-full-serial test-apb-xbar-full-serial test-retro-legacy-full-serial test-timing-char-full-serial
+test-all-full-serial: test-val-common-full-serial test-val-cdc-full-serial test-val-math-full-serial test-val-amba-full-serial test-val-amba-monitor-lite-full-serial test-stream-full-serial test-rapids-full-serial test-bridge-full-serial test-converters-full-serial test-apb-xbar-full-serial test-retro-legacy-full-serial test-timing-char-full-serial test-riscv-common-full-serial test-kestrel-full-serial test-merlin-full-serial test-peregrine-full-serial test-gyrfalcon-full-serial test-gatling-full-serial
 
 .PHONY: test-all-gate-waves
-test-all-gate-waves: test-val-common-gate-waves test-val-cdc-gate-waves test-val-math-gate-waves test-val-amba-gate-waves test-val-amba-monitor-lite-gate-waves test-stream-gate-waves test-rapids-gate-waves test-bridge-gate-waves test-converters-gate-waves test-apb-xbar-gate-waves test-retro-legacy-gate-waves test-timing-char-gate-waves
+test-all-gate-waves: test-val-common-gate-waves test-val-cdc-gate-waves test-val-math-gate-waves test-val-amba-gate-waves test-val-amba-monitor-lite-gate-waves test-stream-gate-waves test-rapids-gate-waves test-bridge-gate-waves test-converters-gate-waves test-apb-xbar-gate-waves test-retro-legacy-gate-waves test-timing-char-gate-waves test-riscv-common-gate-waves test-kestrel-gate-waves test-merlin-gate-waves test-peregrine-gate-waves test-gyrfalcon-gate-waves test-gatling-gate-waves
 
 .PHONY: test-all-func-waves
-test-all-func-waves: test-val-common-func-waves test-val-cdc-func-waves test-val-math-func-waves test-val-amba-func-waves test-val-amba-monitor-lite-func-waves test-stream-func-waves test-rapids-func-waves test-bridge-func-waves test-converters-func-waves test-apb-xbar-func-waves test-retro-legacy-func-waves test-timing-char-func-waves
+test-all-func-waves: test-val-common-func-waves test-val-cdc-func-waves test-val-math-func-waves test-val-amba-func-waves test-val-amba-monitor-lite-func-waves test-stream-func-waves test-rapids-func-waves test-bridge-func-waves test-converters-func-waves test-apb-xbar-func-waves test-retro-legacy-func-waves test-timing-char-func-waves test-riscv-common-func-waves test-kestrel-func-waves test-merlin-func-waves test-peregrine-func-waves test-gyrfalcon-func-waves test-gatling-func-waves
 
 .PHONY: test-all-full-waves
-test-all-full-waves: test-val-common-full-waves test-val-cdc-full-waves test-val-math-full-waves test-val-amba-full-waves test-val-amba-monitor-lite-full-waves test-stream-full-waves test-rapids-full-waves test-bridge-full-waves test-converters-full-waves test-apb-xbar-full-waves test-retro-legacy-full-waves test-timing-char-full-waves
+test-all-full-waves: test-val-common-full-waves test-val-cdc-full-waves test-val-math-full-waves test-val-amba-full-waves test-val-amba-monitor-lite-full-waves test-stream-full-waves test-rapids-full-waves test-bridge-full-waves test-converters-full-waves test-apb-xbar-full-waves test-retro-legacy-full-waves test-timing-char-full-waves test-riscv-common-full-waves test-kestrel-full-waves test-merlin-full-waves test-peregrine-full-waves test-gyrfalcon-full-waves test-gatling-full-waves
 
 .PHONY: coverage-all
-coverage-all: coverage-val-common coverage-val-cdc coverage-val-math coverage-val-amba coverage-val-amba-monitor-lite coverage-stream coverage-rapids coverage-bridge coverage-converters coverage-apb-xbar
+coverage-all: coverage-val-common coverage-val-cdc coverage-val-math coverage-val-amba coverage-val-amba-monitor-lite coverage-stream coverage-rapids coverage-bridge coverage-converters coverage-apb-xbar coverage-riscv-common coverage-kestrel coverage-merlin coverage-peregrine coverage-gyrfalcon coverage-gatling
 
 .PHONY: coverage-report-all
-coverage-report-all: coverage-report-stream coverage-report-rapids coverage-report-bridge coverage-report-converters
+coverage-report-all: coverage-report-stream coverage-report-rapids coverage-report-bridge coverage-report-converters coverage-report-riscv-common coverage-report-kestrel coverage-report-merlin coverage-report-peregrine coverage-report-gyrfalcon coverage-report-gatling
 
 # ==============================================================================
 # Help for generated targets
@@ -760,6 +1132,12 @@ help-envs:
 	@echo "  make test-apb-xbar                     APB crossbar (parallel)"
 	@echo "  make test-retro-legacy                 Retro legacy blocks (parallel)"
 	@echo "  make test-timing-char                  Timing characterization (parallel)"
+	@echo "  make test-riscv-common                 riscv-ip common-rv32i (parallel)"
+	@echo "  make test-kestrel                      riscv-ip kestrel-rv32i (parallel)"
+	@echo "  make test-merlin                       riscv-ip merlin-rv32i (parallel)"
+	@echo "  make test-peregrine                    riscv-ip peregrine-rv32im (parallel)"
+	@echo "  make test-gyrfalcon                    riscv-ip gyrfalcon-rv32ima (parallel)"
+	@echo "  make test-gatling                      riscv-ip gatling-rv32i (parallel)"
 	@echo ""
 	@echo "PER-LEVEL (append -gate, -func, or -full):"
 	@echo "  make test-{name}-gate             GATE level"
@@ -788,6 +1166,12 @@ help-envs:
 	@echo "  make coverage-bridge"
 	@echo "  make coverage-converters"
 	@echo "  make coverage-apb-xbar"
+	@echo "  make coverage-riscv-common"
+	@echo "  make coverage-kestrel"
+	@echo "  make coverage-merlin"
+	@echo "  make coverage-peregrine"
+	@echo "  make coverage-gyrfalcon"
+	@echo "  make coverage-gatling"
 	@echo "  make coverage-all                 All components"
 	@echo "  make coverage-report-all          All reports"
 	@echo "  make coverage-unified             Cross-component dashboard"

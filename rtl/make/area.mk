@@ -114,7 +114,10 @@ verilator: ## Verilator lint over the area's master filelist
 	    fi; \
 	done; \
 	echo "  $$viafl via own filelist, $$viatop via $(AREA)_flat.f"; \
-	if [ $$bad -eq 0 ]; then \
+	if [ $$n -eq 0 ]; then \
+	    echo -e "$(RED)FAIL $(AREA): the filelist yields no modules (unset *_ROOT?)$(RESET)"; \
+	    exit 1; \
+	elif [ $$bad -eq 0 ]; then \
 	    echo -e "$(GREEN)PASS $(AREA): Verilator lint ($$n modules, each as its own top)$(RESET)"; \
 	else \
 	    echo -e "$(RED)FAIL $(AREA): $$bad of $$n modules$(RESET)"; \

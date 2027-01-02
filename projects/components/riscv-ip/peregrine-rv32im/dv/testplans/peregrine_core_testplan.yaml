@@ -1,0 +1,262 @@
+# Testplan for peregrine_core
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: peregrine_core
+rtl_file: projects/components/riscv-ip/peregrine-rv32im/rtl/top/peregrine_core.sv
+test_files:
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_battery.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_arch.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_predictor.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_mext.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_irq.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_amber_latency.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_sys.py
+  - projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_peregrine_buserr.py
+
+# Module description: Pipelined RV32IM_Zicsr_Zifencei core with predictor, M unit, traps and interrupts.
+
+parameters:
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+  - name: MUL_DSP
+    default: "1'b0"
+    description: "see the module header"
+  - name: BP_EN
+    default: "1'b1"
+    description: "see the module header"
+  - name: BTB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: BHT_ENTRIES
+    default: "256"
+    description: "see the module header"
+  - name: CACHE_EN
+    default: "1'b0"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: PE-01
+    name: "rv32ui image battery"
+    description: "Cacheless build, spike lockstep at every level; gate runs simple, add, addi."
+    test_function: "cocotb_test_peregrine_rv32ui"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 297, 1089, 1090, 1091, 1092, 1093, 1094, 1130, 1131, 1132, 1133, 1134, 1135, 1136, 1137, 1138, 1139, 1140, 1141, 1142, 1143, 1144, 1145, 1146, 1147]
+
+  - id: PE-02
+    name: "rv32mi trap and CSR battery"
+    description: "Gate runs csr, scall, illegal; ma_addr, ma_fetch, sbreak, mcsr and shamt at func/full."
+    test_function: "cocotb_test_peregrine_rv32mi"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [597, 598, 600, 601, 602, 603, 604, 609, 610, 803, 804, 805, 806, 807, 808, 917, 918, 919, 920, 921, 922, 923, 924, 925, 927, 928, 929, 931, 932, 933, 935, 936, 937, 939, 940, 941, 943, 944, 945]
+
+  - id: PE-03
+    name: "rv32um multiply/divide battery"
+    description: "MUL_DSP 0 and 1; gate runs mul, div, remu."
+    test_function: "cocotb_test_peregrine_rv32um"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [623, 624, 625, 630, 631, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646]
+
+  - id: PE-04
+    name: "riscv-arch-test signatures"
+    description: "M (gate: mul-01, div-01, remu-01), Zifencei, I and privilege cells."
+    test_function: "cocotb_test_peregrine_arch"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [771, 772, 773, 774, 775, 778, 779, 781, 782, 783, 784, 785, 803, 804, 805, 806, 807, 808]
+
+  - id: PE-05
+    name: "Taken and mispredicted control flow"
+    description: "Predictor streams checked against the trace model with BP_EN 1 and 0 (loop_trip, jalr_targets)."
+    test_function: "cocotb_test_peregrine_predictor"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 297, 718, 719, 720, 721, 722, 723, 724, 730, 731, 732, 735]
+
+  - id: PE-06
+    name: "Predictor aliasing"
+    description: "btb_alias and bht_alias streams execute correctly."
+    test_function: "cocotb_test_peregrine_predictor"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761]
+
+  - id: PE-07
+    name: "Stale predictor entry and stale target"
+    description: "Dedicated checks for a stale entry, stale target and odd JALR target."
+    test_function: "cocotb_test_peregrine_predictor"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [718, 719, 720, 721, 722, 723, 724, 730, 731, 732, 735, 771, 772, 773, 774, 775, 778, 779, 781, 782, 783, 784, 785]
+
+  - id: PE-08
+    name: "Interlock and trap-shadow streams"
+    description: "Load interlock and instructions behind a trap under prediction."
+    test_function: "cocotb_test_peregrine_predictor"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [506, 507, 508, 513, 515, 516, 517, 519, 542, 543, 544, 545]
+
+  - id: PE-09
+    name: "M hazards and interrupts on M instructions"
+    description: "Generated M programs: register compare, RVFI shadow, lockstep, at least 3 interrupts on M instructions; MUL_DSP 0/1; mem_wait at func."
+    test_function: "cocotb_test_peregrine_mext"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [623, 624, 625, 630, 631, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 876, 877, 878, 879]
+
+  - id: PE-10
+    name: "Bounded interrupt latency during divides"
+    description: "Latency bound LAT_BOUND=40 cycles under back-to-back divides."
+    test_function: "cocotb_test_peregrine_mext_latency"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [623, 624, 625, 630, 631, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646]
+
+  - id: PE-11
+    name: "Interrupt masking, priority and precision"
+    description: "irq_basic.s: at least 8 interrupts, 4 on loads/stores, re-execution checked; mem_wait at func."
+    test_function: "cocotb_test_peregrine_irq"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [875, 876, 877, 878, 879, 917, 918, 919, 920, 921, 922, 923, 924, 925, 927, 928, 929, 931, 932, 933, 935, 936, 937, 939, 940, 941, 943, 944, 945, 957, 958, 959, 960, 961, 962]
+
+  - id: PE-12
+    name: "Pipeline latency and occupancy"
+    description: "PRD P13 latency and occupancy checks (gate only)."
+    test_function: "cocotb_test_peregrine_amber_latency"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 297, 542, 543, 544, 545]
+
+  - id: PE-13
+    name: "CLINT interrupts and fence.i on the cached build"
+    description: "Causes 3 and 7 are taken; fence.i retires over a store to text."
+    test_function: "cocotb_test_peregrine_sys_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [884, 885, 886, 887, 888, 890, 891, 892, 893, 894, 895, 898, 899, 902, 907, 908, 909, 910, 911, 912, 913, 917, 918, 919, 920, 921, 922, 923, 924, 925, 927, 928, 929, 931, 932, 933, 935, 936, 937, 939, 940, 941, 943, 944, 945]
+
+  - id: PE-14
+    name: "Interrupt during a waiting D request"
+    description: "irq_lock: aimed at least 4 times; the request does not drop and the instruction re-executes."
+    test_function: "cocotb_test_peregrine_sys_irq_lock"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [875, 876, 877, 878, 879, 1027, 1028, 1029, 1030, 1031, 1032, 1033]
+
+  - id: PE-15
+    name: "Self-modifying code through fence.i"
+    description: "5 fence.i, returns checked, no trap."
+    test_function: "cocotb_test_peregrine_sys_smc"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [884, 885, 886, 887, 888, 890, 891, 892, 893, 894, 895, 898, 899, 902, 907, 908, 909, 910, 911, 912, 913]
+
+  - id: PE-16
+    name: "Synchronous bus errors"
+    description: "Load, store and fetch access faults from uncached, D$ and I$ sources, including crossing a cancelled M op; shadow CSR checks."
+    test_function: "cocotb_test_peregrine_buserr_sync"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [315, 316, 317, 318, 319, 320, 321, 861, 862, 863, 973, 974, 975, 976, 977, 978]
+
+  - id: PE-17
+    name: "Asynchronous write-back bus error"
+    description: "Interrupt 0x80000010 taken 3 times with re-execution."
+    test_function: "cocotb_test_peregrine_buserr_wb"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [875, 876, 877, 878, 879, 917, 918, 919, 920, 921, 922, 923, 924, 925, 927, 928, 929, 931, 932, 933, 935, 936, 937, 939, 940, 941, 943, 944, 945]
+
+  - id: PE-18
+    name: "Random mem_wait on the cacheless rv32ui/mi/um and arch runs"
+    description: "Those runs have no mem_wait; cacheless wait states come only from irq, mext and predictor cells at func/full."
+    priority: high
+    status: not_implemented
+    covers_lines: [542, 543, 544, 545]
+
+  - id: PE-19
+    name: "rv32mi breakpoint, pmpaddr, zicntr, instret_overflow"
+    description: "Excluded from the battery: features not implemented."
+    priority: low
+    status: not_implemented
+    covers_lines: [597, 598, 600, 601, 602, 603, 604, 609, 610]
+
+  - id: PE-20
+    name: "rv32ui misaligned-data (ma_data)"
+    description: "Marked expected-fail: the core traps instead."
+    priority: low
+    status: not_implemented
+    covers_lines: [771, 772, 773, 774, 775, 778, 779, 781, 782, 783, 784, 785]
+
+  - id: PE-21
+    name: "rv32_csr and rv32_uc_axi unit tests"
+    description: "Neither shared block has a unit test of its own."
+    priority: medium
+    status: not_implemented
+    covers_lines: [597, 598, 600, 601, 602, 603, 604, 609, 610]
+
+  - id: PE-22
+    name: "Hazard unit tested in isolation"
+    description: "peregrine_hazard has no unit test; it is covered only through the core."
+    priority: medium
+    status: not_implemented
+    covers_lines: [506, 507, 508, 513, 515, 516, 517, 519]
+
+  - id: PE-23
+    name: "Pipeline registers tested in isolation"
+    description: "if_id, id_ex, ex_mem and mem_wb have no unit test."
+    priority: medium
+    status: not_implemented
+    covers_lines: [542, 543, 544, 545]
+
+  - id: PE-24
+    name: "Non-default BTB/BHT sizes at core level"
+    description: "Only the rv32_bpred unit test varies the predictor build."
+    priority: low
+    status: not_implemented
+    covers_lines: [745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761]
+
+  - id: PE-25
+    name: "RESET_ADDR other than the link base"
+    description: "No other reset vector is run through the core."
+    priority: low
+    status: not_implemented
+    covers_lines: [284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 297]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 25
+  scenario_tracked: 17
+  implied_covered: 17
+  implied_percentage: 68.0
+
+notes: |
+  sys_* and buserr_* run on the cached peregrine_top build (see
+  peregrine_top_testplan.yaml); they are listed here for the core behaviour they
+  check. Formal, not counted: formal/peregrine/{riscv-formal, core_props,
+  mdu_ref, top_props}.

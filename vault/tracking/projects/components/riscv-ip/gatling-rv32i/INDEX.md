@@ -5,7 +5,9 @@ Tetrad compute engine (barrel RV32I + Xcell), one engine per tetrad,
 
 ## Open
 
-(none)
+| Item | Summary |
+|---|---|
+| [ISSUE-002](issue/open/ISSUE-002.md) | stopped at step 79 of 100 in the audit; TASK-005 records a PASS at depth 100 |
 
 ## Deferred
 
@@ -17,6 +19,7 @@ Tetrad compute engine (barrel RV32I + Xcell), one engine per tetrad,
 
 | Item | Summary |
 |---|---|
+| [TASK-007](task/closed/TASK-007.md) | Xcell int8, fp32 and fp8 rows run on the ALU_FULL=1 build |
 | [TASK-006](task/closed/TASK-006.md) | HAS deepened and both books synced with the RTL (Xcell is built), shared blocks linked to common-rv32i, signal-contracts workbook |
 | [ISSUE-001](issue/closed/ISSUE-001.md) | No action: the host ran while `setsid make program` was still programming, so the previous (DDR2) bitstream answered `ERR`; smoke now checks the harness ID first |
 | [TASK-005](task/closed/TASK-005.md) | Interlock bounded liveness (prove_live / prove_isolate PASS at depth 100) and the tetrad on the Nexys A7 (bf16, 4.6875 MHz, N = 96 and 384 golden-identical) |

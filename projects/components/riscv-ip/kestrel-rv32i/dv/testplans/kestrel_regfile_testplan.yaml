@@ -9,8 +9,8 @@ test_file: projects/components/riscv-ip/kestrel-rv32i/dv/tests/test_kestrel_regf
 
 # Module description:
 # Thirty-two-entry RV32I register file with two combinational read ports
-# (rs1/rs2) and one synchronous write port (rd) that discards writes to x0.
-# Reset clears every entry to zero.
+# (rs1/rs2) and one synchronous write port (rd).  No reset and no x0 rule:
+# kestrel_core keeps entry 0 zero by writing it.
 
 parameters: []
 

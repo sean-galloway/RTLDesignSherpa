@@ -54,26 +54,39 @@ def default_areas() -> list[str]:
                   if d.is_dir() and any(d.glob("*/*.sby")))
 
 
+def _sby_section(sby: pathlib.Path, name: str) -> list[str]:
+    """Non-blank, non-comment lines of one .sby section (all copies of it)."""
+    out, inside = [], False
+    for ln in sby.read_text(errors="replace").splitlines():
+        t = ln.strip()
+        if t.startswith("["):
+            inside = t == f"[{name}]"
+        elif inside and t and not t.startswith("#"):
+            out.append(t)
+    return out
+
+
 def sby_tasks(sby: pathlib.Path) -> list[str]:
-    """The [tasks] section, or a single unnamed run."""
-    body = sby.read_text(errors="replace")
-    m = re.search(r"^\[tasks\]\s*$(.*?)(?=^\[|\Z)", body, re.M | re.S)
-    if not m:
-        return [""]
-    names = [ln.split()[0] for ln in m.group(1).splitlines() if ln.strip()
-             and not ln.strip().startswith("#")]
+    """The [tasks] section, or a single unnamed run.
+
+    A task line may carry inline tags (`p_proto: warm ind`), so the colon is
+    not part of the name.
+    """
+    names = [ln.split()[0].rstrip(":") for ln in _sby_section(sby, "tasks")]
     return names or [""]
 
 
 def discover(areas):
-    """Every task directory, and how it reads its RTL."""
+    """Every task directory, its (.sby, task) runs, and how it reads its RTL."""
     out = []
     for area in areas:
         adir = ROOT / "formal" / area
         if not adir.is_dir():
             continue
         for d in sorted(p for p in adir.iterdir() if p.is_dir()):
-            sbys = sorted(d.glob("*.sby"))
+            # EVERY .sby is inventory (a *_live.sby holds real proofs). The one
+            # named after the directory is primary: it owns the bare make targets.
+            sbys = sorted(d.glob("*.sby"), key=lambda s: (s.stem != d.name, s.name))
             out.append({
                 "area": area,
                 "name": d.name,
@@ -81,23 +94,67 @@ def discover(areas):
                 "sby": sbys[0] if sbys else None,
                 # A task with its own Makefile runs sv2v first (flatten flow).
                 "flow": "flatten" if (d / "Makefile").exists() else "direct",
-                "tasks": sby_tasks(sbys[0]) if sbys else [],
+                "tasks": [(s, t) for s in sbys for t in sby_tasks(s)],
             })
     return out
 
 
-def run_task(entry, task, timeout):
-    d, sby = entry["dir"], entry["sby"]
-    if entry["flow"] == "flatten":
-        cmd = ["make", "-C", str(d), task or "all"]
-    else:
-        cmd = ["sby", "-f", sby.name] + ([task] if task else [])
-    t0 = time.time()
+def _dry_run(d: pathlib.Path, target: str) -> str | None:
+    """`make -n -B target`, or None when make has no rule for it."""
+    r = subprocess.run(["make", "-C", str(d), "-n", "-B", target],
+                       capture_output=True, text=True, timeout=60)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _sby_calls(recipe: str, sby_name: str) -> list[list[str]]:
+    """The task lists of every `sby ... <sby_name> [tasks]` in a dry run."""
+    pat = r"\bsby\s(?:[^\n;|&]*?\s)?" + re.escape(sby_name) + r"([^\n;|&<>]*)"
+    return [m.group(1).split() for m in re.finditer(pat, recipe)]
+
+
+def plan_task(entry, sby: pathlib.Path, task: str) -> list[list[str]]:
+    """The commands that run one (.sby, task), in order.
+
+    Contract, first match wins:
+      1. a make target named like the task (or with '-' for '_') whose recipe
+         runs this .sby with this task -- it may carry setup or post-checks;
+      2. otherwise build what the .sby's [files] section names, then run sby
+         directly.
+    A target name is never trusted alone: in a unit with two .sby files,
+    `make prove` belongs to the primary one, not to *_live.sby.
+    """
+    d = entry["dir"]
+    direct = ["sby", "-f", sby.name] + ([task] if task else [])
+    if entry["flow"] != "flatten":
+        return [direct]
+    primary = sby == entry["sby"]
+    if not task and primary:
+        return [["make", "-C", str(d), "all"]]
+    if task:
+        for target in dict.fromkeys((task, task.replace("_", "-"))):
+            recipe = _dry_run(d, target)
+            if recipe is None:
+                continue
+            calls = _sby_calls(recipe, sby.name)
+            exact = [task] in calls
+            grouped = target == task and any(task in c for c in calls)
+            # a same-named target that hides its sby call (script wrapper)
+            opaque = target == task and primary and not re.search(r"\bsby\s", recipe)
+            if exact or grouped or opaque:
+                return [["make", "-C", str(d), target]]
+    needed = [ln.split()[-1] for ln in _sby_section(sby, "files")]
+    needed = [n for n in dict.fromkeys(needed) if "/" not in n]
+    build = [["make", "-C", str(d), *needed]] if needed else []
+    return build + [direct]
+
+
+def _run_group(cmd, cwd, timeout):
+    """(returncode, output), or (None, "") on timeout."""
     # Own a process GROUP, not just a child. sby spawns solver processes that
     # outlive it; killing only the direct child leaves them running, and they
     # then compete with every task after this one -- so one slow proof skews
     # the timings of the whole sweep and can starve it outright.
-    proc = subprocess.Popen(cmd, cwd=str(d), stdout=subprocess.PIPE,
+    proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True,
                             start_new_session=True)
     try:
@@ -108,12 +165,51 @@ def run_task(entry, task, timeout):
         except (ProcessLookupError, PermissionError):
             proc.kill()
         proc.communicate()
-        return "TIMEOUT", timeout
+        return None, ""
+    return proc.returncode, blob
+
+
+def expects_fail(entry, sby: pathlib.Path, task: str) -> bool:
+    """A mutant task: the Makefile asserts that this sby run FAILS."""
+    mk = entry["dir"] / "Makefile"
+    if not task or not mk.exists():
+        return False
+    call = (r"\bsby\b[^\n;]*?" + re.escape(sby.name) + r"\s+" + re.escape(task)
+            + r"(?![\w-])")
+    return bool(re.search(r"!\s*" + call + "|" + call + r"\s*;\s*test \$\$\? -eq 2",
+                          mk.read_text(errors="replace")))
+
+
+def run_task(entry, sby, task, timeout):
+    """(status, seconds). INFRA = the proof was never started (no rule, or the
+    flatten failed) -- distinct from NORESULT, where it ran without a verdict."""
+    d = entry["dir"]
+    plan = plan_task(entry, sby, task)
+    t0 = time.time()
+    for i, cmd in enumerate(plan):
+        left = max(1, timeout - (time.time() - t0))
+        rc, blob = _run_group(cmd, str(d), left)
+        if rc is None:
+            return "TIMEOUT", timeout
+        if rc != 0 and (i < len(plan) - 1 or "No rule to make target" in blob):
+            print(f"  INFRA {' '.join(cmd)}: {' '.join(blob.split())[-300:]}",
+                  file=sys.stderr)
+            return "INFRA", time.time() - t0
     m = re.findall(r"DONE \((PASS|FAIL|ERROR|UNKNOWN)", blob)
     if not m:
+        print(f"  NORESULT {' '.join(plan[-1])}: {' '.join(blob.split())[-300:]}",
+              file=sys.stderr)
         return "NORESULT", time.time() - t0
+    if "ERROR" in m:
+        return "ERROR", time.time() - t0
+    # A recipe that succeeds despite a FAIL expected it (a mutant task, or a
+    # deliberately open cover finished by a post-check): make's verdict wins.
+    if plan[-1][0] == "make" and rc == 0:
+        return "PASS", time.time() - t0
+    if plan[-1][0] == "sby" and expects_fail(entry, sby, task):
+        m = [{"FAIL": "PASS", "PASS": "FAIL"}.get(v, v) for v in m]
     # a flatten `make all` runs several sby tasks; worst result wins
-    for bad in ("ERROR", "FAIL", "UNKNOWN"):
+    for bad in ("FAIL", "UNKNOWN"):
         if bad in m:
             return bad, time.time() - t0
     return "PASS", time.time() - t0
@@ -468,13 +564,17 @@ def main():
             bad += 1
             print(f"[{i}/{len(entries)}] {e['area']}/{e['name']}: NOSBY", file=sys.stderr)
             continue
-        for task in e["tasks"]:
-            st, secs = run_task(e, task, args.timeout)
+        for sby, task in e["tasks"]:
+            st, secs = run_task(e, sby, task, args.timeout)
+            if sby != e["sby"]:
+                label = f"{sby.stem}:{task or '(default)'}"
+            else:
+                label = task or "(default)"
             rows.append({**{k: e[k] for k in ("area", "name", "flow")},
-                         "task": task or "(default)", "status": st, "secs": round(secs, 1)})
+                         "task": label, "status": st, "secs": round(secs, 1)})
             if st != "PASS":
                 bad += 1
-            print(f"[{i}/{len(entries)}] {e['area']}/{e['name']} {task or ''}: {st} "
+            print(f"[{i}/{len(entries)}] {e['area']}/{e['name']} {label}: {st} "
                   f"({secs:.0f}s)", file=sys.stderr)
 
     if args.json:
@@ -494,7 +594,7 @@ def main():
             k = (r["area"], r["name"])
             seen.setdefault(k, []).append(r["status"])
         for (area, name), sts in sorted(seen.items()):
-            worst = next((s for s in ("NOSBY", "ERROR", "FAIL", "TIMEOUT",
+            worst = next((s for s in ("NOSBY", "INFRA", "ERROR", "FAIL", "TIMEOUT",
                                       "NORESULT", "UNKNOWN") if s in sts), "PASS")
             flow = next(r["flow"] for r in rows if (r["area"], r["name"]) == (area, name))
             print(f"| {area} | {name} | {flow} | {worst} |")

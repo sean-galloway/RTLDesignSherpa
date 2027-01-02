@@ -187,8 +187,8 @@ CITES = [
     # decode one-hot facts used as invariants
     (DEC, 241, "csr_stub = ~ZICSR;"),
     # TB memory model (contract evidence)
-    (TBT, 112, "if (dmem_req && (|dmem_wstrb)) begin"),
-    (TBT, 124, "if (dmem_req) begin"),
+    (TBT, 119, "if (dmem_req && (|dmem_wstrb)) begin"),
+    (TBT, 134, "if (dmem_req) begin"),
 ]
 
 
@@ -413,7 +413,7 @@ def build_dmem_contract(wb) -> None:
          f"a wait the strobes of the stalled store stay up while dmem_req is "
          f"low.",
          "a write happens only when dmem_req && |dmem_wstrb (the TB model "
-         f"gates on both, {c(TBT, 112)})",
+         f"gates on both, {c(TBT, 119)})",
          "a memory that writes on |dmem_wstrb alone would write during "
          "mem_wait; the contract is dmem_req AND the strobes"),
         ("Write", "dmem_wdata", "32", "out", "merlin_core (MEM)",
@@ -423,7 +423,7 @@ def build_dmem_contract(wb) -> None:
         ("Read", "dmem_rdata", "32", "in", "data memory",
          f"Registered read: the word at the dmem_addr presented with "
          f"dmem_req in cycle t, valid from cycle t+1 (the load is then in WB) "
-         f"and HELD while dmem_req is low ({c(TBT, 124)}). WB aligns and "
+         f"and HELD while dmem_req is low ({c(TBT, 134)}). WB aligns and "
          f"extends it ({c(MC, 655)}).",
          "dmem_rdata(t) == mem[dmem_addr(t')] where t' is the last cycle "
          "before t with dmem_req = 1",
@@ -493,9 +493,9 @@ def build_rvfi_contract(wb) -> None:
          "pc_rdata of beat n+1 == pc_wdata of beat n", ""),
         ("Retire", "rvfi_trap", "1", "out", "halt_now",
          f"halt_now ({c(MC, 729)}): the halting instruction's beat.",
-         "rvfi_trap -> rvfi_valid (EXPECTED)",
-         "violated for one cycle after a halt when the next instruction also "
-         "carries a halt cause (see the Halt sheet)"),
+         "rvfi_trap -> rvfi_valid",
+         "the instruction behind a halt cannot pulse it: halt_now is gated "
+         "by ~halt_q (see the Halt sheet)"),
         ("Sources", "rvfi_rs1/rs2_addr, _rdata", "5/32", "out", "WB",
          f"The field and the forwarded operand value if the format reads that "
          f"register, else 0 and 0 ({c(MC, 739)}, {c(MC, 741)}).",

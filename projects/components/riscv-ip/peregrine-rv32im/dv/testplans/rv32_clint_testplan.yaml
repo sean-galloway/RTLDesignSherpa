@@ -1,0 +1,61 @@
+# Testplan for rv32_clint
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: rv32_clint
+rtl_file: projects/components/riscv-ip/common-rv32i/rtl/fub/rv32_clint.sv
+test_file: projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_clint.py
+
+# Module description: CLINT: msip, mtime, mtimecmp.
+
+parameters:
+  - name: MTIME_DIV
+    default: "1"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: CL-01
+    name: "Register read and write"
+    description: "Directed and random accesses against the expected values."
+    test_function: "cocotb_test_rv32_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [128, 129, 130, 131, 132, 134, 136, 137, 138, 139, 140, 141, 142, 143]
+
+  - id: CL-02
+    name: "mtime tick and divider"
+    description: "MTIME_DIV 1 and 3."
+    test_function: "cocotb_test_rv32_clint"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [91, 92, 93, 94, 120, 121, 122, 123, 124, 125]
+
+  - id: CL-03
+    name: "Interrupt outputs"
+    description: "Software and timer interrupt lines."
+    test_function: "cocotb_test_rv32_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [152]
+
+  - id: CL-04
+    name: "Unmapped offset access"
+    description: "No scenario verifies behaviour at an unmapped offset."
+    priority: low
+    status: not_implemented
+    covers_lines: [137, 138, 139, 140, 141, 142, 143]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 4
+  scenario_tracked: 3
+  implied_covered: 3
+  implied_percentage: 75.0
+
+notes: |
+  Wait states do not apply: the CLINT answers in a fixed cycle.

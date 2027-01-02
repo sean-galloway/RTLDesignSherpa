@@ -1,0 +1,88 @@
+# Testplan for rv32_mdu
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: rv32_mdu
+rtl_file: projects/components/riscv-ip/common-rv32i/rtl/fub/rv32_mdu.sv
+test_file: projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_mdu.py
+
+# Module description: Iterative / DSP multiply and divide unit (shared block).
+
+parameters:
+  - name: MUL_DSP
+    default: "1'b0"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: MD-01
+    name: "Operand edge cross for all eight operations"
+    description: "Edge values of both operands, both signs."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [102, 103, 104, 105, 106, 107, 109, 171, 172, 176, 179, 180, 181, 182, 183, 185, 186, 187, 188, 228, 230, 270]
+
+  - id: MD-02
+    name: "Divide by zero and signed overflow"
+    description: "Early-out results."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [113, 114, 128]
+
+  - id: MD-03
+    name: "Stall counts"
+    description: "The cycle count of each operation is asserted."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [139, 154, 155, 156, 157, 158]
+
+  - id: MD-04
+    name: "Result held until consumed"
+    description: "done stays until consume."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [158, 274]
+
+  - id: MD-05
+    name: "Cancel"
+    description: "An operation cancelled mid-flight leaves the unit idle (func and full)."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: func
+    priority: high
+    status: verified
+    covers_lines: [127, 146, 273]
+
+  - id: MD-06
+    name: "DSP and iterative multiply"
+    description: "MUL_DSP 0 and 1."
+    test_function: "cocotb_test_rv32_mdu"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [138, 139, 197]
+
+  - id: MD-07
+    name: "Random operand stream with back-to-back start at gate"
+    description: "Gate runs the directed edge cross only; cancel is func/full only."
+    priority: low
+    status: not_implemented
+    covers_lines: [127]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 7
+  scenario_tracked: 6
+  implied_covered: 6
+  implied_percentage: 85.7
+
+notes: |
+  Formal mdu_ref proves the arithmetic; not counted.

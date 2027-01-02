@@ -1,0 +1,345 @@
+# Testplan for gyrfalcon_core
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gyrfalcon_core
+rtl_file: projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/top/gyrfalcon_core.sv
+test_files:
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_battery.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_arch.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_directed.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_mext.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_stream.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_predictor.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_vs_peregrine.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_drill_fixture.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_sys.py
+
+# Module description: Two-wide out-of-order RV32IMA core with rename, ROB, reservation stations, LSU and recovery (RECOVERY_MODE).
+
+parameters:
+  - name: RESET_ADDR
+    default: "32'h0000_0000"
+    description: "see the module header"
+  - name: DISPATCH_W
+    default: "2"
+    description: "see the module header"
+  - name: COMMIT_W
+    default: "2"
+    description: "see the module header"
+  - name: NUM_PREGS
+    default: "64"
+    description: "see the module header"
+  - name: ROB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: RS_ALU_ENTRIES
+    default: "4"
+    description: "see the module header"
+  - name: RS_LS_ENTRIES
+    default: "6"
+    description: "see the module header"
+  - name: SB_ENTRIES
+    default: "8"
+    description: "see the module header"
+  - name: RECOVERY_MODE
+    default: "1"
+    description: "see the module header"
+  - name: NUM_CKPT
+    default: "4"
+    description: "see the module header"
+  - name: RESTORE_REG
+    default: "1'b0"
+    description: "see the module header"
+  - name: M_EXT
+    default: "1'b1"
+    description: "see the module header"
+  - name: MUL_DSP
+    default: "1'b1"
+    description: "see the module header"
+  - name: BP_EN
+    default: "1'b1"
+    description: "see the module header"
+  - name: BTB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: BHT_ENTRIES
+    default: "256"
+    description: "see the module header"
+  - name: CACHE_EN
+    default: "1'b0"
+    description: "see the module header"
+  - name: A_EXT
+    default: "1'b0"
+    description: "see the module header"
+  - name: UC_BASE
+    default: "32'h1000_0000"
+    description: "see the module header"
+  - name: UC_MASK
+    default: "32'hF000_0000"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: GY-01
+    name: "rv32ui image battery"
+    description: "Spike lockstep at every level; both builds and both recovery modes."
+    test_function: "cocotb_test_gyrfalcon_rv32ui"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1502, 1503]
+
+  - id: GY-02
+    name: "rv32mi trap and CSR battery"
+    description: "Spike lockstep at every level."
+    test_function: "cocotb_test_gyrfalcon_rv32mi"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1456, 1457, 1458, 1459, 1462, 1463, 1464, 1465, 1466, 1467, 1470, 1601, 1603, 1604, 1605]
+
+  - id: GY-03
+    name: "rv32um battery"
+    description: "Eight M operations, MUL_DSP 0 and 1."
+    test_function: "cocotb_test_gyrfalcon_rv32um"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1148, 1149, 1150, 1153, 1154, 1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164]
+
+  - id: GY-04
+    name: "rv32ua battery"
+    description: "LR/SC and word AMOs on A_EXT = 1."
+    test_function: "cocotb_test_gyrfalcon_rv32ua"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1713, 1714, 1715, 1716, 1717, 1718, 1719, 1721, 1722, 1723, 1724, 1725, 1726, 1727, 1728, 1729, 1730, 1731, 1732, 1733, 1751]
+
+  - id: GY-05
+    name: "riscv-arch-test signatures"
+    description: "M, Zifencei, A, I and privilege cells."
+    test_function: "cocotb_test_gyrfalcon_arch"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1495, 1496, 1498, 1499, 1501, 1502, 1503]
+
+  - id: GY-06
+    name: "Renaming: WAW, WAR, x0, chains and free-list exhaustion"
+    description: "Directed program; the ROB-full with empty free list event is required."
+    test_function: "cocotb_test_gyrfalcon_rename"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 860, 861, 862, 863, 864, 865]
+
+  - id: GY-07
+    name: "M unit past a busy divide"
+    description: "Required events: work past a divide, divider cancel, ALU0 hold; CDB0 collision and back-to-back multiply on MUL_DSP = 1."
+    test_function: "cocotb_test_gyrfalcon_m"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1057, 1197, 1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1215, 1216, 1217, 1218, 1219, 1220, 1221, 1226, 1227, 1228, 1229, 1230, 1231, 1232, 1233, 1234, 1235, 1236, 1237]
+
+  - id: GY-08
+    name: "Generated M hazard programs with interrupts"
+    description: "Register compare, RVFI shadow and lockstep."
+    test_function: "cocotb_test_gyrfalcon_mext"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1148, 1149, 1150, 1153, 1154, 1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164, 1166, 1167, 1168, 1169, 1170, 1172, 1173, 1174, 1176, 1177, 1178, 1179, 1180, 1181, 1182, 1183, 1184, 1189, 1190, 1191, 1192, 1193, 1194, 1197, 1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1215, 1216, 1217, 1218, 1219, 1220, 1221, 1226, 1227, 1228, 1229, 1230, 1231, 1232, 1233, 1234, 1235, 1236, 1237]
+
+  - id: GY-09
+    name: "Bounded interrupt latency during divides"
+    description: "Back-to-back divides under the timer."
+    test_function: "cocotb_test_gyrfalcon_mext_latency"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1488]
+
+  - id: GY-10
+    name: "Dual dispatch, pairing and dual commit"
+    description: "Random streams, spike lockstep; required pair and commit events on two-wide cells, W=1 A/B cell."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [702, 703, 704, 1519]
+
+  - id: GY-11
+    name: "Predictor redirects and mispredict recovery in streams"
+    description: "Required events: predicted-taken fetch, JAL followed, decode redirect, committed mispredict."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [378, 379, 380, 381, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 398, 399, 400, 710, 711]
+
+  - id: GY-12
+    name: "Checkpoint restore cases"
+    description: "Required under CKPT_RESTORE: restore, checkpoints full, dual resolve, dropped younger, nested older, store-buffer entry killed."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [770, 771, 772, 773, 776, 777, 1555, 1556, 1557, 1558, 1559, 1560, 1561, 1563, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1578, 1579, 1580, 1581, 1582, 1585, 1586, 1587, 1588, 1589, 1591, 1592, 1593, 1594, 1595]
+
+  - id: GY-13
+    name: "Predictor model check and recovery-mode equivalence"
+    description: "Commit-trained model, stale entry and stale target; retire traces equal across builds."
+    test_function: "cocotb_test_gyrfalcon_predictor"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1535, 1536, 1537, 1538, 1539, 1540, 1541, 1542, 1543]
+
+  - id: GY-14
+    name: "A ops: values, LR/SC lifetime, wrong path, loads behind an A op"
+    description: "a_basic with required events and retired A kinds."
+    test_function: "cocotb_test_gyrfalcon_a_basic"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [618, 1713, 1714, 1715, 1716, 1717, 1718, 1719, 1721, 1722, 1723, 1724, 1725, 1726, 1727, 1728, 1729, 1730, 1731, 1732, 1733, 1734, 1737, 1738, 1739, 1740, 1742, 1743, 1744, 1745, 1746, 1747, 1748, 1749, 1750, 1751]
+
+  - id: GY-15
+    name: "Misaligned and illegal A ops"
+    description: "Causes 4, 6 and 2 counted exactly, rd and memory untouched."
+    test_function: "cocotb_test_gyrfalcon_a_align"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1489, 1490, 1491, 1492, 1493, 1494, 1495, 1496, 1498, 1499, 1501]
+
+  - id: GY-16
+    name: "Reservation cleared by trap and mret"
+    description: "SC after trap or mret fails (checked against the TB model, not spike)."
+    test_function: "cocotb_test_gyrfalcon_a_resv"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1751]
+
+  - id: GY-17
+    name: "Trace equivalence with peregrine"
+    description: "Same programs on both cores, spike checked."
+    test_function: "cocotb_test_gyrfalcon_vs_peregrine"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1502, 1503]
+
+  - id: GY-18
+    name: "Cycle-level drill fixture"
+    description: "Both recovery modes record every cycle and match the committed fixture."
+    test_function: "cocotb_test_gyrfalcon_drill_fixture"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [1585, 1586, 1587, 1588, 1589, 1591, 1592, 1593, 1594, 1595, 1603, 1604, 1605]
+
+  - id: GY-19
+    name: "CLINT interrupts and fence.i"
+    description: "Causes 3 and 7 and a retired fence.i on the cached build."
+    test_function: "cocotb_test_gyrfalcon_sys_clint"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1482, 1483, 1488, 1523, 1524, 1525, 1527]
+
+  - id: GY-20
+    name: "Interrupt masking, priority and precision under load"
+    description: "At least 8 interrupts with re-execution."
+    test_function: "cocotb_test_gyrfalcon_sys_irq"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1488, 1501, 1603, 1604, 1605]
+
+  - id: GY-21
+    name: "No interrupt while an uncached load is in flight"
+    description: "Taken on the next instruction; the window is read once per load."
+    test_function: "cocotb_test_gyrfalcon_sys_irq_uc"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1488]
+
+  - id: GY-22
+    name: "No interrupt on a started A op"
+    description: "AMO and LR/SC counts exact with aimed interrupts."
+    test_function: "cocotb_test_gyrfalcon_sys_a_irq"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [1488, 1498]
+
+  - id: GY-23
+    name: "Precise load and fetch access faults"
+    description: "Uncached, amber and I$ sources."
+    test_function: "cocotb_test_gyrfalcon_sys_buserr_sync"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [376, 377, 479, 1489, 1490, 1491]
+
+  - id: GY-24
+    name: "A-op access faults"
+    description: "LR cause 5, AMO cause 7, precise."
+    test_function: "cocotb_test_gyrfalcon_sys_a_buserr"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [1489, 1490, 1491, 1492, 1493, 1494, 1495, 1496, 1498, 1499, 1501]
+
+  - id: GY-25
+    name: "Physical register file unit test"
+    description: "gyrfalcon_prf has no unit test; covered only through the core."
+    priority: low
+    status: not_implemented
+    covers_lines: [1317, 1318, 1450, 1451, 1454]
+
+  - id: GY-26
+    name: "Reservation station unit test"
+    description: "gyrfalcon_rs has no unit test: oldest-ready select, replay and kill are only seen through the core."
+    priority: high
+    status: not_implemented
+    covers_lines: [1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1053, 1054, 1057, 1059, 1060, 1062, 1063, 1064, 1065, 1066, 1067, 1068, 1072, 1073]
+
+  - id: GY-27
+    name: "Registered restore variant outside the stream test"
+    description: "RESTORE_REG = 1 runs only in the stream and predictor tests."
+    priority: low
+    status: not_implemented
+    covers_lines: [1563, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1578, 1579, 1580, 1581, 1582, 1585, 1586, 1587, 1588]
+
+  - id: GY-28
+    name: "RESET_ADDR other than the link base"
+    description: "No other reset vector is run."
+    priority: low
+    status: not_implemented
+    covers_lines: [340]
+
+  - id: GY-29
+    name: "Random mem_wait on battery and arch runs"
+    description: "mem_wait is exercised by directed, stream and system stall runs only."
+    priority: medium
+    status: not_implemented
+    covers_lines: [313]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 29
+  scenario_tracked: 24
+  implied_covered: 24
+  implied_percentage: 82.8
+
+notes: |
+  sys_* run on gyrfalcon_top (see gyrfalcon_top_testplan.yaml). Formal, not
+  counted: formal/gyrfalcon/{core_props, core_deep, rename_props, rob_props}.

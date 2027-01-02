@@ -1,0 +1,88 @@
+# Testplan for rv32_bpred
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: rv32_bpred
+rtl_file: projects/components/riscv-ip/common-rv32i/rtl/fub/rv32_bpred.sv
+test_file: projects/components/riscv-ip/peregrine-rv32im/dv/tests/test_rv32_bpred.py
+
+# Module description: BTB and BHT branch predictor (shared block, tested from peregrine dv).
+
+parameters:
+  - name: FETCH_W
+    default: "1"
+    description: "see the module header"
+  - name: BP_EN
+    default: "1'b1"
+    description: "see the module header"
+  - name: BTB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: BHT_ENTRIES
+    default: "256"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: BP-01
+    name: "Lookup against the model"
+    description: "Random lookups and updates compared with a Python model."
+    test_function: "cocotb_test_rv32_bpred"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [155, 156, 157, 158, 159, 160, 161]
+
+  - id: BP-02
+    name: "Counter training"
+    description: "Conditional updates move the BHT counters as the model does."
+    test_function: "cocotb_test_rv32_bpred"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [183, 184, 185, 187, 188, 189, 190, 203, 204]
+
+  - id: BP-03
+    name: "BTB allocate and kill"
+    description: "Taken updates allocate; a predicted non-control instruction removes its entry."
+    test_function: "cocotb_test_rv32_bpred"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [191, 192, 194, 195, 196, 209, 210, 211, 212, 213, 214]
+
+  - id: BP-04
+    name: "Two-slot lookup"
+    description: "FETCH_W = 2 cell."
+    test_function: "cocotb_test_rv32_bpred"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [118, 119]
+
+  - id: BP-05
+    name: "Predictor disabled"
+    description: "BP_EN = 0 predicts nothing."
+    test_function: "cocotb_test_rv32_bpred"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [220, 221]
+
+  - id: BP-06
+    name: "Non-default BTB_ENTRIES / BHT_ENTRIES"
+    description: "The cells vary BP_EN and FETCH_W only."
+    priority: low
+    status: not_implemented
+    covers_lines: [155, 156]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 6
+  scenario_tracked: 5
+  implied_covered: 5
+  implied_percentage: 83.3
+
+notes: |
+  Cells (BP_EN, FETCH_W) = (1,1), (0,1), (1,2). Formal core_props also states the training rule at core level.

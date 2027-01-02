@@ -1,0 +1,105 @@
+# Testplan for merlin_hazard
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: merlin_hazard
+rtl_file: projects/components/riscv-ip/merlin-rv32i/rtl/fub/merlin_hazard.sv
+test_file: projects/components/riscv-ip/merlin-rv32i/dv/tests/test_merlin_hazard.py
+
+# Module description: Forwarding selects, load-use stall and EX flush (unit level).
+
+parameters: []
+
+functional_scenarios:
+  - id: MH-01
+    name: "No hazard"
+    description: "No forward and no stall."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [94, 103, 109, 110, 111, 112, 115, 116]
+
+  - id: MH-02
+    name: "EX/MEM forwarding on each port"
+    description: "EX/MEM match selects EXMEM on rs1 and rs2."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [90, 91, 99, 100]
+
+  - id: MH-03
+    name: "MEM/WB forwarding on each port"
+    description: "MEM/WB match selects MEMWB."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [92, 93, 101, 102]
+
+  - id: MH-04
+    name: "EX/MEM wins over MEM/WB"
+    description: "Both stages match: the younger result is chosen."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [90, 91, 92, 93, 99, 100, 101, 102]
+
+  - id: MH-05
+    name: "rd_wen low never forwards"
+    description: "A matching rd without write enable is ignored."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [90, 92, 99, 101]
+
+  - id: MH-06
+    name: "x0 never forwards"
+    description: "rd = x0 produces no forward."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [90, 92, 99, 101]
+
+  - id: MH-07
+    name: "Load-use stall"
+    description: "Load in ID/EX matching a used source stalls."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [109, 110, 111, 112]
+
+  - id: MH-08
+    name: "No stall for x0 or unread fields"
+    description: "x0 destination and unused rs fields do not stall."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [109, 110, 111, 112]
+
+  - id: MH-09
+    name: "ex_flush together with a stall"
+    description: "Both flush outputs assert with the stall present."
+    test_function: "cocotb_test_merlin_hazard"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [115, 116]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 9
+  scenario_tracked: 9
+  implied_covered: 9
+  implied_percentage: 100.0
+
+notes: |
+  Unit test drives merlin_hazard directly. Integration is in merlin_core_testplan.yaml.

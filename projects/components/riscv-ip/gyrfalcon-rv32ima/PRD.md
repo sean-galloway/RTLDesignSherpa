@@ -273,6 +273,11 @@ at the ROB head, where the committed map is the right state.
 - **Interrupts** are taken between two retirements, at the head, with
   peregrine's priority order and its rule that the first instruction
   after an `mret` is not interruptible (peregrine TASK-007).
+- **Interrupt latency bound: 50 cycles** from the interrupt line rising to
+  the trap beat (Micro Architect, 2027-01-01). The worst case is an interrupt
+  that arrives at an `mret` followed by a divide: the divide cannot be
+  interrupted, and under flush recovery it is refetched first. Measured worst
+  49 over six seeds at FULL (`test_gyrfalcon_mext`, `LAT_BOUND`). peregrine's bound is 40.
 - **CSR instructions, `mret`, `ecall`, `ebreak` and `fence.i`
   serialize** (G17): they wait at dispatch until the ROB is empty, execute
   alone, and let the front end restart behind them. `wfi` retires as a
@@ -379,7 +384,7 @@ Generate-gated on `A_EXT` (spec):
 | G6 | Prediction | **DECIDED (spec):** peregrine's BTB + 2-bit bimodal reused for speculative dispatch | front end |
 | G7 | Store buffer | **DECIDED (spec, 2026-10-11, Sean; alignment R1):** commit-drained store buffer, associative load forwarding, both flavors | LSU |
 | G8 | Recovery | **DECIDED (spec, 2026-10-11, Sean; alignment R2):** `RECOVERY_MODE = CKPT_RESTORE` (default) and `FLUSH_RESTART`, both shipped, identical batteries, recovery-cycle delta measured for the book | rename, ROB, book |
-| G9 | Where values live | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** merged physical register file (values in the PRF only; R10000, references entry 11), not P6-style values in the ROB with a retirement file. Matches G3's 64 physical registers, and garuda's FP class adds a second PRF the same way. Note: `references/microarchitecture-papers.md` entry 15 says gyrfalcon uses "checkpoints rather than a unified physical register file"; with G3 it is both, and that line should be corrected when this row is ruled | PRF, ROB width, book |
+| G9 | Where values live | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** merged physical register file (values in the PRF only; R10000, references entry 11), not P6-style values in the ROB with a retirement file. Matches G3's 64 physical registers, and garuda's FP class adds a second PRF the same way; `references/microarchitecture-papers.md` entry 15 records both (merged PRF and branch checkpoints) | PRF, ROB width, book |
 | G10 | Widths | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** fetch/decode/rename/dispatch 2, commit 2 (`COMMIT_W`); `DISPATCH_W=1` builds as the scalar out-of-order bring-up stage and as an A/B for the book | every in-order stage, RVFI `NRET` |
 | G11 | Station sizes and the M unit | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** 4 entries per ALU station, 6 in LS; M ops issue from ALU1's station to the non-pipelined M unit (keeps the spec's three stations); CDB0 = ALU0, CDB1 = ALU1, and the LSU and M unit arbitrate for a bus (LSU first), a loser holding one cycle. **Amended 2026-11-29 (Micro Architect, "follow the choices leading to the best performance"):** the M unit takes CDB0 ahead of ALU0 (ALU0 holds a cycle) and the LSU keeps CDB1, so loads and M results never compete; `MUL_DSP = 1` (default) multiplies in a pipelined two-cycle multiplier, divides stay in `rv32_mdu` | issue, area, timing |
 | G12 | Fetch and predictor shape | **DECIDED 2026-11-29 (Micro Architect, "g9-22 look good for now"):** 8-byte-aligned fetch pair, BTB/BHT read for both slots, first predicted-taken slot ends the pair; peregrine's table sizes (P5); training moves to commit so wrong-path branches never train | front end, predictor area |

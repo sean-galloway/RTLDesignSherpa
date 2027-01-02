@@ -41,7 +41,7 @@ from TBClasses.shared.test_levels import reg_level_grid
 
 from gatling.gatling_tetrad_tb import GatlingTetradTB          # noqa: E402
 from gatling import xcell_asm as xa                              # noqa: E402
-from gatling.tetrad_golden import CellModel, bf16_line, line_ok, spec_str  # noqa: E402
+from gatling.tetrad_golden import CellModel, line_ok, operand_line, spec_str  # noqa: E402
 import alu_infer_golden as g                                     # noqa: E402
 
 LEVEL = os.environ.get("TEST_LEVEL", "gate").lower()
@@ -200,11 +200,11 @@ async def _run_alu(dut, cells, prologue, body, epilogue, invocations, gaps):
     expect = []
     for c in range(n):
         m = CellModel(cells[c % len(cells)].opcode, cells[c % len(cells)].sub_op,
-                      cells[c % len(cells)].threshold)
+                      cells[c % len(cells)].threshold, cells[c % len(cells)].fmt)
         lines, specs = [], []
         for acc in invocations[0]:
-            a = bf16_line(rng)
-            b = bf16_line(rng) if m.op_lines == 2 else 0
+            a = operand_line(rng, m.fmt)
+            b = operand_line(rng, m.fmt) if m.op_lines == 2 else 0
             lines += [a, b] if m.op_lines == 2 else [a]
             specs.append(m.step(a, b, acc))
         if c:
@@ -265,6 +265,27 @@ async def cocotb_test_xcell_mac(dut):
                    [xa.pop(0, xa.ACC_ACCUM), xa.push(0)], [xa.ectx()],
                    ([xa.ACC_CLEAR] + [xa.ACC_ACCUM] * count, count), gaps)
     dut._log.info(f"mac: CLEAR + {count} ACCUMULATE per cell, golden-identical")
+
+
+# The formats only the full ALU build (ALU_FULL=1) carries.  The compare
+# threshold is 1.0 in each floating format's immediate encoding, 0 for int8.
+FULL_FORMATS = {"int8": (g.FMT_INT8, 0x00), "fp32": (g.FMT_FP32, 0x3F80),
+                "fp8": (g.FMT_FP8, 0x38)}
+
+
+@cocotb.test(timeout_time=2000, timeout_unit="ms")
+async def cocotb_test_xcell_alu_formats(dut):
+    """The four row families in one of int8, fp32 or fp8 (XCELL_FMT), on the
+    full ALU build, against alu-infer's golden."""
+    fmt, threshold = FULL_FORMATS[os.environ["XCELL_FMT"]]
+    count = {"gate": 24, "func": 96, "full": 320}[LEVEL]
+    gaps = (0.0, 0.0) if LEVEL == "gate" else (0.3, 0.3)
+    cells = [CellModel(g.OP_ADD, fmt=fmt), CellModel(g.OP_MUL, fmt=fmt),
+             CellModel(g.OP_RELU, fmt=fmt),
+             CellModel(g.OP_CMP, sub_op=1, threshold=threshold, fmt=fmt)]
+    await _run_alu(dut, cells, [], [xa.pop(0), xa.push(0)], [xa.ectx()],
+                   ([xa.ACC_HOLD] * count, count), gaps)
+    dut._log.info(f"{os.environ['XCELL_FMT']}: {count} invocations x 4 row families")
 
 
 # ---------------------------------------------------------------------------
@@ -420,3 +441,16 @@ def test_gatling_xcell(request, cocotb_testcase, test_level, description):
         toplevel="gatling_tetrad_tb_top", filelist=gatling_sim.TETRAD_TB_FILELIST,
         cell=f"{cocotb_testcase}_{test_level}", test_level=test_level,
         parameters={"RESET_ADDR": "0"}, extra_env={"SEED": seed})
+
+
+@pytest.mark.parametrize("test_level, description",
+                         [(lvl, f"gatling_xcell_formats {lvl}") for lvl in reg_level_grid()])
+@pytest.mark.parametrize("fmt", sorted(FULL_FORMATS))
+def test_gatling_xcell_formats(request, fmt, test_level, description):
+    seed = os.environ.get("SEED") or str(random.randint(0, 100000))
+    gatling_sim.run_cell(
+        module="test_gatling_xcell", testcase="cocotb_test_xcell_alu_formats",
+        toplevel="gatling_tetrad_tb_top", filelist=gatling_sim.TETRAD_TB_FILELIST,
+        cell=f"cocotb_test_xcell_alu_formats_{fmt}_{test_level}",
+        test_level=test_level, parameters={"RESET_ADDR": "0", "ALU_FULL": "1"},
+        extra_env={"SEED": seed, "XCELL_FMT": fmt})

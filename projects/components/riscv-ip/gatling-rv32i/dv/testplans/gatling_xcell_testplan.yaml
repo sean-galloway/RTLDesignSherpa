@@ -1,0 +1,141 @@
+# Testplan for gatling_xcell
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gatling_xcell
+rtl_file: projects/components/riscv-ip/gatling-rv32i/rtl/fub/gatling_xcell.sv
+test_file: projects/components/riscv-ip/gatling-rv32i/dv/tests/test_gatling_xcell.py
+
+# Module description: Xcell custom-0 unit: POP/PUSH, FLUSH, KICK/WAIT, CFG (tested in the tetrad).
+
+parameters:
+  - name: NUM_HARTS
+    default: "4"
+    description: "see the module header"
+  - name: LINE_W
+    default: "32"
+    description: "see the module header"
+  - name: IN_DEPTH
+    default: "32"
+    description: "see the module header"
+  - name: OUT_DEPTH
+    default: "32"
+    description: "see the module header"
+  - name: HART_W
+    default: "$clog2(NUM_HARTS)"
+    description: "see the module header"
+  - name: IN_AW
+    default: "$clog2(IN_DEPTH)"
+    description: "see the module header"
+  - name: OUT_AW
+    default: "$clog2(OUT_DEPTH)"
+    description: "see the module header"
+  - name: IN_OCC_W
+    default: "$clog2(IN_DEPTH + 1)"
+    description: "see the module header"
+
+functional_scenarios:
+  - id: GX-01
+    name: "CFG reads"
+    description: "Element mode, credit batch, 0 otherwise; reserved funct3 locks the context."
+    test_function: "cocotb_test_xcell_cfg"
+    test_level: gate
+    priority: medium
+    status: verified
+    covers_lines: [346, 347, 348, 349, 350, 351, 352]
+
+  - id: GX-02
+    name: "POP and PUSH register path with both interlocks"
+    description: "POP stalls on empty input, PUSH on a full result memory; values in order; memories wrap."
+    test_function: "cocotb_test_xcell_pop_push_reg"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [205, 206, 207, 285, 286, 287, 288]
+
+  - id: GX-03
+    name: "ALU path across four row families"
+    description: "POP x0 / PUSH x0 against the alu-infer golden."
+    test_function: "cocotb_test_xcell_alu_ops"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [293, 294, 295, 296, 297, 298, 299, 319, 320, 321, 322, 324, 325, 326, 328]
+
+  - id: GX-04
+    name: "Accumulate control"
+    description: "CLEAR then dependent MAC chain."
+    test_function: "cocotb_test_xcell_mac"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [319, 320, 321, 322]
+
+  - id: GX-05
+    name: "FLUSH handshake"
+    description: "Held until accepted; a second FLUSH stalls."
+    test_function: "cocotb_test_xcell_flush"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [208, 301, 302, 329, 330, 331]
+
+  - id: GX-06
+    name: "KICK / WAIT barrier and done"
+    description: "WAIT released by the last KICK or by ECTX; holding a context clears its event."
+    test_function: "cocotb_test_xcell_kick_wait"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [200, 201, 304, 306, 307]
+
+  - id: GX-07
+    name: "A stalled context does not block the others"
+    description: "Context 0 starved; the other three keep one beat per window."
+    test_function: "cocotb_test_xcell_isolation"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [309, 310, 311]
+
+  - id: GX-11
+    name: "int8, fp32 and fp8 rows on the full ALU build"
+    description: "ALU_FULL=1: add, mul, relu and compare in each format against alu-infer's golden."
+    test_function: "cocotb_test_xcell_alu_formats"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [320, 321, 322]
+
+  - id: GX-08
+    name: "cfg_threshold and function codes beyond the four row families"
+    description: "Only add, mul, relu, compare and (bf16) MAC rows are run; no reduce, PWL, activation or convert rows."
+    priority: medium
+    status: not_implemented
+    covers_lines: [320, 321, 322]
+
+  - id: GX-09
+    name: "IN_DEPTH, OUT_DEPTH and NUM_HARTS variation"
+    description: "Default build only."
+    priority: low
+    status: not_implemented
+    covers_lines: [149, 150, 151, 152, 153, 154]
+
+  - id: GX-10
+    name: "Reset while an invocation is in flight"
+    description: "Not applied."
+    priority: low
+    status: not_implemented
+    covers_lines: [269, 270, 271, 272, 273, 275, 276, 277, 278, 279, 280, 281, 282]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 10
+  scenario_tracked: 7
+  implied_covered: 7
+  implied_percentage: 70.0
+
+notes: |
+  Formal, not counted: formal/gatling/xcell_live (bounded liveness).

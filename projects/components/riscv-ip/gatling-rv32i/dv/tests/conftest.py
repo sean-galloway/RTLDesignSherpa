@@ -46,6 +46,9 @@ def _repo_bin(start):
 
 
 sys.path.insert(0, _repo_bin(_AREA_DIR))
+# The tests import siblings by bare name; make that work when pytest is
+# started outside this directory.
+sys.path.insert(0, _AREA_DIR)
 
 import pytest  # noqa: E402
 from cov_utils.conftest_base import configure, sessionfinish, ignore_collect  # noqa: E402

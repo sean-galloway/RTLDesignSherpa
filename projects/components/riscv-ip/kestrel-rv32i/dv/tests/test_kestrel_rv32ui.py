@@ -7,7 +7,7 @@
 # Module: test_kestrel_rv32ui
 # Purpose: Task 8 system-layer tests (FENCE/FENCE.I NOPs, ECALL/EBREAK halt
 #          with hold, illegal-instruction halt with rvfi_trap) plus the full
-#          riscv-tests rv32ui-p-* battery with spike lockstep at func level.
+#          riscv-tests rv32ui-p-* battery with spike lockstep at every level.
 #
 # Documentation: projects/components/riscv-ip/README.md
 # Subsystem: riscv-ip/kestrel-rv32i

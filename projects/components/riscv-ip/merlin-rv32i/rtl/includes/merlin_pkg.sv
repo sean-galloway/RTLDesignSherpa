@@ -86,7 +86,7 @@ package merlin_pkg;
     logic        csr_stub;
     logic        valid;
     logic [31:0] insn;          // instruction word for RVFI retire
-    logic [31:0] imm;           // immediate for LUI writeback
+    logic [31:0] imm;           // unread: LUI writes alu_y
     logic [31:0] rs1_rdata;     // RVFI rs1 read value
     logic [31:0] rs2_rdata;     // RVFI rs2 read value
   } ex_mem_t;
@@ -107,7 +107,7 @@ package merlin_pkg;
     logic [3:0]  halt_cause;
     logic        valid;
     logic [31:0] insn;          // instruction word for RVFI retire
-    logic [31:0] imm;           // immediate for LUI writeback
+    logic [31:0] imm;           // unread: LUI writes alu_y
     logic [31:0] rs1_rdata;     // RVFI rs1 read value
     logic [31:0] rs2_rdata;     // RVFI rs2 read value
   } mem_wb_t;

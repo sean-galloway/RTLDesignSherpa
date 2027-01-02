@@ -2,7 +2,7 @@
 
 # vault/tracking/projects/components/riscv-ip/peregrine-rv32im — tasks
 
-**Next ID: TASK-009** — never recycle a number, even when its item closed.
+**Next ID: TASK-010** — never recycle a number, even when its item closed.
 
 Planned work we have decided to do: a feature, a refactor, a migration, a cleanup. It starts from intent, not from a failure.
 
@@ -12,7 +12,7 @@ by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 0 | accepted, not started |
+| [open/](open/) | 1 | accepted, not started |
 | [active/](active/) | 0 | in progress right now |
 | [closed/](closed/) | 7 | done (kept for history) |
 | [dropped/](dropped/) | 1 | ended without completing |
@@ -20,7 +20,7 @@ by construction rather than by discipline.
 
 ## Open
 
-(none)
+- **TASK-009** — ALTOPS M unit, FSMALL operands, core_props without bus faults, predictor model skips interrupted beats
 
 ## Active
 

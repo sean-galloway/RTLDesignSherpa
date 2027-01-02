@@ -1,0 +1,19 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+cover: mode cover
+depth 22
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -sv -formal formal_merlin_dmem.sv merlin_flat.v
+prep -top formal_merlin_dmem
+
+[files]
+formal_merlin_dmem.sv
+merlin_flat.v

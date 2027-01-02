@@ -5,9 +5,12 @@
 # https://github.com/sean-galloway/RTLDesignSherpa
 #
 # Module: test_merlin_rv32ui
-# Purpose: Full riscv-tests rv32ui-p-* battery for merlin_core: gate runs the
-#          simple/add/addi smoke subset, func runs all 42 with the golden
-#          interpreter full-field diff and spike (pc, insn) lockstep.
+# Purpose: riscv-tests rv32ui-p-* battery for merlin_core: gate runs a seven
+#          image smoke subset, func and full run all 42; every level gets the
+#          golden interpreter full-field diff and spike (pc, insn) lockstep.
+#          Both instruction-memory connections run (combinational on
+#          imem_addr, registered-read on imem_addr_next), each with mem_wait
+#          low and with seeded random wait bursts.
 #
 # Documentation: projects/components/riscv-ip/README.md
 # Subsystem: riscv-ip/merlin-rv32i
@@ -24,6 +27,7 @@ vendor byte-addressed hex dumps.
 """
 
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -58,9 +62,15 @@ async def _battery(dut):
     repo_root = os.environ.get("REPO_ROOT", str(Path(__file__).resolve().parents[6]))
     level = os.environ.get("TEST_LEVEL", "func")
     log_dir = os.path.dirname(os.environ.get("LOG_PATH", "."))
-    work_dir = os.path.join(log_dir, "rv32ui_battery")
+    # One work dir per cell: the cells run in parallel and each writes
+    # spike_<image>.log.
+    work_dir = os.path.join(log_dir, "rv32ui_battery",
+                            Path(os.environ["LOG_PATH"]).stem)
+    wait_seed = None
+    if int(os.environ.get("MERLIN_MEM_WAIT", "0")):
+        wait_seed = int(os.environ.get("SEED") or 0)
     battery = RV32UIBattery(dut, repo_root=repo_root, level=level,
-                            work_dir=work_dir)
+                            work_dir=work_dir, wait_seed=wait_seed)
     await battery.run()
 
 
@@ -82,12 +92,20 @@ CASES = {
 @pytest.mark.parametrize("test_level, description",
                          [(lvl, f"merlin_rv32ui {lvl}") for lvl in reg_level_grid()])
 @pytest.mark.parametrize("cocotb_testcase", list(CASES))
-def test_merlin_rv32ui(request, cocotb_testcase, test_level, description):
+@pytest.mark.parametrize("imem_registered", [0, 1], ids=["comb", "regread"])
+@pytest.mark.parametrize("mem_wait", [0, 1], ids=["nowait", "memwait"])
+def test_merlin_rv32ui(request, mem_wait, imem_registered, cocotb_testcase,
+                       test_level, description):
     """Pytest wrapper: one Verilator build per (case, level) cell."""
     module, repo_root, tests_dir, log_dir, _ = get_paths({})
     reset_addr = CASES[cocotb_testcase]
 
     test_name_plus_params = f"{cocotb_testcase}_{test_level}"
+    if imem_registered:
+        test_name_plus_params += "_regread"
+    if mem_wait:
+        test_name_plus_params += "_memwait"
+    cell_seed = os.environ.get("SEED") or str(random.randint(0, 100000))
     log_path = os.path.join(log_dir, f"{test_name_plus_params}.log")
     sim_build = sim_build_path(tests_dir, test_name_plus_params)
     os.makedirs(sim_build, exist_ok=True)
@@ -104,7 +122,8 @@ def test_merlin_rv32ui(request, cocotb_testcase, test_level, description):
         "LOG_PATH": log_path,
         "COCOTB_LOG_LEVEL": "INFO",
         "COCOTB_RESULTS_FILE": results_path,
-        **level_env(test_level),
+        "MERLIN_MEM_WAIT": str(mem_wait),
+        **level_env(test_level, SEED=cell_seed),
     }
 
     compile_args = [
@@ -122,7 +141,8 @@ def test_merlin_rv32ui(request, cocotb_testcase, test_level, description):
         testcase=cocotb_testcase,
         sim_build=sim_build,
         extra_env=extra_env,
-        parameters={"RESET_ADDR": str(reset_addr)},
+        parameters={"RESET_ADDR": str(reset_addr),
+                    "IMEM_REGISTERED": str(imem_registered)},
         waves=bool(int(os.environ.get("WAVES", "0"))),
         keep_files=True,
         compile_args=compile_args,

@@ -30,7 +30,7 @@
 #      read_verilog -sv cannot parse (yosys 0.62+95: "unexpected TOK_IMPORT"),
 #      so riscv-formal cannot read the .sv directly; this is the repo's
 #      standard sv2v step, only with the output left untracked.
-#   4. Runs every generated sby task in parallel (z3 via smtbmc) and reports
+#   4. Runs every generated sby task in parallel (bitwuzla via smtbmc) and reports
 #      a per-check PASS summary.  The target FAILS if any check is not PASS —
 #      sby alone does not propagate that (`expect pass,fail`).
 
@@ -62,7 +62,7 @@ FORCE:
 .PHONY: checks clean FORCE
 
 checks: $(FLAT)
-	@for tool in sby yosys sv2v z3; do \
+	@for tool in sby yosys sv2v bitwuzla; do \
 	    command -v $$tool >/dev/null 2>&1 || { \
 	        echo "error: $$tool not on PATH (export PATH=/mnt/data/tools/oss-cad-suite/bin:<sv2v>:$$PATH)" >&2; \
 	        exit 1; }; \

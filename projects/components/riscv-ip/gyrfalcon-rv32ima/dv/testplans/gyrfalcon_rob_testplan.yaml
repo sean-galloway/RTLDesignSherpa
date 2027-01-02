@@ -1,0 +1,88 @@
+# Testplan for gyrfalcon_rob
+# STATUS: verified entries name a test that exists and checks the behaviour;
+# STATUS: everything else is listed as not_implemented.
+
+module: gyrfalcon_rob
+rtl_file: projects/components/riscv-ip/gyrfalcon-rv32ima/rtl/fub/gyrfalcon_rob.sv
+test_files:
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_directed.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_stream.py
+  - projects/components/riscv-ip/gyrfalcon-rv32ima/dv/tests/test_gyrfalcon_battery.py
+
+# Module description: Reorder buffer (tested through the core).
+
+parameters:
+  - name: ROB_ENTRIES
+    default: "32"
+    description: "see the module header"
+  - name: PW
+    default: "6"
+    description: "see the module header"
+  - name: STW
+    default: "16"
+    description: "G19 stamp width"
+
+functional_scenarios:
+  - id: RB-01
+    name: "Out-of-order completion, in-order retire"
+    description: "ooo_complete event required; order checks on every program."
+    test_function: "cocotb_test_gyrfalcon_rename"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [181, 201, 258, 259]
+
+  - id: RB-02
+    name: "ROB full"
+    description: "Full ROB reached in rename_basic."
+    test_function: "cocotb_test_gyrfalcon_rename"
+    test_level: gate
+    priority: high
+    status: verified
+    covers_lines: [175]
+
+  - id: RB-03
+    name: "Dual retire"
+    description: "dual_commit event required on two-wide stream cells."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [169, 170, 171, 172, 173, 181, 259]
+
+  - id: RB-04
+    name: "Restore truncates younger entries"
+    description: "restore and nested_older events required."
+    test_function: "cocotb_test_gyrfalcon_stream"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [180, 190]
+
+  - id: RB-05
+    name: "Flush empties the buffer"
+    description: "Traps and mret in the rv32mi battery."
+    test_function: "cocotb_test_gyrfalcon_rv32mi"
+    test_level: gate
+    priority: critical
+    status: verified
+    covers_lines: [189]
+
+  - id: RB-06
+    name: "Standalone unit test"
+    description: "No test drives gyrfalcon_rob directly."
+    priority: medium
+    status: not_implemented
+    covers_lines: [184, 185, 186, 187, 188, 189, 190, 191, 196, 197, 198, 199, 200, 201, 203, 204]
+
+parameter_coverage:
+  note: "no parameter sweep is claimed"
+
+implied_coverage:
+  total_scenarios: 6
+  scenario_tracked: 5
+  implied_covered: 5
+  implied_percentage: 83.3
+
+notes: |
+  Formal rob_props proves the module; not counted.
