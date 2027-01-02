@@ -29,7 +29,7 @@ These must be resolved before this draft can be implemented or verified.
 |---|---|
 | Rerouting | Detecting a dead or stuck router |
 | Transfer retry | RAPIDS support for cancelling a descriptor and reading a channel byte count, and how a compute element is told to resend |
-| Multicast | `next_tile_in_mask`, clearing delivered mask bits, branch replication and output selection |
+| Data multicast | Only single-flit PKT_CONFIG is multicast. Nothing copies PKT_DATA to several tiles |
 | Monitor path | How the router monitor bus streams are gathered and connected to HIVE-C |
 | Alternate topologies | Routing, buffering and deadlock rules for systolic, tree and custom modes |
 | Control interface | Host bus, per-tile address map and filter reset values. The filter commands appear only in Appendix B |

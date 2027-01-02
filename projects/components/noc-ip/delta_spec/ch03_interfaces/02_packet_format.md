@@ -112,7 +112,7 @@ Beat 1 TDATA[127:0]:
 
 ```
 TDATA[127:0]:
-    [31:0]   : tile_mask (32 bits, one per potential tile)
+    [31:0]   : tile_mask (bits 15:0 one per tile, bits 31:16 zero)
     [63:32]  : command_code
     [127:64] : command_payload
 ```

@@ -146,28 +146,13 @@ logic         hive_rx_tready;  // From HIVE-C
 
 ### Broadcast Configuration
 
-PKT_CONFIG packets can target multiple tiles simultaneously:
-
-```verilog
-// Packet payload contains 32-bit tile mask
-logic [31:0] tile_mask = pkt_data[31:0];
-
-// Each router checks if it's targeted
-if (tile_mask[my_tile_id] == 1'b1) begin
-    // Accept packet locally
-    forward_to_local_config();
-
-    // Also forward to next hop if other tiles targeted
-    if (tile_mask & ~(1 << my_tile_id)) begin
-        continue_forwarding();
-    end
-end
-```
+PKT_CONFIG can target several tiles at once with a tile mask. Routers copy it
+along the way; see
+[multicast](../ch02_blocks/03_packet_classifier.md).
 
 **Example: Configure all tiles in row 2:**
 ```
 tile_mask = 32'h0000_0F00  // Bits 8-11 set (tiles 8-11)
-Each router 8-11 accepts locally and forwards
 ```
 
 ### Peer-to-Peer Data

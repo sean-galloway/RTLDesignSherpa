@@ -89,30 +89,64 @@ Always route to RAPIDS (only valid destination):
 route_to_virtual_tile(16);
 ```
 
-### PKT_CONFIG (0b10)
+### PKT_CONFIG (0b10) and Multicast
 
-Route to tile(s) based on tile mask in payload:
+Proposed. PKT_CONFIG is the only multicast packet. It is always a single flit on
+VC0, and TDATA[15:0] names the tiles it is for. TDEST is ignored.
+
+Each router splits the mask by output port, using the same route table row that
+unicast packets from that input use, and sends one copy per port. A copy carries
+only the tiles reached through its port, so every named tile receives exactly
+one copy. The local port is one of the ports.
 
 ```verilog
-// Extract tile mask from payload
-logic [31:0] tile_mask = pkt_data[31:0];
+// Per VC0 input FIFO, for a PKT_CONFIG flit at its front.
+// port_of[d]: this input port's active table entry for tile d
+//             (0=N, 1=S, 2=E, 3=W, 4=L, 7=no route).
+// granted[o]: output o takes its copy this cycle.
+logic [15:0] mask, dests [5], out_mask [5];
+logic [4:0]  branch, want, blocked, granted, sent;
+logic        head_valid, pop;
 
-// Check if this tile is targeted
-if (tile_mask[MY_TILE_ID] == 1'b1) begin
-    // Accept locally
-    output_port = PORT_LOCAL;
-
-    // Also continue forwarding if other tiles targeted
-    if (tile_mask & ~(1 << MY_TILE_ID)) begin
-        // Determine next hop via XY routing
-        // to reach remaining tiles in mask
-        continue_forwarding();
+always_comb begin
+    for (int o = 0; o < 5; o++) begin
+        for (int d = 0; d < 16; d++)
+            dests[o][d] = (port_of[d] == 3'(o));
+        out_mask[o] = mask & dests[o];          // mask carried by that copy
+        branch[o]   = |out_mask[o];
+        want[o]     = head_valid && branch[o] && !sent[o] && !blocked[o];
     end
-end else begin
-    // Not for this tile, forward to next hop
-    route_via_xy_algorithm(current_tile, next_tile_in_mask);
+    pop = head_valid && &(~branch | sent | granted | blocked);
+end
+
+always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)   sent <= '0;
+    else if (pop) sent <= '0;
+    else          sent <= sent | granted;
 end
 ```
+
+- **Each branch arbitrates on its own.** `want[o]` is this FIFO's VC0 request to
+  output `o` in [output arbitration](05_crossbar_switch.md). Branches may leave
+  in different cycles, and no branch waits for another. The flit leaves the FIFO
+  when all have gone.
+- **Delivery.** The local branch hands the flit to the tile's network interface.
+- **Lost branches.** A branch to a blocked port is discarded. A tile with no
+  route is dropped from the mask.
+- **Drain counters.** When the flit reaches the front of the FIFO, `created`
+  rises by the number of branches less one. `retired` rises by one for each
+  branch delivered or discarded, or by one if there are no branches.
+- **Ordering.** Two commands from one source to one tile take the same path and
+  stay in order. Arrival times at different tiles are unrelated.
+- **Deadlock.** Each branch is a legal unicast step, and the whole packet sits in
+  one FIFO slot. So multicast adds no channel dependency that XY or up\*/down\*
+  unicast does not already have.
+- **Cost of a slow branch.** VC0 traffic behind the flit in that FIFO waits for
+  the slowest branch.
+
+Multicast of PKT_DATA, for example one weight set to many tiles, is not
+supported. A multi-flit copy would need either room for the whole packet in each
+FIFO or a deadlock rule for branches that hold several outputs at once.
 
 ### PKT_STATUS (0b11)
 
