@@ -1638,6 +1638,12 @@ end
 // the Task 3 fabric all-pairs back-to-back traffic). A
 // pending config response on P_LOCAL blocks only fresh
 // grant registration while the local output is idle.
+// A grant also ends early if it goes stale: an unlocked
+// input presents VC0 ahead of VC1, so a VC0 head arriving
+// behind an unsent VC1 head changes the route that input
+// asks for. The old grant is masked at once and retired
+// through the bubble, or the new head would leave on the
+// old head's output.
 // ==========================================================================
 
 // Class accounting. cur_class is the QoS class of the
@@ -1699,6 +1705,7 @@ logic                 spec_revoke   [NUM_PORTS];
 // it is stable across the cycle exactly like the pre-
 // Task-7 grant register.
 logic                 out_xfer_last [NUM_PORTS];
+logic                 stale [NUM_PORTS];
 
 // TLAST handshake on an output this cycle
 always_comb begin
@@ -1837,6 +1844,19 @@ always_comb begin
         end else if (arb_valid[q] && !bubble[q]) begin
             grant_matrix[q] = arb_grant[q] & ~spec_req_vec[q];
         end
+//         // A grant is stale when its input no longer asks
+//         // for this output: unlocked, the presented head
+//         // changed; locked, the packet left by another one.
+//         // A locked input with no flit yet keeps its grant.
+        stale[q] = 1'b0;
+        for (int p = 0; p < NUM_PORTS; p++) begin
+            if (grant_matrix[q][p] &&
+                (lock_active[p] ? (lock_port[p] != PORT_W'(q))
+                                : !request_matrix[q][p])) begin
+                stale[q] = 1'b1;
+            end
+        end
+        if (stale[q]) grant_matrix[q] = '0;
         gnt_ack[q]       = bubble[q] ? arb_grant[q] : '0;
         packet_active[q] = |grant_matrix[q];
 //         A pending config response owns the idle local
@@ -1958,7 +1978,7 @@ generate
                 bubble[q] <= 1'b0;
             end else begin
                 bubble[q] <= out_xfer_last[q] ||
-                           spec_revoke[q];
+                           spec_revoke[q] || stale[q];
             end
         )
     end
@@ -2334,7 +2354,9 @@ end
 // One-hot output grant; a granted head always carries an
 // in-range, non-empty-mask dst (out-of-range heads take
 // the drop path instead); a grant is never released before
-// its packet's TLAST handshake (packet atomicity).
+// its packet's TLAST handshake (packet atomicity) unless it
+// is stale, which only an input that has sent nothing on it
+// can be.
 // ==========================================================================
 `ifdef FORMAL
 generate
@@ -2359,6 +2381,19 @@ generate
 endgenerate
 
 generate
+    for (genvar p = 0; p < NUM_PORTS; p++) begin : gen_route_assert
+        for (genvar q = 0; q < NUM_PORTS; q++) begin : gen_out
+            assert property (@(posedge aclk) disable iff (!aresetn)
+                (grant_matrix[q][p] && !lock_active[p] && pres_valid[p])
+                    |-> request_matrix[q][p]
+            ) else $error(
+                "Input %0d sent to output %0d it did not ask for",
+                p, q);
+        end
+    end
+endgenerate
+
+generate
     for (genvar q = 0; q < NUM_PORTS; q++) begin : gen_hold_assert
 //         The visible grant is the arbiter's held grant;
 //         it may change only through the bubble cycle that
@@ -2366,10 +2401,11 @@ generate
 //         same-cycle handoff), so outside out_xfer_last
 //         it must be stable next cycle. bubble[q] next
 //         cycle implies out_xfer_last[q] this cycle,
-//         which the antecedent excludes.
+//         which the antecedent excludes. A stale grant is
+//         masked and released without sending.
         assert property (@(posedge aclk) disable iff (!aresetn)
             (packet_active[q] && !out_xfer_last[q])
-                |=> (grant_matrix[q] == $past(grant_matrix[q]))
+                |=> (stale[q] || (grant_matrix[q] == $past(grant_matrix[q])))
         ) else $error(
             "Grant released before TLAST on output %0d", q);
     end

@@ -15,6 +15,9 @@
 #   steady    back-to-back packets on one output sustain 1 flit/clk with
 #             no worse than the documented 1-cycle-per-packet-boundary
 #             bubble
+#   vcswitch  a VC1 head stalled on credit must not lend its grant to a
+#             VC0 packet that arrives behind it on the same input
+#   vcswitchctl  the same traffic with the VC0 packet on another input
 
 import os
 import sys
@@ -40,6 +43,8 @@ SCENARIOS = (
     ("cocotb_test_delta_mesh_fc_exhaustion", "exhaustion"),
     ("cocotb_test_delta_mesh_fc_atomicity", "atomicity"),
     ("cocotb_test_delta_mesh_fc_steady_state", "steady-state"),
+    ("cocotb_test_delta_mesh_fc_vc_switch", "vcswitch"),
+    ("cocotb_test_delta_mesh_fc_vc_switch_control", "vcswitchctl"),
 )
 
 
@@ -62,6 +67,20 @@ async def cocotb_test_delta_mesh_fc_steady_state(dut):
     tb = DeltaMeshFlowControlTB(dut)
     await tb.setup_clocks_and_reset()
     await tb.run_back_to_back_steady_state()
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_vc_switch(dut):
+    tb = DeltaMeshFlowControlTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_stalled_head_vc_switch()
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def cocotb_test_delta_mesh_fc_vc_switch_control(dut):
+    tb = DeltaMeshFlowControlTB(dut)
+    await tb.setup_clocks_and_reset()
+    await tb.run_stalled_head_vc_switch(same_input=False)
 
 
 def _run(testcase, test_level):

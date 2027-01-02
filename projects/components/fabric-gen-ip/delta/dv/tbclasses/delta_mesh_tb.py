@@ -807,6 +807,56 @@ class DeltaMeshFlowControlTB(DeltaMeshCellTB):
             f"({idle} idle cycles, <= {PKTS - 1} allowed)")
 
 
+    async def run_stalled_head_vc_switch(self, same_input=True):
+        """A VC1 head bound for 'xpos' waits there with no VC1 credit,
+        holding the xpos grant but no input lock. A VC0 packet bound for
+        'ypos' then arrives on the same input, which now presents VC0.
+        The VC0 packet must leave on 'ypos' only, and the VC1 packet on
+        'xpos' once its credit returns. same_input=False sends the VC0
+        packet through another input as the control case."""
+        tag = f"stalled-head-vc-switch same_input={same_input}"
+        src_port = 'xneg' if same_input else 'local'
+        vc1_header = self.build_header(dst=(3, 1, 0), src=(0, 1, 0), qos=1,
+                                       vc=1, packet_id=0x301)
+        vc0_header = self.build_header(dst=(1, 3, 0), src=(0, 1, 0), qos=1,
+                                       vc=0, packet_id=0x302)
+        vc1_payload = [(0x11 << 56) | k for k in range(1)]
+        vc0_payload = [(0x22 << 56) | k for k in range(3)]
+
+        def seen(port):
+            return [(int(b.fields.get('user', 0)), int(b.fields['data']))
+                    for b in self.slaves[port].get_observed_packets()]
+
+        def beats(header, payload):
+            return [(header if i == 0 else 0, d)
+                    for i, d in enumerate(payload)]
+
+        def check(port, expected, when):
+            got = seen(port)
+            if got != expected:
+                raise AssertionError(
+                    f"{tag}: {when}: '{port}' saw "
+                    f"{[(hex(u), hex(d)) for u, d in got]}, expected "
+                    f"{[(hex(u), hex(d)) for u, d in expected]}")
+
+        self._drive_credit(self.XPOS, 0b01)  # VC0 credit only
+        await self._send_packet('xneg', vc1_header, vc1_payload)
+        await self.wait_clocks('aclk', 10)
+        check(self.XPOS, [], "VC1 head stalled")
+
+        await self._send_packet(src_port, vc0_header, vc0_payload)
+        await self.wait_clocks('aclk', 20)
+        check(self.XPOS, [], "VC1 still stalled, VC0 sent")
+        check('ypos', beats(vc0_header, vc0_payload), "VC0 sent")
+
+        self._drive_credit(self.XPOS, 0b11)
+        await self.wait_clocks('aclk', 20)
+        check(self.XPOS, beats(vc1_header, vc1_payload), "credit restored")
+        check('ypos', beats(vc0_header, vc0_payload), "credit restored")
+        self._check_idle_ports((self.XPOS, 'ypos'), tag)
+        self.log.info(f"flow control: {tag} passed")
+
+
 class DeltaMeshTablesTB(DeltaMeshCellTB):
     """TB for the route_table RAM: in-band config read/write/readback with
     a reroute verify, and the malformed-dst drop path with err_drop_cnt
