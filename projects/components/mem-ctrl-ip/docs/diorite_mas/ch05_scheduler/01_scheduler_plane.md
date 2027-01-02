@@ -131,8 +131,8 @@ timeout); `PAGE_TIMEOUT_CFG.tr_init` resets to 2. `REFRESH_TUNING.page_policy_or
 overrides the build default of open (Chapter 4, Table 4.8). Out of reset the
 close-on-drain (`CFG_CLOSE_ON_DRAIN` 1) closes a row with the last column of a
 run, and the sibling hold (`CFG_BANK_AP_SIBLING_HOLD` 1) holds the close for a
-same-row sibling. ZQCS under open-page paging is starved (ISSUE-038, Chapter
-24); ZQ is checked at closed paging in the test suite.
+same-row sibling. A ZQCS request closes the open rows itself, as a refresh does
+(ISSUE-038).
 
 ## Command release and the one-command limit
 

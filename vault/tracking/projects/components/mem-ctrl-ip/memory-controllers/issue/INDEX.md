@@ -15,9 +15,9 @@ exactly one state by construction rather than by discipline.
 
 | State | Count | What |
 |---|---|---|
-| [open/](open/) | 19 | accepted, not started (the ISSUE-000 template is not counted) |
+| [open/](open/) | 17 | accepted, not started (the ISSUE-000 template is not counted) |
 | [active/](active/) | 0 | in progress right now |
-| [closed/](closed/) | 25 | done (kept for history) |
+| [closed/](closed/) | 27 | done (kept for history) |
 | [dropped/](dropped/) | 0 | ended without completing |
 | [deferred/](deferred/) | 0 | parked pending a named condition |
 
@@ -35,8 +35,6 @@ exactly one state by construction rather than by discipline.
   [open/ISSUE-043.md](open/ISSUE-043.md).
 - **ISSUE-044** -- documentation errors found by the audit: pumice command-word widths and stale status pages. Reported by the 2026-12-29 external audit, not fixed.
   [open/ISSUE-044.md](open/ISSUE-044.md).
-- **ISSUE-038** -- diorite: ZQCS is starved under open-page (hybrid) paging, 2 ZQCS in 2,553
-  traffic cycles at an interval of 150. Not diagnosed. [open/ISSUE-038.md](open/ISSUE-038.md).
 - **ISSUE-037** -- andesite's fub suite has 15 standing failures (bank_timer port rename 9,
   archived burst_chopper 2 and wr_splitter 1, cmd_arbiter 3). [open/ISSUE-037.md](open/ISSUE-037.md).
 - **ISSUE-036** -- `mc_xddr4_training_plane` feeds a combinational case-mux into
@@ -52,9 +50,6 @@ exactly one state by construction rather than by discipline.
 - **ISSUE-031** -- scoria on the single axi4-plane and `mc_store_cam`: 33 of 189 board
   cells slower than the 2026-12-06 pass (column-major under open_page, single-burst
   cells under close_page); not root-caused. [open/ISSUE-031.md](open/ISSUE-031.md).
-- **ISSUE-032** -- DDR3 ZQCS deferral is dead: `mc_xddr3_training_plane` ties the ZQ
-  client's demand to 0 while `mc_xddr3_zq_ctrl` reads it (gabbro, scoria).
-  [open/ISSUE-032.md](open/ISSUE-032.md).
 - **ISSUE-028** -- `mc_cmd_arb_bank`'s speculation chain can starve the fresh pick when tRCD / tRP / tWR
   fit in LA_SHORT; fixed for aplite (GATED_ROW), latent for the GATED_ROW = 0 builds at 50 MHz.
   [open/ISSUE-028.md](open/ISSUE-028.md).
@@ -76,6 +71,10 @@ None.
 
 ## Closed
 
+- **ISSUE-038** -- ZQCS waited for the next refresh under open-page paging (up to one tREFI). CLOSED 2027-01-02 by ruling: a ZQ request
+  closes the open rows, as a refresh does (shared pick core). [closed/ISSUE-038.md](closed/ISSUE-038.md).
+- **ISSUE-032** -- DDR3 ZQCS deferral dead. CLOSED 2027-01-02, fixed by BUG-022.
+  [closed/ISSUE-032.md](closed/ISSUE-032.md).
 - **ISSUE-030** -- andesite on the BANK_PICK core has no bank-group view. CLOSED 2026-12-31 by
   ruling: DDR3 and DDR4 follow the DDR2 usage, no change. [closed/ISSUE-030.md](closed/ISSUE-030.md).
 - **ISSUE-033** -- scheduler register fields that were false paths and could be written under

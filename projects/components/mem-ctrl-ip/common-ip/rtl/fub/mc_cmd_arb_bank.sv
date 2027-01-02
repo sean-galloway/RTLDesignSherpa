@@ -813,11 +813,15 @@ module mc_cmd_arb_bank
     logic [NUM_BANKS-1:0] w_ref_dmd_block;
     logic [1:0]           r_maint_gap;
     logic                 w_maint_quiet;
+    // a requester that closes the open rows itself: maintenance (ISSUE-023)
+    // and the DDR3 / DDR4 ZQ port (ISSUE-038)
+    logic                 w_close_req;
+    assign w_close_req = maint_req_i || (HAS_ZQ && zq_req_i);
     always_comb begin
         for (int b = 0; b < NUM_BANKS; b++)
             w_ref_dmd_block[b] = ((refresh_req_i || refresh_drain_i)
                                   && (!refresh_kind_i || (BKW'(b) == refresh_bank_i)))
-                              || maint_req_i || w_maint_quiet;
+                              || w_close_req || w_maint_quiet;
     end
     // Maintenance (memory-controllers ISSUE-023) claims the bus as a REFab
     // does: a request blocks demand to every bank and the override below
@@ -1804,14 +1808,16 @@ module mc_cmd_arb_bank
                 c_ovr_vld = 1'b1;
                 c_ovr_op  = OP_REF;
             end
-        end else if (HAS_ZQ && zq_req_i && w_maint_safe) begin
-            c_ovr_vld = 1'b1;
-            c_ovr_op  = OP_ZQCS;
-        end else if (maint_req_i && w_any_active) begin
+        end else if (w_close_req && w_any_active) begin
             if (w_rfsh_pre_found) begin
                 c_ovr_vld  = 1'b1;
                 c_ovr_op   = OP_PRE;
                 c_ovr_bank = w_rfsh_pre_bank;
+            end
+        end else if (HAS_ZQ && zq_req_i) begin
+            if (w_maint_safe) begin
+                c_ovr_vld = 1'b1;
+                c_ovr_op  = OP_ZQCS;
             end
         end else if (maint_req_i && w_maint_safe && w_maint_col_ok) begin
             c_ovr_vld  = 1'b1;
@@ -1865,7 +1871,7 @@ module mc_cmd_arb_bank
                 if (!init_done_i)                              w_c_kind = OK_PRE;   // restart quiesce
                 else if (refresh_req_i || refresh_drain_i)
                     w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : (c_ovr_op == OP_REFPB) ? OK_REFPB : OK_REF;
-                else if (HAS_ZQ && zq_req_i)                   w_c_kind = OK_ZQ;
+                else if (HAS_ZQ && zq_req_i)                   w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : OK_ZQ;
                 else                                           w_c_kind = (c_ovr_op == OP_PRE) ? OK_PRE : OK_MAINT;
             end
         end
@@ -1898,7 +1904,7 @@ module mc_cmd_arb_bank
         assign w_ovr_reg  = !w_init_ovr && r_ovr_vld;
         // the refresh episode's drained banks (see w_drn_excl)
         assign w_drn_ep = init_done_i && ((refresh_req_i || refresh_drain_i) ? !refresh_kind_i
-                                                                             : maint_req_i);
+                                                                             : w_close_req);
         `ALWAYS_FF_RST(aclk, aresetn,
             if (`RST_ASSERTED(aresetn)) r_dmask <= '0;
             else if (!w_drn_ep)         r_dmask <= '0;

@@ -1170,7 +1170,7 @@ in the DDR3 maps; the DDR4 CKE wait is INIT_TIMING3.t_cke_wait).</p>
 - Base Offset: 0xC4
 - Size: 0x4
 
-<p>Periodic ZQCS (DDR4) / MPC ZQ (LPDDR4, ZQ_LP4_CFG). Maintenance traffic: requests the bus, never preempts.</p>
+<p>Periodic ZQCS (DDR4) / MPC ZQ (LPDDR4, ZQ_LP4_CFG). Maintenance traffic: a request holds off new demand and closes the open rows, as a refresh does; it never cuts into a command in flight.</p>
 
 | Bits| Identifier|Access|Reset|Name|
 |-----|-----------|------|-----|----|

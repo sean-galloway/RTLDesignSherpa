@@ -53,6 +53,12 @@ landed RTL (the refresher FSM shares its arbitration, and it waits). The rule
 exists because DRAM maintenance exists to protect data the host already wrote;
 barging in mid-burst to "maintain" would defeat the point.
 
+A waiting request does claim the next turn: on BANK_PICK a refresh, a
+maintenance command and a ZQCS each hold off new demand and close the open rows
+(memory-controllers ISSUE-023, ISSUE-038). Waiting for the rows to close by
+themselves is bounded only by the next all-bank refresh, and per-bank refresh
+gives no such bound.
+
 ## 3. The host side is AXI4 + APB
 
 Every controller in the family presents the same host-side shape: an AXI4

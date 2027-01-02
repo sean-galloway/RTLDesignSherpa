@@ -294,7 +294,7 @@ class DioriteCoreTB:
         d, t, k = self.dut, self.t, self.knobs
         d.memtype_i.value = MEMTYPE_DDR4
         d.page_policy_i.value = 0
-        d.page_mode_i.value = 0
+        d.page_mode_i.value = k.get("page_mode", 0)
         d.page_tr_init_i.value = 0
         for s in ('sched_order_mode_i', 'sched_row_sel_i', 'sched_col_sel_i',
                   'sched_access_pref_i', 'sched_wr_high_wm_i',

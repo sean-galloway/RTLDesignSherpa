@@ -399,7 +399,9 @@ addrmap diorite_csr {
     reg {
         name = "ZQ Calibration Config";
         desc = "Periodic ZQCS through the scheduler's ZQ port. Maintenance traffic:
-                requests the bus, never preempts. Off at reset, as scoria; the
+                a request holds off new demand and
+                closes the open rows, as a refresh does; it never cuts into a
+                command in flight. Off at reset, as scoria; the
                 init ZQCL runs regardless.";
         field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS (DDR4, mc_xddr4_zq_ctrl)";                                   } zq_enable[0:0]    = 1'b0;
         field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand"; } placement[2:1]    = 2'h0;

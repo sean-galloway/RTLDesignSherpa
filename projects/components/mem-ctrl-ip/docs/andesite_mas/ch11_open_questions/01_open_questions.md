@@ -190,11 +190,8 @@ reader of this book needs, read from the source of 2026-12-29:
 - The command-history checker's four bank-group windows are not passed, and
   `andesite_core` passes only three of the other windows (tRFC, tRTW,
   tWTR).
-- ISSUE-038 (diorite, open): ZQCS is starved under open-page paging on
-  diorite's top suite; andesite was not checked. andesite builds the same
-  `mc_xddr4_zq_ctrl` and the same default open-page policy, so the shape is
-  a question for andesite too; no test holds a ZQCS rate under open-page
-  paging, and the core testbench keeps ZQ off.
+- No andesite test holds a ZQCS rate under open-page paging. The fix is in the
+  shared pick core and is tested on diorite (ISSUE-038, closed).
 
 ## 10. Scheduler settings: pumice's values, unmeasured on DDR4
 

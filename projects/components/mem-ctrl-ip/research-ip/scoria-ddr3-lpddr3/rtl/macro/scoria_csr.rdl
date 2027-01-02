@@ -539,7 +539,7 @@ addrmap scoria_csr {
 
     reg {
         name = "ZQ Calibration Config";
-        desc = "Periodic ZQCS. Maintenance traffic: requests the bus, never preempts. TASK-001 Mode C fills the previously-unused [15:1] hole with placement policy + deferral cap.";
+        desc = "Periodic ZQCS. Maintenance traffic: a request holds off new demand and closes the open rows, as a refresh does; it never cuts into a command in flight. TASK-001 Mode C fills the previously-unused [15:1] hole with placement policy + deferral cap.";
         field { sw = rw; hw = r; desc = "1 = issue periodic ZQCS";                                              } zq_enable[0:0]    = 1'b0;
         field { sw = rw; hw = r; desc = "0 = request on expiry (baseline); 1 = defer under demand";            } placement[2:1]    = 2'h0;
         field { sw = rw; hw = r; desc = "deferral cap in MC cycles; 0 = uncapped";                              } overdue_max[15:3] = 13'd0;

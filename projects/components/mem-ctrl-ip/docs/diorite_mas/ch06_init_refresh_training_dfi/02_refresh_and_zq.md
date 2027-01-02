@@ -113,18 +113,13 @@ sequence is the sequencer's, not this block's (Chapter 10).
 ## Verification
 
 `test_diorite_core[zq]` checks the ZQ rate at closed paging, and the top suite
-has a ZQ CSR-path cell (Chapter 22). Under open-page (hybrid) paging the ZQCS
-request is starved (ISSUE-038, Chapter 24); no committed test holds a ZQCS rate
-under open-page paging.
+has a ZQ CSR-path cell (Chapter 22). `zq_open` and `zq_hybrid` check the rate
+with pages held open and no refresh in the window: the request closes the rows
+itself (ISSUE-038). With refresh at its normal rate the longest wait for the
+grant is 88 cycles, where it was 1,347, about one tREFI.
 
 ## Open questions and stale comments
 
-- ISSUE-038: in the top suite, with hybrid (open-page) paging and the ZQ
-  interval set to 150 controller cycles, 2 ZQCS were issued in 2,553 cycles of
-  traffic where the interval asks for about 17. The mechanism is not diagnosed.
-  Candidates named in the tracker: the demand deferral (`ZQ_CFG.placement`)
-  without an overdue bound taking effect, the maintenance request not forcing
-  the rows closed on this plane, or the scheduler's page hold winning over the
-  request. Refresh may have the same shape; it has not been checked.
+- None on the ZQCS rate: ISSUE-038 closed 2027-01-02.
 - ZQ is off out of reset (`ZQ_CFG.zq_enable` 0 and `ZQ_INTERVAL` 0): a board
   bring-up has to set the interval and the enable.

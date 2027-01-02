@@ -241,7 +241,6 @@ Not run: the FULL level, formal, synthesis, timing, any board.
 | memory-controllers MC-066 | The DFI 4.0 plane has no row lane and takes one command per DFI cycle; it discards the PHY's init-complete, has no lost-beat event and no read-busy output; its read and write phase inputs are unused. The init sequencer starts out of reset without waiting for the PHY and has no restart quiesce (DC:65-70) |
 | memory-controllers ISSUE-035 | Signals cross from the controller clock to the DFI clock without a synchronizer or a constraint, the clock-enable among them on one flop. Matters where the two clocks differ |
 | memory-controllers ISSUE-036 | The DDR4 training plane feeds a combinational multiplexer into a synchronizer |
-| memory-controllers ISSUE-038 | The periodic ZQCS is starved under open-page paging: 2 ZQCS in 2,553 cycles of traffic where the interval asked for about 17 (diorite top suite) |
 | LPDDR4 | Does not initialise: only the DDR4 branch is built |
 | memory-controllers MC-065 | The pool of 16 and the 8-deep queues are gabbro's values, not measured on a 16-bank device |
 

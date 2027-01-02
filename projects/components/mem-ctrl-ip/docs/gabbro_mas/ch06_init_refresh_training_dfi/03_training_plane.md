@@ -78,8 +78,8 @@ Short path names used in this chapter:
 The training plane does the DDR3 work that runs after init:
 
 - **Periodic ZQCS.** A countdown asks the scheduler for one ZQ short
-  calibration per interval and waits for the grant. It never preempts
-  (ZQ:22, ZQ:165-179). The long calibration at power-up (ZQCL) is not here:
+  calibration per interval and waits for the grant. The scheduler closes the
+  open rows for it; a command in flight is never cut (ZQ:22, ZQ:165-179). The long calibration at power-up (ZQCL) is not here:
   the init sequencer issues it as an init command (GC:889, chapter 10).
 - **Write leveling, the interface only.** The plane sequences the JESD79-3
   leveling windows, drives the DFI 3.1 per-chip-select leveling request, emits

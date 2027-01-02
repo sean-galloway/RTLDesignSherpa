@@ -1442,7 +1442,7 @@ timeout precharge before its column command issues, and reopened
 - Base Offset: 0xC4
 - Size: 0x4
 
-<p>Periodic ZQCS. Maintenance traffic: requests the bus, never preempts. TASK-001 Mode C fills the previously-unused [15:1] hole with placement policy + deferral cap.</p>
+<p>Periodic ZQCS. Maintenance traffic: a request holds off new demand and closes the open rows, as a refresh does; it never cuts into a command in flight. TASK-001 Mode C fills the previously-unused [15:1] hole with placement policy + deferral cap.</p>
 
 | Bits| Identifier|Access|Reset|Name|
 |-----|-----------|------|-----|----|

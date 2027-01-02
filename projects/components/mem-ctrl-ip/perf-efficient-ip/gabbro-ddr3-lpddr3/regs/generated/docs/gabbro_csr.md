@@ -927,7 +927,9 @@ back its constants.</p>
 - Size: 0x4
 
 <p>Periodic ZQCS through the scheduler's ZQ port. Maintenance traffic:
-requests the bus, never preempts. Off at reset, as scoria; the
+a request holds off new demand and
+closes the open rows, as a refresh does; it never cuts into a
+command in flight. Off at reset, as scoria; the
 init ZQCL runs regardless.</p>
 
 | Bits| Identifier|Access|Reset|Name|

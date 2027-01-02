@@ -118,7 +118,7 @@ The block is parked when it is not running (`w_run` = `enable_i` and a non-zero 
 
 **Wiring.** The enable is `zq_enable` and init done and the memory type is DDR4 or LPDDR4 (`diorite_core:949-950`, `asp:326-327`); the request and grant go to the scheduler plane's ZQ port (`HAS_ZQ` 1, `diorite_core:988`). `mpc_issuing_o` and `mpc_op_o` are left open by both controllers (`diorite_core:966-967`, `asp:533-534`).
 
-**Open item (ISSUE-038).** In the diorite top suite, with open-page (hybrid) paging and a ZQ interval of 150 controller cycles, 2 ZQCS were issued in 2,553 cycles of traffic where the interval asks for about 17. The cause is not diagnosed: the candidates are the ZQ client's demand deferral (`placement`), the maintenance request not forcing the rows closed on this plane, or the scheduler's page hold winning over the request. It is a calibration-drift risk, not a protocol violation, and no committed test holds a ZQCS rate. The block's own request logic above never withdraws a request, so the starvation, if it is one, is downstream of it.
+**Under open-page paging (ISSUE-038, closed 2027-01-02).** The scheduler serves the request as it serves a refresh: new demand is held off, the open rows are closed, and the ZQCS goes out when every bank is ready. Before that it waited for a moment with every bank already closed, which open-page traffic gives only after an all-bank refresh. On diorite at tREFI 1,560 cycles the longest wait was 1,347 cycles with pages held open and 1,324 with hybrid paging; it is now 88 and 22. That lateness is small against a real calibration interval (about 128 ms); with per-bank refresh it would have no bound.
 
 | Port group | Ports | Width | Meaning |
 |---|---|---|---|
@@ -170,5 +170,4 @@ Not run: the FULL level, formal, synthesis, timing and any board. There is no DD
 - **DBI is not supported (BUG-028 closed by making it impossible to switch on).** If DBI is wanted it is a feature to specify, not a defect.
 - **Restart has no quiesce (MC-066).** A restart drops `RESET_n` at once; the array contents are not promised across it.
 - **Unreached logic in both controllers:** gear-down, CA parity enable and the CA-parity recovery machine are tied off; `ca_train_start` is never asserted.
-- **ISSUE-038 (open):** the diorite periodic ZQCS rate under open-page paging is far below the interval; not diagnosed.
 - **Stale file headers.** The headers of the five files in `common-ip/rtl/fub/` still point their "Documentation" lines at andesite's in-tree MAS (`seq:13-16`, `mreg:13-17`, `ref:13-14`, `zq:13-14`, `mpc:13-14`), and the `mc_xddr4_dfi_cmd_formatter` header names the same tables; the block moved and its documentation did too, to this chapter.

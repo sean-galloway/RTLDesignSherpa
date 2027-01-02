@@ -281,12 +281,8 @@ async def cocotb_test_diorite_top_geared(dut):
             zqcs = cnt["ZQCS"]
             total = await csr.read_field("ZQ_STATUS", "zqcs_total")
             # This cell checks the CSR path (zq_enable / ZQ_INTERVAL reach the
-            # controller, ZQ_STATUS counts the wire), not the ZQ rate: at the
-            # product's reset paging (hybrid, banks left open) a ZQCS asked for
-            # on expiry is granted only when the banks drain, so the count per
-            # window depends on the traffic's idle gaps (2 in 2553 cycles at
-            # interval 150, SEED 7, 2026-12-29; reported against MC-066). The
-            # rate is test_diorite_core[zq]'s check, at closed paging.
+            # controller, ZQ_STATUS counts the wire), not the ZQ rate: that is
+            # test_diorite_core's zq, zq_open and zq_hybrid cells.
             tb.log.info(f"ZQ CHECK: {zqcs} ZQCS over {cycles} cycles at interval "
                         f"{tb.knobs['zq_interval']}, ZQ_STATUS.zqcs_total {total}")
             chk(zqcs >= 1, f"no ZQCS on the wire in {cycles} cycles with zq_enable set")

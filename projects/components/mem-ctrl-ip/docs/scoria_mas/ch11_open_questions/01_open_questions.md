@@ -71,9 +71,8 @@ against the tree of 2026-12-28. Paths are relative to `projects/components/mem-c
    `init_step_dbg`, `version_match` and `STATUS_HISTORY` read 0.
 8. `INIT_TIMING1.t_rp_wait` and `t_rfc_wait` reach the init sequencer and
    are never loaded there.
-9. `ZQ_CFG.placement` and `overdue_max` do nothing: the training plane ties
-   the ZQ controller's demand input to 0, so `ZQ_STATUS.zq_overdue` and the
-   Ocelus ZQ-overdue event never fire.
+9. Resolved 2027-01-02 (BUG-022): `ZQ_CFG.placement` and `overdue_max` work;
+   the training plane takes the scheduler's demand.
 10. `PHY_TIMING.refresh_burst` appears to have little effect on BANK_PICK:
     every use of the drain input in the pick core is ORed with the refresh
     request.
@@ -118,9 +117,8 @@ Each of these is described, with its citations, in the chapter named.
     one); the leveling acknowledge is synchronized and never read; the reset
     `t_wlo` is shorter than the leveling round trip; leveling mode is
     reachable only through an init restart. ("The training plane")
-21. **ZQCS** is issued only when the pick core's maintenance-safe condition
-    holds, has no precharge path of its own and no bound; `t_zqcs` 0 may
-    allow a second ZQCS. ("The training plane")
+21. **ZQCS** closes the open rows itself since 2027-01-02 (ISSUE-038).
+    `t_zqcs` 0 may allow a second ZQCS. ("The training plane")
 22. **Read-return FIFO depth.** In the same-clock build the DFI read FIFO is
     4 deep against up to 32 admitted read bursts; the argument that makes
     this safe was not found. ("The DFI 3.1 plane")

@@ -141,8 +141,8 @@ each cycle, in this order (AB:1758-1817):
    is ACT-ready (AB:1778-1800). gabbro issues REFab only: `refresh_kind_i`
    is constant 0 because `u_refresh` is built with `refpb_mode_i = 0`
    (GC:944, `common-ip/rtl/fub/mc_xddr3_refresh_ctrl.sv:396`).
-3. ZQCS, on the plane's ZQ port: `HAS_ZQ = 1` (GC:987). It is issued when
-   `zq_req_i` is high and every bank is ACT-ready with no tRFC or tZQCS
+3. ZQCS, on the plane's ZQ port: `HAS_ZQ = 1` (GC:987). While `zq_req_i` is
+   high, drain PREs close the open banks; the ZQCS is issued when every bank is ACT-ready with no tRFC or tZQCS
    window running (AB:1801-1803, AB:1742).
 4. Generic maintenance (AB:1804-1816). This port is tied off in gabbro
    (`maint_req_i = 0`, GC:1213-1221), so the branch never fires.
@@ -656,7 +656,7 @@ the store with the candidate's coordinates (AB:2259-2262).
 
 **Source:** [12_gabbro_sched_arb_fire.dot](../assets/graphviz/12_gabbro_sched_arb_fire.dot)
 
-This is the third stage of the pick core; stages 1 and 2 are Figure 9.2. Every input across the top is a flop, and everything below is combinational: gabbro has no registered fire. On the left the maintenance override is formed in priority order: the init command, else a restart-quiesce PRE, while `init_done` is low; then refresh with its drain PREs; then ZQCS. In the centre the live gate tests the winner against the live bank and global timers and the column history. The fire-select trapezium takes the override when one is valid, else the demand winner when its gate is open, else the page policy's timeout PRE, and only when the command FIFO is ready.
+This is the third stage of the pick core; stages 1 and 2 are Figure 9.2. Every input across the top is a flop, and everything below is combinational: gabbro has no registered fire. On the left the maintenance override is formed in priority order: the init command, else a restart-quiesce PRE, while `init_done` is low; then refresh with its drain PREs; then ZQCS with the same drain. In the centre the live gate tests the winner against the live bank and global timers and the column history. The fire-select trapezium takes the override when one is valid, else the demand winner when its gate is open, else the page policy's timeout PRE, and only when the command FIFO is ready.
 
 On the right the auto-precharge rule decides the AP bit of a column, and the command mux reads the row and column from the store's slot tables by the record's slot. The row lane fires beside a main-lane column. The bar lists where the fire goes: the command word, the store's commit and issue, the timers, the grants, and the feedback to the arbiter stage.
 
@@ -909,17 +909,11 @@ cycle the ZQCS fires (AB:2274) and loads the 16-bit tZQCS counter from
 demand command to every bank, every ACT request, and any REF
 (AB:794-799, AB:860-865, AB:951-952, AB:1731).
 
-The ZQ branch has no drain PREs of its own: unlike a refresh or a generic
-maintenance request, a ZQ request does not block demand and does not close
-open banks (AB:810-815 has no `zq_req_i` term; AB:1801 has no PRE arm). A
-ZQCS is therefore granted only when every bank is already closed and
-ACT-ready: when the controller is idle with its rows closed, or in the
-window right after a refresh, where the REF's drain closed every bank and
-the tRFC window has just ended. This matches the register description
-("requests the bus, never preempts", RDL:401-403). How long a request can
-wait under continuous open-row traffic is an open question (section "Open
-questions and stale comments"); the training plane reports a late ZQCS as
-`zq_overdue_o` (GC:295, Chapter 12).
+A ZQ request is served as a refresh is (ISSUE-038): it blocks new demand to
+every bank, drain PREs close the open rows, and the ZQCS goes out when every
+bank is ACT-ready. The drain is the one the refresh and the generic maintenance
+port use. The training plane reports a late ZQCS as `zq_overdue_o` (GC:295,
+Chapter 12).
 
 ### Restart quiesce
 
@@ -1075,17 +1069,9 @@ from builds without it.
 
 ## Open questions and stale comments
 
-1. **ZQCS has no drain and no demand block** (AB:810-815, AB:1801-1803).
-   A ZQ request is granted only when every bank is already ACT-ready. A
-   refresh closes every bank, so a pending ZQCS can follow a REF's tRFC
-   window, but the RTL has no term that forces it: under continuous
-   open-row traffic with refresh postponed (`REF_CTRL.postpone_limit`), the
-   wait is bounded only by the next refresh. At the end of the tRFC window
-   the override outranks demand in the fire select (AB:2076), so a request
-   already pending then is served first. `ZQ_CFG.overdue_max` and
-   `zq_overdue_o` (Chapter 12) report the lateness; they do not shorten it
-   in the pick. Consequence: a periodic ZQCS can be late by up to the
-   refresh postpone window.
+1. **Resolved 2027-01-02 (ISSUE-038).** A ZQCS request had no drain and no
+   demand block, so it waited for the rows to close by themselves. It now closes
+   them, as a refresh does.
 2. **The age measurements quoted for gabbro are granite's.** The
    `SCHED_POLICY.age_thresh` field description (now in the shared register
    block, `common-ip/regs/mc_sched_csr.rdl:121-124`) and the

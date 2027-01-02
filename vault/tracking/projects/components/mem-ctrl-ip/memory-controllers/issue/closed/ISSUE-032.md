@@ -1,7 +1,7 @@
 # ISSUE-032: DDR3 ZQCS deferral is dead: `mc_xddr3_training_plane` ties the ZQ client's demand to 0
 
 **Priority:** P3
-**Status:** open
+**Status:** closed 2027-01-02, fixed by BUG-022
 **Owner:** TBD
 **Filed:** 2026-12-28 (found while rewriting the common MAS training-shell chapter)
 **Affects:** gabbro, scoria
@@ -30,3 +30,10 @@ when ZQCS lands under load, so it needs the board rule (gabbro and scoria).
 - `mc_xddr3_wrlvl_ifc` never reads `dfi_phylvl_ack_cs_n_i` or `t_wloe_i`.
 - `cs_sel_i < CSW'(NUM_CS)` (`mc_xddr3_training_plane.sv:235`) truncates to 0
   when `NUM_CS` is 2 or 4; only 1 is built.
+
+## Closed 2027-01-02
+
+Same defect as memory-controllers BUG-022: the training plane now takes the
+scheduler's demand on gabbro and scoria (`a1bd9f5ce`). Cells
+`test_gabbro_core_maint[zq_immediate / zq_defer / zq_defer_cap]`. The two items
+under "Also seen" were not looked at.

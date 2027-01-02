@@ -978,7 +978,7 @@ diorite builds the plane the way gabbro does (the instance comment says "gabbro'
 | Code | Event | diorite tap | Can fire in diorite |
 |---|---|---|---|
 | 0x00 | `CAL_ERR` | tied `1'b0` (`diorite_core.sv:1556`) | Never: no LPDDR2 DQ calibration |
-| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o`, the `obs_overdue_o` of `mc_xddr4_zq_ctrl` (`diorite_core.sv:1557`, `:971`) | Wired and live; whether it fires at DDR4 intervals has not been observed (ISSUE-038: ZQCS starved under open-page paging on diorite) |
+| 0x01 | `ZQ_OVERDUE` | `zq_overdue_o`, the `obs_overdue_o` of `mc_xddr4_zq_ctrl` (`diorite_core.sv:1557`, `:971`) | Wired and live; whether it fires at DDR4 intervals has not been observed |
 | 0x02 | `REF_BACKLOG` | `w_ref_pending`, `pending_refreshes_o` of `mc_xddr4_refresh_ctrl` (`diorite_core.sv:1558`, `:933`) | Yes; the backlog stops at `MAX_PENDING` 8 (`mc_xddr4_refresh_ctrl.sv:119`), the monitor's trip level |
 | 0x03 | `AW_RAGGED` | `w_ev_aw_ragged`, the axi4-plane's `dbg_aw_slverr_o` (`diorite_core.sv:1559`, `:658`) | Yes |
 | 0x04 | `RD_BEAT_LOST` | tied `1'b0` (`diorite_core.sv:1560-1561`): `mc_dfi_4p0_plane` exports no lost-beat event (MC-066) | Never, until MC-066 adds the event |

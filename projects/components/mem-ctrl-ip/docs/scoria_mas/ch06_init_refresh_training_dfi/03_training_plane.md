@@ -72,8 +72,8 @@ chapter, section "The write-leveling crossing").
 ## What the plane does in scoria
 
 - **Periodic ZQCS.** A countdown asks the scheduler for one ZQ short
-  calibration per interval and waits for the grant. It never preempts
-  (ZQ:22, ZQ:165-179). The long calibration at power-up (ZQCL) is not here:
+  calibration per interval and waits for the grant. The scheduler closes the
+  open rows for it; a command in flight is never cut (ZQ:22, ZQ:165-179). The long calibration at power-up (ZQCL) is not here:
   the init sequencer issues it as an init command (SC:1024, and the init
   chapter).
 - **Write leveling, the interface only.** The plane times the JESD79-3

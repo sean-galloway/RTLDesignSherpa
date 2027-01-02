@@ -76,6 +76,12 @@ _CELLS = {
     "data_1clk":     {"n": 96, "cdc": 0, "knobs": {}},
     "refresh":       {"n": 96, "cdc": 1, "knobs": {"t_refi": 200}},
     "zq":            {"n": 96, "cdc": 1, "knobs": {"zq_en": 1, "zq_interval": 300}},
+    # pages held open: the ZQ request has to close the rows itself (ISSUE-038);
+    # no refresh in the run: an all-bank refresh would close them for it
+    "zq_open":       {"n": 96, "cdc": 1, "knobs": {"zq_en": 1, "zq_interval": 300,
+                                                   "page_mode": 1, "t_refi": 60000}},
+    "zq_hybrid":     {"n": 96, "cdc": 1, "knobs": {"zq_en": 1, "zq_interval": 300,
+                                                   "page_mode": 4, "t_refi": 60000}},
     "ddr4_encoding": {"n": 32, "cdc": 1, "knobs": {"t_refi": 200}},
     "bank_groups":   {"n": 0,  "cdc": 1, "knobs": {}},
 }
@@ -269,7 +275,7 @@ async def cocotb_test_diorite_core(dut):
                 f"refresh counter {tb.sig('obs_ref_grants_total_o')} vs {refs} "
                 f"REF on the wire")
             chk(not tb.violations("tRFC"), "tRFC violations")
-        if tt == "zq":
+        if tt in ("zq", "zq_open", "zq_hybrid"):
             zqcs = cnt["ZQCS"]
             expect = cycles // (tb.knobs["zq_interval"] + tb.t_zqcs + 50)
             tb.log.info(f"ZQ CHECK: {zqcs} ZQCS over {cycles} cycles at interval "
@@ -318,7 +324,8 @@ async def cocotb_test_diorite_core(dut):
 
 
 _GATE = ["init", "data"]
-_FUNC = _GATE + ["data_1clk", "refresh", "zq", "ddr4_encoding", "bank_groups",
+_FUNC = _GATE + ["data_1clk", "refresh", "zq", "zq_open", "zq_hybrid",
+                 "ddr4_encoding", "bank_groups",
                  "queued_init"]
 _TEST_LEVEL = (os.environ.get("REG_LEVEL") or os.environ.get("TEST_LEVEL")
                or "FUNC").upper()
